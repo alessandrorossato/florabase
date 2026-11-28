@@ -218,6 +218,8 @@ def test_event_atomicity_actual_date_and_exact_retry(database_connection: Connec
 )
 def test_real_concurrent_transitions(database_engine: Engine, left: str, right: str) -> None:
     with Session(database_engine) as db:
+        from support.identifications import attach_initial_identification
+
         identity = BotanicalIdentity(scientific_name=f"Race {uuid7()}")
         db.add(identity)
         db.flush()
@@ -225,6 +227,8 @@ def test_real_concurrent_transitions(database_engine: Engine, left: str, right: 
             direct_origin_kind="unknown", botanical_identity_id=identity.id, lifecycle="active"
         )
         db.add(plant)
+        db.flush()
+        attach_initial_identification(db, plant)
         db.flush()
         activity = service.create(
             db,
@@ -289,8 +293,11 @@ def test_real_concurrent_transitions(database_engine: Engine, left: str, right: 
             ) == (1 if left == "event" else 0)
     finally:
         with database_engine.begin() as connection:
+            from florabase.identifications.model import Identification
+
             connection.execute(delete(ScheduledActivity).where(ScheduledActivity.id == identifier))
             connection.execute(delete(Event).where(Event.plant_id == plant_id))
+            connection.execute(delete(Identification).where(Identification.plant_id == plant_id))
             connection.execute(delete(Plant).where(Plant.id == plant_id))
             connection.execute(delete(BotanicalIdentity).where(BotanicalIdentity.id == identity_id))
 

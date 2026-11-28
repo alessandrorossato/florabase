@@ -29,6 +29,7 @@ from florabase.geographic_places.model import GeographicPlace
 from florabase.harvests.conversion_model import HarvestSeedLotConversion
 from florabase.harvests.inventory_model import HarvestMaterialDisposition, HarvestMaterialInventory
 from florabase.harvests.model import Harvest, HarvestItem
+from florabase.identifications.model import Identification
 from florabase.locations.model import Location
 from florabase.native_range_enrichment.model import (
     NativeRangeApplication,
@@ -92,6 +93,7 @@ assert Sowing.__table__.metadata is target_metadata
 assert GerminationObservation.__table__.metadata is target_metadata
 assert Plant.__table__.metadata is target_metadata
 assert PlantGroup.__table__.metadata is target_metadata
+assert Identification.__table__.metadata is target_metadata
 assert Event.__table__.metadata is target_metadata
 assert HarvestSeedLotConversion.__table__.metadata is target_metadata
 assert ScheduledActivity.__table__.metadata is target_metadata

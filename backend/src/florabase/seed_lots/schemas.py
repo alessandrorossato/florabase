@@ -15,6 +15,7 @@ from pydantic import (
 )
 
 from florabase.collection_photos.schemas import PrimaryPhotoResponse
+from florabase.identifications.model import IdentificationQualifier
 from florabase.plants.model import PlantGroupLifecycle, PlantLifecycle
 from florabase.provenance_sites.schemas import ProvenanceSiteSummary
 from florabase.seed_lots.model import (
@@ -232,6 +233,7 @@ class SeedLotResponse(BaseModel):
     primary_photo: PrimaryPhotoResponse | None = None
     botanical_identity_id: UUID
     botanical_identity: BotanicalIdentitySummary
+    identification_qualifier: IdentificationQualifier = IdentificationQualifier.NONE
     label: str | None
     source_kind: SeedLotSourceKind
     source_detail: str | None

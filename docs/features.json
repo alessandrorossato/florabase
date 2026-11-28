@@ -424,6 +424,27 @@
       "status": "verified"
     },
     {
+      "id": "IDENTIFICATION-001",
+      "category": "collection",
+      "description": "Append-only botanical identification history, re-identification workflow, and provisional qualifiers (cf., aff., sp., provisional) for Plant, PlantGroup, SeedLot, and VegetativeLot",
+      "acceptance_criteria": [
+        "Migration 20261128_0051 creates the append-only identifications table with single-target CHECK, partial unique current-row indexes, deferred cache-coherence triggers keeping botanical_identity_id in sync, honest backfill without invented dates, and lossless golden 0050 -> 0051 -> 0050 -> 0051 round-trip",
+        "Protected /api/v1/{kind}/{id}/identifications endpoints support listing newest-first history, re-identifying (including same-taxon confirmation), correcting latest metadata, and deleting the latest non-backfilled determination to restore the prior identity; PUT identity edits append basis=unknown; all material creation, lineage, import, merge, and propagation-reversal paths keep identification history consistent",
+        "Record overviews show the Identification card with History (n), honest backfilled-row wording, and Re-identify... dialog reusing ReferencePicker and quick-create identity; record edit forms display identity read-only with a Re-identify... link; provisional qualifiers render next to taxon names across record directories, details, and labels without changing BotanicalIdentity",
+        "Backend unit, PostgreSQL integration, migration round-trip, golden dataset, frontend component, and UAT comprehensive seed checks pass alongside canonical FULL verification"
+      ],
+      "dependencies": [
+        "IDENTITY-001",
+        "PLANT-002",
+        "SEED-002",
+        "CUTTING-001",
+        "TAXONOMY-001",
+        "UX-ENTRY-002"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "ATTACHMENT-001",
       "category": "domain",
       "description": "Decide persistent attachment metadata and storage boundaries",

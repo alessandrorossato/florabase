@@ -27,6 +27,10 @@ import {
   Page,
 } from "../../components/WorkspaceUI";
 import { LineageStrip } from "../../lineage/LineageStrip";
+import { IdentificationCard } from "../../identifications/IdentificationCard";
+import { ReidentifyDialog } from "../../identifications/ReidentifyDialog";
+import type { IdentificationQualifier } from "../../identifications/api";
+import { formatQualifiedName } from "../../identifications/format";
 import { formatPartialDate } from "../../events/eventData";
 import { LineagePanel } from "../../lineage/LineagePanel";
 import { RecordVisual } from "../../photos/RecordVisual";
@@ -258,14 +262,20 @@ function LotFacts({ lot }: { lot: Lot }) {
   );
 }
 
-function IdentityLink({ id }: { id: string }) {
+function IdentityLink({
+  id,
+  qualifier,
+}: {
+  id: string;
+  qualifier?: IdentificationQualifier;
+}) {
   const [data] = useCuttingData<Schema["BotanicalIdentityResponse"]>(
     `/api/v1/botanical-identities/${id}`,
   );
   return (
     <a href={`#/identities/${id}`}>
-      {data.state === "ready"
-        ? data.value.display_label
+      {data.state === "ready" && data.value.display_label
+        ? formatQualifiedName(data.value.display_label, qualifier)
         : "Open botanical identity"}
     </a>
   );
@@ -296,9 +306,10 @@ function editRequested() {
 export function LotPage({ id, token }: { id: string; token: string }) {
   const [data, retry] = useCuttingData<LotDetail>(`${lots}/${id}`, true);
   // Directory rows open Edit through ?action=edit, like the other collection directories.
-  const [dialog, setDialog] = useState<"start" | "edit" | undefined>(
-    editRequested() ? "edit" : undefined,
-  );
+  const [dialog, setDialog] = useState<
+    "start" | "edit" | "reidentify" | undefined
+  >(editRequested() ? "edit" : undefined);
+  const [identificationVersion, setIdentificationVersion] = useState(0);
   const lot = data.state === "ready" ? data.value : undefined;
   return (
     <Page titleId="cutting-lot-title" className="cuttings-record">
@@ -320,11 +331,19 @@ export function LotPage({ id, token }: { id: string; token: string }) {
         <LotRecord
           lot={lot}
           id={id}
+          identificationVersion={identificationVersion}
           onEdit={() => {
             setDialog("edit");
           }}
           onStart={() => {
             setDialog("start");
+          }}
+          onReidentify={() => {
+            setDialog("reidentify");
+          }}
+          onIdentificationChanged={() => {
+            setIdentificationVersion((v) => v + 1);
+            retry();
           }}
         />
       )}
@@ -333,11 +352,31 @@ export function LotPage({ id, token }: { id: string; token: string }) {
           lot={lot}
           lifecycle={lot.lifecycle}
           token={token}
+          onReidentify={() => {
+            clearEditRequest();
+            setDialog("reidentify");
+          }}
           close={() => {
             clearEditRequest();
             setDialog(undefined);
           }}
           refresh={retry}
+        />
+      )}
+      {lot && dialog === "reidentify" && lot.lifecycle !== "reversed" && (
+        <ReidentifyDialog
+          kind="vegetative_lot"
+          recordId={lot.id}
+          recordLabel={lot.label ?? "Unlabelled vegetative lot"}
+          currentIdentityId={lot.botanical_identity_id}
+          onClose={() => {
+            setDialog(undefined);
+          }}
+          onSaved={() => {
+            setDialog(undefined);
+            setIdentificationVersion((v) => v + 1);
+            retry();
+          }}
         />
       )}
       {lot && dialog === "start" && (
@@ -358,13 +397,19 @@ const lotTabs = ["overview", "attempts", "photos", "lineage"] as const;
 function LotRecord({
   lot,
   id,
+  identificationVersion,
   onEdit,
   onStart,
+  onReidentify,
+  onIdentificationChanged,
 }: {
   lot: LotDetail;
   id: string;
+  identificationVersion: number;
   onEdit: () => void;
   onStart: () => void;
+  onReidentify: () => void;
+  onIdentificationChanged: () => void;
 }) {
   const [tab, setTab] = useRecordTab(`#/cuttings/lots/${id}`, lotTabs);
   const label = lot.label ?? "Unlabelled vegetative lot";
@@ -435,7 +480,12 @@ function LotRecord({
             ]}
           />
         }
-        secondary={<IdentityLink id={lot.botanical_identity_id} />}
+        secondary={
+          <IdentityLink
+            id={lot.botanical_identity_id}
+            qualifier={lot.identification_qualifier}
+          />
+        }
         status={
           <LifecycleStatus state={lot.lifecycle}>
             {lifecycleLabel(lot.lifecycle)}
@@ -460,6 +510,17 @@ function LotRecord({
           lot.lifecycle === "active" ? (
             <button type="button" onClick={onStart}>
               Start rooting attempt
+            </button>
+          ) : undefined
+        }
+        secondaryActions={
+          lot.lifecycle !== "reversed" ? (
+            <button
+              type="button"
+              className="button--secondary"
+              onClick={onReidentify}
+            >
+              Re-identify…
             </button>
           ) : undefined
         }
@@ -497,6 +558,17 @@ function LotRecord({
           <RecordOverview
             facts={
               <>
+                <IdentificationCard
+                  kind="vegetative_lot"
+                  recordId={id}
+                  recordLabel={label}
+                  currentIdentityId={lot.botanical_identity_id}
+                  refreshKey={`${lot.updated_at}:${String(identificationVersion)}`}
+                  onRequestReidentify={
+                    lot.lifecycle !== "reversed" ? onReidentify : undefined
+                  }
+                  onChanged={onIdentificationChanged}
+                />
                 <section aria-labelledby="cutting-lot-facts">
                   <h3 id="cutting-lot-facts">Material and source</h3>
                   <LotFacts lot={lot} />
@@ -694,12 +766,14 @@ function LotEditDialog({
   lot,
   lifecycle,
   token,
+  onReidentify,
   close,
   refresh,
 }: {
   lot: Lot;
   lifecycle: Schema["VegetativeLotUpdate"]["lifecycle"];
   token: string;
+  onReidentify: () => void;
   close: () => void;
   refresh: () => void;
 }) {
@@ -738,7 +812,15 @@ function LotEditDialog({
         refresh();
       }}
     >
-      <LotFields lot={details} change={setDetails} disabled={false}>
+      <LotFields
+        lot={details}
+        change={setDetails}
+        disabled={false}
+        identityReadOnly={{
+          qualifier: lot.identification_qualifier,
+          onReidentify,
+        }}
+      >
         <Choice
           label="Lot status"
           value={status}
@@ -1314,7 +1396,12 @@ function AttemptRecord({
             ]}
           />
         }
-        secondary={<IdentityLink id={lot.botanical_identity_id} />}
+        secondary={
+          <IdentityLink
+            id={lot.botanical_identity_id}
+            qualifier={lot.identification_qualifier}
+          />
+        }
         status={
           <LifecycleStatus state={attempt.lifecycle}>
             {lifecycleLabel(attempt.lifecycle)}

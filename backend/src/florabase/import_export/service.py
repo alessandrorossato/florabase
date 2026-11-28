@@ -1401,6 +1401,8 @@ def apply(
     kind: str,
     data: bytes,
     selections: dict[tuple[int, str], DecisionOption] | None = None,
+    *,
+    actor_user_id: UUID | None = None,
 ) -> tuple[int, int, int]:
     rows = preview(database, kind, data, selections)
     if any(row.outcome not in {"ready", "already_exists"} for row in rows):
@@ -1462,11 +1464,21 @@ def apply(
                 else:
                     create_supplier(database, SupplierCreate.model_validate(row.payload))
             elif kind == "seed-lots":
-                create_seed_lot(database, SeedLotCreate.model_validate(row.payload))
+                create_seed_lot(
+                    database,
+                    SeedLotCreate.model_validate(row.payload),
+                    actor_user_id=actor_user_id,
+                )
             elif kind == "plants":
-                create_plant(database, PlantCreate.model_validate(row.payload))
+                create_plant(
+                    database, PlantCreate.model_validate(row.payload), actor_user_id=actor_user_id
+                )
             elif kind == "plant-groups":
-                create_plant_group(database, PlantGroupCreate.model_validate(row.payload))
+                create_plant_group(
+                    database,
+                    PlantGroupCreate.model_validate(row.payload),
+                    actor_user_id=actor_user_id,
+                )
     return len(ready) - updated, len(rows) - len(ready), updated
 
 

@@ -125,10 +125,13 @@ def test_concurrent_observation_writes_serialize_on_sowing_row(database_engine: 
             quantity_is_approximate=False,
             lifecycle="active",
         )
+        from support.identifications import attach_initial_identification
+
         database.add(identity)
         database.flush()
         database.add(lot)
         database.flush()
+        attach_initial_identification(database, lot)
         database.add(sowing)
         database.flush()
         database.add(
@@ -194,10 +197,13 @@ def test_concurrent_observation_writes_serialize_on_sowing_row(database_engine: 
         assert [item.newly_germinated_count for item in observations] == [8, 2]
     finally:
         with Session(database_engine) as database:
+            from florabase.identifications.model import Identification
+
             database.execute(
                 delete(GerminationObservation).where(GerminationObservation.sowing_id == sowing_id)
             )
             database.execute(delete(Sowing).where(Sowing.id == sowing_id))
+            database.execute(delete(Identification).where(Identification.seed_lot_id == lot_id))
             database.execute(delete(SeedLot).where(SeedLot.id == lot_id))
             database.execute(delete(BotanicalIdentity).where(BotanicalIdentity.id == identity_id))
             database.commit()

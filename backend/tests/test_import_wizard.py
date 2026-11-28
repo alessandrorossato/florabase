@@ -963,7 +963,7 @@ def test_apply_sheet_unit_paths_and_api_handlers(monkeypatch: pytest.MonkeyPatch
             self.botanical_identity_id = botanical_identity_id
             self.label = label
 
-    def fake_create_record(_db: Session, payload: object) -> _FakeCreated:
+    def fake_create_record(_db: Session, payload: object, **_kwargs: object) -> _FakeCreated:
         from florabase.plants.schemas import PlantCreate, PlantGroupCreate
         from florabase.seed_lots.schemas import SeedLotCreate
 

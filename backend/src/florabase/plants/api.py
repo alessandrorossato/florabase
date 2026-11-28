@@ -27,6 +27,7 @@ from florabase.events.service import (
     get_event,
     transfer_target,
 )
+from florabase.identifications.service import resolve_actor_user_id
 from florabase.lineage.schemas import LineageResponse
 from florabase.lineage.service import LineageCycleError, LineageKey, lineage
 from florabase.plants.schemas import (
@@ -147,7 +148,7 @@ def create_one_plant(
 ) -> PlantResponse:
     require_owner(actor)
     try:
-        plant = create_plant(database, payload)
+        plant = create_plant(database, payload, actor_user_id=resolve_actor_user_id(actor))
     except PlantDomainConflictError as error:
         raise _domain_conflict(error) from error
     except PlantReferenceNotFoundError as error:
@@ -262,7 +263,9 @@ def update_one_plant(
     require_owner(actor)
     projection = _require_plant(database, plant_id)
     try:
-        update_plant(database, projection.plant, payload)
+        update_plant(
+            database, projection.plant, payload, actor_user_id=resolve_actor_user_id(actor)
+        )
     except PlantDomainConflictError as error:
         raise _domain_conflict(error) from error
     except PlantReferenceNotFoundError as error:
@@ -321,7 +324,9 @@ def create_one_plant_group(
 ) -> PlantGroupResponse:
     require_owner(actor)
     try:
-        plant_group = create_plant_group(database, payload)
+        plant_group = create_plant_group(
+            database, payload, actor_user_id=resolve_actor_user_id(actor)
+        )
     except PlantDomainConflictError as error:
         raise _domain_conflict(error) from error
     except PlantReferenceNotFoundError as error:
@@ -345,7 +350,9 @@ def extract_one_plant(
 ) -> PlantExtractionResponse:
     require_owner(actor)
     try:
-        plant, plant_group, event = extract_plant(database, plant_group_id, payload)
+        plant, plant_group, event = extract_plant(
+            database, plant_group_id, payload, actor_user_id=resolve_actor_user_id(actor)
+        )
     except PlantDomainConflictError as error:
         raise _domain_conflict(error) from error
     except PlantReferenceNotFoundError as error:
@@ -395,7 +402,9 @@ def update_one_plant_group(
     require_owner(actor)
     projection = _require_plant_group(database, plant_group_id)
     try:
-        update_plant_group(database, projection.plant_group, payload)
+        update_plant_group(
+            database, projection.plant_group, payload, actor_user_id=resolve_actor_user_id(actor)
+        )
     except PlantDomainConflictError as error:
         raise _domain_conflict(error) from error
     except PlantReferenceNotFoundError as error:
@@ -444,7 +453,9 @@ def extract_plants_batch_route(
 ) -> PlantGroupExtractBatchResponse:
     require_owner(actor)
     try:
-        plants, plant_group, events = extract_plants_batch(database, plant_group_id, payload)
+        plants, plant_group, events = extract_plants_batch(
+            database, plant_group_id, payload, actor_user_id=resolve_actor_user_id(actor)
+        )
     except PlantDomainConflictError as error:
         raise _domain_conflict(error) from error
     except PlantReferenceNotFoundError as error:

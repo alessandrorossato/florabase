@@ -89,6 +89,9 @@ def test_supplier_media_migration_preserves_existing_media_and_refuses_history(
                 )
                 conn.execute(text("DELETE FROM media_assets WHERE id=:id"), {"id": asset_id})
                 for pid in plant_ids:
+                    conn.execute(
+                        text("DELETE FROM identifications WHERE plant_id=:id"), {"id": pid}
+                    )
                     conn.execute(text("DELETE FROM plants WHERE id=:id"), {"id": pid})
                 conn.execute(
                     text("DELETE FROM botanical_identities WHERE id=:id"), {"id": identity_id}

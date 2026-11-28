@@ -128,6 +128,7 @@ def test_schema_uses_native_types_named_constraints_and_only_one_botanical_table
         "germination_observations",
         "geographic_places",
         "harvests",
+        "identifications",
         "harvest_items",
         "harvest_material_dispositions",
         "harvest_material_inventory",

@@ -160,6 +160,7 @@ def test_apply_endpoint_commits_exact_json_payload_and_handles_raw_csv(
         kind: str,
         body: bytes,
         selected: dict[tuple[int, str], DecisionOption],
+        **_kwargs: object,
     ) -> tuple[int, int, int]:
         seen.append((kind, body, selected))
         return (1, 0, 0)
@@ -187,7 +188,7 @@ def test_apply_endpoint_commits_exact_json_payload_and_handles_raw_csv(
 
         raw_database = _Database()
         monkeypatch.setattr(api, "preview", lambda *_args: [PreviewRow(2, "ABC")])
-        monkeypatch.setattr(api, "apply", lambda *_args: (1, 0, 0))
+        monkeypatch.setattr(api, "apply", lambda *_args, **_kwargs: (1, 0, 0))
         raw = await api.apply_import(
             "suppliers",
             _request(data),
@@ -308,7 +309,9 @@ def test_apply_endpoint_rolls_back_preview_and_domain_failures(
         database = _Database()
         monkeypatch.setattr(api, "preview", lambda *_args: [PreviewRow(2, "ABC")])
         monkeypatch.setattr(
-            api, "apply", lambda *_args: (_ for _ in ()).throw(CsvFormatError("needs attention"))
+            api,
+            "apply",
+            lambda *_args, **_kwargs: (_ for _ in ()).throw(CsvFormatError("needs attention")),
         )
         with pytest.raises(HTTPException) as rejected:
             await api.apply_import("suppliers", _request(data), actor, database, token)  # type: ignore[arg-type]
@@ -319,7 +322,9 @@ def test_apply_endpoint_rolls_back_preview_and_domain_failures(
         database = _Database()
         monkeypatch.setattr(api, "preview", lambda *_args: [PreviewRow(2, "ABC")])
         monkeypatch.setattr(
-            api, "apply", lambda *_args: (_ for _ in ()).throw(ValueError("unexpected"))
+            api,
+            "apply",
+            lambda *_args, **_kwargs: (_ for _ in ()).throw(ValueError("unexpected")),
         )
         with pytest.raises(ValueError, match="unexpected"):
             await api.apply_import("suppliers", _request(data), actor, database, token)  # type: ignore[arg-type]
@@ -335,7 +340,7 @@ def test_apply_endpoint_rolls_back_preview_and_domain_failures(
         monkeypatch.setattr(
             api,
             "apply",
-            lambda *_args: (_ for _ in ()).throw(
+            lambda *_args, **_kwargs: (_ for _ in ()).throw(
                 IntegrityError("write", {}, RuntimeError("duplicate"))
             ),
         )

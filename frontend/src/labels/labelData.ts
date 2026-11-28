@@ -1,6 +1,7 @@
 import type { ProtectedRequestCapability } from "../auth/api";
 import { listBotanicalIdentities } from "../botanical-identities/api";
 import { formatPartialDate } from "../events/eventData";
+import { formatQualifiedName } from "../identifications/format";
 import { materials } from "../harvests/api";
 import { inventoryList, remainingLabel } from "../harvests/inventoryApi";
 import { listPlantGroups, listPlants } from "../plants/api";
@@ -122,13 +123,18 @@ export async function listLabelRecords(
         ? record.source.botanical_identity
         : record.botanical_identity;
     const identity = identitiesById.get(summary.id);
+    const qualifier =
+      "identification_qualifier" in record
+        ? record.identification_qualifier
+        : undefined;
+    const rawBotanicalName =
+      nonBlank(identity?.scientific_name) ??
+      nonBlank(summary.display_label) ??
+      "Botanical identity unavailable";
     const base: LabelRecord = {
       kind,
       id: record.id,
-      botanicalName:
-        nonBlank(identity?.scientific_name) ??
-        nonBlank(summary.display_label) ??
-        "Botanical identity unavailable",
+      botanicalName: formatQualifiedName(rawBotanicalName, qualifier),
       cultivar: nonBlank(identity?.cultivar_name),
       commonName: nonBlank(identity?.common_name),
       context:

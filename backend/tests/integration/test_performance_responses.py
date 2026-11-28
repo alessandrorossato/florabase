@@ -97,8 +97,8 @@ def test_geography_is_loaded_once_at_both_directory_sizes(
             ]
             assert len(geography_queries) == 1
             # SeedLot also batches nullable conversion IDs for Harvest cross-navigation.
-            # Projection, geography, batched site usage and primary designation.
-            assert len(statements) == (5 if kind == "seed" else 4)
+            # Projection, geography, batched site usage, primary photo, and current qualifiers.
+            assert len(statements) == (6 if kind == "seed" else 5)
             assert all(
                 item.material_provenance is not None
                 and item.material_provenance.display_path == f"{root.name} → Perf locality"

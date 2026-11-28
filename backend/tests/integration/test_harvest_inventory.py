@@ -78,7 +78,12 @@ def setup(
         quantity_is_approximate=True,
         location_id=source_location.id,
     )
+    from support.identifications import attach_initial_identification
+
     db.add_all([plant, plants])
+    db.flush()
+    attach_initial_identification(db, plant)
+    attach_initial_identification(db, plants)
     db.flush()
     payload = data(
         plants if group else plant,
@@ -489,8 +494,13 @@ def test_real_locked_transactions_refresh_stale_state(database_engine: Engine, r
                 {"id": inventory_id},
             )
         with Session(database_engine) as db:
+            from florabase.identifications.model import Identification
+
             remove_tracking(db, inventory_id)
             delete_harvest(db, harvest_id)
+            db.execute(
+                delete(Identification).where(Identification.botanical_identity_id == identity_id)
+            )
             db.execute(delete(PlantGroup).where(PlantGroup.botanical_identity_id == identity_id))
             db.execute(delete(Plant).where(Plant.botanical_identity_id == identity_id))
             db.execute(delete(BotanicalIdentity).where(BotanicalIdentity.id == identity_id))

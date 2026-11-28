@@ -1,6 +1,6 @@
 # ADR 0012: Identification history and provisional IDs
 
-Status: proposed (`IDENTIFICATION-001`, batch 16a).
+Status: accepted (`IDENTIFICATION-001`, batch 16a).
 
 ## Context
 

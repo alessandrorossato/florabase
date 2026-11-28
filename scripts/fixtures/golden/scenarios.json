@@ -30,6 +30,7 @@
           "harvest_material_inventory": 3,
           "harvest_seed_lot_conversions": 2,
           "harvests": 3,
+          "identifications": 57,
           "locations": 9,
           "media_assets": 5,
           "native_range_revisions": 1,
@@ -72,10 +73,10 @@
           "provenance.without_coordinates": 1
         },
         "baseline": {
-          "schema_revision": "20261125_0050",
+          "schema_revision": "20261128_0051",
           "volume": 12,
           "plan_sha256": "5afd6ffe46fce10ac62b1ef1233c9944d8c206bef9d407ce4396b5e6ce64b0d7",
-          "canonical_sha256": "aa02d4ca87abf6029013fd1021bd3c42cc37acdfac348b11e9aa445facd36d0d",
+          "canonical_sha256": "bce50969ea5e0c274a644435ec9bdb7930a433fbf6be17da8adecd53bac90470",
           "media_files": 3,
           "media_sha256": "d3583210516d857e6f7c8c8c78a2c3e051d8fe31d001bb0f420c226bc5b39f6e",
           "scenario_keys_sha256": "e7d0d666d58604b23a8d3a8d8cd661b839265743501ad742225c3998a9ec7ffa",
@@ -159,6 +160,10 @@
             "harvests": {
               "rows": 3,
               "sha256": "cd529a941c691209a831534019a0a01cc7b17c0fc7890066808a07049577ac81"
+            },
+            "identifications": {
+              "rows": 57,
+              "sha256": "4ce613e7531265682a4379525f5dcf6b67642ebed924465940e5be8a14808801"
             },
             "locations": {
               "rows": 9,
@@ -280,6 +285,7 @@
           "harvest_material_inventory": 45,
           "harvest_seed_lot_conversions": 8,
           "harvests": 62,
+          "identifications": 780,
           "locations": 34,
           "media_assets": 37,
           "native_range_applications": 2,
@@ -385,10 +391,10 @@
           "taxonomy.unresolved": 84
         },
         "baseline": {
-          "schema_revision": "20261125_0050",
+          "schema_revision": "20261128_0051",
           "volume": 420,
           "plan_sha256": "8a1da67623c1f9c77071cf39e9bd0346a72483fa2a71cf5f1438877eb81c8c3f",
-          "canonical_sha256": "caba470aa86dc07e92a1d18e32f86bd3cdef68e9c47f76abf62e0584ee4320a4",
+          "canonical_sha256": "8a0d4fa57090939f30f38a7cdb6ad8ec086343fcb5b27e22be5db51b572c1920",
           "media_files": 34,
           "media_sha256": "50894e8a2283bf88349875824e1d3615d70d15be2ff43f708038c72a715afb93",
           "scenario_keys_sha256": "f72fe62a3ec0bc139a4f6d18ba730e5218467d8a8fc98699214b38cfc5001971",
@@ -472,6 +478,10 @@
             "harvests": {
               "rows": 62,
               "sha256": "00fe4539c8cb5dad4dfbac79c4f5e4f317b87ddaecdb6c64e276e95b24d42446"
+            },
+            "identifications": {
+              "rows": 780,
+              "sha256": "e1bd449c9e04cc5315fa4c3eac143f3351d9e6a14f87b9e95f60b6ca2d9808e8"
             },
             "locations": {
               "rows": 34,

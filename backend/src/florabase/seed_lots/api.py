@@ -11,6 +11,7 @@ from florabase.auth.dependencies import (
     require_owner,
 )
 from florabase.db.session import get_database_session
+from florabase.identifications.service import resolve_actor_user_id
 from florabase.lineage.schemas import LineageResponse
 from florabase.lineage.service import LineageCycleError, lineage
 from florabase.propagation.schemas import (
@@ -115,7 +116,7 @@ def create(
 ) -> SeedLotResponse:
     require_owner(actor)
     try:
-        seed_lot = create_seed_lot(database, payload)
+        seed_lot = create_seed_lot(database, payload, actor_user_id=resolve_actor_user_id(actor))
     except SeedLotDomainConflictError as error:
         raise _domain_conflict(error) from error
     except SeedLotReferenceNotFoundError as error:
@@ -202,7 +203,9 @@ def update(
     require_owner(actor)
     projection = _require_seed_lot(database, seed_lot_id)
     try:
-        update_seed_lot(database, projection.seed_lot, payload)
+        update_seed_lot(
+            database, projection.seed_lot, payload, actor_user_id=resolve_actor_user_id(actor)
+        )
     except SeedLotDomainConflictError as error:
         raise _domain_conflict(error) from error
     except SeedLotReferenceNotFoundError as error:

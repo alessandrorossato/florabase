@@ -14,6 +14,19 @@ from florabase.collection_photos.primary import primary_summaries
 from florabase.geographic_places.model import GeographicPlace
 from florabase.geographic_places.service import display_path as geographic_display_path
 from florabase.geographic_places.service import list_geographic_places
+from florabase.identifications.model import (
+    IdentificationBasis,
+    IdentificationQualifier,
+    IdentificationTargetKind,
+)
+from florabase.identifications.service import (
+    EXTERNAL_SEED_LOT_ORIGINS,
+    append_identification_on_update,
+    create_initial_identification,
+    current_qualifier_for_target,
+    current_qualifiers_for_targets,
+    default_initial_basis_and_received,
+)
 from florabase.lineage.service import lock_lineage_writes, validate_producer_assignment
 from florabase.locations.model import Location
 from florabase.locations.schemas import LocationUsageScope
@@ -200,7 +213,58 @@ def _write_values(payload: SeedLotCreate | SeedLotUpdate) -> dict[str, object]:
     return values
 
 
-def create_seed_lot(database: Session, payload: SeedLotCreate) -> SeedLot:
+def _resolve_initial_seed_lot_identification(
+    database: Session,
+    seed_lot: SeedLot,
+    *,
+    initial_basis: IdentificationBasis | None,
+    initial_qualifier: IdentificationQualifier | None,
+    initial_received_as: bool | None,
+) -> tuple[IdentificationBasis, IdentificationQualifier, bool]:
+    if initial_basis is not None:
+        return (
+            initial_basis,
+            initial_qualifier or IdentificationQualifier.NONE,
+            bool(initial_received_as) if initial_received_as is not None else False,
+        )
+    if seed_lot.source_kind == "collection_produced" and (
+        seed_lot.producer_plant_id is not None or seed_lot.producer_plant_group_id is not None
+    ):
+        producer: Plant | PlantGroup | None
+        producer_kind: IdentificationTargetKind
+        if seed_lot.producer_plant_id is not None:
+            producer = database.get(Plant, seed_lot.producer_plant_id)
+            producer_kind = "plant"
+        else:
+            assert seed_lot.producer_plant_group_id is not None
+            producer = database.get(PlantGroup, seed_lot.producer_plant_group_id)
+            producer_kind = "plant_group"
+        if (
+            producer is not None
+            and producer.botanical_identity_id == seed_lot.botanical_identity_id
+        ):
+            return (
+                IdentificationBasis.LINEAGE_DEFAULT,
+                current_qualifier_for_target(database, producer_kind, producer.id),
+                False,
+            )
+        return IdentificationBasis.UNKNOWN, IdentificationQualifier.NONE, False
+    basis, received_as = default_initial_basis_and_received(
+        is_external_receipt=seed_lot.source_kind in EXTERNAL_SEED_LOT_ORIGINS,
+        is_lineage_derived=False,
+    )
+    return basis, IdentificationQualifier.NONE, received_as
+
+
+def create_seed_lot(
+    database: Session,
+    payload: SeedLotCreate,
+    *,
+    initial_basis: IdentificationBasis | None = None,
+    initial_qualifier: IdentificationQualifier | None = None,
+    initial_received_as: bool | None = None,
+    actor_user_id: UUID | None = None,
+) -> SeedLot:
     if payload.lifecycle.value == "reversed":
         raise SeedLotDomainConflictError(
             "reversed_lifecycle_immutable",
@@ -215,6 +279,24 @@ def create_seed_lot(database: Session, payload: SeedLotCreate) -> SeedLot:
     )
     database.add(seed_lot)
     database.flush()
+    basis, qualifier, received_as = _resolve_initial_seed_lot_identification(
+        database,
+        seed_lot,
+        initial_basis=initial_basis,
+        initial_qualifier=initial_qualifier,
+        initial_received_as=initial_received_as,
+    )
+    create_initial_identification(
+        database,
+        target_kind="seed_lot",
+        target_id=seed_lot.id,
+        botanical_identity_id=seed_lot.botanical_identity_id,
+        basis=basis,
+        qualifier=qualifier,
+        received_as=received_as,
+        created_at=seed_lot.created_at,
+        created_by_user_id=actor_user_id,
+    )
     return seed_lot
 
 
@@ -226,9 +308,16 @@ def assign_location(seed_lot: SeedLot, location: Location | None) -> None:
     seed_lot.updated_at = datetime.now(UTC)
 
 
-def update_seed_lot(database: Session, seed_lot: SeedLot, payload: SeedLotUpdate) -> SeedLot:
+def update_seed_lot(
+    database: Session,
+    seed_lot: SeedLot,
+    payload: SeedLotUpdate,
+    *,
+    actor_user_id: UUID | None = None,
+) -> SeedLot:
     lock_lineage_writes(database)
     database.refresh(seed_lot, with_for_update=True)
+    previous_identity_id = seed_lot.botanical_identity_id
     from florabase.harvests.conversion_model import HarvestSeedLotConversion
 
     converted = database.scalar(
@@ -260,6 +349,14 @@ def update_seed_lot(database: Session, seed_lot: SeedLot, payload: SeedLotUpdate
             setattr(seed_lot, field, value)
     assign_location(seed_lot, location)
     database.flush()
+    if seed_lot.botanical_identity_id != previous_identity_id:
+        append_identification_on_update(
+            database,
+            target_kind="seed_lot",
+            target_id=seed_lot.id,
+            botanical_identity_id=seed_lot.botanical_identity_id,
+            created_by_user_id=actor_user_id,
+        )
     return seed_lot
 
 
@@ -384,9 +481,9 @@ def responses(database: Session, projections: list[SeedLotProjection]) -> list[S
         if order_ids
         else {}
     )
-    primary_by_id = primary_summaries(
-        database, "seed_lot", [item.seed_lot.id for item in projections]
-    )
+    lot_ids = [item.seed_lot.id for item in projections]
+    primary_by_id = primary_summaries(database, "seed_lot", lot_ids)
+    qualifiers_by_id = current_qualifiers_for_targets(database, "seed_lot", lot_ids)
     places = (
         list_geographic_places(database)
         if any(item.material_provenance for item in projections)
@@ -421,6 +518,9 @@ def responses(database: Session, projections: list[SeedLotProjection]) -> list[S
                 botanical_identity_id=seed_lot.botanical_identity_id,
                 botanical_identity=BotanicalIdentitySummary(
                     id=botanical.id, display_label=botanical.display_label
+                ),
+                identification_qualifier=qualifiers_by_id.get(
+                    seed_lot.id, IdentificationQualifier.NONE
                 ),
                 label=seed_lot.label,
                 source_kind=seed_lot.source_kind,

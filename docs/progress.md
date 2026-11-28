@@ -2,6 +2,42 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-11-28 — Identification history and provisional IDs (`IDENTIFICATION-001`, batch 16a)
+
+- Implemented `IDENTIFICATION-001` on `feat/identification-001` from `origin/main` `524da276`
+  (writer `neon-identification-001`; registered after `IDENTITY-001` in `docs/features.json` as
+  `implemented` and in `docs/release/scope-v1.json` as `best-effort`;
+  [ADR 0012](decisions/0012-identification-history.md) accepted).
+- Added migration `20261128_0051_identification_history.py` creating the append-only
+  `identifications` table for `Plant`, `PlantGroup`, `SeedLot`, and `VegetativeLot` with single-target
+  `CHECK`, four partial unique current-row indexes, `BEFORE` and deferred `CONSTRAINT TRIGGER`
+  cache-coherence guards keeping `botanical_identity_id` synchronized, honest backfill (no invented
+  dates; `received_as = true` only for externally received origins), and clean downgrade.
+- Added `backend/src/florabase/identifications/` (`GET`/`POST`/`PATCH`/`DELETE` under
+  `/api/v1/{kind}/{id}/identifications`), additive `identification_qualifier` on the four material
+  record APIs, and write-path hooks across direct creation, `PUT` edits, quick add, propagation,
+  extraction, cutting establishment/delete, harvest seed conversion, `IMPORT-001`, sheet wizard,
+  `TAXONOMY-001` duplicate merge repoint/evidence, `BotanicalIdentity` delete reference guard, and
+  propagation reversal guard. Regenerated `backend/openapi.json` and `frontend/src/api/schema.d.ts`
+  with zero drift.
+- Added `frontend/src/identifications/` (`IdentificationCard`, `ReidentifyDialog` reusing
+  `ReferencePicker` and `IdentityCreateDialog`, provisional formatting) wired into Plant,
+  PlantGroup, SeedLot, and VegetativeLot overviews, action bars, read-only edit forms with
+  `Re-identify…`, directories, `recordPresentation.ts`, and physical labels. Left secondary read
+  surfaces (`search/`, `events/`, `lineage/`, `collection_views/`) for follow-up
+  `IDENTIFICATION-002` and `DATA-EXPORT-001` table registration for batch 16a integration.
+- Updated golden baselines (`scripts/fixtures/golden/scenarios.json`: `smoke` 57 identifications,
+  `comprehensive` 780 identifications, zero diffs on existing tables), `scripts/verification-impact.json`,
+  domain/user docs, and [docs/archive/IDENTIFICATION-001/handoff.md](archive/IDENTIFICATION-001/handoff.md).
+- Checks: backend ruff/format/mypy/unit (1,516 passed, 90.40% coverage), frontend
+  format/lint/typecheck/Vitest (159 files, 1,581 passed), PostgreSQL integration & golden
+  `0050 -> 0051 -> 0050 -> 0051` round-trip, `make golden-dataset-check` (35 passed),
+  `make golden-dataset-comprehensive-check` (29 passed), `make uat-instance-seed` & `validate` on
+  `comprehensive` (`baseline-verified`, visual QA at 1440px and 390px, instance removed),
+  `make api-check`, `check-features.py`, `make doc-links`, `test-verification-impact.py`, and
+  canonical FULL gate (`env -u REUSE FRESH=1 make verify-full AGENT_ID=neon-identification-001`) on
+  frozen HEAD.
+
 ## 2026-11-28 — v0.1.0-beta.11 release preparation
 
 - On `docs/release-beta-11` from `origin/main` `46dbb72`, realigned on `af7a96c` after `DOCS-005`

@@ -98,6 +98,9 @@ def test_history_preserved_guarded_and_empty_cycle(database_engine: Engine) -> N
                 delete_harvest(db, harvest_id)
                 db.commit()
         with database_engine.begin() as conn:
+            conn.execute(
+                text("DELETE FROM identifications WHERE plant_id = :id"), {"id": ids["plant"]}
+            )
             for table, key in (
                 ("record_media_links", "link"),
                 ("media_assets", "asset"),

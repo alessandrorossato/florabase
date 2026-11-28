@@ -746,7 +746,11 @@ def test_validation_detects_damage_only_in_the_damaged_copy(copies: list[str], s
     failed = run("validate", "--copy", name)
     assert failed.returncode == 1
     assert "quantity_value: expected null" in failed.stderr
-    execute(name, f"DELETE FROM seed_lots WHERE id = '{key}'")
+    execute(
+        name,
+        f"DELETE FROM identifications WHERE seed_lot_id = '{key}'; "
+        f"DELETE FROM seed_lots WHERE id = '{key}'",
+    )
     failed = run("validate", "--copy", name)
     assert failed.returncode == 1
     assert "managed record missing" in failed.stderr
