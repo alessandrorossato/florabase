@@ -28,6 +28,7 @@
     "FRONTEND-002": "baseline",
     "FRONTEND-001": "baseline",
     "IDENTITY-001": "baseline",
+    "IDENTIFICATION-001": "best-effort",
     "ATTACHMENT-001": "baseline",
     "TESTING-001": "baseline",
     "PROFILE-001": "baseline",

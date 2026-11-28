@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from florabase.collection_photos.model import RecordMediaLink
 from florabase.cuttings.model import PropagationAttempt, RootingObservation, VegetativeLot
 from florabase.events.model import Event
+from florabase.identifications.service import has_identification_after
 from florabase.lineage.service import lock_lineage_writes
 from florabase.plants.model import Plant, PlantGroup
 from florabase.propagation.reversal_schemas import (
@@ -170,7 +171,21 @@ def evaluate(
                 expected = result_snapshot(result)
             if result.lifecycle != receipt.result_lifecycle:
                 block("result_lifecycle_changed", "The result lifecycle changed after creation.")
-            if any(
+            newer_identification = isinstance(
+                result, (Plant, PlantGroup)
+            ) and has_identification_after(
+                database,
+                "plant" if isinstance(result, Plant) else "plant_group",
+                result.id,
+                receipt.created_at,
+            )
+            if newer_identification:
+                block(
+                    "result_structural_state_changed",
+                    "A newer identification was recorded after creation. Remove the newer "
+                    "identification first before reversing.",
+                )
+            elif any(
                 getattr(receipt, field) != value
                 for field, value in expected.items()
                 if field != "result_lifecycle"

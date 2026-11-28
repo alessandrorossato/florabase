@@ -300,7 +300,9 @@ async def apply_import(
                         "A selected record changed or the choice is stale; validate again"
                     )
                 selections[(row_number, key)] = option
-        created, existing, updated = apply(database, kind, data, selections)
+        created, existing, updated = apply(
+            database, kind, data, selections, actor_user_id=actor.user_id
+        )
         database.commit()
     except CsvFormatError as error:
         database.rollback()

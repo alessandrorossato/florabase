@@ -233,6 +233,8 @@ def create_plant_from_sowing(
     sowing_id: UUID,
     payload: PlantFromSowingCreate,
     resulting_lifecycle: str,
+    *,
+    actor_user_id: UUID | None = None,
 ) -> tuple[Plant, Sowing]:
     sowing = _lock_sowing(database, sowing_id)
     before_lifecycle = sowing.lifecycle
@@ -243,6 +245,7 @@ def create_plant_from_sowing(
             **payload.model_dump(),
             originating_sowing_id=sowing.id,
         ),
+        actor_user_id=actor_user_id,
     )
     sowing.lifecycle = resulting_lifecycle
     sowing.updated_at = datetime.now(UTC)
@@ -266,6 +269,8 @@ def create_plant_group_from_sowing(
     sowing_id: UUID,
     payload: PlantGroupFromSowingCreate,
     resulting_lifecycle: str,
+    *,
+    actor_user_id: UUID | None = None,
 ) -> tuple[PlantGroup, Sowing]:
     sowing = _lock_sowing(database, sowing_id)
     before_lifecycle = sowing.lifecycle
@@ -276,6 +281,7 @@ def create_plant_group_from_sowing(
             **payload.model_dump(),
             originating_sowing_id=sowing.id,
         ),
+        actor_user_id=actor_user_id,
     )
     sowing.lifecycle = resulting_lifecycle
     sowing.updated_at = datetime.now(UTC)
@@ -379,6 +385,8 @@ def create_plants_from_sowing_batch(
     database: Session,
     sowing_id: UUID,
     payload: SowingPotOnCreate,
+    *,
+    actor_user_id: UUID | None = None,
 ) -> tuple[list[Plant], Sowing]:
     sowing = _lock_sowing(database, sowing_id)
     if payload.expected_sowing_updated_at is not None and not _timestamps_match(
@@ -418,6 +426,7 @@ def create_plants_from_sowing_batch(
                     lifecycle=payload.plant_lifecycle,
                 ),
                 step_lifecycle,
+                actor_user_id=actor_user_id,
             )
             created.append(plant)
     return created, sowing

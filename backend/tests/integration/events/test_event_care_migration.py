@@ -155,6 +155,7 @@ def test_event_care_migration_preserves_data_and_guards_downgrade() -> None:
         command.upgrade(config, "head")
         with engine.begin() as conn:
             conn.execute(text("DELETE FROM events"))
+            conn.execute(text("DELETE FROM identifications"))
             conn.execute(text("DELETE FROM plants"))
             conn.execute(text("DELETE FROM botanical_identities"))
         engine.dispose()

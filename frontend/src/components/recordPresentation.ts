@@ -1,10 +1,17 @@
 import { createContext, useContext, useEffect } from "react";
 import type { BotanicalIdentityResponse } from "../botanical-identities/api";
+import type { IdentificationQualifier } from "../identifications/api";
+import {
+  formatQualifiedName,
+  formatQualifierShort,
+  isProvisionalQualifier,
+} from "../identifications/format";
 
 type Identity = Pick<BotanicalIdentityResponse, "id" | "display_label"> &
   Partial<BotanicalIdentityResponse>;
 export interface NamedRecord {
   label?: string | null;
+  identification_qualifier?: IdentificationQualifier | null;
   botanical_identity?: Identity;
   botanical_identity_id?: string;
   botanical_identity_display_label?: string;
@@ -32,6 +39,14 @@ export function recordIdentity(
       : undefined);
   return summary ? (identities.get(summary.id) ?? summary) : undefined;
 }
+export function recordQualifiedIdentityLabel(
+  record: NamedRecord | null | undefined,
+  identities: ReadonlyMap<string, BotanicalIdentityResponse> = new Map(),
+): string {
+  const identity = recordIdentity(record, identities);
+  const label = identity?.display_label.trim() ?? "";
+  return formatQualifiedName(label, record?.identification_qualifier);
+}
 export function recordDisplayName(
   record: NamedRecord | null | undefined,
   fallback: string,
@@ -39,19 +54,28 @@ export function recordDisplayName(
 ): string {
   const explicit = record?.label?.trim();
   if (explicit) return explicit;
+  const qualifier = record?.identification_qualifier;
+  const provisional = isProvisionalQualifier(qualifier);
   const identity = recordIdentity(record, identities);
   const scientific = identity?.scientific_name?.trim();
   const cultivar = identity?.cultivar_name?.trim();
   const common = identity?.common_name?.trim();
-  if (common) return common;
+  if (common) {
+    return provisional
+      ? `${common} (${formatQualifierShort(qualifier)})`
+      : common;
+  }
   if (
     cultivar &&
     cultivar.toLocaleLowerCase() !== scientific?.toLocaleLowerCase()
-  )
-    return cultivar;
-  if (scientific) return scientific;
+  ) {
+    return provisional
+      ? `${cultivar} (${formatQualifierShort(qualifier)})`
+      : cultivar;
+  }
+  if (scientific) return formatQualifiedName(scientific, qualifier);
   const summary = identity?.display_label.trim();
-  if (summary) return summary;
+  if (summary) return formatQualifiedName(summary, qualifier);
   return fallback;
 }
 export function useRecordName() {

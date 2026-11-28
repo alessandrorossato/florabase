@@ -20,6 +20,12 @@ from florabase.harvests.api import router as harvests_router
 from florabase.harvests.conversion_api import router as harvest_conversion_router
 from florabase.harvests.inventory_api import router as harvest_inventory_router
 from florabase.history.api import router as history_router
+from florabase.identifications.api import (
+    plant_groups_identifications_router,
+    plants_identifications_router,
+    seed_lots_identifications_router,
+    vegetative_lots_identifications_router,
+)
 from florabase.import_export.api import router as import_export_router
 from florabase.lineage.api import router as lineage_router
 from florabase.locations.api import router as locations_router
@@ -64,6 +70,10 @@ api_router.include_router(seed_lots_router)
 api_router.include_router(sowings_router)
 api_router.include_router(plants_router)
 api_router.include_router(plant_groups_router)
+api_router.include_router(plants_identifications_router)
+api_router.include_router(plant_groups_identifications_router)
+api_router.include_router(seed_lots_identifications_router)
+api_router.include_router(vegetative_lots_identifications_router)
 api_router.include_router(quick_add_router)
 api_router.include_router(plants_events_router)
 api_router.include_router(plant_groups_events_router)

@@ -13,6 +13,7 @@ from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.cuttings.model import PropagationAttempt, VegetativeLot
 from florabase.cuttings.schemas import AttemptCreate, VegetativeLotCreate
 from florabase.cuttings.service import create_lot, start_attempt
+from florabase.identifications.model import Identification
 from florabase.main import app
 from florabase.propagation.service import PropagationConflictError
 from florabase.reversals.model import OperationReceipt
@@ -397,6 +398,9 @@ def test_concurrent_partial_attempts_cannot_overdraw_exact_stock(database_engine
             )
             database.execute(
                 delete(PropagationAttempt).where(PropagationAttempt.vegetative_lot_id == lot_id)
+            )
+            database.execute(
+                delete(Identification).where(Identification.vegetative_lot_id == lot_id)
             )
             database.execute(delete(VegetativeLot).where(VegetativeLot.id == lot_id))
             database.execute(delete(BotanicalIdentity).where(BotanicalIdentity.id == identity_id))

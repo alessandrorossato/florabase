@@ -293,28 +293,45 @@ def test_dependency_blocks(
         assert code == 201, body
     else:
         with Session(bind=database_connection, join_transaction_mode="create_savepoint") as db:
+            from support.identifications import attach_initial_identification
+
+            from florabase.identifications.model import IdentificationBasis, IdentificationQualifier
+            from florabase.identifications.schemas import IdentificationCreate
+            from florabase.identifications.service import reidentify
+
             record = db.get(Plant if kind == "plant" else PlantGroup, UUID(result_id))
             assert isinstance(record, (Plant, PlantGroup))
             if dependency == "identity":
-                record.botanical_identity_id = UUID(records["source_identity"])
+                reidentify(
+                    db,
+                    "plant" if kind == "plant" else "plant_group",
+                    record.id,
+                    IdentificationCreate(
+                        botanical_identity_id=UUID(records["source_identity"]),
+                        basis=IdentificationBasis.UNKNOWN,
+                        qualifier=IdentificationQualifier.NONE,
+                    ),
+                )
             elif dependency == "group_quantity":
                 assert isinstance(record, PlantGroup)
                 record.quantity_value = 8
             elif dependency == "produced_seed_lot":
-                db.add(
-                    SeedLot(
-                        botanical_identity_id=record.botanical_identity_id,
-                        source_kind="collection_produced",
-                        producer_plant_id=record.id,
-                    )
+                child_lot = SeedLot(
+                    botanical_identity_id=record.botanical_identity_id,
+                    source_kind="collection_produced",
+                    producer_plant_id=record.id,
                 )
+                db.add(child_lot)
+                db.flush()
+                attach_initial_identification(db, child_lot)
             else:
-                db.add(
-                    Plant(
-                        botanical_identity_id=record.botanical_identity_id,
-                        originating_sowing_id=UUID(sowing),
-                    )
+                child_plant = Plant(
+                    botanical_identity_id=record.botanical_identity_id,
+                    originating_sowing_id=UUID(sowing),
                 )
+                db.add(child_plant)
+                db.flush()
+                attach_initial_identification(db, child_plant)
             db.commit()
     checked_kind, checked_id = (
         ("sowing", sowing) if dependency == "direct_lineage" else (kind, result_id)
@@ -414,6 +431,8 @@ def test_injected_failure_rolls_back_source_result_receipt(
 def test_concurrent_duplicate_reversal(database_engine: Engine) -> None:
     identity_id = uuid7()
     with Session(database_engine) as db:
+        from support.identifications import attach_initial_identification
+
         identity = BotanicalIdentity(id=identity_id, scientific_name=f"Reversal race {identity_id}")
         db.add(identity)
         db.flush()
@@ -424,6 +443,8 @@ def test_concurrent_duplicate_reversal(database_engine: Engine) -> None:
             quantity_is_approximate=False,
         )
         db.add(lot)
+        db.flush()
+        attach_initial_identification(db, lot)
         db.flush()
         sowing, _ = create_sowing_from_seed_lot(
             db,
@@ -462,8 +483,11 @@ def test_concurrent_duplicate_reversal(database_engine: Engine) -> None:
             assert result.lifecycle == "reversed"
     finally:
         with Session(database_engine) as db:
+            from florabase.identifications.model import Identification
+
             db.execute(delete(OperationReceipt).where(OperationReceipt.sowing_id == sowing_id))
             db.execute(delete(Sowing).where(Sowing.id == sowing_id))
+            db.execute(delete(Identification).where(Identification.seed_lot_id == lot_id))
             db.execute(delete(SeedLot).where(SeedLot.id == lot_id))
             db.execute(delete(BotanicalIdentity).where(BotanicalIdentity.id == identity_id))
             db.commit()

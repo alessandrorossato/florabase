@@ -172,7 +172,9 @@ def test_create_start_update_observe_and_establish_cutting_records() -> None:
 
     database.get.side_effect = lambda model, key, **_: stored.get((model, key))
     database.add.side_effect = persist
-    database.scalar.return_value = 0
+    database.scalar.side_effect = lambda stmt, *_, **__: (
+        None if "identifications" in str(stmt) else 0
+    )
     payload = FastCreate.model_validate(
         {
             "vegetative_lot": {
@@ -338,8 +340,18 @@ def test_cutting_directory_and_detail_routes_preserve_observations_and_unknown_c
     database.get.side_effect = lambda model, key, **_: records.get((model, key))
     database.scalars.side_effect = [[lot], [attempt], [observation]]
     identity = BotanicalIdentity(id=identity_id, scientific_name="Salvia rosmarinus")
-    database.execute.return_value = [(attempt, identity)]
-    database.scalar.return_value = receipt_id
+
+    def _execute_side_effect(stmt: object, *_args: object, **_kwargs: object) -> object:
+        if "identifications" in str(stmt):
+            mock_result = MagicMock()
+            mock_result.all.return_value = []
+            return mock_result
+        return [(attempt, identity)]
+
+    database.execute.side_effect = _execute_side_effect
+    database.scalar.side_effect = lambda stmt, *_, **__: (
+        None if "identifications" in str(stmt) else receipt_id
+    )
     result = api.list_lots(
         reader,
         database,
@@ -368,6 +380,7 @@ def test_cutting_directory_and_detail_routes_preserve_observations_and_unknown_c
         [(plant, receipt_id) for plant in plants],
         [(group, None) for group in groups],
     ]
+    database.scalar.side_effect = None
     database.scalar.return_value = 1  # An extracted individual from a rooted group.
     summary = api.propagation_summary(attempt.id, reader, database)
     assert len(summary.offspring) == 5
@@ -521,6 +534,7 @@ def test_lot_source_uses_concrete_mother_and_checks_purchase_transaction(case: s
         (Order, order_id): Order(id=order_id, supplier_id=uuid7()) if case == "mismatch" else None,
     }
     database.get.side_effect = lambda model, key, **_: records.get((model, key))
+    database.scalar.return_value = None
 
     def assign_defaults(lot: VegetativeLot) -> None:
         lot.created_at = lot.updated_at = now

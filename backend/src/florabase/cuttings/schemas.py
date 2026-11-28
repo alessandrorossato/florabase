@@ -12,6 +12,7 @@ from florabase.cuttings.model import (
     RootingStage,
     SourceKind,
 )
+from florabase.identifications.model import IdentificationQualifier
 from florabase.seed_lots.schemas import PartialDate, _notes, _single_line
 
 Line = Annotated[
@@ -113,6 +114,7 @@ class VegetativeLotUpdate(LotSource):
 class VegetativeLotResponse(LotSource):
     id: UUID
     botanical_identity_id: UUID
+    identification_qualifier: IdentificationQualifier = IdentificationQualifier.NONE
     initial_quantity: PositiveCuttingQuantity | None
     quantity: CuttingQuantity | None
     lifecycle: LotLifecycle

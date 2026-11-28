@@ -500,14 +500,14 @@ def test_group_split_exact_approximate_exceeded_reintegration_and_rollback(
     real_extract = plants_service.extract_plant
     extract_calls = 0
 
-    def fail_third_extract(database: Session, group_id: UUID, item: Any) -> Any:
+    def fail_third_extract(database: Session, group_id: UUID, item: Any, **kwargs: Any) -> Any:
         nonlocal extract_calls
         extract_calls += 1
         if extract_calls == 3:
             raise plants_service.PlantDomainConflictError(
                 "location_scope_mismatch", "Simulated split failure at 3"
             )
-        return real_extract(database, group_id, item)
+        return real_extract(database, group_id, item, **kwargs)
 
     monkeypatch.setattr(plants_service, "extract_plant", fail_third_extract)
     status_code, _, rollback_err = mutate(

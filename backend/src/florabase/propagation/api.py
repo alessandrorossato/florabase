@@ -12,6 +12,7 @@ from florabase.auth.dependencies import (
     require_owner,
 )
 from florabase.db.session import get_database_session
+from florabase.identifications.service import resolve_actor_user_id
 from florabase.plants.api import _plant_group_response, _plant_response
 from florabase.plants.service import (
     PlantDomainConflictError,
@@ -186,7 +187,9 @@ def pot_on_sowing(
 ) -> SowingPotOnResponse:
     require_owner(actor)
     try:
-        plants, sowing = create_plants_from_sowing_batch(database, sowing_id, payload)
+        plants, sowing = create_plants_from_sowing_batch(
+            database, sowing_id, payload, actor_user_id=resolve_actor_user_id(actor)
+        )
     except PropagationNotFoundError as error:
         raise HTTPException(404, detail={"code": error.code, "message": error.message}) from error
     except PropagationConflictError as error:

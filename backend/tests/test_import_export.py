@@ -508,7 +508,9 @@ def test_apply_dispatches_each_supported_type_through_domain_services(
         "create_plant_group",
     ):
         monkeypatch.setattr(
-            service, name, lambda _db, payload, _name=name: called.append((_name, payload))
+            service,
+            name,
+            lambda _db, payload, _name=name, **_kwargs: called.append((_name, payload)),
         )
 
     cases = {

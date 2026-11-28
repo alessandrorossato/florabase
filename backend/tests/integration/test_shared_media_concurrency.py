@@ -39,6 +39,11 @@ def test_asset_reference_races_serialize_and_fail_closed(
         )
         database.add(plant)
         database.flush()
+        if isinstance(plant, Plant):
+            from support.identifications import attach_initial_identification
+
+            attach_initial_identification(database, plant)
+            database.flush()
         asset = service.create_external_asset(
             database,
             ExternalAssetCreate(
@@ -118,6 +123,10 @@ def test_asset_reference_races_serialize_and_fail_closed(
                 text("DELETE FROM record_media_links WHERE media_asset_id = :id"), {"id": asset_id}
             )
             connection.execute(text("DELETE FROM media_assets WHERE id = :id"), {"id": asset_id})
+            if target == "plant":
+                connection.execute(
+                    text("DELETE FROM identifications WHERE plant_id = :id"), {"id": plant_id}
+                )
             connection.execute(
                 text(
                     f"DELETE FROM {'plants' if target == 'plant' else 'suppliers'} WHERE id = :id"

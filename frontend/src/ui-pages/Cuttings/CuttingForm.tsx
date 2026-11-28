@@ -12,6 +12,9 @@ import {
   setRecordRoute,
 } from "../../components/recordNavigation";
 import type { GeographicPlaceResponse } from "../../geographic-places/api";
+import type { IdentificationQualifier } from "../../identifications/api";
+import { ReadOnlyIdentityField } from "../../identifications/IdentificationCard";
+import { formatQualifiedName } from "../../identifications/format";
 import type { LocationResponse, LocationUsageScope } from "../../locations/api";
 import { OrderPicker } from "../../orders/OrderPicker";
 import type { PlantGroupResponse, PlantResponse } from "../../plants/api";
@@ -361,10 +364,12 @@ function MotherPicker({
   lot,
   change,
   disabled,
+  preserveIdentity = false,
 }: {
   lot: LotWrite;
   change: (lot: LotWrite) => void;
   disabled: boolean;
+  preserveIdentity?: boolean;
 }) {
   const [kind, setKind] = useState<"plant" | "plant_group">(
     lot.mother_plant_group_id ? "plant_group" : "plant",
@@ -426,8 +431,9 @@ function MotherPicker({
             ...lot,
             mother_plant_id: kind === "plant" ? id || null : null,
             mother_plant_group_id: kind === "plant_group" ? id || null : null,
-            botanical_identity_id:
-              mother?.botanical_identity_id ?? lot.botanical_identity_id,
+            botanical_identity_id: preserveIdentity
+              ? lot.botanical_identity_id
+              : (mother?.botanical_identity_id ?? lot.botanical_identity_id),
           });
         }}
       />
@@ -533,17 +539,26 @@ export function LotFields({
   lot,
   change,
   disabled,
+  identityReadOnly,
   children,
 }: {
   lot: LotWrite;
   change: (lot: LotWrite) => void;
   disabled: boolean;
+  identityReadOnly?: {
+    qualifier?: IdentificationQualifier;
+    onReidentify?: () => void;
+  };
   children: ReactNode;
 }) {
   const [identities, retryIdentities] = useCuttingData<
     BotanicalIdentityResponse[]
   >("/api/v1/botanical-identities");
   const knownMother = Boolean(lot.mother_plant_id ?? lot.mother_plant_group_id);
+  const currentIdentity =
+    identities.state === "ready"
+      ? identities.value.find((item) => item.id === lot.botanical_identity_id)
+      : undefined;
 
   return (
     <>
@@ -583,7 +598,12 @@ export function LotFields({
           }}
         />
         {lot.source_kind === "collection_produced" ? (
-          <MotherPicker lot={lot} change={change} disabled={disabled} />
+          <MotherPicker
+            lot={lot}
+            change={change}
+            disabled={disabled}
+            preserveIdentity={Boolean(identityReadOnly)}
+          />
         ) : (
           <ExternalOriginFields lot={lot} change={change} disabled={disabled} />
         )}
@@ -596,29 +616,44 @@ export function LotFields({
             }}
           />
         )}
-        <ReferencePicker
-          label="Botanical identity"
-          required={!knownMother}
-          value={lot.botanical_identity_id ?? ""}
-          disabled={disabled || identities.state !== "ready"}
-          choices={
-            identities.state === "ready"
-              ? identities.value.map((item) => ({
-                  id: item.id,
-                  label: item.display_label,
-                  scientificName: item.scientific_name,
-                }))
-              : []
-          }
-          onChange={(value) => {
-            change({ ...lot, botanical_identity_id: value || null });
-          }}
-          help={
-            knownMother && !lot.botanical_identity_id
-              ? "Defaults to the mother specimen’s identity."
-              : undefined
-          }
-        />
+        {identityReadOnly ? (
+          <ReadOnlyIdentityField
+            displayLabel={
+              currentIdentity
+                ? formatQualifiedName(
+                    currentIdentity.display_label,
+                    identityReadOnly.qualifier,
+                  )
+                : "Loading botanical identity…"
+            }
+            disabled={disabled}
+            onReidentify={identityReadOnly.onReidentify}
+          />
+        ) : (
+          <ReferencePicker
+            label="Botanical identity"
+            required={!knownMother}
+            value={lot.botanical_identity_id ?? ""}
+            disabled={disabled || identities.state !== "ready"}
+            choices={
+              identities.state === "ready"
+                ? identities.value.map((item) => ({
+                    id: item.id,
+                    label: item.display_label,
+                    scientificName: item.scientific_name,
+                  }))
+                : []
+            }
+            onChange={(value) => {
+              change({ ...lot, botanical_identity_id: value || null });
+            }}
+            help={
+              knownMother && !lot.botanical_identity_id
+                ? "Defaults to the mother specimen’s identity."
+                : undefined
+            }
+          />
+        )}
         <TextField
           label="Material lot label"
           value={lot.label}

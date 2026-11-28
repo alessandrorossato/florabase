@@ -41,6 +41,11 @@ def test_replacement_waits_for_concurrent_primary_photo_deletion(
         )
         database.add(plant)
         database.flush()
+        if isinstance(plant, Plant):
+            from support.identifications import attach_initial_identification
+
+            attach_initial_identification(database, plant)
+            database.flush()
         old_reference = ExternalImageReference(
             **{f"{target}_id": plant.id},
             image_url="https://images.example.test/old.jpg",
@@ -139,6 +144,10 @@ def test_replacement_waits_for_concurrent_primary_photo_deletion(
         assert remaining_identity is not None
         database.delete(remaining_reference)
         database.flush()
+        if target == "plant":
+            database.execute(
+                text("DELETE FROM identifications WHERE plant_id = :id"), {"id": plant_id}
+            )
         database.delete(remaining_plant)
         database.flush()
         database.delete(remaining_identity)

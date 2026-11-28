@@ -11,6 +11,7 @@ from PIL import Image
 from sqlalchemy import Connection, event, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from support.identifications import attach_initial_identification
 
 from florabase.attachments.model import Attachment
 from florabase.attachments.storage import AttachmentStorage
@@ -43,6 +44,8 @@ def fixture(database: Session) -> tuple[Plant, Plant, BotanicalIdentity]:
     b = Plant(botanical_identity_id=identity.id, direct_origin_kind="unknown", label="Plant B")
     database.add_all([a, b])
     database.flush()
+    attach_initial_identification(database, a)
+    attach_initial_identification(database, b)
     return a, b, identity
 
 

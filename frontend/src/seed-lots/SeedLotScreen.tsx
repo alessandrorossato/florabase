@@ -49,6 +49,12 @@ import { sortDirectory } from "../components/directorySort";
 import { useEditRoute } from "../components/useEditRoute";
 import { BotanicalIdentityFilter } from "../harvests/BotanicalIdentityFilter";
 import { ConversionHistory } from "../harvests/ConversionHistory";
+import {
+  IdentificationCard,
+  ReadOnlyIdentityField,
+} from "../identifications/IdentificationCard";
+import { ReidentifyDialog } from "../identifications/ReidentifyDialog";
+import { formatQualifiedName } from "../identifications/format";
 import { OrderPicker } from "../orders/OrderPicker";
 import { PurchaseContextDialog } from "../orders/PurchaseContext";
 import { getOrder, type OrderDetail } from "../orders/api";
@@ -372,6 +378,11 @@ function Detail({
   onEdit,
   onPrimaryChanged,
   onConversionChanged,
+  onReidentify,
+  onIdentificationChanged,
+  identificationVersion,
+  identities,
+  onIdentityCreated,
   initialTab,
   headingRef,
   scientificName,
@@ -380,6 +391,11 @@ function Detail({
   onEdit: MouseEventHandler<HTMLButtonElement>;
   onPrimaryChanged?: (photo: PrimaryPhoto | null) => void;
   onConversionChanged?: () => void;
+  onReidentify?: () => void;
+  onIdentificationChanged?: () => void;
+  identificationVersion?: number;
+  identities?: BotanicalIdentityResponse[];
+  onIdentityCreated?: (identity: BotanicalIdentityResponse) => void;
   initialTab?: string;
   headingRef?: RefObject<HTMLHeadingElement | null>;
   scientificName?: string;
@@ -532,7 +548,10 @@ function Detail({
         secondary={
           <a href={`#/identities/${lot.botanical_identity.id}`}>
             <BotanicalName
-              label={lot.botanical_identity.display_label}
+              label={formatQualifiedName(
+                lot.botanical_identity.display_label,
+                lot.identification_qualifier,
+              )}
               scientificName={scientificName}
             />
           </a>
@@ -567,13 +586,24 @@ function Detail({
           ) : undefined
         }
         secondaryActions={
-          <ActionLink
-            icon="print"
-            className="button-link button--secondary"
-            href={labelComposerHref("seed-lot", lot.id)}
-          >
-            Print label
-          </ActionLink>
+          <>
+            {onReidentify && (
+              <ActionButton
+                type="button"
+                className="button--secondary"
+                onClick={onReidentify}
+              >
+                Re-identify…
+              </ActionButton>
+            )}
+            <ActionLink
+              icon="print"
+              className="button-link button--secondary"
+              href={labelComposerHref("seed-lot", lot.id)}
+            >
+              Print label
+            </ActionLink>
+          </>
         }
         editLabel="Edit seed lot"
         onEdit={onEdit}
@@ -617,6 +647,17 @@ function Detail({
           <RecordOverview
             facts={
               <>
+                <IdentificationCard
+                  kind="seed_lot"
+                  recordId={lot.id}
+                  recordLabel={recordName(lot, "Unlabelled seed lot")}
+                  currentIdentityId={lot.botanical_identity_id}
+                  identities={identities}
+                  refreshKey={`${lot.updated_at}:${String(identificationVersion ?? 0)}`}
+                  onRequestReidentify={onReidentify}
+                  onChanged={onIdentificationChanged}
+                  onIdentityCreated={onIdentityCreated}
+                />
                 <section
                   className="seed-fact-group"
                   aria-labelledby="seed-overview-acquisition"
@@ -896,6 +937,8 @@ export function SeedLotScreen({
   };
 
   const [editing, setEditing] = useState(false);
+  const [reidentifyOpen, setReidentifyOpen] = useState(false);
+  const [identificationVersion, setIdentificationVersion] = useState(0);
   const [form, setForm] = useState<FormState>(blankForm);
   const formElement = useRef<HTMLFormElement>(null);
   const addAnother = useRef(false);
@@ -928,7 +971,8 @@ export function SeedLotScreen({
         save.status === "saving" ||
         contextSaving ||
         context ||
-        candidateOrderId
+        candidateOrderId ||
+        reidentifyOpen
       )
         return false;
       return (
@@ -1670,7 +1714,10 @@ export function SeedLotScreen({
                 items={[
                   {
                     label: "Botanical identity",
-                    value: selected.botanical_identity.display_label,
+                    value: formatQualifiedName(
+                      selected.botanical_identity.display_label,
+                      selected.identification_qualifier,
+                    ),
                   },
                 ]}
               />
@@ -1741,28 +1788,41 @@ export function SeedLotScreen({
               label: selected ? "Essentials" : "Identity",
               content: (
                 <>
-                  <ReferencePicker
-                    label="Botanical identity"
-                    help="A shared botanical identity keeps the botanical name consistent across records; it does not establish lineage."
-                    required
-                    disabled={pending}
-                    choices={references.identities.map((item) => ({
-                      id: item.id,
-                      label: item.display_label,
-                      scientificName: item.scientific_name,
-                    }))}
-                    value={form.botanicalIdentityId}
-                    onChange={(id) => {
-                      setForm((current) => ({
-                        ...current,
-                        botanicalIdentityId: id,
-                      }));
-                    }}
-                    onCreate={(query) => {
-                      openContext("identity", query);
-                    }}
-                    createLabel="Create identity"
-                  />
+                  {selected ? (
+                    <ReadOnlyIdentityField
+                      displayLabel={formatQualifiedName(
+                        selected.botanical_identity.display_label,
+                        selected.identification_qualifier,
+                      )}
+                      disabled={pending}
+                      onReidentify={() => {
+                        setReidentifyOpen(true);
+                      }}
+                    />
+                  ) : (
+                    <ReferencePicker
+                      label="Botanical identity"
+                      help="A shared botanical identity keeps the botanical name consistent across records; it does not establish lineage."
+                      required
+                      disabled={pending}
+                      choices={references.identities.map((item) => ({
+                        id: item.id,
+                        label: item.display_label,
+                        scientificName: item.scientific_name,
+                      }))}
+                      value={form.botanicalIdentityId}
+                      onChange={(id) => {
+                        setForm((current) => ({
+                          ...current,
+                          botanicalIdentityId: id,
+                        }));
+                      }}
+                      onCreate={(query) => {
+                        openContext("identity", query);
+                      }}
+                      createLabel="Create identity"
+                    />
+                  )}
                   {!selected && (
                     <p className="field-help seed-task-hint">
                       One seed lot represents one physical packet or bag. Add
@@ -2455,7 +2515,10 @@ export function SeedLotScreen({
                               secondary={
                                 <>
                                   <BotanicalName
-                                    label={lot.botanical_identity.display_label}
+                                    label={formatQualifiedName(
+                                      lot.botanical_identity.display_label,
+                                      lot.identification_qualifier,
+                                    )}
                                     scientificName={scientificNames.get(
                                       lot.botanical_identity_id,
                                     )}
@@ -2555,6 +2618,50 @@ export function SeedLotScreen({
                           scientificName={scientificNames.get(
                             selected.botanical_identity_id,
                           )}
+                          identities={references.identities}
+                          identificationVersion={identificationVersion}
+                          onReidentify={() => {
+                            setReidentifyOpen(true);
+                          }}
+                          onIdentityCreated={(created) => {
+                            setReferences((current) =>
+                              current
+                                ? {
+                                    ...current,
+                                    identities: [
+                                      ...current.identities,
+                                      created,
+                                    ],
+                                  }
+                                : current,
+                            );
+                          }}
+                          onIdentificationChanged={() => {
+                            setIdentificationVersion((value) => value + 1);
+                            void listSeedLots(capability)
+                              .then((lots) => {
+                                setInventory({ status: "ready", lots });
+                                const refreshed = lots.find(
+                                  (item) => item.id === selected.id,
+                                );
+                                if (refreshed) {
+                                  setForm((current) => ({
+                                    ...current,
+                                    botanicalIdentityId:
+                                      refreshed.botanical_identity_id,
+                                  }));
+                                }
+                              })
+                              .catch((failure: unknown) => {
+                                if (isExpectedAuthCancellation(failure)) return;
+                                if (
+                                  failure instanceof ApiError &&
+                                  failure.status === 401
+                                )
+                                  auth.sessionExpired();
+                                else setInventory({ status: "error" });
+                              });
+                          }}
                           onConversionChanged={() => {
                             void listSeedLots(capability)
                               .then((lots) => {
@@ -2597,6 +2704,46 @@ export function SeedLotScreen({
             </DirectoryWorkspace>
           </div>
           {edit.modal && editor}
+          {reidentifyOpen && selected && (
+            <ReidentifyDialog
+              kind="seed_lot"
+              recordId={selected.id}
+              recordLabel={recordName(selected, "Unlabelled seed lot")}
+              currentIdentityId={selected.botanical_identity_id}
+              identities={references.identities}
+              onIdentityCreated={(created) => {
+                setReferences((current) =>
+                  current
+                    ? {
+                        ...current,
+                        identities: [...current.identities, created],
+                      }
+                    : current,
+                );
+              }}
+              onClose={() => {
+                setReidentifyOpen(false);
+              }}
+              onSaved={(saved) => {
+                setReidentifyOpen(false);
+                setIdentificationVersion((value) => value + 1);
+                setForm((current) => ({
+                  ...current,
+                  botanicalIdentityId: saved.botanical_identity_id,
+                }));
+                void listSeedLots(capability)
+                  .then((lots) => {
+                    setInventory({ status: "ready", lots });
+                  })
+                  .catch((failure: unknown) => {
+                    if (isExpectedAuthCancellation(failure)) return;
+                    if (failure instanceof ApiError && failure.status === 401)
+                      auth.sessionExpired();
+                    else setInventory({ status: "error" });
+                  });
+              }}
+            />
+          )}
           {candidateOrderId && (
             <PurchaseContextDialog
               orderId={candidateOrderId}

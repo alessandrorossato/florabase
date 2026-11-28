@@ -27,14 +27,15 @@ reintegration` stays), `saved_views.owner_id` and `botanical_identity_reconcilia
 and the copied provider names/classification in `external_taxon_links` (ids, rank, status and
 dates stay), as the brief allows provider ids only.
 
-## Files (one CSV per exported table, 36, plus lineage)
+## Files (one CSV per exported table, 37, plus lineage)
 
 `botanical_identities`, `botanical_identity_names`, `botanical_identity_reconciliations`,
 `botanical_identity_cover_images`, `botanical_profiles`, `botanical_profile_native_ranges`,
 `external_taxon_links`, `wfo_links`, `wcvp_links`, `geographic_places` (only places referenced by
 the collection, plus their ancestors), `provenance_sites`, `locations`, `suppliers`, `orders`,
 `seed_lots`, `sowings`, `germination_observations`, `plants`, `plant_groups`, `events`,
-`event_measurement_corrections`, `vegetative_lots`, `propagation_attempts`,
+`event_measurement_corrections`, `vegetative_lots`, `identifications` (IDENTIFICATION-001,
+registered in batch 16a), `propagation_attempts`,
 `rooting_observations`, `harvests`, `harvest_items`, `harvest_material_inventory`,
 `harvest_material_dispositions`, `harvest_seed_lot_conversions`, `scheduled_activities`,
 `saved_views`, `attachments`, `media_assets`, `record_media_links`, `collection_primary_photos`,

@@ -24,6 +24,7 @@ from florabase.auth.service import bootstrap_owner
 from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.core.config import CookieMode, Environment, Settings, get_settings
 from florabase.db.session import get_database_session
+from florabase.identifications.model import Identification
 from florabase.import_wizard.service import SheetImportConflictError
 from florabase.locations.model import Location
 from florabase.locations.schemas import LocationCreate, LocationUsageScope
@@ -157,7 +158,15 @@ def _snapshot_collection(connection: Connection) -> dict[str, object]:
 
 def _wipe_collection(connection: Connection) -> None:
     with Session(bind=connection, join_transaction_mode="create_savepoint") as db:
-        for model in (Plant, PlantGroup, SeedLot, Location, Supplier, BotanicalIdentity):
+        for model in (
+            Identification,
+            Plant,
+            PlantGroup,
+            SeedLot,
+            Location,
+            Supplier,
+            BotanicalIdentity,
+        ):
             for obj in db.scalars(select(model)):
                 db.delete(obj)
         db.commit()
@@ -434,14 +443,14 @@ def test_auth_csrf_confirmation_mismatch_and_atomic_rollback(
             # 6. Atomic rollback when row k=2 fails in create_plant
             calls = 0
 
-            def fail_on_second(db: Session, payload: object) -> object:
+            def fail_on_second(db: Session, payload: object, **kwargs: object) -> object:
                 nonlocal calls
                 calls += 1
                 if calls == 2:
                     raise PlantDomainConflictError(
                         "simulated_conflict", "Simulated failure on row 2"
                     )
-                return real_create_plant(db, payload)  # type: ignore[arg-type]
+                return real_create_plant(db, payload, **kwargs)  # type: ignore[arg-type]
 
             monkeypatch.setattr("florabase.import_wizard.service.create_plant", fail_on_second)
             failed = await client.post(

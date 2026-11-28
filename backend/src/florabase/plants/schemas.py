@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from florabase.collection_photos.schemas import PrimaryPhotoResponse
+from florabase.identifications.model import IdentificationQualifier
 from florabase.plants.model import DirectOriginKind, PlantGroupLifecycle, PlantLifecycle
 from florabase.propagation.labels import MAX_BATCH_COUNT, expand_label_pattern
 from florabase.provenance_sites.schemas import ProvenanceSiteSummary
@@ -224,6 +225,7 @@ class PlantCommonResponse(BaseModel):
     primary_photo: PrimaryPhotoResponse | None = None
     botanical_identity_id: UUID
     botanical_identity: BotanicalIdentitySummary
+    identification_qualifier: IdentificationQualifier = IdentificationQualifier.NONE
     originating_sowing_id: UUID | None
     originating_propagation_attempt_id: UUID | None = None
     originating_sowing: OriginatingSowingSummary | None

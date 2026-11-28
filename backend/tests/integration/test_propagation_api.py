@@ -461,18 +461,21 @@ def test_concurrent_exact_consumption_cannot_oversubscribe(database_engine: Engi
     identity_id = uuid7()
     seed_lot_id = uuid7()
     with Session(database_engine) as database:
+        from support.identifications import attach_initial_identification
+
         database.add(
             BotanicalIdentity(id=identity_id, scientific_name=f"Concurrent {identity_id.hex}")
         )
-        database.add(
-            SeedLot(
-                id=seed_lot_id,
-                botanical_identity_id=identity_id,
-                quantity_kind="seed_count",
-                quantity_value=Decimal(10),
-                quantity_is_approximate=False,
-            )
+        initial_lot = SeedLot(
+            id=seed_lot_id,
+            botanical_identity_id=identity_id,
+            quantity_kind="seed_count",
+            quantity_value=Decimal(10),
+            quantity_is_approximate=False,
         )
+        database.add(initial_lot)
+        database.flush()
+        attach_initial_identification(database, initial_lot)
         database.commit()
     barrier = Barrier(2)
     payload = SeedLotSowingTransitionCreate.model_validate(
@@ -519,8 +522,13 @@ def test_concurrent_exact_consumption_cannot_oversubscribe(database_engine: Engi
             )
     finally:
         with Session(database_engine) as database:
+            from florabase.identifications.model import Identification
+
             database.execute(
                 delete(OperationReceipt).where(OperationReceipt.seed_lot_id == seed_lot_id)
+            )
+            database.execute(
+                delete(Identification).where(Identification.botanical_identity_id == identity_id)
             )
             database.execute(
                 delete(Plant).where(

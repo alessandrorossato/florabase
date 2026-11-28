@@ -48,7 +48,13 @@ def material_quantity(value: SeedQuantity | None) -> HarvestQuantity | None:
     )
 
 
-def create(database: Session, inventory_id: UUID, payload: ConversionCreate) -> Conversion:
+def create(
+    database: Session,
+    inventory_id: UUID,
+    payload: ConversionCreate,
+    *,
+    actor_user_id: UUID | None = None,
+) -> Conversion:
     # Shared lineage serialization comes before owner/stock locks. Ordinary stock writers
     # never acquire lineage locks; Harvest corrections use owner -> source, as here.
     lock_lineage_writes(database)
@@ -123,6 +129,7 @@ def create(database: Session, inventory_id: UUID, payload: ConversionCreate) -> 
             expected_viability_until=payload.expected_viability_until,
             notes=payload.notes,
         ),
+        actor_user_id=actor_user_id,
     )
     disposition = stock.record_disposition(database, inventory.id, disposition_payload)
     conversion = Conversion(

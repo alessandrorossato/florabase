@@ -878,6 +878,8 @@ def test_reconciliation_refuses_silent_merge_and_merges_duplicate_into_explicit_
 ) -> None:
     from datetime import UTC, date
 
+    from support.identifications import attach_initial_identification
+
     from florabase.botanical_profiles.model import BotanicalProfile, BotanicalProfileNativeRange
     from florabase.collection_photos.model import BotanicalIdentityCoverImage, MediaAsset
     from florabase.external_botany.model import ExternalTaxonLink
@@ -981,6 +983,10 @@ def test_reconciliation_refuses_silent_merge_and_merges_duplicate_into_explicit_
         )
         database.add_all([lot, plant, group, activity, asset])
         database.flush()
+        lot_ident = attach_initial_identification(database, lot)
+        plant_ident = attach_initial_identification(database, plant)
+        group_ident = attach_initial_identification(database, group)
+        database.flush()
 
         cover = BotanicalIdentityCoverImage(
             botanical_identity_id=dup_id,
@@ -1016,6 +1022,7 @@ def test_reconciliation_refuses_silent_merge_and_merges_duplicate_into_explicit_
         plant_id = str(plant.id)
         group_id = str(group.id)
         activity_id = str(activity.id)
+        expected_ident_ids = sorted([str(lot_ident.id), str(plant_ident.id), str(group_ident.id)])
         proposal_id = proposal.id
 
     # Merge refuses conflicting BotanicalProfile text unless profile_resolution='keep_survivor'
@@ -1063,6 +1070,7 @@ def test_reconciliation_refuses_silent_merge_and_merges_duplicate_into_explicit_
         "plant_group_ids": [group_id],
         "scheduled_activity_ids": [activity_id],
         "vegetative_lot_ids": [],
+        "identification_ids": expected_ident_ids,
     }
     assert event_rec["evidence"]["copied_profile_fields"] == ["uses"]
 

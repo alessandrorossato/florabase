@@ -331,6 +331,9 @@ def test_measurement_migration_round_trip_refuses_downgrade_with_measurements(
             command.downgrade(config, "20261013_0042")
         with database_engine.begin() as connection:
             connection.execute(text("DELETE FROM events WHERE kind = 'measurement'"))
+            connection.execute(
+                text("DELETE FROM identifications WHERE plant_id = :id"), {"id": plant_id}
+            )
             identity_id = connection.scalar(
                 text("DELETE FROM plants WHERE id = :id RETURNING botanical_identity_id"),
                 {"id": plant_id},
@@ -392,6 +395,9 @@ def test_measurement_correction_migration_refuses_downgrade_with_corrections(
         with database_engine.begin() as connection:
             connection.execute(text("DELETE FROM events WHERE id = :id"), {"id": event_id})
             assert not connection.scalar(text("SELECT count(*) FROM event_measurement_corrections"))
+            connection.execute(
+                text("DELETE FROM identifications WHERE plant_id = :id"), {"id": plant_id}
+            )
             identity_id = connection.scalar(
                 text("DELETE FROM plants WHERE id = :id RETURNING botanical_identity_id"),
                 {"id": plant_id},
