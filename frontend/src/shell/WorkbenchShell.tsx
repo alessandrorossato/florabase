@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useEffect,
   useId,
   useRef,
@@ -13,6 +15,7 @@ import { OverflowMenu } from "../components/ReferenceUI";
 import { TaskDialog } from "../components/TaskDialog";
 import { ThemeControl } from "../components/ThemeControl";
 import { CommandPalette } from "./CommandPalette";
+import { isNativeShell } from "../mobile/runtime";
 import { RecordSheet } from "./RecordSheet";
 import { SavedViewRemoval } from "./SavedViewRemoval";
 import {
@@ -29,6 +32,13 @@ import {
   type WorkspaceId,
 } from "./navigation";
 import { useSavedViewLinks, type SavedViewLink } from "./useSavedViewLinks";
+
+// MOBILE-005: post-scan quick actions and "Scan next label" (Android app only, lazily loaded).
+const NativeScanLayer = lazy(() =>
+  import("../mobile/NativeLabelScan").then((module) => ({
+    default: module.NativeScanLayer,
+  })),
+);
 
 const panelPreferenceKey = "florabase.workbench.panel-collapsed.v1";
 
@@ -863,6 +873,12 @@ export function WorkbenchShell({
             )}
           </div>
         </TaskDialog>
+      )}
+
+      {isNativeShell() && (
+        <Suspense fallback={null}>
+          <NativeScanLayer hash={hash} onNavigate={onNavigate} />
+        </Suspense>
       )}
 
       {recordOpen && (
