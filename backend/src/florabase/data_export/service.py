@@ -58,10 +58,11 @@ per table, readable in a spreadsheet (UTF-8) and by scripts.
 
 What is included
 - Collection records and their history: botanical identities and names, seed lots, sowings,
-  germination, plants, plant groups, events (with measurement corrections), vegetative lots,
-  propagation attempts and rooting, harvests and dispositions, locations, suppliers, orders,
-  provenance sites, the geographic places the collection uses, schedule, saved views, media
-  metadata and record photo links, and non-secret installation settings.
+  germination, plants, plant groups, identification history, events (with measurement
+  corrections), vegetative lots, propagation attempts and rooting, harvests and dispositions,
+  locations, suppliers, orders, provenance sites, the geographic places the collection uses,
+  schedule, saved views, media metadata and record photo links, and non-secret installation
+  settings.
 - lineage_edges.csv: every recorded source relationship (parent -> child).
 - External catalogue links (WFO, WCVP, GBIF): provider ids only, no licensed provider data.
 - files/: the photo files, only when "Include photos and files" was chosen.
