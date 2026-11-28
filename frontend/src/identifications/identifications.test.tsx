@@ -16,7 +16,11 @@ import {
 import { acquireTestAuth } from "../test/auth";
 import { pickReference } from "../test/referencePicker";
 import type { IdentificationHistoryResponse } from "./api";
-import { BACKFILLED_DATE_NOTICE, formatQualifiedName } from "./format";
+import {
+  BACKFILLED_DATE_NOTICE,
+  formatQualifiedName,
+  isGenusLevelName,
+} from "./format";
 import {
   IdentificationCard,
   ReadOnlyIdentityField,
@@ -342,6 +346,44 @@ describe("IdentificationCard", () => {
     );
     expect(
       screen.queryByRole("button", { name: "Remove" }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("sp. qualifier and system basis guards", () => {
+  test("isGenusLevelName accepts one-word genus names only", () => {
+    expect(isGenusLevelName("Hoya")).toBe(true);
+    expect(isGenusLevelName("Hoya sp.")).toBe(true);
+    expect(isGenusLevelName("Hoya spp.")).toBe(true);
+    expect(isGenusLevelName("Hoya australis")).toBe(false);
+    expect(isGenusLevelName("  ")).toBe(false);
+  });
+
+  test("dialog disables sp. for a species, hides Inherited from parent and labels none as No qualifier", async () => {
+    render(
+      <AuthContext.Provider value={authContextValue}>
+        <ReidentifyDialog
+          kind="plant"
+          recordId={plantId}
+          recordLabel="Shelf A"
+          currentIdentityId={carnosaId}
+          identities={identities}
+          onClose={vi.fn()}
+          onSaved={vi.fn()}
+        />
+      </AuthContext.Provider>,
+    );
+    const dialog = await screen.findByRole("dialog", { name: /Re-identify/i });
+    const qualifier = within(dialog).getByLabelText("Qualifier");
+    expect(
+      within(qualifier).getByRole("option", { name: /^sp\./ }),
+    ).toBeDisabled();
+    expect(
+      within(qualifier).getByRole("option", { name: "No qualifier" }),
+    ).toBeInTheDocument();
+    const basis = within(dialog).getByLabelText("Basis");
+    expect(
+      within(basis).queryByRole("option", { name: "Inherited from parent" }),
     ).not.toBeInTheDocument();
   });
 });

@@ -75,6 +75,33 @@ class IdentificationConflictError(Exception):
     message: str
 
 
+class IdentificationValidationError(IdentificationConflictError):
+    """A request that is well-formed but not meaningful for this identity (HTTP 422)."""
+
+
+_UNDETERMINED_SPECIES_MARKERS = frozenset({"sp", "sp.", "spp", "spp."})
+
+
+def require_qualifier_fits_identity(
+    qualifier: IdentificationQualifier, scientific_name: str
+) -> None:
+    """``sp.`` means "species undetermined", so it only fits a genus-level name.
+
+    A genus-level name is one word (``Hoya``), optionally already followed by ``sp.``/``spp.``.
+    """
+    if qualifier != IdentificationQualifier.SP:
+        return
+    words = scientific_name.split()
+    if words and words[-1].lower() in _UNDETERMINED_SPECIES_MARKERS:
+        words = words[:-1]
+    if len(words) != 1:
+        raise IdentificationValidationError(
+            "sp_requires_genus_identity",
+            "The sp. qualifier needs a genus-level identity (for example Hoya); "
+            "pick the genus or use cf. / aff. / provisional instead.",
+        )
+
+
 def _partial_date_columns(value: PartialDate | None) -> dict[str, object]:
     if value is None:
         return {
@@ -411,6 +438,8 @@ def reidentify(
             "botanical_identity_not_found", "Botanical identity not found"
         )
 
+    require_qualifier_fits_identity(payload.qualifier, identity.scientific_name)
+
     column = _TARGET_COLUMNS[target_kind]
     current = database.scalar(
         select(Identification).where(column == target_id, Identification.superseded_at.is_(None))
@@ -479,6 +508,9 @@ def update_latest_identification(
         row.basis = payload.basis.value
     if "qualifier" in fields:
         assert payload.qualifier is not None
+        row_identity = database.get(BotanicalIdentity, row.botanical_identity_id)
+        assert row_identity is not None
+        require_qualifier_fits_identity(payload.qualifier, row_identity.scientific_name)
         row.qualifier = payload.qualifier.value
     if "determined_by" in fields:
         row.determined_by = payload.determined_by

@@ -38,6 +38,7 @@ import {
   BASIS_OPTIONS,
   formatQualifiedName,
   QUALIFIER_OPTIONS,
+  isGenusLevelName,
   VERIFICATION_LEVEL_OPTIONS,
 } from "./format";
 
@@ -56,6 +57,9 @@ export interface ReidentifyDialogProps {
   onSaved: (saved: IdentificationResponse) => void;
   onIdentityCreated?: (identity: BotanicalIdentityResponse) => void;
 }
+
+const SP_HINT =
+  "sp. needs a genus-level identity (for example Hoya). Pick the genus, or use cf., aff. or provisional.";
 
 export function ReidentifyDialog({
   kind,
@@ -175,12 +179,31 @@ export function ReidentifyDialog({
       ? formatQualifiedName(selectedIdentity.display_label, qualifier)
       : null;
 
+  // `sp.` means "species undetermined": it only fits a genus-level (one-word) name.
+  const targetScientificName = isEditMode
+    ? editing.botanical_identity.scientific_name
+    : selectedIdentity?.scientific_name;
+  const spAllowed =
+    targetScientificName !== undefined &&
+    isGenusLevelName(targetScientificName);
+  const spBlocked = qualifier === "sp" && !spAllowed;
+  // "Inherited from parent" is a system value for derived records, not a user choice.
+  const basisOptions = BASIS_OPTIONS.filter(
+    (option) =>
+      option.value !== "lineage_default" ||
+      (isEditMode && editing.basis === "lineage_default"),
+  );
+
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     event.stopPropagation();
     if (saving || !csrfToken) return;
     if (!isEditMode && !identityId) {
       setError("Choose a botanical identity before saving.");
+      return;
+    }
+    if (spBlocked) {
+      setError(SP_HINT);
       return;
     }
     setSaving(true);
@@ -317,11 +340,24 @@ export function ReidentifyDialog({
                   }}
                 >
                   {QUALIFIER_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
+                    <option
+                      key={option.value}
+                      value={option.value}
+                      disabled={
+                        option.value === "sp" &&
+                        !spAllowed &&
+                        qualifier !== "sp"
+                      }
+                    >
                       {option.label}
                     </option>
                   ))}
                 </select>
+                {spBlocked && (
+                  <p className="field-help" role="status">
+                    {SP_HINT}
+                  </p>
+                )}
               </div>
 
               <div className="field">
@@ -336,7 +372,7 @@ export function ReidentifyDialog({
                     setBasis(event.currentTarget.value as IdentificationBasis);
                   }}
                 >
-                  {BASIS_OPTIONS.map((option) => (
+                  {basisOptions.map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}
                     </option>

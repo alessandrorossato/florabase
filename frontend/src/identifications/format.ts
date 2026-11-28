@@ -24,7 +24,7 @@ export const QUALIFIER_OPTIONS: readonly {
   label: string;
   shortLabel: string;
 }[] = [
-  { value: "none", label: "Confirmed (no qualifier)", shortLabel: "" },
+  { value: "none", label: "No qualifier", shortLabel: "" },
   { value: "cf", label: "cf. — compare with", shortLabel: "cf." },
   { value: "aff", label: "aff. — affinity to", shortLabel: "aff." },
   { value: "sp", label: "sp. — species undetermined", shortLabel: "sp." },
@@ -62,7 +62,7 @@ export function formatBasis(basis: IdentificationBasis): string {
 export function formatQualifier(
   qualifier: IdentificationQualifier | null | undefined,
 ): string {
-  if (!qualifier || qualifier === "none") return "Confirmed";
+  if (!qualifier || qualifier === "none") return "No qualifier";
   return (
     QUALIFIER_OPTIONS.find((item) => item.value === qualifier)?.label ??
     qualifier
@@ -124,4 +124,14 @@ export function formatQualifiedName(
     return `${qualifiedSci}${cultivarSuffix}`;
   }
   return `${trimmed} (provisional)`;
+}
+
+const UNDETERMINED_SPECIES_MARKERS = new Set(["sp", "sp.", "spp", "spp."]);
+
+/** One word (`Hoya`), optionally already followed by `sp.` / `spp.`. */
+export function isGenusLevelName(scientificName: string): boolean {
+  const words = scientificName.trim().split(/\s+/).filter(Boolean);
+  const last = words.at(-1)?.toLowerCase();
+  if (last !== undefined && UNDETERMINED_SPECIES_MARKERS.has(last)) words.pop();
+  return words.length === 1;
 }

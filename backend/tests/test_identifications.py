@@ -25,6 +25,7 @@ from florabase.identifications.schemas import (
 from florabase.identifications.service import (
     IdentificationConflictError,
     IdentificationNotFoundError,
+    IdentificationValidationError,
     default_initial_basis_and_received,
     resolve_actor_user_id,
 )
@@ -548,3 +549,49 @@ def test_identification_api_handlers_and_error_translation(monkeypatch: pytest.M
     # Unused imports keep PlantGroup/SeedLot covered if referenced; verify target kwargs too.
     assert PlantGroup.__tablename__ == "plant_groups"
     assert SeedLot.__tablename__ == "seed_lots"
+
+
+def test_sp_qualifier_requires_genus_level_identity() -> None:
+    fits = identifications_service.require_qualifier_fits_identity
+    for name in ("Hoya", "Hoya sp.", "Hoya spp.", "Hoya sp"):
+        fits(IdentificationQualifier.SP, name)
+    for qualifier in (
+        IdentificationQualifier.NONE,
+        IdentificationQualifier.CF,
+        IdentificationQualifier.AFF,
+        IdentificationQualifier.PROVISIONAL,
+    ):
+        fits(qualifier, "Hoya australis")
+    for name in ("Hoya australis", "Hoya australis subsp. tenuipes", "  "):
+        with pytest.raises(IdentificationValidationError) as error:
+            fits(IdentificationQualifier.SP, name)
+        assert error.value.code == "sp_requires_genus_identity"
+
+
+def test_identification_api_translates_validation_error_to_422(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    routes = {
+        route.operation_id: route.endpoint
+        for route in identifications_api.plants_identifications_router.routes
+        if isinstance(route, APIRoute) and route.operation_id is not None
+    }
+    monkeypatch.setattr(
+        identifications_api,
+        "reidentify",
+        lambda *_a, **_kw: (_ for _ in ()).throw(
+            IdentificationValidationError("sp_requires_genus_identity", "Genus only")
+        ),
+    )
+    actor = SimpleNamespace(owner=True, user_id=uuid7())
+    with pytest.raises(HTTPException) as error:
+        routes["createPlantIdentification"](
+            uuid7(),
+            IdentificationCreate(botanical_identity_id=uuid7(), qualifier="sp"),
+            Response(),
+            actor,
+            MagicMock(),
+        )
+    assert error.value.status_code == 422
+    detail: object = error.value.detail
+    assert detail == {"code": "sp_requires_genus_identity", "message": "Genus only"}

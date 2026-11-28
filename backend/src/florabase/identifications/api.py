@@ -21,6 +21,7 @@ from florabase.identifications.schemas import (
 from florabase.identifications.service import (
     IdentificationConflictError,
     IdentificationNotFoundError,
+    IdentificationValidationError,
     delete_latest_identification,
     list_identifications,
     reidentify,
@@ -35,11 +36,12 @@ Writer = Annotated[AuthenticatedActor, Depends(require_csrf)]
 def _translate(
     error: IdentificationNotFoundError | IdentificationConflictError,
 ) -> HTTPException:
-    code = (
-        status.HTTP_404_NOT_FOUND
-        if isinstance(error, IdentificationNotFoundError)
-        else status.HTTP_409_CONFLICT
-    )
+    if isinstance(error, IdentificationNotFoundError):
+        code = status.HTTP_404_NOT_FOUND
+    elif isinstance(error, IdentificationValidationError):
+        code = status.HTTP_422_UNPROCESSABLE_CONTENT
+    else:
+        code = status.HTTP_409_CONFLICT
     return HTTPException(status_code=code, detail={"code": error.code, "message": error.message})
 
 
