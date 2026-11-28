@@ -215,7 +215,12 @@ pasted label links, USB scanners).
 - **Entry points:** **Record → Open a label → Scan label**, and the static launcher shortcut
   **Scan label** (long press on the icon, `res/xml/shortcuts.xml`). The shortcut carries only the
   fixed action `io.github.alessandrorossato.florabase.SCAN_LABEL`, never a URL or record id; it only
-  opens the scanner. `QrScanActivity` is `exported="false"`.
+  opens the scanner. `QrScanActivity` is `exported="false"`. If the app is signed out, the scanner
+  opens right after sign-in. Because `MainActivity` is the exported launcher activity, another app
+  could send the same action and make Florabase show its scanner; the user sees the full-screen
+  camera, and a result can only navigate in-app through `labelRoute()`.
+- **Known limit:** for a stored-material label the sheet checks that the Harvest exists, not the
+  inventory row; a deleted inventory row under an existing Harvest is reported by the record page.
 - **After a scan:** the record opens with a **Label scanned** sheet (quick actions from the Record
   sheet's per-record list, without lineage) and a **Scan next label** bar for bench work. The sheet
   reads the record once with the same API as the record page to show its name, and reports a label

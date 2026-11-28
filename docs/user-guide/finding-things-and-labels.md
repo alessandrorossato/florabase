@@ -176,7 +176,7 @@ label from another Florabase server, or for a record that was deleted, shows *"T
 match a record on <your server>"*.
 
 You can also long-press the Florabase icon on your home screen and choose **Scan label** to open
-the app straight into the scanner.
+the app straight into the scanner (if you are signed out, it opens right after you sign in).
 
 If you declined camera access permanently, the app shows **Open Android settings**: there, under
 **Permissions → Camera**, choose **Allow only while using the app**, then come back and scan again.
