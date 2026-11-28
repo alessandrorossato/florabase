@@ -67,6 +67,20 @@
   columns to `reviewed_columns.json`, and identification history to the README list; the contract
   tests fail until it is.
 
+## 2026-11-28 — Native QR label scanner in the Android app (`MOBILE-005`)
+
+- On `feat/mobile-005-qr-scanner` from `origin/main` `524da27` (Claude implementation thread,
+  batch 16b). In-repo `QrScannerPlugin` + `QrScanActivity` on AndroidX CameraX and ZXing core
+  (Apache-2.0, no Play Services/ML Kit/Firebase); `CAMERA` requested only on Scan, optional camera
+  feature, non-exported scanner activity, data-free `SCAN_LABEL` launcher shortcut.
+- Frontend: native-only **Scan label** in the Record sheet, **Label scanned** quick-action sheet
+  (`frontend/src/mobile/scanActions.ts`) and **Scan next label** bench bar, lazily imported from
+  `frontend/src/mobile/NativeLabelScan.tsx`; every scanned value goes through `labelRoute()`.
+  PWA scanner, `labelRoute`, RecordSheet and label tests unchanged; web initial load +0.1 KB gzip.
+- `MobileReleaseContract` extended (`test_mobile_qr_scanner_contract`). The Move quick action is
+  left to `MOVE-001`, which wires its `MoveDialog` into the scan sheet. No migration, no backend
+  change.
+
 ## 2026-11-28 — v0.1.0-beta.11 release preparation
 
 - On `docs/release-beta-11` from `origin/main` `46dbb72`, realigned on `af7a96c` after `DOCS-005`

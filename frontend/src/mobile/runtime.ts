@@ -63,6 +63,17 @@ export interface CapacitorWebPrintBridge {
   print(options?: { jobName?: string }): Promise<void>;
 }
 
+/** MOBILE-005 in-repo plugin (QrScannerPlugin.java): returns the raw QR text only. */
+export interface CapacitorQrScannerBridge {
+  scan(): Promise<{ value?: unknown; cancelled?: boolean }>;
+  openAppSettings(): Promise<void>;
+  consumeLaunchAction(): Promise<{ action?: unknown }>;
+  addListener?(
+    eventName: "launchAction",
+    listenerFunc: (event: { action?: unknown }) => void,
+  ): Promise<CapacitorPluginListenerHandle> | CapacitorPluginListenerHandle;
+}
+
 export interface CapacitorPluginListenerHandle {
   remove(): Promise<void>;
 }
@@ -147,6 +158,7 @@ export interface CapacitorGlobal {
     LocalNotifications?: CapacitorLocalNotificationsBridge;
     Share?: CapacitorShareBridge;
     WebPrint?: CapacitorWebPrintBridge;
+    QrScanner?: CapacitorQrScannerBridge;
   };
   nativePromise?: <T = unknown>(
     pluginName: string,

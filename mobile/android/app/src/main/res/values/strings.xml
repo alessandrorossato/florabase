@@ -4,4 +4,11 @@
     <string name="title_activity_main">Florabase</string>
     <string name="package_name">io.github.alessandrorossato.florabase</string>
     <string name="custom_url_scheme">io.github.alessandrorossato.florabase</string>
+    <string name="shortcut_scan_label_short">Scan label</string>
+    <string name="shortcut_scan_label_long">Scan a Florabase label</string>
+    <string name="qr_scan_hint">Point the camera at a Florabase label.</string>
+    <string name="qr_scan_preview">Camera preview</string>
+    <string name="qr_scan_cancel">Cancel</string>
+    <string name="qr_scan_torch_on">Torch on</string>
+    <string name="qr_scan_torch_off">Torch off</string>
 </resources>

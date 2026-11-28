@@ -1,0 +1,195 @@
+import { act, cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+import { AuthContext, type AuthContextValue } from "../auth/context";
+import { acquireTestAuth } from "../test/auth";
+import { NativeScanButton, NativeScanLayer } from "./NativeLabelScan";
+import { scanSession } from "./scanSession";
+
+const plantId = "0190d2a8-0000-7000-8000-000000000002";
+const otherId = "0190d2a8-0000-7000-8000-000000000009";
+type CapacitorWindow = typeof globalThis & { Capacitor?: unknown };
+let auth: AuthContextValue;
+const scan = vi.fn<() => Promise<unknown>>();
+const openAppSettings = vi.fn(() => Promise.resolve());
+
+const fetch = vi.fn((path: string) =>
+  Promise.resolve(
+    path.includes(otherId)
+      ? new Response(JSON.stringify({ detail: "Not found" }), {
+          status: 404,
+          headers: { "Content-Type": "application/json" },
+        })
+      : new Response(
+          JSON.stringify({
+            id: plantId,
+            label: "Bench 3 basil",
+            botanical_identity: { display_label: "Ocimum basilicum" },
+          }),
+          { headers: { "Content-Type": "application/json" } },
+        ),
+  ),
+);
+
+beforeEach(async () => {
+  auth = (
+    await acquireTestAuth({
+      session: { user_id: "u", display_name: null },
+      csrfToken: "csrf",
+    })
+  ).auth;
+  vi.stubGlobal("fetch", fetch);
+  (globalThis as CapacitorWindow).Capacitor = {
+    isNativePlatform: () => true,
+    Plugins: {
+      QrScanner: {
+        scan,
+        openAppSettings,
+        consumeLaunchAction: () => Promise.resolve({}),
+      },
+    },
+  };
+});
+afterEach(() => {
+  cleanup();
+  act(() => {
+    scanSession.end();
+  });
+  vi.unstubAllGlobals();
+  fetch.mockClear();
+  scan.mockReset();
+  openAppSettings.mockClear();
+  delete (globalThis as CapacitorWindow).Capacitor;
+});
+
+function label(id: string) {
+  return { value: `https://florabase.example/#/plants/${id}` };
+}
+
+test("Scan label opens the scanned record through labelRoute", async () => {
+  scan.mockResolvedValueOnce(label(plantId));
+  const onRoute = vi.fn();
+  render(<NativeScanButton onRoute={onRoute} />);
+  await userEvent.click(screen.getByRole("button", { name: "Scan label" }));
+  expect(onRoute).toHaveBeenCalledWith(`#/plants/${plantId}`);
+  expect(scanSession.get()).toEqual({
+    route: `#/plants/${plantId}`,
+    sheetOpen: true,
+  });
+});
+
+test("an unrecognised code stays in the sheet with the web wording", async () => {
+  scan.mockResolvedValueOnce({ value: "javascript:alert(1)" });
+  const onRoute = vi.fn();
+  render(<NativeScanButton onRoute={onRoute} />);
+  await userEvent.click(screen.getByRole("button", { name: "Scan label" }));
+  expect(onRoute).not.toHaveBeenCalled();
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "That code is not a Florabase label.",
+  );
+});
+
+test("a permanent camera denial offers Android settings, without retrying", async () => {
+  scan.mockRejectedValueOnce(
+    Object.assign(new Error("denied"), {
+      code: "PERMISSION_DENIED",
+      data: { permanent: true },
+    }),
+  );
+  render(<NativeScanButton onRoute={vi.fn()} />);
+  await userEvent.click(screen.getByRole("button", { name: "Scan label" }));
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Open Android settings" }),
+  );
+  expect(openAppSettings).toHaveBeenCalledTimes(1);
+  expect(scan).toHaveBeenCalledTimes(1);
+});
+
+function mountLayer(hash: string) {
+  const onNavigate = vi.fn();
+  const view = render(
+    <AuthContext.Provider value={auth}>
+      <NativeScanLayer hash={hash} onNavigate={onNavigate} />
+    </AuthContext.Provider>,
+  );
+  return { onNavigate, view };
+}
+
+test("after a scan: quick actions, then Scan next from the bench bar", async () => {
+  act(() => {
+    scanSession.start(`#/plants/${plantId}`);
+  });
+  const { onNavigate, view } = mountLayer(`#/plants/${plantId}`);
+  const sheet = screen.getByRole("dialog", { name: "Label scanned" });
+  expect(await within(sheet).findByText("Bench 3 basil")).toBeVisible();
+  const actions = within(sheet).getByRole("navigation", {
+    name: "Quick actions for this Plant",
+  });
+  expect(
+    within(actions)
+      .getAllByRole("link")
+      .map((link) => link.textContent),
+  ).toEqual(["Add Journal entry", "Print label"]);
+  await userEvent.click(
+    within(actions).getByRole("link", { name: "Add Journal entry" }),
+  );
+  expect(onNavigate).toHaveBeenCalledWith(
+    `#/plants/${plantId}?tab=events&entry=new`,
+  );
+
+  // Back on the record after saving: the bench bar offers Scan next.
+  view.rerender(
+    <AuthContext.Provider value={auth}>
+      <NativeScanLayer
+        hash={`#/plants/${plantId}?tab=events`}
+        onNavigate={onNavigate}
+      />
+    </AuthContext.Provider>,
+  );
+  const bar = screen.getByRole("region", { name: "Label scanning" });
+  scan.mockResolvedValueOnce({
+    value: `https://florabase.example/#/plant-groups/${otherId}`,
+  });
+  await userEvent.click(
+    within(bar).getByRole("button", { name: "Scan next label" }),
+  );
+  expect(onNavigate).toHaveBeenLastCalledWith(`#/plant-groups/${otherId}`);
+  expect(scanSession.get().sheetOpen).toBe(true);
+});
+
+test("a label from another instance or a deleted record says so", async () => {
+  act(() => {
+    scanSession.start(`#/plants/${otherId}`);
+  });
+  mountLayer(`#/plants/${otherId}`);
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "This label does not match a record on this server.",
+  );
+  expect(
+    screen.queryByRole("navigation", { name: /Quick actions/ }),
+  ).toBeNull();
+  expect(screen.getByRole("button", { name: "Scan next label" })).toBeVisible();
+});
+
+test("Done or leaving the records ends the bench session", async () => {
+  act(() => {
+    scanSession.start(`#/plants/${plantId}`);
+    scanSession.closeSheet();
+  });
+  const { view } = mountLayer(`#/plants/${plantId}`);
+  await userEvent.click(screen.getByRole("button", { name: "Done" }));
+  expect(scanSession.get().route).toBeNull();
+
+  act(() => {
+    scanSession.start(`#/plants/${plantId}`);
+    scanSession.closeSheet();
+  });
+  view.rerender(
+    <AuthContext.Provider value={auth}>
+      <NativeScanLayer hash="#/dashboard" onNavigate={vi.fn()} />
+    </AuthContext.Provider>,
+  );
+  expect(scanSession.get().route).toBeNull();
+  expect(screen.queryByRole("region", { name: "Label scanning" })).toBeNull();
+});

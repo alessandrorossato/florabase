@@ -140,18 +140,47 @@ actions) on a **Seed lot**, **Plant**, **Plant group**, or **Stored material** r
 
 ## 4. Look up a record from a label QR code
 
-When you scan a printed Florabase QR label with your phone's camera app, it opens a link ending in
-`#/l/<type>/<id>`, which takes you straight to that **Seed lot**, **Plant**, **Plant group**, or
-**Stored material** detail page (asking you to sign in first if you are not signed in yet).
+When you scan a printed Florabase QR label with your phone's camera app, it opens the label's link
+(your QR base URL followed by `#/plants/<id>`, `#/plant-groups/<id>`, `#/seeds/<id>` or
+`#/harvests/<id>?inventory=<id>`), which takes you straight to that **Plant**, **Plant group**,
+**Seed lot**, or **Stored material** detail page (asking you to sign in first if you are not signed
+in yet).
 
-You can also look up any label directly inside Florabase without leaving the app:
+You can also look up any label directly inside Florabase, in the browser or in the Android app:
 
 1. Click **Record** in the left rail (or in the bottom bar on a phone).
 2. In the **Record** sheet, find the **Open a label** section:
-   - Paste or type the label's full URL or `#/l/...` path into **Label link** and click **Open**.
-   - Or, on a device with a camera and a browser that supports barcode scanning, click **Scan with
+   - Paste or type the label's full link into **Label link** and click **Open**. A USB barcode
+     scanner that types into the field works too.
+   - In a browser on a device with a camera and built-in barcode support, click **Scan with
      camera** and point the camera at the QR code on the label.
-3. Florabase resolves the label and opens the matching record's detail page immediately.
+   - In the **Android app**, tap **Scan label**. The first time, Android asks for camera access;
+     Florabase asks only when you tap Scan. Point the camera at the label (use **Torch on** in a
+     dark greenhouse) or tap **Cancel**.
+3. Florabase opens the matching record's detail page immediately. A code that is not a Florabase
+   label shows *"That code is not a Florabase label"* and opens nothing.
+
+### Working along a bench in the Android app
+
+After a scan the app opens the record and shows **Label scanned** with the record's quick actions:
+
+| Record | Quick actions |
+|---|---|
+| Plant, Plant group | Add Journal entry · Print label |
+| Seed lot | Print label |
+| Stored material | (open the record) |
+
+Every sheet also has **Scan next label**. After you save a Journal entry, the **Scan next label**
+bar stays at the bottom of the record so one tap reads the next label; tap **Done** to finish. A
+label from another Florabase server, or for a record that was deleted, shows *"This label does not
+match a record on <your server>"*.
+
+You can also long-press the Florabase icon on your home screen and choose **Scan label** to open
+the app straight into the scanner (if you are signed out, it opens right after you sign in).
+
+If you declined camera access permanently, the app shows **Open Android settings**: there, under
+**Permissions → Camera**, choose **Allow only while using the app**, then come back and scan again.
+The camera image is read on the phone only: no picture is saved or sent anywhere.
 
 <!-- TODO(DOC-04 screenshot): Record sheet open, highlight Open a label section with Label link input, Open button, and Scan with camera -->
 
