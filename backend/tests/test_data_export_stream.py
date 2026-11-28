@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 
 import florabase.main  # noqa: F401  (registers every model on Base.metadata)
 from florabase.attachments.storage import AttachmentStorage, AttachmentStorageError
-from florabase.core.config import Environment, Settings
+from florabase.core.config import CookieMode, Environment, Settings
 from florabase.data_export import api as export_api
 from florabase.data_export import service
 from florabase.data_export.registry import TABLES
@@ -286,21 +286,32 @@ def test_summary_counts_records_and_photo_bytes() -> None:
 
 
 def _settings(**values: object) -> Settings:
+    # Explicit values win over the FLORABASE_* environment of the dev/quality containers.
     return Settings.model_validate(
-        {"environment": Environment.TEST, "database_url": "postgresql+psycopg://unused", **values}
+        {
+            "environment": Environment.TEST,
+            "database_url": "postgresql+psycopg://unused",
+            "canonical_origin": "https://florabase.example",
+            "cookie_mode": CookieMode.SECURE,
+            "cors_origins": [],
+            **values,
+        }
     )
 
 
 def test_export_slots_refuse_when_busy_and_release() -> None:
     slots = [export_api.reserve_export_slot() for _ in range(export_api.MAX_CONCURRENT_EXPORTS)]
-    for slot in slots:
-        next(slot)
-    with pytest.raises(HTTPException) as refused:
-        next(export_api.reserve_export_slot())
+    try:
+        for slot in slots:
+            next(slot)
+        with pytest.raises(HTTPException) as refused:
+            next(export_api.reserve_export_slot())
+    finally:
+        # Closing an unstarted generator is a no-op, so this never over-releases.
+        for slot in slots:
+            slot.close()
     assert refused.value.status_code == 429
     assert cast(dict[str, str], refused.value.detail)["code"] == "export_in_progress"
-    for slot in slots:
-        slot.close()
     again = export_api.reserve_export_slot()
     next(again)
     again.close()
