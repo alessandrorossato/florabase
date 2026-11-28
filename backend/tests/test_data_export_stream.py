@@ -259,7 +259,9 @@ def test_without_files_and_byte_identical_repeat() -> None:
 def test_failure_and_client_abort_are_logged_without_content(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    caplog.set_level(logging.INFO)
+    # Running Alembic in-process (migration tests) disables existing loggers via fileConfig.
+    monkeypatch.setattr(service.logger, "disabled", False)
+    caplog.set_level(logging.INFO, logger=service.logger.name)
     session = cast(Session, _FakeSession(_data()))
     chunks = stream_export(session, ExportOptions(include_files=False), now=lambda: FIXED)
     assert next(chunks)

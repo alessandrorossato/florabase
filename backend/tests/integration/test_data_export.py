@@ -362,6 +362,9 @@ def test_a_photo_missing_during_the_export_is_counted_not_fatal(engine: Engine) 
 def test_a_failing_export_logs_where_without_content(
     engine: Engine, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
+    # Running Alembic in-process (migration tests) disables existing loggers via fileConfig.
+    monkeypatch.setattr(export_service.logger, "disabled", False)
+
     def broken(_database: Session) -> None:
         raise RuntimeError("secret row content")
 
@@ -405,9 +408,11 @@ def test_concurrent_full_exports_are_limited(engine: Engine) -> None:
 
 
 def test_a_client_that_stops_reading_is_logged(
-    engine: Engine, caplog: pytest.LogCaptureFixture
+    engine: Engine, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    caplog.set_level("INFO")
+    # Running Alembic in-process (migration tests) disables existing loggers via fileConfig.
+    monkeypatch.setattr(export_service.logger, "disabled", False)
+    caplog.set_level("INFO", logger=export_service.logger.name)
     with _snapshot(engine) as session:
         chunks = stream_export(session, ExportOptions(include_files=False), now=lambda: FIXED)
         assert next(chunks)
