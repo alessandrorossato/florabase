@@ -3758,7 +3758,7 @@
       "acceptance_criteria": [
         "PWA unchanged: labelRoute, RecordSheet and label tests pass without edits, zero @capacitor/* in frontend/package.json, native scanner code only in a lazily imported native chunk (web isolation test) and the web bundle delta is reported",
         "Every scanned value goes through labelRoute() unchanged (hostile values, other paths, query strings, credentials, >400 chars and non-UUID ids rejected); CAMERA is requested only on Scan, denied/permanently denied/no camera/cancel give clear messages with an Android settings hint and no retry loop",
-        "After a scan the record opens with its quick actions (Journal entry, Print label, Move via MOVE-001) and Scan next label; unknown or foreign-instance labels say they do not match a record on the connected server; unrecognised codes use the web wording",
+        "After a scan the record opens with its quick actions (Journal entry, Print label; MOVE-001 adds Move) and Scan next label; unknown or foreign-instance labels say they do not match a record on the connected server; unrecognised codes use the web wording",
         "MobileReleaseContract allowlists CAMERA, optional camera feature, non-exported QrScanActivity and a data-free SCAN_LABEL shortcut; resolved Gradle dependencies contain no com.google.android.gms, mlkit or firebase; emulator or device evidence is recorded"
       ],
       "dependencies": [
@@ -3766,7 +3766,7 @@
         "MOBILE-001"
       ],
       "priority": "P2",
-      "status": "in_progress"
+      "status": "implemented"
     }
   ]
 }
