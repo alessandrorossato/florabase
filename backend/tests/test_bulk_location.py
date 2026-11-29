@@ -1,4 +1,5 @@
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from typing import Any, cast
 from unittest.mock import MagicMock
 from uuid import uuid7
@@ -22,6 +23,7 @@ from florabase.bulk.schemas import (
 from florabase.events.service import EventDomainConflictError, EventReferenceNotFoundError
 from florabase.harvests.inventory_model import HarvestMaterialInventory as Inventory
 from florabase.locations.model import Location
+from florabase.moves import service as moves_service
 from florabase.sowings.model import Sowing
 
 NOW = datetime(2026, 10, 6, tzinfo=UTC)
@@ -86,6 +88,7 @@ def fixture(
         supports_sowings=True,
         supports_plants=True,
         supports_harvest_inventory=True,
+        supports_vegetative_lots=True,
     )
     row = service.MODELS[cast(BulkKind, kind)](
         id=uuid7(),
@@ -100,9 +103,9 @@ def fixture(
     db = MagicMock(spec=Session)
     db.get.return_value = target
     monkeypatch.setattr(
-        service, "_records", lambda *_args, **_kwargs: {(kind, row.id): (row, "Basil")}
+        moves_service, "_records", lambda *_args, **_kwargs: {(kind, row.id): (row, "Basil")}
     )
-    monkeypatch.setattr(service, "list_locations", lambda _db: [target])
+    monkeypatch.setattr(moves_service, "list_locations", lambda _db: [target])
     request = BulkLocationPreviewRequest(
         records=[BulkReference(kind=kind, id=row.id)], target_location_id=target.id
     )
@@ -117,7 +120,7 @@ def test_preview_and_domain_dispatch(monkeypatch: pytest.MonkeyPatch, kind: str)
     assert result.move_count == 1
     assert result.rows[0].current_location is None
     event = MagicMock()
-    monkeypatch.setattr(service, "create_event", event)
+    monkeypatch.setattr(moves_service, "create_event", event)
     applied = service.apply(
         cast(Session, db),
         BulkLocationApplyRequest(
@@ -141,7 +144,7 @@ def test_preview_and_domain_dispatch(monkeypatch: pytest.MonkeyPatch, kind: str)
 def test_apply_dates_plant_movement_events(monkeypatch: pytest.MonkeyPatch, kind: str) -> None:
     db, row, target, _request = fixture(monkeypatch, kind=kind)
     event = MagicMock()
-    monkeypatch.setattr(service, "create_event", event)
+    monkeypatch.setattr(moves_service, "create_event", event)
     service.apply(
         cast(Session, db),
         BulkLocationApplyRequest.model_validate(
@@ -206,7 +209,7 @@ def test_apply_refuses_without_mutation(monkeypatch: pytest.MonkeyPatch, change:
     elif change == "inactive":
         row.lifecycle = "exhausted"
     elif change == "missing":
-        monkeypatch.setattr(service, "_records", lambda *_args, **_kwargs: {})
+        monkeypatch.setattr(moves_service, "_records", lambda *_args, **_kwargs: {})
     else:
         row.location_id = target.id
         result = service.preview(cast(Session, db), request)
@@ -238,7 +241,9 @@ def test_grouped_lookup_and_labels(kind: str, lock: bool) -> None:
     )
     db = MagicMock(spec=Session)
     db.execute.return_value = [(row, "Basil")]
-    result = service._records(cast(Session, db), [BulkReference(kind=kind, id=row.id)], lock=lock)
+    result = moves_service._records(
+        cast(Session, db), [BulkReference(kind=kind, id=row.id)], lock=lock
+    )
     assert result[cast(BulkKind, kind), row.id][0] is row
     assert "Basil" in result[cast(BulkKind, kind), row.id][1]
     assert db.execute.call_count == 1
@@ -251,7 +256,7 @@ def test_unchanged_mixed_selection_not_written(monkeypatch: pytest.MonkeyPatch) 
         id=uuid7(), label="Already there", lifecycle="active", updated_at=NOW, location_id=target.id
     )
     monkeypatch.setattr(
-        service,
+        moves_service,
         "_records",
         lambda *_args, **_kwargs: {
             ("seed_lot", row.id): (row, "Packet"),
@@ -293,7 +298,7 @@ def test_route_rolls_back_safe_structured_failures(
     db, row, target, _request = fixture(monkeypatch)
     monkeypatch.setattr(api, "require_owner", lambda _actor: None)
 
-    def fail(*_args: Any) -> None:
+    def fail(*_args: Any, **_kwargs: Any) -> None:
         raise error
 
     monkeypatch.setattr(service, "apply", fail)
@@ -303,7 +308,9 @@ def test_route_rolls_back_safe_structured_failures(
         expected_target_updated_at=NOW,
     )
     with pytest.raises(HTTPException) as exception:
-        api.apply(payload, cast(Session, db), cast(AuthenticatedActor, None))
+        api.apply(
+            payload, cast(Session, db), cast(AuthenticatedActor, SimpleNamespace(user_id=None))
+        )
     assert exception.value.status_code in {404, 409}
     assert "sql" not in str(exception.value.detail)
     db.rollback.assert_called_once()
@@ -313,7 +320,7 @@ def test_route_rolls_back_safe_structured_failures(
 def test_routes_preview_failure_and_success(monkeypatch: pytest.MonkeyPatch) -> None:
     db, row, target, request = fixture(monkeypatch)
     monkeypatch.setattr(api, "require_owner", lambda _actor: None)
-    actor = cast(AuthenticatedActor, None)
+    actor = cast(AuthenticatedActor, SimpleNamespace(user_id=None))
     assert api.preview(request, cast(Session, db), actor).selected_count == 1
     result = api.apply(
         BulkLocationApplyRequest(

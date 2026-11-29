@@ -541,10 +541,13 @@ export function LotFields({
   disabled,
   identityReadOnly,
   children,
+  locationField,
 }: {
   lot: LotWrite;
   change: (lot: LotWrite) => void;
   disabled: boolean;
+  /** Edit mode (MOVE-001): wraps the picker in the read-only Move… field. */
+  locationField?: (picker: ReactNode) => ReactNode;
   identityReadOnly?: {
     qualifier?: IdentificationQualifier;
     onReidentify?: () => void;
@@ -671,14 +674,19 @@ export function LotFields({
           }}
         />
         {children}
-        <LocationField
-          scope="vegetative_lots"
-          value={lot.location_id}
-          disabled={disabled}
-          onChange={(location_id) => {
-            change({ ...lot, location_id });
-          }}
-        />
+        {(() => {
+          const picker = (
+            <LocationField
+              scope="vegetative_lots"
+              value={lot.location_id}
+              disabled={disabled}
+              onChange={(location_id) => {
+                change({ ...lot, location_id });
+              }}
+            />
+          );
+          return locationField ? locationField(picker) : picker;
+        })()}
         <NotesField
           value={lot.notes}
           onChange={(notes) => {

@@ -97,6 +97,9 @@ class VegetativeLotCreate(LotSource):
 
 class VegetativeLotUpdate(LotSource):
     expected_updated_at: datetime
+    # MOVE-001: a location change through PUT is recorded as a dated move ("Edited") unless
+    # this explicit correction flag asks for a plain overwrite without history.
+    location_correction: bool = False
     lifecycle: Literal["active", "exhausted", "discarded", "lost"]
     quantity: CuttingQuantity | None
 

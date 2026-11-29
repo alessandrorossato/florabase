@@ -331,7 +331,11 @@ it("retains disposition history, blocks removal and permits current correction",
   await userEvent.click(
     screen.getByRole("button", { name: "Edit stored material" }),
   );
-  await screen.findByLabelText("Storage Location");
+  // MOVE-001: an existing inventory shows its Location read-only, changed through Move….
+  expect(
+    await screen.findByText("Correct location without history"),
+  ).toBeInTheDocument();
+  expect(screen.queryByLabelText("Storage Location")).not.toBeInTheDocument();
   await userEvent.selectOptions(
     screen.getByLabelText("Inventory state"),
     "active",
@@ -344,9 +348,17 @@ it("retains disposition history, blocks removal and permits current correction",
   expect(api.saveInventory).toHaveBeenCalledWith(
     "item",
     "inventory",
-    expect.objectContaining({ state: "active", quantity: null }),
+    expect.objectContaining({
+      state: "active",
+      quantity: null,
+      location_correction: false,
+    }),
     "token",
     auth.capability,
+  );
+  // MOVE-001 review F1: without a correction the stale form Location is not sent.
+  expect(vi.mocked(api.saveInventory).mock.calls[0][2]).not.toHaveProperty(
+    "location_id",
   );
 });
 it("removes never-used tracking only after explicit confirmation", async () => {

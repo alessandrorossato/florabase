@@ -182,6 +182,8 @@ EXCLUDED_TABLES = {"auth_sessions", "login_throttles"}
 EXCLUDED_COLUMNS = {("users", "password_hash"), ("attachments", "storage_key")}
 # Random per copy like an id, and the only UUIDs that identify a row without being its key.
 VERSION_UUID_COLUMNS = {"wcvp_links": "version", "wfo_links": "version"}
+# Shared by the rows of one request and keyed nowhere; UUIDv7, so value order is creation order.
+BATCH_UUID_COLUMNS = {"material_movements": "batch_id"}
 UUID_PATTERN = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 EXIT_DOMAIN_INVALID = 1
 EXIT_BASELINE_MODIFIED = 3
@@ -1071,6 +1073,11 @@ def uuid_labels(database: Session) -> dict[str, str]:
             rows = list(database.scalars(select(column).order_by(column)))
         for ordinal, identifier in enumerate(rows):
             labels[str(identifier)] = f"{table.name}#{ordinal}"
+        batch = table.c.get(BATCH_UUID_COLUMNS.get(table.name, ""))
+        if batch is not None:
+            batches = database.scalars(select(batch).where(batch.is_not(None)).distinct())
+            for ordinal, identifier in enumerate(sorted(batches, key=str)):
+                labels[str(identifier)] = f"{table.name}.{batch.name}#{ordinal}"
     return labels
 
 

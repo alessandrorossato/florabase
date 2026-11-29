@@ -134,6 +134,7 @@ def test_schema_uses_native_types_named_constraints_and_only_one_botanical_table
         "harvest_material_inventory",
         "harvest_seed_lot_conversions",
         "locations",
+        "material_movements",
         "record_media_links",
         "login_throttles",
         "operation_receipts",

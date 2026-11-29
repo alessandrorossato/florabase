@@ -29,6 +29,10 @@ import {
 import { LineageStrip } from "../../lineage/LineageStrip";
 import { IdentificationCard } from "../../identifications/IdentificationCard";
 import { ReidentifyDialog } from "../../identifications/ReidentifyDialog";
+import type { LocationResponse } from "../../locations/api";
+import { ReadOnlyLocationField } from "../../move/LocationField";
+import { MoveDialog } from "../../move/MoveDialog";
+import { MoveHistoryCard } from "../../move/MoveHistoryCard";
 import type { IdentificationQualifier } from "../../identifications/api";
 import { formatQualifiedName } from "../../identifications/format";
 import { formatPartialDate } from "../../events/eventData";
@@ -307,7 +311,7 @@ export function LotPage({ id, token }: { id: string; token: string }) {
   const [data, retry] = useCuttingData<LotDetail>(`${lots}/${id}`, true);
   // Directory rows open Edit through ?action=edit, like the other collection directories.
   const [dialog, setDialog] = useState<
-    "start" | "edit" | "reidentify" | undefined
+    "start" | "edit" | "reidentify" | "move" | undefined
   >(editRequested() ? "edit" : undefined);
   const [identificationVersion, setIdentificationVersion] = useState(0);
   const lot = data.state === "ready" ? data.value : undefined;
@@ -341,6 +345,9 @@ export function LotPage({ id, token }: { id: string; token: string }) {
           onReidentify={() => {
             setDialog("reidentify");
           }}
+          onMove={() => {
+            setDialog("move");
+          }}
           onIdentificationChanged={() => {
             setIdentificationVersion((v) => v + 1);
             retry();
@@ -355,6 +362,10 @@ export function LotPage({ id, token }: { id: string; token: string }) {
           onReidentify={() => {
             clearEditRequest();
             setDialog("reidentify");
+          }}
+          onMove={() => {
+            clearEditRequest();
+            setDialog("move");
           }}
           close={() => {
             clearEditRequest();
@@ -376,6 +387,15 @@ export function LotPage({ id, token }: { id: string; token: string }) {
             setDialog(undefined);
             setIdentificationVersion((v) => v + 1);
             retry();
+          }}
+        />
+      )}
+      {lot && dialog === "move" && lot.lifecycle === "active" && (
+        <MoveDialog
+          targets={[{ kind: "vegetative_lot", id: lot.id }]}
+          onDone={(result) => {
+            setDialog(undefined);
+            if (result) retry();
           }}
         />
       )}
@@ -401,6 +421,7 @@ function LotRecord({
   onEdit,
   onStart,
   onReidentify,
+  onMove,
   onIdentificationChanged,
 }: {
   lot: LotDetail;
@@ -409,6 +430,7 @@ function LotRecord({
   onEdit: () => void;
   onStart: () => void;
   onReidentify: () => void;
+  onMove: () => void;
   onIdentificationChanged: () => void;
 }) {
   const [tab, setTab] = useRecordTab(`#/cuttings/lots/${id}`, lotTabs);
@@ -515,13 +537,24 @@ function LotRecord({
         }
         secondaryActions={
           lot.lifecycle !== "reversed" ? (
-            <button
-              type="button"
-              className="button--secondary"
-              onClick={onReidentify}
-            >
-              Re-identify…
-            </button>
+            <>
+              {lot.lifecycle === "active" && (
+                <button
+                  type="button"
+                  className="button--secondary"
+                  onClick={onMove}
+                >
+                  Move…
+                </button>
+              )}
+              <button
+                type="button"
+                className="button--secondary"
+                onClick={onReidentify}
+              >
+                Re-identify…
+              </button>
+            </>
           ) : undefined
         }
         editLabel="Edit vegetative lot"
@@ -568,6 +601,14 @@ function LotRecord({
                     lot.lifecycle !== "reversed" ? onReidentify : undefined
                   }
                   onChanged={onIdentificationChanged}
+                />
+                <MoveHistoryCard
+                  kind="vegetative_lot"
+                  recordId={id}
+                  refreshKey={lot.updated_at}
+                  onRequestMove={
+                    lot.lifecycle === "active" ? onMove : undefined
+                  }
                 />
                 <section aria-labelledby="cutting-lot-facts">
                   <h3 id="cutting-lot-facts">Material and source</h3>
@@ -767,6 +808,7 @@ function LotEditDialog({
   lifecycle,
   token,
   onReidentify,
+  onMove,
   close,
   refresh,
 }: {
@@ -774,6 +816,7 @@ function LotEditDialog({
   lifecycle: Schema["VegetativeLotUpdate"]["lifecycle"];
   token: string;
   onReidentify: () => void;
+  onMove: () => void;
   close: () => void;
   refresh: () => void;
 }) {
@@ -796,6 +839,13 @@ function LotEditDialog({
   });
   const [status, setStatus] = useState(lifecycle);
   const [quantity, setQuantity] = useState(lot.quantity);
+  const [correcting, setCorrecting] = useState(false);
+  const [locations] = useCuttingData<LocationResponse[]>("/api/v1/locations");
+  const currentLocation =
+    locations.state === "ready"
+      ? (locations.value.find((item) => item.id === lot.location_id)
+          ?.display_path ?? null)
+      : null;
   return (
     <SaveDialog
       title="Edit vegetative lot"
@@ -807,6 +857,7 @@ function LotEditDialog({
           expected_updated_at: lot.updated_at,
           lifecycle: status,
           quantity,
+          location_correction: correcting,
         };
         await saveCutting(`${lots}/${lot.id}`, payload, "PUT");
         refresh();
@@ -820,6 +871,28 @@ function LotEditDialog({
           qualifier: lot.identification_qualifier,
           onReidentify,
         }}
+        locationField={(picker) => (
+          <ReadOnlyLocationField
+            displayLabel={
+              lot.location_id
+                ? (currentLocation ??
+                  (locations.state === "loading" ? "Loading…" : null))
+                : null
+            }
+            onMove={lot.lifecycle === "active" ? onMove : undefined}
+            correcting={correcting}
+            onCorrectingChange={(open) => {
+              setCorrecting(open);
+              if (!open)
+                setDetails((current) => ({
+                  ...current,
+                  location_id: lot.location_id,
+                }));
+            }}
+          >
+            {picker}
+          </ReadOnlyLocationField>
+        )}
       >
         <Choice
           label="Lot status"

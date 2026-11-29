@@ -886,6 +886,25 @@
       "status": "implemented"
     },
     {
+      "id": "MOVE-001",
+      "category": "bulk",
+      "description": "Unified dated Move for every material record (Plant, PlantGroup, SeedLot, Sowing, Stored material, cuttings lot) with a reason and a per-record movement history, from the record, a bulk selection or a QR scan",
+      "acceptance_criteria": [
+        "Migration 20261129_0052 creates material_movements (single-target CHECK, partial occurred_on, reason, batch id, actor) for SeedLot, Sowing, Stored material and cuttings lots and records movement_history_started_at; Plants and PlantGroups keep Movement Events; no backfill of earlier moves",
+        "POST /api/v1/moves/preview and POST /api/v1/moves apply one dated, optionally reasoned move atomically with the bulk preview contract and stale-version refusal; bulk location delegates to the same service and gains cuttings lots; GET /api/v1/{kind}/{id}/moves lists newest-first history with derived from-location for Plant Events and honest recorded-since wording",
+        "Edit forms show the Location read-only with Move...; ordinary PUT location changes are recorded as an Edited move (Plants through the Journal movement path), a collapsed warned Correct location without history sends location_correction and records nothing, and clearing a location records nothing",
+        "One shared Move dialog (date Today by default, never undated, optional reason, preview, result) serves record pages, every bulk selection including cuttings lots, and the native QR scan sheet; each record Overview shows its Moves history",
+        "Backend unit, PostgreSQL integration (all six kinds, scope, stale, Edited/correction, out-of-order partial dates, delete guards), migration round-trip, data-export contract and frontend component tests pass"
+      ],
+      "dependencies": [
+        "BULK-002",
+        "LOCATION-001",
+        "MOBILE-005"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "ATTACHMENT-002",
       "category": "attachment",
       "description": "Implement guarded local attachment storage",

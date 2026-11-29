@@ -2,6 +2,23 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-11-29 — Unified dated Move and movement history (`MOVE-001`, batch 16b)
+
+- Implemented `MOVE-001` on `feat/move-001` from `origin/main` `97b0943` (writer `claude-move-001`;
+  registered after `BULK-002` as `implemented`, `best-effort` in `docs/release/scope-v1.json`).
+- Added migration `20261129_0052_material_movements.py` (append-only `material_movements` for
+  SeedLot, Sowing, Stored material and cuttings lots; `movement_history_started_at` in
+  `app_metadata`; no backfill; `events` unchanged).
+- Added `backend/src/florabase/moves/` (`POST /api/v1/moves/preview`, `POST /api/v1/moves`, six
+  `GET …/{id}/moves` history routes), bulk location delegation with the new `vegetative_lot` kind,
+  `Edited` moves on PUT location changes with an explicit `location_correction` escape, Location
+  delete guard and data-export registration.
+- Added `frontend/src/move/` (shared Move dialog, Moves history card, read-only location field with
+  warned correction) on all six record pages, every bulk selection (new Cuttings lots selection) and
+  the native QR scan sheet.
+- Updated golden pins, `scripts/verification-impact.json`, domain/user/operate docs and
+  [docs/archive/MOVE-001/handoff.md](archive/MOVE-001/handoff.md).
+
 ## 2026-11-28 — Batch 16a integration (DATA-EXPORT-001, IDENTIFICATION-001, MOBILE-005)
 
 - `ci/batch-16a` from `origin/main` `524da27` (writer `claude-batch-16a`) merges, in order,

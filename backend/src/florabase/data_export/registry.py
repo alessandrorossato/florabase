@@ -74,6 +74,7 @@ TABLES: tuple[ExportTable, ...] = (
     ExportTable("event_measurement_corrections"),
     ExportTable("vegetative_lots"),
     ExportTable("identifications", {"created_by_user_id": _OWNER}),
+    ExportTable("material_movements", {"created_by_user_id": _OWNER}),
     ExportTable("propagation_attempts"),
     ExportTable("rooting_observations"),
     ExportTable("harvests"),

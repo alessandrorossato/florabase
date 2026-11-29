@@ -166,11 +166,12 @@ After a scan the app opens the record and shows **Label scanned** with the recor
 
 | Record | Quick actions |
 |---|---|
-| Plant, Plant group | Add Journal entry · Print label |
-| Seed lot | Print label |
-| Stored material | (open the record) |
+| Plant, Plant group | Add Journal entry · Print label · Move… |
+| Seed lot | Print label · Move… |
+| Stored material | Move… |
 
-Every sheet also has **Scan next label**. After you save a Journal entry, the **Scan next label**
+**Move…** opens the same dated **Move to location** dialog as the record page; after **Done** the
+sheet closes on the record. Every sheet also has **Scan next label**. After you save a Journal entry, the **Scan next label**
 bar stays at the bottom of the record so one tap reads the next label; tap **Done** to finish. A
 label from another Florabase server, or for a record that was deleted, shows *"This label does not
 match a record on <your server>"*.

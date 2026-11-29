@@ -73,10 +73,10 @@
           "provenance.without_coordinates": 1
         },
         "baseline": {
-          "schema_revision": "20261128_0051",
+          "schema_revision": "20261129_0052",
           "volume": 12,
           "plan_sha256": "5afd6ffe46fce10ac62b1ef1233c9944d8c206bef9d407ce4396b5e6ce64b0d7",
-          "canonical_sha256": "bce50969ea5e0c274a644435ec9bdb7930a433fbf6be17da8adecd53bac90470",
+          "canonical_sha256": "e81eb431afbea0276edaef02d3247c406c329afd8f7b20b5520513d12b65c1d4",
           "media_files": 3,
           "media_sha256": "d3583210516d857e6f7c8c8c78a2c3e051d8fe31d001bb0f420c226bc5b39f6e",
           "scenario_keys_sha256": "e7d0d666d58604b23a8d3a8d8cd661b839265743501ad742225c3998a9ec7ffa",
@@ -168,6 +168,10 @@
             "locations": {
               "rows": 9,
               "sha256": "15c6474d4958efbaf1a903253dc65317b0eb841c886528d59a89df83afbf1a7e"
+            },
+            "material_movements": {
+              "rows": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
             },
             "media_assets": {
               "rows": 5,
@@ -287,6 +291,7 @@
           "harvests": 62,
           "identifications": 780,
           "locations": 34,
+          "material_movements": 6,
           "media_assets": 37,
           "native_range_applications": 2,
           "native_range_proposals": 3,
@@ -391,10 +396,10 @@
           "taxonomy.unresolved": 84
         },
         "baseline": {
-          "schema_revision": "20261128_0051",
+          "schema_revision": "20261129_0052",
           "volume": 420,
           "plan_sha256": "8a1da67623c1f9c77071cf39e9bd0346a72483fa2a71cf5f1438877eb81c8c3f",
-          "canonical_sha256": "8a0d4fa57090939f30f38a7cdb6ad8ec086343fcb5b27e22be5db51b572c1920",
+          "canonical_sha256": "d33931ada0e1a8ababbddf4d35db7b1fa0c8423c6bf6e810407c4a58869e382e",
           "media_files": 34,
           "media_sha256": "50894e8a2283bf88349875824e1d3615d70d15be2ff43f708038c72a715afb93",
           "scenario_keys_sha256": "f72fe62a3ec0bc139a4f6d18ba730e5218467d8a8fc98699214b38cfc5001971",
@@ -486,6 +491,10 @@
             "locations": {
               "rows": 34,
               "sha256": "8d22e80105d53793d8147cdba5497035afb98bde34675afbd04d9eb250d660eb"
+            },
+            "material_movements": {
+              "rows": 6,
+              "sha256": "1010bfe9bfc064099c7f0a4a64b5985237bf00d3961d2fb72a04fee2ce8edba7"
             },
             "media_assets": {
               "rows": 37,

@@ -149,6 +149,8 @@ function mockApi(handler: Handler) {
     if (path === "/api/v1/provenance-sites") return Promise.resolve(json([]));
     if (path.endsWith("/health"))
       return Promise.resolve(json({ status: "ok" }));
+    if (path.endsWith("/moves") && (!init?.method || init.method === "GET"))
+      return Promise.resolve(json({ items: [], recorded_since: null }));
     const response = handler(path, init);
     if (!response) throw new Error(`Unhandled request: ${path}`);
     return Promise.resolve(response);
@@ -611,6 +613,16 @@ test("selection shows complete details without internal identifiers and opens co
     place.display_path,
   );
   await openSection(user, "Inventory");
+  // MOVE-001: the edit form shows the location read-only; Move… changes it with history.
+  expect(screen.queryByLabelText("Storage location")).not.toBeInTheDocument();
+  expect(document.querySelector(".location-readonly")).toHaveTextContent(
+    location.display_path,
+  );
+  expect(
+    screen.getAllByRole("button", { name: "Move…" }).length,
+  ).toBeGreaterThan(0);
+  await user.click(screen.getByText("Correct location without history"));
+  expect(screen.getByRole("note")).toHaveTextContent(/no move is recorded/);
   expect(screen.getByLabelText("Storage location")).toHaveValue(
     location.display_path,
   );
@@ -1428,6 +1440,7 @@ test("retired current references remain visible in edit while ordinary retired c
     /retired/i,
   );
   await openSection(user, "Inventory");
+  await user.click(screen.getByText("Correct location without history"));
   expect(screen.getByLabelText("Storage location")).toHaveAccessibleDescription(
     /retired/i,
   );
@@ -1638,11 +1651,11 @@ test("BULK-001 successful move refreshes the directory, clears preview and retai
         return json(rows);
       }
       if (path === "/api/v1/locations") return json([target]);
-      if (path === "/api/v1/bulk/location/preview") {
+      if (path === "/api/v1/moves/preview") {
         const payload = JSON.parse(requestBody(init)) as {
-          records: { kind: string; id: string }[];
+          targets: { kind: string; id: string }[];
         };
-        expect(payload.records).toEqual(
+        expect(payload.targets).toEqual(
           rows.map((row) => ({ kind: "seed_lot", id: row.id })),
         );
         return json({
@@ -1666,12 +1679,49 @@ test("BULK-001 successful move refreshes the directory, clears preview and retai
           })),
         });
       }
-      if (path === "/api/v1/bulk/location/apply") {
+      if (path === "/api/v1/moves" && init?.method === "POST") {
+        const payload = JSON.parse(requestBody(init)) as {
+          occurred_on: { precision: string };
+          targets: { expected_updated_at: string }[];
+        };
+        expect(payload.occurred_on.precision).toBe("day");
+        expect(payload.targets).toHaveLength(2);
         rows[0] = lot({
           location_id: target.id,
           location: { id: target.id, display_path: target.display_path },
         });
-        return json({ moved_count: 1, unchanged_count: 1 });
+        const destination = {
+          id: target.id,
+          display_path: target.display_path,
+        };
+        return json({
+          batch_id: "01900000-0000-7000-8000-000000000aaa",
+          moved_count: 1,
+          unchanged_count: 1,
+          results: [
+            {
+              kind: "seed_lot",
+              id: rows[0].id,
+              label: "Blue packet",
+              status: "moved",
+              from_location: {
+                id: location.id,
+                display_path: location.display_path,
+              },
+              to_location: destination,
+              updated_at: rows[0].updated_at,
+            },
+            {
+              kind: "seed_lot",
+              id: rows[1].id,
+              label: "Blue second packet",
+              status: "unchanged",
+              from_location: destination,
+              to_location: destination,
+              updated_at: rows[0].updated_at,
+            },
+          ],
+        });
       }
       return undefined;
     }),
@@ -1699,6 +1749,7 @@ test("BULK-001 successful move refreshes the directory, clears preview and retai
   await user.click(
     await within(dialog).findByRole("button", { name: "Apply move (1)" }),
   );
+  await user.click(await within(dialog).findByRole("button", { name: "Done" }));
   await waitFor(() => {
     expect(reads).toBeGreaterThan(1);
   });

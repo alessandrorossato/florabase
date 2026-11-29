@@ -824,6 +824,33 @@
         "history-regression"
       ]
     },
+    "moves": {
+      "backend_dirs": [],
+      "integration_dirs": [],
+      "frontend_dirs": [
+        "frontend/src/move/"
+      ],
+      "backend": [
+        "backend/tests/test_moves.py"
+      ],
+      "integration": [
+        "backend/tests/integration/test_moves.py"
+      ],
+      "frontend": [],
+      "affects": [
+        "bulk-regression",
+        "seeds-regression",
+        "sowings-regression",
+        "plants-regression",
+        "harvest-regression",
+        "propagation-regression",
+        "locations-regression",
+        "events-regression",
+        "history-regression",
+        "import-export-regression",
+        "security-regression"
+      ]
+    },
     "bulk": {
       "backend_dirs": [
         "backend/tests/bulk/"
@@ -845,7 +872,8 @@
         "locations-regression",
         "events-regression",
         "history-regression",
-        "security-regression"
+        "security-regression",
+        "moves-regression"
       ]
     },
     "quick-add": {
@@ -1161,6 +1189,10 @@
       "suite_scope": "propagation",
       "affects": []
     },
+    "moves-regression": {
+      "suite_scope": "moves",
+      "affects": []
+    },
     "bulk-regression": {
       "suite_scope": "bulk",
       "affects": []
@@ -1438,6 +1470,16 @@
     {
       "prefix": "frontend/src/propagation/",
       "scope": "propagation",
+      "layer": "frontend"
+    },
+    {
+      "prefix": "backend/src/florabase/moves/",
+      "scope": "moves",
+      "layer": "backend"
+    },
+    {
+      "prefix": "frontend/src/move/",
+      "scope": "moves",
       "layer": "frontend"
     },
     {

@@ -38,6 +38,7 @@ from florabase.locations.service import (
     validate_location_scope,
 )
 from florabase.locations.service import display_path as location_display_path
+from florabase.moves.edits import keep_omitted_location, record_edit_move
 from florabase.orders.model import Order
 from florabase.plants.model import Plant, PlantGroup
 from florabase.provenance_sites.model import ProvenanceSite
@@ -317,6 +318,7 @@ def update_seed_lot(
 ) -> SeedLot:
     lock_lineage_writes(database)
     database.refresh(seed_lot, with_for_update=True)
+    payload = keep_omitted_location(payload, seed_lot.location_id)
     previous_identity_id = seed_lot.botanical_identity_id
     from florabase.harvests.conversion_model import HarvestSeedLotConversion
 
@@ -344,11 +346,21 @@ def update_seed_lot(
     validate_producer_assignment(
         database, seed_lot.id, payload.producer_plant_id, payload.producer_plant_group_id
     )
+    previous_location_id = seed_lot.location_id
     for field, value in _write_values(payload).items():
         if field != "location_id":
             setattr(seed_lot, field, value)
     assign_location(seed_lot, location)
     database.flush()
+    record_edit_move(
+        database,
+        kind="seed_lot",
+        record_id=seed_lot.id,
+        from_location_id=previous_location_id,
+        to_location_id=seed_lot.location_id,
+        correction=payload.location_correction,
+        actor_user_id=actor_user_id,
+    )
     if seed_lot.botanical_identity_id != previous_identity_id:
         append_identification_on_update(
             database,

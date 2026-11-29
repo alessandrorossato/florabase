@@ -31,6 +31,7 @@ from florabase.harvests.inventory_model import HarvestMaterialDisposition, Harve
 from florabase.harvests.model import Harvest, HarvestItem
 from florabase.identifications.model import Identification
 from florabase.locations.model import Location
+from florabase.moves.model import MaterialMovement
 from florabase.native_range_enrichment.model import (
     NativeRangeApplication,
     NativeRangeProposal,
@@ -77,6 +78,7 @@ assert all(
     for model in (WcvpLink, NativeRangeRevision, NativeRangeProposal, NativeRangeApplication)
 )
 assert WfoLink.__table__.metadata is target_metadata
+assert MaterialMovement.__table__.metadata is target_metadata
 assert ExternalTaxonLink.__table__.metadata is target_metadata
 assert ExternalProviderCache.__table__.metadata is target_metadata
 assert Order.__table__.metadata is target_metadata

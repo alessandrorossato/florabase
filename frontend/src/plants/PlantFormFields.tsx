@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { FieldLabel } from "../components/FieldLabel";
 import { ReferencePicker } from "../seed-lots/ReferencePicker";
 import { FieldHelp } from "../components/ContextualHelp";
@@ -27,7 +28,31 @@ export function PlantEssentialsFields({
   updateForm,
   locations,
   kind,
-}: FieldProps & { locations: LocationResponse[]; kind: "plant" | "group" }) {
+  locationField,
+}: FieldProps & {
+  locations: LocationResponse[];
+  kind: "plant" | "group";
+  /** Edit mode (MOVE-001): wraps the picker in the read-only Move… field. */
+  locationField?: (picker: ReactNode) => ReactNode;
+}) {
+  const picker = (
+    <ReferencePicker
+      id="plant-location"
+      label="Current location"
+      help="Current collection position; record movements in Journal to keep their history."
+      placeholder="Not recorded"
+      disabled={pending}
+      choices={locationsForScope(locations, "plants").map((location) => ({
+        id: location.id,
+        label: location.display_path,
+        retired: Boolean(location.retired_at),
+      }))}
+      value={form.locationId}
+      onChange={(id) => {
+        updateForm("locationId", id);
+      }}
+    />
+  );
   return (
     <>
       <div className="field">
@@ -89,22 +114,7 @@ export function PlantEssentialsFields({
           </FieldHelp>
         </fieldset>
       )}
-      <ReferencePicker
-        id="plant-location"
-        label="Current location"
-        help="Current collection position; record movements in Journal to keep their history."
-        placeholder="Not recorded"
-        disabled={pending}
-        choices={locationsForScope(locations, "plants").map((location) => ({
-          id: location.id,
-          label: location.display_path,
-          retired: Boolean(location.retired_at),
-        }))}
-        value={form.locationId}
-        onChange={(id) => {
-          updateForm("locationId", id);
-        }}
-      />
+      {locationField ? locationField(picker) : picker}
     </>
   );
 }

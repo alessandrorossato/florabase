@@ -2829,7 +2829,8 @@
               "sowing",
               "plant",
               "plant_group",
-              "harvest_inventory"
+              "harvest_inventory",
+              "vegetative_lot"
             ],
             "title": "Kind",
             "type": "string"
@@ -2902,7 +2903,8 @@
               "sowing",
               "plant",
               "plant_group",
-              "harvest_inventory"
+              "harvest_inventory",
+              "vegetative_lot"
             ],
             "title": "Kind",
             "type": "string"
@@ -2930,7 +2932,8 @@
               "sowing",
               "plant",
               "plant_group",
-              "harvest_inventory"
+              "harvest_inventory",
+              "vegetative_lot"
             ],
             "title": "Kind",
             "type": "string"
@@ -7867,6 +7870,52 @@
         "title": "ImportResultResponse",
         "type": "object"
       },
+      "InventoryCorrection": {
+        "additionalProperties": false,
+        "properties": {
+          "location_correction": {
+            "default": false,
+            "title": "Location Correction",
+            "type": "boolean"
+          },
+          "location_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Id"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HarvestQuantity-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "enum": [
+              "active",
+              "depleted"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "quantity"
+        ],
+        "title": "InventoryCorrection",
+        "type": "object"
+      },
       "InventoryLocation": {
         "properties": {
           "display_path": {
@@ -9082,6 +9131,286 @@
         ],
         "title": "MeasurementQuantity",
         "type": "string"
+      },
+      "MoveHistoryEntry": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "from_location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocationSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "occurred_on": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartialDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "source": {
+            "enum": [
+              "movement",
+              "event"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "to_location": {
+            "$ref": "#/components/schemas/LocationSummary"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "occurred_on",
+          "from_location",
+          "to_location",
+          "reason",
+          "created_at",
+          "created_by"
+        ],
+        "title": "MoveHistoryEntry",
+        "type": "object"
+      },
+      "MoveHistoryResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MoveHistoryEntry"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "recorded_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded Since"
+          }
+        },
+        "required": [
+          "items",
+          "recorded_since"
+        ],
+        "title": "MoveHistoryResponse",
+        "type": "object"
+      },
+      "MovePreviewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/BulkReference"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Targets",
+            "type": "array"
+          },
+          "to_location_id": {
+            "format": "uuid",
+            "title": "To Location Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "targets",
+          "to_location_id"
+        ],
+        "title": "MovePreviewRequest",
+        "type": "object"
+      },
+      "MoveRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_target_updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Target Updated At"
+          },
+          "occurred_on": {
+            "$ref": "#/components/schemas/PartialDate"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/BulkPrecondition"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Targets",
+            "type": "array"
+          },
+          "to_location_id": {
+            "format": "uuid",
+            "title": "To Location Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "targets",
+          "to_location_id",
+          "occurred_on"
+        ],
+        "title": "MoveRequest",
+        "type": "object"
+      },
+      "MoveResult": {
+        "properties": {
+          "batch_id": {
+            "format": "uuid",
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "moved_count": {
+            "title": "Moved Count",
+            "type": "integer"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/MoveTargetResult"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "unchanged_count": {
+            "title": "Unchanged Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "batch_id",
+          "moved_count",
+          "unchanged_count",
+          "results"
+        ],
+        "title": "MoveResult",
+        "type": "object"
+      },
+      "MoveTargetResult": {
+        "properties": {
+          "from_location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocationSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "seed_lot",
+              "sowing",
+              "plant",
+              "plant_group",
+              "harvest_inventory",
+              "vegetative_lot"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "moved",
+              "unchanged"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "to_location": {
+            "$ref": "#/components/schemas/LocationSummary"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "label",
+          "status",
+          "from_location",
+          "to_location",
+          "updated_at"
+        ],
+        "title": "MoveTargetResult",
+        "type": "object"
       },
       "NativeRangeIdentity": {
         "properties": {
@@ -11485,6 +11814,11 @@
             "$ref": "#/components/schemas/PlantGroupLifecycle",
             "default": "active"
           },
+          "location_correction": {
+            "default": false,
+            "title": "Location Correction",
+            "type": "boolean"
+          },
           "location_id": {
             "anyOf": [
               {
@@ -12056,6 +12390,11 @@
           "lifecycle": {
             "$ref": "#/components/schemas/PlantLifecycle",
             "default": "active"
+          },
+          "location_correction": {
+            "default": false,
+            "title": "Location Correction",
+            "type": "boolean"
           },
           "location_id": {
             "anyOf": [
@@ -16868,6 +17207,11 @@
             "$ref": "#/components/schemas/SeedLotLifecycle",
             "default": "active"
           },
+          "location_correction": {
+            "default": false,
+            "title": "Location Correction",
+            "type": "boolean"
+          },
           "location_id": {
             "anyOf": [
               {
@@ -19357,6 +19701,11 @@
           "lifecycle": {
             "$ref": "#/components/schemas/SowingLifecycle",
             "default": "active"
+          },
+          "location_correction": {
+            "default": false,
+            "title": "Location Correction",
+            "type": "boolean"
           },
           "location_id": {
             "anyOf": [
@@ -22146,6 +22495,11 @@
             ],
             "title": "Lifecycle",
             "type": "string"
+          },
+          "location_correction": {
+            "default": false,
+            "title": "Location Correction",
+            "type": "boolean"
           },
           "location_id": {
             "anyOf": [
@@ -29200,7 +29554,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/InventoryWrite"
+                "$ref": "#/components/schemas/InventoryCorrection"
               }
             }
           },
@@ -29418,6 +29772,49 @@
         "summary": "Disposition",
         "tags": [
           "harvest inventory"
+        ]
+      }
+    },
+    "/api/v1/harvest-inventory/{record_id}/moves": {
+      "get": {
+        "operationId": "listHarvestInventoryMoves",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveHistoryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List For Record",
+        "tags": [
+          "moves"
         ]
       }
     },
@@ -31909,6 +32306,124 @@
         ]
       }
     },
+    "/api/v1/moves": {
+      "post": {
+        "operationId": "createMove",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create",
+        "tags": [
+          "moves"
+        ]
+      }
+    },
+    "/api/v1/moves/preview": {
+      "post": {
+        "operationId": "previewMove",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MovePreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkLocationPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview",
+        "tags": [
+          "moves"
+        ]
+      }
+    },
     "/api/v1/orders": {
       "get": {
         "operationId": "listOrders",
@@ -33331,6 +33846,49 @@
         ]
       }
     },
+    "/api/v1/plant-groups/{record_id}/moves": {
+      "get": {
+        "operationId": "listPlantGroupMoves",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveHistoryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List For Record",
+        "tags": [
+          "moves"
+        ]
+      }
+    },
     "/api/v1/plant-groups/{result_id}/creation-reversal": {
       "get": {
         "operationId": "getPlantGroupCreationReversalEligibility",
@@ -34219,6 +34777,49 @@
         "summary": "Update For Record",
         "tags": [
           "identifications"
+        ]
+      }
+    },
+    "/api/v1/plants/{record_id}/moves": {
+      "get": {
+        "operationId": "listPlantMoves",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveHistoryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List For Record",
+        "tags": [
+          "moves"
         ]
       }
     },
@@ -37077,6 +37678,49 @@
         ]
       }
     },
+    "/api/v1/seed-lots/{record_id}/moves": {
+      "get": {
+        "operationId": "listSeedLotMoves",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveHistoryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List For Record",
+        "tags": [
+          "moves"
+        ]
+      }
+    },
     "/api/v1/seed-lots/{seed_lot_id}": {
       "get": {
         "operationId": "getSeedLot",
@@ -37538,6 +38182,49 @@
         "summary": "Create",
         "tags": [
           "sowings"
+        ]
+      }
+    },
+    "/api/v1/sowings/{record_id}/moves": {
+      "get": {
+        "operationId": "listSowingMoves",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveHistoryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List For Record",
+        "tags": [
+          "moves"
         ]
       }
     },
@@ -39450,6 +40137,49 @@
         "summary": "Update For Record",
         "tags": [
           "identifications"
+        ]
+      }
+    },
+    "/api/v1/vegetative-lots/{record_id}/moves": {
+      "get": {
+        "operationId": "listVegetativeLotMoves",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveHistoryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List For Record",
+        "tags": [
+          "moves"
         ]
       }
     }

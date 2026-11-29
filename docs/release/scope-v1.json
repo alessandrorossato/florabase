@@ -56,6 +56,7 @@
     "FN-03": "best-effort",
     "CARE-BULK-001": "best-effort",
     "BULK-002": "best-effort",
+    "MOVE-001": "best-effort",
     "ATTACHMENT-002": "baseline",
     "ATTACHMENT-003": "certify",
     "ATTACHMENT-004": "baseline",

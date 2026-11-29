@@ -25,6 +25,7 @@ from florabase.locations.service import (
     require_location_for_scope,
     validate_location_scope,
 )
+from florabase.moves.edits import keep_omitted_location, record_edit_move
 from florabase.seed_lots.model import SeedLot
 from florabase.seed_lots.schemas import PartialDate
 from florabase.sowings.model import GerminationObservation, Sowing
@@ -123,9 +124,16 @@ def assign_location(sowing: Sowing, location: Location | None) -> None:
     sowing.updated_at = datetime.now(UTC)
 
 
-def update_sowing(database: Session, sowing: Sowing, payload: SowingUpdate) -> Sowing:
+def update_sowing(
+    database: Session,
+    sowing: Sowing,
+    payload: SowingUpdate,
+    *,
+    actor_user_id: UUID | None = None,
+) -> Sowing:
     lock_lineage_writes(database)
     database.refresh(sowing, with_for_update=True)
+    payload = keep_omitted_location(payload, sowing.location_id)
     if (sowing.lifecycle == "reversed") != (payload.lifecycle.value == "reversed"):
         raise SowingDomainConflictError(
             "reversed_lifecycle_immutable",
@@ -174,11 +182,21 @@ def update_sowing(database: Session, sowing: Sowing, payload: SowingUpdate) -> S
         )
     except LineageCycleError as error:
         raise SowingDomainConflictError(error.code, error.message) from error
+    previous_location_id = sowing.location_id
     for field, value in _write_values(payload).items():
         if field != "location_id":
             setattr(sowing, field, value)
     assign_location(sowing, location)
     database.flush()
+    record_edit_move(
+        database,
+        kind="sowing",
+        record_id=sowing.id,
+        from_location_id=previous_location_id,
+        to_location_id=sowing.location_id,
+        correction=payload.location_correction,
+        actor_user_id=actor_user_id,
+    )
     return sowing
 
 

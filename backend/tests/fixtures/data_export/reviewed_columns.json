@@ -295,6 +295,23 @@
   "supports_vegetative_lots",
   "updated_at"
  ],
+ "material_movements": [
+  "batch_id",
+  "created_at",
+  "created_by_user_id",
+  "from_location_id",
+  "harvest_inventory_id",
+  "id",
+  "occurred_on_day",
+  "occurred_on_month",
+  "occurred_on_precision",
+  "occurred_on_year",
+  "reason",
+  "seed_lot_id",
+  "sowing_id",
+  "to_location_id",
+  "vegetative_lot_id"
+ ],
  "media_assets": [
   "attachment_id",
   "attribution",
