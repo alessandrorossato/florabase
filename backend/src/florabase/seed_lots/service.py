@@ -54,6 +54,7 @@ from florabase.seed_lots.schemas import (
     ProducerPlantGroupSummary,
     ProducerPlantSummary,
     SeedLotCreate,
+    SeedLotCrossSummary,
     SeedLotResponse,
     SeedLotUpdate,
     SeedQuantity,
@@ -274,12 +275,14 @@ def create_seed_lot(
     lock_lineage_writes(database)
     _lock_new_producers(database, payload)
     _require_references(database, payload)
-    seed_lot = SeedLot(id=uuid7(), **_write_values(payload))
+    seed_lot = SeedLot(id=uuid7(), cross_id=payload.cross_id, **_write_values(payload))
     validate_producer_assignment(
         database, seed_lot.id, payload.producer_plant_id, payload.producer_plant_group_id
     )
+    _validate_cross(database, seed_lot.id, payload, payload.cross_id)
     database.add(seed_lot)
     database.flush()
+    _refresh_crosses(database, payload.cross_id)
     basis, qualifier, received_as = _resolve_initial_seed_lot_identification(
         database,
         seed_lot,
@@ -301,6 +304,43 @@ def create_seed_lot(
     return seed_lot
 
 
+def _validate_cross(
+    database: Session,
+    seed_lot_id: UUID,
+    payload: SeedLotCreate | SeedLotUpdate,
+    cross_id: UUID | None,
+) -> None:
+    """CROSS-001: the cross's seed parent is the producer and its pollen line stays acyclic."""
+    if cross_id is None:
+        return
+    from florabase.crosses.service import (
+        CrossConflictError,
+        CrossNotFoundError,
+        validate_seed_lot_cross,
+    )
+
+    try:
+        validate_seed_lot_cross(
+            database,
+            seed_lot_id=seed_lot_id,
+            cross_id=cross_id,
+            producer_plant_id=payload.producer_plant_id,
+            producer_plant_group_id=payload.producer_plant_group_id,
+        )
+    except CrossNotFoundError as error:
+        raise SeedLotReferenceNotFoundError(error.code, error.message) from error
+    except CrossConflictError as error:
+        raise SeedLotDomainConflictError(error.code, error.message) from error
+
+
+def _refresh_crosses(database: Session, *cross_ids: UUID | None) -> None:
+    from florabase.crosses.service import refresh_status
+
+    for cross_id in dict.fromkeys(cross_ids):
+        if cross_id is not None:
+            refresh_status(database, cross_id)
+
+
 def assign_location(seed_lot: SeedLot, location: Location | None) -> None:
     """Assign a scope-validated Location without altering origin, quantity or lifecycle."""
     if location is not None:
@@ -318,6 +358,8 @@ def update_seed_lot(
 ) -> SeedLot:
     lock_lineage_writes(database)
     database.refresh(seed_lot, with_for_update=True)
+    previous_cross_id = seed_lot.cross_id
+    cross_id = payload.cross_id if "cross_id" in payload.model_fields_set else previous_cross_id
     payload = keep_omitted_location(payload, seed_lot.location_id)
     previous_identity_id = seed_lot.botanical_identity_id
     from florabase.harvests.conversion_model import HarvestSeedLotConversion
@@ -346,12 +388,15 @@ def update_seed_lot(
     validate_producer_assignment(
         database, seed_lot.id, payload.producer_plant_id, payload.producer_plant_group_id
     )
+    _validate_cross(database, seed_lot.id, payload, cross_id)
     previous_location_id = seed_lot.location_id
     for field, value in _write_values(payload).items():
         if field != "location_id":
             setattr(seed_lot, field, value)
+    seed_lot.cross_id = cross_id
     assign_location(seed_lot, location)
     database.flush()
+    _refresh_crosses(database, previous_cross_id, cross_id)
     record_edit_move(
         database,
         kind="seed_lot",
@@ -471,6 +516,35 @@ def _quantity(seed_lot: SeedLot) -> SeedQuantity | None:
     )
 
 
+def _cross_summaries(database: Session, cross_ids: list[UUID]) -> dict[UUID, SeedLotCrossSummary]:
+    if not cross_ids:
+        return {}
+    from florabase.crosses.model import Cross
+    from florabase.lineage.service import cross_evidence
+
+    crosses = list(database.scalars(select(Cross).where(Cross.id.in_(set(cross_ids)))))
+    result: dict[UUID, SeedLotCrossSummary] = {}
+    for cross_id, item in cross_evidence(database, crosses).items():
+        parent = item.pollen_parent
+        result[cross_id] = SeedLotCrossSummary(
+            id=item.id,
+            code=item.code,
+            occurred_on=item.occurred_on,
+            status=item.status,
+            pollen_kind=item.pollen_kind,
+            pollen_parent_kind=parent.kind if parent else None,
+            pollen_parent_id=parent.id if parent else None,
+            pollen_label=(
+                parent.label
+                if parent
+                else item.external_parent.name
+                if item.external_parent
+                else None
+            ),
+        )
+    return result
+
+
 def responses(database: Session, projections: list[SeedLotProjection]) -> list[SeedLotResponse]:
     from florabase.harvests.conversion_model import HarvestSeedLotConversion
 
@@ -494,6 +568,9 @@ def responses(database: Session, projections: list[SeedLotProjection]) -> list[S
         else {}
     )
     lot_ids = [item.seed_lot.id for item in projections]
+    cross_by_id = _cross_summaries(
+        database, [item.seed_lot.cross_id for item in projections if item.seed_lot.cross_id]
+    )
     primary_by_id = primary_summaries(database, "seed_lot", lot_ids)
     qualifiers_by_id = current_qualifiers_for_targets(database, "seed_lot", lot_ids)
     places = (
@@ -553,6 +630,8 @@ def responses(database: Session, projections: list[SeedLotProjection]) -> list[S
                     if item.producer_plant and item.producer_plant_identity
                     else None
                 ),
+                cross_id=seed_lot.cross_id,
+                cross=cross_by_id.get(seed_lot.cross_id) if seed_lot.cross_id else None,
                 producer_plant_group_id=seed_lot.producer_plant_group_id,
                 producer_plant_group=(
                     ProducerPlantGroupSummary(

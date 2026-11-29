@@ -20,6 +20,7 @@ from florabase.collection_photos.model import (
     RecordMediaLink,
 )
 from florabase.core.config import get_settings
+from florabase.crosses.model import Cross, ExternalParent
 from florabase.cuttings.model import PropagationAttempt, RootingObservation, VegetativeLot
 from florabase.db.base import Base
 from florabase.db.session import database_connect_args
@@ -79,6 +80,8 @@ assert all(
 )
 assert WfoLink.__table__.metadata is target_metadata
 assert MaterialMovement.__table__.metadata is target_metadata
+assert Cross.__table__.metadata is target_metadata
+assert ExternalParent.__table__.metadata is target_metadata
 assert ExternalTaxonLink.__table__.metadata is target_metadata
 assert ExternalProviderCache.__table__.metadata is target_metadata
 assert Order.__table__.metadata is target_metadata

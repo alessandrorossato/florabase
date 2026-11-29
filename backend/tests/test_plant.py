@@ -498,7 +498,8 @@ def reintegration_database(
     later_events: list[Event] | None = None,
 ) -> MagicMock:
     database = MagicMock()
-    database.scalar.side_effect = [receipt, group, plant, seed_lot_count, None, cutoff]
+    # CROSS-001: two cross lookups (pollen parent of a lot, parent of a cross) follow the lot count.
+    database.scalar.side_effect = [receipt, group, plant, seed_lot_count, 0, None, None, cutoff]
     database.get.return_value = event
     database.scalars.side_effect = [
         later_plant_receipts or [],

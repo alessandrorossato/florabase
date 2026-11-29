@@ -8,6 +8,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Numeric,
     SmallInteger,
@@ -135,6 +136,23 @@ class SeedLot(Base):
             "AND regexp_replace(notes, E'[\\n\\t]', '', 'g') !~ '[[:cntrl:]]')",
             name="ck_seed_lots_notes",
         ),
+        # CROSS-001: the cross's seed parent is exactly this lot's producer (MATCH SIMPLE: only
+        # the pair whose producer column is set applies).
+        ForeignKeyConstraint(
+            ["cross_id", "producer_plant_id"],
+            ["crosses.id", "crosses.seed_plant_id"],
+            name="fk_seed_lots_cross_seed_plant",
+        ),
+        ForeignKeyConstraint(
+            ["cross_id", "producer_plant_group_id"],
+            ["crosses.id", "crosses.seed_plant_group_id"],
+            name="fk_seed_lots_cross_seed_group",
+        ),
+        CheckConstraint(
+            "cross_id IS NULL OR (source_kind = 'collection_produced' "
+            "AND num_nonnulls(producer_plant_id, producer_plant_group_id) = 1)",
+            name="ck_seed_lots_cross_producer",
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid(), primary_key=True, default=uuid7)
@@ -149,6 +167,12 @@ class SeedLot(Base):
     )
     producer_plant_group_id: Mapped[UUID | None] = mapped_column(
         Uuid(), ForeignKey("plant_groups.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
+    cross_id: Mapped[UUID | None] = mapped_column(
+        Uuid(),
+        ForeignKey("crosses.id", ondelete="RESTRICT", name="fk_seed_lots_cross_id_crosses"),
+        nullable=True,
+        index=True,
     )
     order_id: Mapped[UUID | None] = mapped_column(
         Uuid(), ForeignKey("orders.id", ondelete="RESTRICT"), nullable=True, index=True

@@ -1,7 +1,7 @@
 import unicodedata
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from pydantic import (
@@ -128,6 +128,9 @@ class SeedLotWrite(BaseModel):
     source_detail: str | None = Field(default=None, max_length=255)
     producer_plant_id: UUID | None = None
     producer_plant_group_id: UUID | None = None
+    # CROSS-001: the cross this collection-produced lot came from; its seed parent must be the
+    # producer. On update, leaving the field out keeps the current cross.
+    cross_id: UUID | None = None
     order_id: UUID | None = None
     supplier_id: UUID | None = None
     material_provenance_place_id: UUID | None = None
@@ -170,6 +173,10 @@ class SeedLotWrite(BaseModel):
             self.producer_plant_id is not None or self.producer_plant_group_id is not None
         ):
             raise ValueError("A producer is only valid for a collection-produced SeedLot")
+        if self.cross_id is not None and (
+            self.producer_plant_id is None and self.producer_plant_group_id is None
+        ):
+            raise ValueError("A cross is only valid for a SeedLot with a collection producer")
         return self
 
 
@@ -227,6 +234,20 @@ class OrderSummary(BaseModel):
     ordered_on: PartialDate | None
 
 
+class SeedLotCrossSummary(BaseModel):
+    """CROSS-001: the lot's cross; its pollen parent is the lot's second (pollen) parent."""
+
+    id: UUID
+    code: str | None
+    occurred_on: PartialDate
+    status: Literal["pollinated", "set", "failed", "harvested"]
+    pollen_kind: Literal["plant", "plant_group", "external", "open", "unknown", "self"]
+    pollen_parent_kind: Literal["plant", "plant_group"] | None
+    pollen_parent_id: UUID | None
+    # The pollen parent's label, external name, or None (then pollen_kind describes it).
+    pollen_label: str | None
+
+
 class SeedLotResponse(BaseModel):
     order_id: UUID | None = None
     order: OrderSummary | None = None
@@ -243,6 +264,8 @@ class SeedLotResponse(BaseModel):
     producer_plant: ProducerPlantSummary | None
     producer_plant_group_id: UUID | None
     producer_plant_group: ProducerPlantGroupSummary | None
+    cross_id: UUID | None = None
+    cross: SeedLotCrossSummary | None = None
     supplier_id: UUID | None
     supplier: SupplierSummary | None
     material_provenance_place_id: UUID | None

@@ -371,9 +371,34 @@
       },
       "AncestryNode": {
         "properties": {
+          "cross": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CrossEvidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "descendant_count": {
             "title": "Descendant Count",
             "type": "integer"
+          },
+          "edge_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "seed",
+                  "pollen"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edge Role"
           },
           "harvest_conversion": {
             "anyOf": [
@@ -3068,6 +3093,18 @@
             ],
             "title": "Botanical Identity Id"
           },
+          "cross_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cross Id"
+          },
           "expected_viability_until": {
             "anyOf": [
               {
@@ -3305,6 +3342,361 @@
           "url"
         ],
         "title": "CoverReferenceResponse",
+        "type": "object"
+      },
+      "CrossCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "occurred_on": {
+            "$ref": "#/components/schemas/PartialDate"
+          },
+          "pollen": {
+            "$ref": "#/components/schemas/PollenParentInput"
+          },
+          "seed_parent": {
+            "$ref": "#/components/schemas/ParentReference"
+          },
+          "status": {
+            "default": "pollinated",
+            "enum": [
+              "pollinated",
+              "set",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pollen",
+          "occurred_on",
+          "seed_parent"
+        ],
+        "title": "CrossCreate",
+        "type": "object"
+      },
+      "CrossEvidence": {
+        "description": "The recorded cross of a seed lot: its pollen parent is the second (pollen) edge.",
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "external_parent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExternalParentSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "occurred_on": {
+            "$ref": "#/components/schemas/PartialDate"
+          },
+          "pollen_kind": {
+            "enum": [
+              "plant",
+              "plant_group",
+              "external",
+              "open",
+              "unknown",
+              "self"
+            ],
+            "title": "Pollen Kind",
+            "type": "string"
+          },
+          "pollen_parent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlantLineageNode"
+              },
+              {
+                "$ref": "#/components/schemas/PlantGroupLineageNode"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pollen Parent"
+          },
+          "status": {
+            "enum": [
+              "pollinated",
+              "set",
+              "failed",
+              "harvested"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "occurred_on",
+          "status",
+          "pollen_kind",
+          "pollen_parent",
+          "external_parent"
+        ],
+        "title": "CrossEvidence",
+        "type": "object"
+      },
+      "CrossList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CrossResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "offset",
+          "limit",
+          "items"
+        ],
+        "title": "CrossList",
+        "type": "object"
+      },
+      "CrossResponse": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "external_parent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExternalParentSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "occurred_on": {
+            "$ref": "#/components/schemas/PartialDate"
+          },
+          "pollen_kind": {
+            "$ref": "#/components/schemas/PollenKind"
+          },
+          "pollen_parent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlantLineageNode"
+              },
+              {
+                "$ref": "#/components/schemas/PlantGroupLineageNode"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pollen Parent"
+          },
+          "seed_lots": {
+            "items": {
+              "$ref": "#/components/schemas/SeedLotLineageNode"
+            },
+            "title": "Seed Lots",
+            "type": "array"
+          },
+          "seed_parent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlantLineageNode"
+              },
+              {
+                "$ref": "#/components/schemas/PlantGroupLineageNode"
+              }
+            ],
+            "title": "Seed Parent"
+          },
+          "status": {
+            "enum": [
+              "pollinated",
+              "set",
+              "failed",
+              "harvested"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "seed_parent",
+          "pollen_kind",
+          "pollen_parent",
+          "external_parent",
+          "occurred_on",
+          "status",
+          "notes",
+          "seed_lots",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "CrossResponse",
+        "type": "object"
+      },
+      "CrossUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "occurred_on": {
+            "$ref": "#/components/schemas/PartialDate"
+          },
+          "pollen": {
+            "$ref": "#/components/schemas/PollenParentInput"
+          },
+          "seed_parent": {
+            "$ref": "#/components/schemas/ParentReference"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pollinated",
+                  "set",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "pollen",
+          "occurred_on",
+          "seed_parent"
+        ],
+        "title": "CrossUpdate",
         "type": "object"
       },
       "CsrfResponse": {
@@ -5155,6 +5547,135 @@
           "source_url"
         ],
         "title": "ExternalImageUpdate",
+        "type": "object"
+      },
+      "ExternalParentResponse": {
+        "properties": {
+          "botanical_identity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BotanicalIdentitySummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "used_by_crosses": {
+            "title": "Used By Crosses",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "botanical_identity",
+          "notes",
+          "used_by_crosses",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ExternalParentResponse",
+        "type": "object"
+      },
+      "ExternalParentSummary": {
+        "properties": {
+          "botanical_identity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BotanicalIdentitySummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "botanical_identity"
+        ],
+        "title": "ExternalParentSummary",
+        "type": "object"
+      },
+      "ExternalParentWrite": {
+        "additionalProperties": false,
+        "properties": {
+          "botanical_identity_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Botanical Identity Id"
+          },
+          "name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ExternalParentWrite",
         "type": "object"
       },
       "ExternalTaxonLinkCreate": {
@@ -7286,9 +7807,34 @@
       },
       "IdentityLineageNode": {
         "properties": {
+          "cross": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CrossEvidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "descendant_count": {
             "title": "Descendant Count",
             "type": "integer"
+          },
+          "edge_role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "seed",
+                  "pollen"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edge Role"
           },
           "harvest_conversion": {
             "anyOf": [
@@ -8241,6 +8787,21 @@
             ],
             "title": "Parent Kind",
             "type": "string"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "seed",
+                  "pollen"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
           }
         },
         "required": [
@@ -10484,6 +11045,30 @@
         "title": "OriginatingSowingSummary",
         "type": "object"
       },
+      "ParentReference": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "plant",
+              "plant_group"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ],
+        "title": "ParentReference",
+        "type": "object"
+      },
       "PartialDate": {
         "additionalProperties": false,
         "properties": {
@@ -10580,6 +11165,251 @@
           "message"
         ],
         "title": "PasswordError",
+        "type": "object"
+      },
+      "PedigreeLeaf": {
+        "description": "A parent with no recorded collection lineage of its own.",
+        "properties": {
+          "external_parent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExternalParentSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "enum": [
+              "external",
+              "open",
+              "unknown",
+              "self",
+              "direct_origin",
+              "acquired",
+              "not_recorded"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SeedLotSourceKind"
+              },
+              {
+                "$ref": "#/components/schemas/DirectOriginKind"
+              },
+              {
+                "enum": [
+                  "collection_produced",
+                  "purchased",
+                  "gift_exchange",
+                  "self_collected",
+                  "other",
+                  "unknown"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin"
+          }
+        },
+        "required": [
+          "kind",
+          "label"
+        ],
+        "title": "PedigreeLeaf",
+        "type": "object"
+      },
+      "PedigreeLink": {
+        "description": "One parent of one pedigree member. Intermediate records collapse into ``via_*``.",
+        "properties": {
+          "child": {
+            "title": "Child",
+            "type": "string"
+          },
+          "generation": {
+            "title": "Generation",
+            "type": "integer"
+          },
+          "leaf": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PedigreeLeaf"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent"
+          },
+          "role": {
+            "enum": [
+              "seed",
+              "pollen",
+              "clone",
+              "group",
+              "origin"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "via_cross": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CrossEvidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "via_seed_lot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SeedLotLineageNode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "via_sowing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SowingLineageNode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "via_vegetative_lot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VegetativeLotLineageNode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "child",
+          "role",
+          "generation",
+          "parent",
+          "leaf"
+        ],
+        "title": "PedigreeLink",
+        "type": "object"
+      },
+      "PedigreeMember": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "record": {
+            "discriminator": {
+              "mapping": {
+                "plant": "#/components/schemas/PlantLineageNode",
+                "plant_group": "#/components/schemas/PlantGroupLineageNode",
+                "propagation_attempt": "#/components/schemas/PropagationAttemptLineageNode",
+                "seed_lot": "#/components/schemas/SeedLotLineageNode",
+                "sowing": "#/components/schemas/SowingLineageNode",
+                "vegetative_lot": "#/components/schemas/VegetativeLotLineageNode"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SeedLotLineageNode"
+              },
+              {
+                "$ref": "#/components/schemas/SowingLineageNode"
+              },
+              {
+                "$ref": "#/components/schemas/PlantLineageNode"
+              },
+              {
+                "$ref": "#/components/schemas/PlantGroupLineageNode"
+              },
+              {
+                "$ref": "#/components/schemas/VegetativeLotLineageNode"
+              },
+              {
+                "$ref": "#/components/schemas/PropagationAttemptLineageNode"
+              }
+            ],
+            "title": "Record"
+          }
+        },
+        "required": [
+          "key",
+          "record"
+        ],
+        "title": "PedigreeMember",
+        "type": "object"
+      },
+      "PedigreeResponse": {
+        "description": "Both parents per generation; a member reached twice is listed once and linked by key.",
+        "properties": {
+          "generations": {
+            "title": "Generations",
+            "type": "integer"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/PedigreeLink"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/PedigreeMember"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "subject",
+          "generations",
+          "members",
+          "links",
+          "truncated"
+        ],
+        "title": "PedigreeResponse",
         "type": "object"
       },
       "Phenology": {
@@ -12473,6 +13303,66 @@
           "botanical_identity_id"
         ],
         "title": "PlantUpdate",
+        "type": "object"
+      },
+      "PollenKind": {
+        "enum": [
+          "plant",
+          "plant_group",
+          "external",
+          "open",
+          "unknown",
+          "self"
+        ],
+        "title": "PollenKind",
+        "type": "string"
+      },
+      "PollenParentInput": {
+        "additionalProperties": false,
+        "description": "The pollen parent: a collection Plant or Plant group, an external parent, or a kind.",
+        "properties": {
+          "external_parent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExternalParentWrite"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "external_parent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Parent Id"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PollenKind"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "PollenParentInput",
         "type": "object"
       },
       "PositiveCuttingQuantity": {
@@ -15525,6 +16415,8 @@
               "active_downstream_operation",
               "downstream_lineage",
               "produced_seed_lot_exists",
+              "pollen_parent_of_seed_lot",
+              "cross_recorded",
               "produced_vegetative_lot_exists",
               "linked_media_exists",
               "scheduled_work_exists",
@@ -16556,6 +17448,18 @@
             "title": "Botanical Identity Id",
             "type": "string"
           },
+          "cross_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cross Id"
+          },
           "expected_viability_until": {
             "anyOf": [
               {
@@ -16721,6 +17625,102 @@
         "title": "SeedLotCreate",
         "type": "object"
       },
+      "SeedLotCrossSummary": {
+        "description": "CROSS-001: the lot's cross; its pollen parent is the lot's second (pollen) parent.",
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "occurred_on": {
+            "$ref": "#/components/schemas/PartialDate"
+          },
+          "pollen_kind": {
+            "enum": [
+              "plant",
+              "plant_group",
+              "external",
+              "open",
+              "unknown",
+              "self"
+            ],
+            "title": "Pollen Kind",
+            "type": "string"
+          },
+          "pollen_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pollen Label"
+          },
+          "pollen_parent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pollen Parent Id"
+          },
+          "pollen_parent_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "plant",
+                  "plant_group"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pollen Parent Kind"
+          },
+          "status": {
+            "enum": [
+              "pollinated",
+              "set",
+              "failed",
+              "harvested"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "occurred_on",
+          "status",
+          "pollen_kind",
+          "pollen_parent_kind",
+          "pollen_parent_id",
+          "pollen_label"
+        ],
+        "title": "SeedLotCrossSummary",
+        "type": "object"
+      },
       "SeedLotLifecycle": {
         "enum": [
           "active",
@@ -16796,6 +17796,28 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "cross": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SeedLotCrossSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cross_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cross Id"
           },
           "expected_viability_until": {
             "anyOf": [
@@ -17170,6 +18192,18 @@
             "format": "uuid",
             "title": "Botanical Identity Id",
             "type": "string"
+          },
+          "cross_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cross Id"
           },
           "expected_viability_until": {
             "anyOf": [
@@ -27497,6 +28531,372 @@
         ]
       }
     },
+    "/api/v1/crosses": {
+      "get": {
+        "operationId": "listCrosses",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "seed_plant_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Seed Plant Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "seed_plant_group_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Seed Plant Group Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "parent_plant_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Parent Plant Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "parent_plant_group_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Parent Plant Group Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "pollinated",
+                      "set",
+                      "failed",
+                      "harvested"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrossList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List All",
+        "tags": [
+          "crosses"
+        ]
+      },
+      "post": {
+        "operationId": "createCross",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrossCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrossResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create",
+        "tags": [
+          "crosses"
+        ]
+      }
+    },
+    "/api/v1/crosses/{cross_id}": {
+      "delete": {
+        "operationId": "deleteCross",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cross_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Cross Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete",
+        "tags": [
+          "crosses"
+        ]
+      },
+      "get": {
+        "operationId": "getCross",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cross_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Cross Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrossResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read",
+        "tags": [
+          "crosses"
+        ]
+      },
+      "put": {
+        "operationId": "updateCross",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cross_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Cross Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrossUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrossResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update",
+        "tags": [
+          "crosses"
+        ]
+      }
+    },
     "/api/v1/cutting-operations/{receipt_id}/reversal": {
       "get": {
         "operationId": "getCuttingReversalEligibility",
@@ -28958,6 +30358,239 @@
         "summary": "Export Records",
         "tags": [
           "import-export"
+        ]
+      }
+    },
+    "/api/v1/external-parents": {
+      "get": {
+        "operationId": "listExternalParents",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExternalParentResponse"
+                  },
+                  "title": "Response Listexternalparents",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List External",
+        "tags": [
+          "crosses"
+        ]
+      },
+      "post": {
+        "operationId": "createExternalParent",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExternalParentWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExternalParentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create External",
+        "tags": [
+          "crosses"
+        ]
+      }
+    },
+    "/api/v1/external-parents/{parent_id}": {
+      "get": {
+        "operationId": "getExternalParent",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "parent_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parent Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExternalParentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read External",
+        "tags": [
+          "crosses"
+        ]
+      },
+      "put": {
+        "operationId": "updateExternalParent",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "parent_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parent Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExternalParentWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExternalParentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update External",
+        "tags": [
+          "crosses"
         ]
       }
     },
@@ -33889,6 +35522,61 @@
         ]
       }
     },
+    "/api/v1/plant-groups/{record_id}/pedigree": {
+      "get": {
+        "operationId": "getPlantGroupPedigree",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "generations",
+            "required": false,
+            "schema": {
+              "default": 4,
+              "maximum": 6,
+              "minimum": 2,
+              "title": "Generations",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PedigreeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Pedigree",
+        "tags": [
+          "lineage"
+        ]
+      }
+    },
     "/api/v1/plant-groups/{result_id}/creation-reversal": {
       "get": {
         "operationId": "getPlantGroupCreationReversalEligibility",
@@ -34820,6 +36508,61 @@
         "summary": "List For Record",
         "tags": [
           "moves"
+        ]
+      }
+    },
+    "/api/v1/plants/{record_id}/pedigree": {
+      "get": {
+        "operationId": "getPlantPedigree",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "generations",
+            "required": false,
+            "schema": {
+              "default": 4,
+              "maximum": 6,
+              "minimum": 2,
+              "title": "Generations",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PedigreeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Pedigree",
+        "tags": [
+          "lineage"
         ]
       }
     },
@@ -37718,6 +39461,61 @@
         "summary": "List For Record",
         "tags": [
           "moves"
+        ]
+      }
+    },
+    "/api/v1/seed-lots/{record_id}/pedigree": {
+      "get": {
+        "operationId": "getSeedLotPedigree",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "generations",
+            "required": false,
+            "schema": {
+              "default": 4,
+              "maximum": 6,
+              "minimum": 2,
+              "title": "Generations",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PedigreeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Pedigree",
+        "tags": [
+          "lineage"
         ]
       }
     },

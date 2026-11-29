@@ -151,6 +151,7 @@ class _FakeSession:
                 "parent_id": SOWING,
                 "child_kind": "plant",
                 "child_id": PLANT,
+                "role": None,
             }
             return _Result(list(LINEAGE_COLUMNS), [edge])
         assert isinstance(statement, Select)
@@ -233,6 +234,7 @@ def test_archive_layout_manifest_and_values(tmp_path: Path) -> None:
             "parent_id": str(SOWING),
             "child_kind": "plant",
             "child_id": str(PLANT),
+            "role": "",
         }
     ]
     assert b"storage_key" not in archive.read("attachments.csv")

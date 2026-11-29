@@ -66,6 +66,8 @@ class FakeSession:
             result.scalar_one.return_value = self.total
         elif statement is service._PARENT_COUNTS:
             result.mappings.return_value = self.count_rows
+        elif "JOIN crosses" in str(statement):
+            return []  # CROSS-001: no seed lot here came from a cross
         else:
             return self.conversions
         return result
@@ -90,9 +92,9 @@ def test_children_page_counts_branches_and_attaches_harvest_evidence(
     conversion = SimpleNamespace(id=uuid7(), seed_lot_id=lot, status="reversed")
     database = FakeSession(
         child_rows=[
-            {"kind": "sowing", "id": sowing, "total": 7},
-            {"kind": "plant_group", "id": group, "total": 7},
-            {"kind": "seed_lot", "id": lot, "total": 7},
+            {"kind": "sowing", "id": sowing, "role": None, "total": 7},
+            {"kind": "plant_group", "id": group, "role": None, "total": 7},
+            {"kind": "seed_lot", "id": lot, "role": "seed", "total": 7},
         ],
         # A Sowing's Plants and Plant groups arrive as separate grouped rows.
         count_rows=[
@@ -261,6 +263,7 @@ def _edge(parent: LineageKey, child: LineageKey) -> dict[str, Any]:
         "parent_id": parent[1],
         "child_kind": child[0],
         "child_id": child[1],
+        "role": "seed" if child[0] == "seed_lot" else None,
     }
 
 
