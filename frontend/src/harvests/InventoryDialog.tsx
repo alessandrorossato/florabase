@@ -13,6 +13,7 @@ import {
   isExpectedAuthCancellation,
 } from "../auth/api";
 import { useAuth } from "../auth/context";
+import { locationEdit } from "../move/api";
 import { ReadOnlyLocationField } from "../move/LocationField";
 import { TaskDialog } from "../components/TaskDialog";
 import {
@@ -270,12 +271,20 @@ export function InventoryDialog({
         await saveInventory(
           item.id ?? "",
           inventory?.id,
-          {
-            state,
-            quantity: state === "active" ? quantity : null,
-            location_id: location || null,
-            ...(inventory ? { location_correction: correcting } : {}),
-          },
+          inventory
+            ? locationEdit(
+                {
+                  state,
+                  quantity: state === "active" ? quantity : null,
+                  location_id: location || null,
+                },
+                correcting,
+              )
+            : {
+                state,
+                quantity: state === "active" ? quantity : null,
+                location_id: location || null,
+              },
           token,
           capability,
         );

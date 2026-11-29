@@ -225,6 +225,8 @@ def test_mixed_move_through_api_including_cuttings_is_atomic(
         items = response.json()["items"]
         assert len(items) == 1, kind
         assert items[0]["source"] == ("event" if kind.startswith("plant") else "movement")
+        # Journal movement Events predate MOVE-001, so only material history has a start.
+        assert (response.json()["recorded_since"] is None) == kind.startswith("plant")
     missing = request("GET", f"/api/v1/seed-lots/{uuid7()}/moves", browser=authenticated_browser)
     assert missing.status_code == 404
 
@@ -340,6 +342,61 @@ def test_plant_put_writes_journal_movement_event_unless_correction(db: Session) 
             .where(Event.plant_id == plant.id, Event.kind == "movement")
         )
         == 1
+    )
+
+
+def test_put_without_location_keeps_a_concurrent_move(db: Session) -> None:
+    """An edit form opened before a Move must not move the record back (review F1)."""
+    records, source, target = _setup(db)
+    seed: SeedLot = records["seed_lot"]
+    plant: Plant = records["plant"]
+    inventory: Inventory = records["harvest_inventory"]
+    service.move(
+        db,
+        [
+            ("seed_lot", seed.id, seed.updated_at),
+            ("plant", plant.id, plant.updated_at),
+            ("harvest_inventory", inventory.id, inventory.updated_at),
+        ],
+        target.id,
+        occurred_on=PartialDate(precision="day", year=2026, month=11, day=29),
+        reason=None,
+    )
+    movements = _movements(db)
+    plant_events = db.scalar(
+        select(func.count()).select_from(Event).where(Event.plant_id == plant.id)
+    )
+    update_seed_lot(
+        db,
+        seed,
+        SeedLotUpdate.model_validate(
+            {"botanical_identity_id": seed.botanical_identity_id, "label": "Renamed"}
+        ),
+    )
+    update_plant(
+        db,
+        plant,
+        PlantUpdate.model_validate(
+            {
+                "botanical_identity_id": plant.botanical_identity_id,
+                "label": "Renamed plant",
+                "direct_origin_kind": "unknown",
+            }
+        ),
+    )
+    correct(
+        db,
+        inventory.id,
+        InventoryCorrection(state=inventory.state, quantity=current_quantity(inventory)),
+    )
+    assert (seed.label, seed.location_id) == ("Renamed", target.id)
+    assert (plant.label, plant.location_id) == ("Renamed plant", target.id)
+    assert inventory.location_id == target.id
+    assert source.id != target.id
+    assert _movements(db) == movements
+    assert (
+        db.scalar(select(func.count()).select_from(Event).where(Event.plant_id == plant.id))
+        == plant_events
     )
 
 

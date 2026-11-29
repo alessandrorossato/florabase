@@ -331,14 +331,17 @@ for records already at the target. Material movement rows are append-only histor
 cuttings lot or a stored-material inventory deletes its rows, and Locations referenced by a row
 cannot be deleted.
 
-Moves before the upgrade are not reconstructed: `app_metadata.movement_history_started_at` records
-when history started and the record pages say so. Plant history derives each from-Location from
+Material moves before the upgrade are not reconstructed: `app_metadata.movement_history_started_at`
+records when that history started and the material record pages say so (`recorded_since`; null for
+Plants and PlantGroups, whose history is their movement Events). Plant history derives each from-Location from
 the previous movement Event in precision-aware occurrence order, then creation time.
 
 A record edit that changes the Location is recorded as a move dated today with reason `Edited`
 (Plants through the movement Event path). An explicit `location_correction: true` on the PUT
 overwrites the Location without history and is meant only for fixing a mistake; clearing a Location
-records nothing.
+records nothing. For SeedLot, Sowing, Plant, PlantGroup and Stored material an omitted `location_id`
+keeps the current Location; edit forms send it only when correcting, so a stale form cannot move a
+record back. Edited moves are dated with the server's UTC day.
 
 The receipt boundary preserves this rule. An ordinary journal Event remains independently editable
 and never reverses current state; deletion is also blocked when a completed Schedule retains it. A transfer or extraction Event created by an

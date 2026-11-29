@@ -252,9 +252,10 @@ is dated and kept in the record's **Moves** history.
 3. Optionally type a **Reason**, for example `Moved for winter`.
 4. Click **Preview move**, then **Apply move (1)**, check the result and click **Done**.
 
-The record's **Overview** lists its **Moves**: the date, from → to and the reason. Moves recorded
-before your server was updated to this version are not in the list; it says from which day moves
-are recorded.
+The record's **Overview** lists its **Moves**: the date, from → to and the reason. For Plants and
+Plant groups this is every `Movement` entry in the Journal. For other records, moves made before
+your server was updated to this version are not in the list; it says from which day moves are
+recorded.
 
 In a record's **Edit** form the location is shown read-only with a **Move…** button. If the
 location was simply entered wrong, open **Correct location without history**: the location is

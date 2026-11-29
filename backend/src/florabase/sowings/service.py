@@ -25,7 +25,7 @@ from florabase.locations.service import (
     require_location_for_scope,
     validate_location_scope,
 )
-from florabase.moves.edits import record_edit_move
+from florabase.moves.edits import keep_omitted_location, record_edit_move
 from florabase.seed_lots.model import SeedLot
 from florabase.seed_lots.schemas import PartialDate
 from florabase.sowings.model import GerminationObservation, Sowing
@@ -133,6 +133,7 @@ def update_sowing(
 ) -> Sowing:
     lock_lineage_writes(database)
     database.refresh(sowing, with_for_update=True)
+    payload = keep_omitted_location(payload, sowing.location_id)
     if (sowing.lifecycle == "reversed") != (payload.lifecycle.value == "reversed"):
         raise SowingDomainConflictError(
             "reversed_lifecycle_immutable",

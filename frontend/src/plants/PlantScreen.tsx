@@ -94,6 +94,7 @@ import {
 import { formatQualifiedName } from "../identifications/format";
 import { ReidentifyDialog } from "../identifications/ReidentifyDialog";
 import { ReadOnlyLocationField } from "../move/LocationField";
+import { locationEdit } from "../move/api";
 import { MoveDialog } from "../move/MoveDialog";
 import { MoveHistoryCard } from "../move/MoveHistoryCard";
 import {
@@ -2333,8 +2334,8 @@ export function PlantScreen({
         const value = selected
           ? await updatePlant(
               selected.value.id,
-              {
-                ...(extractedEdit || cuttingEdit
+              locationEdit(
+                extractedEdit || cuttingEdit
                   ? {
                       botanical_identity_id: form.botanicalIdentityId,
                       label: form.label || null,
@@ -2343,9 +2344,9 @@ export function PlantScreen({
                       lifecycle: form.lifecycle as PlantLifecycle,
                       notes: form.notes || null,
                     }
-                  : plantPayload(form)),
-                location_correction: locationCorrection,
-              },
+                  : plantPayload(form),
+                locationCorrection,
+              ),
               csrfToken,
               capability,
             )
@@ -2355,12 +2356,12 @@ export function PlantScreen({
         const value = selected
           ? await updatePlantGroup(
               selected.value.id,
-              {
-                ...(cuttingEdit
+              locationEdit(
+                cuttingEdit
                   ? { ...groupPayload(form), direct_origin_kind: null }
-                  : groupPayload(form)),
-                location_correction: locationCorrection,
-              },
+                  : groupPayload(form),
+                locationCorrection,
+              ),
               csrfToken,
               capability,
             )

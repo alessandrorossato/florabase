@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from typing import Literal
 from uuid import UUID
 
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from florabase.events.model import EventKind
@@ -23,6 +24,11 @@ HISTORICAL_LIFECYCLES = frozenset({"reintegrated", "reversed"})
 
 
 def today() -> PartialDate:
+    """The server's UTC calendar day: Edited moves and undated legacy bulk moves use it.
+
+    Clients date their own moves (the Move dialog sends the device's day), so this only dates
+    moves the user did not date, and can differ from the local day near midnight.
+    """
     now = datetime.now(UTC).date()
     return PartialDate(
         precision=PartialDatePrecision.DAY, year=now.year, month=now.month, day=now.day
@@ -118,3 +124,14 @@ def record_plant_edit_move(
             notes=EDITED_REASON,
         ),
     )
+
+
+def keep_omitted_location[P: BaseModel](payload: P, current_location_id: UUID | None) -> P:
+    """An edit that leaves `location_id` out keeps the locked current Location.
+
+    Edit forms send a Location only when correcting it; otherwise a record moved elsewhere while
+    the form was open would be moved back and recorded as a false Edited move.
+    """
+    if "location_id" in payload.model_fields_set:
+        return payload
+    return payload.model_copy(update={"location_id": current_location_id})

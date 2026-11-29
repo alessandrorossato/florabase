@@ -1274,6 +1274,9 @@ test("full Plant and group PUT edits preserve form state on failure and apply co
     lifecycle: "active",
     quantity: { value: 8, is_approximate: false },
   });
+  // Without a correction the group's form Location is not sent (MOVE-001 review F1).
+  expect(puts.at(-1)).not.toHaveProperty("location_id");
+  expect(puts.at(-1)).toMatchObject({ location_correction: false });
 });
 
 test("detail loading, detail failure, authorization, and session expiry are explicit", async () => {

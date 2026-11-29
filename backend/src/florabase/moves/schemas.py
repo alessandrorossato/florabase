@@ -80,4 +80,5 @@ class MoveHistoryEntry(BaseModel):
 class MoveHistoryResponse(BaseModel):
     items: list[MoveHistoryEntry]
     # When history recording started on this installation; earlier moves were not recorded.
+    # When material movement history started; null for Plant and PlantGroup Event history.
     recorded_since: datetime | None

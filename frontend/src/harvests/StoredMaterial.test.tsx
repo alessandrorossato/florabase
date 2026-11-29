@@ -356,6 +356,10 @@ it("retains disposition history, blocks removal and permits current correction",
     "token",
     auth.capability,
   );
+  // MOVE-001 review F1: without a correction the stale form Location is not sent.
+  expect(vi.mocked(api.saveInventory).mock.calls[0][2]).not.toHaveProperty(
+    "location_id",
+  );
 });
 it("removes never-used tracking only after explicit confirmation", async () => {
   vi.mocked(api.inventoryList).mockResolvedValue([inventory]);

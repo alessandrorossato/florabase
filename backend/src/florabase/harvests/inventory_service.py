@@ -28,7 +28,7 @@ from florabase.locations.service import (
     require_location_for_scope,
     validate_location_scope,
 )
-from florabase.moves.edits import record_edit_move
+from florabase.moves.edits import keep_omitted_location, record_edit_move
 
 
 def conflict(code: str, message: str) -> EventDomainConflictError:
@@ -137,6 +137,7 @@ def correct(
 ) -> Inventory:
     inventory = locked_inventory(database, inventory_id)
     previous_location_id = inventory.location_id
+    payload = keep_omitted_location(payload, previous_location_id)
     location = require_location_for_scope(
         database, payload.location_id, LocationUsageScope.HARVEST_INVENTORY
     )

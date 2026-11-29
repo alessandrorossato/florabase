@@ -467,4 +467,6 @@ def history(database: Session, kind: MoveKind, record_id: UUID) -> MoveHistoryRe
                     created_by=display_name or login_name,
                 )
             )
-    return MoveHistoryResponse(items=items, recorded_since=recorded_since(database))
+    # Plant and PlantGroup history is their movement Events, which predate MOVE-001.
+    since = None if kind in {"plant", "plant_group"} else recorded_since(database)
+    return MoveHistoryResponse(items=items, recorded_since=since)

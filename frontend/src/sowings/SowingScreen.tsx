@@ -58,6 +58,7 @@ import { LineagePanel } from "../lineage/LineagePanel";
 import { LineageStrip } from "../lineage/LineageStrip";
 import { ReadOnlyLocationField } from "../move/LocationField";
 import { MoveDialog } from "../move/MoveDialog";
+import { locationEdit } from "../move/api";
 import { MoveHistoryCard } from "../move/MoveHistoryCard";
 import { sowingFormPanels } from "./SowingFormFields";
 
@@ -1310,7 +1311,7 @@ export function SowingScreen({
       const authoritative = selected
         ? await updateSowing(
             selected.id,
-            { ...payload, location_correction: locationCorrection },
+            locationEdit(payload, locationCorrection),
             csrfToken,
             capability,
           )

@@ -213,17 +213,20 @@ export function NativeScanLayer({
 
   const target = session.route ? scanTarget(session.route) : null;
   const record = useScannedRecord(session.sheetOpen ? target : null);
-  const [moving, setMoving] = useState(false);
+  // A Move belongs to the scanned record: a new scan or a closed sheet drops it.
+  const [moving, setMoving] = useState<string | null>(null);
+  const movingThis =
+    moving !== null && moving === session.route && session.sheetOpen;
 
-  if (session.route && session.sheetOpen && target && moving) {
+  if (session.route && session.sheetOpen && target && movingThis) {
     return (
       <MoveDialog
         targets={[{ kind: SCAN_MOVE_KIND[target.kind], id: target.recordId }]}
         onCancel={() => {
-          setMoving(false);
+          setMoving(null);
         }}
         onDone={() => {
-          setMoving(false);
+          setMoving(null);
           scanSession.closeSheet();
         }}
       />
@@ -286,7 +289,7 @@ export function NativeScanLayer({
               type="button"
               className="wb-record__action"
               onClick={() => {
-                setMoving(true);
+                setMoving(session.route);
               }}
             >
               <Icon name="pin" />

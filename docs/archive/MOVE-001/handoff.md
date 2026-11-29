@@ -32,7 +32,10 @@
    `bulk/service.py` now delegates to the Move service (bulk kind `vegetative_lot` added; refusals
    keep the `BulkConflictError` class name, which golden plans match on).
 3. **PUT paths (rulings 3, 4).** SeedLot, Sowing, Plant, PlantGroup, cuttings lot and Stored material
-   correction accept `location_correction` (default `false`). A changed Location without the flag
+   correction accept `location_correction` (default `false`). For SeedLot, Sowing, Plant,
+   PlantGroup and Stored material an omitted `location_id` keeps the current Location (review F1);
+   edit forms send `location_id` only when correcting, so a record moved while its form was open
+   is never moved back. A changed Location without the flag
    records an `Edited` move dated today (Plants and groups through `create_event`, no other side
    effects); with the flag nothing is recorded; clearing a Location records nothing. Location delete
    counts `material_movements` references; data export registers `material_movements`.
@@ -66,7 +69,11 @@
 
 ## Follow-ups
 
-- **MOVE-002 (not registered):** undo of a Move batch through `material_movements.batch_id`, move
-  reasons on Plant Events as a structured field if `events` is widened later, and backfilling older
-  Plant moves into the unified history view.
+- **MOVE-002 (planned, not registered in `docs/features.json`, ruling 9):** show non-plant moves
+  (`material_movements`) in the global History page next to the Plant and PlantGroup movement
+  Events.
+- Ideas outside MOVE-002, not planned: undo of a Move batch through `material_movements.batch_id`,
+  and a structured reason on Plant movement Events if `events` is widened later.
+- Server `today()` is the UTC day; it dates only moves the user did not date (Edited moves and
+  undated legacy bulk calls), so near midnight it can differ from the local day.
 - Screenshots of the Move dialog, a history list and the QR sheet for the user guide (DOC-04).

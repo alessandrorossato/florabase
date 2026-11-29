@@ -188,7 +188,17 @@ def test_minimal_direct_origins_full_summaries_dates_and_lifecycles(
         {"botanical_identity_id": plant_references["plant_identity"]},
     )
     assert status_code == 200
-    assert moved["location"] is None
+    # MOVE-001: an omitted location_id keeps the current Location; only null clears it.
+    assert moved["location"]["display_path"] == "Old bench"
+    assert moved["supplier"] is None
+    status_code, _, cleared = mutate(
+        authenticated_browser,
+        "PUT",
+        f"/api/v1/{route}/{full['id']}",
+        {"botanical_identity_id": plant_references["plant_identity"], "location_id": None},
+    )
+    assert status_code == 200
+    assert cleared["location"] is None
     assert request("DELETE", f"/api/v1/{route}/{full['id']}", headers={"cookie": cookie})[0] == 405
 
 

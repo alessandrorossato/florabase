@@ -91,3 +91,23 @@ export function listMoves(
     signal,
   });
 }
+
+/**
+ * Edit-form PUT body for a record whose Location is read-only (MOVE-001). Without a correction
+ * the Location is left out, so the server keeps the current one: a record moved elsewhere while
+ * the form was open is never moved back.
+ */
+export function locationEdit<T extends { location_id?: string | null }>(
+  payload: T,
+  correcting: boolean,
+): Omit<T, "location_id"> & {
+  location_id?: string | null;
+  location_correction: boolean;
+} {
+  if (correcting) return { ...payload, location_correction: true };
+  const rest: Omit<T, "location_id"> & { location_id?: string | null } = {
+    ...payload,
+  };
+  delete rest.location_id;
+  return { ...rest, location_correction: false };
+}

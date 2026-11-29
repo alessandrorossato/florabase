@@ -1,6 +1,12 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { acquireTestAuth } from "../test/auth";
-import { createMove, listMoves, previewMove, type MovePreview } from "./api";
+import {
+  createMove,
+  listMoves,
+  locationEdit,
+  previewMove,
+  type MovePreview,
+} from "./api";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -69,4 +75,19 @@ test("Move requests send typed targets, preview versions, the date and a trimmed
   expect(fetch.mock.calls[3][0]).toBe("/api/v1/plant-groups/group/moves");
   await listMoves("harvest_inventory", "inv", capability);
   expect(fetch.mock.calls[4][0]).toBe("/api/v1/harvest-inventory/inv/moves");
+});
+
+test("an edit without a correction leaves the Location out so the server keeps it", () => {
+  const body = { label: "Packet", location_id: "stale" };
+  expect(locationEdit(body, false)).toEqual({
+    label: "Packet",
+    location_correction: false,
+  });
+  expect(locationEdit(body, false)).not.toHaveProperty("location_id");
+  expect(locationEdit({ ...body, location_id: null }, true)).toEqual({
+    label: "Packet",
+    location_id: null,
+    location_correction: true,
+  });
+  expect(body).toEqual({ label: "Packet", location_id: "stale" });
 });

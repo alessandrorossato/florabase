@@ -56,6 +56,7 @@ import {
 import { ReidentifyDialog } from "../identifications/ReidentifyDialog";
 import { ReadOnlyLocationField } from "../move/LocationField";
 import { MoveDialog } from "../move/MoveDialog";
+import { locationEdit } from "../move/api";
 import { MoveHistoryCard } from "../move/MoveHistoryCard";
 import { formatQualifiedName } from "../identifications/format";
 import { OrderPicker } from "../orders/OrderPicker";
@@ -1449,7 +1450,7 @@ export function SeedLotScreen({
       const lot = selected
         ? await updateSeedLot(
             selected.id,
-            { ...payload, location_correction: locationCorrection },
+            locationEdit(payload, locationCorrection),
             csrfToken,
             capability,
           )

@@ -38,7 +38,7 @@ from florabase.locations.service import (
     validate_location_scope,
 )
 from florabase.locations.service import display_path as location_display_path
-from florabase.moves.edits import record_edit_move
+from florabase.moves.edits import keep_omitted_location, record_edit_move
 from florabase.orders.model import Order
 from florabase.plants.model import Plant, PlantGroup
 from florabase.provenance_sites.model import ProvenanceSite
@@ -318,6 +318,7 @@ def update_seed_lot(
 ) -> SeedLot:
     lock_lineage_writes(database)
     database.refresh(seed_lot, with_for_update=True)
+    payload = keep_omitted_location(payload, seed_lot.location_id)
     previous_identity_id = seed_lot.botanical_identity_id
     from florabase.harvests.conversion_model import HarvestSeedLotConversion
 
