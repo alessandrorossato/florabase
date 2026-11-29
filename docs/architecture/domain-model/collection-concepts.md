@@ -314,7 +314,31 @@ initial Event creation applies a side effect. Correcting an Event's kind, partia
 movement destination, recipient, or extraction result changes history only; editing or deleting an
 Event never replays, reverses, or recomputes current Location, lifecycle, quantity, lineage, or
 resulting Plant. Ordinary Plant/PlantGroup edits do not create Events and remain the correction path
-for current lifecycle.
+for current lifecycle; the one exception is an edit that changes the current Location (MOVE-001
+below).
+
+### Moves and movement history (MOVE-001)
+
+A Move changes one or more material records' current Location and keeps a dated history entry.
+Plants and PlantGroups record it as a movement Event (the occurrence date and the optional reason in
+notes); SeedLots, Sowings, Stored material (HarvestMaterialInventory) and cuttings lots
+(VegetativeLot) record it as a `material_movements` row with exactly one target, from and to
+Location, a partial `occurred_on`, an optional reason (1–2000 characters), a batch id shared by one
+Move request and the acting user. Every Move is dated: Today by default, a month or year when
+unsure, never unknown. The service locks the target Location and every record, refuses stale
+preview versions, unsupported Location scopes and inactive records as a whole, and writes nothing
+for records already at the target. Material movement rows are append-only history; deleting a
+cuttings lot or a stored-material inventory deletes its rows, and Locations referenced by a row
+cannot be deleted.
+
+Moves before the upgrade are not reconstructed: `app_metadata.movement_history_started_at` records
+when history started and the record pages say so. Plant history derives each from-Location from
+the previous movement Event in precision-aware occurrence order, then creation time.
+
+A record edit that changes the Location is recorded as a move dated today with reason `Edited`
+(Plants through the movement Event path). An explicit `location_correction: true` on the PUT
+overwrites the Location without history and is meant only for fixing a mistake; clearing a Location
+records nothing.
 
 The receipt boundary preserves this rule. An ordinary journal Event remains independently editable
 and never reverses current state; deletion is also blocked when a completed Schedule retains it. A transfer or extraction Event created by an

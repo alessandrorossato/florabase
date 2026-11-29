@@ -222,7 +222,9 @@ pasted label links, USB scanners).
 - **Known limit:** for a stored-material label the sheet checks that the Harvest exists, not the
   inventory row; a deleted inventory row under an existing Harvest is reported by the record page.
 - **After a scan:** the record opens with a **Label scanned** sheet (quick actions from the Record
-  sheet's per-record list, without lineage) and a **Scan next label** bar for bench work. The sheet
+  sheet's per-record list, without lineage, plus **Move…** for Plants, Plant groups, Seed lots and
+  Stored material, which opens the shared MOVE-001 dated Move dialog) and a **Scan next label** bar
+  for bench work. The sheet
   reads the record once with the same API as the record page to show its name, and reports a label
   from another instance or a deleted record as *"This label does not match a record on <host>"*.
 - **Not included:** deep links that open the app from the phone's camera app or browser. Labels
