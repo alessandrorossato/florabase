@@ -1230,6 +1230,8 @@ test("full Plant and group PUT edits preserve form state on failure and apply co
   await user.clear(label);
   await user.type(label, "Corrected plant");
   await openFormSection(user, "Essentials");
+  // MOVE-001: clearing a location is a correction, recorded without move history.
+  await user.click(screen.getByText("Correct location without history"));
   await clearReference(user, screen.getByLabelText("Current location"));
   await openFormSection(user, "Lifecycle & notes");
   await user.click(screen.getByRole("button", { name: "Save changes" }));
@@ -1240,6 +1242,10 @@ test("full Plant and group PUT edits preserve form state on failure and apply co
   expect(
     await screen.findByText("Plant changes were saved."),
   ).toBeInTheDocument();
+  expect(puts[0]).toMatchObject({
+    location_id: null,
+    location_correction: true,
+  });
 
   await selectDirectoryFilter(user, "Lifecycle", "history");
   await user.click(

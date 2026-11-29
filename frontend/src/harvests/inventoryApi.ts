@@ -5,7 +5,9 @@ import {
   type ProtectedRequestCapability,
 } from "../auth/api";
 export type Inventory = components["schemas"]["InventoryResponse"];
-export type InventoryWrite = components["schemas"]["InventoryWrite"];
+export type InventoryWrite = components["schemas"]["InventoryWrite"] & {
+  location_correction?: boolean;
+};
 export type Disposition = components["schemas"]["DispositionResponse"];
 export type DispositionCreate = components["schemas"]["DispositionCreate"];
 export type Quantity = components["schemas"]["HarvestQuantity-Input"];

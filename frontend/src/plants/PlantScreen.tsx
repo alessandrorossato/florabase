@@ -93,6 +93,9 @@ import {
 } from "../identifications/IdentificationCard";
 import { formatQualifiedName } from "../identifications/format";
 import { ReidentifyDialog } from "../identifications/ReidentifyDialog";
+import { ReadOnlyLocationField } from "../move/LocationField";
+import { MoveDialog } from "../move/MoveDialog";
+import { MoveHistoryCard } from "../move/MoveHistoryCard";
 import {
   Breadcrumbs,
   DetailContext,
@@ -431,7 +434,9 @@ function Detail({
   reversalAction,
   moreActions,
   moreTrigger,
+  onMove,
 }: {
+  onMove?: () => void;
   record: PlantRecord;
   locations: LocationResponse[];
   identities: BotanicalIdentityResponse[];
@@ -821,6 +826,15 @@ function Detail({
           }
           secondaryActions={
             <>
+              {canWrite && onMove && value.lifecycle === "active" && (
+                <button
+                  type="button"
+                  className="button--secondary"
+                  onClick={onMove}
+                >
+                  Move…
+                </button>
+              )}
               {canWrite && value.lifecycle !== "reversed" && (
                 <button
                   type="button"
@@ -915,6 +929,16 @@ function Detail({
                         onReidentify(fallback);
                     }}
                     onIdentityCreated={onIdentityCreated}
+                  />
+                  <MoveHistoryCard
+                    kind={record.kind === "plant" ? "plant" : "plant_group"}
+                    recordId={value.id}
+                    refreshKey={value.updated_at}
+                    onRequestMove={
+                      canWrite && value.lifecycle === "active"
+                        ? onMove
+                        : undefined
+                    }
                   />
                   <RecordDescendants
                     headingId="plant-descendants-title"
@@ -1223,6 +1247,8 @@ export function PlantScreen({
   };
 
   const [editing, setEditing] = useState(false);
+  const [moving, setMoving] = useState<PlantRecord | null>(null);
+  const [locationCorrection, setLocationCorrection] = useState(false);
   const [creationKind, setCreationKind] = useState<RecordKind | null>(null);
   const [form, setForm] = useState<FormState>(blankForm);
   const formElement = useRef<HTMLFormElement>(null);
@@ -1951,6 +1977,7 @@ export function PlantScreen({
     const values = formFrom(record);
     editBaseline.current = JSON.stringify(values);
     setForm(values);
+    setLocationCorrection(false);
     setEditing(true);
 
     edit.open(
@@ -2306,16 +2333,19 @@ export function PlantScreen({
         const value = selected
           ? await updatePlant(
               selected.value.id,
-              extractedEdit || cuttingEdit
-                ? {
-                    botanical_identity_id: form.botanicalIdentityId,
-                    label: form.label || null,
-                    collection_entry_date: form.collectionEntryDate,
-                    location_id: form.locationId || null,
-                    lifecycle: form.lifecycle as PlantLifecycle,
-                    notes: form.notes || null,
-                  }
-                : plantPayload(form),
+              {
+                ...(extractedEdit || cuttingEdit
+                  ? {
+                      botanical_identity_id: form.botanicalIdentityId,
+                      label: form.label || null,
+                      collection_entry_date: form.collectionEntryDate,
+                      location_id: form.locationId || null,
+                      lifecycle: form.lifecycle as PlantLifecycle,
+                      notes: form.notes || null,
+                    }
+                  : plantPayload(form)),
+                location_correction: locationCorrection,
+              },
               csrfToken,
               capability,
             )
@@ -2325,9 +2355,12 @@ export function PlantScreen({
         const value = selected
           ? await updatePlantGroup(
               selected.value.id,
-              cuttingEdit
-                ? { ...groupPayload(form), direct_origin_kind: null }
-                : groupPayload(form),
+              {
+                ...(cuttingEdit
+                  ? { ...groupPayload(form), direct_origin_kind: null }
+                  : groupPayload(form)),
+                location_correction: locationCorrection,
+              },
               csrfToken,
               capability,
             )
@@ -2711,6 +2744,38 @@ export function PlantScreen({
                       pending={pending}
                       locations={references.locations}
                       kind={formKind}
+                      locationField={
+                        selected && !extractionSource
+                          ? (picker) => (
+                              <ReadOnlyLocationField
+                                label="Current location"
+                                displayLabel={
+                                  selected.value.location?.display_path ?? null
+                                }
+                                disabled={pending}
+                                onMove={
+                                  selected.value.lifecycle === "active"
+                                    ? () => {
+                                        setMoving(selected);
+                                      }
+                                    : undefined
+                                }
+                                correcting={locationCorrection}
+                                onCorrectingChange={(open) => {
+                                  setLocationCorrection(open);
+                                  if (!open)
+                                    setForm((current) => ({
+                                      ...current,
+                                      locationId:
+                                        selected.value.location_id ?? "",
+                                    }));
+                                }}
+                              >
+                                {picker}
+                              </ReadOnlyLocationField>
+                            )
+                          : undefined
+                      }
                     />
                   </>
                 ),
@@ -3575,6 +3640,9 @@ export function PlantScreen({
                           onEdit={(trigger) => {
                             startEdit(selected, trigger);
                           }}
+                          onMove={() => {
+                            setMoving(selected);
+                          }}
                           onReidentify={(trigger) => {
                             reidentifyTrigger.current = trigger;
                             setReidentifying(selected);
@@ -4062,6 +4130,32 @@ export function PlantScreen({
             )}
           </div>
           {edit.modal && editor}
+          {moving && (
+            <MoveDialog
+              targets={[
+                {
+                  kind: moving.kind === "plant" ? "plant" : "plant_group",
+                  id: moving.value.id,
+                },
+              ]}
+              onDone={(result) => {
+                const target = moving;
+                setMoving(null);
+                if (!result) return;
+                void refreshEventTarget(target.kind, target.value.id)
+                  .then(() => {
+                    const moved = result.results[0];
+                    setForm((current) => ({
+                      ...current,
+                      locationId: moved.to_location.id,
+                    }));
+                  })
+                  .finally(() => {
+                    setReversalRevision((value) => value + 1);
+                  });
+              }}
+            />
+          )}
           {reidentifying && (
             <ReidentifyDialog
               kind={reidentifying.kind === "plant" ? "plant" : "plant_group"}

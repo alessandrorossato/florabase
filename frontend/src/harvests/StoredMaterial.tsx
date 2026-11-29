@@ -14,6 +14,8 @@ import {
 } from "../auth/api";
 import { useAuth } from "../auth/context";
 import { BulkCheckbox, BulkSelect, BulkToolbar } from "../bulk/BulkLocation";
+import { MoveDialog } from "../move/MoveDialog";
+import { MoveHistoryCard } from "../move/MoveHistoryCard";
 import { useBulkSelection } from "../bulk/useBulkSelection";
 import { ActionButton, ActionLink, IconButton } from "../components/Action";
 import {
@@ -171,6 +173,8 @@ export function StoredMaterialSection({
   const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [moving, setMoving] = useState<Inventory | null>(null);
+  const [movesOf, setMovesOf] = useState<Inventory | null>(null);
   const [editor, setEditor] = useState<{
     item: HarvestItem;
     inventory?: Inventory;
@@ -444,6 +448,26 @@ export function StoredMaterialSection({
                                 Record disposition
                               </button>
                             )}
+                            {inventory.state === "active" && (
+                              <button
+                                type="button"
+                                className="button--secondary"
+                                onClick={() => {
+                                  setMoving(inventory);
+                                }}
+                              >
+                                Move…
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              className="button--secondary"
+                              onClick={() => {
+                                setMovesOf(inventory);
+                              }}
+                            >
+                              Moves history
+                            </button>
                             {inventory.state === "active" &&
                               item.material_kind === "seed" && (
                                 <button
@@ -547,10 +571,58 @@ export function StoredMaterialSection({
           }}
         />
       )}
+      {moving && (
+        <MoveDialog
+          targets={[{ kind: "harvest_inventory", id: moving.id }]}
+          onDone={(result) => {
+            setMoving(null);
+            if (!result) return;
+            setNotice("Stored material moved.");
+            setAttempt((v) => v + 1);
+          }}
+        />
+      )}
+      {movesOf && (
+        <TaskDialog
+          title="Moves history"
+          returnFocusTo={operationReturn}
+          dismissOnBackdrop
+          onClose={() => {
+            setMovesOf(null);
+          }}
+        >
+          <h3>Moves history</h3>
+          <MoveHistoryCard
+            kind="harvest_inventory"
+            recordId={movesOf.id}
+            refreshKey={movesOf.updated_at}
+          />
+          <div className="actions">
+            <button
+              type="button"
+              className="button--secondary"
+              onClick={() => {
+                setMovesOf(null);
+              }}
+            >
+              Close
+            </button>
+          </div>
+        </TaskDialog>
+      )}
       {editor && (
         <InventoryDialog
           returnFocusTo={operationReturn}
           {...editor}
+          onMove={
+            editor.inventory?.state === "active"
+              ? () => {
+                  const target = editor.inventory;
+                  setEditor(null);
+                  if (target) setMoving(target);
+                }
+              : undefined
+          }
           onClose={() => {
             setEditor(null);
           }}

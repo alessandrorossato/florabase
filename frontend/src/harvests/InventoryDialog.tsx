@@ -13,6 +13,7 @@ import {
   isExpectedAuthCancellation,
 } from "../auth/api";
 import { useAuth } from "../auth/context";
+import { ReadOnlyLocationField } from "../move/LocationField";
 import { TaskDialog } from "../components/TaskDialog";
 import {
   listLocations,
@@ -155,10 +156,13 @@ export function InventoryDialog({
   returnFocusTo,
   onClose,
   onSaved,
+  onMove,
 }: {
   item: HarvestItem;
   inventory?: Inventory;
   disposition?: boolean;
+  /** MOVE-001: editing tracked material changes its location through Move…. */
+  onMove?: () => void;
   returnFocusTo?: RefObject<HTMLElement | null>;
   onClose: () => void;
   onSaved: () => void;
@@ -176,6 +180,7 @@ export function InventoryDialog({
     inventory?.state ?? "active",
   );
   const [location, setLocation] = useState(inventory?.location?.id ?? "");
+  const [correcting, setCorrecting] = useState(false);
   const [locations, setLocations] = useState<LocationResponse[] | null>(null);
   const [locationsError, setLocationsError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -269,6 +274,7 @@ export function InventoryDialog({
             state,
             quantity: state === "active" ? quantity : null,
             location_id: location || null,
+            ...(inventory ? { location_correction: correcting } : {}),
           },
           token,
           capability,
@@ -429,46 +435,69 @@ export function InventoryDialog({
                 disabled={pending}
               />
             )}
-            {locations ? (
-              <ReferencePicker
-                label="Storage Location"
-                choices={locations.map((l) => ({
-                  id: l.id,
-                  label: l.display_path,
-                  retired: Boolean(l.retired_at),
-                }))}
-                value={location}
-                onChange={setLocation}
-                disabled={pending}
-                help="Where this material is stored now. Enable the Stored material scope on a Location to use it here."
-              />
-            ) : locationsError ? (
-              <p role="alert">
-                Could not load storage Locations.{" "}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAttempt((v) => v + 1);
+            {(() => {
+              const picker = (
+                <>
+                  {locations ? (
+                    <ReferencePicker
+                      label="Storage Location"
+                      choices={locations.map((l) => ({
+                        id: l.id,
+                        label: l.display_path,
+                        retired: Boolean(l.retired_at),
+                      }))}
+                      value={location}
+                      onChange={setLocation}
+                      disabled={pending}
+                      help="Where this material is stored now. Enable the Stored material scope on a Location to use it here."
+                    />
+                  ) : locationsError ? (
+                    <p role="alert">
+                      Could not load storage Locations.{" "}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAttempt((v) => v + 1);
+                        }}
+                      >
+                        Retry Locations
+                      </button>
+                    </p>
+                  ) : (
+                    <p role="status">Loading storage Locations…</p>
+                  )}
+                  {location && (
+                    <button
+                      type="button"
+                      className="button--secondary"
+                      disabled={pending}
+                      onClick={() => {
+                        setLocation("");
+                      }}
+                    >
+                      Clear storage Location
+                    </button>
+                  )}
+                </>
+              );
+              return inventory ? (
+                <ReadOnlyLocationField
+                  label="Storage Location"
+                  displayLabel={inventory.location?.display_path ?? null}
+                  disabled={pending}
+                  onMove={onMove}
+                  correcting={correcting}
+                  onCorrectingChange={(open) => {
+                    setCorrecting(open);
+                    if (!open) setLocation(inventory.location?.id ?? "");
                   }}
                 >
-                  Retry Locations
-                </button>
-              </p>
-            ) : (
-              <p role="status">Loading storage Locations…</p>
-            )}
-            {location && (
-              <button
-                type="button"
-                className="button--secondary"
-                disabled={pending}
-                onClick={() => {
-                  setLocation("");
-                }}
-              >
-                Clear storage Location
-              </button>
-            )}
+                  {picker}
+                </ReadOnlyLocationField>
+              ) : (
+                picker
+              );
+            })()}
           </>
         )}
         {error && (

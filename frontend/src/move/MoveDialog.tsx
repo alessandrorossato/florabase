@@ -74,7 +74,11 @@ export function MoveDialog({
   const [error, setError] = useState("");
   const [conflicts, setConflicts] = useState<string[]>([]);
   const controller = useRef<AbortController | null>(null);
-  const cancel = onCancel ?? (() => onDone());
+  const cancel =
+    onCancel ??
+    (() => {
+      onDone();
+    });
   useEffect(() => {
     if (!authorized) return;
     const abort = new AbortController();

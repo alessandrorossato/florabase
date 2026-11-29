@@ -57,7 +57,7 @@ afterEach(() => {
     scanSession.end();
   });
   vi.unstubAllGlobals();
-  fetch.mockClear();
+  fetch.mockReset();
   scan.mockReset();
   openAppSettings.mockClear();
   delete (globalThis as CapacitorWindow).Capacitor;
@@ -156,6 +156,109 @@ test("after a scan: quick actions, then Scan next from the bench bar", async () 
   );
   expect(onNavigate).toHaveBeenLastCalledWith(`#/plant-groups/${otherId}`);
   expect(scanSession.get().sheetOpen).toBe(true);
+});
+
+test("after a scan: Move… records a dated move and closes the sheet", async () => {
+  const json = (body: unknown) =>
+    Promise.resolve(
+      new Response(JSON.stringify(body), {
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+  const posts: { path: string; body: unknown }[] = [];
+  fetch.mockImplementation((path: string, init?: RequestInit) => {
+    if (path === "/api/v1/locations")
+      return json([
+        {
+          id: "bench",
+          display_path: "Greenhouse → Bench",
+          retired_at: null,
+          usage_scopes: ["plants"],
+        },
+      ]);
+    if (path.startsWith("/api/v1/moves")) {
+      posts.push({
+        path,
+        body: JSON.parse(typeof init?.body === "string" ? init.body : "{}"),
+      });
+      if (path === "/api/v1/moves/preview")
+        return json({
+          target_location_id: "bench",
+          target_location: "Greenhouse → Bench",
+          target_updated_at: "2026-11-01T00:00:00Z",
+          selected_count: 1,
+          move_count: 1,
+          unchanged_count: 0,
+          can_apply: true,
+          rows: [
+            {
+              kind: "plant",
+              id: plantId,
+              label: "Bench 3 basil",
+              current_location_id: null,
+              current_location: null,
+              updated_at: "2026-11-02T00:00:00Z",
+              status: "move",
+              code: null,
+              message: null,
+            },
+          ],
+        });
+      return json({
+        batch_id: "batch",
+        moved_count: 1,
+        unchanged_count: 0,
+        results: [
+          {
+            kind: "plant",
+            id: plantId,
+            label: "Bench 3 basil",
+            status: "moved",
+            from_location: null,
+            to_location: { id: "bench", display_path: "Greenhouse → Bench" },
+            updated_at: "2026-11-03T00:00:00Z",
+          },
+        ],
+      });
+    }
+    return json({
+      id: plantId,
+      label: "Bench 3 basil",
+      botanical_identity: { display_label: "Ocimum basilicum" },
+    });
+  });
+  act(() => {
+    scanSession.start(`#/plants/${plantId}`);
+  });
+  mountLayer(`#/plants/${plantId}`);
+  const sheet = screen.getByRole("dialog", { name: "Label scanned" });
+  expect(await within(sheet).findByText("Bench 3 basil")).toBeVisible();
+  const user = userEvent.setup();
+  await user.click(within(sheet).getByRole("button", { name: "Move…" }));
+  const dialog = screen.getByRole("dialog", { name: "Move to location" });
+  await user.click(
+    await within(dialog).findByRole("combobox", { name: "Target Location" }),
+  );
+  await user.click(
+    within(dialog).getByRole("button", { name: "Greenhouse → Bench" }),
+  );
+  await user.click(
+    within(dialog).getByRole("button", { name: "Preview move" }),
+  );
+  await user.click(
+    await within(dialog).findByRole("button", { name: "Apply move (1)" }),
+  );
+  await user.click(await within(dialog).findByRole("button", { name: "Done" }));
+  expect(posts.map((post) => post.path)).toEqual([
+    "/api/v1/moves/preview",
+    "/api/v1/moves",
+  ]);
+  expect(posts[1].body).toMatchObject({
+    to_location_id: "bench",
+    occurred_on: { precision: "day" },
+    targets: [{ kind: "plant", id: plantId }],
+  });
+  expect(scanSession.get().sheetOpen).toBe(false);
 });
 
 test("a label from another instance or a deleted record says so", async () => {

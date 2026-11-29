@@ -63,6 +63,14 @@ export function scanTarget(route: string): ScanTarget | null {
   return null;
 }
 
+/** MoveDialog target kind for each scanned record kind (MOVE-001). */
+export const SCAN_MOVE_KIND = {
+  plant: "plant",
+  "plant-group": "plant_group",
+  "seed-lot": "seed_lot",
+  "stored-material": "harvest_inventory",
+} as const satisfies Record<ScanTargetKind, string>;
+
 export function scanQuickActions(route: string): ContextAction[] {
   return (recordContext(route)?.actions ?? []).filter(
     (action) => !action.href.includes("tab=lineage"),

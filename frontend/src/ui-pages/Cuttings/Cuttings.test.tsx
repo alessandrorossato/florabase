@@ -564,3 +564,103 @@ test("cuttings Sort by asks the server from the first page and survives a record
     screen.getByRole("option", { name: "Newest start date first" }),
   ).toBeInTheDocument();
 });
+
+test("MOVE-001 cuttings lots join the shared bulk Move; attempts and inactive lots do not", async () => {
+  const requests: { path: string; body?: string }[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((path: string, init?: RequestInit) => {
+      requests.push({ path, body: init?.body as string | undefined });
+      if (path.startsWith("/api/v1/vegetative-lots?"))
+        return Promise.resolve(
+          json([
+            {
+              ...lot,
+              id: "active-lot",
+              label: "Fig tips",
+              lifecycle: "active",
+            },
+            lot,
+          ]),
+        );
+      if (path.startsWith("/api/v1/propagation-attempts?"))
+        return Promise.resolve(json([attempt]));
+      if (path === "/api/v1/locations")
+        return Promise.resolve(
+          json([
+            {
+              id: "bench",
+              display_path: "Greenhouse → Bench",
+              retired_at: null,
+              usage_scopes: ["vegetative_lots"],
+            },
+          ]),
+        );
+      if (path === "/api/v1/moves/preview")
+        return Promise.resolve(
+          json({
+            target_location_id: "bench",
+            target_location: "Greenhouse → Bench",
+            target_updated_at: "2026-11-01T00:00:00Z",
+            selected_count: 1,
+            move_count: 1,
+            unchanged_count: 0,
+            can_apply: true,
+            rows: [
+              {
+                kind: "vegetative_lot",
+                id: "active-lot",
+                label: "Fig tips",
+                current_location_id: null,
+                current_location: null,
+                updated_at: lot.updated_at,
+                status: "move",
+                code: null,
+                message: null,
+              },
+            ],
+          }),
+        );
+      return Promise.resolve(json([]));
+    }),
+  );
+  show();
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole("button", { name: "Select records" }),
+  );
+  expect(
+    screen.getByRole("checkbox", {
+      name: "Select Cuttings lot · Bench cuttings",
+    }),
+  ).toBeDisabled();
+  await user.click(screen.getByRole("button", { name: "Select visible" }));
+  expect(screen.getByText("1 selected")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Bulk actions" }));
+  await user.click(screen.getByRole("button", { name: "Move to location" }));
+  const dialog = screen.getByRole("dialog", { name: "Move to location" });
+  await user.click(
+    await within(dialog).findByRole("combobox", { name: "Target Location" }),
+  );
+  await user.click(
+    within(dialog).getByRole("button", { name: "Greenhouse → Bench" }),
+  );
+  await user.click(
+    within(dialog).getByRole("button", { name: "Preview move" }),
+  );
+  expect(
+    await within(dialog).findByRole("button", { name: "Apply move (1)" }),
+  ).toBeEnabled();
+  const preview = requests.find((row) => row.path === "/api/v1/moves/preview");
+  expect(JSON.parse(preview?.body ?? "{}")).toEqual({
+    targets: [{ kind: "vegetative_lot", id: "active-lot" }],
+    to_location_id: "bench",
+  });
+  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  await user.click(screen.getByRole("button", { name: "Exit selection" }));
+  await user.click(screen.getByRole("button", { name: "Rooting attempts" }));
+  await screen.findByRole("button", { name: /^Perlite trial/ });
+  expect(
+    screen.queryByRole("button", { name: "Select records" }),
+  ).not.toBeInTheDocument();
+});

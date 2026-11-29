@@ -28,6 +28,8 @@ import {
   LifecycleStatus,
   LoadingState,
 } from "../../components/WorkspaceUI";
+import { BulkCheckbox, BulkSelect, BulkToolbar } from "../../bulk/BulkLocation";
+import { useBulkSelection, type BulkChoice } from "../../bulk/useBulkSelection";
 import { useDirectoryPresentation } from "../../components/directoryPresentation";
 import { useCollectionPageReturnFocus } from "../../components/useCollectionPageReturnFocus";
 import { useRecordName } from "../../components/recordPresentation";
@@ -158,6 +160,21 @@ function CuttingsDirectory({
       ? `${materialLabels[item.material_type]} · ${sourceLabels[item.source_kind]} · ${countLabel(item.quantity)} remaining`
       : rootingLabel(item);
   }
+  // MOVE-001: cuttings lots join the shared bulk Move selection (attempts are not material).
+  const bulkChoices: BulkChoice[] =
+    surface === "lots"
+      ? rows.filter(isLot).map((item) => ({
+          kind: "vegetative_lot" as const,
+          id: item.id,
+          label: `Cuttings lot · ${label(item)}`,
+          eligible: item.lifecycle === "active",
+        }))
+      : [];
+  const bulk = useBulkSelection(
+    JSON.stringify(selectedFilters) + String(offset) + String(sourceId),
+    bulkChoices,
+    true,
+  );
   function setFilter(name: Filter, value: string) {
     directory.update(name, value);
     setOffset(0);
@@ -352,6 +369,16 @@ function CuttingsDirectory({
                 <DirectoryResults
                   count={rows.length}
                   loadedOnly={offset > 0 || rows.length === pageSize}
+                  actions={
+                    surface === "lots" ? (
+                      <BulkSelect selection={bulk} visible={bulkChoices} />
+                    ) : undefined
+                  }
+                />
+                <BulkToolbar
+                  selection={bulk}
+                  visible={bulkChoices}
+                  onSuccess={retry}
                 />
                 <DirectoryRecords
                   view={view}
@@ -359,11 +386,30 @@ function CuttingsDirectory({
                     surface === "lots" ? "Material lots" : "Rooting attempts"
                   }
                 >
-                  {rows.map((item) =>
-                    view === "list" ? (
-                      <DirectoryRow key={item.id}>
+                  {rows.map((item) => {
+                    const Item = view === "list" ? DirectoryRow : DirectoryCard;
+                    const choice = bulkChoices.find(
+                      (candidate) => candidate.id === item.id,
+                    );
+                    return (
+                      <Item
+                        key={item.id}
+                        selected={
+                          choice && bulk.active
+                            ? bulk.checked(choice)
+                            : undefined
+                        }
+                        onClick={(event) => {
+                          if (choice) bulk.recordClick(event, choice);
+                        }}
+                      >
+                        {choice && (
+                          <BulkCheckbox selection={bulk} choice={choice} />
+                        )}
                         <DirectoryTrigger
-                          onClick={() => {
+                          onClick={(event) => {
+                            if (choice && bulk.recordClick(event, choice))
+                              return;
                             setRecordRoute(`#/cuttings/${surface}/${item.id}`);
                           }}
                         >
@@ -387,37 +433,9 @@ function CuttingsDirectory({
                             );
                           }}
                         />
-                      </DirectoryRow>
-                    ) : (
-                      <DirectoryCard key={item.id}>
-                        <DirectoryTrigger
-                          onClick={() => {
-                            setRecordRoute(`#/cuttings/${surface}/${item.id}`);
-                          }}
-                        >
-                          <DirectoryRecordContent
-                            visual={<Icon name="cutting" />}
-                            name={label(item)}
-                            secondary={detail(item)}
-                            status={<LifecycleStatus state={item.lifecycle} />}
-                          />
-                        </DirectoryTrigger>
-                        <DirectoryRecordActions
-                          label={label(item)}
-                          onDetails={() => {
-                            window.location.assign(
-                              `#/cuttings/${surface}/${item.id}`,
-                            );
-                          }}
-                          onEdit={() => {
-                            window.location.assign(
-                              `#/cuttings/${surface}/${item.id}?action=edit`,
-                            );
-                          }}
-                        />
-                      </DirectoryCard>
-                    ),
-                  )}
+                      </Item>
+                    );
+                  })}
                 </DirectoryRecords>
               </>
             ))}

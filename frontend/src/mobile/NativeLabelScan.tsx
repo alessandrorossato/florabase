@@ -9,6 +9,8 @@ import { useAuth } from "../auth/context";
 import { getConfiguredServerUrl } from "../auth/transport";
 import { Icon } from "../components/Icon";
 import { TaskDialog } from "../components/TaskDialog";
+// MoveDialog stays inside this native-only lazy chunk (MOBILE-005 extension point).
+import { MoveDialog } from "../move/MoveDialog";
 import {
   openAppSettings,
   scanLabel,
@@ -18,6 +20,7 @@ import {
 } from "./qrScanner";
 import {
   isScanSessionRoute,
+  SCAN_MOVE_KIND,
   scanQuickActions,
   scanTarget,
   type ScanTarget,
@@ -210,6 +213,22 @@ export function NativeScanLayer({
 
   const target = session.route ? scanTarget(session.route) : null;
   const record = useScannedRecord(session.sheetOpen ? target : null);
+  const [moving, setMoving] = useState(false);
+
+  if (session.route && session.sheetOpen && target && moving) {
+    return (
+      <MoveDialog
+        targets={[{ kind: SCAN_MOVE_KIND[target.kind], id: target.recordId }]}
+        onCancel={() => {
+          setMoving(false);
+        }}
+        onDone={() => {
+          setMoving(false);
+          scanSession.closeSheet();
+        }}
+      />
+    );
+  }
 
   if (session.route && session.sheetOpen && target) {
     const actions = scanQuickActions(session.route);
@@ -244,28 +263,36 @@ export function NativeScanLayer({
             This label does not match a record on {serverHost()}.
           </p>
         ) : (
-          actions.length > 0 && (
-            <nav
-              className="wb-record__group"
-              aria-label={`Quick actions for this ${target.noun}`}
+          <nav
+            className="wb-record__group"
+            aria-label={`Quick actions for this ${target.noun}`}
+          >
+            {actions.map((action) => (
+              <a
+                key={action.href}
+                href={action.href}
+                className="wb-record__action"
+                onClick={(event) => {
+                  event.preventDefault();
+                  scanSession.closeSheet();
+                  onNavigate(action.href);
+                }}
+              >
+                <Icon name={action.icon} />
+                {action.label}
+              </a>
+            ))}
+            <button
+              type="button"
+              className="wb-record__action"
+              onClick={() => {
+                setMoving(true);
+              }}
             >
-              {actions.map((action) => (
-                <a
-                  key={action.href}
-                  href={action.href}
-                  className="wb-record__action"
-                  onClick={(event) => {
-                    event.preventDefault();
-                    scanSession.closeSheet();
-                    onNavigate(action.href);
-                  }}
-                >
-                  <Icon name={action.icon} />
-                  {action.label}
-                </a>
-              ))}
-            </nav>
-          )
+              <Icon name="pin" />
+              Move…
+            </button>
+          </nav>
         )}
         <div className="wb-record__group">
           <button
