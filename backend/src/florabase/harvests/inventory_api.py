@@ -11,6 +11,7 @@ from florabase.harvests.api import Database, Reader, Writer, _error
 from florabase.harvests.inventory_schemas import (
     DispositionCreate,
     DispositionResponse,
+    InventoryCorrection,
     InventoryResponse,
     InventoryWrite,
 )
@@ -99,11 +100,11 @@ def create(
     operation_id="correctHarvestInventory",
 )
 def correct(
-    inventory_id: UUID, payload: InventoryWrite, database: Database, actor: Writer
+    inventory_id: UUID, payload: InventoryCorrection, database: Database, actor: Writer
 ) -> InventoryResponse:
     require_owner(actor)
     try:
-        service.correct(database, inventory_id, payload)
+        service.correct(database, inventory_id, payload, actor_user_id=actor.user_id)
         database.commit()
         return service.read_inventory(database, inventory_id)
     except (

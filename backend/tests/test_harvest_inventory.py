@@ -15,6 +15,7 @@ from florabase.harvests import inventory_service
 from florabase.harvests.inventory_schemas import (
     DispositionCreate,
     InventoryResponse,
+    InventoryCorrection,
     InventoryWrite,
 )
 from florabase.harvests.inventory_service import disposition_result
@@ -79,7 +80,7 @@ def test_inventory_api_write_routes_commit_and_return_fresh_views(
 ) -> None:
     database_mock = MagicMock(spec=Session)
     database = cast(Session, database_mock)
-    actor = cast(AuthenticatedActor, SimpleNamespace(owner=True))
+    actor = cast(AuthenticatedActor, SimpleNamespace(owner=True, user_id=None))
     item_id, inventory_id = uuid7(), uuid7()
     payload = InventoryWrite(state="active", quantity=q())
     inventory = cast(InventoryResponse, SimpleNamespace(id=inventory_id))
@@ -92,7 +93,10 @@ def test_inventory_api_write_routes_commit_and_return_fresh_views(
     assert api.create(item_id, payload, database, actor) is response
     database_mock.commit.assert_called_once()
     database_mock.reset_mock()
-    assert api.correct(inventory_id, payload, database, actor) is response
+    assert (
+        api.correct(inventory_id, InventoryCorrection(**payload.model_dump()), database, actor)
+        is response
+    )
     database_mock.commit.assert_called_once()
     database_mock.reset_mock()
     assert api.remove(inventory_id, database, actor).status_code == 204

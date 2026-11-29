@@ -11,6 +11,7 @@ from florabase.harvests.inventory_model import HarvestMaterialInventory as Inven
 from florabase.harvests.inventory_schemas import (
     DispositionCreate,
     DispositionResponse,
+    InventoryCorrection,
     InventoryLocation,
     InventoryResponse,
     InventorySnapshot,
@@ -27,6 +28,7 @@ from florabase.locations.service import (
     require_location_for_scope,
     validate_location_scope,
 )
+from florabase.moves.edits import record_edit_move
 
 
 def conflict(code: str, message: str) -> EventDomainConflictError:
@@ -126,8 +128,15 @@ def assign_location(inventory: Inventory, location: Location | None) -> None:
     inventory.updated_at = utc_now()
 
 
-def correct(database: Session, inventory_id: UUID, payload: InventoryWrite) -> Inventory:
+def correct(
+    database: Session,
+    inventory_id: UUID,
+    payload: InventoryWrite,
+    *,
+    actor_user_id: UUID | None = None,
+) -> Inventory:
     inventory = locked_inventory(database, inventory_id)
+    previous_location_id = inventory.location_id
     location = require_location_for_scope(
         database, payload.location_id, LocationUsageScope.HARVEST_INVENTORY
     )
@@ -137,6 +146,15 @@ def correct(database: Session, inventory_id: UUID, payload: InventoryWrite) -> I
     set_quantity(inventory, payload.quantity)
     assign_location(inventory, location)
     database.flush()
+    record_edit_move(
+        database,
+        kind="harvest_inventory",
+        record_id=inventory.id,
+        from_location_id=previous_location_id,
+        to_location_id=inventory.location_id,
+        correction=isinstance(payload, InventoryCorrection) and payload.location_correction,
+        actor_user_id=actor_user_id,
+    )
     return inventory
 
 

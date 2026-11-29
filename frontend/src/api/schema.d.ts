@@ -1415,6 +1415,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/harvest-inventory/{record_id}/moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List For Record */
+        get: operations["listHarvestInventoryMoves"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/harvest-items/{item_id}/inventory": {
         parameters: {
             query?: never;
@@ -1934,6 +1951,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create */
+        post: operations["createMove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moves/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview */
+        post: operations["previewMove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orders": {
         parameters: {
             query?: never;
@@ -2197,6 +2248,23 @@ export interface paths {
         patch: operations["updatePlantGroupIdentification"];
         trace?: never;
     };
+    "/api/v1/plant-groups/{record_id}/moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List For Record */
+        get: operations["listPlantGroupMoves"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plant-groups/{result_id}/creation-reversal": {
         parameters: {
             query?: never;
@@ -2387,6 +2455,23 @@ export interface paths {
         head?: never;
         /** Update For Record */
         patch: operations["updatePlantIdentification"];
+        trace?: never;
+    };
+    "/api/v1/plants/{record_id}/moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List For Record */
+        get: operations["listPlantMoves"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/plants/{result_id}/creation-reversal": {
@@ -2880,6 +2965,23 @@ export interface paths {
         patch: operations["updateSeedLotIdentification"];
         trace?: never;
     };
+    "/api/v1/seed-lots/{record_id}/moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List For Record */
+        get: operations["listSeedLotMoves"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/seed-lots/{seed_lot_id}": {
         parameters: {
             query?: never;
@@ -2995,6 +3097,23 @@ export interface paths {
         put?: never;
         /** Create */
         post: operations["createSowing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sowings/{record_id}/moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List For Record */
+        get: operations["listSowingMoves"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3382,6 +3501,23 @@ export interface paths {
         head?: never;
         /** Update For Record */
         patch: operations["updateVegetativeLotIdentification"];
+        trace?: never;
+    };
+    "/api/v1/vegetative-lots/{record_id}/moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List For Record */
+        get: operations["listVegetativeLotMoves"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
 }
@@ -4247,7 +4383,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "seed_lot" | "sowing" | "plant" | "plant_group" | "harvest_inventory";
+            kind: "seed_lot" | "sowing" | "plant" | "plant_group" | "harvest_inventory" | "vegetative_lot";
             /** Label */
             label: string;
             /** Message */
@@ -4276,7 +4412,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "seed_lot" | "sowing" | "plant" | "plant_group" | "harvest_inventory";
+            kind: "seed_lot" | "sowing" | "plant" | "plant_group" | "harvest_inventory" | "vegetative_lot";
         };
         /** BulkReference */
         BulkReference: {
@@ -4289,7 +4425,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "seed_lot" | "sowing" | "plant" | "plant_group" | "harvest_inventory";
+            kind: "seed_lot" | "sowing" | "plant" | "plant_group" | "harvest_inventory" | "vegetative_lot";
         };
         /** ChangePasswordRequest */
         ChangePasswordRequest: {
@@ -5903,6 +6039,22 @@ export interface components {
             /** Updated */
             updated: number;
         };
+        /** InventoryCorrection */
+        InventoryCorrection: {
+            /**
+             * Location Correction
+             * @default false
+             */
+            location_correction: boolean;
+            /** Location Id */
+            location_id?: string | null;
+            quantity: components["schemas"]["HarvestQuantity-Input"] | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "active" | "depleted";
+        };
         /** InventoryLocation */
         InventoryLocation: {
             /** Display Path */
@@ -6390,6 +6542,104 @@ export interface components {
          * @enum {string}
          */
         MeasurementQuantity: "height";
+        /** MoveHistoryEntry */
+        MoveHistoryEntry: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By */
+            created_by: string | null;
+            from_location: components["schemas"]["LocationSummary"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            occurred_on: components["schemas"]["PartialDate"] | null;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "movement" | "event";
+            to_location: components["schemas"]["LocationSummary"];
+        };
+        /** MoveHistoryResponse */
+        MoveHistoryResponse: {
+            /** Items */
+            items: components["schemas"]["MoveHistoryEntry"][];
+            /** Recorded Since */
+            recorded_since: string | null;
+        };
+        /** MovePreviewRequest */
+        MovePreviewRequest: {
+            /** Targets */
+            targets: components["schemas"]["BulkReference"][];
+            /**
+             * To Location Id
+             * Format: uuid
+             */
+            to_location_id: string;
+        };
+        /** MoveRequest */
+        MoveRequest: {
+            /** Expected Target Updated At */
+            expected_target_updated_at?: string | null;
+            occurred_on: components["schemas"]["PartialDate"];
+            /** Reason */
+            reason?: string | null;
+            /** Targets */
+            targets: components["schemas"]["BulkPrecondition"][];
+            /**
+             * To Location Id
+             * Format: uuid
+             */
+            to_location_id: string;
+        };
+        /** MoveResult */
+        MoveResult: {
+            /**
+             * Batch Id
+             * Format: uuid
+             */
+            batch_id: string;
+            /** Moved Count */
+            moved_count: number;
+            /** Results */
+            results: components["schemas"]["MoveTargetResult"][];
+            /** Unchanged Count */
+            unchanged_count: number;
+        };
+        /** MoveTargetResult */
+        MoveTargetResult: {
+            from_location: components["schemas"]["LocationSummary"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "seed_lot" | "sowing" | "plant" | "plant_group" | "harvest_inventory" | "vegetative_lot";
+            /** Label */
+            label: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "moved" | "unchanged";
+            to_location: components["schemas"]["LocationSummary"];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** NativeRangeIdentity */
         NativeRangeIdentity: {
             /** Common Name */
@@ -7079,6 +7329,11 @@ export interface components {
             label?: string | null;
             /** @default active */
             lifecycle: components["schemas"]["PlantGroupLifecycle"];
+            /**
+             * Location Correction
+             * @default false
+             */
+            location_correction: boolean;
             /** Location Id */
             location_id?: string | null;
             /** Material Provenance Place Id */
@@ -7222,6 +7477,11 @@ export interface components {
             label?: string | null;
             /** @default active */
             lifecycle: components["schemas"]["PlantLifecycle"];
+            /**
+             * Location Correction
+             * @default false
+             */
+            location_correction: boolean;
             /** Location Id */
             location_id?: string | null;
             /** Material Provenance Place Id */
@@ -8685,6 +8945,11 @@ export interface components {
             label?: string | null;
             /** @default active */
             lifecycle: components["schemas"]["SeedLotLifecycle"];
+            /**
+             * Location Correction
+             * @default false
+             */
+            location_correction: boolean;
             /** Location Id */
             location_id?: string | null;
             /** Material Provenance Place Id */
@@ -9441,6 +9706,11 @@ export interface components {
             label?: string | null;
             /** @default active */
             lifecycle: components["schemas"]["SowingLifecycle"];
+            /**
+             * Location Correction
+             * @default false
+             */
+            location_correction: boolean;
             /** Location Id */
             location_id?: string | null;
             /** Method Container */
@@ -10290,6 +10560,11 @@ export interface components {
              * @enum {string}
              */
             lifecycle: "active" | "exhausted" | "discarded" | "lost";
+            /**
+             * Location Correction
+             * @default false
+             */
+            location_correction: boolean;
             /** Location Id */
             location_id?: string | null;
             /** Material Provenance Place Id */
@@ -14250,7 +14525,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["InventoryWrite"];
+                "application/json": components["schemas"]["InventoryCorrection"];
             };
         };
         responses: {
@@ -14397,6 +14672,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DispositionResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listHarvestInventoryMoves: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveHistoryResponse"];
                 };
             };
             /** @description Validation Error */
@@ -15703,6 +16009,76 @@ export interface operations {
             };
         };
     };
+    createMove: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    previewMove: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MovePreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkLocationPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     listOrders: {
         parameters: {
             query?: {
@@ -16490,6 +16866,37 @@ export interface operations {
             };
         };
     };
+    listPlantGroupMoves: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveHistoryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     getPlantGroupCreationReversalEligibility: {
         parameters: {
             query?: never;
@@ -17010,6 +17417,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IdentificationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listPlantMoves: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveHistoryResponse"];
                 };
             };
             /** @description Validation Error */
@@ -18398,6 +18836,37 @@ export interface operations {
             };
         };
     };
+    listSeedLotMoves: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveHistoryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     getSeedLot: {
         parameters: {
             query?: never;
@@ -18678,6 +19147,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SowingResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listSowingMoves: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveHistoryResponse"];
                 };
             };
             /** @description Validation Error */
@@ -19707,6 +20207,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IdentificationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listVegetativeLotMoves: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveHistoryResponse"];
                 };
             };
             /** @description Validation Error */

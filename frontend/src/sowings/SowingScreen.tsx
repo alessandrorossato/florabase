@@ -56,6 +56,9 @@ import { useDirectoryView } from "../saved-views/useDirectoryView";
 import { RecordAlmanac } from "../timeline/RecordAlmanac";
 import { LineagePanel } from "../lineage/LineagePanel";
 import { LineageStrip } from "../lineage/LineageStrip";
+import { ReadOnlyLocationField } from "../move/LocationField";
+import { MoveDialog } from "../move/MoveDialog";
+import { MoveHistoryCard } from "../move/MoveHistoryCard";
 import { sowingFormPanels } from "./SowingFormFields";
 
 import {
@@ -323,8 +326,10 @@ function Detail({
   initialTab,
   reversalAction,
   potOnAction,
+  onMove,
 }: {
   sowing: SowingResponse;
+  onMove?: () => void;
   headingRef: RefObject<HTMLHeadingElement | null>;
   onEdit: (trigger: HTMLButtonElement) => void;
   onReturnToList?: () => void;
@@ -580,6 +585,15 @@ function Detail({
               >
                 Record germination
               </a>
+              {onMove && sowing.lifecycle === "active" && (
+                <button
+                  type="button"
+                  className="button--secondary"
+                  onClick={onMove}
+                >
+                  Move…
+                </button>
+              )}
               {potOnAction}
             </>
           ) : undefined
@@ -621,6 +635,14 @@ function Detail({
           <RecordOverview
             facts={
               <>
+                <MoveHistoryCard
+                  kind="sowing"
+                  recordId={sowing.id}
+                  refreshKey={sowing.updated_at}
+                  onRequestMove={
+                    sowing.lifecycle === "active" ? onMove : undefined
+                  }
+                />
                 <section
                   aria-labelledby="sowing-origin-title"
                   className="sowing-fact-group"
@@ -878,6 +900,8 @@ export function SowingScreen({
   };
 
   const [editing, setEditing] = useState(false);
+  const [moveOpen, setMoveOpen] = useState(false);
+  const [locationCorrection, setLocationCorrection] = useState(false);
   const editBaseline = useRef("");
   const editTrigger = useRef<HTMLButtonElement | null>(null);
   const directEditHandled = useRef(false);
@@ -1177,6 +1201,7 @@ export function SowingScreen({
     const values = formFrom(sowing);
     editBaseline.current = JSON.stringify(values);
     setForm(values);
+    setLocationCorrection(false);
     setEditing(true);
 
     edit.open(`#/sowings/${sowing.id}?tab=edit`);
@@ -1283,7 +1308,12 @@ export function SowingScreen({
     try {
       const payload = payloadFrom(form);
       const authoritative = selected
-        ? await updateSowing(selected.id, payload, csrfToken, capability)
+        ? await updateSowing(
+            selected.id,
+            { ...payload, location_correction: locationCorrection },
+            csrfToken,
+            capability,
+          )
         : await createSowing(payload, csrfToken, capability);
       setCollection((current) => {
         if (current.status !== "ready") return current;
@@ -1464,6 +1494,33 @@ export function SowingScreen({
               },
               locations: references.locations,
               pending,
+              locationField: selected
+                ? (picker) => (
+                    <ReadOnlyLocationField
+                      label="Current location"
+                      displayLabel={selected.location?.display_path ?? null}
+                      disabled={pending}
+                      onMove={
+                        selected.lifecycle === "active"
+                          ? () => {
+                              setMoveOpen(true);
+                            }
+                          : undefined
+                      }
+                      correcting={locationCorrection}
+                      onCorrectingChange={(open) => {
+                        setLocationCorrection(open);
+                        if (!open)
+                          setForm((current) => ({
+                            ...current,
+                            locationId: selected.location_id ?? "",
+                          }));
+                      }}
+                    >
+                      {picker}
+                    </ReadOnlyLocationField>
+                  )
+                : undefined,
               source: (
                 <ReferencePicker
                   id="sowing-seed-lot"
@@ -2110,6 +2167,9 @@ export function SowingScreen({
                       onEdit={(trigger) => {
                         startEdit(selected, trigger);
                       }}
+                      onMove={() => {
+                        setMoveOpen(true);
+                      }}
                     />
                   </div>
                 ) : null
@@ -2119,6 +2179,39 @@ export function SowingScreen({
         </DirectoryWorkspace>
       </div>
       {edit.modal && editor}
+      {moveOpen && selected && (
+        <MoveDialog
+          targets={[{ kind: "sowing", id: selected.id }]}
+          onDone={(result) => {
+            setMoveOpen(false);
+            if (!result) return;
+            const id = selected.id;
+            void getSowing(id, capability)
+              .then((sowing) => {
+                setDetail({ status: "ready", sowing });
+                setForm((current) => ({
+                  ...current,
+                  locationId: sowing.location_id ?? "",
+                }));
+                setCollection((current) =>
+                  current.status === "ready"
+                    ? {
+                        ...current,
+                        sowings: current.sowings.map((value) =>
+                          value.id === id ? sowing : value,
+                        ),
+                      }
+                    : current,
+                );
+              })
+              .catch((failure: unknown) => {
+                if (isExpectedAuthCancellation(failure)) return;
+                if (failure instanceof ApiError && failure.status === 401)
+                  sessionExpired();
+              });
+          }}
+        />
+      )}
     </section>
   );
 }

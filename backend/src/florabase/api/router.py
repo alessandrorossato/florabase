@@ -30,6 +30,8 @@ from florabase.import_export.api import router as import_export_router
 from florabase.lineage.api import router as lineage_router
 from florabase.locations.api import router as locations_router
 from florabase.media.api import router as media_router
+from florabase.moves.api import history_routers as move_history_routers
+from florabase.moves.api import router as moves_router
 from florabase.native_range_enrichment.api import router as enrichment_router
 from florabase.orders.api import router as orders_router
 from florabase.plants.api import plant_groups_router, plants_router
@@ -84,6 +86,9 @@ api_router.include_router(cuttings_router)
 
 api_router.include_router(saved_views_router)
 
+api_router.include_router(moves_router)
+for _move_history_router in move_history_routers:
+    api_router.include_router(_move_history_router)
 api_router.include_router(bulk_router)
 api_router.include_router(bulk_care_router)
 

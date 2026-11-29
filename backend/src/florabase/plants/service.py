@@ -42,6 +42,7 @@ from florabase.locations.service import (
 from florabase.locations.service import (
     display_path as location_display_path,
 )
+from florabase.moves.edits import record_plant_edit_move
 from florabase.plants.model import Plant, PlantGroup
 from florabase.plants.schemas import (
     BotanicalIdentitySummary,
@@ -287,6 +288,7 @@ def update_plant(
         _lock_forward_sowing(database, payload.originating_sowing_id)
     database.refresh(plant, with_for_update=True)
     previous_identity_id = plant.botanical_identity_id
+    previous_location_id = plant.location_id
     if (plant.lifecycle == "reversed") != (payload.lifecycle.value == "reversed"):
         raise PlantDomainConflictError(
             "reversed_lifecycle_immutable",
@@ -364,6 +366,12 @@ def update_plant(
             botanical_identity_id=plant.botanical_identity_id,
             created_by_user_id=actor_user_id,
         )
+    record_plant_edit_move(
+        database,
+        plant,
+        previous_location_id=previous_location_id,
+        correction=payload.location_correction,
+    )
     return plant
 
 
@@ -831,6 +839,7 @@ def update_plant_group(
         _lock_forward_sowing(database, payload.originating_sowing_id)
     database.refresh(plant_group, with_for_update=True)
     previous_identity_id = plant_group.botanical_identity_id
+    previous_location_id = plant_group.location_id
     if (plant_group.lifecycle == "reversed") != (payload.lifecycle.value == "reversed"):
         raise PlantDomainConflictError(
             "reversed_lifecycle_immutable",
@@ -887,6 +896,12 @@ def update_plant_group(
             botanical_identity_id=plant_group.botanical_identity_id,
             created_by_user_id=actor_user_id,
         )
+    record_plant_edit_move(
+        database,
+        plant_group,
+        previous_location_id=previous_location_id,
+        correction=payload.location_correction,
+    )
     return plant_group
 
 

@@ -346,7 +346,7 @@ def update(
     require_owner(actor)
     projection = _require_sowing(database, sowing_id)
     try:
-        update_sowing(database, projection.sowing, payload)
+        update_sowing(database, projection.sowing, payload, actor_user_id=actor.user_id)
     except SowingDomainConflictError as error:
         raise HTTPException(409, detail={"code": error.code, "message": error.message}) from error
     except SowingReferenceNotFoundError as error:

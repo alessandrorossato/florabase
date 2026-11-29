@@ -47,6 +47,7 @@ from florabase.identifications.service import (
 from florabase.lineage.service import LineageKey, lock_lineage_writes, validate_source_assignment
 from florabase.locations.schemas import LocationUsageScope
 from florabase.locations.service import require_location_for_scope
+from florabase.moves.edits import record_edit_move
 from florabase.orders.model import Order
 from florabase.plants.model import Plant, PlantGroup
 from florabase.plants.schemas import PlantCreate, PlantGroupCreate
@@ -215,7 +216,13 @@ def _lot_values(
         )
     return {
         **payload.model_dump(
-            exclude={"initial_quantity", "quantity", "taken_on", "expected_updated_at"}
+            exclude={
+                "initial_quantity",
+                "quantity",
+                "taken_on",
+                "expected_updated_at",
+                "location_correction",
+            }
         ),
         "botanical_identity_id": identity_id,
         **date_values("taken_on", payload.taken_on),
@@ -301,12 +308,22 @@ def update_lot(
     if lot.lifecycle == "reversed":
         raise PropagationConflictError("lot_reversed", "A reversed lot is historical")
     previous_identity_id = lot.botanical_identity_id
+    previous_location_id = lot.location_id
     for key, value in {
         **_lot_values(database, payload, lot_id, lot),
         **_quantity_values("quantity", payload.quantity),
     }.items():
         setattr(lot, key, value)
     database.flush()
+    record_edit_move(
+        database,
+        kind="vegetative_lot",
+        record_id=lot.id,
+        from_location_id=previous_location_id,
+        to_location_id=lot.location_id,
+        correction=payload.location_correction,
+        actor_user_id=actor_user_id,
+    )
     if lot.botanical_identity_id != previous_identity_id:
         append_identification_on_update(
             database,

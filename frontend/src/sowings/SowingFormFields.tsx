@@ -46,6 +46,7 @@ export function sowingFormPanels({
   pending,
   source,
   outcome,
+  locationField,
 }: {
   form: SowingFieldsState;
   updateForm: <K extends keyof SowingFieldsState>(
@@ -56,7 +57,27 @@ export function sowingFormPanels({
   pending: boolean;
   source: ReactNode;
   outcome?: ReactNode;
+  /** Edit mode (MOVE-001): wraps the picker in the read-only Move… field. */
+  locationField?: (picker: ReactNode) => ReactNode;
 }): FormPanel[] {
+  const picker = (
+    <ReferencePicker
+      id="sowing-location"
+      label="Current location"
+      help="Where this Sowing is currently kept in your collection, not where its biological material originated."
+      placeholder="Not recorded"
+      disabled={pending}
+      choices={locationsForScope(locations, "sowings").map((location) => ({
+        id: location.id,
+        label: location.display_path,
+        retired: Boolean(location.retired_at),
+      }))}
+      value={form.locationId}
+      onChange={(id) => {
+        updateForm("locationId", id);
+      }}
+    />
+  );
   return [
     {
       id: "essentials",
@@ -182,24 +203,7 @@ export function sowingFormPanels({
             </FieldHelp>
           </fieldset>
 
-          <ReferencePicker
-            id="sowing-location"
-            label="Current location"
-            help="Where this Sowing is currently kept in your collection, not where its biological material originated."
-            placeholder="Not recorded"
-            disabled={pending}
-            choices={locationsForScope(locations, "sowings").map(
-              (location) => ({
-                id: location.id,
-                label: location.display_path,
-                retired: Boolean(location.retired_at),
-              }),
-            )}
-            value={form.locationId}
-            onChange={(id) => {
-              updateForm("locationId", id);
-            }}
-          />
+          {locationField ? locationField(picker) : picker}
         </>
       ),
     },

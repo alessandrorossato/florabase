@@ -54,6 +54,9 @@ import {
   ReadOnlyIdentityField,
 } from "../identifications/IdentificationCard";
 import { ReidentifyDialog } from "../identifications/ReidentifyDialog";
+import { ReadOnlyLocationField } from "../move/LocationField";
+import { MoveDialog } from "../move/MoveDialog";
+import { MoveHistoryCard } from "../move/MoveHistoryCard";
 import { formatQualifiedName } from "../identifications/format";
 import { OrderPicker } from "../orders/OrderPicker";
 import { PurchaseContextDialog } from "../orders/PurchaseContext";
@@ -379,6 +382,7 @@ function Detail({
   onPrimaryChanged,
   onConversionChanged,
   onReidentify,
+  onMove,
   onIdentificationChanged,
   identificationVersion,
   identities,
@@ -389,6 +393,7 @@ function Detail({
 }: {
   lot: SeedLotResponse;
   onEdit: MouseEventHandler<HTMLButtonElement>;
+  onMove?: () => void;
   onPrimaryChanged?: (photo: PrimaryPhoto | null) => void;
   onConversionChanged?: () => void;
   onReidentify?: () => void;
@@ -587,6 +592,15 @@ function Detail({
         }
         secondaryActions={
           <>
+            {onMove && lot.lifecycle === "active" && (
+              <ActionButton
+                type="button"
+                className="button--secondary"
+                onClick={onMove}
+              >
+                Move…
+              </ActionButton>
+            )}
             {onReidentify && (
               <ActionButton
                 type="button"
@@ -657,6 +671,14 @@ function Detail({
                   onRequestReidentify={onReidentify}
                   onChanged={onIdentificationChanged}
                   onIdentityCreated={onIdentityCreated}
+                />
+                <MoveHistoryCard
+                  kind="seed_lot"
+                  recordId={lot.id}
+                  refreshKey={lot.updated_at}
+                  onRequestMove={
+                    lot.lifecycle === "active" ? onMove : undefined
+                  }
                 />
                 <section
                   className="seed-fact-group"
@@ -938,6 +960,8 @@ export function SeedLotScreen({
 
   const [editing, setEditing] = useState(false);
   const [reidentifyOpen, setReidentifyOpen] = useState(false);
+  const [moveOpen, setMoveOpen] = useState(false);
+  const [locationCorrection, setLocationCorrection] = useState(false);
   const [identificationVersion, setIdentificationVersion] = useState(0);
   const [form, setForm] = useState<FormState>(blankForm);
   const formElement = useRef<HTMLFormElement>(null);
@@ -1336,6 +1360,7 @@ export function SeedLotScreen({
     const values = formFrom(lot);
     editBaseline.current = JSON.stringify(values);
     setForm(values);
+    setLocationCorrection(false);
     edit.open(`#/seeds/${lot.id}?tab=edit`);
     setSave({ status: "idle" });
   }
@@ -1422,7 +1447,12 @@ export function SeedLotScreen({
         payload.producer_plant_group_id = selected.producer_plant_group_id;
       }
       const lot = selected
-        ? await updateSeedLot(selected.id, payload, csrfToken, capability)
+        ? await updateSeedLot(
+            selected.id,
+            { ...payload, location_correction: locationCorrection },
+            csrfToken,
+            capability,
+          )
         : form.orderId && purchaseConfirmation
           ? await createPurchaseLot(
               form.orderId,
@@ -1915,30 +1945,61 @@ export function SeedLotScreen({
                   </fieldset>
 
                   {!selected && lifecycleField}
-                  <ReferencePicker
-                    label="Storage location"
-                    help="Where this SeedLot is currently kept in your collection, not where it originated."
-                    disabled={pending}
-                    choices={locationsForScope(
-                      references.locations,
-                      "seed_lots",
-                    ).map((item) => ({
-                      id: item.id,
-                      label: item.display_path,
-                      retired: Boolean(item.retired_at),
-                    }))}
-                    value={form.locationId}
-                    onChange={(id) => {
-                      setForm((current) => ({
-                        ...current,
-                        locationId: id,
-                      }));
-                    }}
-                    onCreate={(query) => {
-                      openContext("location", query);
-                    }}
-                    createLabel="Create location"
-                  />
+                  {(() => {
+                    const picker = (
+                      <ReferencePicker
+                        label="Storage location"
+                        help="Where this SeedLot is currently kept in your collection, not where it originated."
+                        disabled={pending}
+                        choices={locationsForScope(
+                          references.locations,
+                          "seed_lots",
+                        ).map((item) => ({
+                          id: item.id,
+                          label: item.display_path,
+                          retired: Boolean(item.retired_at),
+                        }))}
+                        value={form.locationId}
+                        onChange={(id) => {
+                          setForm((current) => ({
+                            ...current,
+                            locationId: id,
+                          }));
+                        }}
+                        onCreate={(query) => {
+                          openContext("location", query);
+                        }}
+                        createLabel="Create location"
+                      />
+                    );
+                    return selected ? (
+                      <ReadOnlyLocationField
+                        label="Storage location"
+                        displayLabel={selected.location?.display_path ?? null}
+                        disabled={pending}
+                        onMove={
+                          selected.lifecycle === "active"
+                            ? () => {
+                                setMoveOpen(true);
+                              }
+                            : undefined
+                        }
+                        correcting={locationCorrection}
+                        onCorrectingChange={(open) => {
+                          setLocationCorrection(open);
+                          if (!open)
+                            setForm((current) => ({
+                              ...current,
+                              locationId: selected.location_id ?? "",
+                            }));
+                        }}
+                      >
+                        {picker}
+                      </ReadOnlyLocationField>
+                    ) : (
+                      picker
+                    );
+                  })()}
                 </>
               ),
             },
@@ -2695,6 +2756,9 @@ export function SeedLotScreen({
                           onEdit={(event) => {
                             startEdit(selected, event.currentTarget);
                           }}
+                          onMove={() => {
+                            setMoveOpen(true);
+                          }}
                         />
                       </div>
                     ) : null
@@ -2704,6 +2768,34 @@ export function SeedLotScreen({
             </DirectoryWorkspace>
           </div>
           {edit.modal && editor}
+          {moveOpen && selected && (
+            <MoveDialog
+              targets={[{ kind: "seed_lot", id: selected.id }]}
+              onDone={(result) => {
+                setMoveOpen(false);
+                if (!result) return;
+                void listSeedLots(capability)
+                  .then((lots) => {
+                    setInventory({ status: "ready", lots });
+                    const refreshed = lots.find(
+                      (item) => item.id === selected.id,
+                    );
+                    if (refreshed) {
+                      setForm((current) => ({
+                        ...current,
+                        locationId: refreshed.location_id ?? "",
+                      }));
+                    }
+                  })
+                  .catch((failure: unknown) => {
+                    if (isExpectedAuthCancellation(failure)) return;
+                    if (failure instanceof ApiError && failure.status === 401)
+                      auth.sessionExpired();
+                    else setInventory({ status: "error" });
+                  });
+              }}
+            />
+          )}
           {reidentifyOpen && selected && (
             <ReidentifyDialog
               kind="seed_lot"
