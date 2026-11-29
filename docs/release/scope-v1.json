@@ -28,6 +28,7 @@
     "FRONTEND-002": "baseline",
     "FRONTEND-001": "baseline",
     "IDENTITY-001": "baseline",
+    "IDENTIFICATION-001": "best-effort",
     "ATTACHMENT-001": "baseline",
     "TESTING-001": "baseline",
     "PROFILE-001": "baseline",
@@ -169,6 +170,7 @@
     "DEV-GOLDEN-001": "tooling",
     "DEV-REFERENCES-001": "tooling",
     "DEMO-001": "best-effort",
+    "DATA-EXPORT-001": "best-effort",
     "GOLDEN-REFERENCE-001": "post-1.0",
     "PORTABLE-COMPOSE-001": "certify",
     "INSTALL-001": "release-work",
@@ -214,6 +216,7 @@
     "DOCS-003": "release-work",
     "MOBILE-002": "post-1.0",
     "MOBILE-003": "post-1.0",
-    "MOBILE-004": "post-1.0"
+    "MOBILE-004": "post-1.0",
+    "MOBILE-005": "post-1.0"
   }
 }

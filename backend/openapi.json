@@ -5410,6 +5410,34 @@
         "title": "FastCreate",
         "type": "object"
       },
+      "FullExportSummary": {
+        "properties": {
+          "attachment_bytes": {
+            "title": "Attachment Bytes",
+            "type": "integer"
+          },
+          "attachments": {
+            "title": "Attachments",
+            "type": "integer"
+          },
+          "files_allowed": {
+            "title": "Files Allowed",
+            "type": "boolean"
+          },
+          "records": {
+            "title": "Records",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "records",
+          "attachments",
+          "attachment_bytes",
+          "files_allowed"
+        ],
+        "title": "FullExportSummary",
+        "type": "object"
+      },
       "GeographicPlaceCreate": {
         "additionalProperties": false,
         "properties": {
@@ -6576,6 +6604,449 @@
         ],
         "title": "HistorySubjectKind",
         "type": "string"
+      },
+      "IdentificationBasis": {
+        "enum": [
+          "unknown",
+          "received_label",
+          "lineage_default",
+          "morphology",
+          "flowers",
+          "fruit",
+          "dna",
+          "expert",
+          "reference_key",
+          "other"
+        ],
+        "title": "IdentificationBasis",
+        "type": "string"
+      },
+      "IdentificationBotanicalIdentitySummary": {
+        "additionalProperties": false,
+        "properties": {
+          "common_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Common Name"
+          },
+          "cultivar_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cultivar Name"
+          },
+          "display_label": {
+            "title": "Display Label",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "scientific_name": {
+            "title": "Scientific Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "scientific_name",
+          "display_label"
+        ],
+        "title": "IdentificationBotanicalIdentitySummary",
+        "type": "object"
+      },
+      "IdentificationCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "$ref": "#/components/schemas/IdentificationBasis",
+            "default": "unknown"
+          },
+          "botanical_identity_id": {
+            "format": "uuid",
+            "title": "Botanical Identity Id",
+            "type": "string"
+          },
+          "determined_by": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Determined By"
+          },
+          "determined_on": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartialDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "qualifier": {
+            "$ref": "#/components/schemas/IdentificationQualifier",
+            "default": "none"
+          },
+          "received_as": {
+            "default": false,
+            "title": "Received As",
+            "type": "boolean"
+          },
+          "remarks": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remarks"
+          },
+          "verification_level": {
+            "anyOf": [
+              {
+                "maximum": 4.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verification Level"
+          }
+        },
+        "required": [
+          "botanical_identity_id"
+        ],
+        "title": "IdentificationCreate",
+        "type": "object"
+      },
+      "IdentificationHistoryResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "current": {
+            "$ref": "#/components/schemas/IdentificationResponse"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/IdentificationResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "target_id": {
+            "format": "uuid",
+            "title": "Target Id",
+            "type": "string"
+          },
+          "target_kind": {
+            "enum": [
+              "plant",
+              "plant_group",
+              "seed_lot",
+              "vegetative_lot"
+            ],
+            "title": "Target Kind",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "target_kind",
+          "target_id",
+          "current",
+          "items",
+          "total"
+        ],
+        "title": "IdentificationHistoryResponse",
+        "type": "object"
+      },
+      "IdentificationQualifier": {
+        "enum": [
+          "none",
+          "cf",
+          "aff",
+          "sp",
+          "provisional"
+        ],
+        "title": "IdentificationQualifier",
+        "type": "string"
+      },
+      "IdentificationResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "$ref": "#/components/schemas/IdentificationBasis"
+          },
+          "botanical_identity": {
+            "$ref": "#/components/schemas/IdentificationBotanicalIdentitySummary"
+          },
+          "botanical_identity_id": {
+            "format": "uuid",
+            "title": "Botanical Identity Id",
+            "type": "string"
+          },
+          "can_delete": {
+            "title": "Can Delete",
+            "type": "boolean"
+          },
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by_user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By User Id"
+          },
+          "determined_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Determined By"
+          },
+          "determined_on": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartialDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_backfilled": {
+            "title": "Is Backfilled",
+            "type": "boolean"
+          },
+          "is_current": {
+            "title": "Is Current",
+            "type": "boolean"
+          },
+          "qualified_display_label": {
+            "title": "Qualified Display Label",
+            "type": "string"
+          },
+          "qualifier": {
+            "$ref": "#/components/schemas/IdentificationQualifier"
+          },
+          "received_as": {
+            "title": "Received As",
+            "type": "boolean"
+          },
+          "remarks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remarks"
+          },
+          "superseded_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Superseded At"
+          },
+          "target_id": {
+            "format": "uuid",
+            "title": "Target Id",
+            "type": "string"
+          },
+          "target_kind": {
+            "enum": [
+              "plant",
+              "plant_group",
+              "seed_lot",
+              "vegetative_lot"
+            ],
+            "title": "Target Kind",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "verification_level": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verification Level"
+          }
+        },
+        "required": [
+          "id",
+          "target_kind",
+          "target_id",
+          "botanical_identity_id",
+          "botanical_identity",
+          "qualified_display_label",
+          "determined_by",
+          "determined_on",
+          "basis",
+          "qualifier",
+          "verification_level",
+          "remarks",
+          "received_as",
+          "is_backfilled",
+          "is_current",
+          "superseded_at",
+          "created_at",
+          "updated_at",
+          "created_by_user_id",
+          "can_edit",
+          "can_delete"
+        ],
+        "title": "IdentificationResponse",
+        "type": "object"
+      },
+      "IdentificationUpdate": {
+        "additionalProperties": false,
+        "description": "Metadata-only edit on the latest identification row (never changes taxon).",
+        "properties": {
+          "basis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IdentificationBasis"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "determined_by": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Determined By"
+          },
+          "determined_on": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartialDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "qualifier": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IdentificationQualifier"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "received_as": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Received As"
+          },
+          "remarks": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remarks"
+          },
+          "verification_level": {
+            "anyOf": [
+              {
+                "maximum": 4.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verification Level"
+          }
+        },
+        "title": "IdentificationUpdate",
+        "type": "object"
       },
       "IdentityCollectionCounts": {
         "description": "Active collection records, never quantities or inferred lineage.",
@@ -10738,6 +11209,10 @@
             "title": "Id",
             "type": "string"
           },
+          "identification_qualifier": {
+            "$ref": "#/components/schemas/IdentificationQualifier",
+            "default": "none"
+          },
           "label": {
             "anyOf": [
               {
@@ -11292,6 +11767,10 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "identification_qualifier": {
+            "$ref": "#/components/schemas/IdentificationQualifier",
+            "default": "none"
           },
           "label": {
             "anyOf": [
@@ -16015,6 +16494,10 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "identification_qualifier": {
+            "$ref": "#/components/schemas/IdentificationQualifier",
+            "default": "none"
           },
           "label": {
             "anyOf": [
@@ -21143,6 +21626,10 @@
             "title": "Id",
             "type": "string"
           },
+          "identification_qualifier": {
+            "$ref": "#/components/schemas/IdentificationQualifier",
+            "default": "none"
+          },
           "initial_quantity": {
             "anyOf": [
               {
@@ -21411,6 +21898,10 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "identification_qualifier": {
+            "$ref": "#/components/schemas/IdentificationQualifier",
+            "default": "none"
           },
           "initial_quantity": {
             "anyOf": [
@@ -28008,6 +28499,71 @@
         ]
       }
     },
+    "/api/v1/exports/full.zip": {
+      "get": {
+        "operationId": "exportFullDataZip",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "include_files",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Files",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {}
+            },
+            "description": "The export ZIP"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Too many full exports are running"
+          }
+        },
+        "summary": "Export Full Data",
+        "tags": [
+          "import-export",
+          "import-export"
+        ]
+      }
+    },
+    "/api/v1/exports/full/summary": {
+      "get": {
+        "operationId": "getFullExportSummary",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FullExportSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Full Export Summary",
+        "tags": [
+          "import-export",
+          "import-export"
+        ]
+      }
+    },
     "/api/v1/exports/{kind}.csv": {
       "get": {
         "operationId": "exportCollectionCsv",
@@ -32526,6 +33082,255 @@
         ]
       }
     },
+    "/api/v1/plant-groups/{record_id}/identifications": {
+      "get": {
+        "operationId": "listPlantGroupIdentifications",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentificationHistoryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List For Record",
+        "tags": [
+          "identifications"
+        ]
+      },
+      "post": {
+        "operationId": "createPlantGroupIdentification",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentificationCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentificationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create For Record",
+        "tags": [
+          "identifications"
+        ]
+      }
+    },
+    "/api/v1/plant-groups/{record_id}/identifications/{identification_id}": {
+      "delete": {
+        "operationId": "deletePlantGroupIdentification",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "identification_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identification Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete For Record",
+        "tags": [
+          "identifications"
+        ]
+      },
+      "patch": {
+        "operationId": "updatePlantGroupIdentification",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "identification_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identification Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentificationUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentificationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update For Record",
+        "tags": [
+          "identifications"
+        ]
+      }
+    },
     "/api/v1/plant-groups/{result_id}/creation-reversal": {
       "get": {
         "operationId": "getPlantGroupCreationReversalEligibility",
@@ -33165,6 +33970,255 @@
         "summary": "Transfer One Plant",
         "tags": [
           "plants"
+        ]
+      }
+    },
+    "/api/v1/plants/{record_id}/identifications": {
+      "get": {
+        "operationId": "listPlantIdentifications",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentificationHistoryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List For Record",
+        "tags": [
+          "identifications"
+        ]
+      },
+      "post": {
+        "operationId": "createPlantIdentification",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentificationCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentificationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create For Record",
+        "tags": [
+          "identifications"
+        ]
+      }
+    },
+    "/api/v1/plants/{record_id}/identifications/{identification_id}": {
+      "delete": {
+        "operationId": "deletePlantIdentification",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "identification_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identification Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete For Record",
+        "tags": [
+          "identifications"
+        ]
+      },
+      "patch": {
+        "operationId": "updatePlantIdentification",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "identification_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identification Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentificationUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentificationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update For Record",
+        "tags": [
+          "identifications"
         ]
       }
     },
@@ -35774,6 +36828,255 @@
         ]
       }
     },
+    "/api/v1/seed-lots/{record_id}/identifications": {
+      "get": {
+        "operationId": "listSeedLotIdentifications",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentificationHistoryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List For Record",
+        "tags": [
+          "identifications"
+        ]
+      },
+      "post": {
+        "operationId": "createSeedLotIdentification",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentificationCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentificationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create For Record",
+        "tags": [
+          "identifications"
+        ]
+      }
+    },
+    "/api/v1/seed-lots/{record_id}/identifications/{identification_id}": {
+      "delete": {
+        "operationId": "deleteSeedLotIdentification",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "identification_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identification Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete For Record",
+        "tags": [
+          "identifications"
+        ]
+      },
+      "patch": {
+        "operationId": "updateSeedLotIdentification",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "identification_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identification Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentificationUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentificationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update For Record",
+        "tags": [
+          "identifications"
+        ]
+      }
+    },
     "/api/v1/seed-lots/{seed_lot_id}": {
       "get": {
         "operationId": "getSeedLot",
@@ -37898,6 +39201,255 @@
         "summary": "Start Attempt",
         "tags": [
           "cuttings"
+        ]
+      }
+    },
+    "/api/v1/vegetative-lots/{record_id}/identifications": {
+      "get": {
+        "operationId": "listVegetativeLotIdentifications",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentificationHistoryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List For Record",
+        "tags": [
+          "identifications"
+        ]
+      },
+      "post": {
+        "operationId": "createVegetativeLotIdentification",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentificationCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentificationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create For Record",
+        "tags": [
+          "identifications"
+        ]
+      }
+    },
+    "/api/v1/vegetative-lots/{record_id}/identifications/{identification_id}": {
+      "delete": {
+        "operationId": "deleteVegetativeLotIdentification",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "identification_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identification Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete For Record",
+        "tags": [
+          "identifications"
+        ]
+      },
+      "patch": {
+        "operationId": "updateVegetativeLotIdentification",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "identification_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identification Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentificationUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentificationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update For Record",
+        "tags": [
+          "identifications"
         ]
       }
     }

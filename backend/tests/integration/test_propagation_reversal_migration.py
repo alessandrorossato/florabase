@@ -117,6 +117,7 @@ def test_snapshot_migration_cycle_no_backfill_immutability_and_safe_downgrade(
     finally:
         command.upgrade(config, "head")
         with database_engine.begin() as db:
+            db.execute(text("DELETE FROM identifications WHERE seed_lot_id = :id"), {"id": lot})
             for table, key in (
                 ("operation_receipts", receipt),
                 ("sowings", sowing),

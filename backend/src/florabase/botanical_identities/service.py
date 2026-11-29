@@ -325,8 +325,20 @@ def delete_botanical_identity(database: Session, botanical_identity: BotanicalId
             .where(PlantGroup.botanical_identity_id == identity_id)
         ),
     )
-    if any(references) or database.scalar(
-        select(VegetativeLot.id).where(VegetativeLot.botanical_identity_id == identity_id).limit(1)
+    from florabase.identifications.model import Identification
+
+    if (
+        any(references)
+        or database.scalar(
+            select(VegetativeLot.id)
+            .where(VegetativeLot.botanical_identity_id == identity_id)
+            .limit(1)
+        )
+        or database.scalar(
+            select(Identification.id)
+            .where(Identification.botanical_identity_id == identity_id)
+            .limit(1)
+        )
     ):
         raise BotanicalIdentityReferencedError
     database.delete(botanical_identity)

@@ -224,7 +224,7 @@ def test_extraction_service_locks_inherits_decrements_and_preserves_put_origin()
     group.quantity_is_approximate = False
     group.lifecycle = "active"
     database = database_with_references((identity, location))
-    database.scalar.return_value = group
+    database.scalar.side_effect = [group, None, None, None]
     extracted, updated_group, extraction_event = service.extract_plant(
         database, group.id, PlantExtractionCreate(label="Chosen")
     )
@@ -237,15 +237,17 @@ def test_extraction_service_locks_inherits_decrements_and_preserves_put_origin()
     assert extraction_event.kind == "extraction"
     assert extraction_event.plant_group_id == group.id
     assert extraction_event.resulting_plant_id == extracted.id
-    assert database.add.call_args_list[:2] == [((extracted,),), ((extraction_event,),)]
-    receipt = database.add.call_args_list[2].args[0]
+    added = [call.args[0] for call in database.add.call_args_list]
+    assert added[0] is extracted
+    assert added[2] is extraction_event
+    receipt = added[3]
     assert isinstance(receipt, OperationReceipt)
     assert receipt.kind == "plant_group_extraction"
     assert receipt.before_lifecycle == "active"
     assert receipt.after_lifecycle == "completed"
     assert receipt.before_quantity_value == 1
     assert receipt.after_quantity_value == 0
-    assert database.flush.call_count == 3
+    assert database.flush.call_count == 4
 
     extracted.id = plant.id
     allowed = PlantUpdate(
@@ -312,10 +314,10 @@ def test_api_routes_success_not_found_reference_and_owner_errors(
     monkeypatch.setattr(api, "plant_group_responses", lambda _db, _items: [group_response])
     monkeypatch.setattr(api, "get_plant", lambda _db, _id: plant_projection)
     monkeypatch.setattr(api, "get_plant_group", lambda _db, _id: group_projection)
-    monkeypatch.setattr(api, "create_plant", lambda _db, _payload: plant)
-    monkeypatch.setattr(api, "create_plant_group", lambda _db, _payload: group)
-    monkeypatch.setattr(api, "update_plant", lambda _db, item, _payload: item)
-    monkeypatch.setattr(api, "update_plant_group", lambda _db, item, _payload: item)
+    monkeypatch.setattr(api, "create_plant", lambda _db, _payload, **_kw: plant)
+    monkeypatch.setattr(api, "create_plant_group", lambda _db, _payload, **_kw: group)
+    monkeypatch.setattr(api, "update_plant", lambda _db, item, _payload, **_kw: item)
+    monkeypatch.setattr(api, "update_plant_group", lambda _db, item, _payload, **_kw: item)
     actor = cast(Any, SimpleNamespace(owner=True))
     plant_write = PlantCreate(botanical_identity_id=identity.id, originating_sowing_id=sowing.id)
     group_write = PlantGroupCreate(botanical_identity_id=identity.id)
@@ -422,7 +424,9 @@ def test_api_routes_success_not_found_reference_and_owner_errors(
     assert missing_group.value.status_code == 404
 
     error = PlantReferenceNotFoundError("location_not_found", "Location not found")
-    monkeypatch.setattr(api, "create_plant", lambda _db, _payload: (_ for _ in ()).throw(error))
+    monkeypatch.setattr(
+        api, "create_plant", lambda _db, _payload, **_kw: (_ for _ in ()).throw(error)
+    )
     with pytest.raises(HTTPException) as invalid:
         api.create_one_plant(plant_write, Response(), actor, database)
     assert invalid.value.status_code == 404

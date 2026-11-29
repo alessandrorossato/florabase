@@ -28,6 +28,7 @@ public class MainActivity extends BridgeActivity {
 
         registerPlugin(SecureTokenPlugin.class);
         registerPlugin(WebPrintPlugin.class);
+        registerPlugin(QrScannerPlugin.class);
         super.onCreate(savedInstanceState);
 
         // Debug builds only: permit mixed-content fetch() from the bundled https://localhost

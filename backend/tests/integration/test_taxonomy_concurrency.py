@@ -51,6 +51,7 @@ pytestmark = pytest.mark.integration
 _CLEANUP_TABLES = (
     "scheduled_activities",
     "events",
+    "identifications",
     "plants",
     "operation_receipts",
     "botanical_identity_reconciliations",
@@ -139,7 +140,11 @@ def test_scenario1_stale_identity_map_in_plant_update_concurrent_with_merge(
             direct_origin_kind=DirectOriginKind.UNKNOWN.value,
             label="Specimen 1",
         )
+        from support.identifications import attach_initial_identification
+
         database.add(plant)
+        database.flush()
+        attach_initial_identification(database, plant)
         database.flush()
         dup_id, surv_id, plant_id = duplicate.id, survivor.id, plant.id
         dup_updated_at, surv_updated_at = duplicate.updated_at, survivor.updated_at

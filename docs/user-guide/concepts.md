@@ -51,6 +51,21 @@ over the years:
 > wild or acquired material originally came from in the world is recorded separately as
 > **Material provenance** and **Precise provenance site** under `Explore` → `Geography`.
 
+### Identification history and provisional names
+
+Living plants and seed lots often arrive under a nursery label and only reveal their true identity
+when they flower, fruit, or get reviewed by an expert. Every **Plant**, **Plant group**, **Seed
+lot**, and **Vegetative lot** keeps an **Identification** section on its **Overview** tab showing
+the current determination and a collapsible **History** trail.
+
+Use **Re-identify…** (from the record header, the **Identification** card, or the edit form) to
+record a new determination with its basis (such as *Flowers*, *Morphology*, *Reference key*, or
+*Expert*), optional date, determiner, verification level, and provisional qualifier (`cf.`, `aff.`,
+`sp.`, or `provisional`). Provisional qualifiers appear next to the taxon name on the record (for
+example *Hoya* cf. *australis*) without altering the shared **Botanical identity** catalog. You can
+correct metadata on the latest determination or undo a mistaken latest determination, while earlier
+history stays preserved as an audit trail.
+
 ## Suppliers and Orders
 
 Under **Sourcing**, you can record who provided your material and how it arrived:

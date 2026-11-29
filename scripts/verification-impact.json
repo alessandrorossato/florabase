@@ -79,7 +79,8 @@
     "backend/scripts/check_api_routes.py",
     "backend/scripts/test_check_api_routes.py",
     "backend/tests/product/",
-    "backend/tests/integration/product/"
+    "backend/tests/integration/product/",
+    "backend/tests/support/"
   ],
   "product_frontend_prefixes": [
     "frontend/src/components/",
@@ -193,7 +194,37 @@
         "search-regression",
         "schedule-regression",
         "lineage-regression",
-        "labels-regression"
+        "labels-regression",
+        "identifications-regression"
+      ]
+    },
+    "identifications": {
+      "backend_dirs": [
+        "backend/tests/identifications/"
+      ],
+      "integration_dirs": [
+        "backend/tests/integration/identifications/"
+      ],
+      "frontend_dirs": [
+        "frontend/src/identifications/"
+      ],
+      "backend": [
+        "backend/tests/test_identifications.py"
+      ],
+      "integration": [
+        "backend/tests/integration/test_identifications_api.py",
+        "backend/tests/integration/test_identifications_migration.py"
+      ],
+      "frontend": [],
+      "affects": [
+        "identity-regression",
+        "seeds-regression",
+        "plants-regression",
+        "propagation-regression",
+        "labels-regression",
+        "import-export-regression",
+        "quick-add-regression",
+        "security-regression"
       ]
     },
     "profile": {
@@ -881,11 +912,14 @@
         "frontend/src/import-export/"
       ],
       "backend": [
+        "backend/tests/test_data_export.py",
+        "backend/tests/test_data_export_stream.py",
         "backend/tests/test_import_export.py",
         "backend/tests/test_import_export_api.py",
         "backend/tests/test_import_wizard.py"
       ],
       "integration": [
+        "backend/tests/integration/test_data_export.py",
         "backend/tests/integration/test_import_export_api.py",
         "backend/tests/integration/test_import_wizard_api.py"
       ],
@@ -1039,6 +1073,10 @@
       "suite_scope": "identity",
       "affects": []
     },
+    "identifications-regression": {
+      "suite_scope": "identifications",
+      "affects": []
+    },
     "profile-regression": {
       "suite_scope": "profile",
       "affects": []
@@ -1180,6 +1218,16 @@
     {
       "prefix": "frontend/src/botanical-identities/",
       "scope": "identity",
+      "layer": "frontend"
+    },
+    {
+      "prefix": "backend/src/florabase/identifications/",
+      "scope": "identifications",
+      "layer": "backend"
+    },
+    {
+      "prefix": "frontend/src/identifications/",
+      "scope": "identifications",
       "layer": "frontend"
     },
     {
@@ -1429,6 +1477,16 @@
     },
     {
       "prefix": "backend/src/florabase/import_wizard/",
+      "scope": "import-export",
+      "layer": "backend"
+    },
+    {
+      "prefix": "backend/src/florabase/data_export/",
+      "scope": "import-export",
+      "layer": "backend"
+    },
+    {
+      "prefix": "backend/tests/fixtures/data_export/",
       "scope": "import-export",
       "layer": "backend"
     },

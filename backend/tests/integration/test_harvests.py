@@ -59,7 +59,12 @@ def fixtures(db: Session) -> tuple[Plant, PlantGroup, BotanicalIdentity]:
         quantity_is_approximate=True,
         location_id=location.id,
     )
+    from support.identifications import attach_initial_identification
+
     db.add_all([plant, group])
+    db.flush()
+    attach_initial_identification(db, plant)
+    attach_initial_identification(db, group)
     db.flush()
     return plant, group, identity
 

@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useEffect,
   useId,
   useRef,
@@ -14,8 +16,17 @@ import { entryHref } from "../events/entryRequest";
 import { isExpectedAuthCancellation, requestJson } from "../auth/api";
 import { useAuth } from "../auth/context";
 import { searchKindLabels, type SearchResponse } from "../collection/searchApi";
+import { isNativeShell } from "../mobile/runtime";
 import { labelRoute } from "./labelRoute";
 import { recordContext } from "./recordContext";
+
+// MOBILE-005: the Android app scans with its own camera plugin. Loaded only on native, so the
+// web/PWA bundle never fetches it.
+const NativeScanButton = lazy(() =>
+  import("../mobile/NativeLabelScan").then((module) => ({
+    default: module.NativeScanButton,
+  })),
+);
 
 // Recording workflows that already have their own routes (as in the Journal's Record menu).
 const workflows = [
@@ -352,7 +363,13 @@ export function RecordSheet({
             group or stored material.
           </p>
         )}
-        <CameraScan onRoute={openLabel} />
+        {isNativeShell() ? (
+          <Suspense fallback={null}>
+            <NativeScanButton onRoute={openLabel} />
+          </Suspense>
+        ) : (
+          <CameraScan onRoute={openLabel} />
+        )}
       </section>
 
       <nav className="wb-record__group" aria-label="Other recording">

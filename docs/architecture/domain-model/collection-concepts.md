@@ -1,6 +1,6 @@
 # Domain model — Collection concepts
 
-> Summary: SeedLot, Sowing, vegetative propagation and transitions, operation receipts, Plant, PlantGroup, lookup labels, and Event.
+> Summary: SeedLot, Sowing, vegetative propagation and transitions, operation receipts, Plant, PlantGroup, Identification history, lookup labels, and Event.
 
 ## Collection concepts
 
@@ -213,6 +213,51 @@ creates one Plant with the group as immutable immediate origin. Exact quantities
 exact member completes the group. Approximate and unknown quantities remain unchanged because
 subtracting one would imply false precision. The same transaction creates an extraction Event on
 the source PlantGroup with a restrictive structured reference to the resulting Plant.
+
+### Identification
+
+An `Identification` (`IDENTIFICATION-001`, [ADR 0012](../../decisions/0012-identification-history.md))
+records one botanical determination on a single material record: `Plant`, `PlantGroup`, `SeedLot`,
+or `VegetativeLot`. `Sowing`, `PropagationAttempt`, and `Harvest` derive botanical identity from
+their parent material record and do not carry independent identifications.
+
+Each row has a UUIDv7 identity, exactly one non-null restrictive material foreign key, a
+`botanical_identity_id`, optional free-text `determined_by`, optional Florabase `PartialDate`
+(`determined_on`), controlled `basis` (`unknown`, `received_label`, `lineage_default`, `morphology`,
+`flowers`, `fruit`, `dna`, `expert`, `reference_key`, `other`), controlled provisional `qualifier`
+(`none`, `cf`, `aff`, `sp`, `provisional`), optional ITF2 `verification_level` (`0`–`4`), optional
+`remarks`, `received_as` and `is_backfilled` flags, `superseded_at`, UTC timestamps, and optional
+`created_by_user_id`. Exactly one current row (`superseded_at IS NULL`) exists per material record.
+
+`plants`, `plant_groups`, `seed_lots`, and `vegetative_lots` retain `botanical_identity_id` as a
+current-identification cache so lists, search, lineage, labels, and filters remain fast. Services
+update the identification rows and cached foreign key atomically under a row lock, and deferred
+PostgreSQL constraint triggers reject any committed drift between a material record's cache and its
+current `Identification` row. `BotanicalIdentity` itself remains clean of specimen-level qualifiers;
+the active `qualifier` is exposed as `identification_qualifier` on material record APIs and rendered
+next to the taxon name (for example *Hoya* cf. *australis*).
+
+Re-identification (`POST /api/v1/{kind}/{id}/identifications`) supersedes the current row and
+appends a new current row; re-identifying to the same taxon (for example confirming a `cf.`
+determination from flowers) is permitted. Metadata corrections (`PATCH`) apply only to the current
+row; deletion (`DELETE`) applies only to the current non-backfilled row when a predecessor exists,
+restoring that predecessor as current and restoring the cached `botanical_identity_id`. Superseded
+rows are immutable. In the UI, record edit forms show botanical identity read-only with a
+**Re-identify…** link; for API compatibility, changing `botanical_identity_id` via `PUT` appends a
+new row with `basis = 'unknown'`.
+
+Existing records backfilled by migration `20261128_0051` receive one `is_backfilled = true` row with
+`basis = 'unknown'`, `determined_on = NULL`, `determined_by = NULL`, and `received_as = true` only
+for externally received origins (`purchased`, `purchased_fruit`, `gift_exchange`), inventing no
+determination dates. Direct creation and imports (`IMPORT-001` and the sheet wizard) set
+`basis = 'received_label'` and `received_as = true` for those same received origins and
+`basis = 'unknown'` otherwise. Offspring records created by propagation, extraction, cutting
+establishment, or harvest seed conversion receive an initial `basis = 'lineage_default'` row,
+inheriting the parent's current qualifier only when the child identity matches the parent's current
+identity. `TAXONOMY-001` duplicate merges repoint all current and historical `identifications` rows
+and record `identification_ids` in the reconciliation evidence. Propagation reversal guards block
+reversing a `Plant`/`PlantGroup` creation after post-receipt re-identification until the newer
+identification is deleted.
 
 ### Physical lookup labels
 

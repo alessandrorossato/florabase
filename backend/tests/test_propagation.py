@@ -369,8 +369,10 @@ def test_propagation_api_handlers_and_error_mapping(monkeypatch: pytest.MonkeyPa
     group = PlantGroup(id=uuid7(), botanical_identity_id=uuid7(), originating_sowing_id=sowing.id)
     plant_response = cast(Any, PlantResponse).model_construct(id=plant.id)
     group_response = cast(Any, PlantGroupResponse).model_construct(id=group.id)
-    monkeypatch.setattr(sowing_api, "create_plant_from_sowing", lambda *_: (plant, sowing))
-    monkeypatch.setattr(sowing_api, "create_plant_group_from_sowing", lambda *_: (group, sowing))
+    monkeypatch.setattr(sowing_api, "create_plant_from_sowing", lambda *_, **__: (plant, sowing))
+    monkeypatch.setattr(
+        sowing_api, "create_plant_group_from_sowing", lambda *_, **__: (group, sowing)
+    )
     monkeypatch.setattr(sowing_api, "get_plant", lambda *_: object())
     monkeypatch.setattr(sowing_api, "get_plant_group", lambda *_: object())
     monkeypatch.setattr(sowing_api, "plant_responses", lambda *_: [plant_response])

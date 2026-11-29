@@ -88,6 +88,12 @@ import {
 } from "../botanical-identities/api";
 import { IdentityCreateDialog } from "../botanical-identities/IdentityCreateDialog";
 import {
+  IdentificationCard,
+  ReadOnlyIdentityField,
+} from "../identifications/IdentificationCard";
+import { formatQualifiedName } from "../identifications/format";
+import { ReidentifyDialog } from "../identifications/ReidentifyDialog";
+import {
   Breadcrumbs,
   DetailContext,
   DetailHeader,
@@ -410,9 +416,12 @@ function PlantDetailTabs({
 function Detail({
   record,
   locations,
+  identities,
   headingRef,
   onEventTargetRefresh,
   onEdit,
+  onReidentify,
+  onIdentityCreated,
   onReturnToList,
   onPrimaryChanged,
   primaryActions,
@@ -425,9 +434,12 @@ function Detail({
 }: {
   record: PlantRecord;
   locations: LocationResponse[];
+  identities: BotanicalIdentityResponse[];
   headingRef: RefObject<HTMLHeadingElement | null>;
   onEventTargetRefresh: () => Promise<void>;
   onEdit: (trigger: HTMLButtonElement) => void;
+  onReidentify: (trigger: HTMLButtonElement) => void;
+  onIdentityCreated: (identity: BotanicalIdentityResponse) => void;
   onReturnToList?: () => void;
   onPrimaryChanged?: (photo: PrimaryPhoto | null) => void;
   primaryActions?: ReactNode;
@@ -443,6 +455,7 @@ function Detail({
   const { capability, sessionExpired } = auth;
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
+  const canWrite = Boolean(activeCsrfToken(auth.state));
 
   const value = record.value;
   const [harvestCounts, setHarvestCounts] = useState<{
@@ -761,7 +774,10 @@ function Detail({
           )}
           secondary={
             <a href={`#/identities/${value.botanical_identity.id}`}>
-              {value.botanical_identity.display_label}
+              {formatQualifiedName(
+                value.botanical_identity.display_label,
+                value.identification_qualifier,
+              )}
             </a>
           }
           status={
@@ -804,27 +820,40 @@ function Detail({
             ) : undefined
           }
           secondaryActions={
-            record.kind === "plant" ? (
-              value.lifecycle === "active" ? (
-                <a
-                  className="button-link button--secondary"
-                  href={`#/cuttings/new?sourceType=plant&source=${value.id}&identity=${value.botanical_identity_id}`}
+            <>
+              {canWrite && value.lifecycle !== "reversed" && (
+                <button
+                  type="button"
+                  className="button--secondary"
+                  onClick={(event) => {
+                    onReidentify(event.currentTarget);
+                  }}
                 >
-                  Take cuttings
-                </a>
-              ) : undefined
-            ) : (
-              <>
-                {value.lifecycle === "active" && potOnAction}
-                <a
-                  className="button-link button--secondary"
-                  data-collection-return="harvest"
-                  href={`#/harvests?action=create&sourceType=plant_group&source=${value.id}`}
-                >
-                  Record harvest
-                </a>
-              </>
-            )
+                  Re-identify…
+                </button>
+              )}
+              {record.kind === "plant" ? (
+                value.lifecycle === "active" ? (
+                  <a
+                    className="button-link button--secondary"
+                    href={`#/cuttings/new?sourceType=plant&source=${value.id}&identity=${value.botanical_identity_id}`}
+                  >
+                    Take cuttings
+                  </a>
+                ) : null
+              ) : (
+                <>
+                  {value.lifecycle === "active" && potOnAction}
+                  <a
+                    className="button-link button--secondary"
+                    data-collection-return="harvest"
+                    href={`#/harvests?action=create&sourceType=plant_group&source=${value.id}`}
+                  >
+                    Record harvest
+                  </a>
+                </>
+              )}
+            </>
           }
           editLabel={`Edit ${record.kind === "plant" ? "Plant" : "Plant group"}`}
           onEdit={(event) => {
@@ -865,6 +894,28 @@ function Detail({
             <RecordOverview
               facts={
                 <>
+                  <IdentificationCard
+                    kind={record.kind === "plant" ? "plant" : "plant_group"}
+                    recordId={value.id}
+                    recordLabel={recordName(
+                      value,
+                      record.kind === "plant"
+                        ? "Unlabelled plant"
+                        : "Unlabelled plant group",
+                    )}
+                    currentIdentityId={value.botanical_identity_id}
+                    identities={identities}
+                    refreshKey={value.updated_at}
+                    onChanged={() => {
+                      void onEventTargetRefresh();
+                    }}
+                    onRequestReidentify={() => {
+                      const fallback = document.activeElement;
+                      if (fallback instanceof HTMLButtonElement)
+                        onReidentify(fallback);
+                    }}
+                    onIdentityCreated={onIdentityCreated}
+                  />
                   <RecordDescendants
                     headingId="plant-descendants-title"
                     // A failed children read only drops those counts; the Lineage
@@ -1126,6 +1177,8 @@ export function PlantScreen({
   });
   const [references, setReferences] = useState<References | null>(null);
   const [identityDraft, setIdentityDraft] = useState<string | null>(null);
+  const [reidentifying, setReidentifying] = useState<PlantRecord | null>(null);
+  const reidentifyTrigger = useRef<HTMLElement | null>(null);
   const scientificNames = useMemo(
     () =>
       new Map<string, string>(
@@ -2501,7 +2554,10 @@ export function PlantScreen({
                     },
                     {
                       label: "Botanical identity",
-                      value: selected.value.botanical_identity.display_label,
+                      value: formatQualifiedName(
+                        selected.value.botanical_identity.display_label,
+                        selected.value.identification_qualifier,
+                      ),
                     },
                   ]}
                 />
@@ -2581,49 +2637,68 @@ export function PlantScreen({
                 label: "Essentials",
                 content: (
                   <>
-                    <ReferencePicker
-                      key={`${selectedKey ?? "new"}-${formKind}-identity`}
-                      label="Botanical identity"
-                      help="A shared botanical identity keeps the botanical name consistent across records; it does not establish lineage."
-                      required
-                      disabled={pending}
-                      value={form.botanicalIdentityId}
-                      onChange={(value) => {
-                        updateForm("botanicalIdentityId", value);
-                      }}
-                      choices={references.identities.map((identity) => ({
-                        id: identity.id,
-                        label: identity.display_label,
-                        scientificName: identity.scientific_name,
-                      }))}
-                      onCreate={(query) => {
-                        setIdentityDraft(query);
-                      }}
-                      createLabel="Create identity"
-                    />
-                    {identityDraft !== null && (
-                      <IdentityCreateDialog
-                        initialName={identityDraft}
-                        onClose={() => {
-                          setIdentityDraft(null);
-                        }}
-                        onCreated={(identity) => {
-                          setReferences(
-                            (current) =>
-                              current && {
-                                ...current,
-                                identities: [
-                                  ...current.identities.filter(
-                                    (item) => item.id !== identity.id,
-                                  ),
-                                  identity,
-                                ],
-                              },
-                          );
-                          updateForm("botanicalIdentityId", identity.id);
-                          setIdentityDraft(null);
+                    {selected && !extractionSource ? (
+                      <ReadOnlyIdentityField
+                        displayLabel={formatQualifiedName(
+                          selected.value.botanical_identity.display_label,
+                          selected.value.identification_qualifier,
+                        )}
+                        disabled={
+                          pending || selected.value.lifecycle === "reversed"
+                        }
+                        onReidentify={() => {
+                          const target = selected;
+                          cancelEditor();
+                          setReidentifying(target);
                         }}
                       />
+                    ) : (
+                      <>
+                        <ReferencePicker
+                          key={`${selectedKey ?? "new"}-${formKind}-identity`}
+                          label="Botanical identity"
+                          help="A shared botanical identity keeps the botanical name consistent across records; it does not establish lineage."
+                          required
+                          disabled={pending}
+                          value={form.botanicalIdentityId}
+                          onChange={(value) => {
+                            updateForm("botanicalIdentityId", value);
+                          }}
+                          choices={references.identities.map((identity) => ({
+                            id: identity.id,
+                            label: identity.display_label,
+                            scientificName: identity.scientific_name,
+                          }))}
+                          onCreate={(query) => {
+                            setIdentityDraft(query);
+                          }}
+                          createLabel="Create identity"
+                        />
+                        {identityDraft !== null && (
+                          <IdentityCreateDialog
+                            initialName={identityDraft}
+                            onClose={() => {
+                              setIdentityDraft(null);
+                            }}
+                            onCreated={(identity) => {
+                              setReferences(
+                                (current) =>
+                                  current && {
+                                    ...current,
+                                    identities: [
+                                      ...current.identities.filter(
+                                        (item) => item.id !== identity.id,
+                                      ),
+                                      identity,
+                                    ],
+                                  },
+                              );
+                              updateForm("botanicalIdentityId", identity.id);
+                              setIdentityDraft(null);
+                            }}
+                          />
+                        )}
+                      </>
                     )}
                     <PlantEssentialsFields
                       form={form}
@@ -3320,9 +3395,10 @@ export function PlantScreen({
                                 secondary={
                                   <>
                                     <BotanicalName
-                                      label={
-                                        value.botanical_identity.display_label
-                                      }
+                                      label={formatQualifiedName(
+                                        value.botanical_identity.display_label,
+                                        value.identification_qualifier,
+                                      )}
                                       scientificName={scientificNames.get(
                                         value.botanical_identity_id,
                                       )}
@@ -3484,6 +3560,7 @@ export function PlantScreen({
                             );
                           }}
                           locations={references.locations}
+                          identities={references.identities}
                           headingRef={detailHeading}
                           onEventTargetRefresh={async () => {
                             try {
@@ -3497,6 +3574,24 @@ export function PlantScreen({
                           }}
                           onEdit={(trigger) => {
                             startEdit(selected, trigger);
+                          }}
+                          onReidentify={(trigger) => {
+                            reidentifyTrigger.current = trigger;
+                            setReidentifying(selected);
+                          }}
+                          onIdentityCreated={(identity) => {
+                            setReferences(
+                              (current) =>
+                                current && {
+                                  ...current,
+                                  identities: [
+                                    ...current.identities.filter(
+                                      (item) => item.id !== identity.id,
+                                    ),
+                                    identity,
+                                  ],
+                                },
+                            );
                           }}
                           onReturnToList={returnToList}
                           primaryActions={
@@ -3967,6 +4062,47 @@ export function PlantScreen({
             )}
           </div>
           {edit.modal && editor}
+          {reidentifying && (
+            <ReidentifyDialog
+              kind={reidentifying.kind === "plant" ? "plant" : "plant_group"}
+              recordId={reidentifying.value.id}
+              recordLabel={recordName(
+                reidentifying.value,
+                reidentifying.kind === "plant"
+                  ? "Unlabelled plant"
+                  : "Unlabelled plant group",
+              )}
+              currentIdentityId={reidentifying.value.botanical_identity_id}
+              identities={references.identities}
+              returnFocusTo={reidentifyTrigger}
+              onClose={() => {
+                setReidentifying(null);
+              }}
+              onSaved={() => {
+                const target = reidentifying;
+                setReidentifying(null);
+                void refreshEventTarget(target.kind, target.value.id).finally(
+                  () => {
+                    setReversalRevision((value) => value + 1);
+                  },
+                );
+              }}
+              onIdentityCreated={(identity) => {
+                setReferences(
+                  (current) =>
+                    current && {
+                      ...current,
+                      identities: [
+                        ...current.identities.filter(
+                          (item) => item.id !== identity.id,
+                        ),
+                        identity,
+                      ],
+                    },
+                );
+              }}
+            />
+          )}
         </>
       }
     />

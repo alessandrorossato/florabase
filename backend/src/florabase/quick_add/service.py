@@ -109,7 +109,13 @@ def _identity(
     return identity, created, linked
 
 
-def quick_add(database: Session, payload: QuickAddRequest, source: WfoSource) -> QuickAddResponse:
+def quick_add(
+    database: Session,
+    payload: QuickAddRequest,
+    source: WfoSource,
+    *,
+    actor_user_id: UUID | None = None,
+) -> QuickAddResponse:
     if payload.identity.new is not None:
         identity, created, linked = _identity(database, payload.identity.new, source)
         identity_id: UUID = identity.id
@@ -134,10 +140,12 @@ def quick_add(database: Session, payload: QuickAddRequest, source: WfoSource) ->
     }
     try:
         if payload.material == "plant":
-            record_id = create_plant(database, PlantCreate.model_validate(fields)).id
+            record_id = create_plant(
+                database, PlantCreate.model_validate(fields), actor_user_id=actor_user_id
+            ).id
         else:
             group = PlantGroupCreate.model_validate(fields | {"quantity": payload.quantity})
-            record_id = create_plant_group(database, group).id
+            record_id = create_plant_group(database, group, actor_user_id=actor_user_id).id
     except ValidationError as error:
         raise QuickAddError(
             422, "invalid_record", "; ".join(str(item["msg"]) for item in error.errors())

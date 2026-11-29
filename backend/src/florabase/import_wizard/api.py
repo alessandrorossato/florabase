@@ -204,6 +204,7 @@ async def apply_sheet_import(
             parsed_options,
             filename=file.filename,
             expected_preview_digest=confirmed_digest,
+            actor_user_id=actor.user_id,
         )
         database.commit()
     except SheetFormatError as error:

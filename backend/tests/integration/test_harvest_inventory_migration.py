@@ -100,6 +100,7 @@ def test_no_backfill_empty_cycle_and_populated_downgrade_guard(database_engine: 
                 remove_tracking(db, inventory_id)
             if harvest_id:
                 delete_harvest(db, harvest_id)
+            db.execute(text("DELETE FROM identifications WHERE plant_id=:id"), {"id": ids["plant"]})
             db.execute(text("DELETE FROM plants WHERE id=:id"), {"id": ids["plant"]})
             db.execute(
                 text("DELETE FROM botanical_identities WHERE id=:id"), {"id": ids["identity"]}

@@ -245,6 +245,10 @@ def test_upgrade_preserves_originals_links_primary_covers_and_standalone(
     finally:
         # Delete only named fixtures, in dependency order, then test the empty downgrade cycle.
         with database_engine.begin() as connection:
+            connection.execute(
+                text("DELETE FROM identifications WHERE plant_id = ANY(:ids)"),
+                {"ids": list(ids.values())},
+            )
             for table in (
                 "collection_primary_photos",
                 "botanical_identity_cover_images",

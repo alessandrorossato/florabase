@@ -92,9 +92,16 @@ def database_for(
     historical: bool = False,
 ) -> MagicMock:
     db = MagicMock()
-    db.scalar.side_effect = ([source, result] if receipt else [result]) + [
-        uuid7() if historical else None
-    ] * 20
+    scalar_queue = iter(
+        ([source, result] if receipt else [result]) + [uuid7() if historical else None] * 20
+    )
+
+    def _scalar(stmt: object, *_args: object, **_kwargs: object) -> object:
+        if "identifications" in str(stmt):
+            return 1
+        return next(scalar_queue)
+
+    db.scalar.side_effect = _scalar
     queries: list[list[Any]] = [[receipt] if receipt else []]
     if receipt and source is not None:
         queries.extend([later or [], active or []])

@@ -34,6 +34,7 @@ from florabase.core.config import CookieMode, Environment, Settings, get_setting
 from florabase.db.base import Base
 from florabase.db.session import get_database_session, get_engine
 from florabase.harvests.model import Harvest
+from florabase.identifications.model import Identification
 from florabase.locations.model import Location
 from florabase.main import app
 from florabase.plants.model import Plant
@@ -127,8 +128,13 @@ def _remove_committed_rows(engine: Engine) -> None:
             BotanicalIdentity.scientific_name.like("TX001 %")
         )
         database.execute(delete(ScheduledActivity).where(ScheduledActivity.title.like("TX001 %")))
+        database.execute(text("SET CONSTRAINTS ALL DEFERRED"))
+        database.execute(
+            delete(Identification).where(Identification.botanical_identity_id.in_(identity_ids))
+        )
         database.execute(delete(SeedLot).where(SeedLot.botanical_identity_id.in_(identity_ids)))
         database.execute(delete(Plant).where(Plant.botanical_identity_id.in_(identity_ids)))
+        database.execute(text("SET CONSTRAINTS ALL IMMEDIATE"))
         database.execute(delete(Location).where(Location.name.like("TX001 %")))
         database.execute(delete(BotanicalIdentity).where(BotanicalIdentity.id.in_(identity_ids)))
         database.execute(delete(AuthSession).where(AuthSession.user_id.in_(owner_ids)))
@@ -222,7 +228,11 @@ def _plant(live_api: LiveApi) -> UUID:
             lifecycle="dead",
             location_id=location.id,
         )
+        from support.identifications import attach_initial_identification
+
         database.add(plant)
+        database.flush()
+        attach_initial_identification(database, plant)
         database.commit()
         return plant.id
 

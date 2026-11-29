@@ -380,6 +380,9 @@ def test_order_migration_preserves_data_and_refuses_populated_downgrade(
         command.upgrade(config, "head")
         with database_engine.begin() as connection:
             connection.execute(text("DELETE FROM orders WHERE id=:id"), {"id": order})
+            connection.execute(
+                text("DELETE FROM identifications WHERE seed_lot_id=:id"), {"id": lot}
+            )
             connection.execute(text("DELETE FROM seed_lots WHERE id=:id"), {"id": lot})
             connection.execute(
                 text("DELETE FROM botanical_identities WHERE id=:id"), {"id": identity}
