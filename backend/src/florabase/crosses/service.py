@@ -178,12 +178,14 @@ def external_parent_responses(
     if not parents:
         return []
     ids = [parent.id for parent in parents]
-    usage = dict(
+    usage: dict[UUID | None, int] = dict(
         database.execute(
             select(Cross.pollen_external_parent_id, func.count())
             .where(Cross.pollen_external_parent_id.in_(ids))
             .group_by(Cross.pollen_external_parent_id)
-        ).tuples()
+        )
+        .tuples()
+        .all()
     )
     identity_ids = [p.botanical_identity_id for p in parents if p.botanical_identity_id]
     identities = (

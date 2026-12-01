@@ -97,6 +97,9 @@ import { ReadOnlyLocationField } from "../move/LocationField";
 import { locationEdit } from "../move/api";
 import { MoveDialog } from "../move/MoveDialog";
 import { MoveHistoryCard } from "../move/MoveHistoryCard";
+import { CrossDialog } from "../crosses/CrossDialog";
+import { CrossesCard } from "../crosses/CrossesCard";
+import { PedigreePanel } from "../crosses/PedigreePanel";
 import {
   Breadcrumbs,
   DetailContext,
@@ -528,6 +531,9 @@ function Detail({
   const tabOf = (value?: string) =>
     value && allowedTabs.includes(value) ? value : "overview";
   const [tab, setTab] = useState(() => tabOf(initialTab));
+  const [crossing, setCrossing] = useState(false);
+  const [crossVersion, setCrossVersion] = useState(0);
+  const crossable = canWrite && value.lifecycle === "active";
   const photoCount = usePhotoCount(
     record.kind === "plant" ? "plant" : "plant_group",
     value.id,
@@ -836,6 +842,17 @@ function Detail({
                   Move…
                 </button>
               )}
+              {crossable && (
+                <button
+                  type="button"
+                  className="button--secondary"
+                  onClick={() => {
+                    setCrossing(true);
+                  }}
+                >
+                  Record a cross…
+                </button>
+              )}
               {canWrite && value.lifecycle !== "reversed" && (
                 <button
                   type="button"
@@ -885,6 +902,27 @@ function Detail({
             )
           }
         />
+        {crossing && (
+          <CrossDialog
+            seedParent={{
+              kind: record.kind === "plant" ? "plant" : "plant_group",
+              id: value.id,
+              label: recordName(
+                value,
+                record.kind === "plant"
+                  ? "Unlabelled plant"
+                  : "Unlabelled plant group",
+              ),
+            }}
+            onDone={() => {
+              setCrossing(false);
+              setCrossVersion((current) => current + 1);
+            }}
+            onCancel={() => {
+              setCrossing(false);
+            }}
+          />
+        )}
         <PlantDetailTabs
           target={record.kind}
           id={value.id}
@@ -938,6 +976,19 @@ function Detail({
                     onRequestMove={
                       canWrite && value.lifecycle === "active"
                         ? onMove
+                        : undefined
+                    }
+                  />
+                  <CrossesCard
+                    kind={record.kind === "plant" ? "plant" : "plant_group"}
+                    recordId={value.id}
+                    refreshKey={`${value.updated_at}:${String(crossVersion)}`}
+                    canWrite={canWrite}
+                    onRequestCross={
+                      crossable
+                        ? () => {
+                            setCrossing(true);
+                          }
                         : undefined
                     }
                   />
@@ -1073,6 +1124,11 @@ function Detail({
               key={value.updated_at}
               kind={record.kind === "plant" ? "plants" : "plant-groups"}
               id={value.id}
+            />
+            <PedigreePanel
+              endpoint={record.kind === "plant" ? "plants" : "plant-groups"}
+              id={value.id}
+              refreshKey={`${value.updated_at}:${String(crossVersion)}`}
             />
             {record.kind === "group" && (
               <section aria-label="Extraction history">

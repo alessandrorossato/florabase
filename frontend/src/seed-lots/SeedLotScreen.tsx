@@ -120,6 +120,10 @@ import {
 } from "../geographic-places/api";
 import { labelComposerHref } from "../labels/labelData";
 import { LineagePanel } from "../lineage/LineagePanel";
+import { recordHref } from "../lineage/useRecordedLineage";
+import { PedigreePanel } from "../crosses/PedigreePanel";
+import { formatPartialDate } from "../events/eventData";
+import { crossStatusLabels, pollenKindLabels } from "../crosses/api";
 import {
   createLocation,
   listLocations,
@@ -681,6 +685,37 @@ function Detail({
                     lot.lifecycle === "active" ? onMove : undefined
                   }
                 />
+                {lot.cross && (
+                  <section
+                    className="seed-fact-group"
+                    aria-labelledby="seed-overview-cross"
+                  >
+                    <h4 id="seed-overview-cross">Cross</h4>
+                    <p className="seed-fact-lead">
+                      {lot.cross.code ? `${lot.cross.code} · ` : ""}
+                      {formatPartialDate(lot.cross.occurred_on)} ·{" "}
+                      {crossStatusLabels[lot.cross.status]}
+                    </p>
+                    <p>
+                      Pollen parent:{" "}
+                      {lot.cross.pollen_parent_kind &&
+                      lot.cross.pollen_parent_id ? (
+                        <a
+                          href={recordHref(
+                            lot.cross.pollen_parent_kind,
+                            lot.cross.pollen_parent_id,
+                          )}
+                        >
+                          {lot.cross.pollen_label ??
+                            pollenKindLabels[lot.cross.pollen_parent_kind]}
+                        </a>
+                      ) : (
+                        (lot.cross.pollen_label ??
+                        pollenKindLabels[lot.cross.pollen_kind])
+                      )}
+                    </p>
+                  </section>
+                )}
                 <section
                   className="seed-fact-group"
                   aria-labelledby="seed-overview-acquisition"
@@ -868,6 +903,11 @@ function Detail({
           aria-labelledby="tab-lineage"
         >
           <LineagePanel kind="seed-lots" id={lot.id} />
+          <PedigreePanel
+            endpoint="seed-lots"
+            id={lot.id}
+            refreshKey={lot.updated_at}
+          />
         </div>
       )}
       {tab === "photos" && (

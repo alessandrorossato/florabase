@@ -265,9 +265,10 @@ def test_five_generations_use_concrete_edges_and_batched_lineage_queries(
             event.remove(database_connection, "before_cursor_execute", record)
         assert len(expected) == 22
         assert walked == 5  # One recursive walk plus one summary batch per concrete type.
-        # Explorer: the same five, one grouped descendant count, one conversion lookup, and the
-        # (empty) child page plus its total. Independent of path length.
-        assert len(queries) - walked == 9
+        # Explorer: the same five, one grouped descendant count, one conversion lookup, one
+        # cross lookup for the seed lots (CROSS-001), and the (empty) child page plus its total.
+        # Independent of path length.
+        assert len(queries) - walked == 10
         assert [(n.record.kind, n.record.id) for n in explored.ancestors] == expected
         assert all(n.descendant_count >= 1 for n in explored.ancestors)
         assert explored.focus.descendant_count == explored.children.total == 0

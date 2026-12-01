@@ -1,0 +1,149 @@
+.crosses-card {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-subtle, var(--border));
+}
+
+.crosses-card__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.crosses-card__header h4 {
+  margin: 0;
+}
+
+.crosses-card__list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crosses-card__list li {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.crosses-card__status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.crosses-card__badge {
+  justify-self: start;
+  font-size: 0.875rem;
+  color: var(--text-muted, inherit);
+}
+
+.cross-form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.cross-pollen-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.cross-pollen-kinds legend {
+  width: 100%;
+  margin-bottom: 0.25rem;
+  font-weight: 600;
+}
+
+.cross-pollen-kinds label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+}
+
+/* Pedigree: a nested list on phones, a left-to-right bracket tree on wide screens. */
+.pedigree {
+  margin-top: 1.5rem;
+}
+
+.pedigree__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.pedigree__header h4 {
+  margin: 0;
+}
+
+.pedigree__tree,
+.pedigree__parents {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pedigree__parents {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  padding-left: 1rem;
+  border-left: 2px solid var(--border-subtle, var(--border));
+}
+
+.pedigree__node {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border-subtle, var(--border));
+  border-radius: 0.5rem;
+  background: var(--surface, transparent);
+  overflow-wrap: anywhere;
+}
+
+.pedigree__node--leaf {
+  border-style: dashed;
+}
+
+.pedigree__role {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--text-muted, inherit);
+}
+
+.pedigree__via {
+  font-size: 0.8125rem;
+  color: var(--text-muted, inherit);
+}
+
+@media (min-width: 64rem) {
+  .pedigree__branch {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .pedigree__branch > .pedigree__node {
+    flex: 0 0 15rem;
+  }
+
+  .pedigree__parents {
+    flex: 1 1 auto;
+    margin-top: 0;
+  }
+}
