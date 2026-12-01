@@ -2,6 +2,35 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-01 — Crosses (pollinations) and two-parent pedigree (`CROSS-001`, batch 16c)
+
+- Completed `CROSS-001` on `feat/cross-001` from `origin/main` `6022c4d` (registered after
+  `LINEAGE-004` as `implemented`, `best-effort` in `docs/release/scope-v1.json`;
+  [ADR 0013](decisions/0013-crosses-and-pedigree.md), [design](archive/CROSS-001/design.md),
+  [handoff](archive/CROSS-001/handoff.md)).
+- Migration `20261129_0053_crosses.py` (`down_revision = "20261129_0052"`) adds `external_parents`,
+  `crosses` (with explicit `IS NULL` / `<>` non-self check and pollen-kind CHECKs),
+  `seed_lots.cross_id` with composite FKs enforcing seed-parent/producer coherence, pollen edges in
+  `florabase_lineage_has_cycle`, and `seed_lots` / `crosses` lineage triggers (downgrade restores
+  exact `0047` function and triggers).
+- Backend: `florabase/crosses/` (`/api/v1/crosses`, `/api/v1/external-parents`),
+  `lineage/pedigree.py` (`GET /api/v1/{plants|plant-groups|seed-lots}/{id}/pedigree?generations=2..6`,
+  bounded to `<= 9` statements), lineage `role` (`seed` / `pollen` / `NULL`) on descendants,
+  identity graph and data export, harvest-conversion `cross_id` with R1 reversal status recompute
+  (`harvested` → `set` when no non-reversed seed lot remains), propagation-reversal and
+  plant-reintegration blockers, regenerated `openapi.json` and `schema.d.ts`.
+- Frontend: `frontend/src/crosses/` (`CrossDialog`, `CrossesCard`, `PedigreePanel`), wired into
+  `PlantScreen`, `ConversionDialog` (`From a cross?`), and `SeedLotScreen`.
+- Verification: whole-tree `ruff check .`, `ruff format --check .`, `mypy`, `tsc -b`, `eslint .`,
+  `prettier --check .`, `make api-check`, `make doc-links`, `check-features.py`,
+  `make test-verification-impact`; backend unit suite 1,555 passed (90.35% coverage, including new
+  `tests/test_crosses.py`); frontend Vitest 168 files / 1,636 tests passed (including new
+  `src/crosses/Crosses.test.tsx` and `Conversion.test.tsx` cross-select tests); golden dataset
+  `smoke` and `comprehensive` pins regenerated from PG18 (`20261129_0053`, `seed_lots` hashes and
+  `canonical_sha256` updated). Pending on operator machine: full PG18 integration suite,
+  independent review, fresh canonical FULL, `EXPLAIN ANALYZE` on pedigree query, and 1440/390 px
+  handoff screenshots.
+
 ## 2026-11-29 — Unified dated Move and movement history (`MOVE-001`, batch 16b)
 
 - Implemented `MOVE-001` on `feat/move-001` from `origin/main` `97b0943` (writer `claude-move-001`;

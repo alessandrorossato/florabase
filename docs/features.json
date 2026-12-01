@@ -1733,6 +1733,24 @@
       "status": "verified"
     },
     {
+      "id": "CROSS-001",
+      "category": "lineage",
+      "description": "Record crosses (pollinations) with seed and pollen parents (collection record, external parent, open, unknown or self), link harvested seed lots to a cross, extend lineage integrity to pollen edges and render a two-parent pedigree",
+      "acceptance_criteria": [
+        "Migration 20261129_0053 adds external_parents and crosses with CHECK constraints (single seed parent, pollen_kind/column consistency, explicit non-self ID check, partial occurred_on) and seed_lots.cross_id with composite FKs enforcing that the seed parent is the producer, plus pollen edges in florabase_lineage_has_cycle and triggers with exact 0047 downgrade restoration",
+        "Crosses API (/api/v1/crosses, /api/v1/external-parents) supports create, list, detail, optimistic-lock update, delete guards, harvest-conversion cross_id linkage and reversal status recomputation (reverts harvested to set when no non-reversed seed lot remains), plus propagation-reversal and plant-reintegration blockers",
+        "Lineage explorer keeps the linear upstream path on the seed line with a cross evidence block on seed-lot nodes, carries role on descendants, identity graph and data export, and GET /api/v1/{plants|plant-groups|seed-lots}/{id}/pedigree?generations=2..6 returns a bounded two-parent pedigree in at most 9 statements",
+        "Plant and PlantGroup screens offer Record a cross… and a Crosses card with manual status updates, Harvest conversion offers From a cross? when eligible crosses exist, SeedLot Overview shows its Cross facts, and Plant/PlantGroup/SeedLot Lineage tabs render the PedigreePanel with generations select, leaves, repeated-ancestor notes and truncation notice",
+        "Backend unit and PostgreSQL integration tests, data-export contract, golden dataset pins, ADR 0013 and frontend component tests pass"
+      ],
+      "dependencies": [
+        "LINEAGE-004",
+        "HARVEST-002"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "ENRICHMENT-001",
       "category": "enrichment",
       "description": "Add reviewable Kew WCVP source-backed structured native-range proposals with explicit selective Apply",

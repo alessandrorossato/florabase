@@ -21,6 +21,14 @@ harvest date; unknown stays unknown. No acquisition date, Supplier, provenance, 
 Sowing or source Event is inferred. Target Location can be confirmed/changed independently of
 remaining source storage. Its Seed lot eligibility scope is validated normally.
 
+When the harvest producer is the seed parent of one or more eligible recorded crosses
+(`pollinated`, `set`, or `harvested`; `CROSS-001`), the conversion request may also carry an
+optional `cross_id` (**From a cross?** in the dialog). Composite foreign keys guarantee that the
+cross's seed parent matches the seed lot's producer, and the linked cross transitions to
+`harvested`. Reversing a conversion retains `seed_lots.cross_id` on the reversed lot as historical
+evidence and recomputes the cross's `status`: if no non-reversed seed lot remains linked, the cross
+returns from `harvested` to `set` ([ADR 0013](../../decisions/0013-crosses-and-pedigree.md)).
+
 ## Quantity contract
 
 The existing SeedQuantity validator remains authoritative: count maps to seed_count, weight to

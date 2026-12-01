@@ -20,6 +20,7 @@ import type { Inventory } from "./inventoryApi";
 import type { Harvest } from "./api";
 import * as conversionApi from "./conversionApi";
 import * as inventoryApi from "./inventoryApi";
+import * as crossesApi from "../crosses/api";
 vi.mock("./conversionApi", () => ({
   convertSeeds: vi.fn(),
   listConversions: vi.fn(),
@@ -29,6 +30,10 @@ vi.mock("./conversionApi", () => ({
 vi.mock("./inventoryApi", async (original) => ({
   ...(await original<typeof import("./inventoryApi")>()),
   inventoryList: vi.fn(),
+}));
+vi.mock("../crosses/api", async (original) => ({
+  ...(await original<typeof import("../crosses/api")>()),
+  listCrosses: vi.fn(),
 }));
 vi.mock("../botanical-identities/api", () => ({
   listBotanicalIdentities: vi.fn(() =>
@@ -153,6 +158,12 @@ beforeEach(async () => {
   vi.mocked(conversionApi.reverseConversion).mockResolvedValue({
     ...conversion,
     status: "reversed",
+  });
+  vi.mocked(crossesApi.listCrosses).mockResolvedValue({
+    items: [],
+    total: 0,
+    limit: 100,
+    offset: 0,
   });
 });
 afterEach(() => {
@@ -468,4 +479,72 @@ it("protects a changed conversion on Escape and Cancel while pristine dismissal 
   await user.click(screen.getByRole("button", { name: "Cancel" }));
   expect(close).toHaveBeenCalledOnce();
   confirm.mockRestore();
+});
+
+it("hides From a cross? when the seed parent has no crosses and sends cross_id when one is chosen", async () => {
+  const user = userEvent.setup();
+  const first = wrap(
+    <ConversionDialog
+      inventory={inventory}
+      harvest={harvest}
+      onClose={vi.fn()}
+      onSaved={vi.fn()}
+    />,
+  );
+  await screen.findByRole("combobox", { name: "Botanical identity" });
+  expect(screen.queryByLabelText("From a cross?")).not.toBeInTheDocument();
+  first.unmount();
+
+  vi.mocked(crossesApi.listCrosses).mockResolvedValue({
+    items: [
+      {
+        id: "cross-42",
+        code: "2026-C1",
+        seed_parent: {
+          kind: "plant",
+          id: "plant",
+          label: "Mother plant",
+          lifecycle: "active",
+          botanical_identity: { id: "identity", display_label: "Coffee" },
+        },
+        pollen_kind: "external",
+        pollen_parent: null,
+        external_parent: {
+          id: "ext-1",
+          name: "Bourbon clone",
+          botanical_identity: null,
+        },
+        occurred_on: { precision: "year", year: 2026 },
+        status: "set",
+        notes: null,
+        seed_lots: [],
+        created_at: harvest.created_at,
+        updated_at: harvest.updated_at,
+      },
+    ],
+    total: 1,
+    limit: 100,
+    offset: 0,
+  });
+
+  wrap(
+    <ConversionDialog
+      inventory={inventory}
+      harvest={harvest}
+      onClose={vi.fn()}
+      onSaved={vi.fn()}
+    />,
+  );
+  const crossSelect = await screen.findByLabelText("From a cross?");
+  await user.selectOptions(crossSelect, "cross-42");
+  await user.type(screen.getByLabelText("Seed lot quantity amount"), "3");
+  await user.click(screen.getByRole("button", { name: "Create Seed lot" }));
+  await waitFor(() => {
+    expect(conversionApi.convertSeeds).toHaveBeenCalledWith(
+      "stock",
+      expect.objectContaining({ cross_id: "cross-42" }),
+      "token",
+      auth.capability,
+    );
+  });
 });

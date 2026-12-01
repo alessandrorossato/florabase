@@ -208,3 +208,32 @@ Sowing API/UI exposes its direct source and propagation summary; the shared recu
 service can walk Sowing ancestors, but there is no public Sowing `/lineage` route or full upstream
 Sowing panel. Navigating the linked source SeedLot exposes older generations. A richer Sowing
 upstream surface is future work, not silently implemented by this audit.
+
+## Extension: Pollen edge role and two-parent pedigree (`CROSS-001`, revision `20261129_0053`)
+
+Revision `20261129_0053_crosses.py` ([ADR 0013](../decisions/0013-crosses-and-pedigree.md)) extends
+the concrete-edge lineage contract with a second parent role on collection-produced `SeedLot`
+records without weakening acyclicity or breaking linear ancestry:
+
+- **Second edge role (`pollen`):** A `SeedLot` may reference a `Cross` (`seed_lots.cross_id`),
+  whose seed parent is enforced by composite foreign keys to match the seed lot's own
+  `producer_plant_id` / `producer_plant_group_id`. When the cross names a collection `Plant` or
+  `PlantGroup` as pollen parent (`pollen_plant_id` / `pollen_plant_group_id`), that link introduces
+  a concrete `pollen` edge alongside the existing `seed` producer edge. Non-collection pollen
+  (`external`, `open`, `unknown`, `self`) adds no collection-graph edge.
+- **Cycle prevention across both roles:** `florabase_lineage_has_cycle` traverses both `seed` and
+  `pollen` edges. Statement-level advisory locks (`florabase_lock_lineage_writes`) and row-level
+  cycle triggers cover `seed_lots` (including `cross_id`) and `crosses` (`seed_*` and `pollen_*`).
+  A non-self `CHECK` constraint on `crosses` forbids pointing `pollen_*_id` at the same record as
+  `seed_*_id` (self-pollination is recorded explicitly via `pollen_kind = 'self'`). Downgrade
+  restores the exact `20261120_0047` function and `seed_lots` triggers.
+- **Reversal and compensation blockers:** Propagation reversal and plant reintegration check for
+  referencing `crosses` rows and block compensation while a cross depends on the record. Reversing
+  a harvest-to-seed-lot conversion retains `seed_lots.cross_id` on the reversed lot and recomputes
+  the cross's `status` (`harvested` returns to `set` when no non-reversed seed lot remains).
+- **Read surfaces and bounded queries:** The linear upstream path stays on the `seed` line with an
+  additive `cross` evidence block on linked seed-lot nodes. Descendants, identity lineage graphs,
+  and full data export carry `role` (`seed` / `pollen` / `NULL`). The two-parent pedigree endpoint
+  (`GET /api/v1/{plants|plant-groups|seed-lots}/{id}/pedigree?generations=2..6`) runs in at most 9
+  statements independent of depth, with link roles `seed`, `pollen`, `clone`, `group`, and
+  `origin`.

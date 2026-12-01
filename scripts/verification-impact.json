@@ -793,7 +793,31 @@
         "sowings-regression",
         "plants-regression",
         "propagation-regression",
+        "crosses-regression",
         "history-regression"
+      ]
+    },
+    "crosses": {
+      "backend_dirs": [],
+      "integration_dirs": [],
+      "frontend_dirs": [
+        "frontend/src/crosses/"
+      ],
+      "backend": [
+        "backend/tests/test_crosses.py"
+      ],
+      "integration": [
+        "backend/tests/integration/test_crosses.py"
+      ],
+      "frontend": [],
+      "affects": [
+        "lineage-regression",
+        "seeds-regression",
+        "plants-regression",
+        "harvest-regression",
+        "propagation-regression",
+        "import-export-regression",
+        "security-regression"
       ]
     },
     "propagation": {
@@ -1185,6 +1209,10 @@
       "suite_scope": "lineage",
       "affects": []
     },
+    "crosses-regression": {
+      "suite_scope": "crosses",
+      "affects": []
+    },
     "propagation-regression": {
       "suite_scope": "propagation",
       "affects": []
@@ -1450,6 +1478,21 @@
     {
       "prefix": "frontend/src/locations/",
       "scope": "locations",
+      "layer": "frontend"
+    },
+    {
+      "path": "backend/src/florabase/lineage/pedigree.py",
+      "scope": "crosses",
+      "layer": "backend"
+    },
+    {
+      "prefix": "backend/src/florabase/crosses/",
+      "scope": "crosses",
+      "layer": "backend"
+    },
+    {
+      "prefix": "frontend/src/crosses/",
+      "scope": "crosses",
       "layer": "frontend"
     },
     {
