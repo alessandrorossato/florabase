@@ -19,8 +19,9 @@
      `pollinated | set | failed | harvested`, optional `code` and `notes`).
    - `seed_lots.cross_id` with composite FKs enforcing that the cross's seed parent matches the
      seed lot's producer.
-   - Pollen edges added to `florabase_lineage_has_cycle`; `seed_lots` and `crosses` lineage
-     triggers updated; downgrade restores exact `0047` function and triggers.
+   - Pollen edges added to `florabase_lineage_has_cycle`, now a visited-set reachability check
+     (review F1, linear on inbred lines); `seed_lots` and `crosses` lineage triggers updated;
+     downgrade restores exact `0047` function and triggers.
    - Stability note for `ACQUISITION-001` (`0054`): migration filename/revision and the lineage
      `role` column name and values (`seed` / `pollen` / `NULL`) are preserved.
 2. **Backend:**

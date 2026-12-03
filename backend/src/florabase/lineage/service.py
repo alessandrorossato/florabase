@@ -142,12 +142,34 @@ def _walk_statement(branches: str) -> TextClause:
 
 
 _WALK = _walk_statement(_SEED_LINE_BRANCHES)
-# Both roles: every guard against a record becoming its own ancestor uses this walk.
-_WALK_BOTH_ROLES = _walk_statement(_SEED_LINE_BRANCHES + _POLLEN_BRANCHES)
+# Both roles: every guard against a record becoming its own ancestor asks this question. With
+# two parents per seed lot, inbred lines reconverge, so the walk keeps a visited set (UNION on
+# kind and id) instead of enumerating every path; it stays linear in the ancestors reached.
+_REACHES_BOTH_ROLES = text(
+    f"""
+    WITH RECURSIVE walk(kind, id) AS (
+        SELECT CAST(:kind AS text), CAST(:item_id AS uuid)
+        UNION
+        SELECT next.kind, next.id
+        FROM walk
+        CROSS JOIN LATERAL ({_SEED_LINE_BRANCHES + _POLLEN_BRANCHES}
+        ) AS next
+    )
+    SELECT kind, id FROM walk
+    """
+)
 
 
-def _walk(database: Session, subject: LineageKey, *, both_roles: bool = False) -> list[LineageKey]:
-    statement = _WALK_BOTH_ROLES if both_roles else _WALK
+def _reaches(database: Session, source: LineageKey, target: LineageKey) -> bool:
+    """Whether target is source itself or one of its ancestors through either parent role."""
+    rows = database.execute(
+        _REACHES_BOTH_ROLES, {"kind": source[0], "item_id": source[1]}
+    ).mappings()
+    return any((row["kind"], row["id"]) == target for row in rows)
+
+
+def _walk(database: Session, subject: LineageKey) -> list[LineageKey]:
+    statement = _WALK
     rows = database.execute(statement, {"kind": subject[0], "item_id": subject[1]}).mappings()
     keys: list[LineageKey] = []
     for row in rows:
@@ -172,7 +194,7 @@ def lock_lineage_writes(database: Session) -> None:
 def validate_source_assignment(
     database: Session, subject: LineageKey, source: LineageKey | None
 ) -> None:
-    if source is not None and subject in _walk(database, source, both_roles=True):
+    if source is not None and _reaches(database, source, subject):
         raise LineageCycleError()
 
 
