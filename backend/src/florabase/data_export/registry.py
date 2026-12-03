@@ -62,6 +62,7 @@ TABLES: tuple[ExportTable, ...] = (
     ExportTable("locations"),
     ExportTable("suppliers"),
     ExportTable("orders"),
+    ExportTable("acquisitions", {"created_by_user_id": _OWNER}),
     ExportTable("seed_lots"),
     ExportTable("sowings"),
     ExportTable("germination_observations"),
@@ -103,6 +104,7 @@ EXCLUDED: Mapping[str, str] = MappingProxyType(
         "native_range_proposals": "provider evidence payloads; the applied ranges are exported",
         "native_range_applications": "provider evidence payloads; the applied ranges are exported",
         "native_range_revisions": "internal concurrency counter",
+        "accession_sequences": "accession allocation counter, derivable from accession numbers",
     }
 )
 

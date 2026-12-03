@@ -7,6 +7,7 @@ from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session, aliased
 from sqlalchemy.sql import Select
 
+from florabase.acquisitions.service import decorate as decorate_acquisitions
 from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.botanical_identities.schemas import BotanicalIdentityResponse
 from florabase.botanical_identities.service import get_active_botanical_identity
@@ -698,7 +699,7 @@ def responses(database: Session, projections: list[SeedLotProjection]) -> list[S
                 updated_at=seed_lot.updated_at,
             )
         )
-    return result
+    return list(decorate_acquisitions(database, "seed_lot", result))
 
 
 def _lock_new_producers(

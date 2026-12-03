@@ -24,6 +24,7 @@ export const sectionDescriptions: Partial<Record<string, string>> = {
   geography: "Where material comes from and where species are native.",
   suppliers: "Nurseries, seed banks and people you get material from.",
   orders: "Orders and the seed lots and plants they brought.",
+  acquisitions: "Accession numbers and ITF2 provenance for material received together.",
   account: "Your password and the devices signed in to Florabase.",
   settings: "Light or dark theme and display preferences for this browser.",
   "media-settings": "Defaults for photos and reference images.",

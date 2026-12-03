@@ -12,6 +12,8 @@ MEDIA_DEFAULTS = {
     "media_default_licence_label": None,
     "media_default_licence_url": None,
 }
+# ACQUISITION-001: omitted by these clients, so the stored template is kept (None here).
+ACCESSION_DEFAULTS = {"accession_template": None}
 
 
 def test_settings_persist_across_requests_and_remain_global(
@@ -24,11 +26,13 @@ def test_settings_persist_across_requests_and_remain_global(
         "public_qr_base_url": None,
         "default_label_preset": "medium",
         **MEDIA_DEFAULTS,
+        **ACCESSION_DEFAULTS,
     }
     payload = {
         "public_qr_base_url": "https://FLORA.example/",
         "default_label_preset": "small",
         **MEDIA_DEFAULTS,
+        **ACCESSION_DEFAULTS,
     }
     status, _, saved = mutate(authenticated_browser, "PUT", PATH, payload)
     assert status == 200
@@ -36,6 +40,7 @@ def test_settings_persist_across_requests_and_remain_global(
         "public_qr_base_url": "https://flora.example",
         "default_label_preset": "small",
         **MEDIA_DEFAULTS,
+        **ACCESSION_DEFAULTS,
     }
     assert request("GET", PATH, headers={"cookie": cookie})[2] == saved
     assert database_connection.execute(
@@ -57,6 +62,7 @@ def test_settings_authentication_csrf_validation_and_no_partial_write(
         "public_qr_base_url": "https://flora.example",
         "default_label_preset": "medium",
         **MEDIA_DEFAULTS,
+        **ACCESSION_DEFAULTS,
     }
     assert request("GET", PATH)[0] == 401
     assert request("PUT", PATH, body=valid, headers={"cookie": cookie, "origin": ORIGIN})[0] == 403
@@ -73,6 +79,7 @@ def test_settings_authentication_csrf_validation_and_no_partial_write(
         "public_qr_base_url": None,
         "default_label_preset": "medium",
         **MEDIA_DEFAULTS,
+        **ACCESSION_DEFAULTS,
     }
 
 
@@ -90,7 +97,11 @@ def test_media_defaults_persist_and_preserve_other_preferences(
     }
     status, _, saved = mutate(authenticated_browser, "PUT", PATH, payload)
     assert status == 200
-    assert saved == {**payload, "media_default_attribution": "Photo: Owner"}
+    assert saved == {
+        **payload,
+        "media_default_attribution": "Photo: Owner",
+        **ACCESSION_DEFAULTS,
+    }
     assert request("GET", PATH, headers={"cookie": cookie})[2] == saved
     assert database_connection.execute(
         text(

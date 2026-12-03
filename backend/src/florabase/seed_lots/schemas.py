@@ -14,6 +14,7 @@ from pydantic import (
     model_validator,
 )
 
+from florabase.acquisitions.schemas import AcquisitionOnCreate, MaterialAcquisition
 from florabase.collection_photos.schemas import PrimaryPhotoResponse
 from florabase.identifications.model import IdentificationQualifier
 from florabase.plants.model import PlantGroupLifecycle, PlantLifecycle
@@ -180,7 +181,7 @@ class SeedLotWrite(BaseModel):
         return self
 
 
-class SeedLotCreate(SeedLotWrite):
+class SeedLotCreate(SeedLotWrite, AcquisitionOnCreate):
     @model_validator(mode="after")
     def reject_reversed_result(self) -> Self:
         if self.lifecycle == SeedLotLifecycle.REVERSED:
@@ -249,6 +250,8 @@ class SeedLotCrossSummary(BaseModel):
 
 
 class SeedLotResponse(BaseModel):
+    # ACQUISITION-001: own acquisition, or the nearest ancestor's with inherited = true.
+    acquisition: MaterialAcquisition | None = None
     order_id: UUID | None = None
     order: OrderSummary | None = None
     harvest_conversion_id: UUID | None = None

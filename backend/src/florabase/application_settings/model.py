@@ -1,6 +1,7 @@
 from sqlalchemy import Boolean, CheckConstraint, SmallInteger, String, true
 from sqlalchemy.orm import Mapped, mapped_column
 
+from florabase.acquisitions.model import TEMPLATE_CHECK
 from florabase.db.base import Base
 
 
@@ -14,6 +15,7 @@ class ApplicationSettings(Base):
             "default_label_preset IN ('small', 'medium', 'large')",
             name="ck_application_settings_label_preset",
         ),
+        CheckConstraint(TEMPLATE_CHECK, name="ck_application_settings_accession_template"),
     )
     id: Mapped[int] = mapped_column(SmallInteger(), primary_key=True)
     public_qr_base_url: Mapped[str | None] = mapped_column(String(200))
@@ -22,3 +24,5 @@ class ApplicationSettings(Base):
     media_default_attribution: Mapped[str | None] = mapped_column(String(2000))
     media_default_licence_label: Mapped[str | None] = mapped_column(String(2000))
     media_default_licence_url: Mapped[str | None] = mapped_column(String(2048))
+    # ACQUISITION-001: e.g. "{year}-{seq:04}"; NULL = accession numbers typed or left blank.
+    accession_template: Mapped[str | None] = mapped_column(String(64))

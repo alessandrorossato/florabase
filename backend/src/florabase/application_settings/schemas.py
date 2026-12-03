@@ -1,8 +1,10 @@
+import re
 from typing import Literal
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, TypeAdapter, field_validator
 
+from florabase.acquisitions.model import ACCESSION_MAX, TEMPLATE_PATTERN
 from florabase.collection_photos.schemas import normalize_text, validate_https_url
 
 LabelPreset = Literal["small", "medium", "large"]
@@ -19,6 +21,24 @@ class ApplicationSettingsValue(BaseModel):
     media_default_attribution: str | None = Field(max_length=2000)
     media_default_licence_label: str | None = Field(max_length=2000)
     media_default_licence_url: str | None = Field(max_length=2048)
+    # ACQUISITION-001: e.g. "{year}-{seq:04}". Omitted by older clients: treated as unset.
+    accession_template: str | None = Field(default=None, max_length=ACCESSION_MAX)
+
+    @field_validator("accession_template", mode="before")
+    @classmethod
+    def validate_accession_template(cls, value: object) -> object:
+        if not isinstance(value, str):
+            return value
+        normalized = " ".join(value.split())
+        if not normalized:
+            return None
+        if (
+            any(ord(c) < 32 or ord(c) == 127 for c in normalized)
+            or not re.match(TEMPLATE_PATTERN, normalized)
+            or normalized.count("{year}") > 1
+        ):
+            raise ValueError("Use one {seq} or {seq:04}, at most one {year}, and no other braces")
+        return normalized
 
     @field_validator("media_default_attribution", "media_default_licence_label", mode="before")
     @classmethod

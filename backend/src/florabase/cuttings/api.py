@@ -8,6 +8,8 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session, aliased
 
+from florabase.acquisitions import service as acquisitions
+from florabase.acquisitions.http import acquisition_errors
 from florabase.auth.dependencies import (
     AuthenticatedActor,
     require_authenticated_actor,
@@ -210,10 +212,18 @@ def list_lots(
     qualifiers = current_qualifiers_for_targets(
         database, "vegetative_lot", [row.id for row in lots]
     )
-    return [
-        service.lot_response(row, qualifier=qualifiers.get(row.id, IdentificationQualifier.NONE))
-        for row in lots
-    ]
+    return list(
+        acquisitions.decorate(
+            database,
+            "vegetative_lot",
+            [
+                service.lot_response(
+                    row, qualifier=qualifiers.get(row.id, IdentificationQualifier.NONE)
+                )
+                for row in lots
+            ],
+        )
+    )
 
 
 @router.get("/propagation-attempts", operation_id="listPropagationAttempts")
@@ -302,12 +312,21 @@ def list_attempts(
 def create_lot(
     payload: VegetativeLotCreate, actor: Writer, database: Database
 ) -> VegetativeLotResponse:
-    with _domain_errors():
-        lot = service.create_lot(
-            database, payload, actor_user_id=actor.user_id if actor is not None else None
+    actor_user_id = actor.user_id if actor is not None else None
+    with _domain_errors(), acquisition_errors():
+        lot = service.create_lot(database, payload, actor_user_id=actor_user_id)
+        acquisitions.attach_on_create(
+            database,
+            "vegetative_lot",
+            lot,
+            acquisition_id=payload.acquisition_id,
+            acquisition=payload.acquisition,
+            actor_user_id=actor_user_id,
         )
         qualifier = current_qualifier_for_target(database, "vegetative_lot", lot.id)
-        return service.lot_response(lot, qualifier=qualifier)
+        return acquisitions.decorate(
+            database, "vegetative_lot", [service.lot_response(lot, qualifier=qualifier)]
+        )[0]
 
 
 @router.get("/vegetative-lots/{lot_id}", operation_id="getVegetativeLot")
@@ -320,10 +339,11 @@ def get_lot(lot_id: UUID, _actor: Reader, database: Database) -> VegetativeLotDe
             .where(PropagationAttempt.vegetative_lot_id == lot_id)
             .order_by(PropagationAttempt.id.desc())
         )
-        return VegetativeLotDetail(
+        detail = VegetativeLotDetail(
             **service.lot_response(lot, qualifier=qualifier).model_dump(),
             attempts=[service.attempt_response(attempt) for attempt in attempts],
         )
+        return acquisitions.decorate(database, "vegetative_lot", [detail])[0]
 
 
 @router.put("/vegetative-lots/{lot_id}", operation_id="updateVegetativeLot")
@@ -333,12 +353,19 @@ def update_lot(
     actor: Writer,
     database: Database,
 ) -> VegetativeLotResponse:
-    with _domain_errors():
+    with _domain_errors(), acquisition_errors():
+        current = service.require_record(database, VegetativeLot, lot_id)
+        acquisitions.refuse_derived_while_linked(
+            current.acquisition_id,
+            payload.mother_plant_id is not None or payload.mother_plant_group_id is not None,
+        )
         lot = service.update_lot(
             database, lot_id, payload, actor_user_id=actor.user_id if actor is not None else None
         )
         qualifier = current_qualifier_for_target(database, "vegetative_lot", lot.id)
-        return service.lot_response(lot, qualifier=qualifier)
+        return acquisitions.decorate(
+            database, "vegetative_lot", [service.lot_response(lot, qualifier=qualifier)]
+        )[0]
 
 
 @router.delete("/vegetative-lots/{lot_id}", status_code=204, operation_id="deleteVegetativeLot")

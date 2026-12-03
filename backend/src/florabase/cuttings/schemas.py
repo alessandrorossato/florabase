@@ -5,6 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
+from florabase.acquisitions.schemas import AcquisitionOnCreate, MaterialAcquisition
 from florabase.cuttings.model import (
     AttemptLifecycle,
     LotLifecycle,
@@ -91,7 +92,7 @@ class LotSource(CuttingWrite):
         return self
 
 
-class VegetativeLotCreate(LotSource):
+class VegetativeLotCreate(LotSource, AcquisitionOnCreate):
     initial_quantity: PositiveCuttingQuantity | None = None
 
 
@@ -123,6 +124,8 @@ class VegetativeLotResponse(LotSource):
     lifecycle: LotLifecycle
     created_at: datetime
     updated_at: datetime
+    # ACQUISITION-001: own acquisition, or the nearest ancestor's with inherited = true.
+    acquisition: MaterialAcquisition | None = None
 
 
 class AttemptSetup(CuttingWrite):

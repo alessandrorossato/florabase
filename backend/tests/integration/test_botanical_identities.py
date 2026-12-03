@@ -105,6 +105,8 @@ def test_schema_uses_native_types_named_constraints_and_only_one_botanical_table
     assert "lower((cultivar_name)::text)" in index_definition
     assert "merged_into_id IS NULL" in index_definition
     assert tables == {
+        "accession_sequences",
+        "acquisitions",
         "alembic_version",
         "application_settings",
         "app_metadata",

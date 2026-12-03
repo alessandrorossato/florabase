@@ -17,6 +17,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
+from florabase.acquisitions.model import derived_record_check
 from florabase.db.base import Base
 
 
@@ -120,6 +121,7 @@ class Plant(Base):
             "originating_plant_group_id",
             name="uq_plants_id_originating_plant_group_id",
         ),
+        CheckConstraint(derived_record_check("plants"), name="ck_plants_acquisition_direct"),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid(), primary_key=True, default=uuid7)
@@ -154,6 +156,12 @@ class Plant(Base):
     location_id: Mapped[UUID | None] = mapped_column(
         Uuid(), ForeignKey("locations.id", ondelete="RESTRICT"), nullable=True, index=True
     )
+    acquisition_id: Mapped[UUID | None] = mapped_column(
+        Uuid(),
+        ForeignKey("acquisitions.id", ondelete="RESTRICT", name="fk_plants_acquisition_id"),
+        nullable=True,
+        index=True,
+    )
     lifecycle: Mapped[str] = mapped_column(String(16), default=PlantLifecycle.ACTIVE.value)
     notes: Mapped[str | None] = mapped_column(Text(), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
@@ -175,6 +183,9 @@ class PlantGroup(Base):
             "(quantity_value = 0 AND quantity_is_approximate = false "
             "AND lifecycle IN ('completed', 'dead', 'discarded', 'reversed'))) IS TRUE",
             name="ck_plant_groups_quantity",
+        ),
+        CheckConstraint(
+            derived_record_check("plant_groups"), name="ck_plant_groups_acquisition_direct"
         ),
     )
 
@@ -208,6 +219,12 @@ class PlantGroup(Base):
     quantity_is_approximate: Mapped[bool | None] = mapped_column(Boolean(), nullable=True)
     location_id: Mapped[UUID | None] = mapped_column(
         Uuid(), ForeignKey("locations.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
+    acquisition_id: Mapped[UUID | None] = mapped_column(
+        Uuid(),
+        ForeignKey("acquisitions.id", ondelete="RESTRICT", name="fk_plant_groups_acquisition_id"),
+        nullable=True,
+        index=True,
     )
     lifecycle: Mapped[str] = mapped_column(String(16), default=PlantGroupLifecycle.ACTIVE.value)
     notes: Mapped[str | None] = mapped_column(Text(), nullable=True)

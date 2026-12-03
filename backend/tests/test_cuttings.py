@@ -342,7 +342,7 @@ def test_cutting_directory_and_detail_routes_preserve_observations_and_unknown_c
     identity = BotanicalIdentity(id=identity_id, scientific_name="Salvia rosmarinus")
 
     def _execute_side_effect(stmt: object, *_args: object, **_kwargs: object) -> object:
-        if "identifications" in str(stmt):
+        if "identifications" in str(stmt) or "acquisition" in str(stmt):
             mock_result = MagicMock()
             mock_result.all.return_value = []
             return mock_result

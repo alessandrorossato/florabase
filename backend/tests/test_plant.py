@@ -330,7 +330,12 @@ def test_api_routes_success_not_found_reference_and_owner_errors(
     assert api.read_plant(plant.id, actor, database).id == plant.id
     assert (
         api.update_one_plant(
-            plant.id, PlantUpdate.model_validate(plant_write.model_dump()), actor, database
+            plant.id,
+            PlantUpdate.model_validate(
+                plant_write.model_dump(exclude={"acquisition_id", "acquisition"})
+            ),
+            actor,
+            database,
         ).id
         == plant.id
     )
@@ -338,7 +343,12 @@ def test_api_routes_success_not_found_reference_and_owner_errors(
     assert api.read_plant_group(group.id, actor, database).id == group.id
     assert (
         api.update_one_plant_group(
-            group.id, PlantGroupUpdate.model_validate(group_write.model_dump()), actor, database
+            group.id,
+            PlantGroupUpdate.model_validate(
+                group_write.model_dump(exclude={"acquisition_id", "acquisition"})
+            ),
+            actor,
+            database,
         ).id
         == group.id
     )

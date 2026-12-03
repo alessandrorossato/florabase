@@ -19,6 +19,7 @@ class SearchKind(StrEnum):
     LOCATION = "location"
     GEOGRAPHIC_PLACE = "geographic_place"
     PROVENANCE_SITE = "provenance_site"
+    ACQUISITION = "acquisition"
 
 
 class SearchHit(BaseModel):

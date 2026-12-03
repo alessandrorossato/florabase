@@ -26,6 +26,7 @@ def test_seed_lot_mapping_has_only_the_persistence_contract() -> None:
         "producer_plant_group_id",
         "cross_id",
         "order_id",
+        "acquisition_id",
         "supplier_id",
         "material_provenance_place_id",
         "provenance_site_id",

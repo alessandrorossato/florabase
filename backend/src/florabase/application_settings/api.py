@@ -30,6 +30,7 @@ def read(actor: Reader, database: Database) -> ApplicationSettingsValue:
             "media_default_attribution": row.media_default_attribution if row else None,
             "media_default_licence_label": row.media_default_licence_label if row else None,
             "media_default_licence_url": row.media_default_licence_url if row else None,
+            "accession_template": row.accession_template if row else None,
         }
     )
 
@@ -40,9 +41,13 @@ def save(
 ) -> ApplicationSettingsValue:
     # Atomic singleton upsert handles concurrent first saves. The session dependency commits.
     values = payload.model_dump()
+    updates = dict(values)
+    if "accession_template" not in payload.model_fields_set:
+        # A client that predates the accession template keeps the saved one.
+        del updates["accession_template"]
     database.execute(
         insert(ApplicationSettings)
         .values(id=1, **values)
-        .on_conflict_do_update(index_elements=[ApplicationSettings.id], set_=values)
+        .on_conflict_do_update(index_elements=[ApplicationSettings.id], set_=updates)
     )
-    return payload
+    return read(actor, database)

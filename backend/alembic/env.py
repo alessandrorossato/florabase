@@ -3,6 +3,7 @@ from logging.config import fileConfig
 from sqlalchemy import Connection, engine_from_config, pool
 
 from alembic import context
+from florabase.acquisitions.model import AccessionSequence, Acquisition
 from florabase.application_settings.model import ApplicationSettings
 from florabase.attachments.model import Attachment
 from florabase.auth.model import AuthSession, LoginThrottle, User
@@ -80,6 +81,8 @@ assert all(
 )
 assert WfoLink.__table__.metadata is target_metadata
 assert MaterialMovement.__table__.metadata is target_metadata
+assert Acquisition.__table__.metadata is target_metadata
+assert AccessionSequence.__table__.metadata is target_metadata
 assert Cross.__table__.metadata is target_metadata
 assert ExternalParent.__table__.metadata is target_metadata
 assert ExternalTaxonLink.__table__.metadata is target_metadata

@@ -40,6 +40,7 @@ const labels: Record<SearchKind, string> = {
   botanical_profile: "Reference knowledge",
   supplier: "Suppliers",
   order: "Orders",
+  acquisition: "Acquisitions",
   location: "Locations",
   geographic_place: "Geographic places",
   provenance_site: "Provenance sites",
@@ -51,7 +52,7 @@ const categories: { title: string; kinds: SearchKind[] }[] = [
   },
   { title: "Media", kinds: ["media_asset"] },
   { title: "Botany", kinds: ["botanical_identity", "botanical_profile"] },
-  { title: "Sourcing", kinds: ["supplier", "order"] },
+  { title: "Sourcing", kinds: ["supplier", "order", "acquisition"] },
   {
     title: "Reference",
     kinds: ["location", "geographic_place", "provenance_site"],

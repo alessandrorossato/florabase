@@ -18,6 +18,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
+from florabase.acquisitions.model import derived_record_check
 from florabase.db.base import Base
 
 
@@ -153,6 +154,7 @@ class SeedLot(Base):
             "AND num_nonnulls(producer_plant_id, producer_plant_group_id) = 1)",
             name="ck_seed_lots_cross_producer",
         ),
+        CheckConstraint(derived_record_check("seed_lots"), name="ck_seed_lots_acquisition_direct"),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid(), primary_key=True, default=uuid7)
@@ -176,6 +178,12 @@ class SeedLot(Base):
     )
     order_id: Mapped[UUID | None] = mapped_column(
         Uuid(), ForeignKey("orders.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
+    acquisition_id: Mapped[UUID | None] = mapped_column(
+        Uuid(),
+        ForeignKey("acquisitions.id", ondelete="RESTRICT", name="fk_seed_lots_acquisition_id"),
+        nullable=True,
+        index=True,
     )
     supplier_id: Mapped[UUID | None] = mapped_column(
         Uuid(), ForeignKey("suppliers.id", ondelete="RESTRICT"), nullable=True, index=True

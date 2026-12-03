@@ -222,6 +222,8 @@ def _lot_values(
                 "taken_on",
                 "expected_updated_at",
                 "location_correction",
+                "acquisition_id",
+                "acquisition",
             }
         ),
         "botanical_identity_id": identity_id,

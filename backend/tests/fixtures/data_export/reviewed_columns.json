@@ -1,5 +1,22 @@
 {
+ "acquisitions": [
+  "accession_number",
+  "collector",
+  "collector_number",
+  "created_at",
+  "created_by_user_id",
+  "id",
+  "notes",
+  "permit_reference",
+  "provenance_type",
+  "received_on_day",
+  "received_on_month",
+  "received_on_precision",
+  "received_on_year",
+  "updated_at"
+ ],
  "application_settings": [
+  "accession_template",
   "default_label_preset",
   "id",
   "media_default_attribution",
@@ -373,6 +390,7 @@
   "updated_at"
  ],
  "plant_groups": [
+  "acquisition_id",
   "botanical_identity_id",
   "collection_entry_date_day",
   "collection_entry_date_month",
@@ -396,6 +414,7 @@
   "updated_at"
  ],
  "plants": [
+  "acquisition_id",
   "botanical_identity_id",
   "collection_entry_date_day",
   "collection_entry_date_month",
@@ -525,6 +544,7 @@
   "acquisition_date_month",
   "acquisition_date_precision",
   "acquisition_date_year",
+  "acquisition_id",
   "botanical_identity_id",
   "created_at",
   "cross_id",
@@ -593,6 +613,7 @@
   "website"
  ],
  "vegetative_lots": [
+  "acquisition_id",
   "botanical_identity_id",
   "created_at",
   "id",

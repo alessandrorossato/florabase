@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 
+from florabase.acquisitions.api import router as acquisitions_router
 from florabase.api.health import router as health_router
 from florabase.api.system import router as system_router
 from florabase.application_settings.api import router as application_settings_router
@@ -90,6 +91,7 @@ api_router.include_router(cuttings_router)
 api_router.include_router(saved_views_router)
 
 api_router.include_router(crosses_router)
+api_router.include_router(acquisitions_router)
 api_router.include_router(external_parents_router)
 for _pedigree_router in pedigree_routers:
     api_router.include_router(_pedigree_router)

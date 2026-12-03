@@ -8,6 +8,7 @@ from sqlalchemy import case, desc, func, or_, select
 from sqlalchemy.orm import Session, aliased
 from sqlalchemy.sql import Select
 
+from florabase.acquisitions.service import decorate as decorate_acquisitions
 from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.botanical_identities.schemas import BotanicalIdentityResponse
 from florabase.botanical_identities.service import get_active_botanical_identity
@@ -1197,7 +1198,7 @@ def plant_responses(database: Session, projections: list[PlantProjection]) -> li
         if site_models
         else {}
     )
-    return [
+    responses = [
         PlantResponse(
             primary_photo=primary_by_id.get(item.plant.id),
             identification_qualifier=qualifiers_by_id.get(
@@ -1246,6 +1247,7 @@ def plant_responses(database: Session, projections: list[PlantProjection]) -> li
         )
         for item in projections
     ]
+    return list(decorate_acquisitions(database, "plant", responses))
 
 
 def plant_group_responses(
@@ -1311,7 +1313,7 @@ def plant_group_responses(
                 lifecycle=item.plant_group.lifecycle,
             )
         )
-    return result
+    return list(decorate_acquisitions(database, "plant_group", result))
 
 
 def _lock_forward_sowing(database: Session, sowing_id: UUID | None) -> None:
