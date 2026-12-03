@@ -1,6 +1,7 @@
 """CROSS-001: crosses, the pollen lineage edge, its database guards and the pedigree."""
 
 from collections.abc import Iterator
+from time import perf_counter
 from typing import Any
 from uuid import UUID, uuid7
 
@@ -27,6 +28,7 @@ from florabase.lineage.service import (
     ancestry,
     children,
     identity_graph,
+    validate_source_assignment,
 )
 from florabase.plants.model import Plant, PlantGroup
 from florabase.seed_lots.model import SeedLot
@@ -233,6 +235,32 @@ def test_cycle_through_the_pollen_line_is_refused(db: Session) -> None:
     # Backcrossing an offspring to its own parent is not a cycle.
     back = _cross(db, child, {"kind": "plant", "id": str(a.id)})
     assert _lot(db, child, back, "Backcross seed").cross_id == back.id
+
+
+def test_cycle_guard_stays_linear_on_a_sib_mated_line(db: Session) -> None:
+    """Review F1: two parents per seed lot reconverge; the guards must not enumerate paths.
+
+    Twenty generations of full-sib mating give 2**20 upstream paths from the last plant. The
+    path-enumerating guard took 1.3 s per generation at 14 and doubles each one (over a minute
+    at 20); the visited-set walk keeps every generation flat. The bound is deliberately loose
+    so a slow CI host does not flake.
+    """
+    identity = _identity(db)
+    seed, pollen = _plant(db, identity, "Sib A0"), _plant(db, identity, "Sib B0")
+    elapsed = 0.0
+    for generation in range(1, 21):
+        cross = _cross(db, seed, {"kind": "plant", "id": str(pollen.id)})
+        lot = _lot(db, seed, cross, f"Sib lot {generation}")
+        started = perf_counter()
+        seed = _offspring(db, lot, f"Sib A{generation}")
+        pollen = _offspring(db, lot, f"Sib B{generation}")
+        validate_source_assignment(db, ("plant", seed.id), ("plant", pollen.id))
+        elapsed = perf_counter() - started
+    # The last generation: two plant inserts (DB guard) and one service guard.
+    assert elapsed < 10.0
+    # The guard still refuses a real cycle at the bottom of the line.
+    with pytest.raises(LineageCycleError):
+        validate_source_assignment(db, ("seed_lot", lot.id), ("plant", seed.id))
 
 
 def _conversion(cross: Cross) -> ConversionCreate:

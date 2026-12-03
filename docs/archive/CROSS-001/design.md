@@ -43,7 +43,10 @@ This note captures the implemented design for `CROSS-001` (migration `20261129_0
 - **Lineage triggers:** `florabase_lineage_has_cycle` adds the pollen edge join from `seed_lots`
   through `crosses` to `pollen_plant_id` / `pollen_plant_group_id`. `seed_lots` triggers include
   `cross_id`; `crosses` installs statement-level lock and row-level cycle triggers. Downgrade
-  restores the exact `0047` function and `seed_lots` triggers.
+  restores the exact `0047` function and `seed_lots` triggers. After review F1 the function is a
+  visited-set reachability check (recursive `UNION` on `(kind, id)` from the subject's parents)
+  instead of path enumeration, so reconverging inbred lines stay linear; the service guard uses the
+  same shape. See ADR 0013 §3.
 
 ## Backend API and pedigree
 

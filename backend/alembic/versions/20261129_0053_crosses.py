@@ -113,7 +113,37 @@ _SEED_LOT_COLUMNS_0030 = "producer_plant_id, producer_plant_group_id"
 _SEED_LOT_COLUMNS = "producer_plant_id, producer_plant_group_id, cross_id"
 
 
+def _reaches_itself(edges: str) -> None:
+    """Install the acyclic guard as a reachability check with a visited set.
+
+    The row triggers call it for every changed row, and the lineage was acyclic before the
+    statement, so any new cycle passes through that row: it is enough to ask whether the subject
+    is reachable from its own parents. UNION deduplicates on (kind, id), so the walk ends on
+    cycles and stays linear when an inbred pedigree reconverges (0047 enumerated every path,
+    which doubles with each sib-mated generation once a seed lot has two parents).
+    """
+    op.execute(f"""
+        CREATE OR REPLACE FUNCTION florabase_lineage_has_cycle(subject_kind text, subject_id uuid)
+        RETURNS boolean LANGUAGE sql VOLATILE AS $$
+            WITH RECURSIVE walk(kind, id) AS (
+                SELECT next.kind, next.id
+                FROM (SELECT subject_kind AS kind, subject_id AS id) w
+                CROSS JOIN LATERAL (
+{edges}
+                ) next
+                UNION
+                SELECT next.kind, next.id
+                FROM walk w
+                CROSS JOIN LATERAL (
+{edges}
+                ) next
+            ) SELECT EXISTS (SELECT 1 FROM walk WHERE kind = subject_kind AND id = subject_id)
+        $$
+    """)
+
+
 def _has_cycle(edges: str) -> None:
+    """The 0047 path-enumerating guard, restored exactly on downgrade."""
     op.execute(f"""
         CREATE OR REPLACE FUNCTION florabase_lineage_has_cycle(subject_kind text, subject_id uuid)
         RETURNS boolean LANGUAGE sql VOLATILE AS $$
@@ -274,7 +304,7 @@ def upgrade() -> None:
     )
 
     # One acyclic guard for both lines. Existing data has no cross, so no preflight is needed.
-    _has_cycle(_EDGES_0047 + _POLLEN_EDGES)
+    _reaches_itself(_EDGES_0047 + _POLLEN_EDGES)
     _seed_lot_triggers(_SEED_LOT_COLUMNS)
     op.execute("""
         CREATE FUNCTION florabase_check_cross_lineage() RETURNS trigger LANGUAGE plpgsql AS $$

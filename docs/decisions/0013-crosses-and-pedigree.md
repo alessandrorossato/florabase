@@ -75,8 +75,30 @@ per [ADR 0004](0004-identifier-strategy.md)) adds:
 - **Database cycle guard:** `florabase_lineage_has_cycle` is extended to walk both seed-producer
   edges and pollen edges (`seed_lots.cross_id` → `crosses.pollen_plant_id` /
   `pollen_plant_group_id`). Statement-level advisory locks and row-level cycle triggers cover
-  `seed_lots` (including `cross_id`) and `crosses` (`seed_*` and `pollen_*`). Downgrade restores
-  the exact `20261120_0047` cycle function and `seed_lots` triggers.
+  `seed_lots` (including `cross_id`) and `crosses` (`pollen_*`; a cross's seed parent cannot drift
+  from its lots' producer because of the composite foreign keys). Downgrade restores the exact
+  `20261120_0047` cycle function and `seed_lots` triggers.
+- **Visited-set reachability, not path enumeration (review F1):** with two parents per seed lot an
+  inbred line reconverges, and the `0047` walk (every path, `UNION ALL` with a path array) doubles
+  its work with each sib-mated generation (1.3 s per write measured at generation 14). Because the
+  triggers run for each changed row and the lineage was acyclic before the statement, every new
+  cycle passes through that row, so the guard only asks whether the subject is reachable from its
+  own parents. The recursive CTE uses `UNION` on `(kind, id)`, so it ends on cycles and stays
+  linear in the ancestors reached. The service guard (`validate_source_assignment`) asks the same
+  question with the same shape; the ordered seed-line walk used for display is unchanged. An
+  integration test builds 20 sib-mated generations and bounds the last generation's writes.
+
+### 3a. Manual cross status (review F2, F3)
+
+- **Correction-friendly manual status (F2):** while no non-reversed seed lot is linked, the manual
+  status may move freely among `pollinated`, `set` and `failed` (for example `set` → `pollinated`).
+  The design's transition list describes the usual flow, not an enforced state machine: the status
+  records the grower's current judgement and must be easy to correct. `harvested` is never set
+  manually; it follows linked live seed lots.
+- **`failed` with only reversed lots (F3):** when every linked seed lot is reversed, the cross may be
+  set to `failed` and still lists those reversed lots as history (R1 keeps `cross_id`). This is
+  intended: the reversal says the harvest did not stand, and the reversed lots remain evidence.
+  A new link to a `failed` cross is still refused (`cross_failed`).
 
 ### 4. ADR numbering (R3)
 

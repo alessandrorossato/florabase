@@ -222,8 +222,12 @@ records without weakening acyclicity or breaking linear ancestry:
   a concrete `pollen` edge alongside the existing `seed` producer edge. Non-collection pollen
   (`external`, `open`, `unknown`, `self`) adds no collection-graph edge.
 - **Cycle prevention across both roles:** `florabase_lineage_has_cycle` traverses both `seed` and
-  `pollen` edges. Statement-level advisory locks (`florabase_lock_lineage_writes`) and row-level
-  cycle triggers cover `seed_lots` (including `cross_id`) and `crosses` (`seed_*` and `pollen_*`).
+  `pollen` edges. Since `20261129_0053` it is a reachability check with a visited set (recursive
+  `UNION` on `(kind, id)`: is the changed row reachable from its own parents?), so inbred lines
+  that reconverge stay linear instead of enumerating every path; `validate_source_assignment` uses
+  the same shape. Statement-level advisory locks (`florabase_lock_lineage_writes`) and row-level
+  cycle triggers cover `seed_lots` (including `cross_id`) and `crosses` (`pollen_*`; the seed
+  parent is pinned to the lots' producer by composite foreign keys).
   A non-self `CHECK` constraint on `crosses` forbids pointing `pollen_*_id` at the same record as
   `seed_*_id` (self-pollination is recorded explicitly via `pollen_kind = 'self'`). Downgrade
   restores the exact `20261120_0047` function and `seed_lots` triggers.
