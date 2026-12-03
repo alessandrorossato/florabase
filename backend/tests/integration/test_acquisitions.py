@@ -591,3 +591,76 @@ def test_settings_keep_the_template_when_an_older_client_omits_it(
         "GET", "/api/v1/acquisitions/accession-preview", browser=authenticated_browser
     )
     assert preview.json()["template"] == "{year}-{seq:04}"
+
+
+def test_purchase_lot_records_its_inline_acquisition(db: Session) -> None:
+    """A bought seed lot created from an Order takes the same inline acquisition as the plain
+    create endpoint; its purchase columns stay as sent."""
+    from florabase.orders import reconciliation as purchase
+    from florabase.orders import service as orders
+    from florabase.orders.purchase_schemas import (
+        PurchaseApplyRequest,
+        PurchasePreviewRequest,
+        PurchaseSeedLotCreate,
+    )
+    from florabase.orders.schemas import OrderCreate
+    from florabase.seed_lots.schemas import SeedLotCreate
+
+    from .test_orders import setup_records
+
+    identity, supplier, _ = setup_records(db)
+    order = orders.create_order(db, OrderCreate(supplier_id=supplier.id))
+    review = purchase.preview(db, order.id, PurchasePreviewRequest())
+    approved = PurchaseApplyRequest(
+        seed_lot_id=review.seed_lot_id,
+        expected_seed_lot_updated_at=review.seed_lot_updated_at,
+        expected_order_updated_at=review.order.updated_at,
+        context=review.current,
+        use_order_supplier=True,
+    )
+    context = purchase.apply(db, order.id, approved).context
+    draft = SeedLotCreate.model_validate(
+        {
+            "botanical_identity_id": identity.id,
+            "label": "Ordered packet",
+            **context.model_dump(),
+            "acquisition": {"accession_number": "ORD-1", "provenance_type": "U"},
+        }
+    )
+    lot = purchase.create(
+        db, order.id, PurchaseSeedLotCreate(seed_lot=draft, confirmation=approved)
+    )
+    assert (lot.source_kind, lot.order_id) == ("purchased", order.id)
+    assert lot.acquisition is not None
+    assert (lot.acquisition.accession_number, lot.acquisition.inherited) == ("ORD-1", False)
+
+
+def test_fast_cuttings_endpoint_records_the_inline_acquisition(
+    db: Session, authenticated_browser: tuple[str, str]
+) -> None:
+    identity = _identity(db)
+    db.commit()
+    created = request(
+        "POST",
+        "/api/v1/propagation-attempts/fast-create",
+        browser=authenticated_browser,
+        mutation_headers=True,
+        body={
+            "vegetative_lot": {
+                "botanical_identity_id": str(identity.id),
+                "material_type": "stem_cutting",
+                "source_kind": "self_collected",
+                "initial_quantity": {"value": 4, "is_approximate": False},
+                "acquisition": {"provenance_type": "W", "collector": "Field team"},
+            },
+            "source_adjustment": {"mode": "use_all"},
+            "propagation_attempt": {"quantity": {"value": 4, "is_approximate": False}},
+        },
+    )
+    assert created.status_code == 201, created.text
+    lot_id = created.json()["vegetative_lot"]["id"]
+    read = request("GET", f"/api/v1/vegetative-lots/{lot_id}", browser=authenticated_browser)
+    body = read.json()
+    assert body["source_kind"] == "self_collected"
+    assert body["acquisition"]["provenance_type"] == "W"
+    assert body["acquisition"]["inherited"] is False

@@ -794,6 +794,7 @@
         "plants-regression",
         "propagation-regression",
         "crosses-regression",
+        "acquisitions-regression",
         "history-regression"
       ]
     },
@@ -815,6 +816,28 @@
         "seeds-regression",
         "plants-regression",
         "harvest-regression",
+        "propagation-regression",
+        "import-export-regression",
+        "security-regression"
+      ]
+    },
+    "acquisitions": {
+      "backend_dirs": [],
+      "integration_dirs": [],
+      "frontend_dirs": [
+        "frontend/src/acquisitions/"
+      ],
+      "backend": [
+        "backend/tests/test_acquisitions.py"
+      ],
+      "integration": [
+        "backend/tests/integration/test_acquisitions.py"
+      ],
+      "frontend": [],
+      "affects": [
+        "lineage-regression",
+        "seeds-regression",
+        "plants-regression",
         "propagation-regression",
         "import-export-regression",
         "security-regression"
@@ -1213,6 +1236,10 @@
       "suite_scope": "crosses",
       "affects": []
     },
+    "acquisitions-regression": {
+      "suite_scope": "acquisitions",
+      "affects": []
+    },
     "propagation-regression": {
       "suite_scope": "propagation",
       "affects": []
@@ -1493,6 +1520,16 @@
     {
       "prefix": "frontend/src/crosses/",
       "scope": "crosses",
+      "layer": "frontend"
+    },
+    {
+      "prefix": "backend/src/florabase/acquisitions/",
+      "scope": "acquisitions",
+      "layer": "backend"
+    },
+    {
+      "prefix": "frontend/src/acquisitions/",
+      "scope": "acquisitions",
       "layer": "frontend"
     },
     {

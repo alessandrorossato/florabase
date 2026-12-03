@@ -1751,6 +1751,24 @@
       "status": "implemented"
     },
     {
+      "id": "ACQUISITION-001",
+      "category": "lineage",
+      "description": "Record acquisitions with ITF2 provenance (W/Z/G/U), accession numbers with an optional {year}-{seq} template, collector, collector number and permit text, linked to plants, plant groups, seed lots and cuttings lots and inherited along primary lineage, with a question-first \"Where did it come from?\" create form",
+      "acceptance_criteria": [
+        "Migration 20261129_0054 adds acquisitions (case-insensitive unique accession number, ITF2 type CHECK, partial received date, house text CHECKs), accession_sequences, nullable acquisition_id with ON DELETE RESTRICT on the four material tables guarded by a no-acquisition-on-derived-record CHECK, and application_settings.accession_template with a template CHECK; downgrade drops them without touching origin columns",
+        "Acquisitions API (/api/v1/acquisitions) supports list with search and ITF2 filter, accession preview, create with template allocation that is gap-free under rollback and concurrent creates, detail with linked materials, update, delete refused while linked, and explicit per-kind link/unlink routes refusing derived records with acquisition_on_derived_record",
+        "Material create payloads (plain create, Order purchase lot, cuttings fast-create) accept acquisition_id or an inline acquisition; updates that would give a linked record a parent are refused; every material list and detail response carries its own or inherited acquisition resolved in one query per page along primary edges only (never the pollen edge)",
+        "Create forms for plants, plant groups, seed lots and cuttings open with Where did it come from? and send the same origin payload as before for each answer (wild plant = other with empty detail plus a W acquisition, shown as Collected in the wild); edit forms add Change/Unlink; Sourcing gains an Acquisitions page with numbering template; labels add one Accession line; search and data export include acquisitions",
+        "Backend unit and PostgreSQL integration tests (allocation, uniqueness, derived refusal, inheritance, concurrency, migration roundtrip, API acceptance), payload-equality frontend tests per answer, data-export contract, golden pins, ADR 0014 and user guide pass"
+      ],
+      "dependencies": [
+        "CROSS-001",
+        "LINEAGE-004"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "ENRICHMENT-001",
       "category": "enrichment",
       "description": "Add reviewable Kew WCVP source-backed structured native-range proposals with explicit selective Apply",

@@ -82,7 +82,8 @@ export function listAcquisitions(
 ): Promise<AcquisitionList> {
   const params = new URLSearchParams({ limit: String(filter.limit ?? 100) });
   if (filter.q?.trim()) params.set("q", filter.q.trim());
-  if (filter.provenanceType) params.set("provenance_type", filter.provenanceType);
+  if (filter.provenanceType)
+    params.set("provenance_type", filter.provenanceType);
   return requestJson(`/api/v1/acquisitions?${params.toString()}`, {
     capability,
     signal,

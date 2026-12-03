@@ -1,6 +1,7 @@
 """HTTP translation of acquisition errors for the acquisition and material routes."""
 
 from types import TracebackType
+from typing import Literal
 
 from fastapi import HTTPException, status
 
@@ -31,7 +32,7 @@ class acquisition_errors:  # noqa: N801 - used like a contextlib context manager
         kind: type[BaseException] | None,
         error: BaseException | None,
         traceback: TracebackType | None,
-    ) -> bool:
+    ) -> Literal[False]:
         if isinstance(error, (AcquisitionConflictError, AcquisitionNotFoundError)):
             raise http_error(error) from error
         return False

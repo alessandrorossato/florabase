@@ -12,6 +12,10 @@ import {
   SpecimenPlate,
 } from "../../components/CollectionUI";
 import { RecordAlmanac } from "../../timeline/RecordAlmanac";
+import {
+  AcquisitionFact,
+  LinkedAcquisition,
+} from "../../acquisitions/LinkedAcquisition";
 import { setRecordRoute } from "../../components/recordNavigation";
 import {
   FormActions,
@@ -219,6 +223,12 @@ function LotFacts({ lot }: { lot: Lot }) {
       <div>
         <dt>Initial quantity</dt>
         <dd>{countLabel(lot.initial_quantity)}</dd>
+      </div>
+      <div>
+        <dt>Acquisition</dt>
+        <dd>
+          <AcquisitionFact acquisition={lot.acquisition} />
+        </dd>
       </div>
       {lot.supplier_id && (
         <div>
@@ -894,6 +904,12 @@ function LotEditDialog({
           </ReadOnlyLocationField>
         )}
       >
+        <LinkedAcquisition
+          kind="vegetative_lot"
+          recordId={lot.id}
+          acquisition={lot.acquisition}
+          onChanged={refresh}
+        />
         <Choice
           label="Lot status"
           value={status}

@@ -771,6 +771,7 @@ test("layered help explains ambiguous SeedLot fields without adding chrome to No
     /leave the quantity empty rather than guessing/i,
   );
   await openSection(user, "Acquisition");
+  await user.click(screen.getByRole("radio", { name: "Bought" }));
   expect(
     screen.getByRole("combobox", { name: "Supplier" }),
   ).toHaveAccessibleDescription(/does not establish its biological origin/i);
@@ -981,8 +982,8 @@ test("full entry maps count, approximate g/mg quantity, Other source, references
   await user.selectOptions(screen.getByLabelText("Quantity unit"), "g");
   await openSection(user, "Inventory");
   await user.click(screen.getByLabelText("Approximately"));
-  await openSection(user, "Seed details");
-  await user.selectOptions(screen.getByLabelText("Source"), "other");
+  await openSection(user, "Acquisition");
+  await user.click(screen.getByRole("button", { name: "Something else…" }));
   await openSection(user, "Acquisition");
   await user.type(screen.getByLabelText("Source detail"), "Community swap");
   await chooseReference(user, "Supplier", "Rare Seed House");
@@ -1092,6 +1093,132 @@ test("full entry maps count, approximate g/mg quantity, Other source, references
   });
 });
 
+// ACQUISITION-001 payload equality: each answer sets only the source_kind the old Source
+// select set; "Collected in the wild" adds a W acquisition, other answers add none.
+test.each([
+  { answer: "Bought", source: "purchased", detail: null, wild: false },
+  {
+    answer: "Gift or swap",
+    source: "gift_exchange",
+    detail: null,
+    wild: false,
+  },
+  {
+    answer: "My own seed or cutting",
+    source: "collection_produced",
+    detail: null,
+    wild: false,
+  },
+  {
+    answer: "Collected in the wild",
+    source: "self_collected",
+    detail: null,
+    wild: true,
+  },
+  { answer: "Unknown", source: "unknown", detail: null, wild: false },
+  { answer: "Something else…", source: "other", detail: "Swap", wild: false },
+])(
+  "ACQUISITION-001 $answer keeps the SeedLot source columns",
+  async ({ answer, source, detail, wild }) => {
+    let submitted: Record<string, unknown> | null = null;
+    let lots: unknown[] = [];
+    mockApi(
+      directoryHandler(lots, (path, init) => {
+        if (path === "/api/v1/acquisitions/accession-preview")
+          return json({ template: null, next_accession_number: null });
+        if (path === "/api/v1/seed-lots" && init?.method === "POST") {
+          submitted = JSON.parse(requestBody(init)) as Record<string, unknown>;
+          const created = lot({ ...submitted, id: "question-lot" });
+          lots = [created];
+          return json(created, 201);
+        }
+        if (
+          path === "/api/v1/seed-lots" &&
+          (!init?.method || init.method === "GET")
+        )
+          return json(lots);
+        return undefined;
+      }),
+    );
+    const user = await openSeeds();
+    await user.click(
+      await screen.findByRole("button", { name: "New seed lot" }),
+    );
+    await chooseReference(user, "Botanical identity", "Clitoria ternatea");
+    await openSection(user, "Acquisition");
+    if (answer === "Something else…") {
+      await user.click(screen.getByRole("button", { name: answer }));
+      await openSection(user, "Acquisition");
+      await user.type(screen.getByLabelText("Source detail"), "Swap");
+    } else {
+      await user.click(screen.getByRole("radio", { name: answer }));
+    }
+    if (wild) {
+      await openSection(user, "Acquisition");
+      await user.type(screen.getByLabelText("Accession number"), "W-7");
+    }
+    await openSection(user, "Seed details");
+    await user.click(screen.getByRole("button", { name: "Add seed lot" }));
+    await screen.findByText("Seed lot was added to the collection.");
+    expect(submitted).toMatchObject({
+      source_kind: source,
+      source_detail: detail,
+      supplier_id: null,
+      order_id: null,
+    });
+    if (wild)
+      expect(submitted).toHaveProperty("acquisition", {
+        accession_number: "W-7",
+        provenance_type: "W",
+        collector: null,
+        collector_number: null,
+        permit_reference: null,
+      });
+    else expect(submitted).not.toHaveProperty("acquisition");
+  },
+);
+
+test("ACQUISITION-001 an optional accession on Bought records a U acquisition", async () => {
+  let submitted: Record<string, unknown> | null = null;
+  let lots: unknown[] = [];
+  mockApi(
+    directoryHandler(lots, (path, init) => {
+      if (path === "/api/v1/acquisitions/accession-preview")
+        return json({
+          template: "{year}-{seq:04}",
+          next_accession_number: "2026-0003",
+        });
+      if (path === "/api/v1/seed-lots" && init?.method === "POST") {
+        submitted = JSON.parse(requestBody(init)) as Record<string, unknown>;
+        const created = lot({ ...submitted, id: "accession-lot" });
+        lots = [created];
+        return json(created, 201);
+      }
+      if (
+        path === "/api/v1/seed-lots" &&
+        (!init?.method || init.method === "GET")
+      )
+        return json(lots);
+      return undefined;
+    }),
+  );
+  const user = await openSeeds();
+  await user.click(await screen.findByRole("button", { name: "New seed lot" }));
+  await chooseReference(user, "Botanical identity", "Clitoria ternatea");
+  await openSection(user, "Acquisition");
+  await user.click(screen.getByRole("radio", { name: "Bought" }));
+  await user.click(screen.getByText("Accession details"));
+  expect(await screen.findByPlaceholderText("Next: 2026-0003")).toBeVisible();
+  await user.selectOptions(screen.getByLabelText("ITF2 provenance type"), "U");
+  await openSection(user, "Seed details");
+  await user.click(screen.getByRole("button", { name: "Add seed lot" }));
+  await screen.findByText("Seed lot was added to the collection.");
+  expect(submitted).toMatchObject({
+    source_kind: "purchased",
+    acquisition: { accession_number: null, provenance_type: "U" },
+  });
+});
+
 test("milligram weight maps cleanly and leaving Other clears its detail", async () => {
   let submitted: Record<string, unknown> | null = null;
   let lots: unknown[] = [];
@@ -1119,11 +1246,11 @@ test("milligram weight maps cleanly and leaving Other clears its detail", async 
   await openSection(user, "Inventory");
   await user.selectOptions(screen.getByLabelText("Quantity unit"), "mg");
   await openSection(user, "Acquisition");
-  await user.selectOptions(screen.getByLabelText("Source"), "other");
+  await user.click(screen.getByRole("button", { name: "Something else…" }));
   await openSection(user, "Acquisition");
   await user.type(screen.getByLabelText("Source detail"), "Old note");
   await openSection(user, "Acquisition");
-  await user.selectOptions(screen.getByLabelText("Source"), "purchased");
+  await user.click(screen.getByRole("radio", { name: "Bought" }));
   expect(screen.queryByLabelText("Source detail")).not.toBeInTheDocument();
   await openSection(user, "Seed details");
   await user.click(screen.getByRole("button", { name: "Add seed lot" }));
@@ -1309,6 +1436,7 @@ test("contextual creators auto-select references, preserve unsaved lot data, and
   expect(screen.getByLabelText("Lot label")).toHaveValue("Unsaved packet");
 
   await openSection(user, "Acquisition");
+  await user.click(screen.getByRole("radio", { name: "Gift or swap" }));
   const supplierPicker = screen.getByRole("combobox", {
     name: "Supplier",
   });
@@ -1396,6 +1524,7 @@ test("duplicate and failed contextual creation keep the seed form intact", async
     ).toHaveValue("Clitoria ternatea");
   });
   await openSection(user, "Acquisition");
+  await user.click(screen.getByRole("radio", { name: "Gift or swap" }));
   await user.type(
     screen.getByRole("combobox", { name: "Supplier" }),
     "Broken supplier",
@@ -1898,7 +2027,7 @@ test("create from Order prefills only truthful purchase context in the normal Se
     await screen.findByRole("combobox", { name: "Botanical identity" }),
   ).toHaveValue("");
   await openSection(user, "Acquisition");
-  expect(screen.getByLabelText("Source")).toHaveValue("purchased");
+  expect(screen.getByRole("radio", { name: "Bought" })).toBeChecked();
   expect(
     await screen.findByLabelText("Supplier from linked Order"),
   ).toHaveTextContent(supplier.name);
@@ -2643,11 +2772,13 @@ test("Create labels expose the real required identity and keep optional acquisit
   expect(
     screen.getByRole("combobox", { name: "Botanical identity" }),
   ).toBeRequired();
-  for (const label of ["Lot label", "Storage location", "Supplier", "Notes"])
+  for (const label of ["Lot label", "Storage location", "Notes"])
     expect(screen.getByLabelText(label)).not.toBeRequired();
   expect(screen.queryByText(/\(optional\)/)).not.toBeInTheDocument();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-  await user.selectOptions(screen.getByLabelText("Source"), "purchased");
+  // ACQUISITION-001: the Supplier appears once the answer needs it.
+  expect(screen.queryByLabelText("Supplier")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("radio", { name: "Bought" }));
   expect(screen.getByRole("combobox", { name: "Supplier" })).not.toBeRequired();
   expect(
     screen.getByLabelText("Precision", { selector: "#acquisition-precision" }),

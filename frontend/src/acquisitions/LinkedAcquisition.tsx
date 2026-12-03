@@ -41,7 +41,9 @@ export function AcquisitionFact({
   if (!acquisition) return <>Not recorded</>;
   return (
     <>
-      <a href={acquisitionHref(acquisition.id)}>{accessionLabel(acquisition)}</a>
+      <a href={acquisitionHref(acquisition.id)}>
+        {accessionLabel(acquisition)}
+      </a>
       {acquisition.inherited &&
         acquisition.source_kind &&
         acquisition.source_id && (
@@ -49,7 +51,12 @@ export function AcquisitionFact({
             {" "}
             <small>
               (inherited from{" "}
-              <a href={materialHref(acquisition.source_kind, acquisition.source_id)}>
+              <a
+                href={materialHref(
+                  acquisition.source_kind,
+                  acquisition.source_id,
+                )}
+              >
                 {sourceNames[acquisition.source_kind] ?? "a parent record"}
               </a>
               )
@@ -159,11 +166,16 @@ export function LinkedAcquisition({
           onChoose={(acquisitionId) => {
             const token = activeCsrfToken(auth.state);
             if (!token) return Promise.resolve();
-            return linkMaterial(acquisitionId, kind, recordId, token, capability)
-              .then(() => {
-                setChoosing(false);
-                onChanged();
-              });
+            return linkMaterial(
+              acquisitionId,
+              kind,
+              recordId,
+              token,
+              capability,
+            ).then(() => {
+              setChoosing(false);
+              onChanged();
+            });
           }}
         />
       )}
@@ -245,8 +257,8 @@ export function ChooseAcquisitionDialog({
             }))}
             help={
               <>
-                Create acquisitions on the <a href="#/acquisitions">Acquisitions</a>{" "}
-                page.
+                Create acquisitions on the{" "}
+                <a href="#/acquisitions">Acquisitions</a> page.
               </>
             }
           />

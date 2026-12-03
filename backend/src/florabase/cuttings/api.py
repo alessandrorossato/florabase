@@ -394,13 +394,19 @@ def _transition(
 def fast_create(
     payload: FastCreate, actor: Writer, database: Database
 ) -> AttemptTransitionResponse:
-    with _domain_errors():
-        return _transition(
+    actor_user_id = actor.user_id if actor is not None else None
+    with _domain_errors(), acquisition_errors():
+        result = service.fast_create(database, payload, actor_user_id=actor_user_id)
+        # ACQUISITION-001: the inline acquisition applies here as on the plain lot create.
+        acquisitions.attach_on_create(
             database,
-            service.fast_create(
-                database, payload, actor_user_id=actor.user_id if actor is not None else None
-            ),
+            "vegetative_lot",
+            result[0],
+            acquisition_id=payload.vegetative_lot.acquisition_id,
+            acquisition=payload.vegetative_lot.acquisition,
+            actor_user_id=actor_user_id,
         )
+        return _transition(database, result)
 
 
 @router.post(

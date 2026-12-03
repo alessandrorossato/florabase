@@ -5,6 +5,7 @@ from uuid import UUID
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from florabase.acquisitions import service as acquisitions
 from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.lineage.service import lock_lineage_writes
 from florabase.orders.purchase_schemas import (
@@ -200,7 +201,13 @@ def apply(database: Session, order_id: UUID, payload: PurchaseApplyRequest) -> P
     return result
 
 
-def create(database: Session, order_id: UUID, payload: PurchaseSeedLotCreate) -> SeedLotResponse:
+def create(
+    database: Session,
+    order_id: UUID,
+    payload: PurchaseSeedLotCreate,
+    *,
+    actor_user_id: UUID | None = None,
+) -> SeedLotResponse:
     if payload.confirmation.seed_lot_id is not None:
         raise OrderError("invalid_purchase_context", "Creation requires a new-lot preview.")
     result = resolve(database, order_id, payload.confirmation)
@@ -219,6 +226,15 @@ def create(database: Session, order_id: UUID, payload: PurchaseSeedLotCreate) ->
         lot = seeds.create_seed_lot(database, SeedLotCreate.model_validate(draft.model_dump()))
     except (seeds.SeedLotDomainConflictError, seeds.SeedLotReferenceNotFoundError) as error:
         raise OrderError(error.code, error.message) from error
+    # ACQUISITION-001: a bought lot may record its accession inline, as on the plain create.
+    acquisitions.attach_on_create(
+        database,
+        "seed_lot",
+        lot,
+        acquisition_id=draft.acquisition_id,
+        acquisition=draft.acquisition,
+        actor_user_id=actor_user_id,
+    )
     return _response(database, lot)
 
 

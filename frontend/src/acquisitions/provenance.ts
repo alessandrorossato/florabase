@@ -8,14 +8,13 @@ import type { AcquisitionCreate, ProvenanceType } from "./api";
 export type ProvenanceAnswer =
   "bought" | "gift" | "own" | "wild" | "unknown" | "other";
 
-export const provenanceAnswers: { value: ProvenanceAnswer; label: string }[] =
-  [
-    { value: "bought", label: "Bought" },
-    { value: "gift", label: "Gift or swap" },
-    { value: "own", label: "My own seed or cutting" },
-    { value: "wild", label: "Collected in the wild" },
-    { value: "unknown", label: "Unknown" },
-  ];
+export const provenanceAnswers: { value: ProvenanceAnswer; label: string }[] = [
+  { value: "bought", label: "Bought" },
+  { value: "gift", label: "Gift or swap" },
+  { value: "own", label: "My own seed or cutting" },
+  { value: "wild", label: "Collected in the wild" },
+  { value: "unknown", label: "Unknown" },
+];
 
 export type PlantDirectOrigin =
   "purchased" | "gift_exchange" | "collection_produced" | "other" | "unknown";
@@ -68,6 +67,26 @@ export function seedLotSource(
         : "collection_produced";
     case "wild":
       return "self_collected";
+    case "other":
+      return "other";
+    case "unknown":
+      return "unknown";
+  }
+}
+
+/** The answer that matches a source already set (for example from an Order context). */
+export function answerForSource(
+  source: SeedLotSource | CuttingSource,
+): ProvenanceAnswer {
+  switch (source) {
+    case "purchased":
+    case "purchased_fruit":
+      return "bought";
+    case "gift_exchange":
+      return "gift";
+    case "collection_produced":
+    case "self_collected":
+      return "own";
     case "other":
       return "other";
     case "unknown":
@@ -161,7 +180,8 @@ export function acquisitionPayload(
 export function isWildOther(
   directOriginKind: string | null | undefined,
   detail: string | null | undefined,
-  acquisition: { provenance_type: string; inherited: boolean } | null | undefined,
+  acquisition:
+    { provenance_type: string; inherited: boolean } | null | undefined,
 ): boolean {
   return (
     directOriginKind === "other" &&

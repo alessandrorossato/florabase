@@ -3,7 +3,13 @@
  * together (accession number, ITF2 provenance type, wild-collection data). Supplier, order and
  * provenance stay on each material.
  */
-import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useState,
+  type SyntheticEvent,
+} from "react";
 import {
   ApiError,
   activeCsrfToken,
@@ -11,7 +17,10 @@ import {
   requestJson,
 } from "../auth/api";
 import { useAuth } from "../auth/context";
-import { DirectoryFilterSelect, DirectoryTools } from "../components/DirectoryTools";
+import {
+  DirectoryFilterSelect,
+  DirectoryTools,
+} from "../components/DirectoryTools";
 import { FieldHelp } from "../components/ContextualHelp";
 import { DirectorySearch, PageHeader } from "../components/ReferenceUI";
 import { TaskDialog } from "../components/TaskDialog";
@@ -23,7 +32,10 @@ import {
 } from "../components/WorkspaceUI";
 import { listPlantGroups, listPlants } from "../plants/api";
 import { listSeedLots } from "../seed-lots/api";
-import { ReferencePicker, type ReferenceChoice } from "../seed-lots/ReferencePicker";
+import {
+  ReferencePicker,
+  type ReferenceChoice,
+} from "../seed-lots/ReferencePicker";
 import {
   getApplicationSettings,
   saveApplicationSettings,
@@ -51,9 +63,7 @@ import {
 import "./acquisitions.css";
 
 type Load<T> =
-  | { status: "loading" }
-  | { status: "ready"; value: T }
-  | { status: "error" };
+  { status: "loading" } | { status: "ready"; value: T } | { status: "error" };
 
 function detailMessage(failure: unknown, fallback: string): string {
   if (failure instanceof ApiError) {
@@ -86,7 +96,9 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
   const { capability, sessionExpired } = auth;
   const [query, setQuery] = useState("");
   const [type, setType] = useState<ProvenanceType | "">("");
-  const [load, setLoad] = useState<Load<AcquisitionList>>({ status: "loading" });
+  const [load, setLoad] = useState<Load<AcquisitionList>>({
+    status: "loading",
+  });
   const [attempt, setAttempt] = useState(0);
   const [creating, setCreating] = useState(startCreating);
   const [numbering, setNumbering] = useState(false);
@@ -95,12 +107,17 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
     const abort = new AbortController();
     const timer = window.setTimeout(() => {
       setLoad({ status: "loading" });
-      listAcquisitions({ q: query, provenanceType: type }, capability, abort.signal)
+      listAcquisitions(
+        { q: query, provenanceType: type },
+        capability,
+        abort.signal,
+      )
         .then((value) => {
           setLoad({ status: "ready", value });
         })
         .catch((failure: unknown) => {
-          if (abort.signal.aborted || isExpectedAuthCancellation(failure)) return;
+          if (abort.signal.aborted || isExpectedAuthCancellation(failure))
+            return;
           if (failure instanceof ApiError && failure.status === 401)
             sessionExpired();
           else setLoad({ status: "error" });
@@ -192,7 +209,9 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
           {load.value.items.map((item) => (
             <li key={item.id}>
               <a href={acquisitionHref(item.id)}>
-                <strong>{item.accession_number ?? "No accession number"}</strong>
+                <strong>
+                  {item.accession_number ?? "No accession number"}
+                </strong>
                 <span className="acquisition-list__type">
                   {provenanceTypeLabels[item.provenance_type]}
                 </span>
@@ -236,7 +255,9 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
 function AcquisitionPage({ id }: { id: string }) {
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
-  const [load, setLoad] = useState<Load<AcquisitionDetail>>({ status: "loading" });
+  const [load, setLoad] = useState<Load<AcquisitionDetail>>({
+    status: "loading",
+  });
   const [attempt, setAttempt] = useState(0);
   const [editing, setEditing] = useState(false);
   const [linking, setLinking] = useState(false);
@@ -325,6 +346,12 @@ function AcquisitionPage({ id }: { id: string }) {
               onClick={() => {
                 const token = activeCsrfToken(auth.state);
                 if (!token) return;
+                if (
+                  !window.confirm(
+                    "Delete this acquisition? Linked records must be unlinked first.",
+                  )
+                )
+                  return;
                 setBusy(true);
                 setError("");
                 deleteAcquisition(detail.id, token, capability)
@@ -390,8 +417,8 @@ function AcquisitionPage({ id }: { id: string }) {
         </div>
         {grouped.length === 0 ? (
           <EmptyState>
-            No material is linked yet. Records raised from linked material
-            show this accession automatically.
+            No material is linked yet. Records raised from linked material show
+            this accession automatically.
           </EmptyState>
         ) : (
           grouped.map((group) => (
@@ -496,7 +523,7 @@ function AcquisitionFormDialog({
     };
   }, [capability, initial]);
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: SyntheticEvent<HTMLFormElement, SubmitEvent>) {
     event.preventDefault();
     const token = activeCsrfToken(auth.state);
     if (!token) return;
@@ -641,7 +668,12 @@ function AcquisitionFormDialog({
   );
 }
 
-const linkKinds: MaterialKind[] = ["plant", "plant_group", "seed_lot", "vegetative_lot"];
+const linkKinds: MaterialKind[] = [
+  "plant",
+  "plant_group",
+  "seed_lot",
+  "vegetative_lot",
+];
 const linkKindNames: Record<MaterialKind, string> = {
   plant: "Plant",
   plant_group: "Plant group",
@@ -676,7 +708,10 @@ function LinkMaterialDialog({
 
   // Only directly acquired records can hold an acquisition; derived ones inherit.
   const loadChoices = useCallback(
-    async (value: MaterialKind, signal: AbortSignal): Promise<ReferenceChoice[]> => {
+    async (
+      value: MaterialKind,
+      signal: AbortSignal,
+    ): Promise<ReferenceChoice[]> => {
       if (value === "plant") {
         const rows = await listPlants(capability, signal);
         return rows
@@ -696,7 +731,8 @@ function LinkMaterialDialog({
         return rows
           .filter(
             (row) =>
-              !row.originating_sowing_id && !row.originating_propagation_attempt_id,
+              !row.originating_sowing_id &&
+              !row.originating_propagation_attempt_id,
           )
           .map((row) => ({
             id: row.id,
@@ -706,7 +742,9 @@ function LinkMaterialDialog({
       if (value === "seed_lot") {
         const rows = await listSeedLots(capability, signal);
         return rows
-          .filter((row) => !row.producer_plant_id && !row.producer_plant_group_id)
+          .filter(
+            (row) => !row.producer_plant_id && !row.producer_plant_group_id,
+          )
           .map((row) => ({
             id: row.id,
             label: `${row.label ?? "Unlabelled seed lot"} · ${row.botanical_identity.display_label}`,
@@ -718,15 +756,16 @@ function LinkMaterialDialog({
       );
       return rows
         .filter((row) => !row.mother_plant_id && !row.mother_plant_group_id)
-        .map((row) => ({ id: row.id, label: row.label ?? "Unlabelled cuttings lot" }));
+        .map((row) => ({
+          id: row.id,
+          label: row.label ?? "Unlabelled cuttings lot",
+        }));
     },
     [capability],
   );
 
   useEffect(() => {
     const abort = new AbortController();
-    setChoices(null);
-    setRecordId("");
     loadChoices(kind, abort.signal)
       .then(setChoices)
       .catch((failure: unknown) => {
@@ -780,6 +819,8 @@ function LinkMaterialDialog({
                 disabled={busy}
                 onChange={() => {
                   setKind(value);
+                  setChoices(null);
+                  setRecordId("");
                 }}
               />
               {linkKindNames[value]}
@@ -910,14 +951,16 @@ function NumberingDialog({ onClose }: { onClose: () => void }) {
             }}
           />
           <FieldHelp id={templateHelpId}>
-            {"{year}"} is the year received (or this year), {"{seq}"} counts
-            up within each year; {"{seq:04}"} pads it to four digits. Leave
-            empty to type numbers yourself. Changing it never renumbers
-            existing acquisitions.
+            {"{year}"} is the year received (or this year), {"{seq}"} counts up
+            within each year; {"{seq:04}"} pads it to four digits. Leave empty
+            to type numbers yourself. Changing it never renumbers existing
+            acquisitions.
           </FieldHelp>
         </div>
         <p role="status">
-          {next ? `Next number: ${next}` : "No template: numbers are typed by hand."}
+          {next
+            ? `Next number: ${next}`
+            : "No template: numbers are typed by hand."}
         </p>
         {message && <p role="status">{message}</p>}
         {error && <p role="alert">{error}</p>}
@@ -938,4 +981,3 @@ function NumberingDialog({ onClose }: { onClose: () => void }) {
     </TaskDialog>
   );
 }
-

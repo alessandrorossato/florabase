@@ -2,6 +2,32 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-03 — Acquisitions, ITF2 provenance and accession numbers (`ACQUISITION-001`, batch 16c)
+
+- Branch `feat/acquisition-001` delivers **`CROSS-001` (reviewed at `3db6d4a`) and
+  `ACQUISITION-001` together** in one PR and one FULL (writer `claude-acquisition-001`).
+  `ACQUISITION-001` is registered right after `CROSS-001` (`implemented`, `best-effort` in
+  `docs/release/scope-v1.json`; [ADR 0014](decisions/0014-acquisitions.md),
+  [design](archive/ACQUISITION-001/design.md), [handoff](archive/ACQUISITION-001/handoff.md)).
+- Migration `20261129_0054_acquisitions.py` (`down_revision = "20261129_0053"`) adds
+  `acquisitions` (case-insensitive unique accession, ITF2 `W/Z/G/U`, partial received date,
+  collector, collector number, permit text), `accession_sequences`, nullable `acquisition_id` on
+  plants, plant groups, seed lots and cuttings lots with a no-acquisition-on-derived-record CHECK,
+  and `application_settings.accession_template`.
+- Backend: `florabase/acquisitions/` (`/api/v1/acquisitions`, accession preview, per-kind link
+  routes, `acquisition_on_derived_record` refusals), gap-free `{year}-{seq}` allocation, inline
+  acquisition on material create (also Order purchase lots and cuttings fast-create), own or
+  inherited `acquisition` on every material list and detail response through one primary-lineage
+  CTE per page (pollen edge excluded), search kind and data export table.
+- Frontend: `frontend/src/acquisitions/` (`ProvenanceQuestion` "Where did it come from?" on the
+  plant, plant group, seed lot and cuttings create forms with payload-equality tests per answer,
+  `LinkedAcquisition` on edit forms, Overview facts, **Sourcing → Acquisitions** page with
+  numbering template), "Collected in the wild" for wild plants, and an `Accession:` label line.
+- Golden `smoke` and `comprehensive` pins refreshed for `20261129_0054` (new empty tables; new
+  column hashes on `plants`, `plant_groups`, `seed_lots`, `application_settings`). Pending on the
+  operator machine: PG18 integration suite, independent delta review over `3db6d4a`, fresh
+  canonical FULL, and 1440/390 px screenshots.
+
 ## 2026-12-01 — Crosses (pollinations) and two-parent pedigree (`CROSS-001`, batch 16c)
 
 - Completed `CROSS-001` on `feat/cross-001` from `origin/main` `6022c4d` (registered after

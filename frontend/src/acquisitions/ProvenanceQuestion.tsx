@@ -62,6 +62,7 @@ export function ProvenanceQuestion({
   accession,
   onAccession,
   slots,
+  inherits = false,
   disabled = false,
 }: {
   answer: ProvenanceAnswer;
@@ -69,6 +70,8 @@ export function ProvenanceQuestion({
   accession: AccessionDraft;
   onAccession: (draft: AccessionDraft) => void;
   slots: ProvenanceSlots;
+  /** The record will come from a parent record and show that record's acquisition. */
+  inherits?: boolean;
   disabled?: boolean;
 }) {
   const id = useId();
@@ -153,7 +156,11 @@ export function ProvenanceQuestion({
         {answer !== "unknown" && slots.common}
       </div>
 
-      {shown.wild ? (
+      {inherits ? (
+        <p className="field-help provenance-question__inherits">
+          This record will show the acquisition of the record it comes from.
+        </p>
+      ) : shown.wild ? (
         <fieldset className="provenance-question__wild">
           <legend>Wild collection (ITF2 provenance W)</legend>
           {numberField}
