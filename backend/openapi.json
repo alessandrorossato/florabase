@@ -10292,6 +10292,50 @@
         "title": "LocationCollectionUsage",
         "type": "object"
       },
+      "LocationConflictDetail": {
+        "properties": {
+          "blockers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/LocationDeleteBlocker"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blockers"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "LocationConflictDetail",
+        "type": "object"
+      },
+      "LocationConflictResponse": {
+        "properties": {
+          "detail": {
+            "$ref": "#/components/schemas/LocationConflictDetail"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "LocationConflictResponse",
+        "type": "object"
+      },
       "LocationCreate": {
         "additionalProperties": false,
         "properties": {
@@ -10326,6 +10370,36 @@
           "name"
         ],
         "title": "LocationCreate",
+        "type": "object"
+      },
+      "LocationDeleteBlocker": {
+        "properties": {
+          "category": {
+            "enum": [
+              "plants",
+              "sowings",
+              "seed_lots",
+              "vegetative_lots",
+              "propagation_attempts",
+              "harvest_inventory",
+              "events",
+              "movements",
+              "scheduled_activities"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "count": {
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "category",
+          "count"
+        ],
+        "title": "LocationDeleteBlocker",
         "type": "object"
       },
       "LocationResponse": {
@@ -36605,6 +36679,16 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationConflictResponse"
+                }
+              }
+            },
+            "description": "Conflict"
           },
           "422": {
             "content": {

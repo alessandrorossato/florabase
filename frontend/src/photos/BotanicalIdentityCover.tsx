@@ -2,8 +2,13 @@ import { IdentityCoverMetadata } from "../botanical-identities/IdentityCoverMeta
 import { FieldLabel } from "../components/FieldLabel";
 import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 
-import { ApiError, isExpectedAuthCancellation } from "../auth/api";
+import {
+  ApiError,
+  isDemoReadOnlyError,
+  isExpectedAuthCancellation,
+} from "../auth/api";
 import { useAuth } from "../auth/context";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { FormActions, FormSection } from "../components/ReferenceUI";
 import { InfoDisclosure } from "../components/ContextualHelp";
 import {
@@ -240,6 +245,12 @@ export function BotanicalIdentityCover({
       setBroken(false);
       setNotice(t("botanicalIdentityCover.coverReferenceRemovedMediaAsset"));
     } catch (removeFailure: unknown) {
+      if (
+        isExpectedAuthCancellation(removeFailure) ||
+        isDemoReadOnlyError(removeFailure)
+      ) {
+        return;
+      }
       setError(
         removeFailure instanceof ApiError && removeFailure.status === 409
           ? t("botanicalIdentityCover.theCoverReferenceChangedOr")
@@ -442,40 +453,26 @@ export function BotanicalIdentityCover({
       )}
 
       {confirmRemove && cover && (
-        <PhotoDialog
+        <ConfirmDialog
           title={t("botanicalIdentityCover.removeIdentityCover")}
-          onClose={() => {
-            if (!pending) setConfirmRemove(false);
+          description={
+            <>
+              {t("botanicalIdentityCover.thisRemovesOnlyTheBotanicalidentity")}
+              {cover.kind === "external" &&
+                t("botanicalIdentityCover.noRequestIsSentTo")}
+            </>
+          }
+          confirmLabel={t("botanicalIdentityCover.removeCover")}
+          pendingLabel={t("botanicalIdentityCover.removing")}
+          cancelLabel={t("botanicalIdentityCover.cancel")}
+          pending={pending}
+          onConfirm={() => {
+            void remove();
           }}
-        >
-          <p>
-            {t("botanicalIdentityCover.thisRemovesOnlyTheBotanicalidentity")}
-            {cover.kind === "external" &&
-              t("botanicalIdentityCover.noRequestIsSentTo")}
-          </p>
-          <div className="actions">
-            <button
-              className="button--danger"
-              disabled={pending}
-              type="button"
-              onClick={() => void remove()}
-            >
-              {pending
-                ? t("botanicalIdentityCover.removing")
-                : t("botanicalIdentityCover.removeCover")}
-            </button>
-            <button
-              className="button--secondary"
-              disabled={pending}
-              type="button"
-              onClick={() => {
-                setConfirmRemove(false);
-              }}
-            >
-              {t("botanicalIdentityCover.cancel")}
-            </button>
-          </div>
-        </PhotoDialog>
+          onClose={() => {
+            setConfirmRemove(false);
+          }}
+        />
       )}
     </>
   );

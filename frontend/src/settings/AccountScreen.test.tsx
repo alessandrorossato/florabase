@@ -1,4 +1,10 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { useContext } from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
@@ -273,8 +279,6 @@ test("Account lists connected devices and revokes one or all with CSRF", async (
       }
       return Promise.resolve(json([]));
     });
-  vi.spyOn(window, "confirm").mockReturnValue(true);
-
   const user = userEvent.setup();
   render(<App />);
   expect(await screen.findByText("Pixel 9")).toBeVisible();
@@ -287,6 +291,12 @@ test("Account lists connected devices and revokes one or all with CSRF", async (
   expect(screen.getByText("Field Tablet")).toBeVisible();
 
   await user.click(screen.getByRole("button", { name: "Revoke all devices" }));
+  const confirmDialog = screen.getByRole("dialog", {
+    name: "Revoke all devices",
+  });
+  await user.click(
+    within(confirmDialog).getByRole("button", { name: "Revoke all devices" }),
+  );
   expect(
     await screen.findByText("No mobile devices are currently signed in."),
   ).toBeVisible();

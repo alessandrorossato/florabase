@@ -37,6 +37,7 @@
   "collectionUI.unknown": "Unknown",
   "collectionUI.unknownQuantity": "Unknown quantity",
   "collectionUI.viewLineage": "View lineage",
+  "confirmDialog.cancel": "Cancel",
   "contextualHelp.close": "Close",
   "directoryPage.actionsFor": "Actions for {label}",
   "directoryPage.closePreview": "Close preview",

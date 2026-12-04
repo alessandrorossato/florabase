@@ -12,6 +12,7 @@ export {
   getProtectedAuthEpoch,
   getProtectedWorkspaceGeneration,
   getSession,
+  isDemoReadOnlyError,
   isExpectedAuthCancellation,
   isPresentationRetainedState,
   isProtectedRequestAuthorized,

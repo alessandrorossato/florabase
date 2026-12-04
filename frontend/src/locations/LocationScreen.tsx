@@ -23,10 +23,13 @@ import "./hierarchy.css";
 import {
   ApiError,
   activeCsrfToken,
+  isDemoReadOnlyError,
   isExpectedAuthCancellation,
   isPresentationRetainedState,
 } from "../auth/api";
 import { useAuth } from "../auth/context";
+import { ConfirmDialog } from "../components/ConfirmDialog";
+import type { DeleteRefusalBlocker } from "../components/deleteRefusal";
 import {
   Breadcrumbs,
   DetailHeader,
@@ -51,6 +54,7 @@ import {
   deleteLocation,
   listLocations,
   locationConflictMessage,
+  locationDeleteBlockers,
   locationValidationMessages,
   setLocationRetired,
   updateLocation,
@@ -587,6 +591,12 @@ export function LocationScreen({
     openCreation();
   }, [directory.status, openCreation, startCreating]);
   const pending = save.status === "saving";
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteBlockers, setDeleteBlockers] = useState<DeleteRefusalBlocker[]>(
+    [],
+  );
+  const moreTrigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (creationExpanded && createForm.current)
       createBaseline.current = JSON.stringify(payloadFrom(createForm.current));
@@ -727,19 +737,14 @@ export function LocationScreen({
 
   async function removeSelected() {
     if (!selected || pending || !csrfToken) return;
-    if (
-      !window.confirm(
-        t("locationScreen.deleteThisCannotBeUndone", {
-          display_path: selected.display_path,
-        }),
-      )
-    )
-      return;
     setSave({ status: "saving" });
+    setDeleteError(null);
+    setDeleteBlockers([]);
     try {
       await deleteLocation(selected.id, csrfToken, capability);
       const refreshed = await listLocations(capability);
       setDirectory({ status: "ready", locations: refreshed });
+      setConfirmingDelete(false);
       setSelectedId(null);
       setEditing(false);
       setSave({
@@ -749,23 +754,22 @@ export function LocationScreen({
         }),
       });
     } catch (error: unknown) {
-      if (isExpectedAuthCancellation(error)) {
+      if (isExpectedAuthCancellation(error) || isDemoReadOnlyError(error)) {
         setSave({ status: "idle" });
       } else if (error instanceof ApiError && error.status === 401) {
         setSave({ status: "idle" });
         sessionExpired();
-      } else if (error instanceof ApiError && error.status === 409)
-        setSave({
-          status: "error",
-          message:
-            locationConflictMessage(error) ??
+      } else if (error instanceof ApiError && error.status === 409) {
+        setSave({ status: "idle" });
+        setDeleteError(
+          locationConflictMessage(error) ??
             t("locationScreen.thisLocationCannotBeDeleted"),
-        });
-      else
-        setSave({
-          status: "error",
-          message: t("locationScreen.florabaseCouldNotDeleteThis"),
-        });
+        );
+        setDeleteBlockers(locationDeleteBlockers(error));
+      } else {
+        setSave({ status: "idle" });
+        setDeleteError(t("locationScreen.florabaseCouldNotDeleteThis"));
+      }
     }
   }
 
@@ -1187,6 +1191,7 @@ export function LocationScreen({
                   overflow={
                     <OverflowMenu
                       ariaLabel={t("locationScreen.moreLocationActions")}
+                      triggerRef={moreTrigger}
                     >
                       <div className="overflow-actions">
                         <button
@@ -1221,7 +1226,11 @@ export function LocationScreen({
                           className="button--danger"
                           type="button"
                           disabled={pending}
-                          onClick={() => void removeSelected()}
+                          onClick={() => {
+                            setDeleteError(null);
+                            setDeleteBlockers([]);
+                            setConfirmingDelete(true);
+                          }}
                         >
                           {t("locationScreen.deleteLocation")}
                         </button>
@@ -1537,6 +1546,27 @@ export function LocationScreen({
             </div>
           </form>
         </TaskDialog>
+      )}
+      {confirmingDelete && selected && (
+        <ConfirmDialog
+          title={t("locationScreen.deleteLocation")}
+          description={t("locationScreen.deleteThisCannotBeUndone", {
+            display_path: selected.display_path,
+          })}
+          confirmLabel={t("locationScreen.deleteLocation")}
+          pendingLabel={t("locationScreen.deleting")}
+          cancelLabel={t("locationScreen.cancel")}
+          pending={pending}
+          error={deleteError}
+          blockers={deleteBlockers}
+          returnFocusTo={moreTrigger}
+          onConfirm={() => {
+            void removeSelected();
+          }}
+          onClose={() => {
+            setConfirmingDelete(false);
+          }}
+        />
       )}
       {creationExpanded && (
         <TaskDialog

@@ -12,6 +12,7 @@ import {
 import {
   activeCsrfToken,
   ApiError,
+  isDemoReadOnlyError,
   isExpectedAuthCancellation,
   listDeviceSessions,
   revokeAllDeviceSessions,
@@ -20,6 +21,7 @@ import {
 } from "../auth/api";
 import { PasswordChangeContext, useAuth } from "../auth/context";
 import { isNativeBearerTransport } from "../auth/transport";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { FieldLabel } from "../components/FieldLabel";
 import { PageHeader } from "../components/ReferenceUI";
 import { Page } from "../components/WorkspaceUI";
@@ -136,6 +138,7 @@ export function AccountScreen({
   const [devicesStatus, setDevicesStatus] = useState<string | null>(null);
   const [revokingId, setRevokingId] = useState<string | null>(null);
   const [revokingAll, setRevokingAll] = useState(false);
+  const [confirmingRevokeAll, setConfirmingRevokeAll] = useState(false);
   const [devicesReload, setDevicesReload] = useState(0);
 
   const isAuthenticated = state.status === "authenticated";
@@ -345,15 +348,13 @@ export function AccountScreen({
     if (revokingId !== null || revokingAll || !capability.isAuthorized()) {
       return;
     }
-    if (!window.confirm(t("accountScreen.revokeAllConnectedMobileDevices"))) {
-      return;
-    }
     const includesCurrent = devices.some((item) => item.current);
     setRevokingAll(true);
     setDevicesError(null);
     setDevicesStatus(null);
     try {
       await revokeAllDeviceSessions(activeCsrfToken(state), capability);
+      setConfirmingRevokeAll(false);
       if (includesCurrent) {
         sessionExpired();
         return;
@@ -361,7 +362,8 @@ export function AccountScreen({
       setDevices([]);
       setDevicesStatus(t("accountScreen.allConnectedDevicesWereRevoked"));
     } catch (caught: unknown) {
-      if (isExpectedAuthCancellation(caught)) return;
+      if (isExpectedAuthCancellation(caught) || isDemoReadOnlyError(caught))
+        return;
       if (caught instanceof ApiError && caught.status === 401) {
         sessionExpired();
         return;
@@ -498,10 +500,10 @@ export function AccountScreen({
               {devices.length > 0 && (
                 <button
                   type="button"
-                  className="button--secondary"
+                  className="button--danger"
                   disabled={revokingAll || revokingId !== null}
                   onClick={() => {
-                    void handleRevokeAllDevices();
+                    setConfirmingRevokeAll(true);
                   }}
                 >
                   {revokingAll
@@ -575,6 +577,22 @@ export function AccountScreen({
           <Suspense fallback={null}>
             <NativeRemindersSettings />
           </Suspense>
+        )}
+        {confirmingRevokeAll && (
+          <ConfirmDialog
+            title={t("accountScreen.revokeAllDevices")}
+            description={t("accountScreen.revokeAllConnectedMobileDevices")}
+            confirmLabel={t("accountScreen.revokeAllDevices")}
+            pendingLabel={t("accountScreen.revoking")}
+            pending={revokingAll}
+            error={devicesError}
+            onConfirm={() => {
+              void handleRevokeAllDevices();
+            }}
+            onClose={() => {
+              setConfirmingRevokeAll(false);
+            }}
+          />
         )}
       </div>
     </Page>

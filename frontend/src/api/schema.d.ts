@@ -7175,6 +7175,19 @@ export interface components {
             sowings?: components["schemas"]["LocationUsageCount"];
             vegetative_lots?: components["schemas"]["LocationUsageCount"];
         };
+        /** LocationConflictDetail */
+        LocationConflictDetail: {
+            /** Blockers */
+            blockers?: components["schemas"]["LocationDeleteBlocker"][] | null;
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+        };
+        /** LocationConflictResponse */
+        LocationConflictResponse: {
+            detail: components["schemas"]["LocationConflictDetail"];
+        };
         /** LocationCreate */
         LocationCreate: {
             /** Name */
@@ -7183,6 +7196,16 @@ export interface components {
             parent_id?: string | null;
             /** Usage Scopes */
             usage_scopes?: components["schemas"]["LocationUsageScope"][];
+        };
+        /** LocationDeleteBlocker */
+        LocationDeleteBlocker: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "plants" | "sowings" | "seed_lots" | "vegetative_lots" | "propagation_attempts" | "harvest_inventory" | "events" | "movements" | "scheduled_activities";
+            /** Count */
+            count: number;
         };
         /** LocationResponse */
         LocationResponse: {
@@ -18720,6 +18743,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationConflictResponse"];
+                };
             };
             /** @description Validation Error */
             422: {

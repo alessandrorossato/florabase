@@ -15,9 +15,11 @@ import {
 import {
   ApiError,
   activeCsrfToken,
+  isDemoReadOnlyError,
   isExpectedAuthCancellation,
   isPresentationRetainedState,
 } from "../auth/api";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { OverflowMenu } from "../components/ReferenceUI";
 import { saveLocalCopy } from "../media/api";
 import { ExternalCopyChoice } from "../media/ExternalCopyChoice";
@@ -543,7 +545,11 @@ export function PhotosSection({
       setRemoving(null);
       await refresh(t("photosSection.mediaUnlinkedFromThisRecord"), true);
     } catch (removeError: unknown) {
-      if (isExpectedAuthCancellation(removeError)) return;
+      if (
+        isExpectedAuthCancellation(removeError) ||
+        isDemoReadOnlyError(removeError)
+      )
+        return;
       if (removeError instanceof ApiError && removeError.status === 401) {
         auth.sessionExpired();
         return;
@@ -1155,45 +1161,25 @@ export function PhotosSection({
         </PhotoDialog>
       )}
       {removing && (
-        <PhotoDialog
+        <ConfirmDialog
           title={
             removing.kind === "local"
               ? t("photosSection.unlinkUploadedPhoto")
               : t("photosSection.unlinkExternalImageReference")
           }
-          onClose={() => {
-            if (!pending) setRemoving(null);
+          description={t("photosSection.removeThisRecordSLink")}
+          confirmLabel={t("photosSection.unlinkFromThisRecord")}
+          pendingLabel={t("photosSection.unlinking")}
+          cancelLabel={t("photosSection.cancel")}
+          pending={pending}
+          error={error}
+          onConfirm={() => {
+            void confirmRemove();
           }}
-        >
-          <p>{t("photosSection.removeThisRecordSLink")}</p>
-          {error && (
-            <p className="notice notice--error" role="alert">
-              {error}
-            </p>
-          )}
-          <div className="actions">
-            <button
-              className="button--danger"
-              disabled={pending}
-              type="button"
-              onClick={() => void confirmRemove()}
-            >
-              {pending
-                ? t("photosSection.unlinking")
-                : t("photosSection.unlinkFromThisRecord")}
-            </button>
-            <button
-              className="button--secondary"
-              disabled={pending}
-              type="button"
-              onClick={() => {
-                setRemoving(null);
-              }}
-            >
-              {t("photosSection.cancel")}
-            </button>
-          </div>
-        </PhotoDialog>
+          onClose={() => {
+            setRemoving(null);
+          }}
+        />
       )}
     </section>
   );
