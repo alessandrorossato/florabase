@@ -7,6 +7,9 @@ import { locationsForScope, type LocationResponse } from "../locations/api";
 import { PartialDateField } from "../seed-lots/PartialDateField";
 import { invalidDateErrorField } from "../seed-lots/dateControls";
 import type { PartialDate } from "./api";
+import { getT } from "../i18n";
+import { sowingsCatalog } from "../i18n/catalogs/sowings";
+const t = getT(sowingsCatalog);
 
 type QuantityKind = "unknown" | "seed_count" | "weight";
 export interface SowingFieldsState {
@@ -63,9 +66,9 @@ export function sowingFormPanels({
   const picker = (
     <ReferencePicker
       id="sowing-location"
-      label="Current location"
+      label={t("sowingFormFields.currentLocation")}
       help="Where this Sowing is currently kept in your collection, not where its biological material originated."
-      placeholder="Not recorded"
+      placeholder={t("sowingFormFields.notRecorded")}
       disabled={pending}
       choices={locationsForScope(locations, "sowings").map((location) => ({
         id: location.id,
@@ -81,12 +84,14 @@ export function sowingFormPanels({
   return [
     {
       id: "essentials",
-      label: "Essentials",
+      label: t("sowingFormFields.essentials"),
       content: (
         <>
           {source}
           <div className="field">
-            <label htmlFor="sowing-label">Sowing label</label>
+            <label htmlFor="sowing-label">
+              {t("sowingFormFields.sowingLabel")}
+            </label>
             <input
               id="sowing-label"
               value={form.label}
@@ -98,9 +103,9 @@ export function sowingFormPanels({
           </div>
           <PartialDateField
             id="sowing-date"
-            label="Sowing date"
+            label={t("sowingFormFields.sowingDate")}
             hidePrecisionLabel
-            helpText="Record only the date parts you know."
+            helpText={t("sowingFormFields.recordOnlyTheDateParts")}
             value={form.sowingDate}
             disabled={pending}
             onChange={(value) => {
@@ -112,17 +117,17 @@ export function sowingFormPanels({
     },
     {
       id: "material",
-      label: "Material & location",
+      label: t("sowingFormFields.materialLocation"),
       content: (
         <>
           <fieldset
             aria-describedby="sowing-quantity-help"
             className="quantity-field"
           >
-            <legend>Quantity sown</legend>
+            <legend>{t("sowingFormFields.quantitySown")}</legend>
             <div className="field">
               <label className="sr-only" htmlFor="sowing-quantity-kind">
-                Quantity sown kind
+                {t("sowingFormFields.quantitySownKind")}
               </label>
               <select
                 id="sowing-quantity-kind"
@@ -136,16 +141,18 @@ export function sowingFormPanels({
                     updateForm("quantityValue", "");
                 }}
               >
-                <option value="unknown">Unknown</option>
-                <option value="seed_count">Seed count</option>
-                <option value="weight">Weight</option>
+                <option value="unknown">{t("sowingFormFields.unknown")}</option>
+                <option value="seed_count">
+                  {t("sowingFormFields.seedCount")}
+                </option>
+                <option value="weight">{t("sowingFormFields.weight")}</option>
               </select>
             </div>
             {form.quantityKind !== "unknown" && (
               <div className="quantity-controls sowing-quantity-controls">
                 <div className="field">
                   <FieldLabel htmlFor="sowing-quantity-value" required>
-                    Amount
+                    {t("sowingFormFields.amount")}
                   </FieldLabel>
                   <input
                     id="sowing-quantity-value"
@@ -161,7 +168,7 @@ export function sowingFormPanels({
                 {form.quantityKind === "weight" && (
                   <div className="field">
                     <FieldLabel htmlFor="sowing-quantity-unit" required>
-                      Unit
+                      {t("sowingFormFields.unit")}
                     </FieldLabel>
                     <select
                       id="sowing-quantity-unit"
@@ -192,14 +199,12 @@ export function sowingFormPanels({
                       );
                     }}
                   />
-                  Approximate
+                  {t("sowingFormFields.approximate")}
                 </label>
               </div>
             )}
             <FieldHelp id="sowing-quantity-help">
-              Keep count and weight as distinct measurements. Mark an estimate
-              as approximate, or leave the quantity unknown rather than
-              guessing.
+              {t("sowingFormFields.keepCountAndWeightAs")}
             </FieldHelp>
           </fieldset>
 
@@ -208,15 +213,23 @@ export function sowingFormPanels({
       ),
     },
     ...(outcome
-      ? [{ id: "outcome", label: "Outcome & status", content: outcome }]
+      ? [
+          {
+            id: "outcome",
+            label: t("sowingFormFields.outcomeStatus"),
+            content: outcome,
+          },
+        ]
       : []),
     {
       id: "cultivation",
-      label: "Cultivation",
+      label: t("sowingFormFields.cultivation"),
       content: (
         <>
           <div className="field">
-            <label htmlFor="sowing-substrate">Substrate</label>
+            <label htmlFor="sowing-substrate">
+              {t("sowingFormFields.substrate")}
+            </label>
             <input
               id="sowing-substrate"
               value={form.substrate}
@@ -227,7 +240,9 @@ export function sowingFormPanels({
             />
           </div>
           <div className="field">
-            <label htmlFor="sowing-method">Method / container</label>
+            <label htmlFor="sowing-method">
+              {t("sowingFormFields.methodContainer")}
+            </label>
             <input
               id="sowing-method"
               value={form.methodContainer}
@@ -238,7 +253,9 @@ export function sowingFormPanels({
             />
           </div>
           <div className="field">
-            <label htmlFor="sowing-pretreatment">Pretreatment</label>
+            <label htmlFor="sowing-pretreatment">
+              {t("sowingFormFields.pretreatment")}
+            </label>
             <input
               id="sowing-pretreatment"
               value={form.pretreatment}
@@ -249,10 +266,14 @@ export function sowingFormPanels({
             />
           </div>
           <fieldset className="temperature-field">
-            <legend className="sr-only">Temperature (°C)</legend>
+            <legend className="sr-only">
+              {t("sowingFormFields.temperatureC")}
+            </legend>
             <div className="temperature-controls">
               <div className="field">
-                <label htmlFor="temperature-min">Minimum °C</label>
+                <label htmlFor="temperature-min">
+                  {t("sowingFormFields.minimumC")}
+                </label>
                 <input
                   id="temperature-min"
                   inputMode="decimal"
@@ -264,7 +285,9 @@ export function sowingFormPanels({
                 />
               </div>
               <div className="field">
-                <label htmlFor="temperature-max">Maximum °C</label>
+                <label htmlFor="temperature-max">
+                  {t("sowingFormFields.maximumC")}
+                </label>
                 <input
                   id="temperature-max"
                   inputMode="decimal"
@@ -279,7 +302,7 @@ export function sowingFormPanels({
           </fieldset>
           <div className="field field--full">
             <label htmlFor="sowing-environment">
-              Environment / conditions{" "}
+              {t("sowingFormFields.environmentConditions")}{" "}
             </label>
             <textarea
               id="sowing-environment"
@@ -295,12 +318,12 @@ export function sowingFormPanels({
     },
     {
       id: "notes",
-      label: "Notes",
+      label: t("sowingFormFields.notes"),
       content: (
         <>
           <div className="field field--full">
             <label className="sr-only" htmlFor="sowing-notes">
-              Notes
+              {t("sowingFormFields.notes")}
             </label>
             <textarea
               id="sowing-notes"
