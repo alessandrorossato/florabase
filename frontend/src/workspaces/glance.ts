@@ -2,6 +2,9 @@ import type { DashboardResponse } from "../collection/api";
 import type { Overview as NativeOverview } from "../native-ranges/api";
 import type { ProvenanceMapResponse } from "../provenance-map/api";
 import type { WorkspaceHomeId } from "../shell/navigation";
+import { getT } from "../i18n";
+import { workspacesCatalog } from "../i18n/catalogs/workspaces";
+const t = getT(workspacesCatalog);
 
 /** Reads beyond the Today summary that a workspace home may add; each is optional. */
 export interface GlanceExtras {
@@ -38,63 +41,67 @@ export function glanceKpis(
   const germination =
     germinationBase > 0
       ? {
-          label: "Germination recorded",
+          label: t("glance.germinationRecorded"),
           value: percent(overview.sowings_with_germination, germinationBase),
-          hint: `of sowings · ${String(overview.sowings_unknown_germination)} without a count`,
+          hint: t("glance.ofSowingsWithoutACount", {
+            sowings_unknown_germination: String(
+              overview.sowings_unknown_germination,
+            ),
+          }),
           href: "#/sowings",
         }
       : null;
   if (id === "collection")
     kpis.push(
       {
-        label: "Species in your material",
+        label: t("glance.speciesInYourMaterial"),
         value: String(overview.current_identities),
-        hint: "Botanical identities with active records",
+        hint: t("glance.botanicalIdentitiesWithActiveRecords"),
         href: "#/identities",
       },
       {
-        label: "Active records",
+        label: t("glance.activeRecords"),
         value: String(
           counts.active_seed_lots +
             counts.active_sowings +
             counts.active_plants +
             counts.active_plant_groups,
         ),
-        hint: "seed lots, sowings, Plants and Plant groups",
+        hint: t("glance.seedLotsSowingsPlantsAnd"),
       },
       germination,
       {
-        label: "Work due this week",
+        label: t("glance.workDueThisWeek"),
         value: String(overview.next_seven_days),
-        hint: `${String(overview.overdue)} overdue`,
+        hint: t("glance.overdue", { overdue: String(overview.overdue) }),
         href: "#/schedule",
       },
     );
   if (id === "activity")
     kpis.push(
       {
-        label: "Journal entries",
+        label: t("glance.journalEntries"),
         value: String(counts.events),
-        hint: "care and observations recorded",
+        hint: t("glance.careAndObservationsRecorded"),
         href: "#/events",
       },
       {
-        label: "Overdue",
+        label: t("glance.overdue2"),
         value: String(overview.overdue),
-        hint: `${String(overview.due_today)} due today`,
+        hint: t("glance.dueToday", { due_today: String(overview.due_today) }),
         href: "#/schedule",
       },
       {
-        label: "Next 7 days",
+        label: t("glance.next7Days"),
         value: String(overview.next_seven_days),
-        hint: "planned tasks",
+        hint: t("glance.plannedTasks"),
         href: "#/schedule?view=calendar",
       },
       overview.sowings_unknown_germination > 0
         ? {
-            label: "Germination to check",
+            label: t("glance.germinationToCheck"),
             value: String(overview.sowings_unknown_germination),
-            hint: "sowings without a germination count",
+            hint: t("glance.sowingsWithoutAGerminationCount"),
             href: "#/sowings",
           }
         : germination,
@@ -103,43 +110,57 @@ export function glanceKpis(
     const current = overview.current_identities;
     kpis.push(
       {
-        label: "Botanical identities",
+        label: t("glance.botanicalIdentities"),
         value: String(counts.botanical_identities),
-        hint: `${String(current)} in current material`,
+        hint: t("glance.inCurrentMaterial", { current: String(current) }),
         href: "#/identities",
       },
       current > 0
         ? {
-            label: "WFO confirmed",
+            label: t("glance.wfoConfirmed"),
             value: percent(overview.identities_with_wfo, current),
-            hint: `${String(overview.identities_with_wfo)} of ${String(current)} current identities`,
+            hint: t("glance.ofCurrentIdentities", {
+              identities_with_wfo: String(overview.identities_with_wfo),
+              current: String(current),
+            }),
             href: "#/taxonomy",
           }
         : null,
       current > 0
         ? {
-            label: "With a profile",
+            label: t("glance.withAProfile"),
             value: percent(overview.identities_with_profile, current),
-            hint: `${String(overview.identities_with_profile)} of ${String(current)} current identities`,
+            hint: t("glance.ofCurrentIdentities2", {
+              identities_with_profile: String(overview.identities_with_profile),
+              current: String(current),
+            }),
             href: "#/identities",
           }
         : null,
       extras.native && extras.native.represented > 0
         ? {
-            label: "Native range recorded",
+            label: t("glance.nativeRangeRecorded"),
             value: percent(extras.native.with_range, extras.native.represented),
-            hint: `${String(extras.native.with_range)} of ${String(extras.native.represented)} · ${String(extras.native.territories.length)} territories`,
+            hint: t("glance.ofTerritories", {
+              with_range: String(extras.native.with_range),
+              represented: String(extras.native.represented),
+              length: String(extras.native.territories.length),
+            }),
             href: "#/native-ranges",
           }
         : null,
       extras.origins && extras.origins.total_provenance_sites > 0
         ? {
-            label: "Origin sites mapped",
+            label: t("glance.originSitesMapped"),
             value: String(
               extras.origins.total_provenance_sites -
                 extras.origins.coordinate_less_sites,
             ),
-            hint: `of ${String(extras.origins.total_provenance_sites)} recorded sites`,
+            hint: t("glance.ofRecordedSites", {
+              total_provenance_sites: String(
+                extras.origins.total_provenance_sites,
+              ),
+            }),
             href: "#/map",
           }
         : null,
@@ -150,29 +171,29 @@ export function glanceKpis(
       extras.suppliers === undefined
         ? null
         : {
-            label: "Suppliers",
+            label: t("glance.suppliers"),
             value: String(extras.suppliers),
-            hint: "nurseries, seed banks and people",
+            hint: t("glance.nurseriesSeedBanksAndPeople"),
             href: "#/suppliers",
           },
       extras.orders === undefined
         ? null
         : {
-            label: "Orders",
+            label: t("glance.orders"),
             value: String(extras.orders),
-            hint: "recorded purchases",
+            hint: t("glance.recordedPurchases"),
             href: "#/orders",
           },
       {
-        label: "Lots without an order",
+        label: t("glance.lotsWithoutAnOrder"),
         value: String(overview.purchase_packets_without_order),
-        hint: "purchased seed lots not linked to an Order",
+        hint: t("glance.purchasedSeedLotsNotLinked"),
         href: "#/seeds",
       },
       {
-        label: "Species sourced and held",
+        label: t("glance.speciesSourcedAndHeld"),
         value: String(overview.current_identities),
-        hint: "Botanical identities with active records",
+        hint: t("glance.botanicalIdentitiesWithActiveRecords"),
         href: "#/identities",
       },
     );
