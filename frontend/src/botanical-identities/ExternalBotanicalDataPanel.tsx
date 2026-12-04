@@ -15,15 +15,18 @@ import {
   type ExternalTaxonLinkResponse,
   type TaxonSearchResponse,
 } from "./api";
+import { getT } from "../i18n";
+import { botanicalIdentitiesCatalog } from "../i18n/catalogs/botanicalIdentities";
+const t = getT(botanicalIdentitiesCatalog);
 
 function providerError(error: unknown): string {
   if (error instanceof ApiError && error.status === 503) {
-    return "GBIF is temporarily unavailable or rate limiting requests. Try again later.";
+    return t("externalBotanicalDataPanel.gbifIsTemporarilyUnavailableOr");
   }
   if (error instanceof ApiError && error.status === 404) {
-    return "That GBIF taxon is no longer available.";
+    return t("externalBotanicalDataPanel.thatGbifTaxonIsNo");
   }
-  return "Florabase could not complete the GBIF request.";
+  return t("externalBotanicalDataPanel.florabaseCouldNotCompleteThe");
 }
 
 function dateTime(value: string): string {
@@ -82,7 +85,7 @@ export function ExternalBotanicalDataPanel({
           sessionExpired();
           return;
         }
-        setError("Florabase could not load the external taxon link.");
+        setError(t("externalBotanicalDataPanel.florabaseCouldNotLoadThe"));
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoadingLink(false);
@@ -184,10 +187,16 @@ export function ExternalBotanicalDataPanel({
     >
       <div className="section-heading">
         <h3 id={`external-botany-title-${view}`}>
-          {view === "occurrences" ? "Occurrences" : "External botanical source"}
+          {view === "occurrences"
+            ? t("externalBotanicalDataPanel.occurrences")
+            : t("externalBotanicalDataPanel.externalBotanicalSource")}
         </h3>
       </div>
-      {loadingLink && <p role="status">Loading external reference…</p>}
+      {loadingLink && (
+        <p role="status">
+          {t("externalBotanicalDataPanel.loadingExternalReference")}
+        </p>
+      )}
       {error && (
         <div className="notice notice--error" role="alert">
           {error}
@@ -196,7 +205,9 @@ export function ExternalBotanicalDataPanel({
       {view !== "occurrences" && !loadingLink && link && (
         <article className="external-link-card">
           <div>
-            <p className="eyebrow">Catalogue of Life XR via GBIF</p>
+            <p className="eyebrow">
+              {t("externalBotanicalDataPanel.catalogueOfLifeXrVia")}
+            </p>
             <h4>
               <i>{taxonDisplayName(link)}</i>
             </h4>
@@ -208,20 +219,30 @@ export function ExternalBotanicalDataPanel({
             {link.accepted_name &&
               link.accepted_external_id !== link.external_id && (
                 <p>
-                  <strong>Accepted name:</strong> {link.accepted_name}
+                  <strong>
+                    {t("externalBotanicalDataPanel.acceptedName")}
+                  </strong>{" "}
+                  {link.accepted_name}
                 </p>
               )}
             <p>
-              GBIF taxon ID: <code>{link.external_id}</code>
+              {t("externalBotanicalDataPanel.gbifTaxonId")}{" "}
+              <code>{link.external_id}</code>
             </p>
             <p>
-              Last successful refresh: {dateTime(link.last_refreshed_at)}
-              {link.stale ? " · cached data is stale" : ""}
+              {t("externalBotanicalDataPanel.lastSuccessfulRefresh", {
+                dateTime: dateTime(link.last_refreshed_at),
+              })}
+              {link.stale
+                ? t("externalBotanicalDataPanel.cachedDataIsStale")
+                : ""}
             </p>
             {link.refresh_error && (
               <p className="notice notice--warning" role="status">
-                Refresh failed ({link.refresh_error}); retained cached data is
-                shown.
+                {t(
+                  "externalBotanicalDataPanel.refreshFailedRetainedCachedData",
+                  { refresh_error: link.refresh_error },
+                )}
               </p>
             )}
           </div>
@@ -232,7 +253,7 @@ export function ExternalBotanicalDataPanel({
               target="_blank"
               rel="noreferrer"
             >
-              View taxon on GBIF
+              {t("externalBotanicalDataPanel.viewTaxonOnGbif")}
             </a>
             <button
               className="button--secondary"
@@ -240,9 +261,15 @@ export function ExternalBotanicalDataPanel({
               type="button"
               onClick={() => void refresh()}
             >
-              {busyId === "refresh" ? "Refreshing…" : "Refresh"}
+              {busyId === "refresh"
+                ? t("externalBotanicalDataPanel.refreshing")
+                : t("externalBotanicalDataPanel.refresh")}
             </button>
-            <OverflowMenu ariaLabel="More external botanical data actions">
+            <OverflowMenu
+              ariaLabel={t(
+                "externalBotanicalDataPanel.moreExternalBotanicalDataActions",
+              )}
+            >
               <>
                 <button
                   className="button--secondary"
@@ -252,7 +279,9 @@ export function ExternalBotanicalDataPanel({
                     setChanging((value) => !value);
                   }}
                 >
-                  {changing ? "Cancel change" : "Change link"}
+                  {changing
+                    ? t("externalBotanicalDataPanel.cancelChange")
+                    : t("externalBotanicalDataPanel.changeLink")}
                 </button>
                 <button
                   className="button--danger"
@@ -262,7 +291,9 @@ export function ExternalBotanicalDataPanel({
                     void remove();
                   }}
                 >
-                  {busyId === "unlink" ? "Unlinking…" : "Unlink"}
+                  {busyId === "unlink"
+                    ? t("externalBotanicalDataPanel.unlinking")
+                    : t("externalBotanicalDataPanel.unlink")}
                 </button>
               </>
             </OverflowMenu>
@@ -271,14 +302,15 @@ export function ExternalBotanicalDataPanel({
       )}
       {view !== "occurrences" && !loadingLink && showSearch && (
         <div className="external-search">
-          <InfoDisclosure label="About GBIF search and linking">
-            Searching sends this botanical name to GBIF. A match never changes
-            Florabase identity or profile data until you explicitly confirm it.
+          <InfoDisclosure
+            label={t("externalBotanicalDataPanel.aboutGbifSearchAndLinking")}
+          >
+            {t("externalBotanicalDataPanel.searchingSendsThisBotanicalName")}
           </InfoDisclosure>
           <form onSubmit={(event) => void runSearch(event)}>
             <div className="field">
               <FieldLabel required htmlFor={`external-query-${identityId}`}>
-                Scientific-name search
+                {t("externalBotanicalDataPanel.scientificNameSearch")}
               </FieldLabel>
               <input
                 id={`external-query-${identityId}`}
@@ -291,21 +323,26 @@ export function ExternalBotanicalDataPanel({
               />
             </div>
             <button disabled={searching} type="submit">
-              {searching ? "Searching GBIF…" : "Search GBIF"}
+              {searching
+                ? t("externalBotanicalDataPanel.searchingGbif")
+                : t("externalBotanicalDataPanel.searchGbif")}
             </button>
           </form>
           {search && (
             <div aria-live="polite">
               {search.stale && (
                 <p className="notice notice--warning">
-                  GBIF could not be reached. Cached results from{" "}
-                  {dateTime(search.fetched_at)} are shown.
+                  {t("externalBotanicalDataPanel.gbifCouldNotBeReached", {
+                    dateTime: dateTime(search.fetched_at),
+                  })}
                 </p>
               )}
               {search.candidates.length === 0 ? (
                 <div className="empty-state">
                   <p>
-                    No GBIF candidates found. Adjust the query and try again.
+                    {t(
+                      "externalBotanicalDataPanel.noGbifCandidatesFoundAdjust",
+                    )}
                   </p>
                 </div>
               ) : (
@@ -333,21 +370,30 @@ export function ExternalBotanicalDataPanel({
                         candidate.accepted_external_id !==
                           candidate.external_id && (
                           <p>
-                            <strong>Accepted name:</strong>{" "}
+                            <strong>
+                              {t("externalBotanicalDataPanel.acceptedName")}
+                            </strong>{" "}
                             {candidate.accepted_name}
                           </p>
                         )}
                       <p>
                         ID <code>{candidate.external_id}</code>
                         {candidate.match_type
-                          ? ` · ${candidate.match_type} match`
+                          ? t("externalBotanicalDataPanel.match", {
+                              match_type: candidate.match_type,
+                            })
                           : ""}
                         {candidate.confidence !== null
-                          ? ` · confidence ${String(candidate.confidence)}`
+                          ? t("externalBotanicalDataPanel.confidence", {
+                              confidence: String(candidate.confidence),
+                            })
                           : ""}
                       </p>
                       {(candidate.issues?.length ?? 0) > 0 && (
-                        <p>GBIF flags: {candidate.issues?.join(", ")}</p>
+                        <p>
+                          {t("externalBotanicalDataPanel.gbifFlags")}{" "}
+                          {candidate.issues?.join(", ")}
+                        </p>
                       )}
                       <button
                         disabled={busyId !== null}
@@ -360,10 +406,10 @@ export function ExternalBotanicalDataPanel({
                         }
                       >
                         {busyId === candidate.external_id
-                          ? "Linking…"
+                          ? t("externalBotanicalDataPanel.linking")
                           : link
-                            ? "Confirm replacement"
-                            : "Confirm GBIF link"}
+                            ? t("externalBotanicalDataPanel.confirmReplacement")
+                            : t("externalBotanicalDataPanel.confirmGbifLink")}
                       </button>
                     </article>
                   ))}

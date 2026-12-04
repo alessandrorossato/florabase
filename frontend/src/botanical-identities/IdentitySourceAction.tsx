@@ -9,6 +9,9 @@ import { TaskDialog } from "../components/TaskDialog";
 import { openCollectionPage } from "../components/recordNavigation";
 import { IconButton } from "../components/Action";
 import type { IconName } from "../components/Icon";
+import { getT } from "../i18n";
+import { botanicalIdentitiesCatalog } from "../i18n/catalogs/botanicalIdentities";
+const t = getT(botanicalIdentitiesCatalog);
 
 /** Source choices use the same eligibility as the existing Sowing and Harvest forms. */
 export function IdentitySourceAction({
@@ -37,7 +40,10 @@ export function IdentitySourceAction({
     | { status: "loading" | "error" }
     | { status: "ready"; value: BotanicalIdentityCollectionResponse }
   >({ status: "loading" });
-  const title = kind === "sowing" ? "Start sowing" : "Record harvest";
+  const title =
+    kind === "sowing"
+      ? t("identitySourceAction.startSowing")
+      : t("identitySourceAction.recordHarvest");
   useEffect(() => {
     if (!authorized || !open) return;
     const controller = new AbortController();
@@ -63,7 +69,7 @@ export function IdentitySourceAction({
             .filter((lot) => lot.lifecycle === "active")
             .map((lot) => ({
               id: lot.id,
-              label: lot.label ?? "Unlabelled seed lot",
+              label: lot.label ?? t("identitySourceAction.unlabelledSeedLot"),
               context: `Active seed lot · ${lot.location?.display_path ?? "Location not recorded"} · ${lot.id.slice(-8)}`,
               href: `#/sowings?action=start&seedLot=${lot.id}`,
             }))
@@ -137,15 +143,17 @@ export function IdentitySourceAction({
           <h3>{title}</h3>
           <p>
             {kind === "sowing"
-              ? "Choose an active seed lot to preserve the sowing’s source and provenance."
-              : "Choose the Plant or Plant group that produced this harvest. Historical and inactive sources remain available."}
+              ? t("identitySourceAction.chooseAnActiveSeedLot")
+              : t("identitySourceAction.chooseThePlantOrPlant")}
           </p>
           {load.status === "loading" && (
-            <p role="status">Loading eligible sources…</p>
+            <p role="status">
+              {t("identitySourceAction.loadingEligibleSources")}
+            </p>
           )}
           {load.status === "error" && (
             <div role="alert">
-              <p>Florabase could not load source records.</p>
+              <p>{t("identitySourceAction.florabaseCouldNotLoadSource")}</p>
               <button
                 type="button"
                 onClick={() => {
@@ -153,7 +161,7 @@ export function IdentitySourceAction({
                   setAttempt((n) => n + 1);
                 }}
               >
-                Retry sources
+                {t("identitySourceAction.retrySources")}
               </button>
             </div>
           )}
@@ -178,8 +186,8 @@ export function IdentitySourceAction({
               <div className="detail-empty-message">
                 <p>
                   {kind === "sowing"
-                    ? "No active seed lots are recorded for this identity. Create a seed lot before starting a sowing."
-                    : "No Plants or Plant groups are recorded for this identity. Add the actual source before recording a harvest."}
+                    ? t("identitySourceAction.noActiveSeedLotsAre")
+                    : t("identitySourceAction.noPlantsOrPlantGroups")}
                 </p>
                 <a
                   className="button-link button--secondary"
@@ -192,7 +200,9 @@ export function IdentitySourceAction({
                     launch(event, event.currentTarget.hash);
                   }}
                 >
-                  {kind === "sowing" ? "Create seed lot" : "Add source plant"}
+                  {kind === "sowing"
+                    ? t("identitySourceAction.createSeedLot")
+                    : t("identitySourceAction.addSourcePlant")}
                 </a>
                 {kind === "harvest" && (
                   <a
@@ -201,7 +211,7 @@ export function IdentitySourceAction({
                       launch(event, event.currentTarget.hash);
                     }}
                   >
-                    Add source plant group
+                    {t("identitySourceAction.addSourcePlantGroup")}
                   </a>
                 )}
               </div>
@@ -215,7 +225,7 @@ export function IdentitySourceAction({
                 onDismiss?.();
               }}
             >
-              Cancel
+              {t("identitySourceAction.cancel")}
             </button>
           </div>
         </TaskDialog>

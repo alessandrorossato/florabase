@@ -16,6 +16,9 @@ import {
   type BotanicalIdentityResponse,
 } from "./api";
 import { WfoNameInput } from "./WfoNameInput";
+import { getT } from "../i18n";
+import { botanicalIdentitiesCatalog } from "../i18n/catalogs/botanicalIdentities";
+const t = getT(botanicalIdentitiesCatalog);
 
 /**
  * UX-ENTRY-002: create a botanical identity from inside a record form's identity picker.
@@ -88,19 +91,15 @@ export function IdentityCreateDialog({
           return;
         } catch {
           setError(
-            "That botanical identity already exists, but Florabase could not load it.",
+            t("identityCreateDialog.thatBotanicalIdentityAlreadyExists"),
           );
         }
       } else if (failure instanceof ApiError && failure.status === 409) {
-        setError(
-          "That botanical identity already exists. Search the existing choices and select it.",
-        );
+        setError(t("identityCreateDialog.thatBotanicalIdentityAlreadyExists2"));
       } else if (failure instanceof ApiError && failure.status === 422) {
         setError(validationMessages(failure).join(" "));
       } else {
-        setError(
-          "Florabase could not create this identity. Your other details are still here.",
-        );
+        setError(t("identityCreateDialog.florabaseCouldNotCreateThis"));
       }
     } finally {
       setSaving(false);
@@ -110,21 +109,21 @@ export function IdentityCreateDialog({
   // Portalled so its form is never nested inside the record form that opened it.
   return createPortal(
     <TaskDialog
-      title="Create botanical identity"
+      title={t("identityCreateDialog.createBotanicalIdentity")}
       className="seed-context-dialog identity-create-dialog"
       returnFocusTo={picker}
       onClose={() => {
         if (!saving) onClose();
       }}
     >
-      <h3>Create botanical identity</h3>
+      <h3>{t("identityCreateDialog.createBotanicalIdentity")}</h3>
       <form
         aria-describedby={error ? ids.error : undefined}
         onSubmit={(event) => void submit(event)}
       >
         <div className="field">
           <FieldLabel required htmlFor={ids.name}>
-            Scientific name
+            {t("identityCreateDialog.scientificName")}
           </FieldLabel>
           <WfoNameInput
             id={ids.name}
@@ -136,11 +135,15 @@ export function IdentityCreateDialog({
           />
         </div>
         <div className="field">
-          <label htmlFor={ids.cultivar}>Cultivar</label>
+          <label htmlFor={ids.cultivar}>
+            {t("identityCreateDialog.cultivar")}
+          </label>
           <input id={ids.cultivar} name="cultivar_name" disabled={saving} />
         </div>
         <div className="field">
-          <label htmlFor={ids.common}>Common name</label>
+          <label htmlFor={ids.common}>
+            {t("identityCreateDialog.commonName")}
+          </label>
           <input id={ids.common} name="common_name" disabled={saving} />
         </div>
         {error && (
@@ -150,7 +153,9 @@ export function IdentityCreateDialog({
         )}
         <div className="form-actions">
           <button type="submit" disabled={saving}>
-            {saving ? "Creating…" : "Create identity"}
+            {saving
+              ? t("identityCreateDialog.creating")
+              : t("identityCreateDialog.createIdentity")}
           </button>
           <button
             type="button"
@@ -158,7 +163,7 @@ export function IdentityCreateDialog({
             disabled={saving}
             onClick={onClose}
           >
-            Cancel
+            {t("identityCreateDialog.cancel")}
           </button>
         </div>
       </form>

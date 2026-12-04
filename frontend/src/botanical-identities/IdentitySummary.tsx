@@ -1,6 +1,9 @@
 import { RecordVisual } from "../photos/RecordVisual";
 import { StatStrip } from "../components/ReferenceUI";
 import type { BotanicalIdentityResponse } from "./api";
+import { getT } from "../i18n";
+import { botanicalIdentitiesCatalog } from "../i18n/catalogs/botanicalIdentities";
+const t = getT(botanicalIdentitiesCatalog);
 
 export function IdentityImage({
   identity,
@@ -46,10 +49,10 @@ export function IdentityStats({
   return (
     <StatStrip
       items={[
-        { label: "Seed lots", value: counts.seed_lots },
-        { label: "Sowings", value: counts.sowings },
-        { label: "Plants", value: counts.plants },
-        { label: "Plant groups", value: counts.plant_groups },
+        { label: t("identitySummary.seedLots"), value: counts.seed_lots },
+        { label: t("identitySummary.sowings"), value: counts.sowings },
+        { label: t("identitySummary.plants"), value: counts.plants },
+        { label: t("identitySummary.plantGroups"), value: counts.plant_groups },
       ]}
     />
   );
@@ -71,7 +74,7 @@ export function IdentityCardContext({
       )
     : undefined;
   const synonymText = matchedSynonym
-    ? `Synonym: ${matchedSynonym}`
+    ? t("identitySummary.synonym", { matchedSynonym })
     : synonyms.length > 0
       ? `${String(synonyms.length)} ${synonyms.length === 1 ? "synonym" : "synonyms"}`
       : null;
@@ -89,7 +92,7 @@ export function IdentityCardContext({
         .filter(([n]) => n > 0)
         .slice(0, 2)
         .map(([n, one, many]) => `${String(n)} ${n === 1 ? one : many}`)
-        .join(" · ") || "No active records"
+        .join(" · ") || t("identitySummary.noActiveRecords")
     : null;
   const parts = [countText, synonymText].filter(Boolean);
   return <small className="identity-card-context">{parts.join(" · ")}</small>;
