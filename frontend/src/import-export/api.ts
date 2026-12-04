@@ -4,12 +4,12 @@ import { importExportCatalog } from "../i18n/catalogs/importExport";
 const t = getT(importExportCatalog);
 
 export const recordTypes = [
-  { id: "botanical-identities", label: "Botanical identities" },
-  { id: "suppliers", label: "Suppliers" },
-  { id: "locations", label: "Locations" },
-  { id: "seed-lots", label: "Seed lots" },
-  { id: "plants", label: "Plants" },
-  { id: "plant-groups", label: "Plant groups" },
+  { id: "botanical-identities", label: t("api.botanicalIdentities") },
+  { id: "suppliers", label: t("api.suppliers") },
+  { id: "locations", label: t("api.locations") },
+  { id: "seed-lots", label: t("api.seedLots") },
+  { id: "plants", label: t("api.plants") },
+  { id: "plant-groups", label: t("api.plantGroups") },
 ] as const;
 
 export type RecordType = (typeof recordTypes)[number]["id"];

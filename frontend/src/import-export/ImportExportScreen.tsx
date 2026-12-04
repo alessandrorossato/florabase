@@ -38,10 +38,10 @@ const outcomeLabels: Record<PreviewOutcome, string> = {
 };
 
 const actionLabels = {
-  use_existing: "Use existing",
-  update_existing: "Update existing",
-  create_separate: "Create separate",
-  choose_reference: "Choose this record",
+  use_existing: t("importExportScreen.useExisting"),
+  update_existing: t("importExportScreen.updateExisting"),
+  create_separate: t("importExportScreen.createSeparate"),
+  choose_reference: t("importExportScreen.chooseThisRecord"),
 } as const;
 
 const controlledFields = new Set([
@@ -289,18 +289,23 @@ export function ImportExportScreen() {
             className="import-progress"
             aria-label={t("importExportScreen.importSteps")}
           >
-            {(["Template", "Upload", "Preview", "Import"] as const).map(
-              (step, index) => (
-                <li
-                  key={step}
-                  aria-current={activeStep === index + 1 ? "step" : undefined}
-                  className={activeStep > index + 1 ? "is-complete" : undefined}
-                >
-                  <span className="import-progress__number">{index + 1}</span>
-                  {step}
-                </li>
-              ),
-            )}
+            {(
+              [
+                t("importExportScreen.template"),
+                t("importExportScreen.upload"),
+                t("importExportScreen.previewPlain"),
+                t("importExportScreen.import"),
+              ] as const
+            ).map((step, index) => (
+              <li
+                key={step}
+                aria-current={activeStep === index + 1 ? "step" : undefined}
+                className={activeStep > index + 1 ? "is-complete" : undefined}
+              >
+                <span className="import-progress__number">{index + 1}</span>
+                {step}
+              </li>
+            ))}
           </ol>
           <div className="field">
             <label htmlFor="import-record-type">
@@ -451,7 +456,7 @@ export function ImportExportScreen() {
           >
             {activeDownload === "export"
               ? t("importExportScreen.downloading")
-              : t("importExportScreen.downloadCsv2")}
+              : t("importExportScreen.downloadCsvPlain")}
           </ActionButton>
           <p>{t("importExportScreen.forSpreadsheetsNotBackupOr")}</p>
           <div className="import-order">
@@ -472,7 +477,7 @@ export function ImportExportScreen() {
           <div>
             <p className="eyebrow">{t("importExportScreen.csvReference")}</p>
             <h3 id="import-guide-heading">
-              {t("importExportScreen.fieldGuide2", { selectedType })}
+              {t("importExportScreen.fieldGuideSelectedType", { selectedType })}
             </h3>
           </div>
           <p>{t("importExportScreen.exactNamesAndPathsResolve")}</p>
@@ -548,7 +553,7 @@ export function ImportExportScreen() {
                     {acceptedValue(field)}
                   </p>
                   <p>
-                    {t("importExportScreen.example2")}{" "}
+                    {t("importExportScreen.exampleColon")}{" "}
                     <code>{field.example}</code>
                   </p>
                   {field.notes && <small>{field.notes}</small>}

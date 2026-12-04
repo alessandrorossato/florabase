@@ -448,7 +448,7 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
               <p role="status">
                 {t("sheetImportWizard.dataColumns", {
                   row_count: String(inspect.row_count),
-                  value: t("sheetImportWizard.rows2", {
+                  value: t("sheetImportWizard.rowsCount", {
                     count: inspect.row_count,
                   }),
                   length: String(inspect.columns.length),
@@ -593,7 +593,7 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
               >
                 <div className="import-preview__row-heading">
                   <h4>
-                    {t("sheetImportWizard.row2", {
+                    {t("sheetImportWizard.rowRowNumberRecord", {
                       row_number: String(row.row_number),
                       record: row.record,
                     })}
@@ -845,7 +845,7 @@ function ReviewGroups({
             <div key={group.key} className="sheet-import__group">
               <p>
                 <i className="scientific-name">{group.scientific_name}</i>
-                {t("sheetImportWizard.rows3", {
+                {t("sheetImportWizard.valueCountRowsCount", {
                   count: group.row_count,
                   value: group.cultivar_name ? ` ‘${group.cultivar_name}’` : "",
                 })}{" "}
@@ -941,7 +941,7 @@ function ReviewGroups({
               <div key={group.key} className="sheet-import__group">
                 <p>
                   <strong>{group.raw_value}</strong>{" "}
-                  {t("sheetImportWizard.rows4", {
+                  {t("sheetImportWizard.countRowsValueCount", {
                     count: group.row_count,
                     value: group.matched_label
                       ? t("sheetImportWizard.uses", {
@@ -1049,7 +1049,7 @@ function ReviewGroups({
               <div key={group.key} className="sheet-import__group">
                 <p>
                   <strong>{group.raw_value}</strong>{" "}
-                  {t("sheetImportWizard.rows4", {
+                  {t("sheetImportWizard.countRowsValueCount", {
                     count: group.row_count,
                     value: group.matched_label
                       ? t("sheetImportWizard.uses", {
