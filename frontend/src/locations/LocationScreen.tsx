@@ -191,7 +191,7 @@ function CollectionUsage({ location }: { location: LocationResponse }) {
         <thead>
           <tr>
             <th scope="col">{t("locationScreen.recordType")}</th>
-            <th scope="col">{t("locationScreen.directlyHere2")}</th>
+            <th scope="col">{t("locationScreen.directlyHerePlain")}</th>
             <th scope="col">{t("locationScreen.includingSublocations")}</th>
           </tr>
         </thead>
@@ -327,13 +327,13 @@ function ParentField({
             { id: "root", label: t("locationScreen.noParentRootLocation") },
             ...candidates.map((location) => ({
               id: location.id,
-              label: `${location.display_path}${location.retired_at ? " (retired)" : ""}`,
+              label: `${location.display_path}${location.retired_at ? t("locationScreen.retiredSuffixAlt") : ""}`,
             })),
           ]}
           value={parentValue}
           onChange={setParentValue}
           disabled={disabled}
-          help="This location and its descendants are excluded to prevent cycles."
+          help={t("locationScreen.thisLocationAndItsDescendants")}
         />
       </div>
     );
@@ -398,7 +398,7 @@ function LocationTree({
                 <button
                   type="button"
                   className="location-tree-toggle"
-                  aria-label={`${isExpanded ? "Collapse" : "Expand"} ${location.name}`}
+                  aria-label={`${isExpanded ? t("locationScreen.collapse") : t("locationScreen.expand")} ${location.name}`}
                   aria-expanded={isExpanded}
                   onClick={() => {
                     onToggle(location.id);
@@ -446,7 +446,7 @@ function LocationTree({
                     className="ui-directory-quick-action"
                     icon="document"
                     title={t("locationScreen.openDetails")}
-                    aria-label={t("locationScreen.openDetails2", {
+                    aria-label={t("locationScreen.openDetailsName", {
                       name: location.name,
                     })}
                     href={`#/locations/${location.id}`}
@@ -459,7 +459,7 @@ function LocationTree({
                     className="ui-directory-quick-action"
                     icon="edit"
                     title={t("locationScreen.edit")}
-                    aria-label={t("locationScreen.edit2", {
+                    aria-label={t("locationScreen.editName", {
                       name: location.name,
                     })}
                     href={`#/locations/${location.id}?tab=edit`}
@@ -840,7 +840,7 @@ export function LocationScreen({
               onReset={() => {
                 view.replace({ ...view.state, state: "all", scope: "all" });
               }}
-              name="Locations"
+              name={t("locationScreen.locations")}
               search={
                 <DirectorySearch
                   hideLabel
@@ -926,7 +926,10 @@ export function LocationScreen({
                   ? [
                       {
                         label: t("locationScreen.state"),
-                        value: stateFilter === "active" ? "Active" : "Retired",
+                        value:
+                          stateFilter === "active"
+                            ? t("locationScreen.active")
+                            : t("locationScreen.retired"),
                         onRemove: () => {
                           view.update("state", "all");
                         },
@@ -938,12 +941,14 @@ export function LocationScreen({
                       {
                         label: t("locationScreen.usageScope"),
                         value: {
-                          seed_lots: "Seeds",
-                          sowings: "Sowings",
-                          plants: "Plants",
-                          harvest_inventory: "Stored material",
-                          vegetative_lots: "Vegetative lots",
-                          propagation_attempts: "Rooting attempts",
+                          seed_lots: t("locationScreen.seeds"),
+                          sowings: t("locationScreen.sowings"),
+                          plants: t("locationScreen.plants"),
+                          harvest_inventory: t("locationScreen.storedMaterial"),
+                          vegetative_lots: t("locationScreen.vegetativeLots"),
+                          propagation_attempts: t(
+                            "locationScreen.rootingAttempts",
+                          ),
                         }[scopeFilter],
                         onRemove: () => {
                           setScopeFilter("all");
@@ -1072,12 +1077,14 @@ export function LocationScreen({
                 <DetailHeader
                   label={
                     <SpecimenLabel
-                      kind="Location"
-                      name="Location overview"
+                      kind={t("locationScreen.location")}
+                      name={t("locationScreen.locationOverview")}
                       rows={[
                         {
                           label: t("locationScreen.state"),
-                          value: selected.retired_at ? "Retired" : "Active",
+                          value: selected.retired_at
+                            ? t("locationScreen.retired")
+                            : t("locationScreen.active"),
                         },
                         {
                           label: t("locationScreen.parent"),
@@ -1091,7 +1098,7 @@ export function LocationScreen({
                               }
                             </a>
                           ) : (
-                            "Root location"
+                            t("locationScreen.rootLocation")
                           ),
                         },
                         {
@@ -1300,7 +1307,7 @@ export function LocationScreen({
                               </div>
                             </dl>
                             <h5>
-                              {t("locationScreen.childLocations2", {
+                              {t("locationScreen.childLocationsLength", {
                                 length: String(
                                   locations.filter(
                                     (location) =>
@@ -1328,7 +1335,7 @@ export function LocationScreen({
                                           .map((scope) => scopeLabels[scope])
                                           .join(" · ")}
                                         {child.retired_at
-                                          ? t("locationScreen.retired2")
+                                          ? t("locationScreen.retiredSuffix")
                                           : ""}
                                       </span>
                                     </li>
