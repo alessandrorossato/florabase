@@ -2,6 +2,9 @@ import { useState } from "react";
 
 import type { PrimaryPhoto } from "./api";
 import { useProtectedImage } from "./useProtectedImage";
+import { getT } from "../i18n";
+import { photosCatalog } from "../i18n/catalogs/photos";
+const t = getT(photosCatalog);
 
 export function PrimaryPhotoVisual({
   photo,
@@ -34,13 +37,17 @@ export function PrimaryPhotoVisual({
     return fallback === "neutral" ? (
       neutral
     ) : fallback === "omit" ? null : (
-      <span className="primary-photo-fallback">External primary photo</span>
+      <span className="primary-photo-fallback">
+        {t("primaryPhotoVisual.externalPrimaryPhoto")}
+      </span>
     );
   if (broken || !photo.thumbnail_url)
     return fallback === "neutral" ? (
       neutral
     ) : fallback === "omit" ? null : (
-      <span className="primary-photo-fallback">Primary photo unavailable</span>
+      <span className="primary-photo-fallback">
+        {t("primaryPhotoVisual.primaryPhotoUnavailable")}
+      </span>
     );
   if (!media.src) {
     return (
@@ -56,7 +63,7 @@ export function PrimaryPhotoVisual({
       ref={mediaTarget}
       className={`primary-photo-thumb${compact ? " primary-photo-thumb--compact" : ""}`}
       src={media.src}
-      alt={`Primary photo for ${label}`}
+      alt={t("primaryPhotoVisual.primaryPhotoFor", { label })}
       loading="lazy"
       decoding="async"
       referrerPolicy={media.referrerPolicy}

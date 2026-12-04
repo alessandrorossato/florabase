@@ -40,6 +40,9 @@ import {
   type PhotoTarget,
   type PrimaryPhoto,
 } from "./api";
+import { getT } from "../i18n";
+import { photosCatalog } from "../i18n/catalogs/photos";
+const t = getT(photosCatalog);
 
 type LoadState =
   | { status: "loading" }
@@ -119,10 +122,10 @@ export function PhotoDialog({
 
 function messageFor(error: unknown): string {
   if (error instanceof ApiError && error.status === 422)
-    return "Check the photo details. External links must be absolute HTTPS URLs and attribution is required.";
+    return t("photosSection.checkThePhotoDetailsExternal");
   if (error instanceof ApiError && error.status === 409)
-    return "The photo changed or is already pending deletion. Refresh the Photos section and try again.";
-  return "Florabase could not save this photo. Check the connection and try again.";
+    return t("photosSection.thePhotoChangedOrIs");
+  return t("photosSection.florabaseCouldNotSaveThis");
 }
 
 function ProtectedSectionImage({
@@ -165,12 +168,12 @@ function ProtectedSectionImage({
       <a
         ref={mediaTarget}
         href={detailsHref}
-        aria-label={`Open media details for ${alt}`}
+        aria-label={t("photosSection.openMediaDetailsFor", { alt })}
         className="gallery-image-link"
       >
         {imageNode}
         <span className="gallery-open-label" aria-hidden="true">
-          Open
+          {t("photosSection.open")}
         </span>
       </a>
     );
@@ -196,7 +199,7 @@ function ExternalPreview({
     "hidden",
   );
   if (photo.thumbnail_url && state === "error")
-    return <p role="status">The saved local image is unavailable.</p>;
+    return <p role="status">{t("photosSection.theSavedLocalImageIs")}</p>;
   if (photo.thumbnail_url)
     return (
       <ProtectedSectionImage
@@ -214,17 +217,17 @@ function ExternalPreview({
       <div className="external-preview-disclosure">
         {compact ? (
           <>
-            <strong>External image</strong>
+            <strong>{t("photosSection.externalImage")}</strong>
             <span>{new URL(photo.image_url).hostname}</span>
             <p className="field-help">
-              Preview contacts this host and shares your IP address.
+              {t("photosSection.previewContactsThisHostAnd")}
             </p>
           </>
         ) : (
           <p>
-            Loading this image contacts {new URL(photo.image_url).hostname} and
-            exposes normal network information, including your IP address, to
-            that host.
+            {t("photosSection.loadingThisImageContactsAnd", {
+              hostname: new URL(photo.image_url).hostname,
+            })}
           </p>
         )}
         <button
@@ -233,21 +236,21 @@ function ExternalPreview({
             setState("loading");
           }}
         >
-          Preview once
+          {t("photosSection.previewOnce")}
         </button>
       </div>
     );
   if (state === "error")
     return (
       <div className="notice notice--error" role="alert">
-        <p>The external image is unavailable or could not be loaded.</p>
+        <p>{t("photosSection.theExternalImageIsUnavailable")}</p>
         <button
           type="button"
           onClick={() => {
             setState("hidden");
           }}
         >
-          Dismiss
+          {t("photosSection.dismiss")}
         </button>
       </div>
     );
@@ -255,7 +258,7 @@ function ExternalPreview({
     <div>
       {state === "loading" && (
         <p role="status" className={compact ? "gallery-loading" : undefined}>
-          Loading external image…
+          {t("photosSection.loadingExternalImage")}
         </p>
       )}
       <ProtectedSectionImage
@@ -373,8 +376,8 @@ export function PhotosSection({
       onPrimaryChanged?.(next);
       setNotice(
         photo
-          ? "Primary photo was changed."
-          : "Primary designation was removed. The photo remains in Photos.",
+          ? t("photosSection.primaryPhotoWasChanged")
+          : t("photosSection.primaryDesignationWasRemovedThe"),
       );
     } catch (primaryError: unknown) {
       if (isExpectedAuthCancellation(primaryError)) return;
@@ -382,9 +385,7 @@ export function PhotosSection({
         auth.sessionExpired();
         return;
       }
-      setError(
-        "Florabase could not change the primary photo. Refresh Photos and try again.",
-      );
+      setError(t("photosSection.florabaseCouldNotChangeThe"));
     } finally {
       setPending(false);
     }
@@ -406,7 +407,7 @@ export function PhotosSection({
       if (editor === "local") {
         const file = fileInput.current?.files?.[0];
         if (!file) {
-          setError("Choose a JPEG, PNG, or WebP image.");
+          setError(t("photosSection.chooseAJpegPngOr"));
           return;
         }
         await uploadPhoto(
@@ -445,7 +446,7 @@ export function PhotosSection({
           } catch (failure) {
             setFailedCopy(reference.media_asset_id);
             setEditor(null);
-            await refresh("External reference saved.");
+            await refresh(t("photosSection.externalReferenceSaved"));
             if (failure instanceof ApiError && failure.status === 401)
               auth.sessionExpired();
             return;
@@ -480,16 +481,13 @@ export function PhotosSection({
       try {
         await refresh(
           editor === "local" || editor === "external"
-            ? "Photo was added."
-            : "Photo details were saved.",
+            ? t("photosSection.photoWasAdded")
+            : t("photosSection.photoDetailsWereSaved"),
         );
       } catch (failure) {
         if (failure instanceof ApiError && failure.status === 401)
           auth.sessionExpired();
-        else
-          setError(
-            "Photo was saved, but Photos could not refresh. Reload this record.",
-          );
+        else setError(t("photosSection.photoWasSavedButPhotos"));
       }
     } catch (saveError: unknown) {
       if (saveError instanceof ApiError && saveError.status === 401) {
@@ -511,7 +509,7 @@ export function PhotosSection({
       await saveLocalCopy(failedCopy, csrfToken, capability);
       saved = true;
       setFailedCopy(null);
-      await refresh("Local copy saved.", true);
+      await refresh(t("photosSection.localCopySaved"), true);
     } catch (failure) {
       if (isExpectedAuthCancellation(failure)) return;
       if (failure instanceof ApiError && failure.status === 401)
@@ -519,8 +517,8 @@ export function PhotosSection({
       else
         setError(
           saved
-            ? "Local copy saved, but Photos could not refresh. Reload this record."
-            : "Local copy could not be downloaded. The external reference remains saved.",
+            ? t("photosSection.localCopySavedButPhotos")
+            : t("photosSection.localCopyCouldNotBe"),
         );
     } finally {
       setPending(false);
@@ -543,10 +541,7 @@ export function PhotosSection({
         onPrimaryChanged?.(null);
       }
       setRemoving(null);
-      await refresh(
-        "Media unlinked from this record. Asset retained in the library.",
-        true,
-      );
+      await refresh(t("photosSection.mediaUnlinkedFromThisRecord"), true);
     } catch (removeError: unknown) {
       if (isExpectedAuthCancellation(removeError)) return;
       if (removeError instanceof ApiError && removeError.status === 401) {
@@ -554,15 +549,13 @@ export function PhotosSection({
         return;
       }
       if (removed) {
-        setError(
-          "Media was unlinked, but Photos could not be refreshed. Reload this record to see the latest state.",
-        );
+        setError(t("photosSection.mediaWasUnlinkedButPhotos"));
         return;
       }
       setError(
         removing.kind === "local"
-          ? "Florabase could not unlink this image from the record. Refresh and try again."
-          : "Florabase could not remove this external image reference. Try again.",
+          ? t("photosSection.florabaseCouldNotUnlinkThis")
+          : t("photosSection.florabaseCouldNotRemoveThis"),
       );
       if (supportsPrimary) {
         try {
@@ -597,15 +590,15 @@ export function PhotosSection({
           {presentation !== "compact" && (
             <p className="eyebrow">
               {target === "supplier"
-                ? "Supplier imagery"
-                : "Collection evidence"}
+                ? t("photosSection.supplierImagery")
+                : t("photosSection.collectionEvidence")}
             </p>
           )}
           <h4
             id={headingId}
             className={presentation === "compact" ? "sr-only" : undefined}
           >
-            Photos
+            {t("photosSection.photos")}
           </h4>
         </div>
         <div className="actions">
@@ -616,7 +609,9 @@ export function PhotosSection({
               setError(null);
             }}
           >
-            {presentation === "compact" ? "Add media" : "Add new media"}
+            {presentation === "compact"
+              ? t("photosSection.addMedia")
+              : t("photosSection.addNewMedia")}
           </button>
           <button
             className="button--secondary"
@@ -626,8 +621,8 @@ export function PhotosSection({
             }}
           >
             {presentation === "compact"
-              ? "Link existing"
-              : "Link existing media"}
+              ? t("photosSection.linkExisting")
+              : t("photosSection.linkExistingMedia")}
           </button>
           <button
             className="button--secondary"
@@ -637,15 +632,15 @@ export function PhotosSection({
               setError(null);
             }}
           >
-            {presentation === "compact" ? "External" : "Add external image"}
+            {presentation === "compact"
+              ? t("photosSection.external")
+              : t("photosSection.addExternalImage")}
           </button>
         </div>
       </div>
       {presentation !== "compact" && (
         <p className="field-help">
-          Uploaded photos and saved local copies stay in protected Florabase
-          storage. External references need Preview once to load remotely;
-          manage saved copies in media details.
+          {t("photosSection.uploadedPhotosAndSavedLocal")}
         </p>
       )}
       {notice && (
@@ -659,10 +654,10 @@ export function PhotosSection({
         </p>
       )}
       {state.status === "loading" ? (
-        <p role="status">Loading Photos…</p>
+        <p role="status">{t("photosSection.loadingPhotos")}</p>
       ) : state.status === "error" ? (
         <div className="notice notice--error" role="alert">
-          <p>Florabase could not load Photos for this record.</p>
+          <p>{t("photosSection.florabaseCouldNotLoadPhotos")}</p>
           <button
             type="button"
             onClick={() => {
@@ -670,28 +665,33 @@ export function PhotosSection({
               setAttempt((value) => value + 1);
             }}
           >
-            Retry Photos
+            {t("photosSection.retryPhotos")}
           </button>
         </div>
       ) : state.photos.length === 0 ? (
-        <DetailEmptyState>No photos yet.</DetailEmptyState>
+        <DetailEmptyState>{t("photosSection.noPhotosYet")}</DetailEmptyState>
       ) : (
         <div className="photo-gallery">
           {state.photos.map((photo) => {
-            const alt = photo.caption ?? `Photo for ${targetLabel}`;
+            const alt =
+              photo.caption ?? t("photosSection.photoFor", { targetLabel });
             return (
               <article className="photo-card" key={`${photo.kind}:${photo.id}`}>
                 {presentation !== "compact" && (
                   <>
                     <p className="card-type">
                       {photo.kind === "local"
-                        ? "Uploaded photo"
+                        ? t("photosSection.uploadedPhoto")
                         : photo.content_url
-                          ? "External reference · local copy saved"
-                          : "External reference · not stored locally"}
+                          ? t("photosSection.externalReferenceLocalCopySaved")
+                          : t(
+                              "photosSection.externalReferenceNotStoredLocally",
+                            )}
                       {currentPrimary?.kind === photo.kind &&
                         currentPrimary.photo_id === photo.id && (
-                          <span className="primary-photo-badge">Primary</span>
+                          <span className="primary-photo-badge">
+                            {t("photosSection.primary")}
+                          </span>
                         )}
                     </p>
                   </>
@@ -705,13 +705,12 @@ export function PhotosSection({
                     photo.deletion_pending ? (
                       <div className="notice notice--error">
                         <p>
-                          Deletion is pending. The protected image is no longer
-                          available.
+                          {t("photosSection.deletionIsPendingTheProtected")}
                         </p>
                       </div>
                     ) : brokenLocal.has(photo.id) ? (
                       <div className="notice notice--error" role="alert">
-                        The uploaded image content is unavailable.
+                        {t("photosSection.theUploadedImageContentIs")}
                       </div>
                     ) : presentation === "compact" && photo.media_asset_id ? (
                       <ProtectedSectionImage
@@ -759,13 +758,17 @@ export function PhotosSection({
                   {presentation === "compact" && (
                     <>
                       <p className="card-type">
-                        {photo.kind === "local" ? "Uploaded" : "External"}
+                        {photo.kind === "local"
+                          ? t("photosSection.uploaded")
+                          : t("photosSection.external")}
                         {photo.kind === "external" && photo.content_url && (
-                          <span> · Local copy</span>
+                          <span> {t("photosSection.localCopy")}</span>
                         )}
                         {currentPrimary?.kind === photo.kind &&
                           currentPrimary.photo_id === photo.id && (
-                            <span className="primary-photo-badge">Primary</span>
+                            <span className="primary-photo-badge">
+                              {t("photosSection.primary")}
+                            </span>
                           )}
                       </p>
                     </>
@@ -775,7 +778,8 @@ export function PhotosSection({
                   )}
                   {presentation !== "compact" && photo.attribution && (
                     <p>
-                      <strong>Attribution:</strong> {photo.attribution}
+                      <strong>{t("photosSection.attribution")}</strong>{" "}
+                      {photo.attribution}
                     </p>
                   )}
                   {presentation !== "compact" && photo.kind === "external" && (
@@ -785,25 +789,27 @@ export function PhotosSection({
                         rel="noopener noreferrer"
                         target="_blank"
                       >
-                        Source: {new URL(photo.source_url).hostname}
+                        {t("photosSection.source", {
+                          hostname: new URL(photo.source_url).hostname,
+                        })}
                       </a>
                     </p>
                   )}
                   <div className="actions">
                     {presentation !== "compact" && photo.media_asset_id && (
                       <a href={`#/media/${photo.media_asset_id}`}>
-                        Open media details
+                        {t("photosSection.openMediaDetails")}
                       </a>
                     )}
                     {presentation === "compact" ? (
                       <OverflowMenu
                         label="⋯"
-                        ariaLabel={`Actions for ${alt}`}
+                        ariaLabel={t("photosSection.actionsFor", { alt })}
                         disabled={pending}
                       >
                         {photo.media_asset_id && (
                           <a href={`#/media/${photo.media_asset_id}`}>
-                            Open media details
+                            {t("photosSection.openMediaDetails")}
                           </a>
                         )}
                         {supportsPrimary &&
@@ -816,7 +822,7 @@ export function PhotosSection({
                               aria-label={`Remove primary designation from ${photo.caption ?? `${photo.kind} photo`}`}
                               onClick={() => void choosePrimary(null)}
                             >
-                              Remove primary
+                              {t("photosSection.removePrimary")}
                             </button>
                           ) : (
                             (photo.kind === "external" ||
@@ -828,7 +834,7 @@ export function PhotosSection({
                                 aria-label={`Set ${photo.caption ?? `${photo.kind} photo`} as primary`}
                                 onClick={() => void choosePrimary(photo)}
                               >
-                                Set as primary
+                                {t("photosSection.setAsPrimary")}
                               </button>
                             )
                           ))}
@@ -843,7 +849,7 @@ export function PhotosSection({
                               setError(null);
                             }}
                           >
-                            Edit details
+                            {t("photosSection.editDetails")}
                           </ActionButton>
                         )}
                         <button
@@ -855,8 +861,8 @@ export function PhotosSection({
                           }}
                         >
                           {photo.kind === "local" && photo.deletion_pending
-                            ? "Unlink unavailable media"
-                            : "Unlink from this record"}
+                            ? t("photosSection.unlinkUnavailableMedia")
+                            : t("photosSection.unlinkFromThisRecord")}
                         </button>
                       </OverflowMenu>
                     ) : (
@@ -871,7 +877,7 @@ export function PhotosSection({
                               aria-label={`Remove primary designation from ${photo.caption ?? `${photo.kind} photo`}`}
                               onClick={() => void choosePrimary(null)}
                             >
-                              Remove primary
+                              {t("photosSection.removePrimary")}
                             </button>
                           ) : (
                             (photo.kind === "external" ||
@@ -883,7 +889,7 @@ export function PhotosSection({
                                 aria-label={`Set ${photo.caption ?? `${photo.kind} photo`} as primary`}
                                 onClick={() => void choosePrimary(photo)}
                               >
-                                Set as primary
+                                {t("photosSection.setAsPrimary")}
                               </button>
                             )
                           ))}
@@ -898,7 +904,7 @@ export function PhotosSection({
                               setError(null);
                             }}
                           >
-                            Edit details
+                            {t("photosSection.editDetails")}
                           </ActionButton>
                         )}
                         <button
@@ -910,8 +916,8 @@ export function PhotosSection({
                           }}
                         >
                           {photo.kind === "local" && photo.deletion_pending
-                            ? "Unlink unavailable media"
-                            : "Unlink from this record"}
+                            ? t("photosSection.unlinkUnavailableMedia")
+                            : t("photosSection.unlinkFromThisRecord")}
                         </button>
                       </>
                     )}
@@ -932,24 +938,25 @@ export function PhotosSection({
           }}
           onLinked={() => {
             setLinking(false);
-            void refresh("Media linked to this record.", true).catch(() => {
-              setError(
-                "Media was linked, but Photos could not refresh. Reload this record.",
-              );
+            void refresh(
+              t("photosSection.mediaLinkedToThisRecord"),
+              true,
+            ).catch(() => {
+              setError(t("photosSection.mediaWasLinkedButPhotos"));
             });
           }}
         />
       )}
       {failedCopy && (
         <div className="notice notice--error" role="alert">
-          <p>External reference saved. Local copy could not be downloaded.</p>
+          <p>{t("photosSection.externalReferenceSavedLocalCopy")}</p>
           <button
             type="button"
             className="button--secondary"
             disabled={pending}
             onClick={() => void retryCopy()}
           >
-            Retry save
+            {t("photosSection.retrySave")}
           </button>
         </div>
       )}
@@ -958,10 +965,10 @@ export function PhotosSection({
           className="photo-dialog"
           title={
             editor === "local"
-              ? "Add new media"
+              ? t("photosSection.addNewMedia")
               : editor === "external"
-                ? "Add external image"
-                : "Edit photo details"
+                ? t("photosSection.addExternalImage")
+                : t("photosSection.editPhotoDetails")
           }
           onClose={() => {
             if (!pending) setEditor(null);
@@ -971,7 +978,7 @@ export function PhotosSection({
             {editor === "local" && (
               <label>
                 <FieldLabel as="span" required>
-                  Image file
+                  {t("photosSection.imageFile")}
                 </FieldLabel>
                 <input
                   ref={fileInput}
@@ -986,7 +993,7 @@ export function PhotosSection({
               <>
                 <label>
                   <FieldLabel as="span" required>
-                    HTTPS image URL
+                    {t("photosSection.httpsImageUrl")}
                   </FieldLabel>
                   <input
                     name="image_url"
@@ -1000,7 +1007,7 @@ export function PhotosSection({
                 </label>
                 <label>
                   <FieldLabel as="span" required>
-                    HTTPS source/page URL
+                    {t("photosSection.httpsSourcePageUrl")}
                   </FieldLabel>
                   <input
                     name="source_url"
@@ -1015,7 +1022,7 @@ export function PhotosSection({
               </>
             )}
             <label>
-              Caption
+              {t("photosSection.caption")}
               <textarea
                 name="caption"
                 maxLength={2000}
@@ -1024,7 +1031,7 @@ export function PhotosSection({
             </label>
             <label>
               <FieldLabel as="span" required={externalEditor}>
-                Attribution (shared media)
+                {t("photosSection.attributionSharedMedia")}
               </FieldLabel>
               <textarea
                 key={`${externalEditor ? "external" : "local"}:${mediaDefaults ? "configured" : "built-in"}`}
@@ -1043,7 +1050,7 @@ export function PhotosSection({
             {editor === "local" && (
               <>
                 <label>
-                  Licence label
+                  {t("photosSection.licenceLabel")}
                   <input
                     key={mediaDefaults ? "configured" : "built-in"}
                     name="licence_label"
@@ -1054,7 +1061,7 @@ export function PhotosSection({
                   />
                 </label>
                 <label>
-                  Licence URL
+                  {t("photosSection.licenceUrl")}
                   <input
                     key={mediaDefaults ? "configured" : "built-in"}
                     name="licence_url"
@@ -1071,7 +1078,7 @@ export function PhotosSection({
             {editing && (
               <label>
                 <FieldLabel as="span" required>
-                  Display order for this record
+                  {t("photosSection.displayOrderForThisRecord")}
                 </FieldLabel>
                 <input
                   name="display_order"
@@ -1083,12 +1090,7 @@ export function PhotosSection({
                 />
               </label>
             )}
-            {editing && (
-              <p>
-                Caption and order apply only to this record. Attribution and
-                external source details apply everywhere this media is used.
-              </p>
-            )}
+            {editing && <p>{t("photosSection.captionAndOrderApplyOnly")}</p>}
             {error && (
               <p className="notice notice--error" role="alert">
                 {error}
@@ -1097,10 +1099,10 @@ export function PhotosSection({
             <div className="actions">
               <button disabled={pending} type="submit">
                 {pending
-                  ? "Saving…"
+                  ? t("photosSection.saving")
                   : editor === "external"
-                    ? "Add image"
-                    : "Save"}
+                    ? t("photosSection.addImage")
+                    : t("photosSection.save")}
               </button>
               <button
                 className="button--secondary"
@@ -1110,7 +1112,7 @@ export function PhotosSection({
                   setEditor(null);
                 }}
               >
-                Cancel
+                {t("photosSection.cancel")}
               </button>
             </div>
           </form>
@@ -1127,11 +1129,7 @@ export function PhotosSection({
             if (!pending) setRemoving(null);
           }}
         >
-          <p>
-            Remove this record's link only. Its primary designation will be
-            cleared if selected. The media asset, other record links, and
-            identity cover references remain in the Gallery.
-          </p>
+          <p>{t("photosSection.removeThisRecordSLink")}</p>
           {error && (
             <p className="notice notice--error" role="alert">
               {error}
@@ -1144,7 +1142,9 @@ export function PhotosSection({
               type="button"
               onClick={() => void confirmRemove()}
             >
-              {pending ? "Unlinking…" : "Unlink from this record"}
+              {pending
+                ? t("photosSection.unlinking")
+                : t("photosSection.unlinkFromThisRecord")}
             </button>
             <button
               className="button--secondary"
@@ -1154,7 +1154,7 @@ export function PhotosSection({
                 setRemoving(null);
               }}
             >
-              Cancel
+              {t("photosSection.cancel")}
             </button>
           </div>
         </PhotoDialog>
