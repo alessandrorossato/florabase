@@ -30,6 +30,9 @@ import {
 } from "./api";
 import { QuickAddNameField, type NameChoice } from "./NameField";
 import "./quick-add.css";
+import { getT } from "../i18n";
+import { quickAddCatalog } from "../i18n/catalogs/quickAdd";
+const t = getT(quickAddCatalog);
 
 type Origin = "unknown" | "purchased" | "gift_exchange";
 type Material = "plant" | "plant_group";
@@ -48,9 +51,9 @@ function apiMessage(failure: unknown): string {
       if (typeof message === "string" && message) return message;
     }
     if (Array.isArray(detail))
-      return "Florabase could not accept these details. Check the name, count and date, then try again.";
+      return t("quickAddScreen.florabaseCouldNotAcceptThese");
   }
-  return "Florabase could not add the plant. Your details are still here.";
+  return t("quickAddScreen.florabaseCouldNotAddThe");
 }
 
 /** QUICK-ADD-001: add a purchased or gifted plant in one short form. */
@@ -122,12 +125,12 @@ export function QuickAddScreen() {
 
   function request(): QuickAddRequest | string {
     const trimmed = name.trim();
-    if (!trimmed) return "Enter a scientific name.";
+    if (!trimmed) return t("quickAddScreen.enterAScientificName");
     let quantity: QuickAddRequest["quantity"] = null;
     if (material === "plant_group") {
       const value = Number(count);
       if (!/^\d+$/.test(count.trim()) || value < 1)
-        return "Enter how many plants the group holds (1 or more).";
+        return t("quickAddScreen.enterHowManyPlantsThe");
       quantity = { value, is_approximate: quantityKind === "approximate" };
     }
     return {
@@ -212,13 +215,15 @@ export function QuickAddScreen() {
   return (
     <Page titleId="quick-add-title" className="workspace--quick-add">
       <PageHeader
-        title="Quick add plant"
+        title={t("quickAddScreen.quickAddPlant")}
         titleId="quick-add-title"
-        eyebrow="Collection"
-        description="Add a plant or group in one step. A WFO name creates its botanical identity, linked, at the same time."
+        eyebrow={t("quickAddScreen.collection")}
+        description={t("quickAddScreen.addAPlantOrGroup")}
       />
       {references.status === "loading" && (
-        <LoadingState>Loading collection references…</LoadingState>
+        <LoadingState>
+          {t("quickAddScreen.loadingCollectionReferences")}
+        </LoadingState>
       )}
       {references.status === "error" && (
         <ErrorState
@@ -227,7 +232,7 @@ export function QuickAddScreen() {
             setAttempt((value) => value + 1);
           }}
         >
-          Could not load your collection references.
+          {t("quickAddScreen.couldNotLoadYourCollection")}
         </ErrorState>
       )}
       {references.status === "ready" && (
@@ -237,15 +242,21 @@ export function QuickAddScreen() {
         >
           {added && (
             <p role="status" className="notice quick-add-added">
-              Added {added.record_kind === "plant" ? "plant" : "plant group"} of{" "}
-              <a href={recordHref(added)}>{added.identity_display_label}</a>
+              {t("quickAddScreen.added")}{" "}
+              {added.record_kind === "plant"
+                ? "plant"
+                : t("quickAddScreen.plantGroup")}{" "}
+              {t.rich("quickAddScreen.of", {
+                identity_display_label: added.identity_display_label,
+                a: (chunks) => <a href={recordHref(added)}>{chunks}</a>,
+              })}
               {added.identity_created
                 ? added.wfo_linked
-                  ? " · new identity linked to WFO"
-                  : " · new identity, not linked to WFO"
+                  ? t("quickAddScreen.newIdentityLinkedToWfo")
+                  : t("quickAddScreen.newIdentityNotLinkedTo")
                 : added.wfo_linked
-                  ? " · existing identity, linked to WFO"
-                  : " · existing identity, not linked to WFO"}
+                  ? t("quickAddScreen.existingIdentityLinkedToWfo")
+                  : t("quickAddScreen.existingIdentityNotLinkedTo")}
               .
             </p>
           )}
@@ -270,7 +281,9 @@ export function QuickAddScreen() {
           {choice.kind !== "existing" && (
             <div className="quick-add-row">
               <div className="field">
-                <label htmlFor={ids.cultivar}>Cultivar</label>
+                <label htmlFor={ids.cultivar}>
+                  {t("quickAddScreen.cultivar")}
+                </label>
                 <input
                   id={ids.cultivar}
                   value={cultivar}
@@ -281,7 +294,9 @@ export function QuickAddScreen() {
                 />
               </div>
               <div className="field">
-                <label htmlFor={ids.common}>Common name</label>
+                <label htmlFor={ids.common}>
+                  {t("quickAddScreen.commonName")}
+                </label>
                 <input
                   id={ids.common}
                   value={commonName}
@@ -294,7 +309,7 @@ export function QuickAddScreen() {
             </div>
           )}
           <fieldset className="quick-add-material">
-            <legend>What are you adding?</legend>
+            <legend>{t("quickAddScreen.whatAreYouAdding")}</legend>
             <label className="checkbox-label">
               <input
                 type="radio"
@@ -305,7 +320,7 @@ export function QuickAddScreen() {
                   setMaterial("plant");
                 }}
               />
-              One plant
+              {t("quickAddScreen.onePlant")}
             </label>
             <label className="checkbox-label">
               <input
@@ -317,13 +332,13 @@ export function QuickAddScreen() {
                   setMaterial("plant_group");
                 }}
               />
-              A group of plants
+              {t("quickAddScreen.aGroupOfPlants")}
             </label>
             {material === "plant_group" && (
               <div className="quick-add-row">
                 <div className="field">
                   <FieldLabel required htmlFor={ids.count}>
-                    How many
+                    {t("quickAddScreen.howMany")}
                   </FieldLabel>
                   <input
                     id={ids.count}
@@ -346,14 +361,14 @@ export function QuickAddScreen() {
                       );
                     }}
                   />
-                  Approximate count
+                  {t("quickAddScreen.approximateCount")}
                 </label>
               </div>
             )}
           </fieldset>
           <div className="quick-add-row">
             <div className="field">
-              <label htmlFor={ids.label}>Label</label>
+              <label htmlFor={ids.label}>{t("quickAddScreen.label")}</label>
               <input
                 id={ids.label}
                 value={label}
@@ -364,8 +379,8 @@ export function QuickAddScreen() {
               />
             </div>
             <ReferencePicker
-              label="Location"
-              placeholder="Not recorded"
+              label={t("quickAddScreen.location")}
+              placeholder={t("quickAddScreen.notRecorded")}
               disabled={saving}
               choices={locationsForScope(references.locations, "plants").map(
                 (location) => ({
@@ -380,8 +395,8 @@ export function QuickAddScreen() {
           </div>
           <div className="quick-add-row">
             <ReferencePicker
-              label="Supplier"
-              placeholder="Not recorded"
+              label={t("quickAddScreen.supplier")}
+              placeholder={t("quickAddScreen.notRecorded")}
               disabled={saving}
               choices={references.suppliers.map((supplier) => ({
                 id: supplier.id,
@@ -394,7 +409,7 @@ export function QuickAddScreen() {
               }}
             />
             <div className="field">
-              <label htmlFor={ids.origin}>Origin</label>
+              <label htmlFor={ids.origin}>{t("quickAddScreen.origin")}</label>
               <select
                 id={ids.origin}
                 value={origin}
@@ -403,22 +418,28 @@ export function QuickAddScreen() {
                   setOrigin(event.currentTarget.value as Origin);
                 }}
               >
-                <option value="unknown">Not recorded</option>
-                <option value="purchased">Purchased</option>
-                <option value="gift_exchange">Gift or exchange</option>
+                <option value="unknown">
+                  {t("quickAddScreen.notRecorded")}
+                </option>
+                <option value="purchased">
+                  {t("quickAddScreen.purchased")}
+                </option>
+                <option value="gift_exchange">
+                  {t("quickAddScreen.giftOrExchange")}
+                </option>
               </select>
             </div>
           </div>
           <PartialDateField
             id="quick-add-entry-date"
-            label="In the collection since"
+            label={t("quickAddScreen.inTheCollectionSince")}
             hidePrecisionLabel
             value={entryDate}
             disabled={saving}
             onChange={setEntryDate}
           />
           <div className="field field--full">
-            <label htmlFor={ids.notes}>Notes</label>
+            <label htmlFor={ids.notes}>{t("quickAddScreen.notes")}</label>
             <textarea
               id={ids.notes}
               rows={2}
@@ -432,7 +453,9 @@ export function QuickAddScreen() {
           {error && <p role="alert">{error}</p>}
           <div className="form-actions">
             <button type="submit" value="open" disabled={saving || !token}>
-              {saving ? "Adding…" : "Add and open"}
+              {saving
+                ? t("quickAddScreen.adding")
+                : t("quickAddScreen.addAndOpen")}
             </button>
             <button
               type="submit"
@@ -440,7 +463,7 @@ export function QuickAddScreen() {
               className="button--secondary"
               disabled={saving || !token}
             >
-              Add and add another
+              {t("quickAddScreen.addAndAddAnother")}
             </button>
           </div>
         </form>
