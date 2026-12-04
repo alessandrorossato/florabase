@@ -35,9 +35,33 @@ under **Explore**:
 - **OpenStreetMap tiles**: adds an optional street-level basemap when zooming in on provenance sites
   in **Explore** → **Geography** → **Collection origins**.
 
-In every case, external or snapshot data is **proposal-based**: a reference source proposes a link or
-range, and you decide whether to confirm it. Nothing overwrites your own collection records or manual
-notes automatically.
+In every case for existing or manually created identities, external or snapshot data is
+**proposal-based**: a reference source proposes a link or range, and you decide whether to confirm
+it. Nothing overwrites your own collection records or manual notes automatically.
+
+## Browsing the local botanical catalogue
+
+When the local WFO snapshot is installed, you can open **Browse catalogue** from **Explore** →
+**Botanical identities** or **Explore** → **Taxonomy** to search all names in WFO or drill down
+through **All families › Family › Genus › Taxa** completely offline.
+
+Selecting one or more taxa and choosing **Add to collection** uses a narrow, documented exception
+to the manual proposal rule ([ADR 0016](../decisions/0016-catalog-auto-enrichment.md)):
+
+- Because you explicitly picked the WFO taxon for a brand-new identity, Florabase confirms its WFO
+  link automatically (synonyms resolve to their accepted WFO taxon, and cultivars are never created
+  from the catalogue).
+- If the local Kew WCVP v16 index is installed and the deterministic matcher finds a unique, exact,
+  conflict-free accepted match, Florabase links WCVP and — when **Apply WCVP native range (when
+  empty)** is kept enabled and mappable native places exist — applies the native range with full
+  frozen proposal provenance.
+- Ambiguous, conflicting, unmapped, or higher-rank WCVP cases never guess: the identity is still
+  created with its confirmed WFO link and marked with a **Needs review** badge whenever WCVP v16 is
+  ready, so you can review and confirm WCVP manually.
+- Existing identities with the same scientific name are never duplicated or overwritten; they appear
+  as conflicts with an optional **Link this identity instead** action.
+- Every link or applied range can be undone at any time with the standard **Unlink WFO**, **Unlink
+  WCVP**, and **Native range** removal controls.
 
 ## Checking which sources are used
 

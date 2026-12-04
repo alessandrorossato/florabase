@@ -1,6 +1,6 @@
-# ADR 0014: Narrow catalogue auto-enrichment exception (`CATALOG-001`)
+# ADR 0016: Narrow catalogue auto-enrichment exception (`CATALOG-001`)
 
-Status: draft (provisional number `0014`; `0012` and `0013` are reserved by batch 16a/16d — confirm final sequence number at integration time).
+Status: accepted (`CATALOG-001`, batch 16e).
 
 ## Context
 

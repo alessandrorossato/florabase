@@ -33,7 +33,8 @@ export type Section =
   | "data-sources"
   | "about"
   | "media"
-  | "quick-add";
+  | "quick-add"
+  | "reference-catalog";
 
 export type WorkspaceId =
   "today" | "collection" | "activity" | "explore" | "sourcing" | "settings";
@@ -221,6 +222,12 @@ export const primaryWorkspaces = workspaces.filter(
 );
 
 export function workspaceOf(section: Section): Workspace {
+  if (section === "reference-catalog") {
+    return (
+      workspaces.find((workspace) => workspace.id === "explore") ??
+      workspaces[0]
+    );
+  }
   return (
     workspaces.find((workspace) =>
       workspace.destinations.some((item) => item.section === section),

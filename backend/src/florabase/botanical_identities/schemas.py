@@ -113,6 +113,7 @@ class BotanicalIdentityResponse(BaseModel):
 
     collection_counts: IdentityCollectionCounts | None = None
     synonyms: list[str] = Field(default_factory=list)
+    needs_enrichment_review: bool = Field(default_factory=bool)
 
     @classmethod
     def from_model(
@@ -123,6 +124,7 @@ class BotanicalIdentityResponse(BaseModel):
         compact_external_cover_url: str | None = None,
         collection_counts: IdentityCollectionCounts | None = None,
         synonyms: list[str] | None = None,
+        needs_enrichment_review: bool = False,
     ) -> Self:
         display_label = format_identity_display_label(
             botanical_identity.scientific_name,
@@ -143,6 +145,7 @@ class BotanicalIdentityResponse(BaseModel):
                 "compact_external_cover_url": compact_external_cover_url,
                 "collection_counts": collection_counts,
                 "synonyms": synonyms or [],
+                "needs_enrichment_review": needs_enrichment_review,
             }
         )
 

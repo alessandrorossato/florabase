@@ -2088,6 +2088,25 @@
       "status": "verified"
     },
     {
+      "id": "CATALOG-001",
+      "category": "taxonomy",
+      "description": "Add a browsable local WFO botanical catalogue with one-click bulk collection add and strictly gated local WCVP enrichment",
+      "acceptance_criteria": [
+        "Synchronous authenticated GET /api/v1/reference-catalog/wfo/{search,families,families/{id}/genera,genera/{id}/taxa} endpoints use opaque keyset/index cursors, bounded filtered scans (SCAN_CAP=5000 with partial=true and next_cursor), lazy double-checked FamilyGeneraCache, homonym-genus ancestor isolation, and zero network calls",
+        "Owner-only CSRF-protected POST /api/v1/botanical-identities/from-catalog commits per entry, creates non-cultivar identities with confirmed WfoLink (method=catalog_selection), auto-links WCVP and applies empty native ranges only on deterministic auto_eligible matches with >=1 mappable ADD place (inner savepoint around apply()), resolves synonyms with in-batch dedupe, reports existing-name conflicts without overwriting, and enforces FLORABASE_DEMO_READONLY",
+        "BotanicalIdentityResponse exposes pure DB-derived needs_enrichment_review and the UI displays the Needs review badge only when WCVP v16 is installed and ready",
+        "Lazy-loaded #/reference-catalog screen uses the referenceCatalog i18n catalog (zero literal UI strings), supports Family->Genus->Taxa drill-down, prefix search, rank/synonym filters, Load more on partial scans, sticky selection tray, result TaskDialog with conflict linking, and preparing/unavailable states; ADR 0016 documents the narrow auto-enrichment exception"
+      ],
+      "dependencies": [
+        "TAXONOMY-003",
+        "REF-SETUP-001",
+        "BOTANICAL-MATCH-1A",
+        "I18N-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "PHYLOGENY-001",
       "category": "phylogeny",
       "description": "Review a separate educational collection phylogenetic tree",

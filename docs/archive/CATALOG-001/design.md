@@ -1,9 +1,9 @@
 # CATALOG-001 Phase 1 Design Note: Browsable Botanical Catalogue & Local One-Click Enrichment
 
-- **Branch**: `feat/catalog-001` (base `origin/main` `524da276`; realign onto `origin/main` after batch 16e `I18N-001` merges before Phase 2)
-- **Batch**: 16f · **Alembic migration**: None · **Network calls**: None · **SQLite schema changes**: None
-- **ADR draft**: [ADR 0014 (provisional): Narrow catalogue auto-enrichment exception](../../decisions/0014-catalog-auto-enrichment.md)
-- **Status**: Phase 1 approved with rulings folded in below; awaiting batch 16e (`I18N-001`) on `origin/main` to start Phase 2.
+- **Branch**: `feat/catalog-001` (realigned onto `origin/main` `4a5a44b8` after batch 16d `I18N-001` merged)
+- **Batch**: 16e · **Alembic migration**: None · **Network calls**: None · **SQLite schema changes**: None
+- **ADR**: [ADR 0016: Narrow catalogue auto-enrichment exception](../../decisions/0016-catalog-auto-enrichment.md)
+- **Status**: Phase 1 rulings folded in; Phase 2 implemented.
 
 ---
 

@@ -2,6 +2,54 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-04 — Browsable local WFO botanical catalogue & gated WCVP enrichment (`CATALOG-001`)
+
+- On `feat/catalog-001` realigned onto `origin/main` `4a5a44b8` (writer `neon-catalog-001`; no
+  Alembic migration; zero outbound network calls; SQLite schemas untouched; `CATALOG-001` registered
+  next to `TAXONOMY-003` in `docs/features.json` as `implemented` and in
+  `docs/release/scope-v1.json` as `best-effort`; [ADR 0016](decisions/0016-catalog-auto-enrichment.md)).
+- Backend (`backend/src/florabase/reference_catalog/`, `taxonomy/{schemas,service}.py`,
+  `botanical_identities/{schemas,api}.py`, `api/router.py`):
+  - Added synchronous `def` browse routes (`GET /api/v1/reference-catalog/wfo/{search,families,families/{id}/genera,genera/{id}/taxa}`)
+    backed by opaque keyset/index cursors, bounded filtered scans (`SCAN_CAP=5000` returning
+    `partial: true` + `next_cursor` at last examined key), a lazy double-checked `FamilyGeneraCache`
+    auto-invalidated on index/seal change, homonym-genus ancestor isolation for flagged pairs only,
+    hybrid-genus `[name + " ", name + "!")` range queries, and bounded `in_collection_identity_id`
+    lookups.
+  - Added owner-only CSRF-protected `POST /api/v1/botanical-identities/from-catalog` (up to 200 WFO
+    IDs) with per-entry commits (releasing `pg_advisory_xact_lock` per entry), synonym resolution
+    and in-batch dedupe, optional `TaxonomyEvidence.method="catalog_selection"` (omitted when
+    `None`), strictly gated WCVP v16 auto-linking (`auto_eligible` only, no fuzzy fallback, no
+    synthetic Golden evidence, no cultivars), empty-only native-range application skipping `apply()`
+    on zero mappable `ADD` places with an inner savepoint around `apply()`, existing-name conflict
+    reporting, `503` `taxonomy_preparing` / `taxonomy_unavailable` codes, and `FLORABASE_DEMO_READONLY`
+    enforcement.
+  - Added pure DB-derived `needs_enrichment_review` to `BotanicalIdentityResponse` via
+    `wfo_links.evidence->>'method' = 'catalog_selection'` outer-joined with `wcvp_links`.
+  - Regenerated `backend/openapi.json` and `frontend/src/api/schema.d.ts`.
+- Frontend (`frontend/src/reference-catalog/`, `frontend/src/i18n/{catalogs,locales/en}/referenceCatalog.*`,
+  `botanical-identities/BotanicalIdentityScreen.tsx`, `taxonomy/TaxonomyScreen.tsx`, `App.tsx`,
+  `shell/navigation.ts`):
+  - Added lazy-loaded `#/reference-catalog` screen with `referenceCatalog` i18n catalog (ICU
+    plurals, `formatNumber`, zero hard-coded UI strings), Family → Genus → Taxa drill-down, prefix
+    search, rank and synonym filters, partial-scan `"Load more"`, sticky selection tray, result
+    `TaskDialog` with `"Link this identity instead"` on conflicts, preparing/unavailable states
+    mirroring Settings → Data sources, and read-only demo hiding.
+  - Added `"Browse catalogue"` entry links on `Botanical identities` and `Explore → Taxonomy`, and
+    the `"Needs review"` badge on Botanical identities list/detail shown only when WCVP v16 is
+    installed and ready.
+- Docs & tests: added [ADR 0016](decisions/0016-catalog-auto-enrichment.md), updated
+  [docs/user-guide/reference-data.md](user-guide/reference-data.md) and
+  [docs/archive/CATALOG-001/design.md](archive/CATALOG-001/design.md), registered all new paths and
+  tests in `scripts/verification-impact.json`, and added unit, PostgreSQL integration, and Vitest
+  suites (`test_reference_catalog_browse.py`, `test_reference_catalog_api.py`,
+  `test_reference_catalog_integration.py`, `ReferenceCatalogScreen.test.tsx`,
+  `BotanicalIdentityEnrichmentBadge.test.tsx`).
+- Checks: whole-tree `ruff check .`, `ruff format --check .`, `mypy`, `tsc -b`,
+  `eslint . --max-warnings 0`, `prettier --check .`, `make api-check`, `scripts/check-features.py`,
+  `scripts/check-doc-links.py`, full backend unit suite, PostgreSQL integration suite
+  (`test_reference_catalog_integration.py`), and full Vitest suite.
+
 ## 2026-12-04 — Request identifier correlation and unhandled-error logging (`ENG-04`)
 
 - On `feat/eng-04-request-id` from `origin/main` `4e673ce0`, merged `origin/main` `0ab9a463`
