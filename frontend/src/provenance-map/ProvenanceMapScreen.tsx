@@ -98,7 +98,7 @@ export function ProvenanceMapScreen() {
         )}
         tools={
           <DirectoryTools
-            name="Collection origins"
+            name={t("provenanceMapScreen.collectionOrigins")}
             search={
               <DirectorySearch
                 id="origins-query"
@@ -172,8 +172,8 @@ export function ProvenanceMapScreen() {
               ...(!view.state.seed_lots
                 ? [
                     {
-                      label: "SeedLots",
-                      value: "Excluded",
+                      label: t("provenanceMapScreen.seedlots"),
+                      value: t("provenanceMapScreen.excluded"),
                       onRemove: () => {
                         view.update("seed_lots", true);
                       },
@@ -184,7 +184,7 @@ export function ProvenanceMapScreen() {
                 ? [
                     {
                       label: t("provenanceMapScreen.vegetativeLots"),
-                      value: "Excluded",
+                      value: t("provenanceMapScreen.excluded"),
                       onRemove: () => {
                         view.update("cuttings", true);
                       },
@@ -195,7 +195,7 @@ export function ProvenanceMapScreen() {
                 ? [
                     {
                       label: t("provenanceMapScreen.plantsAndPlantgroups"),
-                      value: "Excluded",
+                      value: t("provenanceMapScreen.excluded"),
                       onRemove: () => {
                         view.update("plants", true);
                       },

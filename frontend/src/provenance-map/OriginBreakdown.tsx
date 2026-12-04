@@ -109,7 +109,7 @@ export function OriginBreakdown({
                         t("originBreakdown.noNamedGeographicPlace")}
                     </span>
                     <small>
-                      {t("originBreakdown.directlyLinkedRecords2", {
+                      {t("originBreakdown.totalDirectlyLinkedRecords", {
                         total: String(item.usage.total),
                       })}
                     </small>

@@ -254,7 +254,16 @@ export function ProvenanceMap({
       if (slot) slotsRef.current.set(site.id, slot);
       const marker = createMarker(position(site), {
         icon: markerIcon(false, site.usage?.total === 0),
-        title: `${site.name} · ${site.geographic_place_path ?? "No named geographic place"} · ${String(site.usage?.total ?? "Unknown")} linked ${site.usage?.total === 1 ? "record" : "records"}`,
+        title: t("provenanceMap.linked", {
+          name: site.name,
+          value:
+            site.geographic_place_path ??
+            t("provenanceMap.noNamedGeographicPlace"),
+          value2: String(site.usage?.total ?? t("provenanceMap.unknown")),
+          value3: t("provenanceMap.recordNoun", {
+            count: site.usage?.total ?? 0,
+          }),
+        }),
         keyboard: true,
         autoPanOnFocus: false,
         riseOnHover: true,

@@ -198,7 +198,7 @@ export function OriginInspector({
             <p className="origins-site-counts">
               {t.rich("originInspector.directlyLinkedBotanical", {
                 total: String(selected.usage.total),
-                value: t("originInspector.records2", {
+                value: t("originInspector.recordsCount", {
                   count: selected.usage.total,
                 }),
                 length: String(groups.length),
@@ -278,7 +278,7 @@ export function OriginInspector({
                     <small>
                       {t("originInspector.linkedIdentities", {
                         total: String(site.usage.total),
-                        value: t("originInspector.records2", {
+                        value: t("originInspector.recordsCount", {
                           count: site.usage.total,
                         }),
                         length: String(identityGroups(site.records).length),
