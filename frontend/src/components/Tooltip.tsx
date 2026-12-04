@@ -286,14 +286,7 @@ export function Tooltip({
           close(true);
         }}
         onKeyDownCapture={(event) => {
-          if (
-            [
-              t("tooltip.enter"),
-              " ",
-              t("tooltip.arrowdown"),
-              t("tooltip.arrowup"),
-            ].includes(event.key)
-          )
+          if (["Enter", " ", "ArrowDown", "ArrowUp"].includes(event.key))
             close(true);
         }}
       >

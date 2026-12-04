@@ -29,12 +29,7 @@ function eligible(taxon: WcvpTaxon) {
   return (
     taxon.status === "Accepted" &&
     taxon.accepted_id === taxon.external_id &&
-    [
-      t("nativeRangeEnrichmentPanel.species"),
-      t("nativeRangeEnrichmentPanel.subspecies"),
-      t("nativeRangeEnrichmentPanel.variety"),
-      t("nativeRangeEnrichmentPanel.form"),
-    ].includes(taxon.rank)
+    ["Species", "Subspecies", "Variety", "Form"].includes(taxon.rank)
   );
 }
 

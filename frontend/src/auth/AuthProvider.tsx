@@ -719,7 +719,7 @@ async function executeProtectedFetch<T>(
     if (externalSignal?.aborted) {
       throw new DOMException(
         t("authProvider.theOperationWasAborted"),
-        t("authProvider.aborterror"),
+        "AbortError",
       );
     }
     if (!isCurrentContext()) throw new StaleAuthEpochError();
@@ -963,10 +963,7 @@ export async function openProtectedTab({
 export function getSession(signal?: AbortSignal): Promise<SessionResponse> {
   if (signal?.aborted) {
     return Promise.reject(
-      new DOMException(
-        t("authProvider.theOperationWasAborted"),
-        t("authProvider.aborterror"),
-      ),
+      new DOMException(t("authProvider.theOperationWasAborted"), "AbortError"),
     );
   }
   const request = fetchJson<SessionResponse>("/api/v1/auth/session", {
@@ -978,7 +975,7 @@ export function getSession(signal?: AbortSignal): Promise<SessionResponse> {
       reject(
         new DOMException(
           t("authProvider.theOperationWasAborted"),
-          t("authProvider.aborterror"),
+          "AbortError",
         ),
       );
     };

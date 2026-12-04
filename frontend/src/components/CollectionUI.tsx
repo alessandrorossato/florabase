@@ -499,14 +499,7 @@ export function DetailTabs<TabId extends string>({
             onSelect(tab.id);
           }}
           onKeyDown={(event) => {
-            if (
-              ![
-                t("collectionUI.arrowleft"),
-                t("collectionUI.arrowright"),
-                t("collectionUI.home"),
-                t("collectionUI.end"),
-              ].includes(event.key)
-            )
+            if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key))
               return;
             event.preventDefault();
             const index = tabs.findIndex(({ id }) => id === selected);
