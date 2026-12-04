@@ -427,8 +427,8 @@ export function BotanicalProfilePanel({
                     disabled={saveState.status === "saving"}
                   >
                     {saveState.status === "saving"
-                      ? "Saving profile…"
-                      : "Save profile"}
+                      ? t("botanicalProfilePanel.savingProfile")
+                      : t("botanicalProfilePanel.saveProfile")}
                   </button>
                 }
               />

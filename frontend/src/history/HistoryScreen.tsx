@@ -207,8 +207,8 @@ export function HistoryScreen() {
             />
             <span id="history-year-help" role={yearError ? "alert" : undefined}>
               {yearError
-                ? "Enter a year from 1 to 9999."
-                : "Leave empty for every year."}
+                ? t("historyScreen.enterAYearFrom1")
+                : t("historyScreen.leaveEmptyForEveryYear")}
             </span>
           </div>
         </ActivityPageHeader>
@@ -241,8 +241,8 @@ export function HistoryScreen() {
               {!data.items.length ? (
                 <p className="empty-state">
                   {data.total
-                    ? "No entries on this page."
-                    : "No recorded activity matches these filters."}
+                    ? t("historyScreen.noEntriesOnThisPage")
+                    : t("historyScreen.noRecordedActivityMatchesThese")}
                 </p>
               ) : (
                 <ol className="history-list">

@@ -464,7 +464,7 @@ export function SowingDescendantWizard({
                 <>
                   <p className="field--full recorded-origin">
                     <a href={`#/sowings/${sowing.id}`}>
-                      {recordName(sowing, "Sowing")}
+                      {recordName(sowing, t("sowingDescendantWizard.sowing"))}
                     </a>
                   </p>
                   <PlantEntryDateField
@@ -525,8 +525,12 @@ export function SowingDescendantWizard({
                     aria-live="polite"
                   >
                     {resultingLifecycle === "active"
-                      ? "The Sowing stays active; descendant counts do not complete it automatically."
-                      : `The Sowing will be marked ${resultingLifecycle} in the same operation.`}
+                      ? t(
+                          "sowingDescendantWizard.theSowingStaysActiveDescendant",
+                        )
+                      : t("sowingDescendantWizard.theSowingWillBeMarked", {
+                          resultingLifecycle,
+                        })}
                   </p>
                   {completionOutcome}
                 </div>
@@ -536,7 +540,7 @@ export function SowingDescendantWizard({
           submit={
             <button type="submit" disabled={pending}>
               {pending
-                ? "Creating…"
+                ? t("sowingDescendantWizard.creating")
                 : `Create ${kind === "plant" ? "Plant" : "Plant group"}`}
             </button>
           }

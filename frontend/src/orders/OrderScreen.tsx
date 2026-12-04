@@ -1510,8 +1510,8 @@ export function OrderScreen({
                       <h3>{t("orderScreen.noOrdersFound")}</h3>
                       <p>
                         {view.state.q || view.state.supplier_id
-                          ? "Try another search or Supplier."
-                          : "Record a purchase, then add or link its physical seed lots."}
+                          ? t("orderScreen.tryAnotherSearchOrSupplier")
+                          : t("orderScreen.recordAPurchaseThenAdd")}
                       </p>
                     </div>
                   )}
@@ -1580,7 +1580,8 @@ export function OrderScreen({
                               secondary={
                                 <>
                                   {orderDate(order.ordered_on)} ·{" "}
-                                  {order.supplier?.name ?? "Supplier unknown"}
+                                  {order.supplier?.name ??
+                                    t("orderScreen.supplierUnknown")}
                                 </>
                               }
                               summary={

@@ -619,10 +619,10 @@ export function HarvestForm({
           submit={
             <button type="submit" disabled={pending || !choices}>
               {pending
-                ? "Saving…"
+                ? t("harvestForm.saving")
                 : harvest
-                  ? "Save harvest"
-                  : "Record Harvest"}
+                  ? t("harvestForm.saveHarvest")
+                  : t("harvestForm.recordHarvest2")}
             </button>
           }
           cancel={

@@ -403,14 +403,17 @@ function RelatedSowings({ sowings }: { sowings: SowingResponse[] | null }) {
               <p>
                 {sowing.quantity
                   ? `${sowing.quantity.is_approximate ? "~" : ""}${sowing.quantity.value} ${sowing.quantity.kind === "seed_count" ? "seeds used" : `${sowing.quantity.unit ?? "weight"} used`}`
-                  : "Quantity used not recorded"}
+                  : t("seedLotScreen.quantityUsedNotRecorded")}
               </p>
               <p>
                 {sowing.germinated_count === null
-                  ? "Germination not recorded"
+                  ? t("seedLotScreen.germinationNotRecorded")
                   : `${String(sowing.germinated_count)} germinated`}
               </p>
-              <p>{sowing.location?.display_path ?? "Location not recorded"}</p>
+              <p>
+                {sowing.location?.display_path ??
+                  t("seedLotScreen.locationNotRecorded")}
+              </p>
             </>
           }
         />
@@ -776,26 +779,27 @@ function Detail({
                         {summarySupplier.name}
                       </a>
                     ) : (
-                      "Supplier not recorded"
+                      t("seedLotScreen.supplierNotRecorded")
                     )}
                   </p>
                   {lot.order_id && (
                     <small className="field-help">
                       {linkedTransaction?.supplier
-                        ? "From linked Order"
+                        ? t("seedLotScreen.fromLinkedOrder")
                         : linkedTransaction
-                          ? "Recorded on this seed lot; Order Supplier not recorded"
-                          : "Recorded on this seed lot"}
+                          ? t("seedLotScreen.recordedOnThisSeedLot2")
+                          : t("seedLotScreen.recordedOnThisSeedLot")}
                     </small>
                   )}
                   <p className="seed-secondary-fact">
                     {t("seedLotScreen.order")}{" "}
                     {lot.order ? (
                       <a href={`#/orders/${lot.order.id}`}>
-                        {lot.order.order_reference ?? "Purchase order"}
+                        {lot.order.order_reference ??
+                          t("seedLotScreen.purchaseOrder")}
                       </a>
                     ) : (
-                      "Not linked"
+                      t("seedLotScreen.notLinked")
                     )}
                   </p>
                   <p className="seed-secondary-fact">
@@ -817,7 +821,7 @@ function Detail({
                         {lot.provenance_site.name}
                       </a>
                     ) : (
-                      "Provenance site not recorded"
+                      t("seedLotScreen.provenanceSiteNotRecorded")
                     )}
                   </p>
                   <p>
@@ -828,7 +832,7 @@ function Detail({
                         {lot.material_provenance.display_path}
                       </a>
                     ) : (
-                      "Material provenance not recorded"
+                      t("seedLotScreen.materialProvenanceNotRecorded")
                     )}
                   </p>
                 </section>
@@ -1877,8 +1881,8 @@ export function SeedLotScreen({
               (form.supplierId
                 ? ((selected?.supplier_id === form.supplierId
                     ? selected.supplier?.name
-                    : null) ?? "Recorded Supplier")
-                : "Not recorded")}{" "}
+                    : null) ?? t("seedLotScreen.recordedSupplier"))
+                : t("seedLotScreen.notRecorded"))}{" "}
             {t("seedLotScreen.acquisitionDate2", {
               dateLabel: dateLabel(form.acquisitionDate),
             })}
@@ -2458,10 +2462,10 @@ export function SeedLotScreen({
             <>
               <button type="submit" disabled={pending}>
                 {pending
-                  ? "Saving…"
+                  ? t("seedLotScreen.saving")
                   : selected
-                    ? "Save changes"
-                    : "Add seed lot"}
+                    ? t("seedLotScreen.saveChanges")
+                    : t("seedLotScreen.addSeedLot")}
               </button>
               {!selected && (
                 <button
@@ -2788,7 +2792,12 @@ export function SeedLotScreen({
                                 />
                               }
                               name={
-                                <>{recordName(lot, "Unlabelled seed lot")}</>
+                                <>
+                                  {recordName(
+                                    lot,
+                                    t("seedLotScreen.unlabelledSeedLot"),
+                                  )}
+                                </>
                               }
                               secondary={
                                 <>
@@ -3255,7 +3264,9 @@ export function SeedLotScreen({
                 )}
                 <div className="actions">
                   <button type="submit" disabled={contextSaving}>
-                    {contextSaving ? "Creating…" : "Create and select"}
+                    {contextSaving
+                      ? t("seedLotScreen.creating")
+                      : t("seedLotScreen.createAndSelect")}
                   </button>
                   <button
                     type="button"

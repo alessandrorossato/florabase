@@ -384,7 +384,9 @@ function SupplierDetail({
                   <LifecycleStatus
                     state={supplier.retired_at ? "retired" : "active"}
                   >
-                    {supplier.retired_at ? "Retired" : "Active"}
+                    {supplier.retired_at
+                      ? t("supplierScreen.retired")
+                      : t("supplierScreen.active")}
                   </LifecycleStatus>
                 ),
               },
@@ -414,7 +416,9 @@ function SupplierDetail({
         secondary={<span>{kindLabels[supplier.kind]}</span>}
         status={
           <LifecycleStatus state={supplier.retired_at ? "retired" : "active"}>
-            {supplier.retired_at ? "Retired" : "Active"}
+            {supplier.retired_at
+              ? t("supplierScreen.retired")
+              : t("supplierScreen.active")}
           </LifecycleStatus>
         }
         editLabel={t("supplierScreen.editSupplier")}
@@ -444,7 +448,9 @@ function SupplierDetail({
                 );
               }}
             >
-              {supplier.retired_at ? "Reactivate supplier" : "Retire supplier"}
+              {supplier.retired_at
+                ? t("supplierScreen.reactivateSupplier")
+                : t("supplierScreen.retireSupplier")}
             </button>
           </OverflowMenu>
         }
@@ -1272,10 +1278,10 @@ export function SupplierScreen({
           submit={
             <button type="submit" disabled={pending}>
               {pending
-                ? "Saving supplier…"
+                ? t("supplierScreen.savingSupplier")
                 : target
-                  ? "Save supplier"
-                  : "Add supplier"}
+                  ? t("supplierScreen.saveSupplier")
+                  : t("supplierScreen.addSupplier")}
             </button>
           }
           cancel={

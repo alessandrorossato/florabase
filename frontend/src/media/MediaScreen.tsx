@@ -729,10 +729,10 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
               secondary={
                 <span className="media-status-badge">
                   {detail.kind === "local"
-                    ? "Local image"
+                    ? t("mediaScreen.localImage")
                     : detail.content_url
-                      ? "External reference · saved locally"
-                      : "External reference · not saved locally"}
+                      ? t("mediaScreen.externalReferenceSavedLocally")
+                      : t("mediaScreen.externalReferenceNotSavedLocally")}
                 </span>
               }
               onEdit={() => {

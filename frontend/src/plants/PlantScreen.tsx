@@ -3239,7 +3239,7 @@ export function PlantScreen({
                       <div className="field--full inherited-origin">
                         <strong>{t("plantScreen.originIsReadOnly")}</strong>{" "}
                         {cuttingEdit
-                          ? "This specimen was established from cuttings."
+                          ? t("plantScreen.thisSpecimenWasEstablishedFrom")
                           : extractionSource
                             ? `Inherited from ${recordName(extractionSource, "Unlabelled plant group")}.`
                             : `This Plant was extracted from ${selected?.kind === "plant" ? recordName(selected.value.originating_plant_group, "Unlabelled plant group") : "its Plant group"}.`}
@@ -3343,11 +3343,11 @@ export function PlantScreen({
                   }
                 >
                   {pending
-                    ? "Saving…"
+                    ? t("plantScreen.saving")
                     : extractionSource
-                      ? "Extract plant"
+                      ? t("plantScreen.extractPlant")
                       : selected
-                        ? "Save changes"
+                        ? t("plantScreen.saveChanges")
                         : `Record ${formKind === "plant" ? "Plant" : "Plant group"}`}
                 </button>
                 {!selected && !extractionSource && (
@@ -4117,7 +4117,7 @@ export function PlantScreen({
                                 >
                                   {recordName(
                                     selected.value.originating_plant_group,
-                                    "Unlabelled plant group",
+                                    t("plantScreen.unlabelledPlantGroup"),
                                   )}
                                 </a>
                               </p>
@@ -4254,7 +4254,7 @@ export function PlantScreen({
                       <strong>
                         {recordName(
                           selected.value.originating_plant_group,
-                          "Unlabelled plant group",
+                          t("plantScreen.unlabelledPlantGroup"),
                         )}
                       </strong>{" "}
                       {t("plantScreen.andAddOneReintegrationRecord")}
@@ -4292,11 +4292,11 @@ export function PlantScreen({
                         onClick={() => void submitReintegration()}
                       >
                         {reintegrationMutation.status === "saving"
-                          ? "Reintegrating…"
+                          ? t("plantScreen.reintegrating")
                           : reintegration.eligibility.status ===
                               "confirmation_required"
-                            ? "Confirm and reintegrate"
-                            : "Reintegrate Plant"}
+                            ? t("plantScreen.confirmAndReintegrate")
+                            : t("plantScreen.reintegratePlant")}
                       </button>
                       <button
                         type="button"
@@ -4360,13 +4360,13 @@ export function PlantScreen({
                 >
                   <h3 id="transfer-title">
                     {transferTarget.kind === "plant"
-                      ? "Transfer"
-                      : "Transfer group"}
+                      ? t("plantScreen.transfer")
+                      : t("plantScreen.transferGroup")}
                   </h3>
                   <p>
                     {transferTarget.kind === "plant"
-                      ? "This Plant will leave the active collection but remain fully available in history."
-                      : "The entire Plant group will leave the active collection. Its quantity and historical record will be preserved."}
+                      ? t("plantScreen.thisPlantWillLeaveThe")
+                      : t("plantScreen.theEntirePlantGroupWill")}
                   </p>
                   {transferTarget.kind === "group" && (
                     <p className="notice">
@@ -4423,10 +4423,10 @@ export function PlantScreen({
                         disabled={transferState.status === "saving"}
                       >
                         {transferState.status === "saving"
-                          ? "Transferring…"
+                          ? t("plantScreen.transferring")
                           : transferTarget.kind === "plant"
-                            ? "Transfer Plant"
-                            : "Transfer entire group"}
+                            ? t("plantScreen.transferPlant")
+                            : t("plantScreen.transferEntireGroup")}
                       </button>
                       <button
                         type="button"

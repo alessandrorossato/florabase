@@ -253,8 +253,8 @@ export function ConversionDialog({
                         <dt>{t("conversionDialog.producer")}</dt>
                         <dd>
                           {inventory.source.type === "plant_group"
-                            ? "Plant group"
-                            : "Plant"}{" "}
+                            ? t("conversionDialog.plantGroup")
+                            : t("conversionDialog.plant")}{" "}
                           · {inventory.source.display_name}
                         </dd>
                       </div>
@@ -271,7 +271,8 @@ export function ConversionDialog({
                       <div>
                         <dt>{t("conversionDialog.storage")}</dt>
                         <dd>
-                          {inventory.location?.display_path ?? "Not recorded"}
+                          {inventory.location?.display_path ??
+                            t("conversionDialog.notRecorded")}
                         </dd>
                       </div>
                       <div>
@@ -279,7 +280,7 @@ export function ConversionDialog({
                         <dd>
                           {harvest
                             ? formatPartialDate(harvest.occurred_on)
-                            : "Loading…"}
+                            : t("conversionDialog.loading")}
                         </dd>
                       </div>
                     </dl>
@@ -472,14 +473,16 @@ export function ConversionDialog({
                   )}
                   <p role="status" className="field-help">
                     {inventory.quantity?.unit === "kg" &&
-                      "Correct the current stock measurement to g or mg before creating a Seed lot. Units are not converted. "}
+                      t("conversionDialog.correctTheCurrentStockMeasurement")}
                     {mode === "use_all"
-                      ? "All remaining source material will be depleted."
+                      ? t("conversionDialog.allRemainingSourceMaterialWill")
                       : !inventory.quantity
-                        ? "The source remainder stays unknown."
+                        ? t("conversionDialog.theSourceRemainderStaysUnknown")
                         : inventory.quantity.is_approximate
-                          ? "Confirm the approximate source remainder; it is not calculated."
-                          : "The exact target amount will be subtracted from source stock."}{" "}
+                          ? t(
+                              "conversionDialog.confirmTheApproximateSourceRemainder",
+                            )
+                          : t("conversionDialog.theExactTargetAmountWill")}{" "}
                     {t("conversionDialog.oneNewCollectionProducedSeed")}
                   </p>
                   {error && (
@@ -493,7 +496,9 @@ export function ConversionDialog({
           ]}
           submit={
             <button disabled={pending || !choices || !harvest || !identity}>
-              {pending ? "Creating…" : "Create Seed lot"}
+              {pending
+                ? t("conversionDialog.creating")
+                : t("conversionDialog.createSeedLot")}
             </button>
           }
           cancel={

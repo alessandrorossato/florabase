@@ -678,7 +678,10 @@ function Detail({
                       <dt>{t("sowingScreen.seedLot")}</dt>
                       <dd>
                         <a href={`#/seeds/${sowing.seed_lot.id}`}>
-                          {recordName(sowing.seed_lot, "Unlabelled lot")}
+                          {recordName(
+                            sowing.seed_lot,
+                            t("sowingScreen.unlabelledLot"),
+                          )}
                         </a>{" "}
                         · {sowing.seed_lot.lifecycle}
                       </dd>
@@ -810,7 +813,12 @@ function Detail({
                 recordedElsewhere={
                   <>
                     {germSummary?.last_observation_on
-                      ? `Last germination check ${germSummary.last_observation_on} (${String(germSummary.observed_cumulative_count)} observed). `
+                      ? t("sowingScreen.lastGerminationCheckObserved", {
+                          last_observation_on: germSummary.last_observation_on,
+                          observed_cumulative_count: String(
+                            germSummary.observed_cumulative_count,
+                          ),
+                        })
                       : `${germinatedTotalLabel}. `}
                     <a
                       href={`#/sowings/${sowing.id}?tab=germination`}
@@ -1668,10 +1676,10 @@ export function SowingScreen({
               <>
                 <button type="submit" disabled={pending}>
                   {pending
-                    ? "Saving…"
+                    ? t("sowingScreen.saving")
                     : selected
-                      ? "Save changes"
-                      : "Record Sowing"}
+                      ? t("sowingScreen.saveChanges")
+                      : t("sowingScreen.recordSowing")}
                 </button>
                 {!selected && (
                   <button
@@ -1993,7 +2001,14 @@ export function SowingScreen({
                               }}
                             />
                           }
-                          name={<>{recordName(sowing, "Unlabelled sowing")}</>}
+                          name={
+                            <>
+                              {recordName(
+                                sowing,
+                                t("sowingScreen.unlabelledSowing"),
+                              )}
+                            </>
+                          }
                           secondary={
                             <>
                               <BotanicalName

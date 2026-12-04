@@ -793,7 +793,9 @@ export function ProvenanceSiteManager({
               }
               submit={
                 <button type="submit" disabled={pending}>
-                  {pending ? "Saving…" : "Save provenance site"}
+                  {pending
+                    ? t("provenanceSiteManager.saving")
+                    : t("provenanceSiteManager.saveProvenanceSite")}
                 </button>
               }
             />

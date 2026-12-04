@@ -378,10 +378,10 @@ function CuttingsDirectory({
             (rows.length === 0 ? (
               <EmptyState>
                 {hasFilters
-                  ? "No cutting records match these filters."
+                  ? t("cuttings.noCuttingRecordsMatchThese")
                   : surface === "lots"
-                    ? "No material lots yet. Take or add cuttings to get started."
-                    : "No rooting attempts yet. Start one from a material lot."}
+                    ? t("cuttings.noMaterialLotsYetTake")
+                    : t("cuttings.noRootingAttemptsYetStart")}
               </EmptyState>
             ) : (
               <>

@@ -852,8 +852,8 @@ export function GeographyScreen({
                             />
                             <span className="record-state">
                               {selected.place_kind === "canonical"
-                                ? "Canonical"
-                                : "Local"}
+                                ? t("geographyScreen.canonical")
+                                : t("geographyScreen.local")}
                             </span>
                           </span>
                         }
@@ -921,8 +921,8 @@ export function GeographyScreen({
                                 }
                               >
                                 {selected.retired_at
-                                  ? "Reactivate local place"
-                                  : "Retire local place"}
+                                  ? t("geographyScreen.reactivateLocalPlace")
+                                  : t("geographyScreen.retireLocalPlace")}
                               </button>
                               <button
                                 className="button--danger"

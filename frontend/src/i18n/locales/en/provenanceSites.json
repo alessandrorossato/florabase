@@ -54,6 +54,8 @@
   "provenanceSiteManager.provenanceSiteName": "Provenance site name",
   "provenanceSiteManager.provenanceSites": "Provenance sites",
   "provenanceSiteManager.retrySites": "Retry sites",
+  "provenanceSiteManager.saveProvenanceSite": "Save provenance site",
+  "provenanceSiteManager.saving": "Saving…",
   "provenanceSiteManager.seedLots": "Seed lots",
   "provenanceSiteManager.selectAProvenanceSite": "Select a provenance site",
   "provenanceSiteManager.showAllProvenanceSites": "Show all provenance sites",

@@ -547,7 +547,9 @@ function IdentityDetails({
                       </span>
                     ))}
                     {identity.synonyms.length > 3
-                      ? ` (+${String(identity.synonyms.length - 3)} more)`
+                      ? t("botanicalIdentityScreen.more", {
+                          value: String(identity.synonyms.length - 3),
+                        })
                       : ""}
                   </p>
                 )}
@@ -700,12 +702,18 @@ function IdentityDetails({
                                     "botanicalIdentityScreen.thisStableCollectionLocalIdentity",
                                   )}
                                 </FieldHelp>
-                                {editFieldError("Scientific name") && (
+                                {editFieldError(
+                                  t("botanicalIdentityScreen.scientificName"),
+                                ) && (
                                   <p
                                     className="field-error"
                                     id="edit-scientific-name-error"
                                   >
-                                    {editFieldError("Scientific name")}
+                                    {editFieldError(
+                                      t(
+                                        "botanicalIdentityScreen.scientificName",
+                                      ),
+                                    )}
                                   </p>
                                 )}
                               </div>
@@ -736,12 +744,16 @@ function IdentityDetails({
                                     }));
                                   }}
                                 />
-                                {editFieldError("Cultivar") && (
+                                {editFieldError(
+                                  t("botanicalIdentityScreen.cultivar"),
+                                ) && (
                                   <p
                                     className="field-error"
                                     id="edit-cultivar-name-error"
                                   >
-                                    {editFieldError("Cultivar")}
+                                    {editFieldError(
+                                      t("botanicalIdentityScreen.cultivar"),
+                                    )}
                                   </p>
                                 )}
                               </div>
@@ -772,12 +784,16 @@ function IdentityDetails({
                                     }));
                                   }}
                                 />
-                                {editFieldError("Common name") && (
+                                {editFieldError(
+                                  t("botanicalIdentityScreen.commonName"),
+                                ) && (
                                   <p
                                     className="field-error"
                                     id="edit-common-name-error"
                                   >
-                                    {editFieldError("Common name")}
+                                    {editFieldError(
+                                      t("botanicalIdentityScreen.commonName"),
+                                    )}
                                   </p>
                                 )}
                               </div>
@@ -802,7 +818,9 @@ function IdentityDetails({
                                 )}
                               </button>
                               <button type="submit" disabled={saving}>
-                                {saving ? "Saving…" : "Save changes"}
+                                {saving
+                                  ? t("botanicalIdentityScreen.saving")
+                                  : t("botanicalIdentityScreen.saveChanges")}
                               </button>
                             </FormActions>
                           </form>

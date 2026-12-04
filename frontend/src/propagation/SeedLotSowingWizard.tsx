@@ -444,7 +444,9 @@ export function SeedLotSowingWizard({ seedLotId }: { seedLotId: string }) {
                     <span className="field-label">
                       {t("seedLotSowingWizard.sourceSeedlot")}
                     </span>
-                    <strong>{recordName(lot, "SeedLot")}</strong>
+                    <strong>
+                      {recordName(lot, t("seedLotSowingWizard.seedlot"))}
+                    </strong>
                     <small>
                       {t("seedLotSowingWizard.lockedToTheSourceAbove")}
                     </small>

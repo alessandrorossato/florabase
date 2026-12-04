@@ -684,7 +684,7 @@ function LotRecord({
                   <>
                     {lot.attempts.length > 0
                       ? `${String(lot.attempts.length)} ${lot.attempts.length === 1 ? "rooting attempt" : "rooting attempts"} recorded. `
-                      : "No rooting attempts recorded yet. "}
+                      : t("cuttingDetails.noRootingAttemptsRecordedYet")}
                     <a
                       href={`#/cuttings/lots/${id}?tab=attempts`}
                       onClick={(event) => {
@@ -1847,8 +1847,16 @@ export function AttemptPage({ id, token }: { id: string; token: string }) {
                     recordedElsewhere={
                       <>
                         {attempt.observations.length > 0
-                          ? `${String(attempt.observations.length)} rooting ${attempt.observations.length === 1 ? "observation" : "observations"} recorded. `
-                          : "No rooting observations recorded yet. "}
+                          ? t("cuttingDetails.rootingRecorded", {
+                              length: String(attempt.observations.length),
+                              value:
+                                attempt.observations.length === 1
+                                  ? "observation"
+                                  : "observations",
+                            })
+                          : t(
+                              "cuttingDetails.noRootingObservationsRecordedYet",
+                            )}
                         <a
                           href={`#/cuttings/attempts/${id}?tab=observations`}
                           onClick={(event) => {

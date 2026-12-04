@@ -1137,7 +1137,9 @@ export function LocationScreen({
                     <LifecycleStatus
                       state={selected.retired_at ? "retired" : "active"}
                     >
-                      {selected.retired_at ? "Retired" : "Active"}
+                      {selected.retired_at
+                        ? t("locationScreen.retired")
+                        : t("locationScreen.active")}
                     </LifecycleStatus>
                   }
                   primaryActions={
@@ -1205,8 +1207,8 @@ export function LocationScreen({
                           }
                         >
                           {selected.retired_at
-                            ? "Reactivate location"
-                            : "Retire location"}
+                            ? t("locationScreen.reactivateLocation")
+                            : t("locationScreen.retireLocation")}
                         </button>
                         <button
                           className="button--danger"
@@ -1284,10 +1286,11 @@ export function LocationScreen({
                                       {locations.find(
                                         (location) =>
                                           location.id === selected.parent_id,
-                                      )?.name ?? "Parent location"}
+                                      )?.name ??
+                                        t("locationScreen.parentLocation")}
                                     </a>
                                   ) : (
-                                    "Root location"
+                                    t("locationScreen.rootLocation")
                                   )}
                                 </dd>
                               </div>
