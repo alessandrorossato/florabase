@@ -25,6 +25,9 @@ import {
   dueLabel,
 } from "./almanac";
 import "./record-timeline.css";
+import { getT } from "../i18n";
+import { timelineCatalog } from "../i18n/catalogs/timeline";
+const t = getT(timelineCatalog);
 
 type Loaded<T> =
   { key: string; status: "ready"; value: T } | { key: string; status: "error" };
@@ -119,8 +122,8 @@ export function NextUp({
   item,
   today,
   scheduleHref,
-  scheduleLabel = "Schedule activity",
-  emptyText = "Nothing planned",
+  scheduleLabel = t("recordTimeline.scheduleActivity"),
+  emptyText = t("recordTimeline.nothingPlanned"),
   loading = false,
 }: {
   item?: {
@@ -137,10 +140,12 @@ export function NextUp({
 }) {
   return (
     <p className="record-timeline__next">
-      <span className="record-timeline__next-label">Next up</span>{" "}
+      <span className="record-timeline__next-label">
+        {t("recordTimeline.nextUp")}
+      </span>{" "}
       {loading ? (
         // The Planned lane below announces loading; this line stays quiet.
-        <span>Loading…</span>
+        <span>{t("recordTimeline.loading")}</span>
       ) : item && today ? (
         <>
           {/* Plain text: the Planned list below links the same activity. */}
@@ -239,7 +244,7 @@ export function RecordTimeline({
       className={`record-timeline ${className}`}
       aria-labelledby={titleId}
     >
-      <h4 id={titleId}>Almanac</h4>
+      <h4 id={titleId}>{t("recordTimeline.almanac")}</h4>
       {planned.status !== "error" && (
         <NextUp
           loading={planned.status !== "ready"}
@@ -310,32 +315,35 @@ export function RecordTimeline({
       {showAxis && undated > 0 && (
         <p className="record-timeline__note almanac-undated">
           {undated === 1
-            ? "1 Journal entry has no recorded date; it is listed, not placed on the axis."
-            : `${String(undated)} Journal entries have no recorded date; they are listed, not placed on the axis.`}
+            ? t("recordTimeline.n1JournalEntryHasNo")
+            : t("recordTimeline.journalEntriesHaveNoRecorded", {
+                undated: String(undated),
+              })}
         </p>
       )}
       <div className="record-timeline__lanes">
         <section
           className="record-timeline__lane record-timeline__lane--planned"
-          aria-label="Planned"
+          aria-label={t("recordTimeline.planned")}
         >
           <p className="record-timeline__lane-title" aria-hidden="true">
-            Planned <span>in Schedule, not yet done</span>
+            {t("recordTimeline.planned")}{" "}
+            <span>{t("recordTimeline.inScheduleNotYetDone")}</span>
           </p>
           {planned.status === "error" ? (
             <p role="alert" className="record-timeline__note">
-              Could not load scheduled activities.{" "}
+              {t("recordTimeline.couldNotLoadScheduledActivities")}{" "}
               <button
                 type="button"
                 className="button--quiet"
                 onClick={retryPlanned}
               >
-                Retry activities
+                {t("recordTimeline.retryActivities")}
               </button>
             </p>
           ) : planned.status !== "ready" ? (
             <p role="status" className="record-timeline__note">
-              Loading activities…
+              {t("recordTimeline.loadingActivities")}
             </p>
           ) : planned.value.items.length ? (
             <ol className="record-timeline__list">
@@ -353,28 +361,32 @@ export function RecordTimeline({
                     <a href={`#/schedule/${item.id}`}>{item.title}</a>
                     <p>
                       {item.overdue
-                        ? "Overdue · not recorded as done"
+                        ? t("recordTimeline.overdueNotRecordedAsDone")
                         : item.due_on === planned.value.today
-                          ? "Due today"
-                          : "Planned"}
+                          ? t("recordTimeline.dueToday")
+                          : t("recordTimeline.planned")}
                     </p>
                   </div>
                 </li>
               ))}
             </ol>
           ) : (
-            <p className="record-timeline__note">No planned activities.</p>
+            <p className="record-timeline__note">
+              {t("recordTimeline.noPlannedActivities")}
+            </p>
           )}
           <p className="record-timeline__links">
             <a href={href}>
               {planned.status === "ready" &&
               planned.value.total > planned.value.items.length
-                ? `View all ${String(planned.value.total)} in Schedule`
-                : "View all in Schedule"}
+                ? t("recordTimeline.viewAllInSchedule", {
+                    total: String(planned.value.total),
+                  })
+                : t("recordTimeline.viewAllInSchedule2")}
             </a>
             {current && (
               <a href={`${href}${href.includes("?") ? "&" : "?"}action=create`}>
-                Schedule activity
+                {t("recordTimeline.scheduleActivity")}
               </a>
             )}
           </p>
@@ -382,27 +394,30 @@ export function RecordTimeline({
 
         <section
           className="record-timeline__lane record-timeline__lane--recorded"
-          aria-label="Recorded"
+          aria-label={t("recordTimeline.recorded")}
         >
           <p className="record-timeline__lane-title" aria-hidden="true">
-            Recorded <span>{journal ? "in the Journal" : "observations"}</span>
+            {t("recordTimeline.recorded")}{" "}
+            <span>
+              {journal ? t("recordTimeline.inTheJournal") : "observations"}
+            </span>
           </p>
           {!journal ? (
             <p className="record-timeline__note">{recordedElsewhere}</p>
           ) : recorded.status === "error" ? (
             <p role="alert" className="record-timeline__note">
-              Could not load Journal entries.{" "}
+              {t("recordTimeline.couldNotLoadJournalEntries")}{" "}
               <button
                 type="button"
                 className="button--quiet"
                 onClick={retryRecorded}
               >
-                Retry Journal
+                {t("recordTimeline.retryJournal")}
               </button>
             </p>
           ) : recorded.status !== "ready" ? (
             <p role="status" className="record-timeline__note">
-              Loading Journal…
+              {t("recordTimeline.loadingJournal")}
             </p>
           ) : recorded.value.length ? (
             precisionGroups(shown).map((group) => (
@@ -415,7 +430,7 @@ export function RecordTimeline({
                         <time>{formatPartialDate(event.occurred_on)}</time>
                       ) : (
                         <span className="record-timeline__undated">
-                          Date not recorded
+                          {t("recordTimeline.dateNotRecorded")}
                         </span>
                       )}
                       <div>
@@ -433,14 +448,18 @@ export function RecordTimeline({
               </div>
             ))
           ) : (
-            <p className="record-timeline__note">No Journal entries yet.</p>
+            <p className="record-timeline__note">
+              {t("recordTimeline.noJournalEntriesYet")}
+            </p>
           )}
           {journal && (
             <p className="record-timeline__links">
               <a href={journal.href} onClick={journal.onOpen}>
                 {recorded.status === "ready" && recorded.value.length > 3
-                  ? `Open Journal (${String(recorded.value.length)} entries)`
-                  : "Open Journal"}
+                  ? t("recordTimeline.openJournalEntries", {
+                      length: String(recorded.value.length),
+                    })
+                  : t("recordTimeline.openJournal")}
               </a>
             </p>
           )}
@@ -448,8 +467,9 @@ export function RecordTimeline({
       </div>
       {history && (
         <p className="record-timeline__footnote">
-          Edits and collection operations are kept in{" "}
-          <a href={history}>History</a>.
+          {t.rich("recordTimeline.editsAndCollectionOperationsAre", {
+            a: (chunks) => <a href={history}>{chunks}</a>,
+          })}
         </p>
       )}
     </section>
