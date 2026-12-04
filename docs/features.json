@@ -342,7 +342,7 @@
         "SECURITY-002"
       ],
       "priority": "P3",
-      "status": "in_progress"
+      "status": "implemented"
     },
     {
       "id": "DOMAIN-001",

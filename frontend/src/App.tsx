@@ -43,6 +43,7 @@ import { WorkspaceBoundary } from "./components/WorkspaceBoundary";
 import { loadWorkspaceChunk } from "./components/workspaceChunk";
 import { isFreshDirectoryNavigation } from "./components/recordNavigation";
 import { WorkbenchShell } from "./shell/WorkbenchShell";
+import { ServerErrorNotice } from "./shell/ServerErrorNotice";
 import type { Section } from "./shell/navigation";
 import { isWorkspaceHome, workspaceHomes } from "./shell/navigation";
 import { getT } from "./i18n";
@@ -650,6 +651,7 @@ function ApplicationShell({
             <DemoExperience onNavigate={navigateTo} />
           </Suspense>
         )}
+        <ServerErrorNotice />
         <RecordPresentationProvider
           key={route.section}
           fetchIdentities={

@@ -15,6 +15,10 @@ import {
   notifyDemoReadOnlyBlocked,
 } from "../shell/demo/readonlyNotice";
 import {
+  extractRequestId,
+  notifyServerError,
+} from "../shell/serverErrorNotice";
+import {
   AuthContext,
   PasswordChangeContext,
   type AuthContextValue,
@@ -100,6 +104,7 @@ export class ApiError extends Error {
     readonly status: number,
     readonly retryAfter: string | null = null,
     readonly body?: unknown,
+    readonly requestId: string | null = null,
   ) {
     super(
       t("authProvider.apiRequestFailedWithHttp", { status: String(status) }),
@@ -654,10 +659,15 @@ async function fetchJson<T>(
     } catch {
       body = undefined;
     }
+    const requestId = extractRequestId(response.headers, body);
+    if (response.status >= 500 && requestId) {
+      notifyServerError(requestId);
+    }
     throw new ApiError(
       response.status,
       response.headers.get("Retry-After"),
       body,
+      requestId,
     );
   }
   if (response.status === 204) return undefined as T;
@@ -740,10 +750,15 @@ async function executeProtectedFetch<T>(
           notifyDemoReadOnlyBlocked(demoMessage);
         }
       }
+      const requestId = extractRequestId(response.headers, body);
+      if (response.status >= 500 && requestId) {
+        notifyServerError(requestId);
+      }
       throw new ApiError(
         response.status,
         response.headers.get("Retry-After"),
         body,
+        requestId,
       );
     }
     const parsed = await parseSuccess(response);

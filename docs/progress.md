@@ -2,12 +2,12 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
-## 2026-12-04 — Request identifier correlation and unhandled-error logging (`ENG-04`, backend + nginx)
+## 2026-12-04 — Request identifier correlation and unhandled-error logging (`ENG-04`)
 
-- On `feat/eng-04-request-id` from `origin/main` `4e673ce0` (writer `neon-eng-04`; no migration;
-  `ENG-04` registered right after `ENG-03` in `docs/features.json` as `in_progress` pending the
-  post-`I18N-001` frontend error-reference view, and in `docs/release/scope-v1.json` as
-  `best-effort`).
+- On `feat/eng-04-request-id` from `origin/main` `4e673ce0`, merged `origin/main` `0ab9a463`
+  (`I18N-001`) before the frontend step (writer `neon-eng-04`; no migration; `ENG-04` registered
+  right after `ENG-03` in `docs/features.json` as `implemented` and in
+  `docs/release/scope-v1.json` as `best-effort`).
 - Backend (`backend/src/florabase/core/request_id.py`, `core/logging.py`, `core/cors.py`,
   `auth/http_safety.py`, `auth/api.py`, `api/router.py`, `main.py`):
   - Added pure-ASGI `RequestIdMiddleware` (outermost) accepting incoming `X-Request-ID` matching
@@ -31,16 +31,24 @@
   `proxy_hide_header` + server-level `add_header ... always` with `add_header_inherit merge`, and
   added query-free `florabase_access` / `florabase_auth` log formats carrying
   `request_id=$florabase_request_id`.
+- Frontend (`frontend/src/auth/AuthProvider.tsx`, `frontend/src/shell/serverErrorNotice.ts`,
+  `frontend/src/shell/ServerErrorNotice.tsx`, `frontend/src/shell/server-error.css`,
+  `frontend/src/components/WorkspaceUI.tsx`, `frontend/src/App.tsx`,
+  `frontend/src/i18n/locales/en/shell.json`):
+  - `ApiError` captures `requestId` from `X-Request-ID` (fallback `body.request_id`); 5xx responses
+    notify the shell-level `ServerErrorNotice` alert (`Error reference: <id>` with Copy and Dismiss
+    buttons, using `shell.errors.*` i18n keys); `ErrorState` also accepts optional `requestId`.
 - Docs & tests: added `backend/tests/test_request_id.py` (registered in
-  `scripts/verification-impact.json`), nginx contract assertions in
-  `scripts/test-workflow-helpers.sh`, and request-ID lookup instructions in
+  `scripts/verification-impact.json`), `frontend/src/shell/ServerErrorNotice.test.tsx`, nginx
+  contract assertions in `scripts/test-workflow-helpers.sh`, and request-ID lookup instructions in
   `docs/operate/installation.md`.
 - Checks: `ruff check .`, `ruff format --check .`, `mypy` (467 files), full backend unit suite
-  (1,602 passed, 90.50% coverage), `make api-check`, `scripts/check-features.py`, `make doc-links`,
-  `make test-verification-impact`, `make test-workflow-helpers`, and live `nginx/nginx-unprivileged:1.30.7`
-  smoke (`/` / `/index.html` / `/sw.js` / `/release.json` / `/api/` 200 & 502 / `/api/v1/auth/`).
-- Open: merge `origin/main` after `I18N-001` lands, add the frontend error-reference view + Vitest
-  test, flip `ENG-04` to `implemented`, and run final checks + canonical FULL.
+  (1,602 passed, 90.50% coverage), `tsc -b`, `eslint . --max-warnings 0`, `prettier --check .`,
+  full frontend Vitest suite (177 files, 1,701 passed, including `src/i18n/catalogs.test.ts` and
+  `src/shell/ServerErrorNotice.test.tsx`), `make api-check`, `scripts/check-features.py`,
+  `make doc-links`, `make test-verification-impact`, `make test-workflow-helpers`, and live
+  `nginx/nginx-unprivileged:1.30.7` smoke. Pending: independent review and canonical FULL on the
+  operator machine.
 
 ## 2026-12-04 — Frontend message catalogs and i18n guard (`I18N-001`, batch 16d)
 
