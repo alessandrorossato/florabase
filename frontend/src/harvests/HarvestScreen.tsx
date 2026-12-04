@@ -46,6 +46,7 @@ import { useRecordDetailFocus } from "../components/useRecordDetailFocus";
 import { useCollectionPageReturnFocus } from "../components/useCollectionPageReturnFocus";
 import { useDirectoryPagination } from "../components/useDirectoryPagination";
 import { DirectorySortSelect } from "../components/DirectorySort";
+import type { DirectorySort } from "../components/directorySort";
 import { sortDirectory } from "../components/directorySort";
 import { useEditRoute } from "../components/useEditRoute";
 import { formatPartialDate } from "../events/eventData";
@@ -88,11 +89,17 @@ import {
   remainingLabel,
   type Inventory,
 } from "./inventoryApi";
+import { getT } from "../i18n";
+import { harvestsCatalog } from "../i18n/catalogs/harvests";
+const t = getT(harvestsCatalog);
 
 function directoryMaterialSummary(harvest: Harvest): string {
   const labels = materialSummary(harvest).split(" · ");
   return labels.length > 2
-    ? `${labels.slice(0, 2).join(" · ")} · +${String(labels.length - 2)} more`
+    ? t("harvestScreen.more", {
+        join: labels.slice(0, 2).join(" · "),
+        value: String(labels.length - 2),
+      })
     : labels.join(" · ");
 }
 function sourceHref(harvest: Harvest): string {
@@ -193,7 +200,7 @@ export function HarvestScreen({
           return;
         if (failure instanceof ApiError && failure.status === 401)
           sessionExpired();
-        else setError("Could not load Harvests. Please retry.");
+        else setError(t("harvestScreen.couldNotLoadHarvestsPlease"));
       });
     return () => {
       controller.abort();
@@ -395,10 +402,16 @@ export function HarvestScreen({
   const firstActiveInventory =
     harvestInventories?.find((inv) => inv.state === "active") ?? null;
   const harvestStatus = firstActiveInventory
-    ? { state: "active", label: "Active" }
+    ? { state: t("harvestScreen.active"), label: t("harvestScreen.active2") }
     : harvestInventories && harvestInventories.length > 0
-      ? { state: "depleted", label: "Depleted" }
-      : { state: "completed", label: "Recorded" };
+      ? {
+          state: t("harvestScreen.depleted"),
+          label: t("harvestScreen.depleted2"),
+        }
+      : {
+          state: t("harvestScreen.completed"),
+          label: t("harvestScreen.recorded"),
+        };
   useRecordDetailFocus({
     recordKey: displayId ?? null,
     detailReady: Boolean(detail && detail.id === displayId),
@@ -417,14 +430,14 @@ export function HarvestScreen({
               label: sourceId ? "Source" : "Harvests",
               href: collectionPageParent(window.location.hash) ?? "#/harvests",
             },
-            { label: "New Harvest" },
+            { label: t("harvestScreen.newHarvest") },
           ]}
         />
         <PageHeader
-          eyebrow="Collection"
+          eyebrow={t("harvestScreen.collection")}
           titleId={headingId}
-          title="New Harvest"
-          description="Record material collected on one occurrence from a Plant or Plant group."
+          title={t("harvestScreen.newHarvest")}
+          description={t("harvestScreen.recordMaterialCollectedOnOne")}
         />
         <div className="seed-creation-panel">
           <HarvestForm
@@ -448,8 +461,8 @@ export function HarvestScreen({
     return (
       <section className="harvest-workspace harvest-create-workspace">
         <PageHeader
-          eyebrow="Collection"
-          title="Edit harvest"
+          eyebrow={t("harvestScreen.collection")}
+          title={t("harvestScreen.editHarvest")}
           titleId={headingId}
         />
         <HarvestForm
@@ -483,7 +496,7 @@ export function HarvestScreen({
         setError(
           failure instanceof ApiError && failure.status === 409
             ? inventoryError(failure)
-            : "Could not delete the Harvest. Unlink any media attached directly to its owned Event, then retry.",
+            : t("harvestScreen.couldNotDeleteTheHarvest"),
         );
     } finally {
       setPending(false);
@@ -491,7 +504,10 @@ export function HarvestScreen({
   }
   // Same place in both views: under the search toolbar, like Cuttings.
   const surfaces = (
-    <nav className="directory-surfaces" aria-label="Harvest views">
+    <nav
+      className="directory-surfaces"
+      aria-label={t("harvestScreen.harvestViews")}
+    >
       <button
         type="button"
         className="button--secondary"
@@ -500,7 +516,7 @@ export function HarvestScreen({
           window.location.assign("#/harvests");
         }}
       >
-        Harvests
+        {t("harvestScreen.harvests")}
       </button>
       <button
         type="button"
@@ -510,17 +526,17 @@ export function HarvestScreen({
           window.location.assign("#/harvests?tab=stored-material");
         }}
       >
-        Stored material
+        {t("harvestScreen.storedMaterial")}
       </button>
     </nav>
   );
   return (
     <section className="harvest-workspace" aria-labelledby={headingId}>
       <WorkspaceIntro
-        eyebrow="Collection"
-        title="Harvests"
+        eyebrow={t("harvestScreen.collection")}
+        title={t("harvestScreen.harvests")}
         titleId={headingId}
-        description="Harvests from your collection."
+        description={t("harvestScreen.harvestsFromYourCollection")}
         contextOnly={Boolean(displayId)}
         directory
       />
@@ -530,7 +546,7 @@ export function HarvestScreen({
           context={
             identity ? (
               <a href={`#/identities/${identity}?tab=overview`}>
-                Return to botanical identity
+                {t("harvestScreen.returnToBotanicalIdentity")}
               </a>
             ) : undefined
           }
@@ -547,17 +563,17 @@ export function HarvestScreen({
             <DirectorySearch
               hideLabel
               id={`${headingId}-search`}
-              label="Search Harvests"
+              label={t("harvestScreen.searchHarvests")}
               value={query}
               onChange={setQuery}
-              placeholder="Source, title or botanical identity"
+              placeholder={t("harvestScreen.sourceTitleOrBotanicalIdentity")}
             />
           }
           sort={
             <DirectorySortSelect
               value={view.state.sort}
-              dateLabel="harvest date"
-              onChange={(value) => {
+              dateLabel={t("harvestScreen.harvestDate")}
+              onChange={(value: DirectorySort) => {
                 view.update("sort", value);
               }}
             />
@@ -578,7 +594,7 @@ export function HarvestScreen({
                   openEditor("new");
                 }}
               >
-                Record harvest
+                {t("harvestScreen.recordHarvest")}
               </button>
             )
           }
@@ -590,7 +606,9 @@ export function HarvestScreen({
                 onChange={setIdentity}
               />
               <div className="field">
-                <label htmlFor={`${headingId}-material`}>Material</label>
+                <label htmlFor={`${headingId}-material`}>
+                  {t("harvestScreen.material")}
+                </label>
                 <select
                   id={`${headingId}-material`}
                   value={material}
@@ -598,7 +616,7 @@ export function HarvestScreen({
                     setMaterial(event.currentTarget.value);
                   }}
                 >
-                  <option value="">All materials</option>
+                  <option value="">{t("harvestScreen.allMaterials")}</option>
                   {materials.map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.label}
@@ -607,7 +625,9 @@ export function HarvestScreen({
                 </select>
               </div>
               <div className="field">
-                <label htmlFor={`${headingId}-type`}>Source type</label>
+                <label htmlFor={`${headingId}-type`}>
+                  {t("harvestScreen.sourceType")}
+                </label>
                 <select
                   id={`${headingId}-type`}
                   value={type}
@@ -615,9 +635,11 @@ export function HarvestScreen({
                     setType(event.currentTarget.value);
                   }}
                 >
-                  <option value="">All sources</option>
-                  <option value="plant">Plant</option>
-                  <option value="plant_group">Plant group</option>
+                  <option value="">{t("harvestScreen.allSources")}</option>
+                  <option value="plant">{t("harvestScreen.plant")}</option>
+                  <option value="plant_group">
+                    {t("harvestScreen.plantGroup")}
+                  </option>
                 </select>
               </div>
             </>
@@ -626,7 +648,7 @@ export function HarvestScreen({
             ...(identity
               ? [
                   {
-                    label: "Botanical identity",
+                    label: t("harvestScreen.botanicalIdentity"),
                     value:
                       identities.find((item) => item.id === identity)?.label ??
                       "Selected identity",
@@ -639,7 +661,7 @@ export function HarvestScreen({
             ...(material
               ? [
                   {
-                    label: "Material",
+                    label: t("harvestScreen.material"),
                     value:
                       materials.find((item) => item.id === material)?.label ??
                       material,
@@ -652,7 +674,7 @@ export function HarvestScreen({
             ...(type
               ? [
                   {
-                    label: "Source type",
+                    label: t("harvestScreen.sourceType"),
                     value: type === "plant" ? "Plant" : "Plant group",
                     onRemove: () => {
                       setType("");
@@ -673,7 +695,7 @@ export function HarvestScreen({
               setAttempt((value) => value + 1);
             }}
           >
-            Retry
+            {t("harvestScreen.retry")}
           </button>
         </div>
       )}
@@ -687,8 +709,8 @@ export function HarvestScreen({
           <DetailPage className="harvest-detail">
             <Breadcrumbs
               items={[
-                { label: "Collection", href: "#/dashboard" },
-                { label: "Harvests", href: "#/harvests" },
+                { label: t("harvestScreen.collection"), href: "#/dashboard" },
+                { label: t("harvestScreen.harvests"), href: "#/harvests" },
                 { label: detail.display_title },
               ]}
             />
@@ -699,12 +721,15 @@ export function HarvestScreen({
                   name="Harvest overview"
                   rows={[
                     {
-                      label: "Occurrence date",
+                      label: t("harvestScreen.occurrenceDate"),
                       value: formatPartialDate(detail.occurred_on),
                     },
-                    { label: "Materials", value: materialSummary(detail) },
                     {
-                      label: "Source",
+                      label: t("harvestScreen.materials"),
+                      value: materialSummary(detail),
+                    },
+                    {
+                      label: t("harvestScreen.source"),
                       wide: true,
                       value: (
                         <a href={sourceHref(detail)}>
@@ -716,11 +741,11 @@ export function HarvestScreen({
                 />
               }
               headingRef={detailHeading}
-              eyebrow="Harvest"
+              eyebrow={t("harvestScreen.harvest")}
               title={detail.display_title}
               keyFacts={[
                 {
-                  label: "held",
+                  label: t("harvestScreen.held"),
                   value:
                     activeInventories === null
                       ? "…"
@@ -813,17 +838,17 @@ export function HarvestScreen({
                       }));
                     }}
                   >
-                    Record disposition
+                    {t("harvestScreen.recordDisposition")}
                   </button>
                 ) : undefined
               }
               onEdit={() => {
                 openEditor(detail);
               }}
-              editLabel="Edit harvest"
+              editLabel={t("harvestScreen.editHarvest")}
               overflow={
                 <OverflowMenu
-                  ariaLabel="More harvest actions"
+                  ariaLabel={t("harvestScreen.moreHarvestActions")}
                   triggerRef={moreTrigger}
                 >
                   <button
@@ -833,16 +858,20 @@ export function HarvestScreen({
                       setDeleting(true);
                     }}
                   >
-                    Delete harvest
+                    {t("harvestScreen.deleteHarvest")}
                   </button>
                 </OverflowMenu>
               }
             />
             <DetailTabs
               tabs={[
-                { id: "overview", label: "Overview" },
-                { id: "photos", label: "Photos", count: harvestPhotoCount },
-                { id: "lineage", label: "Lineage" },
+                { id: "overview", label: t("harvestScreen.overview") },
+                {
+                  id: "photos",
+                  label: t("harvestScreen.photos"),
+                  count: harvestPhotoCount,
+                },
+                { id: "lineage", label: t("harvestScreen.lineage") },
               ]}
               selected={detailTab}
               onSelect={(next) => {
@@ -901,7 +930,7 @@ export function HarvestScreen({
                       />
                       {detail.notes && (
                         <section className="record-section">
-                          <h4>Notes</h4>
+                          <h4>{t("harvestScreen.notes")}</h4>
                           <p className="preserve-lines">{detail.notes}</p>
                         </section>
                       )}
@@ -978,9 +1007,11 @@ export function HarvestScreen({
         ) : (
           !error && (
             <DetailLoading
-              eyebrow="Harvest"
-              label="Loading Harvest detail…"
-              parents={[{ label: "Harvests", href: "#/harvests" }]}
+              eyebrow={t("harvestScreen.harvest")}
+              label={t("harvestScreen.loadingHarvestDetail")}
+              parents={[
+                { label: t("harvestScreen.harvests"), href: "#/harvests" },
+              ]}
               className="harvest-detail"
             />
           )
@@ -996,13 +1027,15 @@ export function HarvestScreen({
                 openEditor("new");
               }}
             >
-              Record harvest
+              {t("harvestScreen.recordHarvest")}
             </ActionButton>
           }
         />
       ) : (
         <>
-          {!records && !error && <p role="status">Loading Harvests…</p>}
+          {!records && !error && (
+            <p role="status">{t("harvestScreen.loadingHarvests")}</p>
+          )}
           {filtered && (
             <DirectoryWorkspace>
               <DirectoryResults
@@ -1014,15 +1047,15 @@ export function HarvestScreen({
                 {matching.length === 0 ? (
                   <p className="empty-state">
                     {identity || records?.length
-                      ? "No Harvests match these filters."
-                      : "No Harvests recorded yet. Record material collected from a Plant or Plant group."}
+                      ? t("harvestScreen.noHarvestsMatchTheseFilters")
+                      : t("harvestScreen.noHarvestsRecordedYetRecord")}
                   </p>
                 ) : (
                   <ul
                     ref={directoryList}
                     tabIndex={0}
                     className="harvest-directory ui-directory-records ui-directory-records--list"
-                    aria-label="Harvest directory"
+                    aria-label={t("harvestScreen.harvestDirectory")}
                   >
                     {pageRecords.map((record) => (
                       <li
@@ -1096,7 +1129,7 @@ export function HarvestScreen({
           }}
           onSaved={(record) => {
             edit.close(true);
-            setNotice("Harvest saved.");
+            setNotice(t("harvestScreen.harvestSaved"));
             setDetail(record);
             setSelectedId(record.id);
             setAttempt((value) => value + 1);
@@ -1107,18 +1140,14 @@ export function HarvestScreen({
       )}
       {deleting && detail && (
         <TaskDialog
-          title="Delete harvest"
+          title={t("harvestScreen.deleteHarvest")}
           returnFocusTo={moreTrigger}
           onClose={() => {
             if (!pending) setDeleting(false);
           }}
         >
-          <h3>Delete harvest?</h3>
-          <p>
-            This removes the structured Harvest and its owned Event. Linked
-            media remain in the Media library. The source record stays
-            unchanged.
-          </p>
+          <h3>{t("harvestScreen.deleteHarvest2")}</h3>
+          <p>{t("harvestScreen.thisRemovesTheStructuredHarvest")}</p>
           <div className="actions">
             <button
               type="button"
@@ -1128,7 +1157,7 @@ export function HarvestScreen({
                 setDeleting(false);
               }}
             >
-              Cancel
+              {t("harvestScreen.cancel")}
             </button>
 
             <button
@@ -1139,7 +1168,9 @@ export function HarvestScreen({
                 void remove();
               }}
             >
-              {pending ? "Deleting…" : "Delete harvest and Event"}
+              {pending
+                ? t("harvestScreen.deleting")
+                : t("harvestScreen.deleteHarvestAndEvent")}
             </button>
           </div>
           {error && <p role="alert">{error}</p>}

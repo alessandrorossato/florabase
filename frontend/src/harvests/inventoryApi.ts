@@ -4,6 +4,10 @@ import {
   requestJson,
   type ProtectedRequestCapability,
 } from "../auth/api";
+import { getT } from "../i18n";
+import { harvestsCatalog } from "../i18n/catalogs/harvests";
+const t = getT(harvestsCatalog);
+
 export type Inventory = components["schemas"]["InventoryResponse"];
 export type InventoryWrite = components["schemas"]["InventoryWrite"] & {
   location_correction?: boolean;
@@ -15,11 +19,11 @@ export const dispositionKinds: {
   id: DispositionCreate["kind"];
   label: string;
 }[] = [
-  { id: "consumed", label: "Consumed" },
-  { id: "processed", label: "Processed" },
-  { id: "discarded", label: "Discarded" },
-  { id: "gifted", label: "Gifted" },
-  { id: "used_for_propagation", label: "Used for propagation" },
+  { id: "consumed", label: t("inventoryApi.consumed") },
+  { id: "processed", label: t("inventoryApi.processed") },
+  { id: "discarded", label: t("inventoryApi.discarded") },
+  { id: "gifted", label: t("inventoryApi.gifted") },
+  { id: "used_for_propagation", label: t("inventoryApi.usedForPropagation") },
 ];
 export function inventoryList(
   capability: ProtectedRequestCapability,
@@ -97,15 +101,16 @@ export function inventoryError(failure: unknown): string {
         .join(". ");
     if (body?.detail?.message) return body.detail.message;
   }
-  return "Could not save stored material. Check the details and retry.";
+  return t("inventoryApi.couldNotSaveStoredMaterial");
 }
 export function remainingLabel(inventory: {
   state: string;
   quantity?: Quantity | null;
 }): string {
-  if (inventory.state === "depleted") return "Depleted · no material held";
+  if (inventory.state === "depleted")
+    return t("inventoryApi.depletedNoMaterialHeld");
   const q = inventory.quantity;
   return q
     ? `${q.is_approximate ? "About " : ""}${String(q.value)} ${q.kind === "item_count" ? "items" : (q.unit ?? "")}`
-    : "Unknown quantity";
+    : t("inventoryApi.unknownQuantity");
 }
