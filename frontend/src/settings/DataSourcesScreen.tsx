@@ -10,6 +10,9 @@ import {
   type SystemReferences,
 } from "./api";
 import "./settings.css";
+import { getT } from "../i18n";
+import { settingsCatalog } from "../i18n/catalogs/settings";
+const t = getT(settingsCatalog);
 
 const sources = [
   {
@@ -100,7 +103,7 @@ export function DataSourcesScreen() {
       .catch((caught: unknown) => {
         if (controller.signal.aborted || isExpectedAuthCancellation(caught))
           return;
-        setStatusError("Could not load reference index status.");
+        setStatusError(t("dataSourcesScreen.couldNotLoadReferenceIndex"));
       });
     return () => {
       controller.abort();
@@ -110,10 +113,10 @@ export function DataSourcesScreen() {
   return (
     <Page className="settings-workspace" titleId="data-sources-heading">
       <PageHeader
-        title="Data sources"
+        title={t("dataSourcesScreen.dataSources")}
         titleId="data-sources-heading"
-        eyebrow="Settings"
-        description="External references Florabase uses, how they are reached, and how new sources will be added."
+        eyebrow={t("dataSourcesScreen.settings")}
+        description={t("dataSourcesScreen.externalReferencesFlorabaseUsesHow")}
       />
       <div className="settings-content">
         {isAuthenticated && (
@@ -121,22 +124,26 @@ export function DataSourcesScreen() {
             className="settings-panel"
             aria-labelledby="sources-reference-status"
           >
-            <h3 id="sources-reference-status">Reference index status</h3>
+            <h3 id="sources-reference-status">
+              {t("dataSourcesScreen.referenceIndexStatus")}
+            </h3>
             {loadingStatus && (
-              <p role="status">Checking reference index status…</p>
+              <p role="status">
+                {t("dataSourcesScreen.checkingReferenceIndexStatus")}
+              </p>
             )}
             {statusError && <p role="alert">{statusError}</p>}
             {references && (
               <>
                 <p className="reference-status-mode">
-                  Automatic background setup:{" "}
-                  <strong>
-                    {references.mode === "auto" ? "enabled" : "off"}
-                  </strong>
+                  {t.rich("dataSourcesScreen.automaticBackgroundSetup", {
+                    value: references.mode === "auto" ? "enabled" : "off",
+                    strong: (chunks) => <strong>{chunks}</strong>,
+                  })}
                 </p>
                 <dl className="reference-status-list">
                   <div className="reference-status-row">
-                    <dt>World Flora Online (WFO 2026-06)</dt>
+                    <dt>{t("dataSourcesScreen.worldFloraOnlineWfo2026")}</dt>
                     <dd>
                       <span
                         className={`reference-status-badge reference-status-badge--${statusTone(references.wfo)}`}
@@ -146,7 +153,7 @@ export function DataSourcesScreen() {
                     </dd>
                   </div>
                   <div className="reference-status-row">
-                    <dt>Kew WCVP v16</dt>
+                    <dt>{t("dataSourcesScreen.kewWcvpV16")}</dt>
                     <dd>
                       <span
                         className={`reference-status-badge reference-status-badge--${statusTone(references.wcvp_v16)}`}
@@ -161,16 +168,16 @@ export function DataSourcesScreen() {
           </section>
         )}
         <section className="settings-panel" aria-labelledby="sources-current">
-          <h3 id="sources-current">Sources in use</h3>
+          <h3 id="sources-current">{t("dataSourcesScreen.sourcesInUse")}</h3>
           <div className="data-sources-table">
             <table>
               <thead>
                 <tr>
-                  <th scope="col">Source</th>
-                  <th scope="col">Used for</th>
-                  <th scope="col">How it is reached</th>
-                  <th scope="col">Licence</th>
-                  <th scope="col">Links</th>
+                  <th scope="col">{t("dataSourcesScreen.source")}</th>
+                  <th scope="col">{t("dataSourcesScreen.usedFor")}</th>
+                  <th scope="col">{t("dataSourcesScreen.howItIsReached")}</th>
+                  <th scope="col">{t("dataSourcesScreen.licence")}</th>
+                  <th scope="col">{t("dataSourcesScreen.links")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -188,9 +195,11 @@ export function DataSourcesScreen() {
                           href={source.website}
                           target="_blank"
                           rel="noopener noreferrer"
-                          aria-label={`${source.name} website`}
+                          aria-label={t("dataSourcesScreen.website", {
+                            name: source.name,
+                          })}
                         >
-                          Website
+                          {t("dataSourcesScreen.website2")}
                         </a>
                       )}
                       {"dataset" in source && (
@@ -200,9 +209,11 @@ export function DataSourcesScreen() {
                             href={source.dataset}
                             target="_blank"
                             rel="noopener noreferrer"
-                            aria-label={`${source.name} data source`}
+                            aria-label={t("dataSourcesScreen.dataSource", {
+                              name: source.name,
+                            })}
                           >
-                            Data source
+                            {t("dataSourcesScreen.dataSource2")}
                           </a>
                         </>
                       )}
@@ -214,29 +225,17 @@ export function DataSourcesScreen() {
           </div>
         </section>
         <section className="settings-panel" aria-labelledby="sources-standard">
-          <h3 id="sources-standard">Integration standard (planned)</h3>
-          <p>
-            New references and bulk input from private datasets will follow the
-            same rules as the sources above. Managing integrations from this
-            page is a future increment.
-          </p>
+          <h3 id="sources-standard">
+            {t("dataSourcesScreen.integrationStandardPlanned")}
+          </h3>
+          <p>{t("dataSourcesScreen.newReferencesAndBulkInput")}</p>
           <ul>
+            <li>{t("dataSourcesScreen.localFirstAReviewedSnapshot")}</li>
+            <li>{t("dataSourcesScreen.provenanceOnEveryValueWhich")}</li>
             <li>
-              Local first: a reviewed snapshot with version, retrieval date and
-              checksum, so Florabase keeps working offline.
+              {t("dataSourcesScreen.explicitConfirmationASourceProposes")}
             </li>
-            <li>
-              Provenance on every value: which source, which release, and when
-              it was confirmed.
-            </li>
-            <li>
-              Explicit confirmation: a source proposes, you confirm; nothing
-              overwrites your own records silently.
-            </li>
-            <li>
-              Reversible bulk input: preview, validate and report before
-              writing, as the CSV import already does.
-            </li>
+            <li>{t("dataSourcesScreen.reversibleBulkInputPreviewValidate")}</li>
           </ul>
         </section>
       </div>
