@@ -11,6 +11,9 @@ import {
 } from "./api";
 import { matchingContributors } from "./comparison";
 import { RecordVisual } from "../photos/RecordVisual";
+import { getT } from "../i18n";
+import { nativeRangesCatalog } from "../i18n/catalogs/nativeRanges";
+const t = getT(nativeRangesCatalog);
 
 export function TerritoryInspector({
   territories,
@@ -119,18 +122,20 @@ export function TerritoryInspector({
   return (
     <aside
       className="native-territory-inspector"
-      aria-label="Territory inspector"
+      aria-label={t("territoryInspector.territoryInspector")}
     >
       <h3>
         {scopeLabel ??
-          (comparisonIds ? "Compared species" : "Show my plants native to…")}
+          (comparisonIds
+            ? t("territoryInspector.comparedSpecies")
+            : t("territoryInspector.showMyPlantsNativeTo"))}
       </h3>
       <p className="field-help">
         {scopeLabel
-          ? "Only this identity’s recorded native-range assertions."
+          ? t("territoryInspector.onlyThisIdentitySRecorded")
           : comparisonIds
-            ? "Within the chosen comparison and active filters."
-            : "Within the active collection scope and filters."}
+            ? t("territoryInspector.withinTheChosenComparisonAnd")
+            : t("territoryInspector.withinTheActiveCollectionScope")}
       </p>
       {/* One mask for both modes: places first in a fixed, scrolling list, then the plants
           (By place) or the chosen species (By species), so neither pushes the other away. */}
@@ -138,9 +143,9 @@ export function TerritoryInspector({
         className="native-inspector-section"
         aria-labelledby={`${headingId}-places`}
       >
-        <h4 id={`${headingId}-places`}>Places</h4>
+        <h4 id={`${headingId}-places`}>{t("territoryInspector.places")}</h4>
         <label className="native-territory-search">
-          Find a territory
+          {t("territoryInspector.findATerritory")}
           <input
             type="search"
             value={territorySearch}
@@ -149,7 +154,10 @@ export function TerritoryInspector({
             }}
           />
         </label>
-        <ul className="native-territory-options" aria-label="Territory chooser">
+        <ul
+          className="native-territory-options"
+          aria-label={t("territoryInspector.territoryChooser")}
+        >
           {territories
             .filter((unit) =>
               unit.name
@@ -169,7 +177,10 @@ export function TerritoryInspector({
                   <span>
                     {unit.name}
                     {unavailableCodes.includes(unit.source_code) && (
-                      <small> · boundary unavailable</small>
+                      <small>
+                        {" "}
+                        {t("territoryInspector.boundaryUnavailable")}
+                      </small>
                     )}
                   </span>
                   <strong>
@@ -184,14 +195,16 @@ export function TerritoryInspector({
           <>
             <div
               className="native-territory-chips"
-              aria-label="Selected territories"
+              aria-label={t("territoryInspector.selectedTerritories")}
             >
               {selected.map((unit) => (
                 <button
                   className="button--secondary"
                   type="button"
                   key={unit.source_code}
-                  aria-label={`Remove territory ${unit.name}`}
+                  aria-label={t("territoryInspector.removeTerritory", {
+                    name: unit.name,
+                  })}
                   onClick={() => {
                     changeSelection(unit.source_code);
                   }}
@@ -207,23 +220,25 @@ export function TerritoryInspector({
                   clear();
                 }}
               >
-                Clear territories
+                {t("territoryInspector.clearTerritories")}
               </button>
             </div>
             {codes.length > 1 && (
               <label className="native-match">
-                Match territories
+                {t("territoryInspector.matchTerritories")}
                 <select
-                  aria-label="Match territories"
+                  aria-label={t("territoryInspector.matchTerritories")}
                   value={match}
                   onChange={(event) => {
                     setMatch(event.currentTarget.value as "any" | "all");
                     setOffset(0);
                   }}
                 >
-                  <option value="any">Present in any selected territory</option>
+                  <option value="any">
+                    {t("territoryInspector.presentInAnySelectedTerritory")}
+                  </option>
                   <option value="all">
-                    Present in all selected territories
+                    {t("territoryInspector.presentInAllSelectedTerritories")}
                   </option>
                 </select>
               </label>
@@ -236,7 +251,9 @@ export function TerritoryInspector({
         aria-labelledby={`${headingId}-plants`}
       >
         <h4 id={`${headingId}-plants`}>
-          {comparisonIds || scopeLabel ? "Species" : "Plants native there"}
+          {comparisonIds || scopeLabel
+            ? t("territoryInspector.species")
+            : t("territoryInspector.plantsNativeThere")}
         </h4>
         {species}
         {selected.length ? (
@@ -244,35 +261,36 @@ export function TerritoryInspector({
             <p role="status" aria-live="polite">
               {selected.map((unit) => unit.name).join(", ")} ·{" "}
               {filters && !data
-                ? "Checking identities…"
-                : `${String(data?.total ?? local.length)} distinct Botanical Identities`}{" "}
+                ? t("territoryInspector.checkingIdentities")
+                : t("territoryInspector.distinctBotanicalIdentities", {
+                    value: String(data?.total ?? local.length),
+                  })}{" "}
               · {match === "any" ? "union" : "intersection"}
             </p>
             <p className="field-help">
-              Drawing coverage may derive from a broad recorded region; it is
-              not a new exact-country assertion.
+              {t("territoryInspector.drawingCoverageMayDeriveFrom")}
             </p>
             <DirectorySearch
               id="native-inspector-search"
-              label="Find matching identities on this page"
+              label={t("territoryInspector.findMatchingIdentitiesOnThis")}
               value={search}
               onChange={setSearch}
-              placeholder="Filter these results"
+              placeholder={t("territoryInspector.filterTheseResults")}
             />
             {current?.failed ? (
               <div role="alert">
-                <p>Could not load territory identities.</p>
+                <p>{t("territoryInspector.couldNotLoadTerritoryIdentities")}</p>
                 <button
                   type="button"
                   onClick={() => {
                     setAttempt((value) => value + 1);
                   }}
                 >
-                  Retry territory identities
+                  {t("territoryInspector.retryTerritoryIdentities")}
                 </button>
               </div>
             ) : !items ? (
-              <p>Loading matching identities…</p>
+              <p>{t("territoryInspector.loadingMatchingIdentities")}</p>
             ) : (
               <ul className="native-inspector-identities">
                 {visible?.map((identity) => (
@@ -296,11 +314,11 @@ export function TerritoryInspector({
                     )}
                     <small>
                       {identity.representation === "living"
-                        ? "Living"
+                        ? t("territoryInspector.living")
                         : identity.representation === "current"
-                          ? "Current"
-                          : "Historical"}{" "}
-                      collection records
+                          ? t("territoryInspector.current")
+                          : t("territoryInspector.historical")}{" "}
+                      {t("territoryInspector.collectionRecords")}
                     </small>
                     {data ? (
                       (
@@ -310,21 +328,26 @@ export function TerritoryInspector({
                         <small key={unit.source_code}>
                           {unit.name}:{" "}
                           {unit.exact_recorded
-                            ? "explicit country/territory record"
-                            : "drawing coverage only"}
+                            ? t(
+                                "territoryInspector.explicitCountryTerritoryRecord",
+                              )
+                            : t("territoryInspector.drawingCoverageOnly")}
                           {unit.broad_recorded_places.length > 0 &&
-                            ` · broad record: ${unit.broad_recorded_places.join(", ")}`}
+                            t("territoryInspector.broadRecord", {
+                              join: unit.broad_recorded_places.join(", "),
+                            })}
                         </small>
                       ))
                     ) : (
                       <small>
-                        {selected
-                          .filter((unit) =>
-                            unit.identity_ids?.includes(identity.id),
-                          )
-                          .map((unit) => unit.name)
-                          .join(", ")}{" "}
-                        · drawing coverage
+                        {t("territoryInspector.drawingCoverage", {
+                          join: selected
+                            .filter((unit) =>
+                              unit.identity_ids?.includes(identity.id),
+                            )
+                            .map((unit) => unit.name)
+                            .join(", "),
+                        })}
                       </small>
                     )}
                     {evidence && (
@@ -335,21 +358,23 @@ export function TerritoryInspector({
                           evidence(identity.id);
                         }}
                       >
-                        Recorded places for {identity.display_label}
+                        {t("territoryInspector.recordedPlacesFor", {
+                          display_label: identity.display_label,
+                        })}
                       </button>
                     )}
                   </li>
                 ))}
                 {visible?.length === 0 && (
-                  <li>
-                    No matching identities in these results. No species absence
-                    is established.
-                  </li>
+                  <li>{t("territoryInspector.noMatchingIdentitiesInThese")}</li>
                 )}
               </ul>
             )}
             {data && data.total > 50 && (
-              <nav className="actions" aria-label="Territory identity pages">
+              <nav
+                className="actions"
+                aria-label={t("territoryInspector.territoryIdentityPages")}
+              >
                 <button
                   type="button"
                   disabled={!offset}
@@ -357,9 +382,13 @@ export function TerritoryInspector({
                     setOffset(offset - 50);
                   }}
                 >
-                  Previous
+                  {t("territoryInspector.previous")}
                 </button>
-                <span>Page {offset / 50 + 1}</span>
+                <span>
+                  {t("territoryInspector.page", {
+                    value: String(offset / 50 + 1),
+                  })}
+                </span>
                 <button
                   type="button"
                   disabled={offset + 50 >= data.total || offset >= 100000}
@@ -367,7 +396,7 @@ export function TerritoryInspector({
                     setOffset(offset + 50);
                   }}
                 >
-                  Next
+                  {t("territoryInspector.next")}
                 </button>
               </nav>
             )}
@@ -375,8 +404,8 @@ export function TerritoryInspector({
         ) : (
           <p className="field-help">
             {comparisonIds || scopeLabel
-              ? "Choose places above or on the map to see which of these species are native there."
-              : "Click shaded territories on the map, or choose places above. Each click adds or removes one place."}
+              ? t("territoryInspector.choosePlacesAboveOrOn")
+              : t("territoryInspector.clickShadedTerritoriesOnThe")}
           </p>
         )}
       </section>

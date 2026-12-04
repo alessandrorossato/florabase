@@ -10,6 +10,9 @@ import { useFullscreen } from "../components/useFullscreen";
 import type { Filters, RangeIdentity, Territory } from "./api";
 import { coverageScale } from "./coverageScale";
 import { mapCoverage, type Geometry } from "./geometry";
+import { getT } from "../i18n";
+import { nativeRangesCatalog } from "../i18n/catalogs/nativeRanges";
+const t = getT(nativeRangesCatalog);
 
 export type GeometryState =
   { status: "loading" | "error" } | { status: "ready"; data: Geometry };
@@ -88,14 +91,14 @@ export function NativeCoverageMap({
     return (
       <section>
         {geometry.status === "loading" ? (
-          <p role="status">Loading local map boundaries…</p>
+          <p role="status">
+            {t("nativeCoverageMap.loadingLocalMapBoundaries")}
+          </p>
         ) : (
           <div role="alert" className="notice notice--error">
-            <p>
-              Map boundaries could not load. Recorded places remain available.
-            </p>
+            <p>{t("nativeCoverageMap.mapBoundariesCouldNotLoad")}</p>
             <button type="button" onClick={retry}>
-              Retry map boundaries
+              {t("nativeCoverageMap.retryMapBoundaries")}
             </button>
           </div>
         )}
@@ -106,11 +109,11 @@ export function NativeCoverageMap({
             setAboutOpen(true);
           }}
         >
-          About this map · recorded places and limits
+          {t("nativeCoverageMap.aboutThisMapRecordedPlaces")}
         </button>
         {aboutOpen && (
           <TaskDialog
-            title="Data and limitations"
+            title={t("nativeCoverageMap.dataAndLimitations")}
             className="native-evidence-dialog"
             onClose={() => {
               setAboutOpen(false);
@@ -123,7 +126,7 @@ export function NativeCoverageMap({
                 setAboutOpen(false);
               }}
             >
-              Done
+              {t("nativeCoverageMap.done")}
             </ActionButton>
             {evidence}
           </TaskDialog>
@@ -163,10 +166,10 @@ export function NativeCoverageMap({
     ...new Set([...inspected, hoveredCode, activeFocus]),
   ].filter((code): code is string => Boolean(code && units.has(code)));
   const title = selected
-    ? "Recorded native-range map for selected species"
+    ? t("nativeCoverageMap.recordedNativeRangeMapFor")
     : contributors
-      ? "Selected species recorded native-range coverage map"
-      : "Collection recorded native-range coverage map";
+      ? t("nativeCoverageMap.selectedSpeciesRecordedNativeRange")
+      : t("nativeCoverageMap.collectionRecordedNativeRangeCoverage");
   function unitLabel(unit: Territory) {
     return `${unit.name} · ${String(unit.identity_count)} ${unit.identity_count === 1 ? "identity" : "identities"}`;
   }
@@ -175,7 +178,7 @@ export function NativeCoverageMap({
       <div
         className="native-mobile-spatial-switch"
         role="group"
-        aria-label="Map and inspector panels"
+        aria-label={t("nativeCoverageMap.mapAndInspectorPanels")}
       >
         <button
           type="button"
@@ -186,7 +189,7 @@ export function NativeCoverageMap({
             setMobilePane("map");
           }}
         >
-          Show map
+          {t("nativeCoverageMap.showMap")}
         </button>
         <button
           type="button"
@@ -197,17 +200,22 @@ export function NativeCoverageMap({
             setMobilePane("inspector");
           }}
         >
-          Show territory inspector ({inspected.length})
+          {t("nativeCoverageMap.showTerritoryInspector", {
+            length: String(inspected.length),
+          })}
         </button>
       </div>
       <span className="sr-only" aria-live="polite">
-        Selected territories:{" "}
-        {inspected
-          .map(
-            (code) =>
-              displayed.find((unit) => unit.source_code === code)?.name ?? code,
-          )
-          .join(", ") || "none"}
+        {t("nativeCoverageMap.selectedTerritories", {
+          value:
+            inspected
+              .map(
+                (code) =>
+                  displayed.find((unit) => unit.source_code === code)?.name ??
+                  code,
+              )
+              .join(", ") || "none",
+        })}
       </span>
       <div
         ref={setFrame}
@@ -218,15 +226,15 @@ export function NativeCoverageMap({
           {!available.length && (
             <p role="status" className="notice">
               {contributors
-                ? "No chosen species has mapped coverage in this filtered view. Use Places to inspect exact recorded evidence."
-                : "No recorded range boundaries can be shown for this view. See the exact recorded places below."}
+                ? t("nativeCoverageMap.noChosenSpeciesHasMapped")
+                : t("nativeCoverageMap.noRecordedRangeBoundariesCan")}
             </p>
           )}
           <div className="native-map-canvas">
             <FullscreenButton
               active={fullscreenActive}
               toggle={toggleFullscreen}
-              label="native-range map"
+              label={t("nativeCoverageMap.nativeRangeMap")}
             />
             <svg
               viewBox={data.viewBox}
@@ -236,12 +244,7 @@ export function NativeCoverageMap({
             >
               <title id={`${id}-title`}>{title}</title>
               <desc id={`${id}-desc`}>
-                Covered territory buttons show recorded native-range coverage.
-                Arrow keys, Home and End move between covered territories; Enter
-                or Space toggles a territory. Multiple territories can stay
-                selected. Escape dismisses the preview. The territory chooser
-                provides the same selection and exact counts. Unshaded areas do
-                not establish absence.
+                {t("nativeCoverageMap.coveredTerritoryButtonsShowRecorded")}
               </desc>
               <defs>
                 {colorLayers &&
@@ -320,7 +323,10 @@ export function NativeCoverageMap({
                                   []
                                 ).filter((key) => colors?.[key]);
                                 return ids.length > 1
-                                  ? `url(#${id}-overlap-${code})`
+                                  ? t("nativeCoverageMap.urlOverlap", {
+                                      id,
+                                      code,
+                                    })
                                   : colors?.[ids[0]];
                               })()
                             : bins.find((bin) => unit.identity_count <= bin.to)
@@ -464,10 +470,10 @@ export function NativeCoverageMap({
                 <span>
                   {preview.identity_count}{" "}
                   {contributors
-                    ? "selected species"
+                    ? t("nativeCoverageMap.selectedSpecies")
                     : preview.identity_count === 1
-                      ? "represented identity"
-                      : "represented identities"}
+                      ? t("nativeCoverageMap.representedIdentity")
+                      : t("nativeCoverageMap.representedIdentities")}
                 </span>
                 {contributors?.[preview.id] && (
                   <small>
@@ -475,7 +481,7 @@ export function NativeCoverageMap({
                     {(contributors[preview.id] ?? []).length > 3 ? " · …" : ""}
                   </small>
                 )}
-                <small>Drawing coverage</small>
+                <small>{t("nativeCoverageMap.drawingCoverage")}</small>
                 {hoverPhotos &&
                   (preview.identity_ids && identities ? (
                     <HoverPhotoStrip
@@ -495,46 +501,53 @@ export function NativeCoverageMap({
             {colorLayers ? (
               <p className="field-help native-overlap-key">
                 <span className="native-overlap-swatch" aria-hidden="true" />
-                Stripes combine the colors of all contributing species (2–5).
-                Solid color: one species. Inspect for names and counts.
+                {t("nativeCoverageMap.stripesCombineTheColorsOf")}
               </p>
             ) : (
               <MapLegend
                 label={
                   selected
-                    ? "Recorded range"
+                    ? t("nativeCoverageMap.recordedRange")
                     : contributors
-                      ? "Distinct selected species per territory"
-                      : "Distinct represented identities per territory"
+                      ? t(
+                          "nativeCoverageMap.distinctSelectedSpeciesPerTerritory",
+                        )
+                      : t(
+                          "nativeCoverageMap.distinctRepresentedIdentitiesPerTerritory",
+                        )
                 }
                 items={[
                   ...(selected && available.length
                     ? [
                         {
-                          label: "Recorded coverage",
+                          label: t("nativeCoverageMap.recordedCoverage"),
                           color: "var(--native-count-high)",
                         },
                       ]
                     : bins),
-                  { label: "No mapped coverage", color: "var(--native-land)" },
+                  {
+                    label: t("nativeCoverageMap.noMappedCoverage"),
+                    color: "var(--native-land)",
+                  },
                 ]}
               />
             )}
             <p className="field-help native-map-caption">
               <span>
-                Unshaded means no mapped coverage in this view, not species
-                absence.
+                {t("nativeCoverageMap.unshadedMeansNoMappedCoverage")}
               </span>
               <span>
-                Map boundaries:{" "}
-                <a
-                  href="https://www.naturalearthdata.com/about/terms-of-use/"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Natural Earth 5.1.1 · 1:110m · public domain
-                </a>
-                .
+                {t.rich("nativeCoverageMap.mapBoundariesNaturalEarth5", {
+                  a: (chunks) => (
+                    <a
+                      href="https://www.naturalearthdata.com/about/terms-of-use/"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {chunks}
+                    </a>
+                  ),
+                })}
               </span>
             </p>
           </figcaption>
@@ -547,7 +560,7 @@ export function NativeCoverageMap({
               setAboutOpen(true);
             }}
           >
-            About this map · recorded places and limits
+            {t("nativeCoverageMap.aboutThisMapRecordedPlaces")}
           </button>
         </figure>
         <div id={`${id}-inspector-pane`} ref={coverageRef} tabIndex={-1}>
@@ -572,7 +585,7 @@ export function NativeCoverageMap({
               identities && (
                 <ul
                   className="native-comparison-legend"
-                  aria-label="Comparison species and colors"
+                  aria-label={t("nativeCoverageMap.comparisonSpeciesAndColors")}
                 >
                   {identities.map((identity) => (
                     <li key={identity.id}>
@@ -589,9 +602,15 @@ export function NativeCoverageMap({
                           scientificName={identity.scientific_name}
                         />
                         {!identity.matches_filters ? (
-                          <small>Excluded by active filters</small>
+                          <small>
+                            {t("nativeCoverageMap.excludedByActiveFilters")}
+                          </small>
                         ) : !identity.native_range_count ? (
-                          <small>No structured native range recorded</small>
+                          <small>
+                            {t(
+                              "nativeCoverageMap.noStructuredNativeRangeRecorded",
+                            )}
+                          </small>
                         ) : null}
                       </span>
                       {showEvidence && (
@@ -601,9 +620,11 @@ export function NativeCoverageMap({
                           onClick={() => {
                             showEvidence(identity.id);
                           }}
-                          aria-label={`Recorded places for ${identity.display_label}`}
+                          aria-label={t("nativeCoverageMap.recordedPlacesFor", {
+                            display_label: identity.display_label,
+                          })}
                         >
-                          Places
+                          {t("nativeCoverageMap.places")}
                         </button>
                       )}
                       {remove && (
@@ -613,7 +634,9 @@ export function NativeCoverageMap({
                           onClick={() => {
                             remove(identity.id);
                           }}
-                          aria-label={`Remove ${identity.display_label}`}
+                          aria-label={t("nativeCoverageMap.remove", {
+                            display_label: identity.display_label,
+                          })}
                         >
                           ×
                         </button>
@@ -628,7 +651,7 @@ export function NativeCoverageMap({
       </div>
       {aboutOpen && (
         <TaskDialog
-          title="Data and limitations"
+          title={t("nativeCoverageMap.dataAndLimitations")}
           onClose={() => {
             setAboutOpen(false);
           }}
@@ -636,7 +659,7 @@ export function NativeCoverageMap({
           className="native-evidence-dialog"
         >
           <div className="section-heading">
-            <h3>Data and limitations</h3>
+            <h3>{t("nativeCoverageMap.dataAndLimitations")}</h3>
             <ActionButton
               variant="secondary"
               type="button"
@@ -644,37 +667,32 @@ export function NativeCoverageMap({
                 setAboutOpen(false);
               }}
             >
-              Done
+              {t("nativeCoverageMap.done")}
             </ActionButton>
           </div>
-          <p>
-            Broad recorded places use descendant territories only to draw their
-            area; those countries are not independently recorded native-range
-            assertions. Counts describe distinct Botanical Identities, not
-            plants, abundance, occurrences or material origins. Custom places
-            never inherit a parent polygon.
-          </p>
+          <p>{t("nativeCoverageMap.broadRecordedPlacesUseDescendant")}</p>
           {unavailable.length > 0 && (
             <section>
               <h4>
-                Map boundary unavailable · {unavailable.length} territories
+                {t("nativeCoverageMap.mapBoundaryUnavailableTerritories", {
+                  length: String(unavailable.length),
+                })}
               </h4>
               <ul>
                 {unavailable.map((unit) => (
                   <li key={unit.id}>
-                    {unit.name} ({unit.source_code}) · {unit.identity_count}{" "}
-                    identities
+                    {t("nativeCoverageMap.identities", {
+                      name: unit.name,
+                      source_code: unit.source_code,
+                      identity_count: String(unit.identity_count),
+                    })}
                   </li>
                 ))}
               </ul>
             </section>
           )}
           {evidence ?? (
-            <p>
-              Use Places beside a comparison species, or its Botanical Identity
-              details, to inspect exact recorded places, including broad and
-              unmapped places.
-            </p>
+            <p>{t("nativeCoverageMap.usePlacesBesideAComparison")}</p>
           )}
         </TaskDialog>
       )}
