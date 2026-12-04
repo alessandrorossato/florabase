@@ -151,7 +151,13 @@ export async function listLabelRecords(
       base.harvestId = record.harvest_id;
       base.metadata = [
         `${materials.find((item) => item.id === record.material_kind)?.label ?? record.material_kind} · ${remainingLabel(record)}`,
-        `Source: ${nonBlank(record.source.label) ?? (record.source.type === "plant_group" ? "Plant group" : "Plant")}`,
+        t("labelData.source", {
+          value:
+            nonBlank(record.source.label) ??
+            (record.source.type === "plant_group"
+              ? t("labelData.plantGroup")
+              : t("labelData.plant")),
+        }),
       ];
     } else if ("acquisition_date" in record) {
       const q = record.quantity;
@@ -161,7 +167,7 @@ export async function listLabelRecords(
           })
         : null;
       const quantity = q
-        ? `${q.is_approximate ? "About " : ""}${q.value} ${q.kind === "seed_count" ? "seeds" : (q.unit ?? "unit not recorded")}`
+        ? `${q.is_approximate ? t("labelData.about") : ""}${q.value} ${q.kind === "seed_count" ? "seeds" : (q.unit ?? "unit not recorded")}`
         : null;
       const stock = [acquisition, quantity]
         .filter((value): value is string => value !== null)
@@ -175,14 +181,22 @@ export async function listLabelRecords(
     } else if ("quantity" in record) {
       const q = record.quantity;
       base.metadata = q
-        ? [`${q.is_approximate ? "About " : ""}${String(q.value)} plants`]
+        ? [
+            `${q.is_approximate ? t("labelData.about") : ""}${String(q.value)} plants`,
+          ]
         : [];
     } else {
       const source =
         record.originating_plant_group ?? record.originating_sowing;
       base.metadata = source
         ? [
-            `From: ${nonBlank(source.label) ?? (record.originating_plant_group ? "Plant group" : "Sowing")}`,
+            t("labelData.from", {
+              value:
+                nonBlank(source.label) ??
+                (record.originating_plant_group
+                  ? t("labelData.plantGroup")
+                  : t("labelData.sowing")),
+            }),
           ]
         : [];
     }

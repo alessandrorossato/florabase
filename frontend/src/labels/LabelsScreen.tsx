@@ -205,7 +205,7 @@ export function LabelsScreen({
       t("labelsScreen.addedInTheBatch", {
         value: labelTypeNames[kind],
         value2: String(total + 1),
-        value3: t("labelsScreen.labels2", { count: total + 1 }),
+        value3: t("labelsScreen.labelsCount", { count: total + 1 }),
       }),
     );
   }
@@ -296,7 +296,7 @@ export function LabelsScreen({
             </p>
             {configuration.baseUrl ? (
               <p className="label-qr-destination__value">
-                {t("labelsScreen.qrDestination2", {
+                {t("labelsScreen.qrDestinationBaseUrl", {
                   baseUrl: configuration.baseUrl,
                 })}
               </p>
@@ -550,7 +550,7 @@ export function LabelsScreen({
                           recordType.current?.focus();
                         }}
                       >
-                        {t("labelsScreen.remove2")}
+                        {t("labelsScreen.removePlain")}
                       </button>
                     </div>
                     <details className="label-content-details">
@@ -585,9 +585,9 @@ export function LabelsScreen({
           <p className="label-totals" aria-live="polite">
             {t("labelsScreen.a4", {
               length: String(entries.length),
-              value: t("labelsScreen.records2", { count: entries.length }),
+              value: t("labelsScreen.recordsCount", { count: entries.length }),
               total: String(total),
-              value2: t("labelsScreen.labels2", { count: total }),
+              value2: t("labelsScreen.labelsCount", { count: total }),
               length2: String(pages.length),
               value3: t("labelsScreen.sheets", { count: pages.length }),
             })}
