@@ -1,4 +1,7 @@
 import { useMediaDefaults } from "./useMediaDefaults";
+import { getT } from "../i18n";
+import { mediaCatalog } from "../i18n/catalogs/media";
+const t = getT(mediaCatalog);
 
 export function ExternalCopyChoice({ disabled }: { disabled: boolean }) {
   const defaults = useMediaDefaults();
@@ -13,11 +16,10 @@ export function ExternalCopyChoice({ disabled }: { disabled: boolean }) {
           defaultChecked={defaults?.media_save_local_copy_default ?? true}
           disabled={disabled}
         />
-        Save a local copy in Florabase
+        {t("externalCopyChoice.saveALocalCopyIn")}
       </label>
       <p className="field-help">
-        Florabase downloads a protected, persistent image when you save. When
-        disabled, keep this as an external reference only.
+        {t("externalCopyChoice.florabaseDownloadsAProtectedPersistent")}
       </p>
     </div>
   );

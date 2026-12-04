@@ -1,15 +1,16 @@
 import { ApiError } from "../auth/api";
+import { getT } from "../i18n";
+import { mediaCatalog } from "../i18n/catalogs/media";
+const t = getT(mediaCatalog);
 
 export function mediaError(error: unknown): string {
   if (error instanceof ApiError) {
     const body = error.body as { detail?: { message?: string } } | undefined;
     if (typeof body?.detail?.message === "string") return body.detail.message;
-    if (error.status === 422)
-      return "Check the media details, image format and required HTTPS URLs.";
-    if (error.status === 403)
-      return "This change is not permitted. Refresh and try again.";
+    if (error.status === 422) return t("helpers.checkTheMediaDetailsImage");
+    if (error.status === 403) return t("helpers.thisChangeIsNotPermitted");
   }
-  return "Florabase could not complete this media change. Refresh and try again.";
+  return t("helpers.florabaseCouldNotCompleteThis");
 }
 
 export function formText(form: FormData, key: string): string {

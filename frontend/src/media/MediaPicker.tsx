@@ -12,6 +12,9 @@ import type { PhotoTarget } from "../photos/api";
 import { linkMedia, listMedia, type MediaAsset, type MediaPage } from "./api";
 import { MediaPreview } from "./MediaPreview";
 import { formText, mediaError } from "./helpers";
+import { getT } from "../i18n";
+import { mediaCatalog } from "../i18n/catalogs/media";
+const t = getT(mediaCatalog);
 
 export function MediaPicker({
   target,
@@ -86,20 +89,17 @@ export function MediaPicker({
   }
   return (
     <PhotoDialog
-      title="Link existing media"
+      title={t("mediaPicker.linkExistingMedia")}
       className="media-picker-dialog"
       onClose={() => {
         if (!pending) onClose();
       }}
     >
-      <p>
-        Reuse a library asset for {targetLabel}. The original file stays stored
-        once.
-      </p>
+      <p>{t("mediaPicker.reuseALibraryAssetFor", { targetLabel })}</p>
       <DirectorySearch
         id="media-picker-search"
-        label="Search media"
-        placeholder="Title, filename or attribution"
+        label={t("mediaPicker.searchMedia")}
+        placeholder={t("mediaPicker.titleFilenameOrAttribution")}
         value={query}
         onChange={(value) => {
           setQuery(value);
@@ -110,10 +110,13 @@ export function MediaPicker({
         }}
         disabled={pending}
       />
-      {!page && !error && <p role="status">Loading media…</p>}
+      {!page && !error && <p role="status">{t("mediaPicker.loadingMedia")}</p>}
       {page && (
         <>
-          <div className="media-picker-grid" aria-label="Available media">
+          <div
+            className="media-picker-grid"
+            aria-label={t("mediaPicker.availableMedia")}
+          >
             {page.items.map((asset) => (
               <button
                 key={asset.id}
@@ -129,22 +132,20 @@ export function MediaPicker({
                 <strong>
                   {asset.title ??
                     asset.original_filename ??
-                    "External image reference"}
+                    t("mediaPicker.externalImageReference")}
                 </strong>
                 <span>
                   {asset.kind === "local"
-                    ? "Local image"
-                    : "External reference"}{" "}
-                  · {asset.collection_link_count} collection links
+                    ? t("mediaPicker.localImage")
+                    : t("mediaPicker.externalReference")}{" "}
+                  {t("mediaPicker.collectionLinks", {
+                    collection_link_count: String(asset.collection_link_count),
+                  })}
                 </span>
               </button>
             ))}
           </div>
-          {page.total === 0 && (
-            <p>
-              No matching media. Add new media from this record or the Gallery.
-            </p>
-          )}
+          {page.total === 0 && <p>{t("mediaPicker.noMatchingMediaAddNew")}</p>}
           <div className="actions media-pagination">
             <button
               type="button"
@@ -155,9 +156,11 @@ export function MediaPicker({
                 setSelected(null);
               }}
             >
-              Previous
+              {t("mediaPicker.previous")}
             </button>
-            <span>{page.total} media assets</span>
+            <span>
+              {t("mediaPicker.mediaAssets", { total: String(page.total) })}
+            </span>
             <button
               type="button"
               disabled={pending || offset + page.limit >= page.total}
@@ -167,7 +170,7 @@ export function MediaPicker({
                 setSelected(null);
               }}
             >
-              Next
+              {t("mediaPicker.next")}
             </button>
           </div>
         </>
@@ -176,10 +179,12 @@ export function MediaPicker({
         <p>
           {selected
             ? `Selected: ${selected.title ?? selected.original_filename ?? "External reference"}`
-            : "Choose an asset above."}
+            : t("mediaPicker.chooseAnAssetAbove")}
         </p>
         <div className="field">
-          <label htmlFor="media-link-caption">Caption for this record</label>
+          <label htmlFor="media-link-caption">
+            {t("mediaPicker.captionForThisRecord")}
+          </label>
           <textarea
             id="media-link-caption"
             name="caption"
@@ -189,7 +194,7 @@ export function MediaPicker({
         </div>
         <div className="field">
           <FieldLabel required htmlFor="media-link-order">
-            Display order for this record
+            {t("mediaPicker.displayOrderForThisRecord")}
           </FieldLabel>
           <input
             id="media-link-order"
@@ -202,9 +207,7 @@ export function MediaPicker({
             disabled={pending}
           />
         </div>
-        <p>
-          Primary selection is a separate action after linking, where supported.
-        </p>
+        <p>{t("mediaPicker.primarySelectionIsASeparate")}</p>
         {error && (
           <div className="notice notice--error" role="alert">
             <p>{error}</p>
@@ -216,13 +219,15 @@ export function MediaPicker({
               }}
               disabled={pending}
             >
-              Retry loading media
+              {t("mediaPicker.retryLoadingMedia")}
             </button>
           </div>
         )}
         <div className="actions">
           <button disabled={!selected || pending}>
-            {pending ? "Linking…" : "Link to this record"}
+            {pending
+              ? t("mediaPicker.linking")
+              : t("mediaPicker.linkToThisRecord")}
           </button>
           <button
             type="button"
@@ -230,7 +235,7 @@ export function MediaPicker({
             disabled={pending}
             onClick={onClose}
           >
-            Cancel
+            {t("mediaPicker.cancel")}
           </button>
         </div>
       </form>

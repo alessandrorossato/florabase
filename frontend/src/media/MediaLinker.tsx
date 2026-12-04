@@ -17,6 +17,9 @@ import {
 } from "./api";
 import { formText, mediaError } from "./helpers";
 import { mediaTargets } from "./targets";
+import { getT } from "../i18n";
+import { mediaCatalog } from "../i18n/catalogs/media";
+const t = getT(mediaCatalog);
 
 export function MediaLinker({
   asset,
@@ -95,19 +98,23 @@ export function MediaLinker({
   }
   return (
     <PhotoDialog
-      title="Link media to another record"
+      title={t("mediaLinker.linkMediaToAnotherRecord")}
       onClose={() => {
         if (!pending) onClose();
       }}
     >
       <form onSubmit={(event) => void submit(event)}>
         <p>
-          Reuse{" "}
-          {asset.title ?? asset.original_filename ?? "this external reference"}{" "}
-          without copying it.
+          {t("mediaLinker.reuse")}{" "}
+          {asset.title ??
+            asset.original_filename ??
+            t("mediaLinker.thisExternalReference")}{" "}
+          {t("mediaLinker.withoutCopyingIt")}
         </p>
         <div className="field">
-          <label htmlFor="media-target-type">Record type</label>
+          <label htmlFor="media-target-type">
+            {t("mediaLinker.recordType")}
+          </label>
           <select
             id="media-target-type"
             value={target}
@@ -126,8 +133,8 @@ export function MediaLinker({
         </div>
         <DirectorySearch
           id="media-record-query"
-          label="Search records"
-          placeholder="Record label, botanical name or ID"
+          label={t("mediaLinker.searchRecords")}
+          placeholder={t("mediaLinker.recordLabelBotanicalNameOr")}
           value={query}
           disabled={pending}
           onChange={(value) => {
@@ -135,7 +142,9 @@ export function MediaLinker({
             reset();
           }}
         />
-        {!page && !error && <p role="status">Loading records…</p>}
+        {!page && !error && (
+          <p role="status">{t("mediaLinker.loadingRecords")}</p>
+        )}
         {page && (
           <>
             <div className="media-target-choices">
@@ -155,7 +164,7 @@ export function MediaLinker({
                 </label>
               ))}
             </div>
-            {page.total === 0 && <p>No matching records.</p>}
+            {page.total === 0 && <p>{t("mediaLinker.noMatchingRecords")}</p>}
             <div className="actions media-pagination">
               <button
                 type="button"
@@ -166,9 +175,11 @@ export function MediaLinker({
                   setSelected("");
                 }}
               >
-                Previous records
+                {t("mediaLinker.previousRecords")}
               </button>
-              <span>{page.total} records</span>
+              <span>
+                {t("mediaLinker.records", { total: String(page.total) })}
+              </span>
               <button
                 type="button"
                 disabled={pending || offset + page.limit >= page.total}
@@ -178,13 +189,15 @@ export function MediaLinker({
                   setSelected("");
                 }}
               >
-                Next records
+                {t("mediaLinker.nextRecords")}
               </button>
             </div>
           </>
         )}
         <div className="field">
-          <label htmlFor="media-record-caption">Caption for this record</label>
+          <label htmlFor="media-record-caption">
+            {t("mediaLinker.captionForThisRecord")}
+          </label>
           <textarea
             id="media-record-caption"
             name="caption"
@@ -194,7 +207,7 @@ export function MediaLinker({
         </div>
         <div className="field">
           <FieldLabel required htmlFor="media-record-order">
-            Display order for this record
+            {t("mediaLinker.displayOrderForThisRecord")}
           </FieldLabel>
           <input
             id="media-record-order"
@@ -218,13 +231,13 @@ export function MediaLinker({
                 setAttempt(attempt + 1);
               }}
             >
-              Retry loading records
+              {t("mediaLinker.retryLoadingRecords")}
             </button>
           </div>
         )}
         <div className="actions">
           <button disabled={!selected || pending}>
-            {pending ? "Linking…" : "Link media"}
+            {pending ? t("mediaLinker.linking") : t("mediaLinker.linkMedia")}
           </button>
           <button
             type="button"
@@ -232,7 +245,7 @@ export function MediaLinker({
             disabled={pending}
             onClick={onClose}
           >
-            Cancel
+            {t("mediaLinker.cancel")}
           </button>
         </div>
       </form>
