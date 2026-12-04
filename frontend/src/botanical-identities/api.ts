@@ -71,13 +71,15 @@ export function validationMessages(error: ApiError): string[] {
       return t("api.theFormIncludedAField");
     }
     if (item.msg.toLowerCase().includes("not be blank")) {
-      return `${label ?? "This field"} cannot be blank.`;
+      return t("api.cannotBeBlank", { value: label ?? t("api.thisField") });
     }
     if (item.msg.toLowerCase().includes("control character")) {
-      return `${label ?? "This field"} contains an unsupported character.`;
+      return t("api.containsAnUnsupportedCharacter", {
+        value: label ?? t("api.thisField"),
+      });
     }
     if (item.type === "string_too_long") {
-      return `${label ?? "This field"} is too long.`;
+      return t("api.isTooLong", { value: label ?? t("api.thisField") });
     }
     return label
       ? t("api.checkAndTryAgain", { lowerCase: label.toLowerCase() })

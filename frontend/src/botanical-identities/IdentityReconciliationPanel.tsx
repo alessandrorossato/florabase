@@ -816,7 +816,7 @@ export function IdentityReconciliationPanel({
       setMutationError(
         errorMessage(
           error,
-          t("identityReconciliationPanel.florabaseCouldNotApplyThe2"),
+          t("identityReconciliationPanel.florabaseCouldNotApplyTheManual"),
         ),
       );
     } finally {
@@ -1013,9 +1013,12 @@ export function IdentityReconciliationPanel({
           >
             <div className="synonym-section-header">
               <h4>
-                {t("identityReconciliationPanel.operatorManagedSynonyms2", {
-                  length: String(operatorSynonyms.length),
-                })}
+                {t(
+                  "identityReconciliationPanel.operatorManagedSynonymsLength",
+                  {
+                    length: String(operatorSynonyms.length),
+                  },
+                )}
               </h4>
               {!isMerged && !addSynonymOpen && !editingSynonymId && (
                 <button
@@ -1230,7 +1233,7 @@ export function IdentityReconciliationPanel({
             aria-label={t("identityReconciliationPanel.historicalNameLedger")}
           >
             <h4>
-              {t("identityReconciliationPanel.historicalNameLedger2", {
+              {t("identityReconciliationPanel.historicalNameLedgerLength", {
                 length: String(historicalNames.length),
               })}
             </h4>
@@ -1252,16 +1255,21 @@ export function IdentityReconciliationPanel({
                             label={item.display_label}
                             scientificName={item.scientific_name}
                           />
-                          {t("identityReconciliationPanel.source2", {
-                            value: item.authorship ? ` ${item.authorship}` : "",
-                            value2:
-                              STATUS_KIND_LABELS[item.status_kind] ??
-                              item.status_kind,
-                            source_provider: item.source_provider,
-                            value3: item.source_version
-                              ? ` (${item.source_version})`
-                              : "",
-                          })}
+                          {t(
+                            "identityReconciliationPanel.valueValue2SourceSourceProvider",
+                            {
+                              value: item.authorship
+                                ? ` ${item.authorship}`
+                                : "",
+                              value2:
+                                STATUS_KIND_LABELS[item.status_kind] ??
+                                item.status_kind,
+                              source_provider: item.source_provider,
+                              value3: item.source_version
+                                ? ` (${item.source_version})`
+                                : "",
+                            },
+                          )}
                           {effectiveDate
                             ? t("identityReconciliationPanel.recorded", {
                                 effectiveDate,
@@ -1407,13 +1415,16 @@ export function IdentityReconciliationPanel({
                         label={item.display_label}
                         scientificName={item.scientific_name}
                       />
-                      {t("identityReconciliationPanel.source3", {
-                        value: item.authorship ? ` ${item.authorship}` : "",
-                        source_provider: item.source_provider,
-                        value2: item.source_version
-                          ? ` (${item.source_version})`
-                          : "",
-                      })}
+                      {t(
+                        "identityReconciliationPanel.valueWithSourceProvider",
+                        {
+                          value: item.authorship ? ` ${item.authorship}` : "",
+                          source_provider: item.source_provider,
+                          value2: item.source_version
+                            ? ` (${item.source_version})`
+                            : "",
+                        },
+                      )}
                     </div>
                   </li>
                 ))}
@@ -1800,7 +1811,7 @@ export function IdentityReconciliationPanel({
                   </div>
                   <div className="field">
                     <label htmlFor="manual-reconcile-common-name">
-                      {t("identityReconciliationPanel.commonName2")}
+                      {t("identityReconciliationPanel.commonNamePlain")}
                     </label>
                     <input
                       id="manual-reconcile-common-name"

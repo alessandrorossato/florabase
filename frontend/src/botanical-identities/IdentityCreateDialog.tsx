@@ -95,7 +95,9 @@ export function IdentityCreateDialog({
           );
         }
       } else if (failure instanceof ApiError && failure.status === 409) {
-        setError(t("identityCreateDialog.thatBotanicalIdentityAlreadyExists2"));
+        setError(
+          t("identityCreateDialog.thatBotanicalIdentityAlreadyExistsSearch"),
+        );
       } else if (failure instanceof ApiError && failure.status === 422) {
         setError(validationMessages(failure).join(" "));
       } else {

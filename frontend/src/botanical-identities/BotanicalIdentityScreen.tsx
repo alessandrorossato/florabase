@@ -390,7 +390,7 @@ function IdentityDetails({
     <div className="actions identity-header-actions">
       <OverflowMenu
         label={t("botanicalIdentityScreen.addToCollection")}
-        ariaLabel={t("botanicalIdentityScreen.addToCollection2")}
+        ariaLabel={t("botanicalIdentityScreen.addToCollectionPlain")}
       >
         <div className="identity-add-items">
           <IdentityTaskLink
@@ -596,7 +596,7 @@ function IdentityDetails({
                 className="identity-editor"
                 ref={editorContainer}
                 aria-label={t(
-                  "botanicalIdentityScreen.editBotanicalIdentity2",
+                  "botanicalIdentityScreen.editBotanicalIdentityDisplayLabel",
                   { display_label: identity.display_label },
                 )}
               >
@@ -1154,7 +1154,7 @@ function IdentityDetails({
                         {t("botanicalIdentityScreen.dangerZone")}
                       </h3>
                       <p>
-                        {t("botanicalIdentityScreen.onlyAnUnusedIdentityCan2")}
+                        {t("botanicalIdentityScreen.onlyAnUnusedIdentityCanBe")}
                       </p>
                     </div>
                     <button
@@ -1671,7 +1671,9 @@ export function BotanicalIdentityScreen({
           />
         ) : directory.status === "error" || fallbackError ? (
           <div role="alert">
-            <p>{t("botanicalIdentityScreen.florabaseCouldNotLoadThis2")}</p>
+            <p>
+              {t("botanicalIdentityScreen.florabaseCouldNotLoadThisBotanical")}
+            </p>
             <button
               onClick={() => {
                 setDirectory({ status: "loading" });
@@ -1735,7 +1737,7 @@ export function BotanicalIdentityScreen({
         )}
         tools={
           <DirectoryTools
-            name="Botanical identities"
+            name={t("botanicalIdentityScreen.botanicalIdentities")}
             search={
               <DirectorySearch
                 hideLabel
@@ -1819,7 +1821,11 @@ export function BotanicalIdentityScreen({
             )}
             {directory.status === "error" && (
               <div className="notice notice--error" role="alert">
-                <p>{t("botanicalIdentityScreen.florabaseCouldNotLoadThe2")}</p>
+                <p>
+                  {t(
+                    "botanicalIdentityScreen.florabaseCouldNotLoadTheBotanical",
+                  )}
+                </p>
                 <button
                   type="button"
                   onClick={() => {
@@ -1868,7 +1874,7 @@ export function BotanicalIdentityScreen({
                           : "",
                       })}
                       aria-pressed={selected?.id === identity.id}
-                      title={t("botanicalIdentityScreen.openDetails2")}
+                      title={t("botanicalIdentityScreen.openDetailsPlain")}
                       onClick={() => {
                         window.location.hash = `#/identities/${identity.id}`;
                       }}
@@ -1948,22 +1954,28 @@ export function BotanicalIdentityScreen({
                       </OverflowMenu>
                       <IdentityTaskLink
                         className="control-icon-button button--secondary"
-                        aria-label={t("botanicalIdentityScreen.openDetails3", {
-                          display_label: identity.display_label,
-                        })}
-                        title={t("botanicalIdentityScreen.openDetails2")}
+                        aria-label={t(
+                          "botanicalIdentityScreen.openDetailsDisplayLabel",
+                          {
+                            display_label: identity.display_label,
+                          },
+                        )}
+                        title={t("botanicalIdentityScreen.openDetailsPlain")}
                         href={`#/identities/${identity.id}`}
                       >
                         <Icon name="document" />
                         <span className="sr-only">
-                          {t("botanicalIdentityScreen.openDetails2")}
+                          {t("botanicalIdentityScreen.openDetailsPlain")}
                         </span>
                       </IdentityTaskLink>
                       <IdentityTaskLink
                         className="control-icon-button button--secondary"
-                        aria-label={t("botanicalIdentityScreen.edit2", {
-                          display_label: identity.display_label,
-                        })}
+                        aria-label={t(
+                          "botanicalIdentityScreen.editDisplayLabel",
+                          {
+                            display_label: identity.display_label,
+                          },
+                        )}
                         title={t("botanicalIdentityScreen.edit")}
                         href={`#/identities/${identity.id}?tab=edit`}
                       >

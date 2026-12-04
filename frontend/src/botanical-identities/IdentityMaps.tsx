@@ -112,7 +112,7 @@ export function IdentityMaps({
         occurrences:
           source.status === "fulfilled"
             ? source.value.link
-              ? `${source.value.link.provider_display_name}: ${source.value.link.scientific_name}${source.value.link.stale ? " · link needs review" : " · confirmed reference"}`
+              ? `${source.value.link.provider_display_name}: ${source.value.link.scientific_name}${source.value.link.stale ? t("identityMaps.linkNeedsReview") : t("identityMaps.confirmedReference")}`
               : t("identityMaps.noConfirmedGbifReference")
             : t("identityMaps.occurrenceReferenceCouldNotLoad"),
         origins:
@@ -138,7 +138,14 @@ export function IdentityMaps({
         cache:
           source.status === "fulfilled" && source.value.link
             ? source.value.cache?.summary
-              ? `${formatNumber(source.value.cache.summary.eligible_mapped_records, undefined, "device")} eligible mapped observations · ${source.value.cache.stale ? "cache needs review" : "saved evidence"}`
+              ? t("identityMaps.cacheSummary", {
+                  count: formatNumber(
+                    source.value.cache.summary.eligible_mapped_records,
+                    undefined,
+                    "device",
+                  ),
+                  state: source.value.cache.stale ? "stale" : "fresh",
+                })
               : t("identityMaps.noSavedOccurrenceEvidence")
             : t("identityMaps.aConfirmedReferenceIsRequired"),
         failed:

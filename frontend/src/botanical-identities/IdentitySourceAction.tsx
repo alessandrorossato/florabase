@@ -70,7 +70,12 @@ export function IdentitySourceAction({
             .map((lot) => ({
               id: lot.id,
               label: lot.label ?? t("identitySourceAction.unlabelledSeedLot"),
-              context: `Active seed lot · ${lot.location?.display_path ?? "Location not recorded"} · ${lot.id.slice(-8)}`,
+              context: t("identitySourceAction.activeSeedLot", {
+                value:
+                  lot.location?.display_path ??
+                  t("identitySourceAction.locationNotRecorded"),
+                slice: lot.id.slice(-8),
+              }),
               href: `#/sowings?action=start&seedLot=${lot.id}`,
             }))
         : [
@@ -85,7 +90,7 @@ export function IdentitySourceAction({
           ].map((source) => ({
             id: source.id,
             label: source.label ?? source.botanical_identity.display_label,
-            context: `${source.type === "plant" ? "Plant" : "Plant group"} · ${source.lifecycle} · ${source.location?.display_path ?? "Location not recorded"} · ${source.id.slice(-8)}`,
+            context: `${source.type === "plant" ? t("identitySourceAction.plant") : t("identitySourceAction.plantGroup")} · ${source.lifecycle} · ${source.location?.display_path ?? t("identitySourceAction.locationNotRecorded")} · ${source.id.slice(-8)}`,
             href: `#/harvests?action=create&sourceType=${source.type}&source=${source.id}`,
           }));
   function launch(event: MouseEvent<HTMLAnchorElement>, href: string) {

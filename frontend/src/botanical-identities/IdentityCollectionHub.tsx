@@ -15,7 +15,7 @@ export function IdentityCollectionHub({
   const sections = [
     {
       key: "seeds" as const,
-      name: "Seed lots",
+      name: t("identityCollectionHub.seedLots"),
       records: value.seed_lots.map((r) => ({
         id: r.id,
         label: r.label ?? t("identityCollectionHub.unlabelledSeedLot"),
@@ -33,7 +33,7 @@ export function IdentityCollectionHub({
     },
     {
       key: "sowings" as const,
-      name: "Sowings",
+      name: t("identityCollectionHub.sowings"),
       records: value.sowings.map((r) => ({
         id: r.id,
         label: r.label ?? t("identityCollectionHub.unlabelledSowing"),
@@ -65,7 +65,7 @@ export function IdentityCollectionHub({
     },
     {
       key: "plants" as const,
-      name: "Plants",
+      name: t("identityCollectionHub.plants"),
       records: value.plants.map((r) => ({
         id: r.id,
         label: r.label ?? r.botanical_identity.display_label,
@@ -83,7 +83,7 @@ export function IdentityCollectionHub({
     },
     {
       key: "groups" as const,
-      name: "Plant groups",
+      name: t("identityCollectionHub.plantGroups"),
       records: value.plant_groups.map((r) => ({
         id: r.id,
         label: r.label ?? r.botanical_identity.display_label,
@@ -101,7 +101,7 @@ export function IdentityCollectionHub({
     },
     {
       key: "harvests" as const,
-      name: "Harvests",
+      name: t("identityCollectionHub.harvests"),
       records: value.harvests.map((r) => ({
         id: r.id,
         label: r.display_title,

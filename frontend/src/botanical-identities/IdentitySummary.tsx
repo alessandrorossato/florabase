@@ -83,15 +83,27 @@ export function IdentityCardContext({
   const countText = counts
     ? (
         [
-          [counts.seed_lots, "seed lot", "seed lots"],
-          [counts.plants, "plant", "plants"],
-          [counts.plant_groups, "plant group", "plant groups"],
-          [counts.sowings, "sowing", "sowings"],
+          [
+            counts.seed_lots,
+            (count: number) => t("identitySummary.seedLotsCount", { count }),
+          ],
+          [
+            counts.plants,
+            (count: number) => t("identitySummary.plantsCount", { count }),
+          ],
+          [
+            counts.plant_groups,
+            (count: number) => t("identitySummary.plantGroupsCount", { count }),
+          ],
+          [
+            counts.sowings,
+            (count: number) => t("identitySummary.sowingsCount", { count }),
+          ],
         ] as const
       )
         .filter(([n]) => n > 0)
         .slice(0, 2)
-        .map(([n, one, many]) => `${String(n)} ${n === 1 ? one : many}`)
+        .map(([n, label]) => label(n))
         .join(" · ") || t("identitySummary.noActiveRecords")
     : null;
   const parts = [countText, synonymText].filter(Boolean);
