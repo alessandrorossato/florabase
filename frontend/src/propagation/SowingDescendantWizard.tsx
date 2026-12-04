@@ -303,7 +303,12 @@ export function SowingDescendantWizard({
         setMessages([t("sowingDescendantWizard.theSourceSowingChangedBefore")]);
       else
         setMessages([
-          `Florabase could not create the ${kind === "plant" ? "Plant" : "Plant group"}. Your details are still here.`,
+          t("sowingDescendantWizard.florabaseCouldNotCreateThe", {
+            value:
+              kind === "plant"
+                ? t("sowingDescendantWizard.plant")
+                : t("sowingDescendantWizard.plantGroup"),
+          }),
         ]);
       setPending(false);
       window.setTimeout(() => feedback.current?.focus(), 0);
@@ -322,10 +327,15 @@ export function SowingDescendantWizard({
             href: `#/identities/${sowing.seed_lot.botanical_identity_id}?tab=plants`,
           },
           {
-            label: recordName(sowing, "Sowing"),
+            label: recordName(sowing, t("sowingDescendantWizard.sowing")),
             href: `#/sowings/${sowing.id}`,
           },
-          { label: kind === "plant" ? "Create Plant" : "Create Plant group" },
+          {
+            label:
+              kind === "plant"
+                ? t("sowingDescendantWizard.createPlant")
+                : t("sowingDescendantWizard.createPlantGroup"),
+          },
         ]}
       />
       <div className="workspace-intro">
@@ -409,7 +419,9 @@ export function SowingDescendantWizard({
                     id="descendant-identity"
                     label={t("sowingDescendantWizard.botanicalIdentity")}
                     required
-                    help="Preselected from the Sowing; another valid identity may be chosen."
+                    help={t(
+                      "sowingDescendantWizard.preselectedFromTheSowingAnother",
+                    )}
                     choices={identities.map((identity) => ({
                       id: identity.id,
                       label: identity.display_label,

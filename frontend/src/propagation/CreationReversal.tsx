@@ -210,7 +210,9 @@ export function CreationReversal({
       )}
       {open && (
         <TaskDialog
-          title={t("creationReversal.undoCreation2", { value: labels[kind] })}
+          title={t("creationReversal.undoValueCreation", {
+            value: labels[kind],
+          })}
           className="creation-reversal-dialog"
           returnFocusTo={trigger}
           onClose={() => {
@@ -218,7 +220,7 @@ export function CreationReversal({
           }}
         >
           <h3 id={titleId}>
-            {t("creationReversal.undoCreation2", { value: labels[kind] })}
+            {t("creationReversal.undoValueCreation", { value: labels[kind] })}
           </h3>
           {lifecycle === "reversed" || completed ? (
             <p role="status" tabIndex={-1} ref={feedback}>
@@ -353,7 +355,7 @@ export function CreationReversal({
                 >
                   {pending
                     ? t("creationReversal.reversing")
-                    : t("creationReversal.undoCreation2", {
+                    : t("creationReversal.undoValueCreation", {
                         value: labels[kind],
                       })}
                 </button>

@@ -195,8 +195,8 @@ function conflictMessage(
     message:
       fallback ??
       (sourceKind === "sowing"
-        ? t("potOnDialog.thisSowingChangedBeforeConfirmation2")
-        : t("potOnDialog.thisPlantGroupChangedBefore2")),
+        ? t("potOnDialog.thisSowingChangedBeforeConfirmationReview")
+        : t("potOnDialog.thisPlantGroupChangedBeforeConfirmation")),
   };
 }
 
@@ -792,7 +792,7 @@ export function PotOnDialog({
           ? parsedCount === 1
             ? ` ${labelSample.first}`
             : ` ${labelSample.first} … ${labelSample.last}`
-          : " (unlabelled)";
+          : t("potOnDialog.unlabelledSuffix");
       return t("potOnDialog.willCreate", {
         parsedCount: String(parsedCount),
         noun,
@@ -806,7 +806,7 @@ export function PotOnDialog({
         ? parsedCount === 1
           ? ` ${labelSample.first}`
           : ` ${labelSample.first} … ${labelSample.last}`
-        : " (unlabelled)";
+        : t("potOnDialog.unlabelledSuffix");
     const groupClause =
       exactGroupQuantity !== null
         ? exactGroupQuantity - parsedCount === 0
@@ -819,7 +819,7 @@ export function PotOnDialog({
               approximateGroupQuantity: String(approximateGroupQuantity),
             })
           : t("potOnDialog.unknownGroupQuantityRemainsUnchanged");
-    return t("potOnDialog.willCreate2", {
+    return t("potOnDialog.willCreateParsedCountNounLabel", {
       parsedCount: String(parsedCount),
       noun,
       labelPart,
@@ -1411,8 +1411,8 @@ export function PotOnLauncher({
   if (!isActive && !open) return null;
   const label =
     source.kind === "sowing"
-      ? t("potOnDialog.potOnSeedlings2")
-      : t("potOnDialog.splitIntoPlants2");
+      ? t("potOnDialog.potOnSeedlingsEllipsis")
+      : t("potOnDialog.splitIntoPlantsEllipsis");
   return (
     <>
       {isActive && (

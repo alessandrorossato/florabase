@@ -103,7 +103,7 @@ function quantityText(lot: SeedLotResponse): string {
     lot.quantity.kind === "seed_count"
       ? t("seedLotSowingWizard.seeds")
       : lot.quantity.unit;
-  return `${lot.quantity.is_approximate ? "About " : ""}${lot.quantity.value} ${unit ?? ""}`;
+  return `${lot.quantity.is_approximate ? t("seedLotSowingWizard.about") : ""}${lot.quantity.value} ${unit ?? ""}`;
 }
 
 export function SeedLotSowingWizard({ seedLotId }: { seedLotId: string }) {
@@ -368,7 +368,10 @@ export function SeedLotSowingWizard({ seedLotId }: { seedLotId: string }) {
             label: lot.botanical_identity.display_label,
             href: `#/identities/${lot.botanical_identity.id}?tab=seeds`,
           },
-          { label: recordName(lot, "SeedLot"), href: `#/seeds/${lot.id}` },
+          {
+            label: recordName(lot, t("seedLotSowingWizard.seedlot")),
+            href: `#/seeds/${lot.id}`,
+          },
           { label: t("seedLotSowingWizard.startSowing") },
         ]}
       />
@@ -447,7 +450,9 @@ export function SeedLotSowingWizard({ seedLotId }: { seedLotId: string }) {
                     <span className="field-label">
                       {t("seedLotSowingWizard.sourceSeedlot")}
                     </span>
-                    <strong>{recordName(lot, "SeedLot")}</strong>
+                    <strong>
+                      {recordName(lot, t("seedLotSowingWizard.seedlot"))}
+                    </strong>
                     <small>
                       {t("seedLotSowingWizard.lockedToTheSourceAbove")}
                     </small>
@@ -679,7 +684,7 @@ export function SeedLotSowingWizard({ seedLotId }: { seedLotId: string }) {
             </div>
             {preview?.oversubscribed && (
               <div className="notice notice--error" role="alert">
-                {t("seedLotSowingWizard.theSowingQuantityExceedsThe2")}
+                {t("seedLotSowingWizard.theSowingQuantityExceedsTheExact")}
               </div>
             )}
             {messages.length > 0 && (
