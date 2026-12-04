@@ -3241,7 +3241,7 @@
     {
       "id": "I18N-001",
       "category": "ux",
-      "description": "Every user-visible frontend string comes from an English ICU message catalog through one react-intl API, with centralised date and number formatting, a lint rule against hard-coded JSX strings and a catalog check; no translations and no language picker, and the app reads exactly as before",
+      "description": "User-visible frontend copy comes from English ICU message catalogs through one react-intl API (documented exceptions: data-source attributions with links and a few lookup keys), with centralised date and number formatting, a lint rule against hard-coded JSX strings and a catalog check; no translations and no language picker, and the app reads exactly as before",
       "acceptance_criteria": [
         "Per-area English catalogs under frontend/src/i18n/locales/en are precompiled at build time, imported only by their area so they stay in lazy chunks, and typed so a misspelt key fails tsc",
         "getT works at module scope and without a provider; production web and native roots always mount the i18n provider, which keeps html lang in step with the active locale",

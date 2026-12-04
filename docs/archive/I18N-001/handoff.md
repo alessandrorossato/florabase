@@ -62,16 +62,40 @@ guide: [develop/i18n.md](../../develop/i18n.md).
 3. **Keys are `<surface>.<slug>`** within an area catalog, where the surface is the module name
    and the slug is derived from the English text (`plantScreen.saveChanges`), not hand-named
    semantic paths like `plants.overview.locationLabel`. They are stable identifiers and never the
-   sentence itself, but some read like the text. Renaming keys is a mechanical follow-up if wanted.
+   sentence itself, but some read like the text. After the review, keys that only differed by a
+   numeric suffix (`plants2`) were renamed: ICU plurals end in `Count`, the bare form of a label
+   that also exists with a value or punctuation ends in `Plain`, case variants end in `Lowercase`
+   or `Capitalized`, and the rest carry the placeholder names or more words of the text. Digits
+   that are part of the text (`next7Days`, `ccBy30`) stay.
 4. **Partial dates:** `formatPartialDate` unifies four copies; `month ?? 1` and `day ?? 1` now
    apply in all of them, which only differs for invalid data (a month/day precision without the
    part). Year padding is kept per caller (`padYear`).
 5. **Fragmented messages** remain where copy wraps non-inline elements or values that are not
    strings or numbers; ICU merges there are follow-up work for the translations feature.
 
+## Review round 1 (CHANGES REQUIRED on 35e835f)
+
+- F2: the lint rule now descends into template-literal expressions, includes `help`, and checks
+  object-literal properties with UI keys; RuleTester cases cover each. No allowlist entries were
+  added.
+- F1: everything the stronger rule reported was extracted, plus the reviewer's candidate list for
+  `.ts` label maps and option lists (schedule, history, bulk care, import/export, labels, record
+  sheet, navigation, Cuttings), `name`/`kind` props of `DirectoryTools` and `SpecimenLabel`, the
+  `ActivityPageHeader` titles, and frontend-authored wrappers around API errors (`{label} cannot be
+  blank.`, `A selected reference {…} no longer exists…`). Backend `msg` text stays as sent.
+- Remaining `=== 1 ?` noun ternaries became ICU plurals (sowings key fact, days, records, matching
+  records, materials, identity summary counts, lineage counts, taxonomy node label).
+- Deliberately left literal:
+  - Map attributions with links (`provenance-map/config.ts`, `ProvenanceMap.tsx`,
+    `OccurrenceDensityMap.tsx`, `EvidenceTiles.ts`): data-source credits in Leaflet HTML strings.
+  - Lookup keys compared with English text: `fieldError("Scientific name")` and siblings in
+    `BotanicalIdentityScreen.tsx` (match the extracted field labels), CSS/attribute selectors,
+    `Control+K Meta+K /` (`aria-keyshortcuts`), keyboard and plugin names, `Bearer `.
+  - `NativeRangesScreen` compact metric labels are now keyed by the translated full label.
+
 ## Known residual risks
 
-- Copy in `.ts` helpers is not lint-guarded (JSX only).
+- Copy in `.ts` helpers and in props the rule does not treat as UI is not lint-guarded.
 - A few extracted strings are compared with other extracted strings (breadcrumb label sets,
   "Not recorded" placeholder sets, search text); both sides use the same catalog so behaviour is
   unchanged, but a translation must keep them consistent.
