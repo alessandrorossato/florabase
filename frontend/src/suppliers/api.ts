@@ -4,6 +4,9 @@ import {
   requestJson,
   type ProtectedRequestCapability,
 } from "../auth/api";
+import { getT } from "../i18n";
+import { suppliersCatalog } from "../i18n/catalogs/suppliers";
+const t = getT(suppliersCatalog);
 
 export type SupplierCreate = components["schemas"]["SupplierCreate"];
 export type SupplierDetailResponse =
@@ -21,15 +24,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 const labels: Record<string, string> = {
   name: "Name",
   kind: "Kind",
-  website: "Website",
-  email: "Email",
-  phone: "Phone",
-  notes: "Notes",
+  website: t("api.website"),
+  email: t("api.email"),
+  phone: t("api.phone"),
+  notes: t("api.notes"),
 };
 
 export function supplierValidationMessages(error: ApiError): string[] {
   if (!isRecord(error.body) || !Array.isArray(error.body.detail))
-    return ["Check the supplier details and try again."];
+    return [t("api.checkTheSupplierDetailsAnd")];
   const detail = error.body as HTTPValidationError;
   return Array.from(
     new Set(
@@ -43,8 +46,8 @@ export function supplierValidationMessages(error: ApiError): string[] {
         if (item.type === "string_too_long")
           return `${label ?? "This field"} is too long.`;
         return label
-          ? `Check ${label.toLowerCase()} and try again.`
-          : "Check the supplier details and try again.";
+          ? t("api.checkAndTryAgain", { lowerCase: label.toLowerCase() })
+          : t("api.checkTheSupplierDetailsAnd");
       }),
     ),
   );
