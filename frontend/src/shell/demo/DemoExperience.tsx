@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import "./demo.css";
 import { subscribeDemoReadOnlyBlocked } from "./readonlyNotice";
@@ -30,7 +36,10 @@ export function DemoExperience({ onNavigate }: DemoExperienceProps) {
   const tourTitleRef = useRef<HTMLHeadingElement>(null);
   const tourStartedRef = useRef(false);
 
-  useEffect(() => {
+  // Subscribe during commit, not in a passive effect: once the banner is on screen a write can
+  // already be answered with a demo 403, and a notice published before a passive effect ran
+  // would be lost.
+  useLayoutEffect(() => {
     let timeoutId: number | undefined;
     const unsubscribe = subscribeDemoReadOnlyBlocked((message) => {
       setBlockedMessage(message);
