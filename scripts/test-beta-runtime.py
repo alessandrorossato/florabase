@@ -703,11 +703,16 @@ class MobileReleaseContract(unittest.TestCase):
                 elem.attrib.get(f"{android_ns}name", "")
                 for elem in merged_root.findall("uses-permission")
             }
+            allowed = set(allowed_merged_permissions)
+            if "debug" in merged.parts:
+                allowed.add(
+                    "io.github.alessandrorossato.florabase.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+                )
             self.assertLessEqual(
                 merged_perms,
-                allowed_merged_permissions,
+                allowed,
                 f"unexpected permissions in merged manifest {merged}: "
-                f"{merged_perms - allowed_merged_permissions}",
+                f"{merged_perms - allowed}",
             )
             self.assertNotIn("android.permission.SCHEDULE_EXACT_ALARM", merged_perms)
             self.assertNotIn("android.permission.USE_EXACT_ALARM", merged_perms)
@@ -744,8 +749,69 @@ class MobileReleaseContract(unittest.TestCase):
             intents[0].attrib.get(f"{android_ns}action"),
             "io.github.alessandrorossato.florabase.SCAN_LABEL",
         )
+        self.assertEqual(
+            intents[0].attrib.get(f"{android_ns}targetPackage"),
+            "io.github.alessandrorossato.florabase",
+        )
+        self.assertEqual(
+            intents[0].attrib.get(f"{android_ns}targetClass"),
+            "io.github.alessandrorossato.florabase.MainActivity",
+        )
         self.assertIsNone(intents[0].attrib.get(f"{android_ns}data"))
         self.assertEqual(list(intents[0]), [])
+
+        # Debug shortcut targets the co-installable .debug applicationId with the same MainActivity.
+        debug_shortcuts = ET.parse(
+            ROOT / "mobile/android/app/src/debug/res/xml/shortcuts.xml"
+        ).getroot()
+        debug_intents = debug_shortcuts.findall("shortcut/intent")
+        self.assertEqual(len(debug_intents), 1)
+        self.assertEqual(
+            debug_intents[0].attrib.get(f"{android_ns}action"),
+            "io.github.alessandrorossato.florabase.SCAN_LABEL",
+        )
+        self.assertEqual(
+            debug_intents[0].attrib.get(f"{android_ns}targetPackage"),
+            "io.github.alessandrorossato.florabase.debug",
+        )
+        self.assertEqual(
+            debug_intents[0].attrib.get(f"{android_ns}targetClass"),
+            "io.github.alessandrorossato.florabase.MainActivity",
+        )
+        self.assertIsNone(debug_intents[0].attrib.get(f"{android_ns}data"))
+        self.assertEqual(list(debug_intents[0]), [])
+
+        # Build types: debug uses .debug suffix; release keeps no suffix.
+        gradle = (ROOT / "mobile/android/app/build.gradle").read_text()
+        debug_block = re.search(r"buildTypes\s*\{.*?debug\s*\{([^}]*)\}", gradle, re.DOTALL)
+        self.assertIsNotNone(debug_block)
+        assert debug_block is not None
+        self.assertIn('applicationIdSuffix ".debug"', debug_block.group(1))
+        self.assertIn('versionNameSuffix "-debug"', debug_block.group(1))
+        release_block = re.search(
+            r"buildTypes\s*\{.*?release\s*\{(.*?)\n        \}", gradle, re.DOTALL
+        )
+        self.assertIsNotNone(release_block)
+        assert release_block is not None
+        self.assertNotIn("applicationIdSuffix", release_block.group(1))
+        self.assertNotIn("versionNameSuffix", release_block.group(1))
+
+        debug_strings = {
+            elem.attrib.get("name"): elem.text
+            for elem in ET.parse(
+                ROOT / "mobile/android/app/src/debug/res/values/strings.xml"
+            )
+            .getroot()
+            .findall("string")
+        }
+        self.assertEqual(
+            debug_strings,
+            {
+                "app_name": "Florabase Debug",
+                "title_activity_main": "Florabase Debug",
+                "package_name": "io.github.alessandrorossato.florabase.debug",
+            },
+        )
 
         java_dir = ROOT / "mobile/android/app/src/main/java/io/github/alessandrorossato/florabase"
         plugin = (java_dir / "QrScannerPlugin.java").read_text()

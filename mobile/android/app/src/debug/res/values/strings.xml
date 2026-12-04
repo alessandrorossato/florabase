@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Florabase Debug</string>
+    <string name="title_activity_main">Florabase Debug</string>
+    <string name="package_name">io.github.alessandrorossato.florabase.debug</string>
+</resources>

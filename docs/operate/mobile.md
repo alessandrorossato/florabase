@@ -60,6 +60,8 @@ Output APK path (gitignored):
 mobile/android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
+Debug builds install as **Florabase Debug** (`io.github.alessandrorossato.florabase.debug`) next to the official app. They have their own login and data, and Obtainium ignores them.
+
 To sync without enabling debug local-HTTP mode (matching release JS validation):
 
 ```bash
@@ -335,7 +337,7 @@ curl -s http://127.0.0.1:5173/api/v1/health
 
 ```bash
 adb install -r mobile/android/app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -n io.github.alessandrorossato.florabase/.MainActivity
+adb shell am start -n io.github.alessandrorossato.florabase.debug/io.github.alessandrorossato.florabase.MainActivity
 ```
 
 ### Reaching the host dev server: the `10.0.2.2` note
