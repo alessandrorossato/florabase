@@ -6,6 +6,9 @@ import { materials } from "../harvests/api";
 import { inventoryList, remainingLabel } from "../harvests/inventoryApi";
 import { listPlantGroups, listPlants } from "../plants/api";
 import { listSeedLots } from "../seed-lots/api";
+import { getT } from "../i18n";
+import { labelsCatalog } from "../i18n/catalogs/labels";
+const t = getT(labelsCatalog);
 
 export const labelKinds = [
   "seed-lot",
@@ -15,10 +18,10 @@ export const labelKinds = [
 ] as const;
 export type LabelKind = (typeof labelKinds)[number];
 export const labelTypeNames: Record<LabelKind, string> = {
-  "seed-lot": "Seed lot",
-  plant: "Plant",
-  "plant-group": "Plant group",
-  "stored-material": "Stored material",
+  "seed-lot": t("labelData.seedLot"),
+  plant: t("labelData.plant"),
+  "plant-group": t("labelData.plantGroup"),
+  "stored-material": t("labelData.storedMaterial"),
 };
 const routes = {
   "seed-lot": "seeds",
@@ -48,10 +51,10 @@ export function sourceHref(
   record: Pick<LabelRecord, "kind" | "id" | "harvestId">,
 ): string {
   if (!isLabelKind(record.kind) || !uuid.test(record.id))
-    throw new Error("Invalid label source.");
+    throw new Error(t("labelData.invalidLabelSource"));
   if (record.kind === "stored-material") {
     if (!record.harvestId || !uuid.test(record.harvestId))
-      throw new Error("Invalid source Harvest.");
+      throw new Error(t("labelData.invalidSourceHarvest"));
     return `#/harvests/${record.harvestId}?inventory=${record.id}`;
   }
   return `#/${routes[record.kind]}/${record.id}`;
@@ -65,20 +68,20 @@ export function recordUrl(
 ): string {
   const href = sourceHref({ kind, id, harvestId });
   if (!canonicalOrigin)
-    throw new Error("Florabase has no canonical public address configured.");
+    throw new Error(t("labelData.florabaseHasNoCanonicalPublic"));
   const normalized = canonicalOrigin.trim();
   if (
     !/^https?:\/\/[^/?#\\\s@]+\/?$/i.test(normalized) ||
     normalized.length > 200
   )
-    throw new Error("Florabase canonical address is invalid.");
+    throw new Error(t("labelData.florabaseCanonicalAddressIsInvalid"));
   const parsed = new URL(normalized);
   if (
     parsed.username ||
     parsed.password ||
     !["", "/"].includes(parsed.pathname)
   )
-    throw new Error("Florabase canonical address is invalid.");
+    throw new Error(t("labelData.florabaseCanonicalAddressIsInvalid"));
   return `${parsed.origin}/${href}`;
 }
 export function labelComposerHref(kind: LabelKind, id: string): string {
@@ -99,7 +102,8 @@ export async function listLabelRecords(
   capability: ProtectedRequestCapability,
   signal: AbortSignal,
 ): Promise<LabelRecord[]> {
-  if (!isLabelKind(kind)) throw new Error("Unsupported label target.");
+  if (!isLabelKind(kind))
+    throw new Error(t("labelData.unsupportedLabelTarget"));
   // One identity request per chooser load; structured scientific/cultivar fields avoid parsing display text.
   const identitiesPromise = listBotanicalIdentities(capability, signal);
   const recordsPromise =
@@ -130,7 +134,7 @@ export async function listLabelRecords(
     const rawBotanicalName =
       nonBlank(identity?.scientific_name) ??
       nonBlank(summary.display_label) ??
-      "Botanical identity unavailable";
+      t("labelData.botanicalIdentityUnavailable");
     const base: LabelRecord = {
       kind,
       id: record.id,
@@ -152,7 +156,9 @@ export async function listLabelRecords(
     } else if ("acquisition_date" in record) {
       const q = record.quantity;
       const acquisition = record.acquisition_date
-        ? `Acquired: ${formatPartialDate(record.acquisition_date)}`
+        ? t("labelData.acquired", {
+            partialDate: formatPartialDate(record.acquisition_date),
+          })
         : null;
       const quantity = q
         ? `${q.is_approximate ? "About " : ""}${q.value} ${q.kind === "seed_count" ? "seeds" : (q.unit ?? "unit not recorded")}`
@@ -162,7 +168,9 @@ export async function listLabelRecords(
         .join(" · ");
       base.metadata = [
         stock,
-        record.supplier ? `Supplier: ${record.supplier.name}` : null,
+        record.supplier
+          ? t("labelData.supplier", { name: record.supplier.name })
+          : null,
       ].filter((value): value is string => value !== null && value !== "");
     } else if ("quantity" in record) {
       const q = record.quantity;
@@ -181,9 +189,11 @@ export async function listLabelRecords(
     // ACQUISITION-001: one line for the accession, the record's own or inherited.
     const accession =
       "acquisition" in record ? record.acquisition?.accession_number : null;
-    if (accession) base.metadata.push(`Accession: ${accession}`);
+    if (accession) base.metadata.push(t("labelData.accession", { accession }));
     if (record.location?.display_path)
-      base.metadata.push(`Location: ${record.location.display_path}`);
+      base.metadata.push(
+        t("labelData.location", { display_path: record.location.display_path }),
+      );
     return base;
   });
 }
@@ -247,10 +257,10 @@ export function composePages(
 ): LabelRecord[][] {
   const total = entries.reduce((sum, { copies }) => {
     if (!Number.isInteger(copies) || copies < 1 || copies > maxLabels)
-      throw new Error("Copies must be a whole number from 1 to 360.");
+      throw new Error(t("labelData.copiesMustBeAWhole"));
     return sum + copies;
   }, 0);
-  if (total > maxLabels) throw new Error("A batch holds at most 360 labels.");
+  if (total > maxLabels) throw new Error(t("labelData.aBatchHoldsAtMost"));
   const perPage = preset.columns * preset.rows;
   const labels = entries.flatMap(({ record, copies }) =>
     Array.from({ length: copies }, () => record),
