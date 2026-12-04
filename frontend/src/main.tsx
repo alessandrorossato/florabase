@@ -24,11 +24,14 @@ import "./styles/normalization.css";
 import "./styles/controls.css";
 // Workbench shell after global sheets, before lazily loaded page CSS.
 import "./shell/workbench.css";
+import { getT } from "./i18n";
+import { shellCatalog } from "./i18n/catalogs/shell";
+const t = getT(shellCatalog);
 
 const root = document.getElementById("root");
 
 if (root === null) {
-  throw new Error("Application root element is missing");
+  throw new Error(t("main.applicationRootElementIsMissing"));
 }
 
 trackInputModality();
@@ -46,11 +49,8 @@ if (isNativeShell()) {
       // The static fallback stays outside AppRoot: it must render even if i18n setup failed.
       reactRoot.render(
         <main className="card" role="alert">
-          <h1>Florabase failed to start</h1>
-          <p>
-            Close and reopen the app. If the problem persists, reinstall the
-            latest Florabase APK.
-          </p>
+          <h1>{t("main.florabaseFailedToStart")}</h1>
+          <p>{t("main.closeAndReopenTheApp")}</p>
         </main>,
       );
     });
