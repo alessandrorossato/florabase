@@ -1,3 +1,7 @@
+import { getT } from "../i18n";
+import { mobileCatalog } from "../i18n/catalogs/mobile";
+
+const t = getT(mobileCatalog);
 /**
  * Validation and normalization for the Florabase server URL entered in native onboarding.
  *
@@ -50,7 +54,7 @@ export function validateServerUrl(
 ): ServerUrlValidationResult {
   const trimmed = rawInput.trim();
   if (trimmed === "") {
-    return { ok: false, error: "Enter your Florabase server URL." };
+    return { ok: false, error: t("serverUrl.enterYourFlorabaseServerUrl") };
   }
 
   let parsed: URL;
@@ -60,8 +64,8 @@ export function validateServerUrl(
     return {
       ok: false,
       error: allowDebugHttp
-        ? "Enter a full URL starting with https:// (or http://10.0.2.2:5173 in debug builds)."
-        : "Enter a full URL starting with https:// (for example, https://florabase.example.com).",
+        ? t("serverUrl.enterAFullUrlStarting")
+        : t("serverUrl.enterAFullUrlStartingWith"),
     };
   }
 
@@ -69,34 +73,33 @@ export function validateServerUrl(
     return {
       ok: false,
       error: allowDebugHttp
-        ? "Only https:// URLs (or local http:// in debug builds) are supported."
-        : "Only https:// server URLs are supported.",
+        ? t("serverUrl.onlyHttpsUrlsOrLocal")
+        : t("serverUrl.onlyHttpsServerUrlsAre"),
     };
   }
 
   if (parsed.username !== "" || parsed.password !== "") {
     return {
       ok: false,
-      error: "Do not include a username or password in the server URL.",
+      error: t("serverUrl.doNotIncludeAUsername"),
     };
   }
 
   if (parsed.hostname === "") {
-    return { ok: false, error: "Enter a valid server hostname." };
+    return { ok: false, error: t("serverUrl.enterAValidServerHostname") };
   }
 
   if (parsed.search !== "" || parsed.hash !== "") {
     return {
       ok: false,
-      error: "Server URL must not contain query parameters or fragments.",
+      error: t("serverUrl.serverUrlMustNotContain"),
     };
   }
 
   if (parsed.pathname !== "" && parsed.pathname !== "/") {
     return {
       ok: false,
-      error:
-        "Enter the server root URL without a path (for example, https://florabase.example.com).",
+      error: t("serverUrl.enterTheServerRootUrl"),
     };
   }
 
@@ -104,14 +107,13 @@ export function validateServerUrl(
     if (!allowDebugHttp) {
       return {
         ok: false,
-        error: "HTTPS is required. Use an https:// server URL.",
+        error: t("serverUrl.httpsIsRequiredUseAn"),
       };
     }
     if (!isDebugAllowedHttpHost(parsed.hostname)) {
       return {
         ok: false,
-        error:
-          "Plain HTTP is only allowed for 10.0.2.2 or private LAN addresses in debug builds. Use https:// for other hosts.",
+        error: t("serverUrl.plainHttpIsOnlyAllowed"),
       };
     }
   }

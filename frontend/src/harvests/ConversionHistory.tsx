@@ -14,6 +14,10 @@ import {
   type Eligibility,
 } from "./conversionApi";
 import { inventoryError, remainingLabel } from "./inventoryApi";
+import { getT } from "../i18n";
+import { harvestsCatalog } from "../i18n/catalogs/harvests";
+import { formatDateTime } from "../i18n/format";
+const t = getT(harvestsCatalog);
 
 export function ConversionHistory({
   kind,
@@ -54,7 +58,7 @@ export function ConversionHistory({
           return;
         if (failure instanceof ApiError && failure.status === 401)
           sessionExpired();
-        else setError("Could not load Seed lot conversions.");
+        else setError(t("conversionHistory.couldNotLoadSeedLot"));
       });
     return () => {
       controller.abort();
@@ -81,7 +85,7 @@ export function ConversionHistory({
           return;
         if (failure instanceof ApiError && failure.status === 401)
           sessionExpired();
-        else setError("Could not check undo eligibility. Close and retry.");
+        else setError(t("conversionHistory.couldNotCheckUndoEligibility"));
       });
     return () => {
       controller.abort();
@@ -115,7 +119,7 @@ export function ConversionHistory({
     }
   }
   return (
-    <section aria-label="Seed lot conversion history">
+    <section aria-label={t("conversionHistory.seedLotConversionHistory")}>
       {kind === "inventory_id" ? (
         <button
           type="button"
@@ -125,10 +129,11 @@ export function ConversionHistory({
             setOpen((v) => !v);
           }}
         >
-          {open ? "Hide" : "Show"} Seed lot conversions
+          {open ? t("conversionHistory.hide") : t("conversionHistory.show")}{" "}
+          {t("conversionHistory.seedLotConversions")}
         </button>
       ) : (
-        <h4>Harvested seed origin</h4>
+        <h4>{t("conversionHistory.harvestedSeedOrigin")}</h4>
       )}
       {open && (
         <>
@@ -141,30 +146,35 @@ export function ConversionHistory({
                   setAttempt((v) => v + 1);
                 }}
               >
-                Retry conversions
+                {t("conversionHistory.retryConversions")}
               </button>
             </p>
           )}
           {!rows && !error ? (
-            <p role="status">Loading Seed lot conversions…</p>
+            <p role="status">
+              {t("conversionHistory.loadingSeedLotConversions")}
+            </p>
           ) : rows?.length === 0 ? (
-            <p>No Seed lot conversions recorded.</p>
+            <p>{t("conversionHistory.noSeedLotConversionsRecorded")}</p>
           ) : (
             <ul>
               {rows?.map((row) => (
                 <li key={row.id}>
                   <a href={`#/seeds/${row.seed_lot_id}`}>
-                    {row.seed_lot_label ?? "Seed lot"}
+                    {row.seed_lot_label ?? t("conversionHistory.seedLot")}
                   </a>{" "}
-                  · {row.status === "reversed" ? "Reversed" : "Created"}
+                  ·{" "}
+                  {row.status === "reversed"
+                    ? t("conversionHistory.reversed")
+                    : t("conversionHistory.created")}
                   <p>
-                    Transferred:{" "}
+                    {t("conversionHistory.transferred")}{" "}
                     {row.quantity
-                      ? `${row.quantity.is_approximate ? "About " : ""}${row.quantity.value} ${row.quantity.kind === "seed_count" ? "seeds" : (row.quantity.unit ?? "")}`
-                      : "Unknown quantity"}
+                      ? `${row.quantity.is_approximate ? t("conversionHistory.about") : ""}${row.quantity.value} ${row.quantity.kind === "seed_count" ? t("conversionHistory.seeds") : (row.quantity.unit ?? "")}`
+                      : t("conversionHistory.unknownQuantity")}
                   </p>
                   <a href={`#/harvests/${row.harvest_id}`}>
-                    Open originating Harvest and stored material
+                    {t("conversionHistory.openOriginatingHarvestAndStored")}
                   </a>
                   {row.status === "applied" && (
                     <div className="actions">
@@ -177,12 +187,20 @@ export function ConversionHistory({
                           setError(null);
                         }}
                       >
-                        Undo Seed lot creation
+                        {t("conversionHistory.undoSeedLotCreation")}
                       </button>
                     </div>
                   )}
                   {row.reversed_at && (
-                    <p>Undone {new Date(row.reversed_at).toLocaleString()}</p>
+                    <p>
+                      {t("conversionHistory.undone", {
+                        localeString: formatDateTime(
+                          new Date(row.reversed_at),
+                          undefined,
+                          "device",
+                        ),
+                      })}
+                    </p>
                   )}
                 </li>
               ))}
@@ -192,30 +210,29 @@ export function ConversionHistory({
       )}
       {selected && (
         <TaskDialog
-          title="Undo Seed lot creation"
+          title={t("conversionHistory.undoSeedLotCreation")}
           onClose={() => {
             if (!pending) setSelected(null);
           }}
         >
-          <h3>Undo Seed lot creation?</h3>
+          <h3>{t("conversionHistory.undoSeedLotCreationQuestion")}</h3>
           <p>
-            The Seed lot will remain in history as Reversed, with its producer
-            and Harvest links. Source stored material will return to its
-            captured prior state: {remainingLabel(selected.before)}. Conversion
-            and disposition evidence stays recorded.
+            {t("conversionHistory.theSeedLotWillRemain", {
+              remainingLabel: remainingLabel(selected.before),
+            })}
           </p>
-          <p>
-            Later source changes or unresolved dependent use can block undo.
-          </p>
+          <p>{t("conversionHistory.laterSourceChangesOrUnresolved")}</p>
           {!eligibility ? (
             error ? (
               <p role="alert">{error}</p>
             ) : (
-              <p role="status">Checking whether undo is safe…</p>
+              <p role="status">
+                {t("conversionHistory.checkingWhetherUndoIsSafe")}
+              </p>
             )
           ) : eligibility.status === "blocked" ? (
             <div role="alert">
-              <p>Undo is unavailable.</p>
+              <p>{t("conversionHistory.undoIsUnavailable")}</p>
               <ul>
                 {eligibility.reasons.map((reason) => (
                   <li key={reason}>{reason}</li>
@@ -223,7 +240,7 @@ export function ConversionHistory({
               </ul>
             </div>
           ) : (
-            <p>Current material and Seed lot state permit undo.</p>
+            <p>{t("conversionHistory.currentMaterialAndSeedLot")}</p>
           )}
           <div className="actions">
             <button
@@ -234,7 +251,9 @@ export function ConversionHistory({
                 void undo();
               }}
             >
-              {pending ? "Undoing…" : "Confirm undo"}
+              {pending
+                ? t("conversionHistory.undoing")
+                : t("conversionHistory.confirmUndo")}
             </button>
             <button
               type="button"
@@ -244,7 +263,7 @@ export function ConversionHistory({
                 setSelected(null);
               }}
             >
-              Cancel
+              {t("conversionHistory.cancel")}
             </button>
           </div>
         </TaskDialog>

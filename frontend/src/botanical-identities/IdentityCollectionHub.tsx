@@ -2,6 +2,9 @@ import { identityDirectory } from "./identityNavigation";
 import { IdentityTaskLink } from "./IdentityTaskLink";
 import type { BotanicalIdentityCollectionResponse } from "../collection/api";
 import { IdentitySourceAction } from "./IdentitySourceAction";
+import { getT } from "../i18n";
+import { botanicalIdentitiesCatalog } from "../i18n/catalogs/botanicalIdentities";
+const t = getT(botanicalIdentitiesCatalog);
 
 export function IdentityCollectionHub({
   value,
@@ -12,10 +15,10 @@ export function IdentityCollectionHub({
   const sections = [
     {
       key: "seeds" as const,
-      name: "Seed lots",
+      name: t("identityCollectionHub.seedLots"),
       records: value.seed_lots.map((r) => ({
         id: r.id,
-        label: r.label ?? "Unlabelled seed lot",
+        label: r.label ?? t("identityCollectionHub.unlabelledSeedLot"),
         detail: r.lifecycle,
         href: `#/seeds/${r.id}`,
       })),
@@ -24,33 +27,33 @@ export function IdentityCollectionHub({
           className="button-link button--secondary"
           href={`#/seeds?action=create&identity=${id}`}
         >
-          Add seed lot
+          {t("identityCollectionHub.addSeedLot")}
         </IdentityTaskLink>
       ),
     },
     {
       key: "sowings" as const,
-      name: "Sowings",
+      name: t("identityCollectionHub.sowings"),
       records: value.sowings.map((r) => ({
         id: r.id,
-        label: r.label ?? "Unlabelled sowing",
+        label: r.label ?? t("identityCollectionHub.unlabelledSowing"),
         detail: (
           <>
-            {r.lifecycle} · Source:{" "}
+            {t("identityCollectionHub.source", { lifecycle: r.lifecycle })}{" "}
             <a href={`#/seeds/${r.seed_lot.id}`}>
-              {r.seed_lot.label ?? "Unlabelled seed lot"}
+              {r.seed_lot.label ?? t("identityCollectionHub.unlabelledSeedLot")}
             </a>
             {r.lifecycle === "active" && (
               <span className="actions">
                 <IdentityTaskLink
                   href={`#/plants?action=from-sowing&sowing=${r.id}&kind=plant`}
                 >
-                  Create plant from this sowing
+                  {t("identityCollectionHub.createPlantFromThisSowing")}
                 </IdentityTaskLink>
                 <IdentityTaskLink
                   href={`#/plants?action=from-sowing&sowing=${r.id}&kind=group`}
                 >
-                  Create plant group from this sowing
+                  {t("identityCollectionHub.createPlantGroupFromThis")}
                 </IdentityTaskLink>
               </span>
             )}
@@ -62,7 +65,7 @@ export function IdentityCollectionHub({
     },
     {
       key: "plants" as const,
-      name: "Plants",
+      name: t("identityCollectionHub.plants"),
       records: value.plants.map((r) => ({
         id: r.id,
         label: r.label ?? r.botanical_identity.display_label,
@@ -74,13 +77,13 @@ export function IdentityCollectionHub({
           className="button-link button--secondary"
           href={`#/plants?action=create&identity=${id}&kind=plant`}
         >
-          Add plant
+          {t("identityCollectionHub.addPlant")}
         </IdentityTaskLink>
       ),
     },
     {
       key: "groups" as const,
-      name: "Plant groups",
+      name: t("identityCollectionHub.plantGroups"),
       records: value.plant_groups.map((r) => ({
         id: r.id,
         label: r.label ?? r.botanical_identity.display_label,
@@ -92,17 +95,19 @@ export function IdentityCollectionHub({
           className="button-link button--secondary"
           href={`#/plants?action=create&identity=${id}&kind=group`}
         >
-          Add plant group
+          {t("identityCollectionHub.addPlantGroup")}
         </IdentityTaskLink>
       ),
     },
     {
       key: "harvests" as const,
-      name: "Harvests",
+      name: t("identityCollectionHub.harvests"),
       records: value.harvests.map((r) => ({
         id: r.id,
         label: r.display_title,
-        detail: `${String(r.items.length)} material lines`,
+        detail: t("identityCollectionHub.materialLines", {
+          length: String(r.items.length),
+        }),
         href: `#/harvests/${r.id}`,
       })),
       action: <IdentitySourceAction identityId={id} kind="harvest" />,
@@ -122,7 +127,9 @@ export function IdentityCollectionHub({
             <h3>
               {section.name}{" "}
               <span className="identity-section-count">
-                {section.records.length} recorded
+                {t("identityCollectionHub.recorded", {
+                  length: String(section.records.length),
+                })}
               </span>
             </h3>
             {section.action}
@@ -137,10 +144,16 @@ export function IdentityCollectionHub({
               ))}
             </ul>
           ) : (
-            <p>No {section.name.toLowerCase()} recorded.</p>
+            <p>
+              {t("identityCollectionHub.noRecorded", {
+                lowerCase: section.name.toLowerCase(),
+              })}
+            </p>
           )}
           <a href={identityDirectory(section.key, id)}>
-            View all {section.name} for this identity
+            {t("identityCollectionHub.viewAllForThisIdentity", {
+              name: section.name,
+            })}
           </a>
         </section>
       ))}

@@ -1,5 +1,8 @@
 import type { components } from "../api/schema";
 import { requestJson, type ProtectedRequestCapability } from "../auth/api";
+import { getT } from "../i18n";
+import { bulkCatalog } from "../i18n/catalogs/bulk";
+const t = getT(bulkCatalog);
 
 export type BulkCareRecordReference =
   components["schemas"]["BulkCareRecordReference"];
@@ -19,39 +22,35 @@ export type BulkCareKeptReason = BulkCareKeptEvent["reason"];
 export type BulkCareEventKind = BulkCarePreviewRequest["kind"];
 
 export const bulkCareKeptReasonLabels: Record<BulkCareKeptReason, string> = {
-  edited: "Edited after batch creation",
-  has_photos: "Has attached photos",
-  linked_to_schedule: "Linked to a completed scheduled activity",
-  operation_owned: "Owned by an authoritative operation",
-  harvest_owned: "Owned by a Harvest record",
+  edited: t("careApi.editedAfterBatchCreation"),
+  has_photos: t("careApi.hasAttachedPhotos"),
+  linked_to_schedule: t("careApi.linkedToACompletedScheduled"),
+  operation_owned: t("careApi.ownedByAnAuthoritativeOperation"),
+  harvest_owned: t("careApi.ownedByAHarvestRecord"),
 };
 
 export const bulkCareKinds: readonly {
   id: BulkCareEventKind;
   label: string;
 }[] = [
-  { id: "watering", label: "Watering" },
-  { id: "feeding", label: "Feeding" },
-  { id: "treatment", label: "Treatment" },
-  { id: "repotting", label: "Repotting" },
-  { id: "pruning", label: "Pruning" },
-  { id: "observation", label: "Observation" },
-  { id: "other", label: "Other" },
+  { id: "watering", label: t("careApi.watering") },
+  { id: "feeding", label: t("careApi.feeding") },
+  { id: "treatment", label: t("careApi.treatment") },
+  { id: "repotting", label: t("careApi.repotting") },
+  { id: "pruning", label: t("careApi.pruning") },
+  { id: "observation", label: t("careApi.observation") },
+  { id: "other", label: t("careApi.other") },
 ] as const;
 
 export const bulkCareKindLabels: Record<BulkCareEventKind, string> = {
-  watering: "Watering",
-  feeding: "Feeding",
-  treatment: "Treatment",
-  repotting: "Repotting",
-  pruning: "Pruning",
-  observation: "Observation",
-  other: "Other",
+  watering: t("careApi.watering"),
+  feeding: t("careApi.feeding"),
+  treatment: t("careApi.treatment"),
+  repotting: t("careApi.repotting"),
+  pruning: t("careApi.pruning"),
+  observation: t("careApi.observation"),
+  other: t("careApi.other"),
 };
-
-function plural(count: number, singular: string, pluralWord: string): string {
-  return `${String(count)} ${count === 1 ? singular : pluralWord}`;
-}
 
 export function formatBulkCareSummary(
   preview: BulkCarePreviewResponse,
@@ -59,20 +58,20 @@ export function formatBulkCareSummary(
   const kindLabel = bulkCareKindLabels[preview.kind];
   const breakdown: string[] = [];
   if (preview.plant_count > 0) {
-    breakdown.push(plural(preview.plant_count, "plant", "plants"));
+    breakdown.push(t("careApi.plants", { count: preview.plant_count }));
   }
   if (preview.plant_group_count > 0) {
-    breakdown.push(plural(preview.plant_group_count, "group", "groups"));
+    breakdown.push(t("careApi.groups", { count: preview.plant_group_count }));
   }
   const detail = breakdown.length ? ` (${breakdown.join(", ")})` : "";
   const locationPart = preview.location_label
     ? ` in ${preview.location_label}${
         preview.sublocation_count > 0
-          ? ` and ${plural(preview.sublocation_count, "sub-location", "sub-locations")}`
+          ? ` and ${t("careApi.subLocations", { count: preview.sublocation_count })}`
           : ""
       }`
     : "";
-  return `${kindLabel} on ${plural(preview.log_count, "record", "records")}${detail}${locationPart}`;
+  return `${kindLabel} on ${t("careApi.records", { count: preview.log_count })}${detail}${locationPart}`;
 }
 
 export function previewBulkCare(

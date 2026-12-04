@@ -3,6 +3,7 @@ import { ActionButton } from "../components/Action";
 import { FieldLabel } from "../components/FieldLabel";
 import { DirectoryTools } from "../components/DirectoryTools";
 import { DirectorySortSelect } from "../components/DirectorySort";
+import type { DirectorySort } from "../components/directorySort";
 import { DirectoryResults } from "../components/DirectoryResults";
 import { SavedViews } from "../saved-views/SavedViews";
 import { useDirectoryView } from "../saved-views/useDirectoryView";
@@ -62,13 +63,16 @@ import {
 } from "./navigation";
 import { MediaLinker } from "./MediaLinker";
 import { mediaTargets } from "./targets";
+import { getT } from "../i18n";
+import { mediaCatalog } from "../i18n/catalogs/media";
+const t = getT(mediaCatalog);
 
 function title(asset: MediaAsset): string {
   return (
     asset.title ??
     asset.original_filename ??
     asset.attribution ??
-    "External image"
+    t("mediaScreen.externalImage")
   );
 }
 function hostname(url: string | null): string | null {
@@ -82,81 +86,88 @@ function Metadata({ asset }: { asset: MediaAsset }) {
   return (
     <dl className="media-facts">
       <div>
-        <dt>Source</dt>
+        <dt>{t("mediaScreen.source")}</dt>
         <dd>
           {asset.kind === "local"
-            ? "Local image"
+            ? t("mediaScreen.localImage")
             : asset.content_url
-              ? "External reference · local copy saved"
-              : "External reference · not stored locally"}
+              ? t("mediaScreen.externalReferenceLocalCopySaved")
+              : t("mediaScreen.externalReferenceNotStoredLocally")}
         </dd>
       </div>
       {asset.fetched_at && (
         <div>
-          <dt>Saved</dt>
+          <dt>{t("mediaScreen.saved")}</dt>
           <dd>{asset.fetched_at.slice(0, 10)}</dd>
         </div>
       )}
       {asset.media_type && (
         <div>
-          <dt>File type</dt>
+          <dt>{t("mediaScreen.fileType")}</dt>
           <dd>{asset.media_type}</dd>
         </div>
       )}
       {asset.width && asset.height && (
         <div>
-          <dt>Dimensions</dt>
+          <dt>{t("mediaScreen.dimensions")}</dt>
           <dd>
-            {asset.width} × {asset.height} px
+            {t("mediaScreen.px", {
+              width: String(asset.width),
+              height: String(asset.height),
+            })}
           </dd>
         </div>
       )}
       {asset.byte_size !== null && (
         <div>
-          <dt>Original size</dt>
-          <dd>{(asset.byte_size / 1024).toFixed(1)} KiB</dd>
+          <dt>{t("mediaScreen.originalSize")}</dt>
+          <dd>
+            {t("mediaScreen.kib", {
+              fixed: (asset.byte_size / 1024).toFixed(1),
+            })}
+          </dd>
         </div>
       )}
       <div>
-        <dt>Record links</dt>
+        <dt>{t("mediaScreen.recordLinks")}</dt>
         <dd>
           {asset.collection_link_count === 0
-            ? "Unlinked asset"
+            ? t("mediaScreen.unlinkedAsset")
             : asset.collection_link_count}
         </dd>
       </div>
       <div>
-        <dt>BotanicalIdentity covers</dt>
+        <dt>{t("mediaScreen.botanicalidentityCovers")}</dt>
         <dd>{asset.cover_reference_count}</dd>
       </div>
       {asset.attribution && (
         <div>
-          <dt>Attribution</dt>
+          <dt>{t("mediaScreen.attribution")}</dt>
           <dd>{asset.attribution}</dd>
         </div>
       )}
       {asset.source_url && (
         <div>
-          <dt>Source page</dt>
+          <dt>{t("mediaScreen.sourcePage")}</dt>
           <dd>
             <a href={asset.source_url} target="_blank" rel="noreferrer">
-              Open source page
+              {t("mediaScreen.openSourcePage")}
             </a>
           </dd>
         </div>
       )}
       {asset.licence_label && (
         <div>
-          <dt>Licence</dt>
+          <dt>{t("mediaScreen.licence")}</dt>
           <dd>{asset.licence_label}</dd>
         </div>
       )}
       {asset.licence_url && (
         <div>
-          <dt>Licence source</dt>
+          <dt>{t("mediaScreen.licenceSource")}</dt>
           <dd>
             <a href={asset.licence_url} target="_blank" rel="noreferrer">
-              Read licence
+              {t("mediaScreen.readLicence")}
             </a>
           </dd>
         </div>
@@ -240,9 +251,7 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
     loadedDetail?.id.toLowerCase() === initialId?.toLowerCase()
       ? loadedDetail
       : null;
-  const error = validId
-    ? requestError
-    : "This media link has an invalid ID. Return to Media to choose an asset.";
+  const error = validId ? requestError : t("mediaScreen.thisMediaLinkHasAn");
   useEffect(() => {
     if (!validId || !authorized) return;
     const controller = new AbortController();
@@ -291,9 +300,7 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
       if (failure instanceof ApiError && failure.status === 401)
         sessionExpired();
       else if (failure instanceof ApiError && failure.status === 404)
-        setError(
-          "This media asset was deleted or could not be found. Return to Media to choose another asset.",
-        );
+        setError(t("mediaScreen.thisMediaAssetWasDeleted"));
       else setError(mediaError(failure));
     }
   }, [
@@ -365,7 +372,7 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
         setOriginalError(caught.message);
         return;
       }
-      setOriginalError("Could not open the original image. Try again.");
+      setOriginalError(t("mediaScreen.couldNotOpenTheOriginal"));
     } finally {
       setOpeningOriginal(false);
     }
@@ -421,15 +428,18 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
         token,
         capability,
       );
-    }, "Record link details saved.");
+    }, t("mediaScreen.recordLinkDetailsSaved"));
   }
   const localCopy = (d: MediaDetail) => (
-    <section aria-label="Local copy" className="media-links-section">
-      <h3>Local copy</h3>
+    <section
+      aria-label={t("mediaScreen.localCopy")}
+      className="media-links-section"
+    >
+      <h3>{t("mediaScreen.localCopy")}</h3>
       {!d.content_url && (
         <p>
-          Only a link is stored. Saving downloads the image once from{" "}
-          {hostname(d.image_url) ?? "its source"}.
+          {t("mediaScreen.onlyALinkIsStored")}{" "}
+          {hostname(d.image_url) ?? t("mediaScreen.itsSource")}.
         </p>
       )}
       <div className="actions">
@@ -445,15 +455,17 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
                   capability,
                 );
               },
-              d.content_url ? "Local copy refreshed." : "Local copy saved.",
+              d.content_url
+                ? t("mediaScreen.localCopyRefreshed")
+                : t("mediaScreen.localCopySaved"),
             );
           }}
         >
           {pending
-            ? "Saving local copy…"
+            ? t("mediaScreen.savingLocalCopy")
             : d.content_url
-              ? "Refresh local copy"
-              : "Save local copy"}
+              ? t("mediaScreen.refreshLocalCopy")
+              : t("mediaScreen.saveLocalCopy")}
         </button>
         {(d.content_url !== null || d.local_copy_cleanup_pending) && (
           <button
@@ -464,15 +476,12 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
               setRemoving("copy");
             }}
           >
-            Remove local copy
+            {t("mediaScreen.removeLocalCopy")}
           </button>
         )}
       </div>
       {d.local_copy_cleanup_pending && (
-        <p role="status">
-          Previous local copy cleanup is pending. Retry Remove local copy to
-          complete it.
-        </p>
+        <p role="status">{t("mediaScreen.previousLocalCopyCleanupIs")}</p>
       )}
     </section>
   );
@@ -502,20 +511,20 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
         <>
           <Breadcrumbs
             items={[
-              { label: "Media", href: directoryHash },
-              { label: detail ? title(detail) : "Media detail" },
+              { label: t("mediaScreen.media"), href: directoryHash },
+              { label: detail ? title(detail) : t("mediaScreen.mediaDetail") },
             ]}
           />
           <h2 id={headingId} className="sr-only">
-            Media detail
+            {t("mediaScreen.mediaDetail")}
           </h2>
         </>
       ) : (
         <WorkspaceIntro
-          eyebrow="Explore"
-          title="Media"
+          eyebrow={t("mediaScreen.explore")}
+          title={t("mediaScreen.media")}
           titleId={headingId}
-          description="Photographs and image references from your collection."
+          description={t("mediaScreen.photographsAndImageReferencesFrom")}
           directory
           tools={
             <DirectoryTools
@@ -528,13 +537,13 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
                 });
                 changeFilters();
               }}
-              name="Media"
+              name={t("mediaScreen.media")}
               search={
                 <DirectorySearch
                   hideLabel
                   id="media-search"
-                  label="Search media"
-                  placeholder="Title, filename or attribution"
+                  label={t("mediaScreen.searchMedia")}
+                  placeholder={t("mediaScreen.titleFilenameOrAttribution")}
                   value={query}
                   onChange={(value) => {
                     setQuery(value);
@@ -545,8 +554,8 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
               sort={
                 <DirectorySortSelect
                   value={sort}
-                  dateLabel="added"
-                  onChange={(value) => {
+                  dateLabel={t("mediaScreen.added")}
+                  onChange={(value: DirectorySort) => {
                     view.update("sort", value);
                     changeFilters();
                   }}
@@ -566,13 +575,15 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
                     setEditor("new");
                   }}
                 >
-                  Add new media
+                  {t("mediaScreen.addNewMedia")}
                 </button>
               }
               filters={
                 <>
                   <div className="field">
-                    <label htmlFor="media-kind">Source</label>
+                    <label htmlFor="media-kind">
+                      {t("mediaScreen.source")}
+                    </label>
                     <select
                       id="media-kind"
                       value={kind}
@@ -581,13 +592,19 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
                         changeFilters();
                       }}
                     >
-                      <option value="">All sources</option>
-                      <option value="local">Local images</option>
-                      <option value="external">External references</option>
+                      <option value="">{t("mediaScreen.allSources")}</option>
+                      <option value="local">
+                        {t("mediaScreen.localImages")}
+                      </option>
+                      <option value="external">
+                        {t("mediaScreen.externalReferences")}
+                      </option>
                     </select>
                   </div>
                   <div className="field">
-                    <label htmlFor="media-association">Record links</label>
+                    <label htmlFor="media-association">
+                      {t("mediaScreen.recordLinks")}
+                    </label>
                     <select
                       id="media-association"
                       value={association}
@@ -596,17 +613,22 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
                         changeFilters();
                       }}
                     >
-                      <option value="all">All media</option>
-                      <option value="linked">Linked media</option>
-                      <option value="unlinked">Unlinked media</option>
+                      <option value="all">{t("mediaScreen.allMedia")}</option>
+                      <option value="linked">
+                        {t("mediaScreen.linkedMedia")}
+                      </option>
+                      <option value="unlinked">
+                        {t("mediaScreen.unlinkedMedia")}
+                      </option>
                     </select>
                     <p className="field-help">
-                      Unlinked means no record links. An identity cover may
-                      still reference the asset.
+                      {t("mediaScreen.unlinkedMeansNoRecordLinks")}
                     </p>
                   </div>
                   <div className="field">
-                    <label htmlFor="media-target-filter">Target</label>
+                    <label htmlFor="media-target-filter">
+                      {t("mediaScreen.target")}
+                    </label>
                     <select
                       id="media-target-filter"
                       value={target}
@@ -615,14 +637,16 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
                         changeFilters();
                       }}
                     >
-                      <option value="">All media</option>
-                      <option value="collection">Collection media</option>
+                      <option value="">{t("mediaScreen.allMedia")}</option>
+                      <option value="collection">
+                        {t("mediaScreen.collectionMedia")}
+                      </option>
                       {mediaTargets.map((type) => (
                         <option key={type.id} value={type.id}>
                           {type.id === "plant_group"
-                            ? "Plant groups"
+                            ? t("mediaScreen.plantGroups")
                             : type.id === "seed_lot"
-                              ? "Seed lots"
+                              ? t("mediaScreen.seedLots")
                               : `${type.label}s`}
                         </option>
                       ))}
@@ -634,11 +658,11 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
                 ...(kind
                   ? [
                       {
-                        label: "Source",
+                        label: t("mediaScreen.source"),
                         value:
                           kind === "local"
-                            ? "Local images"
-                            : "External references",
+                            ? t("mediaScreen.localImages")
+                            : t("mediaScreen.externalReferences"),
                         onRemove: () => {
                           setKind("");
                           changeFilters();
@@ -649,8 +673,11 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
                 ...(association !== "all"
                   ? [
                       {
-                        label: "Record links",
-                        value: association === "linked" ? "Linked" : "Unlinked",
+                        label: t("mediaScreen.recordLinks"),
+                        value:
+                          association === "linked"
+                            ? t("mediaScreen.linked")
+                            : t("mediaScreen.unlinked"),
                         onRemove: () => {
                           setAssociation("all");
                           changeFilters();
@@ -661,7 +688,7 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
                 ...(target
                   ? [
                       {
-                        label: "Target",
+                        label: t("mediaScreen.target"),
                         value: target.replaceAll("_", " "),
                         onRemove: () => {
                           setTarget("");
@@ -689,32 +716,32 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
               refresh("");
             }}
           >
-            Retry
+            {t("mediaScreen.retry")}
           </button>
         </div>
       )}
       {initialId ? (
         !detail ? (
-          !error && <p role="status">Loading media detail…</p>
+          !error && <p role="status">{t("mediaScreen.loadingMediaDetail")}</p>
         ) : (
           <article className="media-detail" key={detail.id}>
             <DetailHeader
               headingRef={detailHeading}
-              eyebrow="Media asset"
+              eyebrow={t("mediaScreen.mediaAsset")}
               title={title(detail)}
               secondary={
                 <span className="media-status-badge">
                   {detail.kind === "local"
-                    ? "Local image"
+                    ? t("mediaScreen.localImage")
                     : detail.content_url
-                      ? "External reference · saved locally"
-                      : "External reference · not saved locally"}
+                      ? t("mediaScreen.externalReferenceSavedLocally")
+                      : t("mediaScreen.externalReferenceNotSavedLocally")}
                 </span>
               }
               onEdit={() => {
                 setEditor(detail);
               }}
-              editLabel="Edit media details"
+              editLabel={t("mediaScreen.editMediaDetails")}
               primaryActions={
                 <button
                   type="button"
@@ -728,7 +755,7 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
                     setLinking(true);
                   }}
                 >
-                  Link to another record
+                  {t("mediaScreen.linkToAnotherRecord")}
                 </button>
               }
             />
@@ -741,11 +768,11 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
                 full
                 allowExternal
               />
-              <section aria-label="Shared asset metadata">
+              <section aria-label={t("mediaScreen.sharedAssetMetadata")}>
                 {detail.kind === "external" &&
                   !detail.content_url &&
                   localCopy(detail)}
-                <h3>Details</h3>
+                <h3>{t("mediaScreen.details")}</h3>
                 <Metadata asset={detail} />
                 {detail.content_url && !detail.deletion_pending && (
                   <div className="actions">
@@ -760,8 +787,8 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
                       }}
                     >
                       {openingOriginal
-                        ? "Opening original…"
-                        : "Open original image"}
+                        ? t("mediaScreen.openingOriginal")
+                        : t("mediaScreen.openOriginalImage")}
                     </button>
                   </div>
                 )}
@@ -777,12 +804,9 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
               localCopy(detail)}
             <div className="media-detail-references">
               <section className="media-links-section">
-                <h3>Linked records</h3>
+                <h3>{t("mediaScreen.linkedRecords")}</h3>
                 {detail.links.length === 0 ? (
-                  <p>
-                    No record links. This asset remains available in the
-                    Gallery.
-                  </p>
+                  <p>{t("mediaScreen.noRecordLinksThisAsset")}</p>
                 ) : (
                   <ul className="media-link-list">
                     {detail.links.map((link) => (
@@ -795,10 +819,14 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
                                 (type) => type.id === link.target_type,
                               )?.label
                             }
-                            {link.is_primary && " · Primary image"}
+                            {link.is_primary && t("mediaScreen.primaryImage")}
                           </span>
                           {link.caption && <p>{link.caption}</p>}
-                          <p>Display order: {link.display_order}</p>
+                          <p>
+                            {t("mediaScreen.displayOrder", {
+                              display_order: String(link.display_order),
+                            })}
+                          </p>
                         </div>
                         <div className="actions">
                           <ActionButton
@@ -810,7 +838,7 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
                               setEditingLink(link);
                             }}
                           >
-                            Edit link details
+                            {t("mediaScreen.editLinkDetails")}
                           </ActionButton>
                           {(link.target_type === "seed_lot" ||
                             link.target_type === "plant" ||
@@ -853,14 +881,16 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
                                       );
                                   },
                                   link.is_primary
-                                    ? "Primary designation cleared."
-                                    : "Primary image selected for this record.",
+                                    ? t("mediaScreen.primaryDesignationCleared")
+                                    : t(
+                                        "mediaScreen.primaryImageSelectedForThis",
+                                      ),
                                 );
                               }}
                             >
                               {link.is_primary
-                                ? "Clear primary"
-                                : "Set as primary"}
+                                ? t("mediaScreen.clearPrimary")
+                                : t("mediaScreen.setAsPrimary")}
                             </button>
                           )}
                           <button
@@ -872,7 +902,7 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
                               setRemoving(link);
                             }}
                           >
-                            Unlink from this record
+                            {t("mediaScreen.unlinkFromThisRecord")}
                           </button>
                         </div>
                       </li>
@@ -881,9 +911,9 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
                 )}
               </section>
               <section className="media-links-section">
-                <h3>Covers</h3>
+                <h3>{t("mediaScreen.covers")}</h3>
                 {detail.covers.length === 0 ? (
-                  <p>No cover references.</p>
+                  <p>{t("mediaScreen.noCoverReferences")}</p>
                 ) : (
                   <ul>
                     {detail.covers.map((cover) => (
@@ -896,11 +926,18 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
               </section>
             </div>
             <section className="media-delete-section">
-              <h3>Delete media asset</h3>
+              <h3>{t("mediaScreen.deleteMediaAsset")}</h3>
               <p>
                 {detail.can_delete
-                  ? "This asset is fully unreferenced. Deleting it permanently removes any stored image and local copy."
-                  : `Deletion blocked: ${String(detail.collection_link_count)} record link(s) and ${String(detail.cover_reference_count)} cover reference(s) remain. Remove these references first.`}
+                  ? t("mediaScreen.thisAssetIsFullyUnreferenced")
+                  : t("mediaScreen.deletionBlockedRecordLinkS", {
+                      collection_link_count: String(
+                        detail.collection_link_count,
+                      ),
+                      cover_reference_count: String(
+                        detail.cover_reference_count,
+                      ),
+                    })}
               </p>
               <button
                 className="button--danger"
@@ -912,15 +949,17 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
                 }}
               >
                 {detail.deletion_pending
-                  ? "Retry asset deletion"
-                  : "Delete media asset"}
+                  ? t("mediaScreen.retryAssetDeletion")
+                  : t("mediaScreen.deleteMediaAsset")}
               </button>
             </section>
           </article>
         )
       ) : (
         <>
-          {!page && !error && <p role="status">Loading media…</p>}
+          {!page && !error && (
+            <p role="status">{t("mediaScreen.loadingMedia")}</p>
+          )}
           {page && (
             <div className="media-directory-layout">
               <div className="media-directory-results">
@@ -928,7 +967,10 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
                   count={page.items.length}
                   total={page.total}
                 />
-                <div className="media-grid" aria-label="Media assets">
+                <div
+                  className="media-grid"
+                  aria-label={t("mediaScreen.mediaAssets")}
+                >
                   {page.items.map((asset) => (
                     <button
                       className="media-choice button--secondary"
@@ -944,26 +986,33 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
                       <strong title={title(asset)}>{title(asset)}</strong>
                       <span>
                         {asset.kind === "local"
-                          ? "Local image"
+                          ? t("mediaScreen.localImage")
                           : asset.content_url
-                            ? "External reference · local copy saved"
-                            : "External reference · not stored locally"}
+                            ? t("mediaScreen.externalReferenceLocalCopySaved")
+                            : t(
+                                "mediaScreen.externalReferenceNotStoredLocally",
+                              )}
                       </span>
                       <span>
                         {asset.collection_link_count === 0
-                          ? "Unlinked"
-                          : `${String(asset.collection_link_count)} record links`}
+                          ? t("mediaScreen.unlinked")
+                          : t("mediaScreen.collectionLinkCountRecordLinks", {
+                              collection_link_count: String(
+                                asset.collection_link_count,
+                              ),
+                            })}
                         {asset.cover_reference_count > 0 &&
-                          ` · ${String(asset.cover_reference_count)} cover reference(s)`}
+                          t("mediaScreen.coverReferenceS", {
+                            cover_reference_count: String(
+                              asset.cover_reference_count,
+                            ),
+                          })}
                       </span>
                     </button>
                   ))}
                 </div>
                 {page.total === 0 && (
-                  <p>
-                    No matching media. Add a local image or external reference
-                    to begin.
-                  </p>
+                  <p>{t("mediaScreen.noMatchingMediaAddA")}</p>
                 )}
                 <div className="actions media-pagination">
                   <button
@@ -983,12 +1032,18 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
                       setSelected(null);
                     }}
                   >
-                    Previous media
+                    {t("mediaScreen.previousMedia")}
                   </button>
                   <span>
                     {page.total === 0
-                      ? "0 assets"
-                      : `${String(offset + 1)}–${String(Math.min(offset + page.limit, page.total))} of ${String(page.total)}`}
+                      ? t("mediaScreen.n0Assets")
+                      : t("mediaScreen.of", {
+                          value: String(offset + 1),
+                          min: String(
+                            Math.min(offset + page.limit, page.total),
+                          ),
+                          total: String(page.total),
+                        })}
                   </span>
                   <button
                     type="button"
@@ -1003,7 +1058,7 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
                       setSelected(null);
                     }}
                   >
-                    Next media
+                    {t("mediaScreen.nextMedia")}
                   </button>
                 </div>
               </div>
@@ -1016,7 +1071,7 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
           key={selected.id}
           asset={selected}
           onSaved={() => {
-            refresh("Local copy saved.");
+            refresh(t("mediaScreen.localCopySaved"));
           }}
           onClose={() => {
             setSelected(null);
@@ -1031,10 +1086,10 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
           }}
           onSaved={() => {
             setEditor(null);
-            if (initialId) refresh("Media details saved.");
+            if (initialId) refresh(t("mediaScreen.mediaDetailsSaved"));
             else {
               changeFilters();
-              refresh("Media asset added to the library.");
+              refresh(t("mediaScreen.mediaAssetAddedToThe"));
             }
           }}
         />
@@ -1047,13 +1102,13 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
           }}
           onLinked={() => {
             setLinking(false);
-            refresh("Media linked to the record.");
+            refresh(t("mediaScreen.mediaLinkedToTheRecord"));
           }}
         />
       )}
       {editingLink && (
         <PhotoDialog
-          title="Edit record link details"
+          title={t("mediaScreen.editRecordLinkDetails")}
           onClose={() => {
             if (!pending) {
               setEditingLink(null);
@@ -1065,7 +1120,7 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
             <p>{editingLink.target_label}</p>
             <div className="field">
               <label htmlFor="media-edit-caption">
-                Caption for this record
+                {t("mediaScreen.captionForThisRecord")}
               </label>
               <textarea
                 id="media-edit-caption"
@@ -1077,7 +1132,7 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
             </div>
             <div className="field">
               <FieldLabel required htmlFor="media-edit-order">
-                Display order for this record
+                {t("mediaScreen.displayOrderForThisRecord")}
               </FieldLabel>
               <input
                 id="media-edit-order"
@@ -1096,7 +1151,9 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
               </p>
             )}
             <div className="actions">
-              <button disabled={pending}>Save link details</button>
+              <button disabled={pending}>
+                {t("mediaScreen.saveLinkDetails")}
+              </button>
               <button
                 type="button"
                 className="button--secondary"
@@ -1106,7 +1163,7 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
                   setError(null);
                 }}
               >
-                Cancel
+                {t("mediaScreen.cancel")}
               </button>
             </div>
           </form>
@@ -1116,10 +1173,10 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
         <PhotoDialog
           title={
             removing === "asset"
-              ? "Delete media asset permanently?"
+              ? t("mediaScreen.deleteMediaAssetPermanently")
               : removing === "copy"
-                ? "Remove local copy?"
-                : "Unlink from this record?"
+                ? t("mediaScreen.removeLocalCopyQuestion")
+                : t("mediaScreen.unlinkFromThisRecordQuestion")
           }
           onClose={() => {
             if (!pending) {
@@ -1130,10 +1187,12 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
         >
           <p>
             {removing === "asset"
-              ? "This removes the fully unreferenced media asset from the library. A local original and its thumbnail are permanently deleted."
+              ? t("mediaScreen.thisRemovesTheFullyUnreferenced")
               : removing === "copy"
-                ? "Remove the saved image from Florabase. The external reference, record links, primary selections and covers remain."
-                : `Remove this link from ${removing.target_label}. Its primary designation will be cleared if selected. The asset, other links and cover references remain.`}
+                ? t("mediaScreen.removeTheSavedImageFrom")
+                : t("mediaScreen.removeThisLinkFromIts", {
+                    target_label: removing.target_label,
+                  })}
           </p>
           {error && (
             <p className="notice notice--error" role="alert">
@@ -1150,7 +1209,7 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
                 setError(null);
               }}
             >
-              Cancel
+              {t("mediaScreen.cancel")}
             </button>
             <button
               className="button--danger"
@@ -1163,24 +1222,24 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
                     navigateMedia(directoryHash, detail.id);
                     setDetail(null);
                     setPage(null);
-                  }, "Media asset deleted.");
+                  }, t("mediaScreen.mediaAssetDeleted"));
                 else if (removing === "copy")
                   void action(async () => {
                     await removeLocalCopy(detail.id, token, capability);
-                  }, "Local copy removed. External reference and links retained.");
+                  }, t("mediaScreen.localCopyRemovedExternalReference"));
                 else
                   void action(async () => {
                     await unlinkMedia(removing.id, token, capability);
-                  }, "Record link removed. Media retained in the library.");
+                  }, t("mediaScreen.recordLinkRemovedMediaRetained"));
               }}
             >
               {pending
-                ? "Working…"
+                ? t("mediaScreen.working")
                 : removing === "asset"
-                  ? "Delete media asset"
+                  ? t("mediaScreen.deleteMediaAsset")
                   : removing === "copy"
-                    ? "Remove local copy"
-                    : "Unlink from this record"}
+                    ? t("mediaScreen.removeLocalCopy")
+                    : t("mediaScreen.unlinkFromThisRecord")}
             </button>
           </div>
         </PhotoDialog>

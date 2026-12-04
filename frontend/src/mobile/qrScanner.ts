@@ -6,6 +6,9 @@
  */
 import { labelRoute } from "../shell/labelRoute";
 import { getCapacitorGlobal } from "./runtime";
+import { getT } from "../i18n";
+import { mobileCatalog } from "../i18n/catalogs/mobile";
+const t = getT(mobileCatalog);
 
 export type ScanOutcome =
   | { kind: "route"; route: string }
@@ -31,7 +34,7 @@ async function invoke<T>(method: Method): Promise<T> {
   if (typeof capacitor?.nativePromise === "function") {
     return capacitor.nativePromise<T>("QrScanner", method);
   }
-  throw new Error("The label scanner is not available in this app build.");
+  throw new Error(t("qrScanner.theLabelScannerIsNot"));
 }
 
 /** Maps a raw scanned value to an outcome; only labelRoute() decides what is a label. */
@@ -109,15 +112,15 @@ export function subscribeLaunchScan(onScan: () => void): () => void {
 export function scanMessage(outcome: ScanOutcome): string {
   switch (outcome.kind) {
     case "unrecognised":
-      return "That code is not a Florabase label. Try another label.";
+      return t("qrScanner.thatCodeIsNotA");
     case "denied":
       return outcome.permanent
-        ? "Camera access is off for Florabase. Turn it on in Android settings, then scan again."
-        : "Florabase needs the camera to read labels. Tap Scan label to ask again.";
+        ? t("qrScanner.cameraAccessIsOffFor")
+        : t("qrScanner.florabaseNeedsTheCameraTo");
     case "no-camera":
-      return "This device has no camera. Type or paste the label link instead.";
+      return t("qrScanner.thisDeviceHasNoCamera");
     case "unavailable":
-      return "The camera could not be opened. Close other camera apps and try again.";
+      return t("qrScanner.theCameraCouldNotBe");
     default:
       return "";
   }

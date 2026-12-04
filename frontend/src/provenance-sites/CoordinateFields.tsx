@@ -5,6 +5,9 @@ import {
   type CoordinateAxis,
   type DmsCoordinate,
 } from "./coordinates";
+import { getT } from "../i18n";
+import { provenanceSitesCatalog } from "../i18n/catalogs/provenanceSites";
+const t = getT(provenanceSitesCatalog);
 
 export function CoordinateFields({
   latitude,
@@ -70,7 +73,7 @@ export function CoordinateFields({
   return (
     <div className="coordinate-editor field--full">
       <fieldset className="coordinate-mode">
-        <legend>Coordinate input</legend>
+        <legend>{t("coordinateFields.coordinateInput")}</legend>
         <label>
           <input
             type="radio"
@@ -81,7 +84,7 @@ export function CoordinateFields({
               switchMode("decimal");
             }}
           />
-          Decimal degrees
+          {t("coordinateFields.decimalDegrees")}
         </label>
         <label>
           <input
@@ -93,15 +96,20 @@ export function CoordinateFields({
               switchMode("dms");
             }}
           />
-          Degrees / minutes / seconds
+          {t("coordinateFields.degreesMinutesSeconds")}
         </label>
       </fieldset>
       <div className="coordinate-fields">
         {(["latitude", "longitude"] as const).map((axis) => {
-          const title = axis === "latitude" ? "Latitude" : "Longitude";
+          const title =
+            axis === "latitude"
+              ? t("coordinateFields.latitude")
+              : t("coordinateFields.longitude");
           return mode === "decimal" ? (
             <div className="field" key={axis}>
-              <label htmlFor={`site-${axis}`}>{title} (WGS84 decimal)</label>
+              <label htmlFor={`site-${axis}`}>
+                {t("coordinateFields.wgs84Decimal", { title })}
+              </label>
               <input
                 id={`site-${axis}`}
                 type="number"
@@ -160,7 +168,9 @@ export function CoordinateFields({
                   </div>
                 ))}
                 <div className="field">
-                  <label htmlFor={`site-${axis}-direction`}>Hemisphere</label>
+                  <label htmlFor={`site-${axis}-direction`}>
+                    {t("coordinateFields.hemisphere")}
+                  </label>
                   <select
                     id={`site-${axis}-direction`}
                     disabled={disabled}
@@ -181,7 +191,7 @@ export function CoordinateFields({
               </div>
               <p className="field-help" id={`site-${axis}-dms-help`}>
                 {dmsToDecimal(parts[axis], axis).error ??
-                  "Minutes 0–59; seconds 0 to less than 60. Stored as WGS84 decimal degrees."}
+                  t("coordinateFields.minutes059Seconds0")}
               </p>
             </fieldset>
           );

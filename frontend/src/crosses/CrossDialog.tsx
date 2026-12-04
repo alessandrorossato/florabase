@@ -29,6 +29,9 @@ import {
   type PollenKind,
 } from "./api";
 import "./crosses.css";
+import { getT } from "../i18n";
+import { crossesCatalog } from "../i18n/catalogs/crosses";
+const t = getT(crossesCatalog);
 
 const POLLEN_KINDS: PollenKind[] = [
   "plant",
@@ -102,11 +105,11 @@ export function CrossDialog({
         setChoices({
           plant: usable(plants, "plant").map((row) => ({
             id: row.id,
-            label: `${row.label ?? "Unlabelled plant"} · ${row.botanical_identity.display_label}`,
+            label: `${row.label ?? t("crossDialog.unlabelledPlant")} · ${row.botanical_identity.display_label}`,
           })),
           plant_group: usable(groups, "plant_group").map((row) => ({
             id: row.id,
-            label: `${row.label ?? "Unlabelled plant group"} · ${row.botanical_identity.display_label}`,
+            label: `${row.label ?? t("crossDialog.unlabelledPlantGroup")} · ${row.botanical_identity.display_label}`,
           })),
         });
         setLoadError(false);
@@ -171,7 +174,7 @@ export function CrossDialog({
     if (dateForm.current) {
       const invalid = invalidDateControls(dateForm.current);
       if (invalid.length > 0 || hasDateDraft(dateForm.current) || !occurredOn) {
-        setError("Choose when the pollination happened.");
+        setError(t("crossDialog.chooseWhenThePollinationHappened"));
         invalid[0]?.focus();
         return;
       }
@@ -198,7 +201,7 @@ export function CrossDialog({
           sessionExpired();
           return;
         }
-        setError(crossError(failure, "Could not record the cross. Retry."));
+        setError(crossError(failure, t("crossDialog.couldNotRecordTheCross")));
       })
       .finally(() => {
         setBusy(false);
@@ -207,17 +210,19 @@ export function CrossDialog({
 
   return (
     <TaskDialog
-      title="Record a cross"
+      title={t("crossDialog.recordACross")}
       className="cross-dialog"
       dismissOnBackdrop
       onClose={() => {
         if (!busy) onCancel();
       }}
     >
-      <h2>Record a cross</h2>
+      <h2>{t("crossDialog.recordACross")}</h2>
       <p>
-        Seed parent: <strong>{seedParent.label}</strong>. Seed harvested from it
-        later can be linked to this cross, so its offspring show both parents.
+        {t.rich("crossDialog.seedParentSeedHarvestedFrom", {
+          label: seedParent.label,
+          strong: (chunks) => <strong>{chunks}</strong>,
+        })}
       </p>
       <form
         ref={dateForm}
@@ -228,7 +233,7 @@ export function CrossDialog({
         }}
       >
         <fieldset className="cross-pollen-kinds">
-          <legend>Pollen parent</legend>
+          <legend>{t("crossDialog.pollenParent")}</legend>
           {POLLEN_KINDS.map((value) => (
             <label key={value}>
               <input
@@ -250,7 +255,11 @@ export function CrossDialog({
         {(kind === "plant" || kind === "plant_group") &&
           (choices ? (
             <ReferencePicker
-              label={kind === "plant" ? "Pollen Plant" : "Pollen Plant group"}
+              label={
+                kind === "plant"
+                  ? t("crossDialog.pollenPlant")
+                  : t("crossDialog.pollenPlantGroup")
+              }
               value={pollenId}
               choices={choices[kind]}
               disabled={busy}
@@ -259,23 +268,23 @@ export function CrossDialog({
             />
           ) : loadError ? (
             <p role="alert">
-              Could not load plants.{" "}
+              {t("crossDialog.couldNotLoadPlants")}{" "}
               <button
                 type="button"
                 onClick={() => {
                   setAttempt((value) => value + 1);
                 }}
               >
-                Retry
+                {t("crossDialog.retry")}
               </button>
             </p>
           ) : (
-            <p role="status">Loading plants…</p>
+            <p role="status">{t("crossDialog.loadingPlants")}</p>
           ))}
         {kind === "external" && (
           <div className="field">
             <FieldLabel htmlFor={`${id}-external`}>
-              Clone or cultivar name
+              {t("crossDialog.cloneOrCultivarName")}
             </FieldLabel>
             <input
               id={`${id}-external`}
@@ -283,7 +292,7 @@ export function CrossDialog({
               maxLength={255}
               value={external}
               disabled={busy}
-              placeholder="e.g. Hoya 'Splash'"
+              placeholder={t("crossDialog.eGHoyaSplash")}
               onChange={(event) => {
                 setExternal(event.currentTarget.value);
               }}
@@ -294,13 +303,13 @@ export function CrossDialog({
               ))}
             </datalist>
             <p className="field-help">
-              A parent outside the collection. An existing name is reused.
+              {t("crossDialog.aParentOutsideTheCollection")}
             </p>
           </div>
         )}
         {kind === "self" && (
           <p className="field-help">
-            Pollen from the seed parent itself; no second parent is added.
+            {t("crossDialog.pollenFromTheSeedParent")}
           </p>
         )}
         <OccurrenceDateChoice
@@ -308,24 +317,28 @@ export function CrossDialog({
           value={occurredOn}
           disabled={busy}
           initialChoice="today"
-          unknownUnavailable="A cross is always dated; choose an approximate month or year if unsure."
+          unknownUnavailable={t("crossDialog.aCrossIsAlwaysDated")}
           onChange={setOccurredOn}
         />
         <div className="field">
-          <FieldLabel htmlFor={`${id}-code`}>Cross code</FieldLabel>
+          <FieldLabel htmlFor={`${id}-code`}>
+            {t("crossDialog.crossCode")}
+          </FieldLabel>
           <input
             id={`${id}-code`}
             maxLength={64}
             value={code}
             disabled={busy}
-            placeholder="Optional, e.g. 2026-07"
+            placeholder={t("crossDialog.optionalEG")}
             onChange={(event) => {
               setCode(event.currentTarget.value);
             }}
           />
         </div>
         <div className="field">
-          <FieldLabel htmlFor={`${id}-notes`}>Method notes</FieldLabel>
+          <FieldLabel htmlFor={`${id}-notes`}>
+            {t("crossDialog.methodNotes")}
+          </FieldLabel>
           <textarea
             id={`${id}-notes`}
             maxLength={20000}
@@ -339,7 +352,7 @@ export function CrossDialog({
         {error && <p role="alert">{error}</p>}
         <div className="form-actions">
           <button type="submit" disabled={busy || !pollenReady}>
-            {busy ? "Recording…" : "Record cross"}
+            {busy ? t("crossDialog.recording") : t("crossDialog.recordCross")}
           </button>
           <button
             type="button"
@@ -347,7 +360,7 @@ export function CrossDialog({
             disabled={busy}
             onClick={onCancel}
           >
-            Cancel
+            {t("crossDialog.cancel")}
           </button>
         </div>
       </form>

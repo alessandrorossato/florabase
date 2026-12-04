@@ -4,6 +4,9 @@ import { isExpectedAuthCancellation } from "../auth/api";
 import { useAuth } from "../auth/context";
 import { OrderTransaction } from "./PurchaseContext";
 import { getOrder, listOrders, orderDate, orderTitle, type Order } from "./api";
+import { getT } from "../i18n";
+import { ordersCatalog } from "../i18n/catalogs/orders";
+const t = getT(ordersCatalog);
 
 /** Bounded, searchable transaction selection in the normal SeedLot editor. */
 export function OrderPicker({
@@ -118,19 +121,21 @@ export function OrderPicker({
     <fieldset
       className={`form-section${independentFields ? " acquisition-order" : ""}`}
     >
-      <legend>Purchase Order</legend>
+      <legend>{t("orderPicker.purchaseOrder")}</legend>
       {!independentFields && (
         <p className="field-help">
-          Linking opens a review before changing recorded knowledge.
+          {t("orderPicker.linkingOpensAReviewBefore")}
         </p>
       )}
       <div className="field">
-        <label htmlFor="seed-order-search">Find an Order</label>
+        <label htmlFor="seed-order-search">
+          {t("orderPicker.findAnOrder")}
+        </label>
         <input
           id="seed-order-search"
           type="search"
           maxLength={200}
-          placeholder="Reference, Supplier or notes"
+          placeholder={t("orderPicker.referenceSupplierOrNotes")}
           value={query}
           disabled={disabled}
           onChange={(event) => {
@@ -141,19 +146,19 @@ export function OrderPicker({
       </div>
       {error && (
         <div role="alert">
-          Could not load Orders.{" "}
+          {t("orderPicker.couldNotLoadOrders")}{" "}
           <button
             type="button"
             onClick={() => {
               setAttempt((value) => value + 1);
             }}
           >
-            Retry Order choices
+            {t("orderPicker.retryOrderChoices")}
           </button>
         </div>
       )}
       <div className="field">
-        <label htmlFor="seed-order">Order</label>
+        <label htmlFor="seed-order">{t("orderPicker.order")}</label>
         <select
           id="seed-order"
           value={value}
@@ -162,14 +167,16 @@ export function OrderPicker({
             onChange(event.currentTarget.value);
           }}
         >
-          <option value="">No Order</option>
+          <option value="">{t("orderPicker.noOrder")}</option>
           {value && !choices.some((item) => item.id === value) && (
-            <option value={value}>Linked Order — {value}</option>
+            <option value={value}>
+              {t("orderPicker.linkedOrder", { value })}
+            </option>
           )}
           {choices.map((item) => (
             <option value={item.id} key={item.id}>
               {orderTitle(item)} · {orderDate(item.ordered_on)} ·{" "}
-              {item.supplier?.name ?? "Supplier unknown"}
+              {item.supplier?.name ?? t("orderPicker.supplierUnknown")}
             </option>
           ))}
         </select>
@@ -181,7 +188,7 @@ export function OrderPicker({
         selected?.id !== value &&
         (contextError === value ? (
           <div role="alert">
-            Could not load Order transaction information.{" "}
+            {t("orderPicker.couldNotLoadOrderTransaction")}{" "}
             <button
               type="button"
               disabled={disabled}
@@ -189,19 +196,21 @@ export function OrderPicker({
                 setAttempt((current) => current + 1);
               }}
             >
-              Retry transaction information
+              {t("orderPicker.retryTransactionInformation")}
             </button>
           </div>
         ) : (
-          <p role="status">Loading Order transaction information…</p>
+          <p role="status">
+            {t("orderPicker.loadingOrderTransactionInformation")}
+          </p>
         ))}
-      {loading && <p role="status">Loading Order choices…</p>}
+      {loading && <p role="status">{t("orderPicker.loadingOrderChoices")}</p>}
       <div className="actions">
         {supplierId && (
           <label className="checkbox-field">
             <input
               type="checkbox"
-              aria-label="Show all Suppliers’ Orders (including unknown or conflicting Suppliers)"
+              aria-label={t("orderPicker.showAllSuppliersOrdersIncluding")}
               checked={allSuppliers}
               disabled={disabled}
               onChange={(event) => {
@@ -210,8 +219,8 @@ export function OrderPicker({
               }}
             />{" "}
             {independentFields
-              ? "All Suppliers’ Orders"
-              : "Show all Suppliers’ Orders (including unknown or conflicting Suppliers)"}
+              ? t("orderPicker.allSuppliersOrders")
+              : t("orderPicker.showAllSuppliersOrdersIncluding")}
           </label>
         )}
 
@@ -220,7 +229,7 @@ export function OrderPicker({
           target="_blank"
           rel="noopener noreferrer"
         >
-          Create Order (new tab)
+          {t("orderPicker.createOrderNewTab")}
         </a>
         <ActionButton
           icon="refresh"
@@ -230,7 +239,7 @@ export function OrderPicker({
             setAttempt((current) => current + 1);
           }}
         >
-          Refresh Order choices
+          {t("orderPicker.refreshOrderChoices")}
         </ActionButton>
         {offset > 0 && (
           <button
@@ -240,7 +249,7 @@ export function OrderPicker({
               setOffset((value) => Math.max(0, value - 50));
             }}
           >
-            Previous Order choices
+            {t("orderPicker.previousOrderChoices")}
           </button>
         )}
         {offset + items.length < total && (
@@ -251,7 +260,7 @@ export function OrderPicker({
               setOffset((value) => value + 50);
             }}
           >
-            Next Order choices
+            {t("orderPicker.nextOrderChoices")}
           </button>
         )}
       </div>
@@ -261,33 +270,39 @@ export function OrderPicker({
         ) : selected?.id === value ? (
           <section
             className="acquisition-linked"
-            aria-label="Order transaction information"
+            aria-label={t("orderPicker.orderTransactionInformation")}
           >
             <dl className="acquisition-transaction-facts">
-              <div aria-label="Supplier from linked Order">
-                <dt>Supplier</dt>
+              <div aria-label={t("orderPicker.supplierFromLinkedOrder")}>
+                <dt>{t("orderPicker.supplier")}</dt>
                 <dd>
                   {selected.supplier ? (
                     <a href={`#/suppliers/${selected.supplier.id}`}>
                       {selected.supplier.name}
                     </a>
                   ) : (
-                    "Not recorded"
+                    t("orderPicker.notRecorded")
                   )}
                 </dd>
-                <dd className="field-help">From linked Order</dd>
+                <dd className="field-help">
+                  {t("orderPicker.fromLinkedOrder")}
+                </dd>
               </div>
               <div>
-                <dt>Order date</dt>
+                <dt>{t("orderPicker.orderDate")}</dt>
                 <dd>{orderDate(selected.ordered_on)}</dd>
-                <dd className="field-help">From linked Order</dd>
+                <dd className="field-help">
+                  {t("orderPicker.fromLinkedOrder")}
+                </dd>
               </div>
             </dl>
             {retainedKnowledge}
             <div className="acquisition-linked-actions">
               <a href={`#/orders/${selected.id}`}>{orderTitle(selected)}</a>
               {reviewAction}
-              <p className="field-help">Unlink keeps recorded lot facts.</p>
+              <p className="field-help">
+                {t("orderPicker.unlinkKeepsRecordedLotFacts")}
+              </p>
             </div>
           </section>
         ) : null)}

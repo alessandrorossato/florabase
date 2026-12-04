@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 
 import { ActionButton } from "../components/Action";
 import { shareNativeBlob, type NativeImageViewerRequest } from "./fileActions";
+import { getT } from "../i18n";
+import { mobileCatalog } from "../i18n/catalogs/mobile";
+const t = getT(mobileCatalog);
 
 export interface NativeImageViewerProps {
   request: NativeImageViewerRequest;
@@ -69,7 +72,7 @@ export function NativeImageViewer({
       setShareError(
         caught instanceof Error
           ? caught.message
-          : "Could not share this image.",
+          : t("nativeImageViewer.couldNotShareThisImage"),
       );
     } finally {
       setSharing(false);
@@ -93,10 +96,12 @@ export function NativeImageViewer({
               void handleShare();
             }}
           >
-            {sharing ? "Sharing…" : "Share / Save"}
+            {sharing
+              ? t("nativeImageViewer.sharing")
+              : t("nativeImageViewer.shareSave")}
           </ActionButton>
           <ActionButton type="button" variant="quiet" onClick={onClose}>
-            Close
+            {t("nativeImageViewer.close")}
           </ActionButton>
         </div>
       </div>

@@ -32,6 +32,9 @@ import {
   type WorkspaceId,
 } from "./navigation";
 import { useSavedViewLinks, type SavedViewLink } from "./useSavedViewLinks";
+import { getT } from "../i18n";
+import { shellCatalog } from "../i18n/catalogs/shell";
+const t = getT(shellCatalog);
 
 // MOBILE-005: post-scan quick actions and "Scan next label" (Android app only, lazily loaded).
 const NativeScanLayer = lazy(() =>
@@ -77,7 +80,7 @@ const shortcutLabel =
   typeof navigator !== "undefined" &&
   /Mac|iPhone|iPad/.test(navigator.userAgent)
     ? "⌘K"
-    : "Ctrl K";
+    : t("workbenchShell.ctrlK");
 
 const savedViewLimit = 5;
 const demoHiddenSettingsSections: ReadonlySet<Section> = new Set<Section>([
@@ -166,7 +169,9 @@ function WorkspaceLinks({
             {views.length > 0 && (
               <ul
                 className="wb-sublinks wb-saved"
-                aria-label={`${item.label} saved views`}
+                aria-label={t("workbenchShell.savedViews", {
+                  label: item.label,
+                })}
               >
                 {shown.map((view) => (
                   <li key={view.id} className="wb-saved__item">
@@ -185,8 +190,10 @@ function WorkspaceLinks({
                       <button
                         type="button"
                         className="button--quiet wb-saved__remove"
-                        aria-label={`Remove saved view ${view.name}`}
-                        title="Remove saved view"
+                        aria-label={t("workbenchShell.removeSavedView", {
+                          name: view.name,
+                        })}
+                        title={t("workbenchShell.removeSavedViewPlain")}
                         onClick={(event) => {
                           onRemoveView(view, event.currentTarget);
                         }}
@@ -209,8 +216,10 @@ function WorkspaceLinks({
                       }}
                     >
                       {expanded === item.section
-                        ? "Show fewer"
-                        : `Show all ${String(views.length)} saved views`}
+                        ? t("workbenchShell.showFewer")
+                        : t("workbenchShell.showAllSavedViews", {
+                            length: String(views.length),
+                          })}
                     </button>
                   </li>
                 )}
@@ -276,8 +285,9 @@ function LinkGroup({
           }}
         >
           {expanded
-            ? "Show fewer"
-            : (moreLabel?.(items.length) ?? `Show all ${String(items.length)}`)}
+            ? t("workbenchShell.showFewer")
+            : (moreLabel?.(items.length) ??
+              t("workbenchShell.showAll", { length: String(items.length) }))}
         </button>
       )}
     </nav>
@@ -533,7 +543,7 @@ export function WorkbenchShell({
   const visiblePanel = filterWorkspaceForDemo(panel, demoReadOnly);
   const accountLabel = demoReadOnly
     ? `${signedInAs} (read-only)`
-    : `Signed in as ${signedInAs}`;
+    : t("workbenchShell.signedInAs", { signedInAs });
 
   return (
     <div
@@ -542,7 +552,7 @@ export function WorkbenchShell({
       <aside
         ref={sidebar}
         className="wb-sidebar"
-        aria-label="Application sidebar"
+        aria-label={t("workbenchShell.applicationSidebar")}
       >
         <div className="wb-rail">
           <h1 className="wb-brand" id="page-title">
@@ -572,13 +582,13 @@ export function WorkbenchShell({
               }}
             >
               <Icon name="journal" shell />
-              Record
+              {t("workbenchShell.record")}
             </button>
           )}
           <div
             className="wb-rail__tabs"
             role="tablist"
-            aria-label="Workspaces"
+            aria-label={t("workbenchShell.workspaces")}
             aria-orientation="vertical"
           >
             {workspaces.map((workspace, index) => {
@@ -608,7 +618,7 @@ export function WorkbenchShell({
                   <span className="wb-tab__label">{workspace.label}</span>
                   {here && (
                     <span className="wb-visually-hidden">
-                      , current location
+                      {t("workbenchShell.currentLocation")}
                     </span>
                   )}
                 </button>
@@ -620,7 +630,7 @@ export function WorkbenchShell({
             type="button"
             ref={railSearch}
             className="wb-rail__search"
-            aria-label="Search and commands"
+            aria-label={t("workbenchShell.searchAndCommands")}
             onClick={() => {
               openPalette(railSearch.current);
             }}
@@ -632,7 +642,7 @@ export function WorkbenchShell({
               type="button"
               ref={mobileSearch}
               className="wb-icon-button"
-              aria-label="Search and commands"
+              aria-label={t("workbenchShell.searchAndCommands")}
               onClick={() => {
                 openPalette(mobileSearch.current);
               }}
@@ -642,7 +652,7 @@ export function WorkbenchShell({
             <button
               type="button"
               className="wb-icon-button"
-              aria-label="Account and settings"
+              aria-label={t("workbenchShell.accountAndSettings")}
               aria-haspopup="dialog"
               onClick={() => {
                 setSheet("account");
@@ -670,17 +680,20 @@ export function WorkbenchShell({
               }}
             >
               <Icon name="search" />
-              <span>Search</span>
+              <span>{t("workbenchShell.search")}</span>
               <kbd aria-hidden="true">{shortcutLabel}</kbd>
             </button>
             {!demoReadOnly && (
               <OverflowMenu
-                label="+ New"
-                ariaLabel="New record"
+                label={t("workbenchShell.new")}
+                ariaLabel={t("workbenchShell.newRecord")}
                 popoverClassName="wb-create-popover"
                 triggerContent={<Icon name="add" />}
               >
-                <nav className="wb-create" aria-label="Create">
+                <nav
+                  className="wb-create"
+                  aria-label={t("workbenchShell.create")}
+                >
                   {createActions.map(([label, href, icon]) => (
                     <a
                       key={href}
@@ -699,12 +712,17 @@ export function WorkbenchShell({
           </div>
           <header className="wb-panel__header">
             <p className="wb-panel__eyebrow">
-              {panel.id === routeWorkspace.id ? "You are in" : "Workspace"}
+              {panel.id === routeWorkspace.id
+                ? t("workbenchShell.youAreIn")
+                : t("workbenchShell.workspace")}
             </p>
             <p className="wb-panel__title">{panel.label}</p>
             <p className="wb-panel__summary">{panel.summary}</p>
           </header>
-          <nav className="wb-sections" aria-label="Primary navigation">
+          <nav
+            className="wb-sections"
+            aria-label={t("workbenchShell.primaryNavigation")}
+          >
             <WorkspaceLinks
               workspace={visiblePanel}
               section={section}
@@ -714,7 +732,11 @@ export function WorkbenchShell({
               onRemoveView={demoReadOnly ? undefined : requestRemoval}
             />
           </nav>
-          <LinkGroup label="Recent" items={recent} follow={follow} />
+          <LinkGroup
+            label={t("workbenchShell.recent")}
+            items={recent}
+            follow={follow}
+          />
           <footer className="wb-panel__footer">
             <p className="wb-account">{accountLabel}</p>
             <div className="wb-panel__footer-actions">
@@ -727,7 +749,7 @@ export function WorkbenchShell({
                   window.setTimeout(() => tabs.current[panel.id]?.focus(), 0);
                 }}
               >
-                Hide panel
+                {t("workbenchShell.hidePanel")}
               </button>
             </div>
             {!demoReadOnly && (
@@ -737,7 +759,9 @@ export function WorkbenchShell({
                 disabled={signingOut || signOutDisabled}
                 onClick={onSignOut}
               >
-                {signingOut ? "Signing out…" : "Sign out"}
+                {signingOut
+                  ? t("workbenchShell.signingOut")
+                  : t("workbenchShell.signOut")}
               </button>
             )}
           </footer>
@@ -748,7 +772,7 @@ export function WorkbenchShell({
 
       <nav
         ref={bottombar}
-        aria-label="Mobile primary navigation"
+        aria-label={t("workbenchShell.mobilePrimaryNavigation")}
         className="wb-bottombar"
       >
         {!demoReadOnly && (
@@ -761,7 +785,7 @@ export function WorkbenchShell({
             }}
           >
             <Icon name="journal" shell />
-            Record
+            {t("workbenchShell.record")}
           </button>
         )}
         {primaryWorkspaces.map((workspace) => (
@@ -801,11 +825,15 @@ export function WorkbenchShell({
                 setSheet(null);
               }}
             >
-              Close
+              {t("workbenchShell.close")}
             </button>
           </div>
           <p className="wb-panel__summary">{sheetWorkspace.summary}</p>
-          <nav aria-label={`${sheetWorkspace.label} sections`}>
+          <nav
+            aria-label={t("workbenchShell.sections", {
+              label: sheetWorkspace.label,
+            })}
+          >
             <WorkspaceLinks
               workspace={sheetWorkspace}
               section={section}
@@ -831,7 +859,7 @@ export function WorkbenchShell({
 
       {sheet === "account" && settingsWorkspace && (
         <TaskDialog
-          title="Account and settings"
+          title={t("workbenchShell.accountAndSettings")}
           className="wb-sheet"
           onClose={() => {
             setSheet(null);
@@ -839,7 +867,7 @@ export function WorkbenchShell({
           dismissOnBackdrop
         >
           <div className="wb-sheet__header">
-            <h2>Account and settings</h2>
+            <h2>{t("workbenchShell.accountAndSettings")}</h2>
             <button
               type="button"
               className="button--secondary"
@@ -847,11 +875,11 @@ export function WorkbenchShell({
                 setSheet(null);
               }}
             >
-              Close
+              {t("workbenchShell.close")}
             </button>
           </div>
           <p className="wb-account">{accountLabel}</p>
-          <nav aria-label="Settings sections">
+          <nav aria-label={t("workbenchShell.settingsSections")}>
             <WorkspaceLinks
               workspace={settingsWorkspace}
               section={section}
@@ -868,7 +896,9 @@ export function WorkbenchShell({
                 disabled={signingOut || signOutDisabled}
                 onClick={onSignOut}
               >
-                {signingOut ? "Signing out…" : "Sign out"}
+                {signingOut
+                  ? t("workbenchShell.signingOut")
+                  : t("workbenchShell.signOut")}
               </button>
             )}
           </div>

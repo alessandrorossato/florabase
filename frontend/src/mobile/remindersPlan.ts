@@ -7,14 +7,18 @@
 
 import type { SchedulePage } from "../schedule/api";
 import type { CapacitorLocalNotificationPayload } from "./runtime";
+import { getT } from "../i18n";
+import { mobileCatalog } from "../i18n/catalogs/mobile";
+const t = getT(mobileCatalog);
 
 export const REMINDER_HORIZON_DAYS = 14;
 export const REMINDER_ID_BASE = 41_000;
 export const REMINDER_ID_MAX = 41_099;
 export const REMINDER_CHANNEL_ID = "schedule-reminders";
-export const REMINDER_CHANNEL_NAME = "Schedule reminders";
-export const REMINDER_CHANNEL_DESCRIPTION =
-  "Daily digest of planned Florabase activities";
+export const REMINDER_CHANNEL_NAME = t("remindersPlan.scheduleReminders");
+export const REMINDER_CHANNEL_DESCRIPTION = t(
+  "remindersPlan.dailyDigestOfPlannedFlorabase",
+);
 export const REMINDER_GROUP_ID = "florabase-schedule-reminders";
 export const REMINDER_SMALL_ICON = "ic_stat_florabase";
 export const REMINDER_ICON_COLOR = "#153A2C";
@@ -222,7 +226,7 @@ export function getLocalDayInTimeZone(
 export function addCalendarDays(day: string, offset: number): string {
   const match = CALENDAR_DAY_PATTERN.exec(day);
   if (match === null) {
-    throw new Error(`Invalid calendar day: ${day}`);
+    throw new Error(t("remindersPlan.invalidCalendarDay", { day }));
   }
   const utc = new Date(
     Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + offset),
@@ -248,7 +252,7 @@ export function resolveWallClockInstant(
 ): Date {
   const match = CALENDAR_DAY_PATTERN.exec(day);
   if (match === null) {
-    throw new Error(`Invalid calendar day: ${day}`);
+    throw new Error(t("remindersPlan.invalidCalendarDay", { day }));
   }
   const year = Number(match[1]);
   const month = Number(match[2]);
@@ -293,10 +297,6 @@ export function resolveWallClockInstant(
   return new Date(loMin * 60_000);
 }
 
-function pluralize(count: number, singular: string, plural: string): string {
-  return `${String(count)} ${count === 1 ? singular : plural}`;
-}
-
 function formatDigestBody({
   dueCount,
   overdueCount,
@@ -307,18 +307,25 @@ function formatDigestBody({
   isTruncated: boolean;
 }): string {
   if (isTruncated && dueCount > 0) {
-    const base = `At least ${pluralize(dueCount, "activity", "activities")} due today`;
+    const base = t("remindersPlan.atLeastDueToday", {
+      pluralize: t("remindersPlan.activities", { count: dueCount }),
+    });
     return overdueCount > 0
-      ? `${base} · ${String(overdueCount)} overdue`
+      ? t("remindersPlan.overdue", { base, overdueCount: String(overdueCount) })
       : base;
   }
   if (dueCount > 0 && overdueCount > 0) {
-    return `${pluralize(dueCount, "activity", "activities")} due today · ${String(overdueCount)} overdue`;
+    return t("remindersPlan.dueTodayOverdue", {
+      pluralize: t("remindersPlan.activities", { count: dueCount }),
+      overdueCount: String(overdueCount),
+    });
   }
   if (dueCount > 0) {
-    return `${pluralize(dueCount, "activity", "activities")} due today`;
+    return t("remindersPlan.dueToday", {
+      pluralize: t("remindersPlan.activities", { count: dueCount }),
+    });
   }
-  return pluralize(overdueCount, "overdue activity", "overdue activities");
+  return t("remindersPlan.overdueActivities2", { count: overdueCount });
 }
 
 export function buildReminderPlan(
@@ -399,8 +406,8 @@ export function buildReminderPlan(
     });
     const collapsedBody =
       dueCount === 0 && overdueCount > 0
-        ? "Open Schedule to review overdue work"
-        : "Open Schedule to review today's work";
+        ? t("remindersPlan.openScheduleToReviewOverdue")
+        : t("remindersPlan.openScheduleToReviewToday");
 
     const titles = omitTitles
       ? []

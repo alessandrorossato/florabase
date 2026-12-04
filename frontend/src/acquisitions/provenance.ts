@@ -4,16 +4,19 @@
  * create forms apply them and their payloads stay the ones they sent before.
  */
 import type { AcquisitionCreate, ProvenanceType } from "./api";
+import { getT } from "../i18n";
+import { acquisitionsCatalog } from "../i18n/catalogs/acquisitions";
+const t = getT(acquisitionsCatalog);
 
 export type ProvenanceAnswer =
   "bought" | "gift" | "own" | "wild" | "unknown" | "other";
 
 export const provenanceAnswers: { value: ProvenanceAnswer; label: string }[] = [
-  { value: "bought", label: "Bought" },
-  { value: "gift", label: "Gift or swap" },
-  { value: "own", label: "My own seed or cutting" },
-  { value: "wild", label: "Collected in the wild" },
-  { value: "unknown", label: "Unknown" },
+  { value: "bought", label: t("provenance.bought") },
+  { value: "gift", label: t("provenance.giftOrSwap") },
+  { value: "own", label: t("provenance.myOwnSeedOrCutting") },
+  { value: "wild", label: t("provenance.collectedInTheWild") },
+  { value: "unknown", label: t("provenance.unknown") },
 ];
 
 export type PlantDirectOrigin =

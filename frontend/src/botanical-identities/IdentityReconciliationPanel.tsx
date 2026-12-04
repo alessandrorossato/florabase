@@ -24,34 +24,42 @@ import {
   type IdentityHistoricalNameResponse,
   type IdentityReconciliationResponse,
 } from "./api";
+import { getT } from "../i18n";
+import { botanicalIdentitiesCatalog } from "../i18n/catalogs/botanicalIdentities";
+import { formatDate } from "../i18n/format";
+const t = getT(botanicalIdentitiesCatalog);
 
 const STATUS_KIND_LABELS: Record<string, string> = {
-  initial_recorded: "Original acquisition / recorded name",
-  former_accepted: "Former accepted name",
-  merged_duplicate: "Merged duplicate identity name",
-  source_synonym: "Source synonym",
-  operator_synonym: "Operator synonym",
+  initial_recorded: t(
+    "identityReconciliationPanel.originalAcquisitionRecordedName",
+  ),
+  former_accepted: t("identityReconciliationPanel.formerAcceptedName"),
+  merged_duplicate: t(
+    "identityReconciliationPanel.mergedDuplicateIdentityName",
+  ),
+  source_synonym: t("identityReconciliationPanel.sourceSynonym"),
+  operator_synonym: t("identityReconciliationPanel.operatorSynonym"),
 };
 
 const BADGE_LABELS: Record<string, { label: string; className: string }> = {
   initial_recorded: {
-    label: "Original recorded",
+    label: t("identityReconciliationPanel.originalRecorded"),
     className: "ui-badge name-badge name-badge--original",
   },
   former_accepted: {
-    label: "Former accepted",
+    label: t("identityReconciliationPanel.formerAccepted"),
     className: "ui-badge name-badge name-badge--historical",
   },
   merged_duplicate: {
-    label: "Merged duplicate",
+    label: t("identityReconciliationPanel.mergedDuplicate"),
     className: "ui-badge name-badge name-badge--historical",
   },
   source_synonym: {
-    label: "Source synonym",
+    label: t("identityReconciliationPanel.sourceSynonym"),
     className: "ui-badge name-badge name-badge--source",
   },
   operator_synonym: {
-    label: "Operator synonym",
+    label: t("identityReconciliationPanel.operatorSynonym"),
     className: "ui-badge name-badge name-badge--operator",
   },
 };
@@ -181,7 +189,9 @@ function prefillFromAssessment(
 function formatDateLabel(value: string | null | undefined): string | null {
   if (!value) return null;
   const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleDateString();
+  return Number.isNaN(parsed.getTime())
+    ? value
+    : formatDate(parsed, undefined, "device");
 }
 
 function OperatorSynonymForm({
@@ -206,15 +216,17 @@ function OperatorSynonymForm({
   onCancel: () => void;
 }) {
   const title =
-    mode === "add" ? "Add operator synonym" : "Edit operator synonym";
+    mode === "add"
+      ? t("identityReconciliationPanel.addOperatorSynonym")
+      : t("identityReconciliationPanel.editOperatorSynonym");
   const submitLabel =
     mode === "add"
       ? busy
-        ? "Saving synonym…"
-        : "Save operator synonym"
+        ? t("identityReconciliationPanel.savingSynonym")
+        : t("identityReconciliationPanel.saveOperatorSynonym")
       : busy
-        ? "Updating synonym…"
-        : "Save synonym changes";
+        ? t("identityReconciliationPanel.updatingSynonym")
+        : t("identityReconciliationPanel.saveSynonymChanges");
 
   return (
     <form
@@ -240,7 +252,9 @@ function OperatorSynonymForm({
           {error.existingId && (
             <p>
               <a href={`#/identities/${error.existingId}?tab=taxonomy`}>
-                Inspect colliding botanical identity
+                {t(
+                  "identityReconciliationPanel.inspectCollidingBotanicalIdentity",
+                )}
               </a>
             </p>
           )}
@@ -248,7 +262,7 @@ function OperatorSynonymForm({
       )}
       <div className="field">
         <FieldLabel required htmlFor={`${idPrefix}-scientific-name`}>
-          Synonym scientific name
+          {t("identityReconciliationPanel.synonymScientificName")}
         </FieldLabel>
         <input
           ref={scientificInputRef}
@@ -265,7 +279,9 @@ function OperatorSynonymForm({
         />
       </div>
       <div className="field">
-        <label htmlFor={`${idPrefix}-cultivar-name`}>Cultivar (optional)</label>
+        <label htmlFor={`${idPrefix}-cultivar-name`}>
+          {t("identityReconciliationPanel.cultivarOptional")}
+        </label>
         <input
           id={`${idPrefix}-cultivar-name`}
           maxLength={120}
@@ -278,7 +294,7 @@ function OperatorSynonymForm({
       </div>
       <div className="field">
         <label htmlFor={`${idPrefix}-common-name`}>
-          Common name (optional)
+          {t("identityReconciliationPanel.commonNameOptional")}
         </label>
         <input
           id={`${idPrefix}-common-name`}
@@ -292,12 +308,12 @@ function OperatorSynonymForm({
       </div>
       <div className="field">
         <label htmlFor={`${idPrefix}-authorship`}>
-          Taxonomic authorship (optional)
+          {t("identityReconciliationPanel.taxonomicAuthorshipOptional")}
         </label>
         <input
           id={`${idPrefix}-authorship`}
           maxLength={255}
-          placeholder="e.g. (F.Rchb.) Friedrich & G.D.Rowley"
+          placeholder={t("identityReconciliationPanel.eGFRchbFriedrich")}
           disabled={busy}
           value={values.authorship}
           onChange={(event) => {
@@ -307,12 +323,12 @@ function OperatorSynonymForm({
       </div>
       <div className="field">
         <label htmlFor={`${idPrefix}-source-citation`}>
-          Source citation or reference (optional)
+          {t("identityReconciliationPanel.sourceCitationOrReferenceOptional")}
         </label>
         <input
           id={`${idPrefix}-source-citation`}
           maxLength={64}
-          placeholder="e.g. Hortus Third or Kew WCVP"
+          placeholder={t("identityReconciliationPanel.eGHortusThirdOr")}
           disabled={busy}
           value={values.source_citation}
           onChange={(event) => {
@@ -327,7 +343,7 @@ function OperatorSynonymForm({
           disabled={busy}
           onClick={onCancel}
         >
-          Cancel
+          {t("identityReconciliationPanel.cancel")}
         </button>
         <button type="submit" disabled={busy}>
           {submitLabel}
@@ -424,8 +440,7 @@ export function IdentityReconciliationPanel({
           }
           return {
             status: "error",
-            message:
-              "Could not load accepted-name reconciliation evidence. Retry to inspect suggestions.",
+            message: t("identityReconciliationPanel.couldNotLoadAcceptedName"),
           };
         });
       });
@@ -523,7 +538,7 @@ export function IdentityReconciliationPanel({
       });
     } catch {
       setMutationError(
-        "Operator synonym change saved, but the botanical identity directory could not be refreshed.",
+        t("identityReconciliationPanel.operatorSynonymChangeSavedBut"),
       );
     }
   }
@@ -533,7 +548,7 @@ export function IdentityReconciliationPanel({
     if (busy || state.status !== "ready") return;
     if (synonymForm.scientific_name.trim() === "") {
       setSynonymError({
-        message: "Synonym scientific name cannot be blank.",
+        message: t("identityReconciliationPanel.synonymScientificNameCannotBe"),
         existingId: null,
       });
       synonymInputRef.current?.focus();
@@ -566,7 +581,7 @@ export function IdentityReconciliationPanel({
       setSynonymError(
         parseSynonymApiError(
           error,
-          "Florabase could not save this operator synonym.",
+          t("identityReconciliationPanel.florabaseCouldNotSaveThis"),
         ),
       );
       synonymInputRef.current?.focus();
@@ -580,7 +595,11 @@ export function IdentityReconciliationPanel({
       data: { ...state.data, former_names: nextFormerNames },
     });
     resetSynonymWorkflow("add");
-    setNotice(`Operator synonym ${created.display_label} added.`);
+    setNotice(
+      t("identityReconciliationPanel.operatorSynonymAdded", {
+        display_label: created.display_label,
+      }),
+    );
     await syncParentDirectory(state.data.identity, nextFormerNames);
     setBusy(false);
   }
@@ -590,7 +609,7 @@ export function IdentityReconciliationPanel({
     if (busy || !editingSynonymId || state.status !== "ready") return;
     if (synonymForm.scientific_name.trim() === "") {
       setSynonymError({
-        message: "Synonym scientific name cannot be blank.",
+        message: t("identityReconciliationPanel.synonymScientificNameCannotBe"),
         existingId: null,
       });
       synonymInputRef.current?.focus();
@@ -625,7 +644,7 @@ export function IdentityReconciliationPanel({
       setSynonymError(
         parseSynonymApiError(
           error,
-          "Florabase could not update this operator synonym.",
+          t("identityReconciliationPanel.florabaseCouldNotUpdateThis"),
         ),
       );
       synonymInputRef.current?.focus();
@@ -641,7 +660,11 @@ export function IdentityReconciliationPanel({
       data: { ...state.data, former_names: nextFormerNames },
     });
     resetSynonymWorkflow({ edit: targetId });
-    setNotice(`Operator synonym ${updated.display_label} updated.`);
+    setNotice(
+      t("identityReconciliationPanel.operatorSynonymUpdated", {
+        display_label: updated.display_label,
+      }),
+    );
     await syncParentDirectory(state.data.identity, nextFormerNames);
     setBusy(false);
   }
@@ -668,7 +691,7 @@ export function IdentityReconciliationPanel({
       setMutationError(
         errorMessage(
           error,
-          "Florabase could not remove this operator synonym.",
+          t("identityReconciliationPanel.florabaseCouldNotRemoveThis"),
         ),
       );
       setBusy(false);
@@ -683,7 +706,11 @@ export function IdentityReconciliationPanel({
       data: { ...state.data, former_names: nextFormerNames },
     });
     setConfirmRemoveSynonymId(null);
-    setNotice(`Operator synonym ${item.display_label} removed.`);
+    setNotice(
+      t("identityReconciliationPanel.operatorSynonymRemoved", {
+        display_label: item.display_label,
+      }),
+    );
     restoreFocus("add");
     await syncParentDirectory(state.data.identity, nextFormerNames);
     setBusy(false);
@@ -725,7 +752,9 @@ export function IdentityReconciliationPanel({
       setState({ status: "ready", data: updated });
       await onIdentityUpdated(updated.identity);
       setNotice(
-        `Accepted name corrected to ${updated.identity.display_label}. Historical name provenance is preserved.`,
+        t("identityReconciliationPanel.acceptedNameCorrectedToHistorical", {
+          display_label: updated.identity.display_label,
+        }),
       );
     } catch (error: unknown) {
       if (isExpectedAuthCancellation(error)) return;
@@ -736,7 +765,7 @@ export function IdentityReconciliationPanel({
       setMutationError(
         errorMessage(
           error,
-          "Florabase could not apply the accepted-name correction.",
+          t("identityReconciliationPanel.florabaseCouldNotApplyThe"),
         ),
       );
     } finally {
@@ -774,7 +803,9 @@ export function IdentityReconciliationPanel({
       setState({ status: "ready", data: updated });
       await onIdentityUpdated(updated.identity);
       setNotice(
-        `Accepted name corrected to ${updated.identity.display_label}. Historical name provenance is preserved.`,
+        t("identityReconciliationPanel.acceptedNameCorrectedToHistorical", {
+          display_label: updated.identity.display_label,
+        }),
       );
     } catch (error: unknown) {
       if (isExpectedAuthCancellation(error)) return;
@@ -785,7 +816,7 @@ export function IdentityReconciliationPanel({
       setMutationError(
         errorMessage(
           error,
-          "Florabase could not apply the manual accepted-name correction.",
+          t("identityReconciliationPanel.florabaseCouldNotApplyTheManual"),
         ),
       );
     } finally {
@@ -829,7 +860,7 @@ export function IdentityReconciliationPanel({
       setMutationError(
         errorMessage(
           error,
-          "Florabase could not merge the duplicate botanical identity.",
+          t("identityReconciliationPanel.florabaseCouldNotMergeThe"),
         ),
       );
     } finally {
@@ -872,17 +903,17 @@ export function IdentityReconciliationPanel({
   return (
     <section
       className="taxonomy-panel identity-reconciliation-panel"
-      aria-label="Accepted-name reconciliation"
+      aria-label={t("identityReconciliationPanel.acceptedNameReconciliation")}
     >
-      <h3>Accepted-name reconciliation</h3>
+      <h3>{t("identityReconciliationPanel.acceptedNameReconciliation")}</h3>
       <p>
-        Manage operator synonyms, inspect source-provided names, review version
-        or cross-source conflicts, and explicitly confirm accepted-name
-        corrections without losing original acquisition provenance.
+        {t("identityReconciliationPanel.manageOperatorSynonymsInspectSource")}
       </p>
 
       {state.status === "loading" && (
-        <p role="status">Loading accepted-name reconciliation…</p>
+        <p role="status">
+          {t("identityReconciliationPanel.loadingAcceptedNameReconciliation")}
+        </p>
       )}
       {state.status === "error" && (
         <div className="notice notice--error" role="alert">
@@ -895,7 +926,7 @@ export function IdentityReconciliationPanel({
               setAttempt((n) => n + 1);
             }}
           >
-            Retry reconciliation check
+            {t("identityReconciliationPanel.retryReconciliationCheck")}
           </button>
         </div>
       )}
@@ -912,11 +943,11 @@ export function IdentityReconciliationPanel({
           {isMerged && mergedSurvivorId && (
             <div className="notice" role="status">
               <p>
-                This botanical identity is retired after duplicate
-                reconciliation. Operator synonym and accepted-name edits are
-                locked; manage names on the{" "}
+                {t(
+                  "identityReconciliationPanel.thisBotanicalIdentityIsRetired2",
+                )}{" "}
                 <a href={`#/identities/${mergedSurvivorId}?tab=taxonomy`}>
-                  survivor botanical identity
+                  {t("identityReconciliationPanel.survivorBotanicalIdentity")}
                 </a>
                 .
               </p>
@@ -924,15 +955,17 @@ export function IdentityReconciliationPanel({
           )}
 
           <div className="reconciliation-provenance">
-            <h4>Name provenance</h4>
+            <h4>{t("identityReconciliationPanel.nameProvenance")}</h4>
             <div className="name-classification-grid">
               <div className="name-classification-row">
                 <span className="ui-badge name-badge name-badge--accepted">
-                  Accepted name
+                  {t("identityReconciliationPanel.acceptedName")}
                 </span>
                 <div>
                   <p>
-                    <strong>Current active name:</strong>{" "}
+                    <strong>
+                      {t("identityReconciliationPanel.currentActiveName")}
+                    </strong>{" "}
                     <BotanicalName
                       label={state.data.identity.display_label}
                       scientificName={state.data.identity.scientific_name}
@@ -940,7 +973,9 @@ export function IdentityReconciliationPanel({
                   </p>
                   {state.data.identity.common_name && (
                     <p className="field-help">
-                      Common name: {state.data.identity.common_name}
+                      {t("identityReconciliationPanel.commonName", {
+                        common_name: state.data.identity.common_name,
+                      })}
                     </p>
                   )}
                 </div>
@@ -952,15 +987,18 @@ export function IdentityReconciliationPanel({
                 </span>
                 <div>
                   <p>
-                    <strong>Original recorded name:</strong>{" "}
+                    <strong>
+                      {t("identityReconciliationPanel.originalRecordedName")}
+                    </strong>{" "}
                     <BotanicalName
                       label={state.data.original_display_label}
                       scientificName={state.data.original_scientific_name}
                     />
                   </p>
                   <p className="field-help">
-                    Immutable acquisition provenance; cannot be overwritten or
-                    removed.
+                    {t(
+                      "identityReconciliationPanel.immutableAcquisitionProvenanceCannotBe",
+                    )}
                   </p>
                 </div>
               </div>
@@ -969,10 +1007,19 @@ export function IdentityReconciliationPanel({
 
           <section
             className="operator-synonyms-section"
-            aria-label="Operator-managed synonyms"
+            aria-label={t(
+              "identityReconciliationPanel.operatorManagedSynonyms",
+            )}
           >
             <div className="synonym-section-header">
-              <h4>Operator-managed synonyms ({operatorSynonyms.length})</h4>
+              <h4>
+                {t(
+                  "identityReconciliationPanel.operatorManagedSynonymsLength",
+                  {
+                    length: String(operatorSynonyms.length),
+                  },
+                )}
+              </h4>
               {!isMerged && !addSynonymOpen && !editingSynonymId && (
                 <button
                   ref={addSynonymTriggerRef}
@@ -983,14 +1030,14 @@ export function IdentityReconciliationPanel({
                     openAddSynonym();
                   }}
                 >
-                  Add operator synonym
+                  {t("identityReconciliationPanel.addOperatorSynonym")}
                 </button>
               )}
             </div>
             <p className="field-help">
-              Operator-managed synonyms improve lookup and document legacy or
-              alternative names without replacing the current accepted name or
-              creating duplicate identities.
+              {t(
+                "identityReconciliationPanel.operatorManagedSynonymsImproveLookup",
+              )}
             </p>
 
             {addSynonymOpen && !isMerged && (
@@ -1011,7 +1058,9 @@ export function IdentityReconciliationPanel({
 
             {operatorSynonyms.length === 0 ? (
               <p className="field-help" role="status">
-                No operator-managed synonyms recorded.
+                {t(
+                  "identityReconciliationPanel.noOperatorManagedSynonymsRecorded",
+                )}
               </p>
             ) : (
               <ul className="synonym-ledger-list">
@@ -1051,9 +1100,17 @@ export function IdentityReconciliationPanel({
                             {item.common_name ? ` · ${item.common_name}` : ""}
                             <span className="synonym-item-meta field-help">
                               {item.source_version
-                                ? ` · Source: ${item.source_version}`
-                                : " · Operator-entered"}
-                              {effectiveDate ? ` · Added ${effectiveDate}` : ""}
+                                ? t("identityReconciliationPanel.source", {
+                                    source_version: item.source_version,
+                                  })
+                                : t(
+                                    "identityReconciliationPanel.operatorEntered",
+                                  )}
+                              {effectiveDate
+                                ? t("identityReconciliationPanel.added", {
+                                    effectiveDate,
+                                  })
+                                : ""}
                             </span>
                           </div>
                           {!isMerged && confirmRemoveSynonymId !== item.id && (
@@ -1069,12 +1126,15 @@ export function IdentityReconciliationPanel({
                                 type="button"
                                 className="button--secondary"
                                 disabled={busy}
-                                aria-label={`Edit synonym ${item.display_label}`}
+                                aria-label={t(
+                                  "identityReconciliationPanel.editSynonym",
+                                  { display_label: item.display_label },
+                                )}
                                 onClick={() => {
                                   openEditSynonym(item);
                                 }}
                               >
-                                Edit
+                                {t("identityReconciliationPanel.edit")}
                               </button>
                               <button
                                 ref={(node) => {
@@ -1087,7 +1147,10 @@ export function IdentityReconciliationPanel({
                                 type="button"
                                 className="button--secondary"
                                 disabled={busy}
-                                aria-label={`Remove synonym ${item.display_label}`}
+                                aria-label={t(
+                                  "identityReconciliationPanel.removeSynonym",
+                                  { display_label: item.display_label },
+                                )}
                                 onClick={() => {
                                   setAddSynonymOpen(false);
                                   setEditingSynonymId(null);
@@ -1096,7 +1159,7 @@ export function IdentityReconciliationPanel({
                                   setConfirmRemoveSynonymId(item.id);
                                 }}
                               >
-                                Remove
+                                {t("identityReconciliationPanel.remove")}
                               </button>
                             </div>
                           )}
@@ -1104,7 +1167,10 @@ export function IdentityReconciliationPanel({
                             <div
                               className="notice notice--warning"
                               role="alertdialog"
-                              aria-label={`Confirm removal of ${item.display_label}`}
+                              aria-label={t(
+                                "identityReconciliationPanel.confirmRemovalOf",
+                                { display_label: item.display_label },
+                              )}
                               aria-describedby={`remove-synonym-desc-${item.id}`}
                               onKeyDown={(event) => {
                                 if (event.key === "Escape" && !busy) {
@@ -1115,10 +1181,13 @@ export function IdentityReconciliationPanel({
                               }}
                             >
                               <p id={`remove-synonym-desc-${item.id}`}>
-                                Remove operator synonym{" "}
-                                <strong>{item.display_label}</strong>? The
-                                current accepted name and immutable historical
-                                provenance remain intact.
+                                {t(
+                                  "identityReconciliationPanel.removeOperatorSynonym",
+                                )}{" "}
+                                <strong>{item.display_label}</strong>
+                                {t(
+                                  "identityReconciliationPanel.theCurrentAcceptedNameAnd",
+                                )}
                               </p>
                               <div className="actions">
                                 <button
@@ -1131,7 +1200,7 @@ export function IdentityReconciliationPanel({
                                     restoreFocus({ remove: item.id });
                                   }}
                                 >
-                                  Cancel
+                                  {t("identityReconciliationPanel.cancel")}
                                 </button>
                                 <button
                                   type="button"
@@ -1141,7 +1210,11 @@ export function IdentityReconciliationPanel({
                                     void confirmRemoveSynonym(item)
                                   }
                                 >
-                                  {busy ? "Removing…" : "Confirm removal"}
+                                  {busy
+                                    ? t("identityReconciliationPanel.removing")
+                                    : t(
+                                        "identityReconciliationPanel.confirmRemoval",
+                                      )}
                                 </button>
                               </div>
                             </div>
@@ -1157,9 +1230,13 @@ export function IdentityReconciliationPanel({
 
           <section
             className="historical-ledger-section"
-            aria-label="Historical name ledger"
+            aria-label={t("identityReconciliationPanel.historicalNameLedger")}
           >
-            <h4>Historical name ledger ({historicalNames.length})</h4>
+            <h4>
+              {t("identityReconciliationPanel.historicalNameLedgerLength", {
+                length: String(historicalNames.length),
+              })}
+            </h4>
             {historicalNames.length > 0 ? (
               <>
                 <ul className="synonym-ledger-list">
@@ -1178,16 +1255,30 @@ export function IdentityReconciliationPanel({
                             label={item.display_label}
                             scientificName={item.scientific_name}
                           />
-                          {item.authorship ? ` ${item.authorship}` : ""} ·{" "}
-                          {STATUS_KIND_LABELS[item.status_kind] ??
-                            item.status_kind}{" "}
-                          · Source: {item.source_provider}
-                          {item.source_version
-                            ? ` (${item.source_version})`
+                          {t(
+                            "identityReconciliationPanel.valueValue2SourceSourceProvider",
+                            {
+                              value: item.authorship
+                                ? ` ${item.authorship}`
+                                : "",
+                              value2:
+                                STATUS_KIND_LABELS[item.status_kind] ??
+                                item.status_kind,
+                              source_provider: item.source_provider,
+                              value3: item.source_version
+                                ? ` (${item.source_version})`
+                                : "",
+                            },
+                          )}
+                          {effectiveDate
+                            ? t("identityReconciliationPanel.recorded", {
+                                effectiveDate,
+                              })
                             : ""}
-                          {effectiveDate ? ` · Recorded ${effectiveDate}` : ""}
                           {supersededDate
-                            ? ` · Superseded ${supersededDate}`
+                            ? t("identityReconciliationPanel.superseded", {
+                                supersededDate,
+                              })
                             : ""}
                           {item.origin_identity_id && (
                             <>
@@ -1195,7 +1286,7 @@ export function IdentityReconciliationPanel({
                               <a
                                 href={`#/identities/${item.origin_identity_id}`}
                               >
-                                Merged record
+                                {t("identityReconciliationPanel.mergedRecord")}
                               </a>
                             </>
                           )}
@@ -1205,14 +1296,14 @@ export function IdentityReconciliationPanel({
                   })}
                 </ul>
                 <p className="field-help">
-                  Historical and original recorded names are immutable
-                  provenance evidence and cannot be edited or deleted.
+                  {t(
+                    "identityReconciliationPanel.historicalAndOriginalRecordedNames",
+                  )}
                 </p>
               </>
             ) : (
               <p className="field-help">
-                No superseded names recorded yet; this identity retains its
-                initial recorded name.
+                {t("identityReconciliationPanel.noSupersededNamesRecordedYet")}
               </p>
             )}
           </section>
@@ -1221,9 +1312,13 @@ export function IdentityReconciliationPanel({
             <div
               className="notice notice--warning"
               role="region"
-              aria-label="Reconciliation conflicts"
+              aria-label={t(
+                "identityReconciliationPanel.reconciliationConflicts",
+              )}
             >
-              <h4>Source &amp; identity conflicts</h4>
+              <h4>
+                {t("identityReconciliationPanel.sourceIdentityConflicts")}
+              </h4>
               <ul>
                 {state.data.conflicts.map((conflict, idx) => (
                   <li key={`${conflict.kind}-${String(idx)}`}>
@@ -1236,12 +1331,20 @@ export function IdentityReconciliationPanel({
 
           {(state.data.source_assessments.length > 0 ||
             sourceSynonyms.length > 0) && (
-            <section aria-label="Source-provided names and assessments">
-              <h4>Source-provided names &amp; assessments</h4>
+            <section
+              aria-label={t(
+                "identityReconciliationPanel.sourceProvidedNamesAndAssessments",
+              )}
+            >
+              <h4>
+                {t(
+                  "identityReconciliationPanel.sourceProvidedNamesAssessments",
+                )}
+              </h4>
               <p className="field-help">
-                Provider classifications are read-only reference evidence.
-                Prefill an operator synonym if you want to curate one locally
-                for search.
+                {t(
+                  "identityReconciliationPanel.providerClassificationsAreReadOnly",
+                )}
               </p>
               <ul className="synonym-ledger-list">
                 {state.data.source_assessments.map((assessment, idx) => {
@@ -1256,13 +1359,15 @@ export function IdentityReconciliationPanel({
                     >
                       <div className="synonym-item-main">
                         <span className="ui-badge name-badge name-badge--source">
-                          Source reference
+                          {t("identityReconciliationPanel.sourceReference")}
                         </span>{" "}
                         <strong>{assessment.source_label}</strong>
                         {assessment.source_version
                           ? ` (${assessment.source_version})`
                           : ""}
-                        : {assessment.status ?? "Unresolved"}
+                        :{" "}
+                        {assessment.status ??
+                          t("identityReconciliationPanel.unresolved")}
                         {assessment.scientific_name
                           ? ` · ${assessment.scientific_name}`
                           : ""}
@@ -1272,9 +1377,14 @@ export function IdentityReconciliationPanel({
                         {assessment.accepted_scientific_name &&
                         assessment.accepted_scientific_name.toLowerCase() !==
                           (assessment.scientific_name ?? "").toLowerCase()
-                          ? ` → Accepted: ${assessment.accepted_scientific_name}`
+                          ? t("identityReconciliationPanel.accepted", {
+                              accepted_scientific_name:
+                                assessment.accepted_scientific_name,
+                            })
                           : ""}
-                        {assessment.stale ? " · (Stale link)" : ""}
+                        {assessment.stale
+                          ? t("identityReconciliationPanel.staleLink")
+                          : ""}
                       </div>
                       {!isMerged && candidate && (
                         <div className="synonym-item-actions actions">
@@ -1286,7 +1396,9 @@ export function IdentityReconciliationPanel({
                               openAddSynonym(candidate);
                             }}
                           >
-                            Add as operator synonym
+                            {t(
+                              "identityReconciliationPanel.addAsOperatorSynonym",
+                            )}
                           </button>
                         </div>
                       )}
@@ -1303,9 +1415,16 @@ export function IdentityReconciliationPanel({
                         label={item.display_label}
                         scientificName={item.scientific_name}
                       />
-                      {item.authorship ? ` ${item.authorship}` : ""} · Source:{" "}
-                      {item.source_provider}
-                      {item.source_version ? ` (${item.source_version})` : ""}
+                      {t(
+                        "identityReconciliationPanel.valueWithSourceProvider",
+                        {
+                          value: item.authorship ? ` ${item.authorship}` : "",
+                          source_provider: item.source_provider,
+                          value2: item.source_version
+                            ? ` (${item.source_version})`
+                            : "",
+                        },
+                      )}
                     </div>
                   </li>
                 ))}
@@ -1314,21 +1433,23 @@ export function IdentityReconciliationPanel({
           )}
 
           <div>
-            <h4>Accepted-name suggestions</h4>
+            <h4>{t("identityReconciliationPanel.acceptedNameSuggestions")}</h4>
             {state.data.suggestions.length === 0 ? (
               <p>
-                No advisory accepted-name changes are currently suggested by
-                linked or local sources.
+                {t("identityReconciliationPanel.noAdvisoryAcceptedNameChanges")}
               </p>
             ) : (
               <ul>
                 {state.data.suggestions.map((suggestion) => (
                   <li key={suggestion.suggestion_id}>
                     <p>
-                      <strong>{suggestion.source_label}</strong> treats{" "}
+                      <strong>{suggestion.source_label}</strong>{" "}
+                      {t("identityReconciliationPanel.treats")}{" "}
                       <em>{suggestion.matched_scientific_name}</em>{" "}
-                      {suggestion.matched_authorship ?? ""} (
-                      {suggestion.matched_status}) as a synonym of{" "}
+                      {t("identityReconciliationPanel.asASynonymOf", {
+                        value: suggestion.matched_authorship ?? "",
+                        matched_status: suggestion.matched_status,
+                      })}{" "}
                       <strong>
                         <em>{suggestion.accepted_scientific_name}</em>
                       </strong>{" "}
@@ -1341,39 +1462,41 @@ export function IdentityReconciliationPanel({
                     {suggestion.colliding_identity ? (
                       <div className="notice">
                         <p>
-                          <strong>Duplicate identity collision:</strong>{" "}
+                          <strong>
+                            {t(
+                              "identityReconciliationPanel.duplicateIdentityCollision",
+                            )}
+                          </strong>{" "}
                           <a
                             href={`#/identities/${suggestion.colliding_identity.id}`}
                           >
                             {suggestion.colliding_identity.display_label}
                           </a>{" "}
-                          already exists in your collection (Seed lots:{" "}
-                          {
-                            suggestion.colliding_identity.collection_counts
-                              .seed_lots
-                          }
-                          , Plants:{" "}
-                          {
-                            suggestion.colliding_identity.collection_counts
-                              .plants
-                          }
-                          , Plant groups:{" "}
-                          {
-                            suggestion.colliding_identity.collection_counts
-                              .plant_groups
-                          }
-                          , Vegetative lots:{" "}
-                          {
-                            suggestion.colliding_identity.collection_counts
-                              .vegetative_lots
-                          }
-                          , Rooting attempts:{" "}
-                          {
-                            suggestion.colliding_identity.collection_counts
-                              .propagation_attempts
-                          }
-                          ). In-place renaming is refused so identities are
-                          never merged silently.
+                          {t(
+                            "identityReconciliationPanel.alreadyExistsInYourCollection",
+                            {
+                              seed_lots: String(
+                                suggestion.colliding_identity.collection_counts
+                                  .seed_lots,
+                              ),
+                              plants: String(
+                                suggestion.colliding_identity.collection_counts
+                                  .plants,
+                              ),
+                              plant_groups: String(
+                                suggestion.colliding_identity.collection_counts
+                                  .plant_groups,
+                              ),
+                              vegetative_lots: String(
+                                suggestion.colliding_identity.collection_counts
+                                  .vegetative_lots,
+                              ),
+                              propagation_attempts: String(
+                                suggestion.colliding_identity.collection_counts
+                                  .propagation_attempts,
+                              ),
+                            },
+                          )}
                         </p>
                         {!isMerged && (
                           <button
@@ -1391,7 +1514,9 @@ export function IdentityReconciliationPanel({
                               setMutationError(null);
                             }}
                           >
-                            Review duplicate-identity reconciliation
+                            {t(
+                              "identityReconciliationPanel.reviewDuplicateIdentityReconciliation",
+                            )}
                           </button>
                         )}
                       </div>
@@ -1410,7 +1535,9 @@ export function IdentityReconciliationPanel({
                             setMutationError(null);
                           }}
                         >
-                          Review accepted-name correction
+                          {t(
+                            "identityReconciliationPanel.reviewAcceptedNameCorrection",
+                          )}
                         </button>
                       )
                     )}
@@ -1423,23 +1550,30 @@ export function IdentityReconciliationPanel({
           {selectedSuggestion && !isMerged && (
             <form
               className="notice"
-              aria-label="Confirm accepted-name correction"
+              aria-label={t(
+                "identityReconciliationPanel.confirmAcceptedNameCorrection",
+              )}
               onSubmit={(event) => void submitSuggestionCorrection(event)}
             >
-              <h4>Confirm accepted-name correction</h4>
+              <h4>
+                {t("identityReconciliationPanel.confirmAcceptedNameCorrection")}
+              </h4>
               <p>
-                Correct <strong>{state.data.identity.display_label}</strong> in
-                place to{" "}
+                {t("identityReconciliationPanel.correct")}{" "}
+                <strong>{state.data.identity.display_label}</strong>{" "}
+                {t("identityReconciliationPanel.inPlaceTo")}{" "}
                 <strong>{selectedSuggestion.accepted_scientific_name}</strong>{" "}
-                {selectedSuggestion.accepted_authorship ?? ""} based on{" "}
+                {t("identityReconciliationPanel.basedOn", {
+                  value: selectedSuggestion.accepted_authorship ?? "",
+                })}{" "}
                 <strong>{selectedSuggestion.source_label}</strong> (
                 {selectedSuggestion.accepted_taxon_id}).
               </p>
               <p className="field-help">
-                This updates the BotanicalIdentity in place without changing its
-                UUID or moving collection holdings, and records{" "}
-                {state.data.identity.display_label} in the historical name
-                ledger.
+                {t(
+                  "identityReconciliationPanel.thisUpdatesTheBotanicalidentityIn",
+                  { display_label: state.data.identity.display_label },
+                )}
               </p>
               {state.data.has_source_conflict && (
                 <label className="checkbox-field">
@@ -1450,13 +1584,12 @@ export function IdentityReconciliationPanel({
                       setAcknowledgeConflict(event.currentTarget.checked);
                     }}
                   />{" "}
-                  I have reviewed the conflicting source assessments and want to
-                  apply this accepted name
+                  {t("identityReconciliationPanel.iHaveReviewedTheConflicting")}
                 </label>
               )}
               <div className="field">
                 <label htmlFor="reconciliation-suggestion-notes">
-                  Reconciliation notes (optional)
+                  {t("identityReconciliationPanel.reconciliationNotesOptional")}
                 </label>
                 <textarea
                   id="reconciliation-suggestion-notes"
@@ -1477,7 +1610,7 @@ export function IdentityReconciliationPanel({
                     setSelectedSuggestion(null);
                   }}
                 >
-                  Cancel
+                  {t("identityReconciliationPanel.cancel")}
                 </button>
                 <button
                   type="submit"
@@ -1487,8 +1620,10 @@ export function IdentityReconciliationPanel({
                   }
                 >
                   {busy
-                    ? "Applying correction…"
-                    : "Confirm accepted-name correction"}
+                    ? t("identityReconciliationPanel.applyingCorrection")
+                    : t(
+                        "identityReconciliationPanel.confirmAcceptedNameCorrection",
+                      )}
                 </button>
               </div>
             </form>
@@ -1497,34 +1632,57 @@ export function IdentityReconciliationPanel({
           {mergeTarget && !isMerged && (
             <form
               className="notice"
-              aria-label="Confirm duplicate-identity reconciliation"
+              aria-label={t(
+                "identityReconciliationPanel.confirmDuplicateIdentityReconciliation",
+              )}
               onSubmit={(event) => void submitDuplicateMerge(event)}
             >
-              <h4>Confirm duplicate-identity reconciliation</h4>
+              <h4>
+                {t(
+                  "identityReconciliationPanel.confirmDuplicateIdentityReconciliation",
+                )}
+              </h4>
               <p>
-                Reconcile duplicate identity{" "}
-                <strong>{state.data.identity.display_label}</strong> into
-                survivor <strong>{mergeTarget.display_label}</strong>.
+                {t("identityReconciliationPanel.reconcileDuplicateIdentity")}{" "}
+                <strong>{state.data.identity.display_label}</strong>{" "}
+                {t("identityReconciliationPanel.intoSurvivor")}{" "}
+                <strong>{mergeTarget.display_label}</strong>.
               </p>
               <p className="field-help">
-                All Seed lots (
-                {state.data.identity.collection_counts?.seed_lots ?? 0}), Plants
-                ({state.data.identity.collection_counts?.plants ?? 0}), Plant
-                groups (
-                {state.data.identity.collection_counts?.plant_groups ?? 0}),
-                vegetative lots (
-                {state.data.identity.collection_counts?.vegetative_lots ?? 0}),
-                and planned activities on {state.data.identity.display_label}{" "}
-                will be transactionally repointed to {mergeTarget.display_label}
-                , and {state.data.identity.display_label} will be retained as a
-                merged historical name on the survivor.
+                {t("identityReconciliationPanel.allSeedLotsPlantsPlant", {
+                  value: String(
+                    state.data.identity.collection_counts?.seed_lots ?? 0,
+                  ),
+                  value2: String(
+                    state.data.identity.collection_counts?.plants ?? 0,
+                  ),
+                  value3: String(
+                    state.data.identity.collection_counts?.plant_groups ?? 0,
+                  ),
+                  value4: String(
+                    state.data.identity.collection_counts?.vegetative_lots ?? 0,
+                  ),
+                  display_label: state.data.identity.display_label,
+                  display_label2: mergeTarget.display_label,
+                  display_label3: state.data.identity.display_label,
+                })}
               </p>
               {mergeTarget.has_conflicting_profile_fields && (
                 <div>
                   <p>
-                    <strong>Reference profile conflict:</strong> Both identities
-                    have differing text in:{" "}
-                    {(mergeTarget.conflicting_profile_fields ?? []).join(", ")}.
+                    <strong>
+                      {t(
+                        "identityReconciliationPanel.referenceProfileConflict",
+                      )}
+                    </strong>{" "}
+                    {t(
+                      "identityReconciliationPanel.bothIdentitiesHaveDifferingText",
+                      {
+                        join: (
+                          mergeTarget.conflicting_profile_fields ?? []
+                        ).join(", "),
+                      },
+                    )}
                   </p>
                   <label className="checkbox-field">
                     <input
@@ -1534,14 +1692,16 @@ export function IdentityReconciliationPanel({
                         setKeepSurvivorProfile(event.currentTarget.checked);
                       }}
                     />{" "}
-                    Keep survivor ({mergeTarget.display_label}) profile text for
-                    conflicting fields
+                    {t(
+                      "identityReconciliationPanel.keepSurvivorProfileTextFor",
+                      { display_label: mergeTarget.display_label },
+                    )}
                   </label>
                 </div>
               )}
               <div className="field">
                 <label htmlFor="reconciliation-merge-notes">
-                  Merge notes (optional)
+                  {t("identityReconciliationPanel.mergeNotesOptional")}
                 </label>
                 <textarea
                   id="reconciliation-merge-notes"
@@ -1562,7 +1722,7 @@ export function IdentityReconciliationPanel({
                     setMergeTarget(null);
                   }}
                 >
-                  Cancel
+                  {t("identityReconciliationPanel.cancel")}
                 </button>
                 <button
                   type="submit"
@@ -1573,8 +1733,10 @@ export function IdentityReconciliationPanel({
                   }
                 >
                   {busy
-                    ? "Merging duplicate identity…"
-                    : "Confirm duplicate merge and repoint holdings"}
+                    ? t("identityReconciliationPanel.mergingDuplicateIdentity")
+                    : t(
+                        "identityReconciliationPanel.confirmDuplicateMergeAndRepoint",
+                      )}
                 </button>
               </div>
             </form>
@@ -1598,21 +1760,29 @@ export function IdentityReconciliationPanel({
                     setMutationError(null);
                   }}
                 >
-                  Record manual accepted-name correction
+                  {t(
+                    "identityReconciliationPanel.recordManualAcceptedNameCorrection",
+                  )}
                 </button>
               ) : (
                 <form
                   className="notice"
-                  aria-label="Manual accepted-name correction"
+                  aria-label={t(
+                    "identityReconciliationPanel.manualAcceptedNameCorrection",
+                  )}
                   onSubmit={(event) => void submitManualCorrection(event)}
                 >
-                  <h4>Manual accepted-name correction</h4>
+                  <h4>
+                    {t(
+                      "identityReconciliationPanel.manualAcceptedNameCorrection",
+                    )}
+                  </h4>
                   <div className="field">
                     <FieldLabel
                       required
                       htmlFor="manual-reconcile-scientific-name"
                     >
-                      Accepted scientific name
+                      {t("identityReconciliationPanel.acceptedScientificName")}
                     </FieldLabel>
                     <input
                       id="manual-reconcile-scientific-name"
@@ -1627,7 +1797,7 @@ export function IdentityReconciliationPanel({
                   </div>
                   <div className="field">
                     <label htmlFor="manual-reconcile-cultivar-name">
-                      Cultivar
+                      {t("identityReconciliationPanel.cultivar")}
                     </label>
                     <input
                       id="manual-reconcile-cultivar-name"
@@ -1641,7 +1811,7 @@ export function IdentityReconciliationPanel({
                   </div>
                   <div className="field">
                     <label htmlFor="manual-reconcile-common-name">
-                      Common name
+                      {t("identityReconciliationPanel.commonNamePlain")}
                     </label>
                     <input
                       id="manual-reconcile-common-name"
@@ -1662,13 +1832,16 @@ export function IdentityReconciliationPanel({
                           setAcknowledgeConflict(event.currentTarget.checked);
                         }}
                       />{" "}
-                      I have reviewed the conflicting source assessments and
-                      want to apply this accepted name
+                      {t(
+                        "identityReconciliationPanel.iHaveReviewedTheConflicting",
+                      )}
                     </label>
                   )}
                   <div className="field">
                     <label htmlFor="manual-reconcile-notes">
-                      Reconciliation notes (optional)
+                      {t(
+                        "identityReconciliationPanel.reconciliationNotesOptional",
+                      )}
                     </label>
                     <textarea
                       id="manual-reconcile-notes"
@@ -1689,7 +1862,7 @@ export function IdentityReconciliationPanel({
                         setManualOpen(false);
                       }}
                     >
-                      Cancel
+                      {t("identityReconciliationPanel.cancel")}
                     </button>
                     <button
                       type="submit"
@@ -1698,7 +1871,11 @@ export function IdentityReconciliationPanel({
                         (state.data.has_source_conflict && !acknowledgeConflict)
                       }
                     >
-                      {busy ? "Applying…" : "Confirm manual correction"}
+                      {busy
+                        ? t("identityReconciliationPanel.applying")
+                        : t(
+                            "identityReconciliationPanel.confirmManualCorrection",
+                          )}
                     </button>
                   </div>
                 </form>
@@ -1708,18 +1885,22 @@ export function IdentityReconciliationPanel({
 
           {state.data.reconciliations.length > 0 && (
             <div>
-              <h4>Reconciliation audit history</h4>
+              <h4>
+                {t("identityReconciliationPanel.reconciliationAuditHistory")}
+              </h4>
               <ul>
                 {state.data.reconciliations.map((item) => (
                   <li key={item.id}>
                     <strong>
                       {item.kind === "duplicate_identity_merge"
-                        ? "Duplicate merge"
-                        : "Accepted-name correction"}
+                        ? t("identityReconciliationPanel.duplicateMerge")
+                        : t(
+                            "identityReconciliationPanel.acceptedNameCorrection",
+                          )}
                     </strong>
                     : {item.previous_scientific_name} →{" "}
                     {item.applied_scientific_name} ({item.source_provider}) ·{" "}
-                    {new Date(item.created_at).toLocaleDateString()}
+                    {formatDate(new Date(item.created_at), undefined, "device")}
                   </li>
                 ))}
               </ul>

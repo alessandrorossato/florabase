@@ -12,6 +12,10 @@ import {
   type ScheduleState,
   type TargetKind,
 } from "./state";
+import { getT } from "../i18n";
+import { scheduleCatalog } from "../i18n/catalogs/schedule";
+const t = getT(scheduleCatalog);
+
 export type Activity = components["schemas"]["ScheduleResponse"];
 export type SchedulePage = components["schemas"]["SchedulePage"];
 export type Target = components["schemas"]["ScheduleTargetResponse"];
@@ -39,7 +43,7 @@ export function listSchedule(
     signal,
   }).then((page) => {
     if (!Array.isArray(page.items) || typeof page.total !== "number")
-      throw new Error("Invalid Schedule response");
+      throw new Error(t("api.invalidScheduleResponse"));
     return page;
   });
 }
@@ -80,7 +84,7 @@ export async function listCalendar(
       !Number.isInteger(page.total) ||
       page.total < 0
     )
-      throw new Error("Invalid Schedule response");
+      throw new Error(t("api.invalidScheduleResponse"));
     first ??= page;
     for (const item of page.items) {
       if (!seen.has(item.id)) {
@@ -91,7 +95,7 @@ export async function listCalendar(
     if (offset + 100 >= first.total || !page.items.length)
       return { ...first, items };
   }
-  throw new Error("Calendar period exceeds the Schedule paging limit");
+  throw new Error(t("api.calendarPeriodExceedsTheSchedule"));
 }
 export function getTarget(
   kind: TargetKind,

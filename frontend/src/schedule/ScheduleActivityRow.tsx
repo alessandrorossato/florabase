@@ -11,6 +11,9 @@ import {
   targetHref,
   targetLabels,
 } from "./state";
+import { getT } from "../i18n";
+import { scheduleCatalog } from "../i18n/catalogs/schedule";
+const t = getT(scheduleCatalog);
 
 export type ActivityAction = "inspect" | "edit" | "complete" | "cancel";
 export function ScheduleActivityRow({
@@ -40,7 +43,10 @@ export function ScheduleActivityRow({
           <time dateTime={item.due_on}>{item.due_on}</time> ·{" "}
           {activityLabels[item.activity_kind]} ·{" "}
           <strong>
-            {activityState(item, today).replace("Planned · ", "")}
+            {activityState(item, today).replace(
+              t("scheduleActivityRow.planned"),
+              "",
+            )}
           </strong>
           {age && <span className="schedule-age">{age}</span>}
         </p>
@@ -55,7 +61,7 @@ export function ScheduleActivityRow({
               ` (${item.target.lifecycle})`}
           </p>
         ) : (
-          <p>Whole collection</p>
+          <p>{t("scheduleActivityRow.wholeCollection")}</p>
         )}
         {item.notes && (
           <p className="schedule-notes">
@@ -66,12 +72,12 @@ export function ScheduleActivityRow({
         )}
         {item.linked_event_id && item.target && (
           <a href={`${targetHref(item.target)}?tab=events`}>
-            Linked Journal entry
+            {t("scheduleActivityRow.linkedJournalEntry")}
           </a>
         )}
         {item.status === "completed" && !item.linked_event_id && (
           <p className="schedule-row-context">
-            Completed without a Journal entry
+            {t("scheduleActivityRow.completedWithoutAJournalEntry")}
           </p>
         )}
       </div>
@@ -83,12 +89,19 @@ export function ScheduleActivityRow({
               onAction("complete", item);
             }}
           >
-            Complete
+            {t("scheduleActivityRow.complete")}
           </button>
-          <OverflowMenu label="⋯" ariaLabel={`Actions for ${item.title}`}>
+          <OverflowMenu
+            label="⋯"
+            ariaLabel={t("scheduleActivityRow.actionsFor", {
+              title: item.title,
+            })}
+          >
             <nav
               className="schedule-row-menu"
-              aria-label={`Activity actions for ${item.title}`}
+              aria-label={t("scheduleActivityRow.activityActionsFor", {
+                title: item.title,
+              })}
             >
               <ActionButton
                 icon="edit"
@@ -97,7 +110,7 @@ export function ScheduleActivityRow({
                   onAction("edit", item);
                 }}
               >
-                Edit / reschedule
+                {t("scheduleActivityRow.editReschedule")}
               </ActionButton>
               <button
                 type="button"
@@ -106,7 +119,7 @@ export function ScheduleActivityRow({
                   onAction("cancel", item);
                 }}
               >
-                Cancel activity
+                {t("scheduleActivityRow.cancelActivity")}
               </button>
             </nav>
           </OverflowMenu>

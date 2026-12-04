@@ -1,6 +1,10 @@
 import type { ReactNode } from "react";
 import { calendarDate, dayLabel, monthLabel, shiftMonth } from "./calendar";
 import { localDay, type ScheduleState } from "./state";
+import { getT } from "../i18n";
+import { scheduleCatalog } from "../i18n/catalogs/schedule";
+import { formatDate } from "../i18n/format";
+const t = getT(scheduleCatalog);
 
 export function ScheduleNavigation({
   state,
@@ -37,7 +41,10 @@ export function ScheduleNavigation({
   }).filter((date) => /^(?!0000)\d{4}-/.test(date));
   return (
     <>
-      <nav className="schedule-period-bar" aria-label="Planning dates">
+      <nav
+        className="schedule-period-bar"
+        aria-label={t("scheduleNavigation.planningDates")}
+      >
         {/* One compact row: period, navigation and the Agenda/Calendar toggle. */}
         <div className="schedule-view-heading">
           <h3>{monthLabel(state.month)}</h3>
@@ -51,7 +58,9 @@ export function ScheduleNavigation({
                 shift(-1);
               }}
             >
-              Previous {month ? "month" : "week"}
+              {t("scheduleNavigation.previous", {
+                value: month ? "month" : "week",
+              })}
             </button>
             <button
               className="button--secondary"
@@ -59,7 +68,7 @@ export function ScheduleNavigation({
                 choose(today);
               }}
             >
-              Today
+              {t("scheduleNavigation.today")}
             </button>
             <button
               className="button--secondary"
@@ -70,10 +79,12 @@ export function ScheduleNavigation({
                 shift(1);
               }}
             >
-              Next {month ? "month" : "week"}
+              {t("scheduleNavigation.next", {
+                value: month ? "month" : "week",
+              })}
             </button>
             <label className="schedule-jump">
-              Jump to date
+              {t("scheduleNavigation.jumpToDate")}
               <input
                 type="date"
                 min="0001-01-01"
@@ -92,7 +103,7 @@ export function ScheduleNavigation({
                   onChange({ ...state, date: "" });
                 }}
               >
-                All dates
+                {t("scheduleNavigation.allDates")}
               </button>
             )}
           </div>
@@ -112,15 +123,15 @@ export function ScheduleNavigation({
                 }}
               >
                 <span>
-                  {calendarDate(date).toLocaleDateString("en-GB", {
+                  {formatDate(calendarDate(date), {
                     weekday: "short",
                   })}
                 </span>
                 <strong>{Number(date.slice(-2))}</strong>
                 <span>
                   {date === today
-                    ? "Today"
-                    : calendarDate(date).toLocaleDateString("en-GB", {
+                    ? t("scheduleNavigation.today")
+                    : formatDate(calendarDate(date), {
                         month: "short",
                       })}
                 </span>

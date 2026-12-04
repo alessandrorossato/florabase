@@ -44,6 +44,7 @@ import { useRecordDetailFocus } from "../components/useRecordDetailFocus";
 import { useCollectionPageReturnFocus } from "../components/useCollectionPageReturnFocus";
 import { useDirectoryPagination } from "../components/useDirectoryPagination";
 import { DirectorySortSelect } from "../components/DirectorySort";
+import type { DirectorySort } from "../components/directorySort";
 import { sortDirectory } from "../components/directorySort";
 import { useEditRoute } from "../components/useEditRoute";
 import { LifecycleStatus, StatusBadge } from "../components/WorkspaceUI";
@@ -116,6 +117,11 @@ import {
   type SowingResponse,
 } from "./api";
 import { GerminationSection } from "./GerminationSection";
+import { getT } from "../i18n";
+import { sowingsCatalog } from "../i18n/catalogs/sowings";
+import { formatNumber } from "../i18n/format";
+import { formatPartialDate as formatIsoPartialDate } from "../i18n/format";
+const t = getT(sowingsCatalog);
 
 type CollectionState =
   | { status: "loading" }
@@ -159,11 +165,11 @@ interface FormState {
 }
 
 const lifecycleLabels: Record<SowingLifecycle, string> = {
-  active: "Active",
-  reversed: "Reversed",
-  completed: "Completed",
-  failed: "Failed",
-  abandoned: "Abandoned",
+  active: t("sowingScreen.active"),
+  reversed: t("sowingScreen.reversed"),
+  completed: t("sowingScreen.completed"),
+  failed: t("sowingScreen.failed"),
+  abandoned: t("sowingScreen.abandoned"),
 };
 
 function blankForm(): FormState {
@@ -241,17 +247,13 @@ function payloadFrom(form: FormState): SowingCreate {
 }
 
 function dateLabel(date: PartialDate | null): string {
-  if (!date) return "Not recorded";
-  const year = String(date.year).padStart(4, "0");
-  if (date.precision === "year") return year;
-  const month = String(date.month).padStart(2, "0");
-  if (date.precision === "month") return `${year}-${month}`;
-  return `${year}-${month}-${String(date.day).padStart(2, "0")}`;
+  if (!date) return t("sowingScreen.notRecorded");
+  return formatIsoPartialDate(date, { padYear: true });
 }
 
 function quantityLabel(sowing: SowingResponse): string {
   const quantity = sowing.quantity;
-  if (!quantity) return "Unknown";
+  if (!quantity) return t("sowingScreen.unknown");
   const prefix = quantity.is_approximate ? "~" : "";
   if (quantity.kind === "seed_count") return `${prefix}${quantity.value} seeds`;
   return `${prefix}${quantity.value} ${quantity.unit ?? "g"}`;
@@ -264,7 +266,7 @@ function germinationProgress(sowing: SowingResponse): {
   const count = sowing.germinated_count;
   const quantity = sowing.quantity;
   if (count === null)
-    return { text: "Germination not recorded", percent: null };
+    return { text: t("sowingScreen.germinationNotRecorded"), percent: null };
   if (
     quantity?.kind === "seed_count" &&
     !quantity.is_approximate &&
@@ -272,7 +274,9 @@ function germinationProgress(sowing: SowingResponse): {
     Number(quantity.value) === 0
   )
     return {
-      text: `${String(count)} germinated · 0 seeds recorded`,
+      text: t("sowingScreen.germinated0SeedsRecorded", {
+        count: String(count),
+      }),
       percent: null,
     };
   if (
@@ -283,16 +287,20 @@ function germinationProgress(sowing: SowingResponse): {
     count > Number(quantity.value)
   )
     return {
-      text: `${String(count)} germinated · exact seed count unavailable`,
+      text: t("sowingScreen.germinatedExactSeedCountUnavailable", {
+        count: String(count),
+      }),
       percent: null,
     };
   const denominator = Number(quantity.value);
   const percent = (count / denominator) * 100;
-  const label = new Intl.NumberFormat(undefined, {
-    maximumFractionDigits: 1,
-  }).format(percent);
+  const label = formatNumber(percent, { maximumFractionDigits: 1 }, "device");
   return {
-    text: `${String(count)} of ${String(denominator)} germinated · ${label}%`,
+    text: t("sowingScreen.ofGerminated", {
+      count: String(count),
+      denominator: String(denominator),
+      label,
+    }),
     percent,
   };
 }
@@ -306,7 +314,7 @@ function GerminationProgress({ sowing }: { sowing: SowingResponse }) {
         <progress
           value={progress.percent}
           max={100}
-          aria-label="Germination percentage"
+          aria-label={t("sowingScreen.germinationPercentage")}
         />
       )}
     </span>
@@ -357,7 +365,7 @@ function Detail({
     void getSowingPropagationSummary(sowing.id, capability, controller.signal)
       .then((value) => {
         if (!Array.isArray(value.plants) || !Array.isArray(value.plant_groups))
-          throw new Error("Invalid propagation summary");
+          throw new Error(t("sowingScreen.invalidPropagationSummary"));
         setSummary({ status: "ready", value });
       })
       .catch((error: unknown) => {
@@ -425,11 +433,18 @@ function Detail({
   );
   const temperature =
     sowing.temperature_min_c && sowing.temperature_max_c
-      ? `${sowing.temperature_min_c}–${sowing.temperature_max_c} °C`
+      ? t("sowingScreen.c", {
+          temperature_min_c: sowing.temperature_min_c,
+          temperature_max_c: sowing.temperature_max_c,
+        })
       : sowing.temperature_min_c
-        ? `Minimum ${sowing.temperature_min_c} °C`
+        ? t("sowingScreen.minimumC", {
+            temperature_min_c: sowing.temperature_min_c,
+          })
         : sowing.temperature_max_c
-          ? `Maximum ${sowing.temperature_max_c} °C`
+          ? t("sowingScreen.maximumC", {
+              temperature_max_c: sowing.temperature_max_c,
+            })
           : null;
   const germSummary = germination?.summary ?? null;
   const germinatedTotalLabel =
@@ -437,14 +452,14 @@ function Detail({
       ? `${String(sowing.germinated_count)} germinated`
       : germSummary && germSummary.observed_cumulative_count > 0
         ? `${String(germSummary.observed_cumulative_count)} observed`
-        : "Not recorded";
+        : t("sowingScreen.notRecorded");
   return (
     <DetailPage className="sowing-detail">
       <Breadcrumbs
         items={[
-          { label: "Collection", href: "#/dashboard" },
+          { label: t("sowingScreen.collection"), href: "#/dashboard" },
           {
-            label: "Sowings",
+            label: t("sowingScreen.sowings"),
             href: "#/sowings",
             onClick: onReturnToList
               ? (event) => {
@@ -461,56 +476,64 @@ function Detail({
                 }
               : undefined,
           },
-          { label: recordName(sowing, "Unlabelled sowing") },
+          { label: recordName(sowing, t("sowingScreen.unlabelledSowing")) },
         ]}
       />
       <DetailHeader
         label={
           <SpecimenLabel
-            kind="Sowing"
-            name="Current Sowing state"
+            kind={t("sowingScreen.sowing")}
+            name={t("sowingScreen.currentSowingState")}
             rows={[
-              { label: "Sown", value: dateLabel(sowing.sowing_date) },
               {
-                label: "Germination",
+                label: t("sowingScreen.sown"),
+                value: dateLabel(sowing.sowing_date),
+              },
+              {
+                label: t("sowingScreen.germination"),
                 wide: true,
                 unknown: sowing.germinated_count === null,
                 mono: sowing.germinated_count !== null,
                 value: <GerminationProgress sowing={sowing} />,
               },
               {
-                label: "Current location",
+                label: t("sowingScreen.currentLocation"),
                 wide: true,
                 value: sowing.location ? (
                   <a href={`#/locations/${sowing.location.id}`}>
                     {sowing.location.display_path}
                   </a>
                 ) : (
-                  "Not recorded"
+                  t("sowingScreen.notRecorded")
                 ),
               },
             ]}
           />
         }
         headingRef={headingRef}
-        eyebrow="Sowing"
+        eyebrow={t("sowingScreen.sowing")}
         keyFacts={[
-          { label: "sown", value: quantityLabel(sowing) },
           {
-            label: "germinated",
+            label: t("sowingScreen.sownLowercase"),
+            value: quantityLabel(sowing),
+          },
+          {
+            label: t("sowingScreen.germinated"),
             value:
               sowing.germinated_count !== null
                 ? String(sowing.germinated_count)
                 : germination &&
                     germination.summary.observed_cumulative_count > 0
                   ? String(germination.summary.observed_cumulative_count)
-                  : "Not recorded",
+                  : t("sowingScreen.notRecorded"),
           },
           {
-            label: "since sowing",
+            label: t("sowingScreen.sinceSowing"),
             value: (() => {
               const days = daysSince(sowing.sowing_date);
-              return days === null ? "Date not recorded" : daysLabel(days);
+              return days === null
+                ? t("sowingScreen.dateNotRecorded")
+                : daysLabel(days);
             })(),
           },
         ]}
@@ -525,7 +548,7 @@ function Detail({
           >
             <RecordVisual
               kind="sowing"
-              label={recordName(sowing, "Sowing")}
+              label={recordName(sowing, t("sowingScreen.sowing"))}
               identity={{
                 id: sowing.seed_lot.botanical_identity_id,
                 display_label: sowing.seed_lot.botanical_identity_display_label,
@@ -534,7 +557,7 @@ function Detail({
             />
           </SpecimenPlate>
         }
-        title={recordName(sowing, "Unlabelled sowing")}
+        title={recordName(sowing, t("sowingScreen.unlabelledSowing"))}
         secondary={
           <a href={`#/identities/${sowing.seed_lot.botanical_identity_id}`}>
             <BotanicalName
@@ -554,7 +577,7 @@ function Detail({
             kind="seed-lots"
             id={sowing.seed_lot.id}
             includeSubject
-            current="This Sowing"
+            current={t("sowingScreen.thisSowing")}
             descendantsKind="sowing"
             descendantsId={sowing.id}
             fullHref={`#/sowings/${sowing.id}?tab=lineage`}
@@ -570,7 +593,7 @@ function Detail({
               className="button-link"
               href={`#/plants?action=from-sowing&sowing=${sowing.id}&kind=plant`}
             >
-              Create Plant
+              {t("sowingScreen.createPlant")}
             </a>
           ) : undefined
         }
@@ -584,7 +607,7 @@ function Detail({
                   setTab("germination");
                 }}
               >
-                Record germination
+                {t("sowingScreen.recordGermination")}
               </a>
               {onMove && sowing.lifecycle === "active" && (
                 <button
@@ -592,7 +615,7 @@ function Detail({
                   className="button--secondary"
                   onClick={onMove}
                 >
-                  Move…
+                  {t("sowingScreen.move")}
                 </button>
               )}
               {potOnAction}
@@ -600,21 +623,21 @@ function Detail({
           ) : undefined
         }
         overflow={reversalAction}
-        editLabel="Edit Sowing"
+        editLabel={t("sowingScreen.editSowing")}
         onEdit={(event) => {
           onEdit(event.currentTarget);
         }}
       />
       <DetailTabs
         tabs={[
-          { id: "overview", label: "Overview" },
+          { id: "overview", label: t("sowingScreen.overview") },
           {
             id: "germination",
-            label: "Germination",
+            label: t("sowingScreen.germination"),
             count: germination ? germination.observations.length : null,
           },
-          { id: "photos", label: "Photos", count: photoCount },
-          { id: "lineage", label: "Lineage" },
+          { id: "photos", label: t("sowingScreen.photos"), count: photoCount },
+          { id: "lineage", label: t("sowingScreen.lineage") },
         ]}
         selected={tab}
         onSelect={(next) => {
@@ -648,19 +671,22 @@ function Detail({
                   aria-labelledby="sowing-origin-title"
                   className="sowing-fact-group"
                 >
-                  <h4 id="sowing-origin-title">Source</h4>
+                  <h4 id="sowing-origin-title">{t("sowingScreen.source")}</h4>
                   <dl>
                     <div>
-                      <dt>Seed lot</dt>
+                      <dt>{t("sowingScreen.seedLot")}</dt>
                       <dd>
                         <a href={`#/seeds/${sowing.seed_lot.id}`}>
-                          {recordName(sowing.seed_lot, "Unlabelled lot")}
+                          {recordName(
+                            sowing.seed_lot,
+                            t("sowingScreen.unlabelledLot"),
+                          )}
                         </a>{" "}
                         · {sowing.seed_lot.lifecycle}
                       </dd>
                     </div>
                     <div>
-                      <dt>Quantity sown</dt>
+                      <dt>{t("sowingScreen.quantitySown")}</dt>
                       <dd>{quantityLabel(sowing)}</dd>
                     </div>
                   </dl>
@@ -669,23 +695,29 @@ function Detail({
                   aria-labelledby="sowing-germination-overview-title"
                   className="sowing-fact-group"
                 >
-                  <h4 id="sowing-germination-overview-title">Germination</h4>
+                  <h4 id="sowing-germination-overview-title">
+                    {t("sowingScreen.germination")}
+                  </h4>
                   <dl>
                     <div>
-                      <dt>Germinated total</dt>
+                      <dt>{t("sowingScreen.germinatedTotal")}</dt>
                       <dd>{germinatedTotalLabel}</dd>
                     </div>
                     {germSummary?.last_observation_on && (
                       <div>
-                        <dt>Last observation</dt>
+                        <dt>{t("sowingScreen.lastObservation")}</dt>
                         <dd>{germSummary.last_observation_on}</dd>
                       </div>
                     )}
                     {germSummary?.days_to_first_germination != null && (
                       <div>
-                        <dt>Days to first</dt>
+                        <dt>{t("sowingScreen.daysToFirst")}</dt>
                         <dd>
-                          {String(germSummary.days_to_first_germination)} days
+                          {t("sowingScreen.days", {
+                            days_to_first_germination: String(
+                              germSummary.days_to_first_germination,
+                            ),
+                          })}
                         </dd>
                       </div>
                     )}
@@ -697,7 +729,7 @@ function Detail({
                         setTab("germination");
                       }}
                     >
-                      Open Germination
+                      {t("sowingScreen.openGermination")}
                     </a>
                   </p>
                 </section>
@@ -706,35 +738,37 @@ function Detail({
                     aria-labelledby="sowing-cultivation-title"
                     className="sowing-fact-group"
                   >
-                    <h4 id="sowing-cultivation-title">Cultivation</h4>
+                    <h4 id="sowing-cultivation-title">
+                      {t("sowingScreen.cultivation")}
+                    </h4>
                     <dl>
                       {sowing.substrate && (
                         <div>
-                          <dt>Substrate</dt>
+                          <dt>{t("sowingScreen.substrate")}</dt>
                           <dd>{sowing.substrate}</dd>
                         </div>
                       )}
                       {sowing.method_container && (
                         <div>
-                          <dt>Method / container</dt>
+                          <dt>{t("sowingScreen.methodContainer")}</dt>
                           <dd>{sowing.method_container}</dd>
                         </div>
                       )}
                       {sowing.pretreatment && (
                         <div>
-                          <dt>Pretreatment</dt>
+                          <dt>{t("sowingScreen.pretreatment")}</dt>
                           <dd>{sowing.pretreatment}</dd>
                         </div>
                       )}
                       {temperature && (
                         <div>
-                          <dt>Temperature</dt>
+                          <dt>{t("sowingScreen.temperature")}</dt>
                           <dd>{temperature}</dd>
                         </div>
                       )}
                       {sowing.environment && (
                         <div>
-                          <dt>Environment</dt>
+                          <dt>{t("sowingScreen.environment")}</dt>
                           <dd>{sowing.environment}</dd>
                         </div>
                       )}
@@ -749,10 +783,14 @@ function Detail({
                     summary.status === "ready"
                       ? [
                           {
-                            label: `${String(summary.value.plants.length)} ${summary.value.plants.length === 1 ? "plant" : "plants"}`,
+                            label: t("sowingScreen.plants", {
+                              count: summary.value.plants.length,
+                            }),
                           },
                           {
-                            label: `${String(summary.value.plant_groups.length)} ${summary.value.plant_groups.length === 1 ? "plant group" : "plant groups"}`,
+                            label: t("sowingScreen.plantGroups", {
+                              count: summary.value.plant_groups.length,
+                            }),
                           },
                         ]
                       : []
@@ -764,7 +802,7 @@ function Detail({
                 />
                 {sowing.notes && (
                   <section aria-labelledby="sowing-notes-title">
-                    <h4 id="sowing-notes-title">Notes</h4>
+                    <h4 id="sowing-notes-title">{t("sowingScreen.notes")}</h4>
                     <p className="preserve-lines">{sowing.notes}</p>
                   </section>
                 )}
@@ -778,7 +816,12 @@ function Detail({
                 recordedElsewhere={
                   <>
                     {germSummary?.last_observation_on
-                      ? `Last germination check ${germSummary.last_observation_on} (${String(germSummary.observed_cumulative_count)} observed). `
+                      ? t("sowingScreen.lastGerminationCheckObserved", {
+                          last_observation_on: germSummary.last_observation_on,
+                          observed_cumulative_count: String(
+                            germSummary.observed_cumulative_count,
+                          ),
+                        })
                       : `${germinatedTotalLabel}. `}
                     <a
                       href={`#/sowings/${sowing.id}?tab=germination`}
@@ -786,7 +829,7 @@ function Detail({
                         setTab("germination");
                       }}
                     >
-                      Open Germination
+                      {t("sowingScreen.openGermination")}
                     </a>
                   </>
                 }
@@ -810,7 +853,7 @@ function Detail({
             subject={{
               kind: "sowing",
               id: sowing.id,
-              label: recordName(sowing, "Unlabelled sowing"),
+              label: recordName(sowing, t("sowingScreen.unlabelledSowing")),
               lifecycle: sowing.lifecycle,
             }}
             descendantsKind="sowing"
@@ -839,7 +882,7 @@ function Detail({
             presentation="compact"
             target="sowing"
             targetId={sowing.id}
-            targetLabel={recordName(sowing, "Unlabelled sowing")}
+            targetLabel={recordName(sowing, t("sowingScreen.unlabelledSowing"))}
           />
         </div>
       )}
@@ -848,11 +891,11 @@ function Detail({
 }
 
 const sowingPage = {
-  eyebrow: "Collection",
-  title: "Sowings",
+  eyebrow: t("sowingScreen.collection"),
+  title: t("sowingScreen.sowings"),
   directory: true,
   titleId: "sowings-title",
-  description: "From sowing to seedlings.",
+  description: t("sowingScreen.fromSowingToSeedlings"),
 };
 
 export function SowingScreen({
@@ -912,7 +955,7 @@ export function SowingScreen({
       save.status !== "saving" &&
       ((JSON.stringify(form) === editBaseline.current &&
         !hasDateDraft(formElement.current)) ||
-        window.confirm("Discard unsaved sowing changes?")),
+        window.confirm(t("sowingScreen.discardUnsavedSowingChanges"))),
     onDismiss: () => {
       setEditing(false);
       setSave((current) =>
@@ -1086,7 +1129,9 @@ export function SowingScreen({
   const bulkChoices = visible.map((sowing) => ({
     kind: "sowing" as const,
     id: sowing.id,
-    label: `Sowing · ${recordName(sowing, "Unlabelled sowing")}`,
+    label: t("sowingScreen.sowingRecordName", {
+      recordName: recordName(sowing, t("sowingScreen.unlabelledSowing")),
+    }),
     eligible: sowing.lifecycle === "active",
   }));
   const bulk = useBulkSelection(
@@ -1137,22 +1182,22 @@ export function SowingScreen({
               className="button-link button--secondary sowing-back"
               href="#/sowings"
             >
-              ← Back to Sowings
+              {t("sowingScreen.backToSowings")}
             </a>
           </div>
         )}
         {initialId ? (
           <DetailLoading
-            eyebrow="Sowing"
-            label="Loading Sowings…"
+            eyebrow={t("sowingScreen.sowing")}
+            label={t("sowingScreen.loadingSowings")}
             parents={[
-              { label: "Collection", href: "#/dashboard" },
-              { label: "Sowings", href: "#/sowings" },
+              { label: t("sowingScreen.collection"), href: "#/dashboard" },
+              { label: t("sowingScreen.sowings"), href: "#/sowings" },
             ]}
             className="sowing-detail"
           />
         ) : (
-          <p role="status">Loading Sowings…</p>
+          <p role="status">{t("sowingScreen.loadingSowings")}</p>
         )}
       </section>
     );
@@ -1165,14 +1210,14 @@ export function SowingScreen({
       >
         <WorkspaceIntro {...sowingPage} />
         <div className="notice notice--error" role="alert">
-          <p>Florabase could not load the Sowing collection or its choices.</p>
+          <p>{t("sowingScreen.florabaseCouldNotLoadThe")}</p>
           <button
             type="button"
             onClick={() => {
               setAttempt((value) => value + 1);
             }}
           >
-            Retry
+            {t("sowingScreen.retry")}
           </button>
         </div>
       </section>
@@ -1246,21 +1291,21 @@ export function SowingScreen({
     const errors: string[] = [];
     const quantity = Number(form.quantityValue);
     const germinated = Number(form.germinatedCount);
-    if (!form.seedLotId) errors.push("Choose a SeedLot.");
+    if (!form.seedLotId) errors.push(t("sowingScreen.chooseASeedlot"));
     if (form.quantityKind !== "unknown") {
       if (!form.quantityValue || !Number.isFinite(quantity) || quantity <= 0)
-        errors.push("Quantity sown must be greater than zero.");
+        errors.push(t("sowingScreen.quantitySownMustBeGreater"));
       else if (
         form.quantityKind === "seed_count" &&
         !Number.isInteger(quantity)
       )
-        errors.push("Seed count must be a whole number.");
+        errors.push(t("sowingScreen.seedCountMustBeA"));
     }
     if (
       form.germinatedCount !== "" &&
       (!Number.isInteger(germinated) || germinated < 0)
     )
-      errors.push("Germinated count must be zero or a positive whole number.");
+      errors.push(t("sowingScreen.germinatedCountMustBeZero"));
     if (
       form.germinatedCount !== "" &&
       form.quantityKind === "seed_count" &&
@@ -1268,13 +1313,13 @@ export function SowingScreen({
       Number.isFinite(quantity) &&
       germinated > quantity
     )
-      errors.push("Germinated count cannot exceed an exact seed count.");
+      errors.push(t("sowingScreen.germinatedCountCannotExceedAn"));
     const minimum = Number(form.temperatureMinC);
     const maximum = Number(form.temperatureMaxC);
     if (form.temperatureMinC !== "" && !Number.isFinite(minimum))
-      errors.push("Enter a valid minimum temperature.");
+      errors.push(t("sowingScreen.enterAValidMinimumTemperature"));
     if (form.temperatureMaxC !== "" && !Number.isFinite(maximum))
-      errors.push("Enter a valid maximum temperature.");
+      errors.push(t("sowingScreen.enterAValidMaximumTemperature"));
     if (
       form.temperatureMinC !== "" &&
       form.temperatureMaxC !== "" &&
@@ -1282,9 +1327,7 @@ export function SowingScreen({
       Number.isFinite(maximum) &&
       minimum > maximum
     )
-      errors.push(
-        "Minimum temperature cannot be greater than maximum temperature.",
-      );
+      errors.push(t("sowingScreen.minimumTemperatureCannotBeGreater"));
     return errors;
   }
 
@@ -1337,7 +1380,7 @@ export function SowingScreen({
         setForm({ ...blankForm(), seedLotId: form.seedLotId });
         setSave({
           status: "success",
-          message: "Sowing was recorded. Add the next one.",
+          message: t("sowingScreen.sowingWasRecordedAddThe"),
         });
         window.setTimeout(focusCreation, 0);
         return;
@@ -1354,8 +1397,8 @@ export function SowingScreen({
       setSave({
         status: "success",
         message: wasCreating
-          ? "Sowing was recorded."
-          : "Sowing changes were saved.",
+          ? t("sowingScreen.sowingWasRecorded")
+          : t("sowingScreen.sowingChangesWereSaved"),
       });
     } catch (error: unknown) {
       if (isExpectedAuthCancellation(error)) {
@@ -1374,22 +1417,18 @@ export function SowingScreen({
           status: "error",
           messages: [
             sowingConflictMessage(error) ??
-              "Florabase could not apply these Sowing changes. Refresh and try again.",
+              t("sowingScreen.florabaseCouldNotApplyThese"),
           ],
         });
       else if (error instanceof ApiError && error.status === 403)
         setSave({
           status: "error",
-          messages: [
-            "Florabase could not authorize this change. Refresh and try again.",
-          ],
+          messages: [t("sowingScreen.florabaseCouldNotAuthorizeThis")],
         });
       else
         setSave({
           status: "error",
-          messages: [
-            "Florabase could not save or refresh this Sowing. Check the connection and try again.",
-          ],
+          messages: [t("sowingScreen.florabaseCouldNotSaveOr")],
         });
     }
   }
@@ -1406,7 +1445,7 @@ export function SowingScreen({
   const editor = editing ? (
     <EditWorkspace
       modal={edit.modal}
-      title="Edit Sowing"
+      title={t("sowingScreen.editSowing")}
       returnFocusTo={editTrigger}
       onClose={() => {
         edit.close();
@@ -1433,23 +1472,34 @@ export function SowingScreen({
         >
           <Breadcrumbs
             items={[
-              { label: "Sowings", href: "#/sowings" },
-              { label: selected ? "Edit Sowing" : "New Sowing" },
+              { label: t("sowingScreen.sowings"), href: "#/sowings" },
+              {
+                label: selected
+                  ? t("sowingScreen.editSowing")
+                  : t("sowingScreen.newSowingCapitalized"),
+              },
             ]}
           />
           <DetailHeader
-            eyebrow="Sowing"
-            title={selected ? "Edit Sowing" : "Record Sowing"}
+            eyebrow={t("sowingScreen.sowing")}
+            title={
+              selected
+                ? t("sowingScreen.editSowing")
+                : t("sowingScreen.recordSowing")
+            }
             secondary={
               selected && (
                 <DetailContext
                   items={[
                     {
-                      label: "Record",
-                      value: recordName(selected, "Unlabelled sowing"),
+                      label: t("sowingScreen.record"),
+                      value: recordName(
+                        selected,
+                        t("sowingScreen.unlabelledSowing"),
+                      ),
                     },
                     {
-                      label: "Botanical identity",
+                      label: t("sowingScreen.botanicalIdentity"),
                       value: selected.seed_lot.botanical_identity_display_label,
                     },
                   ]}
@@ -1498,7 +1548,7 @@ export function SowingScreen({
               locationField: selected
                 ? (picker) => (
                     <ReadOnlyLocationField
-                      label="Current location"
+                      label={t("sowingScreen.currentLocation")}
                       displayLabel={selected.location?.display_path ?? null}
                       disabled={pending}
                       onMove={
@@ -1525,10 +1575,10 @@ export function SowingScreen({
               source: (
                 <ReferencePicker
                   id="sowing-seed-lot"
-                  label="SeedLot"
+                  label={t("sowingScreen.seedLotTerm")}
                   required
-                  help="One source SeedLot; historical lots remain available."
-                  placeholder="Choose a SeedLot"
+                  help={t("sowingScreen.oneSourceSeedlotHistoricalLots")}
+                  placeholder={t("sowingScreen.chooseASeedLot")}
                   disabled={pending}
                   choices={[...activeSeedLots, ...inactiveSeedLots].map(
                     (lot) => ({
@@ -1545,7 +1595,9 @@ export function SowingScreen({
               outcome: (
                 <>
                   <div className="field">
-                    <label htmlFor="germinated-count">Germinated count </label>
+                    <label htmlFor="germinated-count">
+                      {t("sowingScreen.germinatedCount")}{" "}
+                    </label>
                     <input
                       id="germinated-count"
                       inputMode="numeric"
@@ -1558,12 +1610,12 @@ export function SowingScreen({
                         );
                       }}
                     />
-                    <small>
-                      Use 0 when none germinated; leave empty when unknown.
-                    </small>
+                    <small>{t("sowingScreen.use0WhenNoneGerminated")}</small>
                   </div>
                   <div className="field">
-                    <label htmlFor="sowing-lifecycle">Lifecycle</label>
+                    <label htmlFor="sowing-lifecycle">
+                      {t("sowingScreen.lifecycle")}
+                    </label>
                     <select
                       id="sowing-lifecycle"
                       value={form.lifecycle}
@@ -1593,7 +1645,7 @@ export function SowingScreen({
                       className="completion-outcome field--full"
                       aria-live="polite"
                     >
-                      <h4>Final Sowing outcome</h4>
+                      <h4>{t("sowingScreen.finalSowingOutcome")}</h4>
                       {form.quantityKind === "seed_count" &&
                       !form.quantityApproximate &&
                       form.quantityValue !== "" &&
@@ -1602,15 +1654,15 @@ export function SowingScreen({
                         Number(form.quantityValue) ? (
                         <dl>
                           <div>
-                            <dt>Sown</dt>
+                            <dt>{t("sowingScreen.sown")}</dt>
                             <dd>{form.quantityValue}</dd>
                           </div>
                           <div>
-                            <dt>Germinated</dt>
+                            <dt>{t("sowingScreen.germinatedCapitalized")}</dt>
                             <dd>{form.germinatedCount}</dd>
                           </div>
                           <div>
-                            <dt>Not germinated</dt>
+                            <dt>{t("sowingScreen.notGerminated")}</dt>
                             <dd>
                               {String(
                                 Number(form.quantityValue) -
@@ -1621,14 +1673,11 @@ export function SowingScreen({
                         </dl>
                       ) : (
                         <p>
-                          The exact non-germinated remainder cannot be derived
-                          from the available quantity precision. You may still
-                          complete this Sowing.
+                          {t("sowingScreen.theExactNonGerminatedRemainder")}
                         </p>
                       )}
                       <p className="field-help">
-                        Review the germinated count above before saving. No
-                        separate remainder is persisted.
+                        {t("sowingScreen.reviewTheGerminatedCountAbove")}
                       </p>
                     </div>
                   )}
@@ -1639,10 +1688,10 @@ export function SowingScreen({
               <>
                 <button type="submit" disabled={pending}>
                   {pending
-                    ? "Saving…"
+                    ? t("sowingScreen.saving")
                     : selected
-                      ? "Save changes"
-                      : "Record Sowing"}
+                      ? t("sowingScreen.saveChanges")
+                      : t("sowingScreen.recordSowing")}
                 </button>
                 {!selected && (
                   <button
@@ -1653,7 +1702,7 @@ export function SowingScreen({
                       addAnother.current = true;
                     }}
                   >
-                    Save and add another
+                    {t("sowingScreen.saveAndAddAnother")}
                   </button>
                 )}
               </>
@@ -1674,7 +1723,7 @@ export function SowingScreen({
                   closeCollectionPage("#/sowings");
                 }}
               >
-                Cancel
+                {t("sowingScreen.cancel")}
               </button>
             }
           />
@@ -1717,7 +1766,7 @@ export function SowingScreen({
                 context={
                   identityFilter ? (
                     <a href={`#/identities/${identityFilter}?tab=overview`}>
-                      Return to botanical identity
+                      {t("sowingScreen.returnToBotanicalIdentity")}
                     </a>
                   ) : undefined
                 }
@@ -1734,13 +1783,13 @@ export function SowingScreen({
                     onChange={presentation.select}
                   />
                 }
-                name="Sowings"
+                name={t("sowingScreen.sowings")}
                 search={
                   <DirectorySearch
                     hideLabel
                     id="sowing-search"
-                    label="Search Sowings"
-                    placeholder="Search sowings, seed lots or location"
+                    label={t("sowingScreen.searchSowings")}
+                    placeholder={t("sowingScreen.searchSowingsSeedLotsOr")}
                     value={search}
                     onChange={setSearch}
                   />
@@ -1748,8 +1797,8 @@ export function SowingScreen({
                 sort={
                   <DirectorySortSelect
                     value={view.state.sort}
-                    dateLabel="sowing date"
-                    onChange={(value) => {
+                    dateLabel={t("sowingScreen.sowingDate")}
+                    onChange={(value: DirectorySort) => {
                       view.update("sort", value);
                     }}
                   />
@@ -1783,13 +1832,16 @@ export function SowingScreen({
                       }}
                     />
                     <DirectoryFilterSelect
-                      label="Lifecycle"
+                      label={t("sowingScreen.lifecycle")}
                       value={filter}
                       onChange={setFilter}
                       options={[
-                        { value: "active", label: "Active" },
-                        { value: "completed", label: "Completed" },
-                        { value: "all", label: "All" },
+                        { value: "active", label: t("sowingScreen.active") },
+                        {
+                          value: "completed",
+                          label: t("sowingScreen.completed"),
+                        },
+                        { value: "all", label: t("sowingScreen.all") },
                       ]}
                     />
                   </>
@@ -1798,7 +1850,7 @@ export function SowingScreen({
                   ...(identityFilter
                     ? [
                         {
-                          label: "Botanical identity",
+                          label: t("sowingScreen.botanicalIdentity"),
                           value:
                             sowings.find(
                               (s) =>
@@ -1815,8 +1867,11 @@ export function SowingScreen({
                   ...(filter !== "all"
                     ? [
                         {
-                          label: "Lifecycle",
-                          value: filter === "active" ? "Active" : "Completed",
+                          label: t("sowingScreen.lifecycle"),
+                          value:
+                            filter === "active"
+                              ? t("sowingScreen.active")
+                              : t("sowingScreen.completed"),
                           onRemove: () => {
                             setFilter("all");
                           },
@@ -1839,7 +1894,7 @@ export function SowingScreen({
                         else startCreate();
                       }}
                     >
-                      New sowing
+                      {t("sowingScreen.newSowing")}
                     </ActionButton>
                   </>
                 }
@@ -1849,10 +1904,7 @@ export function SowingScreen({
         />
         {references.seedLots.length === 0 && (
           <div className="notice" role="status">
-            <p>
-              A SeedLot is required before you can record a Sowing. Add one from
-              Seeds first.
-            </p>
+            <p>{t("sowingScreen.aSeedlotIsRequiredBefore")}</p>
           </div>
         )}
         <DirectoryWorkspace
@@ -1887,7 +1939,7 @@ export function SowingScreen({
               aria-labelledby="sowing-list-title"
             >
               <h3 className="sr-only" id="sowing-list-title">
-                Sowing collection
+                {t("sowingScreen.sowingCollection")}
               </h3>
               <BulkToolbar
                 selection={bulk}
@@ -1901,19 +1953,19 @@ export function SowingScreen({
               />
               {sowings.length === 0 ? (
                 <div className="profile-empty">
-                  <h4>No Sowings recorded yet</h4>
+                  <h4>{t("sowingScreen.noSowingsRecordedYet")}</h4>
                   <p>
                     {references.seedLots.length
-                      ? "Use New sowing to record the first attempt."
-                      : "Create a SeedLot from Seeds first."}
+                      ? t("sowingScreen.useNewSowingToRecord")
+                      : t("sowingScreen.createASeedlotFromSeeds")}
                   </p>
                 </div>
               ) : visible.length === 0 ? (
-                <p>No Sowings match this search and lifecycle view.</p>
+                <p>{t("sowingScreen.noSowingsMatchThisSearch")}</p>
               ) : (
                 <DirectoryRecords
                   view={presentation.view}
-                  label="Sowing collection"
+                  label={t("sowingScreen.sowingCollection")}
                   listRef={directoryList}
                 >
                   {visible.map((sowing, bulkIndex) => (
@@ -1936,7 +1988,9 @@ export function SowingScreen({
                       <DirectoryTrigger
                         type="button"
                         className="ui-directory-trigger"
-                        description={`${lifecycleLabels[sowing.lifecycle]} · Open details`}
+                        description={t("sowingScreen.openDetails", {
+                          value: lifecycleLabels[sowing.lifecycle],
+                        })}
                         aria-pressed={selectedId === sowing.id}
                         onClick={(event) => {
                           if (bulk.recordClick(event, bulkChoices[bulkIndex]))
@@ -1949,7 +2003,10 @@ export function SowingScreen({
                             <RecordVisual
                               kind="sowing"
                               showSource
-                              label={recordName(sowing, "Sowing")}
+                              label={recordName(
+                                sowing,
+                                t("sowingScreen.sowing"),
+                              )}
                               compact
                               identity={{
                                 id: sowing.seed_lot.botanical_identity_id,
@@ -1959,7 +2016,14 @@ export function SowingScreen({
                               }}
                             />
                           }
-                          name={<>{recordName(sowing, "Unlabelled sowing")}</>}
+                          name={
+                            <>
+                              {recordName(
+                                sowing,
+                                t("sowingScreen.unlabelledSowing"),
+                              )}
+                            </>
+                          }
                           secondary={
                             <>
                               <BotanicalName
@@ -1983,7 +2047,7 @@ export function SowingScreen({
                           status={
                             sowing.lifecycle === "active" ? (
                               <StatusBadge compactState="active">
-                                Active
+                                {t("sowingScreen.active")}
                               </StatusBadge>
                             ) : (
                               <>
@@ -1996,39 +2060,65 @@ export function SowingScreen({
                         />
                       </DirectoryTrigger>
                       <DirectoryRecordActions
-                        label={recordName(sowing, "Unlabelled sowing")}
+                        label={recordName(
+                          sowing,
+                          t("sowingScreen.unlabelledSowing"),
+                        )}
                         extraActions={
                           sowing.lifecycle !== "reversed" ? (
                             <>
                               <ActionLink
                                 className="ui-directory-quick-action"
                                 icon="plant"
-                                aria-label={`Create plant from ${recordName(sowing, "Unlabelled sowing")}`}
-                                title="Create Plant"
+                                aria-label={t("sowingScreen.createPlantFrom", {
+                                  name: recordName(
+                                    sowing,
+                                    t("sowingScreen.unlabelledSowing"),
+                                  ),
+                                })}
+                                title={t("sowingScreen.createPlant")}
                                 href={`#/plants?action=from-sowing&sowing=${sowing.id}&kind=plant`}
                               >
-                                <span className="sr-only">Create Plant</span>
+                                <span className="sr-only">
+                                  {t("sowingScreen.createPlant")}
+                                </span>
                               </ActionLink>
                               <ActionLink
                                 className="ui-directory-quick-action"
                                 icon="plant"
-                                aria-label={`Create plant group from ${recordName(sowing, "Unlabelled sowing")}`}
-                                title="Create Plant group"
+                                aria-label={t(
+                                  "sowingScreen.createPlantGroupFrom",
+                                  {
+                                    name: recordName(
+                                      sowing,
+                                      t("sowingScreen.unlabelledSowing"),
+                                    ),
+                                  },
+                                )}
+                                title={t("sowingScreen.createPlantGroup")}
                                 href={`#/plants?action=from-sowing&sowing=${sowing.id}&kind=group`}
                               >
                                 <span className="sr-only">
-                                  Create Plant group
+                                  {t("sowingScreen.createPlantGroup")}
                                 </span>
                               </ActionLink>
                               <ActionLink
                                 className="ui-directory-quick-action"
                                 icon="sprout"
-                                aria-label={`Record germination for ${recordName(sowing, "Unlabelled sowing")}`}
-                                title="Record germination"
+                                aria-label={t(
+                                  "sowingScreen.recordGerminationFor",
+                                  {
+                                    name: recordName(
+                                      sowing,
+                                      t("sowingScreen.unlabelledSowing"),
+                                    ),
+                                  },
+                                )}
+                                title={t("sowingScreen.recordGermination")}
                                 href={`#/sowings/${sowing.id}?tab=germination`}
                               >
                                 <span className="sr-only">
-                                  Record germination
+                                  {t("sowingScreen.recordGermination")}
                                 </span>
                               </ActionLink>
                             </>
@@ -2052,7 +2142,7 @@ export function SowingScreen({
               id={creationExpanded ? "new-sowing-panel" : undefined}
               className={`seed-detail-pane sowing-detail-pane${creationExpanded ? " seed-creation-panel" : ""}`}
               ref={creationExpanded ? creationPanelRef : undefined}
-              aria-label="Sowing detail and editor"
+              aria-label={t("sowingScreen.sowingDetailAndEditor")}
             >
               {save.status === "success" && (
                 <div className="notice notice--success" role="status">
@@ -2063,17 +2153,20 @@ export function SowingScreen({
                 editor
               ) : detail.status === "loading" && (mobileDetail || !selected) ? (
                 <DetailLoading
-                  eyebrow="Sowing"
-                  label="Loading Sowing detail…"
+                  eyebrow={t("sowingScreen.sowing")}
+                  label={t("sowingScreen.loadingSowingDetail")}
                   parents={[
-                    { label: "Collection", href: "#/dashboard" },
-                    { label: "Sowings", href: "#/sowings" },
+                    {
+                      label: t("sowingScreen.collection"),
+                      href: "#/dashboard",
+                    },
+                    { label: t("sowingScreen.sowings"), href: "#/sowings" },
                   ]}
                   className="sowing-detail"
                 />
               ) : detail.status === "error" && (mobileDetail || !selected) ? (
                 <div className="notice notice--error" role="alert">
-                  <p>Florabase could not load this Sowing.</p>
+                  <p>{t("sowingScreen.florabaseCouldNotLoadThis")}</p>
                   <button
                     type="button"
                     onClick={() => {
@@ -2082,7 +2175,7 @@ export function SowingScreen({
                       setDetailAttempt((value) => value + 1);
                     }}
                   >
-                    Retry detail
+                    {t("sowingScreen.retryDetail")}
                   </button>
                 </div>
               ) : selected ? (
@@ -2122,7 +2215,7 @@ export function SowingScreen({
                                 className="button-link button--secondary"
                                 href={`#/plants?action=from-sowing&sowing=${selected.id}&kind=group`}
                               >
-                                Create Plant group
+                                {t("sowingScreen.createPlantGroup")}
                               </a>
                             ) : undefined
                           }

@@ -3,6 +3,9 @@ import { useCallback, useEffect, useState } from "react";
 import type { components } from "../api/schema";
 import { ApiError, isExpectedAuthCancellation, requestJson } from "../auth/api";
 import { useAuth } from "../auth/context";
+import { getT } from "../i18n";
+import { lineageCatalog } from "../i18n/catalogs/lineage";
+const t = getT(lineageCatalog);
 
 export type LineageResponse = components["schemas"]["LineageResponse"];
 export type LineageNode = LineageResponse["subject"];
@@ -40,35 +43,38 @@ export const lineageKindLabels: Record<
   LineageNode["kind"] | "harvest",
   string
 > = {
-  seed_lot: "Seed lot",
-  sowing: "Sowing",
-  plant: "Plant",
-  plant_group: "Plant group",
-  vegetative_lot: "Vegetative lot",
-  propagation_attempt: "Rooting attempt",
-  harvest: "Harvest",
+  seed_lot: t("useRecordedLineage.seedLot"),
+  sowing: t("useRecordedLineage.sowing"),
+  plant: t("useRecordedLineage.plant"),
+  plant_group: t("useRecordedLineage.plantGroup"),
+  vegetative_lot: t("useRecordedLineage.vegetativeLot"),
+  propagation_attempt: t("useRecordedLineage.rootingAttempt"),
+  harvest: t("useRecordedLineage.harvest"),
 };
 export const lineageFallbackLabels: Record<
   LineageNode["kind"] | "harvest",
   string
 > = {
-  seed_lot: "Unlabelled seed lot",
-  sowing: "Unlabelled sowing",
-  plant: "Unlabelled plant",
-  plant_group: "Unlabelled plant group",
-  vegetative_lot: "Unlabelled vegetative lot",
-  propagation_attempt: "Unlabelled rooting attempt",
-  harvest: "Unlabelled harvest",
+  seed_lot: t("useRecordedLineage.unlabelledSeedLot"),
+  sowing: t("useRecordedLineage.unlabelledSowing"),
+  plant: t("useRecordedLineage.unlabelledPlant"),
+  plant_group: t("useRecordedLineage.unlabelledPlantGroup"),
+  vegetative_lot: t("useRecordedLineage.unlabelledVegetativeLot"),
+  propagation_attempt: t("useRecordedLineage.unlabelledRootingAttempt"),
+  harvest: t("useRecordedLineage.unlabelledHarvest"),
 };
 
-const pluralKindLabels: Record<LineageNode["kind"], [string, string]> = {
-  seed_lot: ["seed lot", "seed lots"],
-  sowing: ["sowing", "sowings"],
-  plant: ["plant", "plants"],
-  plant_group: ["plant group", "plant groups"],
-  vegetative_lot: ["vegetative lot", "vegetative lots"],
-  propagation_attempt: ["attempt", "attempts"],
-};
+const kindCountLabels: Record<LineageNode["kind"], (count: number) => string> =
+  {
+    seed_lot: (count) => t("useRecordedLineage.seedLotsCount", { count }),
+    sowing: (count) => t("useRecordedLineage.sowingsCount", { count }),
+    plant: (count) => t("useRecordedLineage.plantsCount", { count }),
+    plant_group: (count) => t("useRecordedLineage.plantGroupsCount", { count }),
+    vegetative_lot: (count) =>
+      t("useRecordedLineage.vegetativeLotsCount", { count }),
+    propagation_attempt: (count) =>
+      t("useRecordedLineage.attemptsCount", { count }),
+  };
 
 /** Direct recorded descendants grouped by kind, in first-seen order: "2 sowings". */
 export function descendantCounts(
@@ -79,11 +85,10 @@ export function descendantCounts(
     counts.set(item.record.kind, (counts.get(item.record.kind) ?? 0) + 1);
   }
   return [...counts].map(([kind, count]) => {
-    const [singular, plural] = pluralKindLabels[kind];
     return {
       kind,
       count,
-      label: `${String(count)} ${count === 1 ? singular : plural}`,
+      label: kindCountLabels[kind](count),
     };
   });
 }
@@ -94,7 +99,9 @@ export function descendantSummaryLabel(
 ): string | null {
   if (!children.total) return null;
   if (children.items.length < children.total) {
-    return `${String(children.total)} recorded from this`;
+    return t("useRecordedLineage.recordedFromThis", {
+      total: String(children.total),
+    });
   }
   const parts = descendantCounts(children).map(({ label }) => label);
   return parts.length ? parts.join(", ") : null;
@@ -135,20 +142,20 @@ export function identityLineageHref(identityId: string) {
  * step is an explicitly recorded source, so the pair determines the relationship).
  */
 export const lineageVerbs: Partial<Record<string, string>> = {
-  "seed_lot>sowing": "sown as",
-  "sowing>plant": "grown into",
-  "sowing>plant_group": "grown into",
-  "plant_group>plant": "extracted",
-  "plant>seed_lot": "produced",
-  "plant_group>seed_lot": "produced",
-  "plant>harvest": "harvested as",
-  "plant_group>harvest": "harvested as",
-  "harvest>seed_lot": "converted to",
-  "plant>vegetative_lot": "provided cuttings for",
-  "plant_group>vegetative_lot": "provided cuttings for",
-  "vegetative_lot>propagation_attempt": "struck in",
-  "propagation_attempt>plant": "rooted into",
-  "propagation_attempt>plant_group": "rooted into",
+  "seed_lot>sowing": t("useRecordedLineage.sownAs"),
+  "sowing>plant": t("useRecordedLineage.grownInto"),
+  "sowing>plant_group": t("useRecordedLineage.grownInto"),
+  "plant_group>plant": t("useRecordedLineage.extracted"),
+  "plant>seed_lot": t("useRecordedLineage.produced"),
+  "plant_group>seed_lot": t("useRecordedLineage.produced"),
+  "plant>harvest": t("useRecordedLineage.harvestedAs"),
+  "plant_group>harvest": t("useRecordedLineage.harvestedAs"),
+  "harvest>seed_lot": t("useRecordedLineage.convertedTo"),
+  "plant>vegetative_lot": t("useRecordedLineage.providedCuttingsFor"),
+  "plant_group>vegetative_lot": t("useRecordedLineage.providedCuttingsFor"),
+  "vegetative_lot>propagation_attempt": t("useRecordedLineage.struckIn"),
+  "propagation_attempt>plant": t("useRecordedLineage.rootedInto"),
+  "propagation_attempt>plant_group": t("useRecordedLineage.rootedInto"),
 };
 
 /**

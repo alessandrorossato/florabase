@@ -1,5 +1,8 @@
 import { RecordVisual } from "../photos/RecordVisual";
 import "./hover-photos.css";
+import { getT } from "../i18n";
+import { mapsCatalog } from "../i18n/catalogs/maps";
+const t = getT(mapsCatalog);
 
 export interface PhotoIdentity {
   id: string;
@@ -23,7 +26,7 @@ export function HoverPhotosToggle({
           onChange(event.currentTarget.checked);
         }}
       />
-      Photos on hover
+      {t("hoverPhotos.photosOnHover")}
     </label>
   );
 }

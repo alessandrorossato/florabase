@@ -40,6 +40,9 @@ import {
   type OnboardingError,
   type SystemInfo,
 } from "./systemInfo";
+import { getT } from "../i18n";
+import { mobileCatalog } from "../i18n/catalogs/mobile";
+const t = getT(mobileCatalog);
 
 type NativeShellState =
   | { status: "booting" }
@@ -301,10 +304,10 @@ export function NativeApp({
     return (
       <main className="mobile-onboarding">
         <section aria-labelledby="mobile-boot-title" className="card">
-          <p className="eyebrow">Florabase Android</p>
+          <p className="eyebrow">{t("nativeApp.florabaseAndroid")}</p>
           <h1 id="mobile-boot-title">Florabase</h1>
           <p aria-live="polite" className="notice">
-            Connecting to your server…
+            {t("nativeApp.connectingToYourServer")}
           </p>
         </section>
       </main>

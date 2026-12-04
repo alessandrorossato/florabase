@@ -3,6 +3,9 @@ import { OverflowMenu } from "../components/ReferenceUI";
 import { TaskDialog } from "../components/TaskDialog";
 import { ScheduleTargetPicker } from "../schedule/ScheduleTargetPicker";
 import { recordWorkflows } from "./recordWorkflows";
+import { getT } from "../i18n";
+import { eventsCatalog } from "../i18n/catalogs/events";
+const t = getT(eventsCatalog);
 
 type NotebookTarget = "plant" | "plant_group";
 export function RecordLauncher() {
@@ -11,7 +14,9 @@ export function RecordLauncher() {
   const [targetId, setTargetId] = useState("");
   const targetKind = task === "germination" ? "sowing" : kind;
   const title =
-    task === "germination" ? "Record germination" : "Record a Journal entry";
+    task === "germination"
+      ? t("recordLauncher.recordGermination")
+      : t("recordLauncher.recordAJournalEntry");
   const targetHref =
     task === "germination"
       ? `#/sowings/${targetId}?tab=germination`
@@ -22,15 +27,21 @@ export function RecordLauncher() {
   }
   return (
     <>
-      <OverflowMenu label="+ Record" ariaLabel="Record">
-        <nav className="dashboard-quick-add" aria-label="Record choices">
+      <OverflowMenu
+        label={t("recordLauncher.record")}
+        ariaLabel={t("recordLauncher.recordPlain")}
+      >
+        <nav
+          className="dashboard-quick-add"
+          aria-label={t("recordLauncher.recordChoices")}
+        >
           <button
             type="button"
             onClick={() => {
               choose("journal");
             }}
           >
-            Add observation / note
+            {t("recordLauncher.addObservationNote")}
           </button>
           {recordWorkflows.map(({ label, href }) => (
             <a key={href} href={href}>
@@ -43,7 +54,7 @@ export function RecordLauncher() {
               choose("germination");
             }}
           >
-            Record germination
+            {t("recordLauncher.recordGermination")}
           </button>
           <button
             type="button"
@@ -51,7 +62,7 @@ export function RecordLauncher() {
               choose("journal");
             }}
           >
-            Other journal entry
+            {t("recordLauncher.otherJournalEntry")}
           </button>
         </nav>
       </OverflowMenu>
@@ -67,7 +78,7 @@ export function RecordLauncher() {
           <h3>{title}</h3>
           {task === "journal" ? (
             <label className="field">
-              Record type
+              {t("recordLauncher.recordType")}
               <select
                 value={kind}
                 onChange={(event) => {
@@ -75,12 +86,14 @@ export function RecordLauncher() {
                   setTargetId("");
                 }}
               >
-                <option value="plant">Plant</option>
-                <option value="plant_group">Plant group</option>
+                <option value="plant">{t("recordLauncher.plant")}</option>
+                <option value="plant_group">
+                  {t("recordLauncher.plantGroup")}
+                </option>
               </select>
             </label>
           ) : (
-            <p>Choose the Sowing to open its germination observations.</p>
+            <p>{t("recordLauncher.chooseTheSowingToOpen")}</p>
           )}
           <ScheduleTargetPicker
             key={targetKind}
@@ -100,8 +113,8 @@ export function RecordLauncher() {
                 }}
               >
                 {task === "journal"
-                  ? "Continue to Journal"
-                  : "Open germination observations"}
+                  ? t("recordLauncher.continueToJournal")
+                  : t("recordLauncher.openGerminationObservations")}
               </a>
             )}
             <button
@@ -111,7 +124,7 @@ export function RecordLauncher() {
                 setTask(null);
               }}
             >
-              Cancel
+              {t("recordLauncher.cancel")}
             </button>
           </div>
         </TaskDialog>

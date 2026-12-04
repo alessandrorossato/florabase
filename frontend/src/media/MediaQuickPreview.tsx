@@ -16,6 +16,9 @@ import { MediaPreview } from "./MediaPreview";
 import { mediaError } from "./helpers";
 import { mediaDetailHash, navigateMedia } from "./navigation";
 import { mediaTargets } from "./targets";
+import { getT } from "../i18n";
+import { mediaCatalog } from "../i18n/catalogs/media";
+const t = getT(mediaCatalog);
 
 /** An explicit inspection loads one original and its real relationship graph. */
 export function MediaQuickPreview({
@@ -83,13 +86,13 @@ export function MediaQuickPreview({
   }
   return (
     <PhotoDialog
-      title="Quick Preview"
+      title={t("mediaQuickPreview.quickPreview")}
       className="media-preview-dialog"
       onClose={onClose}
     >
       <div className="media-preview-actions actions">
         <button type="button" className="button--secondary" onClick={onClose}>
-          Close preview
+          {t("mediaQuickPreview.closePreview")}
         </button>
         <a
           className="button-link"
@@ -108,11 +111,13 @@ export function MediaQuickPreview({
             navigateMedia(mediaDetailHash(asset.id));
           }}
         >
-          Open media details
+          {t("mediaQuickPreview.openMediaDetails")}
         </a>
       </div>
       <h4>
-        {asset.title ?? asset.original_filename ?? "External image reference"}
+        {asset.title ??
+          asset.original_filename ??
+          t("mediaQuickPreview.externalImageReference")}
       </h4>
       {error ? (
         <div role="alert" className="notice notice--error">
@@ -124,28 +129,27 @@ export function MediaQuickPreview({
               setAttempt((value) => value + 1);
             }}
           >
-            Retry preview
+            {t("mediaQuickPreview.retryPreview")}
           </button>
         </div>
       ) : !detail ? (
-        <p role="status">Loading preview…</p>
+        <p role="status">{t("mediaQuickPreview.loadingPreview")}</p>
       ) : (
         <div className="media-preview-layout">
           <MediaPreview asset={detail} full allowExternal />
           <div>
             <p>
               {detail.kind === "local"
-                ? "Local image"
+                ? t("mediaQuickPreview.localImage")
                 : detail.content_url
-                  ? "External reference · local copy saved"
-                  : "External reference · not stored locally"}
+                  ? t("mediaQuickPreview.externalReferenceLocalCopySaved")
+                  : t("mediaQuickPreview.externalReferenceNotStoredLocally")}
             </p>
             {detail.kind === "external" && !detail.content_url && (
-              <section aria-label="Save a protected local copy">
-                <p>
-                  Saving contacts the external source and stores a protected
-                  local copy in Florabase.
-                </p>
+              <section
+                aria-label={t("mediaQuickPreview.saveAProtectedLocalCopy")}
+              >
+                <p>{t("mediaQuickPreview.savingContactsTheExternalSource")}</p>
                 <button
                   type="button"
                   disabled={saving}
@@ -153,7 +157,9 @@ export function MediaQuickPreview({
                     void saveCopy();
                   }}
                 >
-                  {saving ? "Saving local copy…" : "Save local copy"}
+                  {saving
+                    ? t("mediaQuickPreview.savingLocalCopy")
+                    : t("mediaQuickPreview.saveLocalCopy")}
                 </button>
                 {saveError && <p role="alert">{saveError}</p>}
               </section>
@@ -162,12 +168,15 @@ export function MediaQuickPreview({
               detail.kind === "external" &&
               detail.content_url && (
                 <p ref={saveStatus} role="status" tabIndex={-1}>
-                  Protected local copy saved.
+                  {t("mediaQuickPreview.protectedLocalCopySaved")}
                 </p>
               )}
             {detail.width && detail.height && (
               <p>
-                {detail.width} × {detail.height} px
+                {t("mediaQuickPreview.px", {
+                  width: String(detail.width),
+                  height: String(detail.height),
+                })}
               </p>
             )}
             {detail.attribution && (
@@ -184,7 +193,11 @@ export function MediaQuickPreview({
                 )}
               </p>
             )}
-            <h4>Linked records ({detail.links.length})</h4>
+            <h4>
+              {t("mediaQuickPreview.linkedRecords", {
+                length: String(detail.links.length),
+              })}
+            </h4>
             {detail.links.length ? (
               <ul className="media-preview-links">
                 {detail.links.map((link) => (
@@ -196,26 +209,34 @@ export function MediaQuickPreview({
                           (type) => type.id === link.target_type,
                         )?.label
                       }
-                      {link.is_primary && " · Primary image for this record"}
+                      {link.is_primary &&
+                        t("mediaQuickPreview.primaryImageForThisRecord")}
                     </p>
                     {link.caption && <p>{link.caption}</p>}
                   </li>
                 ))}
               </ul>
             ) : (
-              <p>No record links. The asset stays available in Media.</p>
+              <p>{t("mediaQuickPreview.noRecordLinksTheAsset")}</p>
             )}
-            <h4>Botanical Identity covers ({detail.covers.length})</h4>
+            <h4>
+              {t("mediaQuickPreview.botanicalIdentityCovers", {
+                length: String(detail.covers.length),
+              })}
+            </h4>
             {detail.covers.length ? (
               <ul>
                 {detail.covers.map((cover) => (
                   <li key={cover.id}>
-                    <a href={cover.url}>{cover.label}</a> · Current cover
+                    {t.rich("mediaQuickPreview.currentCover", {
+                      label: cover.label,
+                      a: (chunks) => <a href={cover.url}>{chunks}</a>,
+                    })}
                   </li>
                 ))}
               </ul>
             ) : (
-              <p>No cover references.</p>
+              <p>{t("mediaQuickPreview.noCoverReferences")}</p>
             )}
           </div>
         </div>

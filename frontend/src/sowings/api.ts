@@ -4,6 +4,9 @@ import {
   requestJson,
   type ProtectedRequestCapability,
 } from "../auth/api";
+import { getT } from "../i18n";
+import { sowingsCatalog } from "../i18n/catalogs/sowings";
+const t = getT(sowingsCatalog);
 
 export type SowingCreate = components["schemas"]["SowingCreate"];
 export type SowingUpdate = components["schemas"]["SowingUpdate"];
@@ -172,29 +175,29 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 const fieldLabels: Record<string, string> = {
-  seed_lot_id: "Seed lot",
-  label: "Sowing label",
-  sowing_date: "Sowing date",
-  quantity: "Quantity sown",
-  germinated_count: "Germinated count",
-  location_id: "Current location",
-  substrate: "Substrate",
-  method_container: "Method or container",
-  pretreatment: "Pretreatment",
-  temperature_min_c: "Minimum temperature",
-  temperature_max_c: "Maximum temperature",
-  environment: "Environment",
-  lifecycle: "Lifecycle",
-  notes: "Notes",
+  seed_lot_id: t("api.seedLot"),
+  label: t("api.sowingLabel"),
+  sowing_date: t("api.sowingDate"),
+  quantity: t("api.quantitySown"),
+  germinated_count: t("api.germinatedCount"),
+  location_id: t("api.currentLocation"),
+  substrate: t("api.substrate"),
+  method_container: t("api.methodOrContainer"),
+  pretreatment: t("api.pretreatment"),
+  temperature_min_c: t("api.minimumTemperature"),
+  temperature_max_c: t("api.maximumTemperature"),
+  environment: t("api.environment"),
+  lifecycle: t("api.lifecycle"),
+  notes: t("api.notes"),
 };
 
 export function sowingValidationMessages(error: ApiError): string[] {
   if (!isRecord(error.body) || !Array.isArray(error.body.detail))
-    return ["Check the Sowing details and try again."];
+    return [t("api.checkTheSowingDetailsAnd")];
   return Array.from(
     new Set(
       error.body.detail.map((item: unknown) => {
-        if (!isRecord(item)) return "Check the Sowing details and try again.";
+        if (!isRecord(item)) return t("api.checkTheSowingDetailsAnd");
         const location: unknown[] = Array.isArray(item.loc)
           ? (item.loc as unknown[])
           : [];
@@ -208,19 +211,25 @@ export function sowingValidationMessages(error: ApiError): string[] {
         const message = typeof item.msg === "string" ? item.msg : "";
         const lower = message.toLocaleLowerCase();
         if (lower.includes("germinated") && lower.includes("quantity"))
-          return "Germinated count cannot exceed an exact seed count.";
+          return t("api.germinatedCountCannotExceedAn");
         if (lower.includes("temperature"))
-          return "Minimum temperature cannot be greater than maximum temperature.";
+          return t("api.minimumTemperatureCannotBeGreater");
         if (lower.includes("not found"))
-          return `${label ?? "A selected reference"} no longer exists. Refresh the choices and select it again.`;
+          return t("api.noLongerExistsRefreshThe", {
+            value: label ?? t("api.aSelectedReference"),
+          });
         if (
           lower.includes("greater than 0") ||
           lower.includes("greater than zero")
         )
-          return `${label ?? "Quantity"} must be greater than zero.`;
+          return t("api.mustBeGreaterThanZero", {
+            value: label ?? t("api.quantity"),
+          });
         return label
-          ? `Check ${label.toLocaleLowerCase()} and try again.`
-          : "Check the Sowing details and try again.";
+          ? t("api.checkAndTryAgain", {
+              localeLowerCase: label.toLocaleLowerCase(),
+            })
+          : t("api.checkTheSowingDetailsAnd");
       }),
     ),
   );
@@ -230,8 +239,8 @@ export function sowingConflictMessage(error: ApiError): string | null {
   if (!isRecord(error.body) || !isRecord(error.body.detail)) return null;
   const code = error.body.detail.code;
   if (code === "observations_exceed_seeds")
-    return "The exact seed count cannot be lower than the cumulative dated germinations.";
+    return t("api.theExactSeedCountCannot");
   if (code === "sowing_after_observation")
-    return "The exact Sowing date cannot be later than a dated germination observation.";
+    return t("api.theExactSowingDateCannot");
   return null;
 }

@@ -17,6 +17,9 @@ import { ExternalCopyChoice } from "../media/ExternalCopyChoice";
 import { saveLocalCopy } from "../media/api";
 import { PhotoDialog } from "./PhotosSection";
 import { useProtectedImage } from "./useProtectedImage";
+import { getT } from "../i18n";
+import { photosCatalog } from "../i18n/catalogs/photos";
+const t = getT(photosCatalog);
 
 type CoverState =
   | { status: "loading" }
@@ -36,10 +39,10 @@ function displayAttribution(value: string): string {
 
 function saveError(error: unknown): string {
   if (error instanceof ApiError && error.status === 422)
-    return "Check the cover details. External links need public HTTPS hosts and attribution is required.";
+    return t("botanicalIdentityCover.checkTheCoverDetailsExternal");
   if (error instanceof ApiError && error.status === 409)
-    return "The cover changed or its media is unavailable. Refresh and retry the change.";
-  return "Florabase could not save this cover image.";
+    return t("botanicalIdentityCover.theCoverChangedOrIts");
+  return t("botanicalIdentityCover.florabaseCouldNotSaveThis");
 }
 
 export function BotanicalIdentityCover({
@@ -79,7 +82,8 @@ export function BotanicalIdentityCover({
   function dismissEditor() {
     if (
       pending ||
-      (coverDirty && !window.confirm("Discard unsaved cover changes?"))
+      (coverDirty &&
+        !window.confirm(t("botanicalIdentityCover.discardUnsavedCoverChanges")))
     )
       return;
     setCoverDirty(false);
@@ -87,7 +91,11 @@ export function BotanicalIdentityCover({
   }
   function chooseSource(kind: "local" | "external") {
     if (pending || editor === kind) return;
-    if (coverDirty && !window.confirm("Discard unsaved cover changes?")) return;
+    if (
+      coverDirty &&
+      !window.confirm(t("botanicalIdentityCover.discardUnsavedCoverChanges"))
+    )
+      return;
     setCoverDirty(false);
     setEditor(kind);
     setError(null);
@@ -142,7 +150,7 @@ export function BotanicalIdentityCover({
       if (editor === "local") {
         const file = fileInput.current?.files?.[0];
         if (!file) {
-          setError("Choose a JPEG, PNG, or WebP image.");
+          setError(t("botanicalIdentityCover.chooseAJpegPngOr"));
           return;
         }
         saved = await setLocalBotanicalIdentityCover(
@@ -153,7 +161,7 @@ export function BotanicalIdentityCover({
         );
       } else {
         if (form.get("privacy_acknowledged") !== "on") {
-          setError("Confirm the external-image privacy notice before saving.");
+          setError(t("botanicalIdentityCover.confirmTheExternalImagePrivacy"));
           return;
         }
         const field = (name: string) => {
@@ -178,7 +186,7 @@ export function BotanicalIdentityCover({
       setBroken(false);
       setEditor(null);
       setCoverDirty(false);
-      setNotice("Cover image was saved.");
+      setNotice(t("botanicalIdentityCover.coverImageWasSaved"));
       if (
         editor === "external" &&
         form.get("save_local_copy") === "on" &&
@@ -206,7 +214,7 @@ export function BotanicalIdentityCover({
     setPending(true);
     try {
       await saveLocalCopy(mediaAssetId, csrfToken, capability);
-      setNotice("Cover image was saved with a local copy.");
+      setNotice(t("botanicalIdentityCover.coverImageWasSavedWith"));
       setAttempt((value) => value + 1);
     } catch (copyFailure: unknown) {
       if (isExpectedAuthCancellation(copyFailure)) return;
@@ -215,9 +223,7 @@ export function BotanicalIdentityCover({
         return;
       }
       setNotice(null);
-      setError(
-        "The cover was saved as an external reference, but Florabase could not save a local copy. Retry with Save local copy.",
-      );
+      setError(t("botanicalIdentityCover.theCoverWasSavedAs"));
     } finally {
       setPending(false);
     }
@@ -232,14 +238,12 @@ export function BotanicalIdentityCover({
       setState({ status: "ready", cover: null });
       setConfirmRemove(false);
       setBroken(false);
-      setNotice(
-        "Cover reference removed. Media asset retained in the Gallery.",
-      );
+      setNotice(t("botanicalIdentityCover.coverReferenceRemovedMediaAsset"));
     } catch (removeFailure: unknown) {
       setError(
         removeFailure instanceof ApiError && removeFailure.status === 409
-          ? "The cover reference changed or could not be removed. Refresh and retry."
-          : "Florabase could not remove this cover image. Retry removal.",
+          ? t("botanicalIdentityCover.theCoverReferenceChangedOr")
+          : t("botanicalIdentityCover.florabaseCouldNotRemoveThis"),
       );
       setConfirmRemove(false);
       setAttempt((value) => value + 1);
@@ -253,10 +257,17 @@ export function BotanicalIdentityCover({
       {editor && (
         <PhotoDialog
           className="identity-cover-dialog"
-          title={cover ? "Change identity cover" : "Set identity cover"}
+          title={
+            cover
+              ? t("botanicalIdentityCover.changeIdentityCover")
+              : t("botanicalIdentityCover.setIdentityCover")
+          }
           onClose={dismissEditor}
         >
-          <div className="segmented-control" aria-label="Cover source">
+          <div
+            className="segmented-control"
+            aria-label={t("botanicalIdentityCover.coverSource")}
+          >
             <button
               aria-pressed={editor === "local"}
               disabled={pending}
@@ -265,7 +276,7 @@ export function BotanicalIdentityCover({
                 chooseSource("local");
               }}
             >
-              Upload local image
+              {t("botanicalIdentityCover.uploadLocalImage")}
             </button>
             <button
               aria-pressed={editor === "external"}
@@ -275,7 +286,7 @@ export function BotanicalIdentityCover({
                 chooseSource("external");
               }}
             >
-              Use external image
+              {t("botanicalIdentityCover.useExternalImage")}
             </button>
           </div>
           <form
@@ -285,12 +296,16 @@ export function BotanicalIdentityCover({
             onSubmit={(event) => void submit(event)}
           >
             <FormSection
-              title={editor === "local" ? "Upload image" : "Source and credit"}
+              title={
+                editor === "local"
+                  ? t("botanicalIdentityCover.uploadImage")
+                  : t("botanicalIdentityCover.sourceAndCredit")
+              }
             >
               {editor === "local" ? (
                 <div className="field">
                   <FieldLabel required htmlFor="identity-cover-file">
-                    Image file
+                    {t("botanicalIdentityCover.imageFile")}
                   </FieldLabel>
                   <input
                     accept="image/jpeg,image/png,image/webp"
@@ -299,13 +314,15 @@ export function BotanicalIdentityCover({
                     required
                     type="file"
                   />
-                  <small>JPEG, PNG, or WebP; maximum 25 MiB.</small>
+                  <small>
+                    {t("botanicalIdentityCover.jpegPngOrWebpMaximum")}
+                  </small>
                 </div>
               ) : (
                 <>
                   <div className="field">
                     <FieldLabel required htmlFor="identity-cover-image-url">
-                      Image URL
+                      {t("botanicalIdentityCover.imageUrl")}
                     </FieldLabel>
                     <input
                       defaultValue={
@@ -320,7 +337,7 @@ export function BotanicalIdentityCover({
                   </div>
                   <div className="field">
                     <FieldLabel required htmlFor="identity-cover-source-url">
-                      Source/page URL
+                      {t("botanicalIdentityCover.sourcePageUrl")}
                     </FieldLabel>
                     <input
                       defaultValue={
@@ -335,7 +352,7 @@ export function BotanicalIdentityCover({
                   </div>
                   <div className="field">
                     <FieldLabel required htmlFor="identity-cover-attribution">
-                      Attribution
+                      {t("botanicalIdentityCover.attribution")}
                     </FieldLabel>
                     <textarea
                       defaultValue={
@@ -350,7 +367,7 @@ export function BotanicalIdentityCover({
                   </div>
                   <div className="field">
                     <label htmlFor="identity-cover-licence-label">
-                      Licence label
+                      {t("botanicalIdentityCover.licenceLabel")}
                     </label>
                     <input
                       defaultValue={
@@ -365,7 +382,7 @@ export function BotanicalIdentityCover({
                   </div>
                   <div className="field">
                     <label htmlFor="identity-cover-licence-url">
-                      Licence URL
+                      {t("botanicalIdentityCover.licenceUrl")}
                     </label>
                     <input
                       defaultValue={
@@ -379,13 +396,12 @@ export function BotanicalIdentityCover({
                       type="url"
                     />
                   </div>
-                  <InfoDisclosure label="More information about image credit and licence">
-                    <p>
-                      Use the image URL for the image itself and the source/page
-                      URL for the page where you found it. Copy the creator or
-                      source credit into Attribution, and record the licence
-                      label and link when the source provides them.
-                    </p>
+                  <InfoDisclosure
+                    label={t(
+                      "botanicalIdentityCover.moreInformationAboutImageCredit",
+                    )}
+                  >
+                    <p>{t("botanicalIdentityCover.useTheImageUrlFor")}</p>
                   </InfoDisclosure>
                   <ExternalCopyChoice disabled={pending} />
                   <label className="checkbox-field privacy-confirmation">
@@ -395,10 +411,7 @@ export function BotanicalIdentityCover({
                       type="checkbox"
                     />
                     <FieldLabel as="span" required>
-                      Using an external image as this identity’s cover will
-                      cause your browser to contact that image host when the
-                      cover is displayed. The host can see normal network
-                      information such as your IP address.
+                      {t("botanicalIdentityCover.usingAnExternalImageAs")}
                     </FieldLabel>
                   </label>
                 </>
@@ -416,10 +429,12 @@ export function BotanicalIdentityCover({
                 type="button"
                 onClick={dismissEditor}
               >
-                Cancel
+                {t("botanicalIdentityCover.cancel")}
               </button>
               <button disabled={pending} type="submit">
-                {pending ? "Saving…" : "Save cover"}
+                {pending
+                  ? t("botanicalIdentityCover.saving")
+                  : t("botanicalIdentityCover.saveCover")}
               </button>
             </FormActions>
           </form>
@@ -428,17 +443,15 @@ export function BotanicalIdentityCover({
 
       {confirmRemove && cover && (
         <PhotoDialog
-          title="Remove identity cover?"
+          title={t("botanicalIdentityCover.removeIdentityCover")}
           onClose={() => {
             if (!pending) setConfirmRemove(false);
           }}
         >
           <p>
-            This removes only the BotanicalIdentity cover reference. The media
-            asset, its stored image and any collection links remain in the
-            Gallery.
+            {t("botanicalIdentityCover.thisRemovesOnlyTheBotanicalidentity")}
             {cover.kind === "external" &&
-              " No request is sent to the external host."}
+              t("botanicalIdentityCover.noRequestIsSentTo")}
           </p>
           <div className="actions">
             <button
@@ -447,7 +460,9 @@ export function BotanicalIdentityCover({
               type="button"
               onClick={() => void remove()}
             >
-              {pending ? "Removing…" : "Remove cover"}
+              {pending
+                ? t("botanicalIdentityCover.removing")
+                : t("botanicalIdentityCover.removeCover")}
             </button>
             <button
               className="button--secondary"
@@ -457,7 +472,7 @@ export function BotanicalIdentityCover({
                 setConfirmRemove(false);
               }}
             >
-              Cancel
+              {t("botanicalIdentityCover.cancel")}
             </button>
           </div>
         </PhotoDialog>
@@ -471,20 +486,28 @@ export function BotanicalIdentityCover({
     return (
       <section
         className="identity-cover identity-cover-feature"
-        aria-label="Representative image"
+        aria-label={t("botanicalIdentityCover.representativeImage")}
       >
         <div ref={mediaTarget} className="identity-cover-feature__image">
           {state.status === "loading" && (
-            <p role="status">Loading identity cover…</p>
+            <p role="status">
+              {t("botanicalIdentityCover.loadingIdentityCover")}
+            </p>
           )}
-          {state.status === "ready" && !cover && <p>No cover image yet.</p>}
+          {state.status === "ready" && !cover && (
+            <p>{t("botanicalIdentityCover.noCoverImageYet")}</p>
+          )}
           {cover?.kind === "local" && cover.deletion_pending ? (
-            <p>Local media deletion is pending; replace this cover.</p>
+            <p>{t("botanicalIdentityCover.localMediaDeletionIsPending")}</p>
           ) : cover && (broken || media.failed) ? (
-            <p role="status">The cover image could not be displayed.</p>
+            <p role="status">
+              {t("botanicalIdentityCover.theCoverImageCouldNot")}
+            </p>
           ) : cover && media.src ? (
             <img
-              alt={`Representative image for ${identityLabel}`}
+              alt={t("botanicalIdentityCover.representativeImageFor", {
+                identityLabel,
+              })}
               decoding="async"
               loading="lazy"
               referrerPolicy={media.referrerPolicy}
@@ -496,7 +519,7 @@ export function BotanicalIdentityCover({
           ) : null}
         </div>
         <div className="identity-cover-feature__aside">
-          <p className="eyebrow">Cover</p>
+          <p className="eyebrow">{t("botanicalIdentityCover.cover")}</p>
           {cover?.kind === "external" && (
             <p className="identity-cover-feature__caption">
               {displayAttribution(cover.attribution)}
@@ -522,7 +545,7 @@ export function BotanicalIdentityCover({
                 rel="noopener noreferrer"
                 target="_blank"
               >
-                Source
+                {t("botanicalIdentityCover.source")}
               </a>
             </p>
           )}
@@ -535,7 +558,9 @@ export function BotanicalIdentityCover({
               />
             )}
           {unsaved && (
-            <p className="identity-cover-feature__badge">Not saved locally</p>
+            <p className="identity-cover-feature__badge">
+              {t("botanicalIdentityCover.notSavedLocally")}
+            </p>
           )}
           {notice && (
             <p className="notice notice--success" role="status">
@@ -549,14 +574,14 @@ export function BotanicalIdentityCover({
           )}
           {state.status === "error" && (
             <div className="notice notice--error" role="alert">
-              <p>Florabase could not load this identity’s cover.</p>
+              <p>{t("botanicalIdentityCover.florabaseCouldNotLoadThis")}</p>
               <button
                 type="button"
                 onClick={() => {
                   setAttempt((value) => value + 1);
                 }}
               >
-                Retry
+                {t("botanicalIdentityCover.retry")}
               </button>
             </div>
           )}
@@ -568,7 +593,9 @@ export function BotanicalIdentityCover({
                   type="button"
                   onClick={() => void copyCover(unsaved)}
                 >
-                  {pending ? "Saving local copy…" : "Save local copy"}
+                  {pending
+                    ? t("botanicalIdentityCover.savingLocalCopy")
+                    : t("botanicalIdentityCover.saveLocalCopy")}
                 </button>
               )}
               <button
@@ -581,14 +608,16 @@ export function BotanicalIdentityCover({
                   setEditor(cover?.kind ?? "local");
                 }}
               >
-                {cover ? "Change cover" : "Set cover image"}
+                {cover
+                  ? t("botanicalIdentityCover.changeCover")
+                  : t("botanicalIdentityCover.setCoverImage")}
               </button>
               {cover?.media_asset_id && (
                 <a
                   className="button-link button--secondary"
                   href={`#/media/${cover.media_asset_id}`}
                 >
-                  Open media record
+                  {t("botanicalIdentityCover.openMediaRecord")}
                 </a>
               )}
               {cover && (
@@ -601,8 +630,8 @@ export function BotanicalIdentityCover({
                   }}
                 >
                   {cover.kind === "local" && cover.deletion_pending
-                    ? "Retry removal"
-                    : "Remove cover"}
+                    ? t("botanicalIdentityCover.retryRemoval")
+                    : t("botanicalIdentityCover.removeCover")}
                 </button>
               )}
             </div>
@@ -618,13 +647,15 @@ export function BotanicalIdentityCover({
       className={
         integrated ? "identity-cover identity-cover--hero" : "identity-cover"
       }
-      aria-label="Representative image"
+      aria-label={t("botanicalIdentityCover.representativeImage")}
     >
       <div className="identity-cover__heading">
         {!integrated && (
           <div>
-            <p className="eyebrow">Representative image</p>
-            <h3>Identity cover</h3>
+            <p className="eyebrow">
+              {t("botanicalIdentityCover.representativeImage")}
+            </p>
+            <h3>{t("botanicalIdentityCover.identityCover")}</h3>
           </div>
         )}
         {state.status === "ready" && (
@@ -632,7 +663,11 @@ export function BotanicalIdentityCover({
             className="cover-actions"
             open={integrated ? undefined : true}
           >
-            <summary>{cover ? "Manage cover" : "Add cover"}</summary>
+            <summary>
+              {cover
+                ? t("botanicalIdentityCover.manageCover")
+                : t("botanicalIdentityCover.addCover")}
+            </summary>
             <div className="actions">
               <button
                 className="button--secondary"
@@ -643,7 +678,9 @@ export function BotanicalIdentityCover({
                   setEditor(cover?.kind ?? "local");
                 }}
               >
-                {cover ? "Change cover" : "Set cover image"}
+                {cover
+                  ? t("botanicalIdentityCover.changeCover")
+                  : t("botanicalIdentityCover.setCoverImage")}
               </button>
               {cover && (
                 <button
@@ -654,8 +691,8 @@ export function BotanicalIdentityCover({
                   }}
                 >
                   {cover.kind === "local" && cover.deletion_pending
-                    ? "Retry removal"
-                    : "Remove cover"}
+                    ? t("botanicalIdentityCover.retryRemoval")
+                    : t("botanicalIdentityCover.removeCover")}
                 </button>
               )}
             </div>
@@ -674,18 +711,18 @@ export function BotanicalIdentityCover({
         </p>
       )}
       {state.status === "loading" && (
-        <p role="status">Loading identity cover…</p>
+        <p role="status">{t("botanicalIdentityCover.loadingIdentityCover")}</p>
       )}
       {state.status === "error" && (
         <div className="notice notice--error">
-          <p>Florabase could not load this identity’s cover.</p>
+          <p>{t("botanicalIdentityCover.florabaseCouldNotLoadThis")}</p>
           <button
             type="button"
             onClick={() => {
               setAttempt((value) => value + 1);
             }}
           >
-            Retry
+            {t("botanicalIdentityCover.retry")}
           </button>
         </div>
       )}
@@ -699,11 +736,10 @@ export function BotanicalIdentityCover({
             />
           </svg>
           <p className={integrated ? "sr-only" : undefined}>
-            No representative cover image is set.
+            {t("botanicalIdentityCover.noRepresentativeCoverImageIs")}
           </p>
           <small>
-            Collection photos remain attached to their specific collection
-            records.
+            {t("botanicalIdentityCover.collectionPhotosRemainAttachedTo")}
           </small>
         </div>
       )}
@@ -712,18 +748,19 @@ export function BotanicalIdentityCover({
           <div ref={mediaTarget} className="identity-cover__image-frame">
             {cover.kind === "local" && cover.deletion_pending ? (
               <div className="notice notice--error">
-                Local media deletion is pending. Its protected content is not
-                displayed. Remove or replace this cover reference; asset cleanup
-                is a separate action in Media.
+                {t("botanicalIdentityCover.localMediaDeletionIsPendingIts")}
               </div>
             ) : broken || media.failed ? (
               <div className="notice notice--error" role="alert">
-                The {cover.kind === "local" ? "uploaded" : "external"} cover
-                image is unavailable.
+                {t("botanicalIdentityCover.theCoverImageIsUnavailable", {
+                  value: cover.kind === "local" ? "uploaded" : "external",
+                })}
               </div>
             ) : media.src ? (
               <img
-                alt={`Representative image for ${identityLabel}`}
+                alt={t("botanicalIdentityCover.representativeImageFor", {
+                  identityLabel,
+                })}
                 decoding="async"
                 loading="lazy"
                 referrerPolicy={media.referrerPolicy}
@@ -735,11 +772,13 @@ export function BotanicalIdentityCover({
             ) : null}
           </div>
           <div className="identity-cover__metadata">
-            {cover.kind === "local" && <strong>Locally managed cover</strong>}
+            {cover.kind === "local" && (
+              <strong>{t("botanicalIdentityCover.locallyManagedCover")}</strong>
+            )}
             {cover.kind === "external" && (
               <>
                 <p>
-                  <strong>Photo:</strong>{" "}
+                  <strong>{t("botanicalIdentityCover.photo")}</strong>{" "}
                   {displayAttribution(cover.attribution)}
                 </p>
                 <a
@@ -747,10 +786,14 @@ export function BotanicalIdentityCover({
                   rel="noopener noreferrer"
                   target="_blank"
                 >
-                  Source
+                  {t("botanicalIdentityCover.source")}
                 </a>
                 {cover.licence_label && !cover.licence_url && (
-                  <p>Licence: {cover.licence_label}</p>
+                  <p>
+                    {t("botanicalIdentityCover.licence", {
+                      licence_label: cover.licence_label,
+                    })}
+                  </p>
                 )}
                 {cover.licence_label && cover.licence_url && (
                   <a
@@ -758,7 +801,9 @@ export function BotanicalIdentityCover({
                     rel="noopener noreferrer"
                     target="_blank"
                   >
-                    Licence: {cover.licence_label}
+                    {t("botanicalIdentityCover.licence", {
+                      licence_label: cover.licence_label,
+                    })}
                   </a>
                 )}
               </>
@@ -774,7 +819,9 @@ export function BotanicalIdentityCover({
         />
       )}
       {cover?.media_asset_id && !integrated && (
-        <a href={`#/media/${cover.media_asset_id}`}>Open cover media record</a>
+        <a href={`#/media/${cover.media_asset_id}`}>
+          {t("botanicalIdentityCover.openCoverMediaRecord")}
+        </a>
       )}
 
       {dialogs}

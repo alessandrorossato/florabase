@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { ApiError, isExpectedAuthCancellation } from "../auth/api";
 import { useAuth } from "../auth/context";
 import { getMedia, type MediaDetail } from "../media/api";
+import { getT } from "../i18n";
+import { botanicalIdentitiesCatalog } from "../i18n/catalogs/botanicalIdentities";
+const t = getT(botanicalIdentitiesCatalog);
 
 /** Read the actual cover asset's rights, never infer them from the identity name. */
 export function IdentityCoverMetadata({ id }: { id: string }) {
@@ -34,10 +37,7 @@ export function IdentityCoverMetadata({ id }: { id: string }) {
   if (result?.failed)
     return (
       <div role="alert">
-        <p>
-          Cover attribution could not load. Open the media record for its source
-          details.
-        </p>
+        <p>{t("identityCoverMetadata.coverAttributionCouldNotLoad")}</p>
         <button
           className="button--secondary"
           type="button"
@@ -46,16 +46,24 @@ export function IdentityCoverMetadata({ id }: { id: string }) {
             setAttempt((n) => n + 1);
           }}
         >
-          Retry cover attribution
+          {t("identityCoverMetadata.retryCoverAttribution")}
         </button>
       </div>
     );
-  if (!result?.asset) return <p role="status">Loading cover attribution…</p>;
+  if (!result?.asset)
+    return (
+      <p role="status">{t("identityCoverMetadata.loadingCoverAttribution")}</p>
+    );
   const asset = result.asset;
   return (
-    <div className="identity-cover__metadata" aria-label="Cover attribution">
+    <div
+      className="identity-cover__metadata"
+      aria-label={t("identityCoverMetadata.coverAttribution")}
+    >
       {asset.title && <p>{asset.title}</p>}
-      <p>{asset.attribution ?? "Attribution not recorded"}</p>
+      <p>
+        {asset.attribution ?? t("identityCoverMetadata.attributionNotRecorded")}
+      </p>
       {asset.licence_label && (
         <p>
           {asset.licence_url ? (
@@ -69,7 +77,7 @@ export function IdentityCoverMetadata({ id }: { id: string }) {
       )}
       {asset.source_url && (
         <a href={asset.source_url} target="_blank" rel="noreferrer">
-          Original image source
+          {t("identityCoverMetadata.originalImageSource")}
         </a>
       )}
     </div>

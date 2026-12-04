@@ -32,6 +32,9 @@ import {
   persistNativeBearerToken,
   resolveApiUrl,
 } from "./transport";
+import { getT } from "../i18n";
+import { authCatalog } from "../i18n/catalogs/auth";
+const t = getT(authCatalog);
 
 export type LoginRequest = components["schemas"]["LoginRequest"];
 export type LoginResponse = components["schemas"]["LoginResponse"];
@@ -98,14 +101,14 @@ export class ApiError extends Error {
     readonly retryAfter: string | null = null,
     readonly body?: unknown,
   ) {
-    super(`API request failed with HTTP ${String(status)}`);
+    super(
+      t("authProvider.apiRequestFailedWithHttp", { status: String(status) }),
+    );
   }
 }
 
 export class AuthRequestLockedError extends Error {
-  constructor(
-    message = "Protected API request blocked while authentication is locked",
-  ) {
+  constructor(message = t("authProvider.protectedApiRequestBlockedWhile")) {
     super(message);
     this.name = "AuthRequestLockedError";
   }
@@ -113,26 +116,20 @@ export class AuthRequestLockedError extends Error {
 
 export class StaleAuthEpochError extends Error {
   constructor() {
-    super(
-      "Protected API response discarded after authentication epoch changed",
-    );
+    super(t("authProvider.protectedApiResponseDiscardedAfter"));
     this.name = "StaleAuthEpochError";
   }
 }
 
 export class ProtectedTabBlockedError extends Error {
   constructor() {
-    super(
-      "Pop-up blocked by browser. Allow pop-ups for Florabase to open this file.",
-    );
+    super(t("authProvider.popUpBlockedByBrowser"));
     this.name = "ProtectedTabBlockedError";
   }
 }
 
 export class NativeFileActionUnavailableError extends Error {
-  constructor(
-    message = "Opening or downloading files is not available in this app build.",
-  ) {
+  constructor(message = t("authProvider.openingOrDownloadingFilesIs")) {
     super(message);
     this.name = "NativeFileActionUnavailableError";
   }
@@ -524,7 +521,7 @@ function validateCapability(capability: ProtectedRequestCapability): {
   const record = capabilityRecords.get(capability);
   if (!record) {
     throw new AuthRequestLockedError(
-      "Protected API request requires a valid active capability",
+      t("authProvider.protectedApiRequestRequiresA"),
     );
   }
   if (
@@ -720,7 +717,10 @@ async function executeProtectedFetch<T>(
       }),
     );
     if (externalSignal?.aborted) {
-      throw new DOMException("The operation was aborted.", "AbortError");
+      throw new DOMException(
+        t("authProvider.theOperationWasAborted"),
+        "AbortError",
+      );
     }
     if (!isCurrentContext()) throw new StaleAuthEpochError();
     if (!response.ok) {
@@ -963,7 +963,7 @@ export async function openProtectedTab({
 export function getSession(signal?: AbortSignal): Promise<SessionResponse> {
   if (signal?.aborted) {
     return Promise.reject(
-      new DOMException("The operation was aborted.", "AbortError"),
+      new DOMException(t("authProvider.theOperationWasAborted"), "AbortError"),
     );
   }
   const request = fetchJson<SessionResponse>("/api/v1/auth/session", {
@@ -972,7 +972,12 @@ export function getSession(signal?: AbortSignal): Promise<SessionResponse> {
   if (!signal) return request;
   return new Promise<SessionResponse>((resolve, reject) => {
     const onAbort = () => {
-      reject(new DOMException("The operation was aborted.", "AbortError"));
+      reject(
+        new DOMException(
+          t("authProvider.theOperationWasAborted"),
+          "AbortError",
+        ),
+      );
     };
     signal.addEventListener("abort", onAbort, { once: true });
     request.then(
@@ -1090,21 +1095,21 @@ export function revokeAllDeviceSessions(
 }
 
 function serviceFailureMessage(): string {
-  return "Florabase could not reach the authentication service. Please try again.";
+  return t("authProvider.florabaseCouldNotReachThe");
 }
 
 function loginErrorMessage(error: unknown): string {
   if (error instanceof ApiError && error.status === 401) {
-    return "The login name or password was not accepted.";
+    return t("authProvider.theLoginNameOrPassword");
   }
   if (error instanceof ApiError && error.status === 429) {
     const retry = error.retryAfter
-      ? ` Try again in ${error.retryAfter} seconds.`
-      : " Please wait before trying again.";
-    return `Too many login attempts.${retry}`;
+      ? t("authProvider.tryAgainInSeconds", { retryAfter: error.retryAfter })
+      : t("authProvider.pleaseWaitBeforeTryingAgain");
+    return t("authProvider.tooManyLoginAttempts", { retry });
   }
   if (error instanceof ApiError && error.status === 422) {
-    return "Check the login name and password, then try again.";
+    return t("authProvider.checkTheLoginNameAnd");
   }
   return serviceFailureMessage();
 }
@@ -1207,7 +1212,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           login_name: current.session.login_name,
           display_name: current.session.display_name,
         },
-        message: "Your session expired. Sign in again to continue.",
+        message: t("authProvider.yourSessionExpiredSignIn"),
       });
     },
     [commitState, isActiveProvider],
@@ -1348,7 +1353,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               trimmedLabel !== ""
                 ? trimmedLabel
                 : await loadDefaultDeviceLabel();
-            const deviceLabel = rawLabel.slice(0, 120) || "Android device";
+            const deviceLabel =
+              rawLabel.slice(0, 120) || t("authProvider.androidDevice");
             const created = await createDeviceSession({
               login_name: payload.login_name,
               password: payload.password,
@@ -1465,7 +1471,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               trimmedLabel !== ""
                 ? trimmedLabel
                 : await loadDefaultDeviceLabel();
-            const deviceLabel = rawLabel.slice(0, 120) || "Android device";
+            const deviceLabel =
+              rawLabel.slice(0, 120) || t("authProvider.androidDevice");
             const created = await createDeviceSession({
               login_name: payload.login_name,
               password: payload.password,
@@ -1705,8 +1712,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         commitState({
           status: "logout-failed",
-          message:
-            "Logout could not be confirmed. Your server session may still be active.",
+          message: t("authProvider.logoutCouldNotBeConfirmed"),
           session,
           csrfToken,
         });

@@ -1,6 +1,9 @@
 import { lazy, Suspense } from "react";
 import { loadWorkspaceChunk } from "../components/workspaceChunk";
 import type { GeographyView } from "./routes";
+import { getT } from "../i18n";
+import { geographyCatalog } from "../i18n/catalogs/geography";
+const t = getT(geographyCatalog);
 
 const NativeRanges = lazy(() =>
   loadWorkspaceChunk(async () => ({
@@ -44,7 +47,11 @@ export function GeographyWorkspace({
   startCreating?: boolean;
 }) {
   return (
-    <Suspense fallback={<p role="status">Loading geography view…</p>}>
+    <Suspense
+      fallback={
+        <p role="status">{t("geographyWorkspace.loadingGeographyView")}</p>
+      }
+    >
       {view === "overview" ? (
         <Overview />
       ) : view === "native-ranges" ? (

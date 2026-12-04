@@ -21,6 +21,9 @@ import {
   removeBotanicalNativeRange,
   type BotanicalNativeRangeResponse,
 } from "./api";
+import { getT } from "../i18n";
+import { botanicalProfilesCatalog } from "../i18n/catalogs/botanicalProfiles";
+const t = getT(botanicalProfilesCatalog);
 
 type LoadState =
   | {
@@ -127,7 +130,9 @@ export function BotanicalNativeRangeManager({
       setSelectedPlaceId("");
       setMutation({
         status: "success",
-        message: `${added.geographic_place_path} was added to the native range.`,
+        message: t("botanicalNativeRangeManager.wasAddedToTheNative", {
+          geographic_place_path: added.geographic_place_path,
+        }),
       });
     } catch (error: unknown) {
       if (error instanceof ApiError && error.status === 401) {
@@ -136,19 +141,21 @@ export function BotanicalNativeRangeManager({
       } else if (error instanceof ApiError && error.status === 409)
         setMutation({
           status: "error",
-          message: "That geographic place is already in this native range.",
+          message: t(
+            "botanicalNativeRangeManager.thatGeographicPlaceIsAlready",
+          ),
         });
       else if (error instanceof ApiError && error.status === 403)
         setMutation({
           status: "error",
-          message:
-            "Florabase could not authorize this native-range change. Refresh and try again.",
+          message: t(
+            "botanicalNativeRangeManager.florabaseCouldNotAuthorizeThis",
+          ),
         });
       else
         setMutation({
           status: "error",
-          message:
-            "Florabase could not add this native range. Check the connection and try again.",
+          message: t("botanicalNativeRangeManager.florabaseCouldNotAddThis"),
         });
     }
   }
@@ -172,7 +179,9 @@ export function BotanicalNativeRangeManager({
       setFocusPlaceId(null);
       setMutation({
         status: "success",
-        message: `${range.geographic_place_path} was removed from the native range.`,
+        message: t("botanicalNativeRangeManager.wasRemovedFromTheNative", {
+          geographic_place_path: range.geographic_place_path,
+        }),
       });
       requestAnimationFrame(focusSelector);
     } catch (error: unknown) {
@@ -181,8 +190,7 @@ export function BotanicalNativeRangeManager({
       else
         setMutation({
           status: "error",
-          message:
-            "Florabase could not remove this native range. Check the connection and try again.",
+          message: t("botanicalNativeRangeManager.florabaseCouldNotRemoveThis"),
         });
     }
   }
@@ -190,7 +198,9 @@ export function BotanicalNativeRangeManager({
   return (
     <section className="native-range" aria-labelledby="native-range-title">
       <div>
-        <h4 id="native-range-title">Native range</h4>
+        <h4 id="native-range-title">
+          {t("botanicalNativeRangeManager.nativeRange")}
+        </h4>
       </div>
       <NativeRangeEnrichmentPanel
         key={identityId}
@@ -200,10 +210,12 @@ export function BotanicalNativeRangeManager({
           setAttempt((value) => value + 1);
         }}
       />
-      {load.status === "loading" && <p>Loading native range…</p>}
+      {load.status === "loading" && (
+        <p>{t("botanicalNativeRangeManager.loadingNativeRange")}</p>
+      )}
       {load.status === "error" && (
         <div className="notice notice--error" role="alert">
-          <p>Florabase could not load this native range.</p>
+          <p>{t("botanicalNativeRangeManager.florabaseCouldNotLoadThis")}</p>
           <button
             type="button"
             onClick={() => {
@@ -211,7 +223,7 @@ export function BotanicalNativeRangeManager({
               setAttempt((value) => value + 1);
             }}
           >
-            Retry native range
+            {t("botanicalNativeRangeManager.retryNativeRange")}
           </button>
         </div>
       )}
@@ -219,7 +231,7 @@ export function BotanicalNativeRangeManager({
         <>
           {load.ranges.length === 0 ? (
             <p className="profile-empty">
-              No structured native range recorded.
+              {t("botanicalNativeRangeManager.noStructuredNativeRangeRecorded")}
             </p>
           ) : (
             <ul className="native-range-list">
@@ -239,12 +251,15 @@ export function BotanicalNativeRangeManager({
                           ? addedButtonRef
                           : undefined
                       }
-                      aria-label={`Remove ${range.geographic_place_name} from native range`}
+                      aria-label={t(
+                        "botanicalNativeRangeManager.removeFromNativeRange",
+                        { geographic_place_name: range.geographic_place_name },
+                      )}
                       onClick={() => {
                         void removeRange(range);
                       }}
                     >
-                      Remove
+                      {t("botanicalNativeRangeManager.remove")}
                     </button>
                   )}
                 </li>
@@ -264,17 +279,19 @@ export function BotanicalNativeRangeManager({
                 });
               }}
             >
-              Manage native range
+              {t("botanicalNativeRangeManager.manageNativeRange")}
             </button>
           ) : (
             <>
               <div className="native-range-add">
                 <ReferencePicker
                   id={`native-range-place-${identityId}`}
-                  label="Geographic place"
+                  label={t("botanicalNativeRangeManager.geographicPlace")}
                   describedBy={`native-range-help-${identityId}`}
                   openOnFocus={false}
-                  placeholder="Choose an exact named area"
+                  placeholder={t(
+                    "botanicalNativeRangeManager.chooseAnExactNamedArea",
+                  )}
                   disabled={pending || availablePlaces.length === 0}
                   choices={availablePlaces.map((place) => ({
                     id: place.id,
@@ -302,7 +319,7 @@ export function BotanicalNativeRangeManager({
                       );
                     }}
                   >
-                    Done
+                    {t("botanicalNativeRangeManager.done")}
                   </ActionButton>
                   <button
                     type="button"
@@ -311,19 +328,23 @@ export function BotanicalNativeRangeManager({
                       void addRange();
                     }}
                   >
-                    {pending ? "Saving…" : "Add place"}
+                    {pending
+                      ? t("botanicalNativeRangeManager.saving")
+                      : t("botanicalNativeRangeManager.addPlace")}
                   </button>
                 </div>
               </div>
               <FieldHelp id={`native-range-help-${identityId}`}>
-                Select an exact named area. Manage available places in{" "}
-                <a href="#/geography">Geography</a>.
+                {t.rich("botanicalNativeRangeManager.selectAnExactNamedArea", {
+                  a: (chunks) => <a href="#/geography">{chunks}</a>,
+                })}
               </FieldHelp>
             </>
           )}
-          <InfoDisclosure label="About native range">
-            Native range describes where the taxon is considered native. It is
-            separate from collection origin and current location.
+          <InfoDisclosure
+            label={t("botanicalNativeRangeManager.aboutNativeRange")}
+          >
+            {t("botanicalNativeRangeManager.nativeRangeDescribesWhereThe")}
           </InfoDisclosure>
         </>
       )}

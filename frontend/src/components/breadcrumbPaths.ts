@@ -1,4 +1,7 @@
 import type { MouseEventHandler } from "react";
+import { getT } from "../i18n";
+import { componentsCatalog } from "../i18n/catalogs/components";
+const t = getT(componentsCatalog);
 
 export interface BreadcrumbItem {
   label: string;
@@ -6,14 +9,14 @@ export interface BreadcrumbItem {
   onClick?: MouseEventHandler<HTMLAnchorElement>;
 }
 export const breadcrumbGroups = new Set([
-  "Collection",
-  "Activity",
-  "Explore",
-  "Sourcing",
-  "Reference",
-  "Tools",
-  "Application",
-  "Settings",
+  t("breadcrumbPaths.collection"),
+  t("breadcrumbPaths.activity"),
+  t("breadcrumbPaths.explore"),
+  t("breadcrumbPaths.sourcing"),
+  t("breadcrumbPaths.reference"),
+  t("breadcrumbPaths.tools"),
+  t("breadcrumbPaths.application"),
+  t("breadcrumbPaths.settings"),
 ]);
 
 /** Root workspaces share the same group/current-page convention; record/task paths own theirs. */
@@ -34,7 +37,12 @@ export function workspaceBreadcrumbs(
 
 /** A workspace group with its own home page links there (#/collection …). */
 export function workspaceHomeHref(group: string): string | undefined {
-  return ["Collection", "Activity", "Explore", "Sourcing"].includes(group)
+  return [
+    t("breadcrumbPaths.collection"),
+    t("breadcrumbPaths.activity"),
+    t("breadcrumbPaths.explore"),
+    t("breadcrumbPaths.sourcing"),
+  ].includes(group)
     ? `#/${group.toLowerCase()}`
     : undefined;
 }

@@ -1,4 +1,7 @@
 import type { EventResponse } from "../events/api";
+import { getT } from "../i18n";
+import { timelineCatalog } from "../i18n/catalogs/timeline";
+const t = getT(timelineCatalog);
 
 /**
  * Almanac geometry and grouping (Specimen Sheet, M6B). Pure functions only.
@@ -10,18 +13,18 @@ import type { EventResponse } from "../events/api";
 export type PartialDate = NonNullable<EventResponse["occurred_on"]>;
 
 const monthNames = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
+  t("almanac.january"),
+  t("almanac.february"),
+  t("almanac.march"),
+  t("almanac.april"),
+  t("almanac.may"),
+  t("almanac.june"),
+  t("almanac.july"),
+  t("almanac.august"),
+  t("almanac.september"),
+  t("almanac.october"),
+  t("almanac.november"),
+  t("almanac.december"),
 ];
 
 /** Months since year 0, so ranges are simple integer arithmetic. */
@@ -128,11 +131,14 @@ export function precisionGroups<T extends { occurred_on: PartialDate | null }>(
   for (const entry of entries) {
     const date = entry.occurred_on;
     const heading = !date
-      ? "Date not recorded"
+      ? t("almanac.dateNotRecorded")
       : date.precision === "year"
-        ? `${String(date.year)} · month not recorded`
+        ? t("almanac.monthNotRecorded", { year: String(date.year) })
         : date.precision === "month"
-          ? `${monthNames[(date.month ?? 1) - 1]} ${String(date.year)} · day not recorded`
+          ? t("almanac.dayNotRecorded", {
+              value: monthNames[(date.month ?? 1) - 1],
+              year: String(date.year),
+            })
           : `${monthNames[(date.month ?? 1) - 1]} ${String(date.year)}`;
     const last = groups.at(-1);
     if (last?.heading === heading) last.entries.push(entry);
@@ -149,8 +155,10 @@ function dayNumber(isoDay: string): number {
 /** "today", "tomorrow", "in 3 days", "2 days overdue" relative to the server's today. */
 export function dueLabel(due: string, today: string): string {
   const days = Math.round(dayNumber(due) - dayNumber(today));
-  if (days === 0) return "today";
-  if (days === 1) return "tomorrow";
-  if (days > 1) return `in ${String(days)} days`;
-  return days === -1 ? "1 day overdue" : `${String(-days)} days overdue`;
+  if (days === 0) return t("almanac.today");
+  if (days === 1) return t("almanac.tomorrow");
+  if (days > 1) return t("almanac.inDays", { days: String(days) });
+  return days === -1
+    ? t("almanac.n1DayOverdue")
+    : t("almanac.daysOverdue", { value: String(-days) });
 }

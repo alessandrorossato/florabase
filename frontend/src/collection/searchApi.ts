@@ -1,5 +1,8 @@
 import type { components } from "../api/schema";
 import { requestJson, type ProtectedRequestCapability } from "../auth/api";
+import { getT } from "../i18n";
+import { collectionCatalog } from "../i18n/catalogs/collection";
+const t = getT(collectionCatalog);
 
 export type SearchKind = components["schemas"]["SearchKind"];
 export type SearchResponse = components["schemas"]["SearchResponse"];
@@ -112,21 +115,21 @@ export function getSearch(
 
 /** Singular record-kind names, shared by Dashboard search and the command palette. */
 export const searchKindLabels: Record<SearchKind, string> = {
-  seed_lot: "Seed lot",
-  sowing: "Sowing",
-  plant: "Plant",
-  plant_group: "Plant group",
-  harvest: "Harvest",
-  media_asset: "Media",
-  event: "Event",
-  botanical_identity: "Botanical identity",
-  botanical_profile: "Reference knowledge",
-  supplier: "Supplier",
-  order: "Order",
-  acquisition: "Acquisition",
-  location: "Location",
-  geographic_place: "Geographic place",
-  provenance_site: "Provenance site",
+  seed_lot: t("searchApi.seedLot"),
+  sowing: t("searchApi.sowing"),
+  plant: t("searchApi.plant"),
+  plant_group: t("searchApi.plantGroup"),
+  harvest: t("searchApi.harvest"),
+  media_asset: t("searchApi.media"),
+  event: t("searchApi.event"),
+  botanical_identity: t("searchApi.botanicalIdentity"),
+  botanical_profile: t("searchApi.referenceKnowledge"),
+  supplier: t("searchApi.supplier"),
+  order: t("searchApi.order"),
+  acquisition: t("searchApi.acquisition"),
+  location: t("searchApi.location"),
+  geographic_place: t("searchApi.geographicPlace"),
+  provenance_site: t("searchApi.provenanceSite"),
 };
 
 export const lifecycles: Partial<Record<SearchKind, string[]>> = {

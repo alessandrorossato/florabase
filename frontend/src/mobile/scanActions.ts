@@ -5,6 +5,9 @@
  */
 import type { ContextAction } from "../shell/recordContext";
 import { recordContext } from "../shell/recordContext";
+import { getT } from "../i18n";
+import { mobileCatalog } from "../i18n/catalogs/mobile";
+const t = getT(mobileCatalog);
 
 export type ScanTargetKind =
   "plant" | "plant-group" | "seed-lot" | "stored-material";
@@ -31,20 +34,20 @@ export function scanTarget(route: string): ScanTarget | null {
     if (kind === "plants")
       return {
         kind: "plant",
-        noun: "Plant",
+        noun: t("scanActions.plant"),
         recordId,
         apiPath: `/api/v1/plants/${recordId}`,
       };
     if (kind === "plant-groups")
       return {
         kind: "plant-group",
-        noun: "Plant group",
+        noun: t("scanActions.plantGroup"),
         recordId,
         apiPath: `/api/v1/plant-groups/${recordId}`,
       };
     return {
       kind: "seed-lot",
-      noun: "Seed lot",
+      noun: t("scanActions.seedLot"),
       recordId,
       apiPath: `/api/v1/seed-lots/${recordId}`,
     };
@@ -54,7 +57,7 @@ export function scanTarget(route: string): ScanTarget | null {
     const [, harvestId, inventoryId] = material;
     return {
       kind: "stored-material",
-      noun: "Stored material",
+      noun: t("scanActions.storedMaterial"),
       recordId: inventoryId,
       harvestId,
       apiPath: `/api/v1/harvests/${harvestId}`,

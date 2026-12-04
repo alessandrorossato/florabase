@@ -4,6 +4,9 @@ import { recordCategories } from "../saved-views/state";
 import { ancestry, graphIndex } from "./graph";
 import type { Tree } from "./api";
 import { scopes, recordLabels, type TaxonomyState } from "./state";
+import { getT } from "../i18n";
+import { taxonomyCatalog } from "../i18n/catalogs/taxonomy";
+const t = getT(taxonomyCatalog);
 
 export function TaxonomyFilters({
   data,
@@ -21,7 +24,7 @@ export function TaxonomyFilters({
   return (
     <>
       <DirectoryFilterSelect
-        label="Collection representation"
+        label={t("taxonomyFilters.collectionRepresentation")}
         value={state.scope}
         options={scopes}
         onChange={(scope) => {
@@ -29,14 +32,12 @@ export function TaxonomyFilters({
         }}
       />
       <p className="field-help">
-        Living means active Plants or Plant groups and is included in Current.
-        Historical means retained records with no Current evidence anywhere.
+        {t("taxonomyFilters.livingMeansActivePlantsOr")}
       </p>
       <fieldset className="taxonomy-filter-categories">
-        <legend>Collection record types</legend>
+        <legend>{t("taxonomyFilters.collectionRecordTypes")}</legend>
         <p className="field-help">
-          Selections use OR. None selected means all categories. Living + Seeds
-          returns no identities.
+          {t("taxonomyFilters.selectionsUseOrNoneSelected")}
         </p>
         {recordCategories.map((category) => (
           <label key={category}>
@@ -57,12 +58,12 @@ export function TaxonomyFilters({
         ))}
       </fieldset>
       <fieldset>
-        <legend>Taxonomic hierarchy</legend>
+        <legend>{t("taxonomyFilters.taxonomicHierarchy")}</legend>
         {(
           [
-            ["family", "Family"],
-            ["genus", "Genus"],
-            ["species", "Species"],
+            ["family", t("taxonomyFilters.family")],
+            ["genus", t("taxonomyFilters.genus")],
+            ["species", t("taxonomyFilters.species")],
           ] as const
         ).map(([rank, label]) => {
           const parent =
@@ -85,7 +86,14 @@ export function TaxonomyFilters({
               options={[
                 {
                   value: "",
-                  label: `All represented ${rank === "family" ? "families" : rank === "genus" ? "genera" : "species"}`,
+                  label: t("taxonomyFilters.allRepresented", {
+                    value:
+                      rank === "family"
+                        ? "families"
+                        : rank === "genus"
+                          ? "genera"
+                          : "species",
+                  }),
                 },
                 ...options.map((n) => ({
                   value: n.taxon.source_taxon_id,
@@ -105,15 +113,10 @@ export function TaxonomyFilters({
           );
         })}
         {state.branch && !index.nodes.has(state.branch) && (
-          <p role="status">
-            Focused branch is no longer eligible. Clear hierarchy focus to show
-            available branches.
-          </p>
+          <p role="status">{t("taxonomyFilters.focusedBranchIsNoLonger")}</p>
         )}
         <p className="field-help">
-          Source-backed branch focus applies to List and Tree. Selecting a
-          parent clears downstream selections. It does not change collection
-          eligibility or the selected taxon's counts.
+          {t("taxonomyFilters.sourceBackedBranchFocusApplies")}
         </p>
         {state.branch && (
           <ActionButton
@@ -122,20 +125,29 @@ export function TaxonomyFilters({
               update({ ...state, branch: undefined });
             }}
           >
-            Clear hierarchy focus
+            {t("taxonomyFilters.clearHierarchyFocus")}
           </ActionButton>
         )}
       </fieldset>
       <fieldset>
-        <legend>Taxonomic status</legend>
+        <legend>{t("taxonomyFilters.taxonomicStatus")}</legend>
         <DirectoryFilterSelect
-          label="Source placement"
+          label={t("taxonomyFilters.sourcePlacement")}
           value={state.status ?? "all"}
           options={[
-            { value: "all", label: "All identities" },
-            { value: "accepted", label: "Accepted placement" },
-            { value: "synonym", label: "Linked synonym placement" },
-            { value: "unlinked", label: "Needs review / unlinked" },
+            { value: "all", label: t("taxonomyFilters.allIdentities") },
+            {
+              value: "accepted",
+              label: t("taxonomyFilters.acceptedPlacement"),
+            },
+            {
+              value: "synonym",
+              label: t("taxonomyFilters.linkedSynonymPlacement"),
+            },
+            {
+              value: "unlinked",
+              label: t("taxonomyFilters.needsReviewUnlinked"),
+            },
           ]}
           onChange={(status) => {
             update({
@@ -147,20 +159,24 @@ export function TaxonomyFilters({
           }}
         />
         <p className="field-help">
-          Only confirmed source evidence qualifies. Synonyms retain their local
-          name and accepted placement; unresolved identities have no inferred
-          branch. An absent source cannot validate saved placements.
+          {t("taxonomyFilters.onlyConfirmedSourceEvidenceQualifies")}
         </p>
       </fieldset>
       <fieldset>
-        <legend>Media availability</legend>
+        <legend>{t("taxonomyFilters.mediaAvailability")}</legend>
         <DirectoryFilterSelect
-          label="Stored cover thumbnail"
+          label={t("taxonomyFilters.storedCoverThumbnail")}
           value={state.media ?? "all"}
           options={[
-            { value: "all", label: "All identities" },
-            { value: "with", label: "With stored cover thumbnail" },
-            { value: "without", label: "Without stored cover thumbnail" },
+            { value: "all", label: t("taxonomyFilters.allIdentities") },
+            {
+              value: "with",
+              label: t("taxonomyFilters.withStoredCoverThumbnail"),
+            },
+            {
+              value: "without",
+              label: t("taxonomyFilters.withoutStoredCoverThumbnail"),
+            },
           ]}
           onChange={(media) => {
             update({
@@ -170,23 +186,24 @@ export function TaxonomyFilters({
           }}
         />
         <p className="field-help">
-          Filters eligible identities and their represented branches. A
-          remote-only or unavailable cover has no stored thumbnail; this does
-          not mean the identity has no cover.
+          {t("taxonomyFilters.filtersEligibleIdentitiesAndTheir")}
         </p>
       </fieldset>
       <fieldset className="taxonomy-filter-categories">
-        <legend>Display preferences</legend>
+        <legend>{t("taxonomyFilters.displayPreferences")}</legend>
         {state.view === "tree" ? (
           <>
             <DirectoryFilterSelect
-              label="Show ranks through"
+              label={t("taxonomyFilters.showRanksThrough")}
               value={state.through ?? "all"}
               options={[
-                { value: "all", label: "Every source rank" },
-                { value: "family", label: "Through family" },
-                { value: "genus", label: "Through genus" },
-                { value: "species", label: "Through species" },
+                { value: "all", label: t("taxonomyFilters.everySourceRank") },
+                { value: "family", label: t("taxonomyFilters.throughFamily") },
+                { value: "genus", label: t("taxonomyFilters.throughGenus") },
+                {
+                  value: "species",
+                  label: t("taxonomyFilters.throughSpecies"),
+                },
               ]}
               onChange={(through) => {
                 update({
@@ -206,11 +223,10 @@ export function TaxonomyFilters({
                   });
                 }}
               />
-              Show representative node thumbnails
+              {t("taxonomyFilters.showRepresentativeNodeThumbnails")}
             </label>
             <p className="field-help">
-              Tree depth limits the display, not identity counts. Intermediate
-              source ranks retain their actual edges.
+              {t("taxonomyFilters.treeDepthLimitsTheDisplay")}
             </p>
           </>
         ) : (
@@ -225,16 +241,15 @@ export function TaxonomyFilters({
                 });
               }}
             />
-            Show every source rank
+            {t("taxonomyFilters.showEverySourceRank")}
           </label>
         )}
         <label>
           <input type="checkbox" checked disabled />
-          Represented branches only
+          {t("taxonomyFilters.representedBranchesOnly")}
         </label>
         <p className="field-help">
-          This collection-pruned API does not browse worldwide WFO taxonomy.
-          Graph controls offer Focus selected branch.
+          {t("taxonomyFilters.thisCollectionPrunedApiDoes")}
         </p>
       </fieldset>
     </>

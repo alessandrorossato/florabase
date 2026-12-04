@@ -20,6 +20,9 @@ import {
   type PurchaseResolution,
   type PurchaseSeedPage,
 } from "./purchaseApi";
+import { getT } from "../i18n";
+import { ordersCatalog } from "../i18n/catalogs/orders";
+const t = getT(ordersCatalog);
 
 export function OrderTransaction({
   order,
@@ -31,29 +34,30 @@ export function OrderTransaction({
   return (
     <section
       className="order-transaction"
-      aria-label="Order transaction information"
+      aria-label={t("purchaseContext.orderTransactionInformation")}
     >
-      <h4>Order transaction information</h4>
+      <h4>{t("purchaseContext.orderTransactionInformation")}</h4>
       <a href={`#/orders/${order.id}`}>{orderTitle(order)}</a>
       <dl>
         {showSupplier && (
           <div>
-            <dt>Order Supplier</dt>
-            <dd>{order.supplier?.name ?? "Supplier unknown"}</dd>
+            <dt>{t("purchaseContext.orderSupplier")}</dt>
+            <dd>
+              {order.supplier?.name ?? t("purchaseContext.supplierUnknown")}
+            </dd>
           </div>
         )}
         <div>
-          <dt>Order date</dt>
+          <dt>{t("purchaseContext.orderDate")}</dt>
           <dd>{orderDate(order.ordered_on)}</dd>
         </div>
         <div>
-          <dt>Order total</dt>
+          <dt>{t("purchaseContext.orderTotal")}</dt>
           <dd>{orderPrice(order)}</dd>
         </div>
       </dl>
       <p className="field-help">
-        Total transaction information only; this is not the price of this seed
-        lot. No allocation or division between lots.
+        {t("purchaseContext.totalTransactionInformationOnlyThis")}
       </p>
     </section>
   );
@@ -157,30 +161,34 @@ export function PurchaseContextDialog({
   }
   return (
     <TaskDialog
-      title="Review purchase context"
+      title={t("purchaseContext.reviewPurchaseContext")}
       className="order-review-dialog"
       dismissOnBackdrop
       onClose={() => {
         if (!pending) onCancel();
       }}
     >
-      <h3>Review purchase context</h3>
+      <h3>{t("purchaseContext.reviewPurchaseContext")}</h3>
       {review ? (
         <>
           <p className="purchase-target">
             {seedLotId ? (
               <>
-                Physical seed lot:{" "}
-                <a href={`#/seeds/${seedLotId}`}>{seedLotLabel ?? seedLotId}</a>
+                {t.rich("purchaseContext.physicalSeedLot", {
+                  value: seedLotLabel ?? seedLotId,
+                  a: (chunks) => <a href={`#/seeds/${seedLotId}`}>{chunks}</a>,
+                })}
               </>
             ) : (
-              "New physical seed lot draft"
+              t("purchaseContext.newPhysicalSeedLotDraft")
             )}
           </p>
           <OrderTransaction order={review.order} />
           {review.current.order_id && review.current.order_id !== orderId && (
             <p>
-              This replaces the current Order link ({review.current.order_id}).
+              {t("purchaseContext.thisReplacesTheCurrentOrder", {
+                order_id: review.current.order_id,
+              })}
             </p>
           )}
           {review.stored &&
@@ -189,32 +197,37 @@ export function PurchaseContextDialog({
               JSON.stringify(review.stored.acquisition_date) !==
                 JSON.stringify(review.current.acquisition_date)) && (
               <p className="notice">
-                Saved acquisition context:{" "}
-                {sourceName(review.stored.source_kind)} ·{" "}
-                {review.stored_supplier?.name ?? "Supplier unknown"} ·{" "}
-                {orderDate(review.stored.acquisition_date)}. The changes below
-                include your acquisition draft; Apply saves them now.
+                {t("purchaseContext.savedAcquisitionContext", {
+                  sourceName: sourceName(review.stored.source_kind),
+                })}{" "}
+                {review.stored_supplier?.name ??
+                  t("purchaseContext.supplierUnknown")}{" "}
+                {t("purchaseContext.theChangesBelowIncludeYour", {
+                  orderDate: orderDate(review.stored.acquisition_date),
+                })}
               </p>
             )}
           <dl className="purchase-changes">
             <div>
-              <dt>Source</dt>
+              <dt>{t("purchaseContext.source")}</dt>
               <dd>
                 {sourceName(review.current.source_kind)} →{" "}
                 {sourceName(review.proposed_source)}
               </dd>
             </div>
             <div>
-              <dt>SeedLot Supplier</dt>
+              <dt>{t("purchaseContext.seedlotSupplier")}</dt>
               <dd>
-                {review.current_supplier?.name ?? "Unknown"} →{" "}
+                {review.current_supplier?.name ?? t("purchaseContext.unknown")}{" "}
+                →{" "}
                 {useSupplier
                   ? review.order.supplier?.name
-                  : (review.current_supplier?.name ?? "Unknown")}
+                  : (review.current_supplier?.name ??
+                    t("purchaseContext.unknown"))}
               </dd>
             </div>
             <div>
-              <dt>Acquisition date</dt>
+              <dt>{t("purchaseContext.acquisitionDate")}</dt>
               <dd>
                 {orderDate(review.current.acquisition_date)} →{" "}
                 {orderDate(
@@ -236,8 +249,8 @@ export function PurchaseContextDialog({
                 }}
               />{" "}
               {review.supplier_action === "replace"
-                ? "Replace known Supplier: use Order supplier"
-                : "Fill unknown Supplier from Order"}
+                ? t("purchaseContext.replaceKnownSupplierUseOrder")
+                : t("purchaseContext.fillUnknownSupplierFromOrder")}
             </label>
           )}
           {review.date_action !== "keep" && (
@@ -251,9 +264,9 @@ export function PurchaseContextDialog({
                 }}
               />{" "}
               {review.date_action === "replace"
-                ? "Replace acquisition date with Order date"
-                : "Use Order date as acquisition date"}{" "}
-              (proposed copy; receipt may be later)
+                ? t("purchaseContext.replaceAcquisitionDateWithOrder")
+                : t("purchaseContext.useOrderDateAsAcquisition")}{" "}
+              {t("purchaseContext.proposedCopyReceiptMayBe")}
             </label>
           )}
           {review.conflict && (
@@ -261,18 +274,15 @@ export function PurchaseContextDialog({
               {review.conflict}
             </p>
           )}
-          <p>
-            Identity, quantity, Origin/provenance, Location, harvest date and
-            lineage stay unchanged.
-          </p>
+          <p>{t("purchaseContext.identityQuantityOriginProvenanceLocation")}</p>
           <p className="field-help">
             {seedLotId
-              ? "Apply saves these acquisition fields now. Other form drafts remain unsaved."
-              : "Apply prepares this draft. The SeedLot is saved only when you create it; Order changes are checked again then."}
+              ? t("purchaseContext.applySavesTheseAcquisitionFields")
+              : t("purchaseContext.applyPreparesThisDraftThe")}
           </p>
         </>
       ) : (
-        <p role="status">Loading purchase preview…</p>
+        <p role="status">{t("purchaseContext.loadingPurchasePreview")}</p>
       )}
       {error && (
         <p role="alert" className="notice notice--error">
@@ -289,7 +299,9 @@ export function PurchaseContextDialog({
           }
           onClick={() => void apply()}
         >
-          {pending ? "Applying…" : "Apply purchase context"}
+          {pending
+            ? t("purchaseContext.applying")
+            : t("purchaseContext.applyPurchaseContext")}
         </button>
         <button
           type="button"
@@ -297,7 +309,7 @@ export function PurchaseContextDialog({
           disabled={pending}
           onClick={onCancel}
         >
-          Cancel
+          {t("purchaseContext.cancel")}
         </button>
         {error && (
           <ActionButton
@@ -309,7 +321,7 @@ export function PurchaseContextDialog({
               setAttempt((value) => value + 1);
             }}
           >
-            Refresh purchase preview
+            {t("purchaseContext.refreshPurchasePreview")}
           </ActionButton>
         )}
       </div>
@@ -393,17 +405,16 @@ export function LinkExistingSeedLot({
     (offset > 0 || offset + current.items.length < current.total);
   return (
     <TaskDialog
-      title="Link existing seed lot"
+      title={t("purchaseContext.linkExistingSeedLot")}
       className="order-link-dialog"
       dismissOnBackdrop
       onClose={onCancel}
     >
-      <h3>Link existing seed lot</h3>
-      <p>
-        Purchased, purchased-fruit and Unknown sources are eligible for review.
-        Other sources must be corrected explicitly in SeedLot edit first.
-      </p>
-      <label htmlFor="purchase-seed-search">Find a seed lot</label>
+      <h3>{t("purchaseContext.linkExistingSeedLot")}</h3>
+      <p>{t("purchaseContext.purchasedPurchasedFruitAndUnknown")}</p>
+      <label htmlFor="purchase-seed-search">
+        {t("purchaseContext.findASeedLot")}
+      </label>
       <input
         id="purchase-seed-search"
         type="search"
@@ -423,15 +434,17 @@ export function LinkExistingSeedLot({
               setAttempt((value) => value + 1);
             }}
           >
-            Retry seed lots
+            {t("purchaseContext.retrySeedLots")}
           </button>
         </div>
       ) : !current ? (
-        <p role="status">Loading seed lots…</p>
+        <p role="status">{t("purchaseContext.loadingSeedLots")}</p>
       ) : (
         <>
           <p className="order-link-count">
-            {current.total} eligible physical seed lots
+            {t("purchaseContext.eligiblePhysicalSeedLots", {
+              total: String(current.total),
+            })}
           </p>
           <ul className="order-link-list">
             {current.items.map((lot) => (
@@ -447,11 +460,11 @@ export function LinkExistingSeedLot({
                   <strong>{lot.label}</strong>
                   <span className="order-link-meta">
                     {sourceName(lot.source_kind)} ·{" "}
-                    {lot.supplier?.name ?? "Supplier unknown"}
+                    {lot.supplier?.name ?? t("purchaseContext.supplierUnknown")}
                   </span>
                   {lot.order_id && (
                     <span className="order-link-status">
-                      Already linked to an Order
+                      {t("purchaseContext.alreadyLinkedToAnOrder")}
                     </span>
                   )}
                 </button>
@@ -469,7 +482,7 @@ export function LinkExistingSeedLot({
                 setOffset((value) => Math.max(0, value - 50));
               }}
             >
-              Previous seed choices
+              {t("purchaseContext.previousSeedChoices")}
             </button>
           )}
           {hasPagination && offset + current.items.length < current.total && (
@@ -479,12 +492,12 @@ export function LinkExistingSeedLot({
                 setOffset((value) => value + 50);
               }}
             >
-              Next seed choices
+              {t("purchaseContext.nextSeedChoices")}
             </button>
           )}
         </div>
         <button type="button" className="button--secondary" onClick={onCancel}>
-          Cancel
+          {t("purchaseContext.cancel")}
         </button>
       </div>
     </TaskDialog>

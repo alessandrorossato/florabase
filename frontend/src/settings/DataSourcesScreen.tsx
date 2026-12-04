@@ -10,23 +10,26 @@ import {
   type SystemReferences,
 } from "./api";
 import "./settings.css";
+import { getT } from "../i18n";
+import { settingsCatalog } from "../i18n/catalogs/settings";
+const t = getT(settingsCatalog);
 
 const sources = [
   {
-    name: "World Flora Online (WFO)",
-    use: "Taxonomy: accepted names and classification",
-    access:
-      "Local reviewed snapshot; provisioned automatically in the background when enabled, or mounted manually",
+    name: t("dataSourcesScreen.worldFloraOnlineWfo"),
+    use: t("dataSourcesScreen.taxonomyAcceptedNamesAndClassification"),
+    access: t(
+      "dataSourcesScreen.localReviewedSnapshotProvisionedAutomatically",
+    ),
     licence: "CC0",
     where: "#/taxonomy",
     website: "https://www.worldfloraonline.org/",
     dataset: "https://doi.org/10.5281/zenodo.20782718",
   },
   {
-    name: "Kew WCVP",
-    use: "Reviewable native-range proposals",
-    access:
-      "Local sealed index; provisioned automatically in the background when enabled, or mounted manually",
+    name: t("dataSourcesScreen.kewWcvp"),
+    use: t("dataSourcesScreen.reviewableNativeRangeProposals"),
+    access: t("dataSourcesScreen.localSealedIndexProvisionedAutomatically"),
     licence: "CC BY 3.0",
     where: "#/native-ranges",
     website: "https://powo.science.kew.org/about-wcvp",
@@ -34,38 +37,37 @@ const sources = [
   },
   {
     name: "GBIF",
-    use: "Reference links on botanical identities and occurrence evidence for one identity at a time",
-    access:
-      "Online, only when you search, confirm or refresh a GBIF link, or press Load on a confirmed link",
-    licence: "Per dataset",
+    use: t("dataSourcesScreen.referenceLinksOnBotanicalIdentities"),
+    access: t("dataSourcesScreen.onlineOnlyWhenYouSearch"),
+    licence: t("dataSourcesScreen.perDataset"),
     where: "#/species-distribution",
     website: "https://www.gbif.org/",
     dataset: "https://techdocs.gbif.org/en/openapi/",
   },
   {
-    name: "Natural Earth",
-    use: "Map boundaries for overview maps",
-    access: "Bundled with Florabase, works offline",
-    licence: "Public domain",
+    name: t("dataSourcesScreen.naturalEarth"),
+    use: t("dataSourcesScreen.mapBoundariesForOverviewMaps"),
+    access: t("dataSourcesScreen.bundledWithFlorabaseWorksOffline"),
+    licence: t("dataSourcesScreen.publicDomain"),
     where: "#/map",
     website: "https://www.naturalearthdata.com/",
     dataset:
       "https://www.naturalearthdata.com/downloads/110m-cultural-vectors/110m-admin-0-details/",
   },
   {
-    name: "OpenStreetMap tiles",
-    use: "Optional street-level basemap",
-    access: "Off unless the operator enables it in runtime-config.js",
-    licence: "ODbL, provider policy applies",
+    name: t("dataSourcesScreen.openstreetmapTiles"),
+    use: t("dataSourcesScreen.optionalStreetLevelBasemap"),
+    access: t("dataSourcesScreen.offUnlessTheOperatorEnables"),
+    licence: t("dataSourcesScreen.odblProviderPolicyApplies"),
     where: "#/map",
     website: "https://www.openstreetmap.org/copyright",
     dataset: "https://operations.osmfoundation.org/policies/tiles/",
   },
   {
-    name: "Your own data (CSV)",
-    use: "Bulk import and export of collection records",
-    access: "Guided import with preview; nothing is written before you confirm",
-    licence: "Yours",
+    name: t("dataSourcesScreen.yourOwnDataCsv"),
+    use: t("dataSourcesScreen.bulkImportAndExportOf"),
+    access: t("dataSourcesScreen.guidedImportWithPreviewNothing"),
+    licence: t("dataSourcesScreen.yours"),
     where: "#/import-export",
   },
 ] as const;
@@ -100,7 +102,7 @@ export function DataSourcesScreen() {
       .catch((caught: unknown) => {
         if (controller.signal.aborted || isExpectedAuthCancellation(caught))
           return;
-        setStatusError("Could not load reference index status.");
+        setStatusError(t("dataSourcesScreen.couldNotLoadReferenceIndex"));
       });
     return () => {
       controller.abort();
@@ -110,10 +112,10 @@ export function DataSourcesScreen() {
   return (
     <Page className="settings-workspace" titleId="data-sources-heading">
       <PageHeader
-        title="Data sources"
+        title={t("dataSourcesScreen.dataSources")}
         titleId="data-sources-heading"
-        eyebrow="Settings"
-        description="External references Florabase uses, how they are reached, and how new sources will be added."
+        eyebrow={t("dataSourcesScreen.settings")}
+        description={t("dataSourcesScreen.externalReferencesFlorabaseUsesHow")}
       />
       <div className="settings-content">
         {isAuthenticated && (
@@ -121,22 +123,26 @@ export function DataSourcesScreen() {
             className="settings-panel"
             aria-labelledby="sources-reference-status"
           >
-            <h3 id="sources-reference-status">Reference index status</h3>
+            <h3 id="sources-reference-status">
+              {t("dataSourcesScreen.referenceIndexStatus")}
+            </h3>
             {loadingStatus && (
-              <p role="status">Checking reference index status…</p>
+              <p role="status">
+                {t("dataSourcesScreen.checkingReferenceIndexStatus")}
+              </p>
             )}
             {statusError && <p role="alert">{statusError}</p>}
             {references && (
               <>
                 <p className="reference-status-mode">
-                  Automatic background setup:{" "}
-                  <strong>
-                    {references.mode === "auto" ? "enabled" : "off"}
-                  </strong>
+                  {t.rich("dataSourcesScreen.automaticBackgroundSetup", {
+                    value: references.mode === "auto" ? "enabled" : "off",
+                    strong: (chunks) => <strong>{chunks}</strong>,
+                  })}
                 </p>
                 <dl className="reference-status-list">
                   <div className="reference-status-row">
-                    <dt>World Flora Online (WFO 2026-06)</dt>
+                    <dt>{t("dataSourcesScreen.worldFloraOnlineWfoRelease")}</dt>
                     <dd>
                       <span
                         className={`reference-status-badge reference-status-badge--${statusTone(references.wfo)}`}
@@ -146,7 +152,7 @@ export function DataSourcesScreen() {
                     </dd>
                   </div>
                   <div className="reference-status-row">
-                    <dt>Kew WCVP v16</dt>
+                    <dt>{t("dataSourcesScreen.kewWcvpV16")}</dt>
                     <dd>
                       <span
                         className={`reference-status-badge reference-status-badge--${statusTone(references.wcvp_v16)}`}
@@ -161,16 +167,16 @@ export function DataSourcesScreen() {
           </section>
         )}
         <section className="settings-panel" aria-labelledby="sources-current">
-          <h3 id="sources-current">Sources in use</h3>
+          <h3 id="sources-current">{t("dataSourcesScreen.sourcesInUse")}</h3>
           <div className="data-sources-table">
             <table>
               <thead>
                 <tr>
-                  <th scope="col">Source</th>
-                  <th scope="col">Used for</th>
-                  <th scope="col">How it is reached</th>
-                  <th scope="col">Licence</th>
-                  <th scope="col">Links</th>
+                  <th scope="col">{t("dataSourcesScreen.source")}</th>
+                  <th scope="col">{t("dataSourcesScreen.usedFor")}</th>
+                  <th scope="col">{t("dataSourcesScreen.howItIsReached")}</th>
+                  <th scope="col">{t("dataSourcesScreen.licence")}</th>
+                  <th scope="col">{t("dataSourcesScreen.links")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -188,9 +194,11 @@ export function DataSourcesScreen() {
                           href={source.website}
                           target="_blank"
                           rel="noopener noreferrer"
-                          aria-label={`${source.name} website`}
+                          aria-label={t("dataSourcesScreen.website", {
+                            name: source.name,
+                          })}
                         >
-                          Website
+                          {t("dataSourcesScreen.websitePlain")}
                         </a>
                       )}
                       {"dataset" in source && (
@@ -200,9 +208,11 @@ export function DataSourcesScreen() {
                             href={source.dataset}
                             target="_blank"
                             rel="noopener noreferrer"
-                            aria-label={`${source.name} data source`}
+                            aria-label={t("dataSourcesScreen.dataSource", {
+                              name: source.name,
+                            })}
                           >
-                            Data source
+                            {t("dataSourcesScreen.dataSourcePlain")}
                           </a>
                         </>
                       )}
@@ -214,29 +224,17 @@ export function DataSourcesScreen() {
           </div>
         </section>
         <section className="settings-panel" aria-labelledby="sources-standard">
-          <h3 id="sources-standard">Integration standard (planned)</h3>
-          <p>
-            New references and bulk input from private datasets will follow the
-            same rules as the sources above. Managing integrations from this
-            page is a future increment.
-          </p>
+          <h3 id="sources-standard">
+            {t("dataSourcesScreen.integrationStandardPlanned")}
+          </h3>
+          <p>{t("dataSourcesScreen.newReferencesAndBulkInput")}</p>
           <ul>
+            <li>{t("dataSourcesScreen.localFirstAReviewedSnapshot")}</li>
+            <li>{t("dataSourcesScreen.provenanceOnEveryValueWhich")}</li>
             <li>
-              Local first: a reviewed snapshot with version, retrieval date and
-              checksum, so Florabase keeps working offline.
+              {t("dataSourcesScreen.explicitConfirmationASourceProposes")}
             </li>
-            <li>
-              Provenance on every value: which source, which release, and when
-              it was confirmed.
-            </li>
-            <li>
-              Explicit confirmation: a source proposes, you confirm; nothing
-              overwrites your own records silently.
-            </li>
-            <li>
-              Reversible bulk input: preview, validate and report before
-              writing, as the CSV import already does.
-            </li>
+            <li>{t("dataSourcesScreen.reversibleBulkInputPreviewValidate")}</li>
           </ul>
         </section>
       </div>

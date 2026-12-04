@@ -3,6 +3,9 @@ import {
   ReferencePicker,
   type ReferenceChoice,
 } from "../seed-lots/ReferencePicker";
+import { getT } from "../i18n";
+import { harvestsCatalog } from "../i18n/catalogs/harvests";
+const t = getT(harvestsCatalog);
 
 export function BotanicalIdentityFilter({
   choices,
@@ -22,15 +25,18 @@ export function BotanicalIdentityFilter({
     <div className="botanical-identity-filter" ref={container}>
       <ReferencePicker
         key={reset}
-        label="Botanical identity"
-        placeholder="All botanical identities"
+        label={t("botanicalIdentityFilter.botanicalIdentity")}
+        placeholder={t("botanicalIdentityFilter.allBotanicalIdentities")}
         choices={
           value && !choices.some((choice) => choice.id === value)
             ? [
                 ...choices,
                 {
                   id: value,
-                  label: `Unavailable botanical identity · ${value}`,
+                  label: t(
+                    "botanicalIdentityFilter.unavailableBotanicalIdentity",
+                    { value },
+                  ),
                 },
               ]
             : choices
@@ -42,7 +48,7 @@ export function BotanicalIdentityFilter({
         <button
           type="button"
           className="botanical-identity-filter-clear secondary"
-          aria-label="Clear botanical identity filter"
+          aria-label={t("botanicalIdentityFilter.clearBotanicalIdentityFilter")}
           onClick={() => {
             onChange("");
             setReset((count) => count + 1);

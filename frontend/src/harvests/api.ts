@@ -1,6 +1,10 @@
 import type { ReferenceChoice } from "../seed-lots/ReferencePicker";
 import type { components } from "../api/schema";
 import { requestJson, type ProtectedRequestCapability } from "../auth/api";
+import { getT } from "../i18n";
+import { harvestsCatalog } from "../i18n/catalogs/harvests";
+const t = getT(harvestsCatalog);
+
 export type Harvest = components["schemas"]["HarvestResponse"];
 export type HarvestWrite = components["schemas"]["HarvestWrite"];
 export type HarvestItem = components["schemas"]["HarvestItemWrite"];
@@ -56,20 +60,20 @@ export function deleteHarvest(
   });
 }
 export const materials: { id: MaterialKind; label: string }[] = [
-  { id: "fruit", label: "Fruit" },
-  { id: "flower", label: "Flowers" },
-  { id: "leaf", label: "Leaves" },
-  { id: "root", label: "Roots" },
-  { id: "seed", label: "Seeds" },
-  { id: "stem_or_shoot", label: "Stem / shoot" },
-  { id: "whole_plant", label: "Whole plant" },
-  { id: "other", label: "Other" },
+  { id: "fruit", label: t("api.fruit") },
+  { id: "flower", label: t("api.flowers") },
+  { id: "leaf", label: t("api.leaves") },
+  { id: "root", label: t("api.roots") },
+  { id: "seed", label: t("api.seeds") },
+  { id: "stem_or_shoot", label: t("api.stemShoot") },
+  { id: "whole_plant", label: t("api.wholePlant") },
+  { id: "other", label: t("api.other") },
 ];
 export function quantityLabel(item: HarvestItem): string {
   const q = item.quantity;
   return q
-    ? `${q.is_approximate ? "About " : ""}${String(q.value)} ${q.kind === "item_count" ? "items" : (q.unit ?? "g")}`
-    : "Quantity not recorded";
+    ? `${q.is_approximate ? t("api.about") : ""}${String(q.value)} ${q.kind === "item_count" ? "items" : (q.unit ?? "g")}`
+    : t("api.quantityNotRecorded");
 }
 export function materialSummary(harvest: Harvest): string {
   const kinds = [...new Set(harvest.items.map((item) => item.material_kind))];

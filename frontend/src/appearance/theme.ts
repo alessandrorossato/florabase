@@ -1,4 +1,7 @@
 import { useSyncExternalStore } from "react";
+import { getT } from "../i18n";
+import { appearanceCatalog } from "../i18n/catalogs/appearance";
+const t = getT(appearanceCatalog);
 
 export type Palette = "field-ledger" | "herbarium" | "mineral";
 export type Appearance = "system" | "light" | "dark";
@@ -23,14 +26,14 @@ declare global {
 }
 
 export const paletteLabels: Record<Palette, string> = {
-  "field-ledger": "Botanical",
-  herbarium: "Herbarium",
-  mineral: "Mineral",
+  "field-ledger": t("theme.botanical"),
+  herbarium: t("theme.herbarium"),
+  mineral: t("theme.mineral"),
 };
 export const appearanceLabels: Record<Appearance, string> = {
-  system: "System",
-  light: "Light",
-  dark: "Dark",
+  system: t("theme.system"),
+  light: t("theme.light"),
+  dark: t("theme.dark"),
 };
 
 export function useAppearance() {

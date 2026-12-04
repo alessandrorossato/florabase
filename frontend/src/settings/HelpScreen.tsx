@@ -3,48 +3,34 @@ import { Page } from "../components/WorkspaceUI";
 import { workspaces } from "../shell/navigation";
 import { sectionDescriptions } from "../shell/sectionDescriptions";
 import "./settings.css";
+import { getT } from "../i18n";
+import { settingsCatalog } from "../i18n/catalogs/settings";
+const t = getT(settingsCatalog);
 
 /** Settings → Help: what each workspace and page is for, built from the navigation itself. */
 export function HelpScreen() {
   return (
     <Page className="settings-workspace" titleId="help-heading">
       <PageHeader
-        title="Help"
+        title={t("helpScreen.help")}
         titleId="help-heading"
-        eyebrow="Settings"
-        description="What each part of Florabase is for and how the pages relate."
+        eyebrow={t("helpScreen.settings")}
+        description={t("helpScreen.whatEachPartOfFlorabase")}
       />
       <div className="settings-content help-content">
         <section className="settings-panel" aria-labelledby="help-concepts">
-          <h3 id="help-concepts">Key ideas</h3>
+          <h3 id="help-concepts">{t("helpScreen.keyIdeas")}</h3>
           <dl className="help-concepts">
-            <dt>Botanical identity</dt>
-            <dd>
-              The name a plant is known by in your collection. It holds
-              reference knowledge (taxonomy, native range, profile) but no
-              physical material.
-            </dd>
-            <dt>Collection records</dt>
-            <dd>
-              Seed lots, Sowings, Plants and groups, Cuttings and Harvests: the
-              physical material you hold, each linked to one identity.
-            </dd>
-            <dt>Lineage</dt>
-            <dd>
-              Only relationships you record (sown as, grown into, taken from)
-              are drawn. Sharing an identity never implies shared ancestry.
-            </dd>
-            <dt>Journal, History and Schedule</dt>
-            <dd>
-              The Journal is what you observed and did, History is every
-              recorded change, and the Schedule is work planned for the future.
-            </dd>
-            <dt>Collection and Explore</dt>
-            <dd>
-              Collection pages show one record and its own tabs. Explore gives
-              the cross-collection view to compare species, taxonomy, lineage
-              and geography, and links back to each record.
-            </dd>
+            <dt>{t("helpScreen.botanicalIdentity")}</dt>
+            <dd>{t("helpScreen.theNameAPlantIs")}</dd>
+            <dt>{t("helpScreen.collectionRecords")}</dt>
+            <dd>{t("helpScreen.seedLotsSowingsPlantsAnd")}</dd>
+            <dt>{t("helpScreen.lineage")}</dt>
+            <dd>{t("helpScreen.onlyRelationshipsYouRecordSown")}</dd>
+            <dt>{t("helpScreen.journalHistoryAndSchedule")}</dt>
+            <dd>{t("helpScreen.theJournalIsWhatYou")}</dd>
+            <dt>{t("helpScreen.collectionAndExplore")}</dt>
+            <dd>{t("helpScreen.collectionPagesShowOneRecord")}</dd>
           </dl>
         </section>
         {workspaces.map((workspace) => (

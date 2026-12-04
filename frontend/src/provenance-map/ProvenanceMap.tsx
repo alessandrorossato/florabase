@@ -18,6 +18,9 @@ import { mapRuntimeConfig } from "./config";
 import "./origins.css";
 import { FullscreenButton } from "../components/FullscreenButton";
 import { useFullscreen } from "../components/useFullscreen";
+import { getT } from "../i18n";
+import { provenanceMapCatalog } from "../i18n/catalogs/provenanceMap";
+const t = getT(provenanceMapCatalog);
 
 export interface MapPoint {
   id: string;
@@ -50,8 +53,8 @@ function tooltipContent(site: MapPoint): HTMLElement {
     document.createElement("br"),
     document.createTextNode(
       site.usage?.total != null
-        ? `${String(site.usage.total)} linked ${site.usage.total === 1 ? "record" : "records"}`
-        : "Stored provenance site",
+        ? t("provenanceMap.linkedRecords", { count: site.usage.total })
+        : t("provenanceMap.storedProvenanceSite"),
     ),
   );
   const photos = document.createElement("span");
@@ -90,7 +93,7 @@ export function ProvenanceMap({
   sites,
   selectedId,
   onSelect,
-  label = "Interactive collection provenance map",
+  label = t("provenanceMap.interactiveCollectionProvenanceMap"),
   hoverContent,
   controls,
 }: {
@@ -251,7 +254,16 @@ export function ProvenanceMap({
       if (slot) slotsRef.current.set(site.id, slot);
       const marker = createMarker(position(site), {
         icon: markerIcon(false, site.usage?.total === 0),
-        title: `${site.name} · ${site.geographic_place_path ?? "No named geographic place"} · ${String(site.usage?.total ?? "Unknown")} linked ${site.usage?.total === 1 ? "record" : "records"}`,
+        title: t("provenanceMap.linked", {
+          name: site.name,
+          value:
+            site.geographic_place_path ??
+            t("provenanceMap.noNamedGeographicPlace"),
+          value2: String(site.usage?.total ?? t("provenanceMap.unknown")),
+          value3: t("provenanceMap.recordNoun", {
+            count: site.usage?.total ?? 0,
+          }),
+        }),
         keyboard: true,
         autoPanOnFocus: false,
         riseOnHover: true,
@@ -343,7 +355,7 @@ export function ProvenanceMap({
             if (mapRef.current) fitSites(mapRef.current, sites);
           }}
         >
-          Fit visible sites
+          {t("provenanceMap.fitVisibleSites")}
         </button>
         <FullscreenButton
           active={fullscreenActive}
@@ -361,12 +373,13 @@ export function ProvenanceMap({
                 setOnline(event.currentTarget.checked);
               }}
             />
-            Online basemap
+            {t("provenanceMap.onlineBasemap")}
           </label>
         )}
         {controls}
         <span className="origins-marker-key">
-          <span aria-hidden="true">●</span> Recorded site · rings show accuracy
+          <span aria-hidden="true">●</span>{" "}
+          {t("provenanceMap.recordedSiteRingsShowAccuracy")}
         </span>
       </div>
       <div
@@ -377,21 +390,20 @@ export function ProvenanceMap({
       />
       {tileFailed && (
         <p className="notice" role="status">
-          Online basemap unavailable; it has been hidden. Local geography and
-          recorded sites remain usable. Check the provider's access policy and
-          configuration before trying on a new visit.
+          {t("provenanceMap.onlineBasemapUnavailableItHas")}
         </p>
       )}
       {localError && (
         <p className="notice" role="status">
-          Local overview unavailable. Recorded coordinates and the site list
-          remain available.
+          {t("provenanceMap.localOverviewUnavailableRecordedCoordinates")}
         </p>
       )}
       <p className="origins-provider-note">
         {online
-          ? "Online tiles disclose the viewed area, app origin and client network information to the configured provider; no Florabase names, IDs or botanical metadata are sent."
-          : `Local overview · generalized 1:110m geography, not street-level detail. Markers retain exact recorded coordinates.${mapRuntimeConfig.onlineConfigured ? " Online detail is optional." : " Online detail is not enabled for this deployment."}`}
+          ? t("provenanceMap.onlineTilesDiscloseTheViewed")
+          : mapRuntimeConfig.onlineConfigured
+            ? t("provenanceMap.localOverviewOnlineOptional")
+            : t("provenanceMap.localOverviewOnlineDisabled")}
       </p>
     </div>
   );

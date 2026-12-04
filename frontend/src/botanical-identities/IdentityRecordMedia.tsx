@@ -4,6 +4,9 @@ import { useAuth } from "../auth/context";
 import { getMedia, type MediaDetail } from "../media/api";
 import { MediaPreview } from "../media/MediaPreview";
 import { listPhotos, type PhotoTarget } from "../photos/api";
+import { getT } from "../i18n";
+import { botanicalIdentitiesCatalog } from "../i18n/catalogs/botanicalIdentities";
+const t = getT(botanicalIdentitiesCatalog);
 
 export interface IdentityMediaRecord {
   id: string;
@@ -105,10 +108,18 @@ export function IdentityRecordMedia({
   }, [records, limit, attempt, authorized, capability, sessionExpired]);
   return (
     <>
-      {!result && <p role="status">Loading images from linked records…</p>}
+      {!result && (
+        <p role="status">
+          {t("identityRecordMedia.loadingImagesFromLinkedRecords")}
+        </p>
+      )}
       {result?.failed ? (
         <div role="alert">
-          <p>Images from {result.failed} linked records could not load.</p>
+          <p>
+            {t("identityRecordMedia.imagesFromLinkedRecordsCould", {
+              failed: String(result.failed),
+            })}
+          </p>
           <button
             className="button--secondary"
             type="button"
@@ -117,13 +128,13 @@ export function IdentityRecordMedia({
               setAttempt((n) => n + 1);
             }}
           >
-            Retry linked images
+            {t("identityRecordMedia.retryLinkedImages")}
           </button>
         </div>
       ) : null}
       {result?.images.length === 0 && !result.failed && !result.legacy && (
         <div className="identity-media-empty">
-          <p>No photos on the records of this species yet. Add one to:</p>
+          <p>{t("identityRecordMedia.noPhotosOnTheRecords")}</p>
           <ul className="identity-media-records">
             {records.slice(0, 12).map((r) => (
               <li key={`${r.kind}:${r.id}`}>
@@ -135,9 +146,7 @@ export function IdentityRecordMedia({
         </div>
       )}
       {result?.legacy ? (
-        <p>
-          Some older photo entries can be viewed in their linked source records.
-        </p>
+        <p>{t("identityRecordMedia.someOlderPhotoEntriesCan")}</p>
       ) : null}
       <ul className="identity-thumbnail-grid">
         {result?.images.map(({ asset, caption, owner }) => (
@@ -145,7 +154,9 @@ export function IdentityRecordMedia({
             <a
               className="identity-thumbnail-link"
               href={`#/media/${asset.id}`}
-              aria-label={`Open media details for ${caption ?? asset.title ?? owner.label}`}
+              aria-label={t("identityRecordMedia.openMediaDetailsFor", {
+                value: caption ?? asset.title ?? owner.label,
+              })}
             >
               <MediaPreview asset={asset} />
             </a>
@@ -172,7 +183,7 @@ export function IdentityRecordMedia({
                   <>
                     {(asset.attribution ?? asset.licence_label) && " · "}
                     <a href={asset.source_url} target="_blank" rel="noreferrer">
-                      Image source
+                      {t("identityRecordMedia.imageSource")}
                     </a>
                   </>
                 )}
@@ -190,7 +201,7 @@ export function IdentityRecordMedia({
             setLimit((n) => n + 6);
           }}
         >
-          Show photos from more records
+          {t("identityRecordMedia.showPhotosFromMoreRecords")}
         </button>
       )}
     </>

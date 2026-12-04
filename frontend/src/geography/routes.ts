@@ -1,10 +1,14 @@
+import { getT } from "../i18n";
+import { geographyCatalog } from "../i18n/catalogs/geography";
+
+const t = getT(geographyCatalog);
 export const geographyViews = [
-  ["overview", "Overview"],
-  ["native-ranges", "Native ranges"],
-  ["species-distribution", "Species distribution"],
-  ["origins", "Collection origins"],
-  ["places", "Places"],
-  ["sites", "Provenance sites"],
+  ["overview", t("routes.overview")],
+  ["native-ranges", t("routes.nativeRanges")],
+  ["species-distribution", t("routes.speciesDistribution")],
+  ["origins", t("routes.collectionOrigins")],
+  ["places", t("routes.places")],
+  ["sites", t("routes.provenanceSites")],
 ] as const;
 export type GeographyView = (typeof geographyViews)[number][0];
 export const geographyHref = (view: GeographyView) => `#/geography/${view}`;

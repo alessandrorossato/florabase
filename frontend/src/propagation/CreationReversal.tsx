@@ -18,6 +18,9 @@ import {
 import { useAuth } from "../auth/context";
 import { OverflowMenu } from "../components/ReferenceUI";
 import { TaskDialog } from "../components/TaskDialog";
+import { getT } from "../i18n";
+import { propagationCatalog } from "../i18n/catalogs/propagation";
+const t = getT(propagationCatalog);
 
 type Eligibility = components["schemas"]["PropagationReversalEligibility"];
 export type CreationReversalResponse =
@@ -30,7 +33,11 @@ const paths = {
   plant: "plants",
   plant_group: "plant-groups",
 };
-const labels = { sowing: "sowing", plant: "plant", plant_group: "plant group" };
+const labels = {
+  sowing: t("creationReversal.sowing"),
+  plant: t("creationReversal.plant"),
+  plant_group: t("creationReversal.plantGroup"),
+};
 const entityPaths = {
   seed_lot: "seeds",
   vegetative_lot: "cuttings/lots",
@@ -89,7 +96,9 @@ export function CreationReversal({
           !Array.isArray(value.reasons) ||
           !Array.isArray(value.retained_observation_ids)
         ) {
-          throw new Error("Invalid reversal eligibility response");
+          throw new Error(
+            t("creationReversal.invalidReversalEligibilityResponse"),
+          );
         }
         if (!controller.signal.aborted) setEligibility(value);
       })
@@ -97,10 +106,7 @@ export function CreationReversal({
         if (controller.signal.aborted || isExpectedAuthCancellation(error))
           return;
         if (error instanceof ApiError && error.status === 401) sessionExpired();
-        else
-          setError(
-            "Florabase could not check reversal eligibility. Retry before continuing.",
-          );
+        else setError(t("creationReversal.florabaseCouldNotCheckReversal"));
       });
     return () => {
       controller.abort();
@@ -152,8 +158,8 @@ export function CreationReversal({
       else {
         setError(
           error instanceof ApiError && error.status === 409
-            ? "The record changed or reversal now requires confirmation. Refresh eligibility to see the current reasons."
-            : "Florabase could not reverse this creation. Refresh eligibility before retrying.",
+            ? t("creationReversal.theRecordChangedOrReversal")
+            : t("creationReversal.florabaseCouldNotReverseThis"),
         );
         setEligibility(null);
       }
@@ -166,7 +172,10 @@ export function CreationReversal({
   return (
     <>
       {inMoreMenu ? (
-        <OverflowMenu ariaLabel="More record actions" triggerRef={trigger}>
+        <OverflowMenu
+          ariaLabel={t("creationReversal.moreRecordActions")}
+          triggerRef={trigger}
+        >
           {moreActions}
           <button
             type="button"
@@ -178,8 +187,8 @@ export function CreationReversal({
             }}
           >
             {lifecycle === "reversed" || completed
-              ? "Creation reversed"
-              : "Undo creation"}
+              ? t("creationReversal.creationReversed")
+              : t("creationReversal.undoCreation")}
           </button>
         </OverflowMenu>
       ) : (
@@ -195,45 +204,49 @@ export function CreationReversal({
           }}
         >
           {lifecycle === "reversed" || completed
-            ? "Creation reversed"
-            : "Undo creation"}
+            ? t("creationReversal.creationReversed")
+            : t("creationReversal.undoCreation")}
         </button>
       )}
       {open && (
         <TaskDialog
-          title={`Undo ${labels[kind]} creation`}
+          title={t("creationReversal.undoValueCreation", {
+            value: labels[kind],
+          })}
           className="creation-reversal-dialog"
           returnFocusTo={trigger}
           onClose={() => {
             if (!pending) setOpen(false);
           }}
         >
-          <h3 id={titleId}>Undo {labels[kind]} creation</h3>
+          <h3 id={titleId}>
+            {t("creationReversal.undoValueCreation", { value: labels[kind] })}
+          </h3>
           {lifecycle === "reversed" || completed ? (
             <p role="status" tabIndex={-1} ref={feedback}>
-              Creation reversed. The source snapshot was restored. This record
-              remains in history as Reversed, with its lineage and observations,
-              and is no longer active. Repeating the forward action creates a
-              new record.
+              {t("creationReversal.creationReversedTheSourceSnapshot")}
             </p>
           ) : (
             <>
               <p className="record-state">
                 {eligibility
                   ? eligibility.status === "blocked"
-                    ? "Cannot undo"
+                    ? t("creationReversal.cannotUndo")
                     : eligibility.status === "confirmation_required"
-                      ? "Can undo with confirmation"
-                      : "Can undo"
-                  : "Checking eligibility"}
+                      ? t("creationReversal.canUndoWithConfirmation")
+                      : t("creationReversal.canUndo")
+                  : t("creationReversal.checkingEligibility")}
               </p>
               <p>
-                This restores the recorded source state and retains this{" "}
-                {labels[kind]} as reversed historical evidence.
+                {t("creationReversal.thisRestoresTheRecordedSource", {
+                  value: labels[kind],
+                })}
               </p>
               {error && <p role="alert">{error}</p>}
               {!eligibility && !error && (
-                <p role="status">Checking reversal eligibility…</p>
+                <p role="status">
+                  {t("creationReversal.checkingReversalEligibility")}
+                </p>
               )}
               {error && (
                 <ActionButton
@@ -247,7 +260,7 @@ export function CreationReversal({
                     setAttempt((value) => value + 1);
                   }}
                 >
-                  Refresh eligibility
+                  {t("creationReversal.refreshEligibility")}
                 </ActionButton>
               )}
               {eligibility && (
@@ -257,7 +270,7 @@ export function CreationReversal({
                       {eligibility.reasons.map((reason, index) => (
                         <li key={`${reason.code}:${String(index)}`}>
                           {reason.code === "propagation_receipt_not_found"
-                            ? "This record has no creation history that can be undone automatically."
+                            ? t("creationReversal.thisRecordHasNoCreation")
                             : reason.message}
                           {reason.entity_id && reason.entity_type && (
                             <>
@@ -265,7 +278,7 @@ export function CreationReversal({
                               <a
                                 href={`#/${entityPaths[reason.entity_type]}/${reason.entity_id}`}
                               >
-                                Open related record
+                                {t("creationReversal.openRelatedRecord")}
                               </a>
                             </>
                           )}
@@ -283,14 +296,15 @@ export function CreationReversal({
                           setConfirmed(event.currentTarget.checked);
                         }}
                       />
-                      I confirm that{" "}
-                      {eligibility.retained_observation_ids.length} observation,
-                      flowering, fruiting, or measurement records will remain
-                      attached to this historical result.
+                      {t("creationReversal.iConfirmThatObservationFlowering", {
+                        length: String(
+                          eligibility.retained_observation_ids.length,
+                        ),
+                      })}
                     </label>
                   )}
                   <details className="operation-explanation">
-                    <summary>What undo preserves</summary>
+                    <summary>{t("creationReversal.whatUndoPreserves")}</summary>
                     {eligibility.reasons
                       .filter(
                         (reason) =>
@@ -300,15 +314,9 @@ export function CreationReversal({
                         <p key={reason.code}>{reason.message}</p>
                       ))}
                     <p>
-                      Undo restores the source lifecycle and quantity snapshot
-                      recorded immediately before this creation. It does not
-                      reconstruct values from later Events.
+                      {t("creationReversal.undoRestoresTheSourceLifecycle")}
                     </p>
-                    <p>
-                      The result is not deleted: identity, lineage, notes and
-                      observations remain in history. Later structural work can
-                      block reversal.
-                    </p>
+                    <p>{t("creationReversal.theResultIsNotDeleted")}</p>
                   </details>
                 </>
               )}
@@ -326,8 +334,8 @@ export function CreationReversal({
               {eligibility?.status === "blocked" ||
               lifecycle === "reversed" ||
               completed
-                ? "Close"
-                : "Cancel"}
+                ? t("creationReversal.close")
+                : t("creationReversal.cancel")}
             </button>
             {eligibility &&
               eligibility.status !== "blocked" &&
@@ -345,7 +353,11 @@ export function CreationReversal({
                     void submit();
                   }}
                 >
-                  {pending ? "Reversing…" : `Undo ${labels[kind]} creation`}
+                  {pending
+                    ? t("creationReversal.reversing")
+                    : t("creationReversal.undoValueCreation", {
+                        value: labels[kind],
+                      })}
                 </button>
               )}
           </div>

@@ -27,15 +27,18 @@ import {
   type ScheduleState,
 } from "./state";
 import "./calendar.css";
+import { getT } from "../i18n";
+import { scheduleCatalog } from "../i18n/catalogs/schedule";
+const t = getT(scheduleCatalog);
 
 const weekdays = [
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-  "Sunday",
+  t("scheduleCalendar.monday"),
+  t("scheduleCalendar.tuesday"),
+  t("scheduleCalendar.wednesday"),
+  t("scheduleCalendar.thursday"),
+  t("scheduleCalendar.friday"),
+  t("scheduleCalendar.saturday"),
+  t("scheduleCalendar.sunday"),
 ];
 
 export function ScheduleCalendar({
@@ -133,15 +136,17 @@ export function ScheduleCalendar({
               onCreate(selected);
             }}
           >
-            Add activity
+            {t("scheduleCalendar.addActivity")}
           </button>
         )}
         {error ? (
           <ErrorState onRetry={onRetry}>
-            Florabase could not load this day.
+            {t("scheduleCalendar.florabaseCouldNotLoadThis")}
           </ErrorState>
         ) : !page ? (
-          <LoadingState>Loading scheduled activities…</LoadingState>
+          <LoadingState>
+            {t("scheduleCalendar.loadingScheduledActivities")}
+          </LoadingState>
         ) : items.length ? (
           <ol className="schedule-list">
             {items.map((item) => (
@@ -156,7 +161,9 @@ export function ScheduleCalendar({
             ))}
           </ol>
         ) : (
-          <EmptyState>No activities match the filters for this day.</EmptyState>
+          <EmptyState>
+            {t("scheduleCalendar.noActivitiesMatchTheFilters")}
+          </EmptyState>
         )}
       </>
     );
@@ -168,7 +175,9 @@ export function ScheduleCalendar({
       aria-label={
         navigation === undefined
           ? undefined
-          : `${monthLabel(state.month)} scheduled work`
+          : t("scheduleCalendar.scheduledWork", {
+              monthLabel: monthLabel(state.month),
+            })
       }
     >
       {navigation ?? (
@@ -178,11 +187,14 @@ export function ScheduleCalendar({
           </h3>
           <div className="schedule-view-controls">
             {viewSwitcher}
-            <nav className="schedule-compact-nav" aria-label="Calendar period">
+            <nav
+              className="schedule-compact-nav"
+              aria-label={t("scheduleCalendar.calendarPeriod")}
+            >
               <button
                 type="button"
                 className="button--secondary"
-                aria-label="Previous month"
+                aria-label={t("scheduleCalendar.previousMonth")}
                 disabled={state.month === "0001-01"}
                 onClick={() => {
                   navigate(shiftMonth(state.month, -1));
@@ -198,12 +210,12 @@ export function ScheduleCalendar({
                   onChange({ ...state, month: today.slice(0, 7), date: today });
                 }}
               >
-                Today
+                {t("scheduleCalendar.today")}
               </button>
               <button
                 type="button"
                 className="button--secondary"
-                aria-label="Next month"
+                aria-label={t("scheduleCalendar.nextMonth")}
                 disabled={state.month === "9999-12"}
                 onClick={() => {
                   navigate(shiftMonth(state.month, 1));
@@ -217,21 +229,24 @@ export function ScheduleCalendar({
       )}
       {error ? (
         <ErrorState onRetry={onRetry}>
-          Florabase could not load Calendar.
+          {t("scheduleCalendar.florabaseCouldNotLoadCalendar")}
         </ErrorState>
       ) : !page ? (
-        <LoadingState>Loading scheduled activities…</LoadingState>
+        <LoadingState>
+          {t("scheduleCalendar.loadingScheduledActivities")}
+        </LoadingState>
       ) : (
         <>
           <p className="schedule-calendar-summary" role="status">
-            {page.items.length}{" "}
-            {state.status.length === 1 ? state.status[0] : "scheduled"}{" "}
-            activities in this month
+            {t("scheduleCalendar.activitiesInThisMonth", {
+              length: String(page.items.length),
+              value: state.status.length === 1 ? state.status[0] : "scheduled",
+            })}
           </p>
           {!page.items.length && (
             <div className="schedule-calendar-empty">
               <EmptyState>
-                No activities match this month and its filters.
+                {t("scheduleCalendar.noActivitiesMatchThisMonth")}
               </EmptyState>
             </div>
           )}
@@ -240,7 +255,9 @@ export function ScheduleCalendar({
       <table
         ref={month}
         className="schedule-month"
-        aria-label={`${monthLabel(state.month)} scheduled work`}
+        aria-label={t("scheduleCalendar.scheduledWork", {
+          monthLabel: monthLabel(state.month),
+        })}
         aria-busy={!page && !error}
       >
         <thead>
@@ -270,14 +287,16 @@ export function ScheduleCalendar({
                           data-day={day}
                           aria-pressed={day === selected}
                           aria-current={day === today ? "date" : undefined}
-                          aria-label={`${dayLabel(day)}${day === today ? ", today" : ""}${page ? `, ${String(items.length)} ${state.status.length === 1 ? state.status[0] : "scheduled"} activities` : ""}`}
+                          aria-label={`${dayLabel(day)}${day === today ? t("scheduleCalendar.todaySuffix") : ""}${page ? t("scheduleCalendar.activities", { length: String(items.length), value: state.status.length === 1 ? state.status[0] : "scheduled" }) : ""}`}
                           onClick={() => {
                             select(day);
                           }}
                         >
                           <time dateTime={day}>{Number(day.slice(-2))}</time>
                           {day === today && (
-                            <span className="schedule-day-today">Today</span>
+                            <span className="schedule-day-today">
+                              {t("scheduleCalendar.today")}
+                            </span>
                           )}
                           {items.length > 0 && (
                             <span
@@ -295,7 +314,7 @@ export function ScheduleCalendar({
                                 type="button"
                                 className="schedule-cell-activity"
                                 data-tone={activityTone(item, today)}
-                                aria-label={`${item.title}, ${activityLabels[item.activity_kind]}, ${item.target?.label ?? "Whole collection"}, ${activityState(item, today)}`}
+                                aria-label={`${item.title}, ${activityLabels[item.activity_kind]}, ${item.target?.label ?? t("scheduleCalendar.wholeCollection")}, ${activityState(item, today)}`}
                                 onClick={() => {
                                   onAction("inspect", item);
                                 }}
@@ -306,7 +325,7 @@ export function ScheduleCalendar({
                                   {item.target ? (
                                     <ScheduleTargetLabel target={item.target} />
                                   ) : (
-                                    "Whole collection"
+                                    t("scheduleCalendar.wholeCollection")
                                   )}
                                 </span>
                                 {(item.status !== "planned" ||
@@ -323,12 +342,17 @@ export function ScheduleCalendar({
                           <button
                             type="button"
                             className="link-button schedule-day-more"
-                            aria-label={`${String(items.length - 2)} more activities on ${dayLabel(day)}`}
+                            aria-label={t("scheduleCalendar.moreActivitiesOn", {
+                              value: String(items.length - 2),
+                              dayLabel: dayLabel(day),
+                            })}
                             onClick={() => {
                               select(day, true);
                             }}
                           >
-                            {items.length - 2} more
+                            {t("scheduleCalendar.more", {
+                              value: String(items.length - 2),
+                            })}
                           </button>
                         )}
                       </>
@@ -343,7 +367,9 @@ export function ScheduleCalendar({
       {dayPanelOpen && (
         <section
           className="schedule-mobile-day"
-          aria-label={`Scheduled work, ${dayLabel(selected)}`}
+          aria-label={t("scheduleCalendar.scheduledWorkDayLabel", {
+            dayLabel: dayLabel(selected),
+          })}
           onKeyDown={(event) => {
             if (event.key !== "Escape" || event.defaultPrevented) return;
             event.preventDefault();
@@ -352,7 +378,9 @@ export function ScheduleCalendar({
         >
           <header className="schedule-mobile-day__header">
             <div>
-              <p className="schedule-mobile-day__purpose">Scheduled work</p>
+              <p className="schedule-mobile-day__purpose">
+                {t("scheduleCalendar.scheduledWorkPlain")}
+              </p>
               <h4 id="schedule-selected-day" ref={panelHeading} tabIndex={-1}>
                 {dayLabel(selected)}
               </h4>
@@ -362,7 +390,7 @@ export function ScheduleCalendar({
               className="button--secondary"
               onClick={closeDayPanel}
             >
-              Close day
+              {t("scheduleCalendar.closeDay")}
             </button>
           </header>
           {page && detail()}
@@ -370,7 +398,9 @@ export function ScheduleCalendar({
       )}
       {drawerOpen && (
         <TaskDialog
-          title={`Scheduled work · ${dayLabel(selected)}`}
+          title={t("scheduleCalendar.scheduledWorkForDay", {
+            dayLabel: dayLabel(selected),
+          })}
           className="schedule-day-drawer"
           dismissOnBackdrop
           onClose={() => {
@@ -387,14 +417,14 @@ export function ScheduleCalendar({
                 setDrawerOpen(false);
               }}
             >
-              Close day
+              {t("scheduleCalendar.closeDay")}
             </ActionButton>
           </header>
           <p className="muted">
             {state.status.length === 1
               ? state.status[0][0].toUpperCase() + state.status[0].slice(1)
-              : "Scheduled"}{" "}
-            work · current Schedule filters
+              : t("scheduleCalendar.scheduled")}{" "}
+            {t("scheduleCalendar.workCurrentScheduleFilters")}
           </p>
           {detail()}
         </TaskDialog>
