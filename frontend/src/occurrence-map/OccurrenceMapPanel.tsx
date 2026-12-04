@@ -308,7 +308,7 @@ export function OccurrenceMapPanel({
         <div className="distribution-map-placeholder">
           {controls}
           <p className="field-help">
-            {t("occurrenceMapPanel.gbifOccurrenceDataNotNative2")}
+            {t("occurrenceMapPanel.gbifOccurrenceDataNotNativeRange")}
           </p>
         </div>
       ) : summary.eligible_mapped_records === 0 ? (

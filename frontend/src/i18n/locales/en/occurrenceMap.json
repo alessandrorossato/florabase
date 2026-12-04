@@ -31,7 +31,7 @@
   "occurrenceMapPanel.fewerRecordsPerHexagonalBin": "Fewer records per hexagonal bin",
   "occurrenceMapPanel.florabaseAsksGbifForThe": "Florabase asks GBIF for the exact linked taxon only after Load or Refresh. Collection records, notes, account identity, and physical location are not sent. Local evidence reads make no external requests.",
   "occurrenceMapPanel.gbifOccurrenceDataNotNative": "GBIF occurrence data · not native-range data. Counts and downloaded tiles are saved locally; there is no complete dataset of individual records.",
-  "occurrenceMapPanel.gbifOccurrenceDataNotNative2": "GBIF occurrence data · not native-range data",
+  "occurrenceMapPanel.gbifOccurrenceDataNotNativeRange": "GBIF occurrence data · not native-range data",
   "occurrenceMapPanel.gbifOccurrenceEvidenceIsTemporarily": "GBIF occurrence evidence is temporarily unavailable. Your Florabase botanical and collection data remain available.",
   "occurrenceMapPanel.gbifRefreshFailedPreviouslySaved": "GBIF refresh failed. Previously saved evidence is still available.",
   "occurrenceMapPanel.hexagonsShowGbifRecordingDensity": "Hexagons show GBIF recording density at the current zoom, not biological abundance. Numeric color thresholds and exact counts per bin are not returned. Geographic resolution changes with zoom; colors cannot compare different zoom levels.",
