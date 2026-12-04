@@ -5,6 +5,9 @@ import {
   paletteLabels,
   useAppearance,
 } from "../appearance/theme";
+import { getT } from "../i18n";
+import { componentsCatalog } from "../i18n/catalogs/components";
+const t = getT(componentsCatalog);
 
 export function ThemeControl() {
   const { palette, appearance, effectiveAppearance, cycleAppearance } =
@@ -12,15 +15,21 @@ export function ThemeControl() {
   const mode = appearanceLabels[appearance];
   const next =
     appearance === "system"
-      ? "Light"
+      ? t("themeControl.light")
       : appearance === "light"
-        ? "Dark"
-        : "System";
+        ? t("themeControl.dark")
+        : t("themeControl.system");
   const current =
     appearance === "system"
-      ? `System (${appearanceLabels[effectiveAppearance]})`
+      ? t("themeControl.system2", {
+          value: appearanceLabels[effectiveAppearance],
+        })
       : mode;
-  const label = `Appearance: ${current}, ${paletteLabels[palette]}. Switch to ${next}.`;
+  const label = t("themeControl.appearanceSwitchTo", {
+    current,
+    value: paletteLabels[palette],
+    next,
+  });
   return (
     <Tooltip content={`${current} appearance. Switch to ${next}.`}>
       <button
@@ -40,7 +49,9 @@ export function ThemeControl() {
           shell
           data-appearance={appearance}
         />
-        <span className="control-icon-button__label">Appearance</span>
+        <span className="control-icon-button__label">
+          {t("themeControl.appearance")}
+        </span>
       </button>
     </Tooltip>
   );

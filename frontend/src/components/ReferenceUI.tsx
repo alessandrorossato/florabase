@@ -16,6 +16,9 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { createPortal } from "react-dom";
+import { getT } from "../i18n";
+import { componentsCatalog } from "../i18n/catalogs/components";
+const t = getT(componentsCatalog);
 
 /** Format only a structured scientific name; retain the operator-facing label verbatim. */
 export function BotanicalName({
@@ -41,7 +44,7 @@ export function PageHeader({
   description,
   actions,
   tools,
-  eyebrow = "Collection reference",
+  eyebrow = t("referenceUI.collectionReference"),
   directory = false,
 }: {
   title: string;
@@ -140,7 +143,7 @@ export function FormActions({ children }: { children: ReactNode }) {
 
 export function StatStrip({
   items,
-  label = "Active collection records",
+  label = t("referenceUI.activeCollectionRecords"),
 }: {
   items: { label: string; value: number }[];
   label?: string;
@@ -173,10 +176,10 @@ export function QuickPreview({
   return (
     <aside
       className={`quick-preview${compact ? " quick-preview--compact" : ""}`}
-      aria-label="Quick preview"
+      aria-label={t("referenceUI.quickPreview")}
       tabIndex={tabIndex}
     >
-      <p className="eyebrow">Quick preview</p>
+      <p className="eyebrow">{t("referenceUI.quickPreview")}</p>
       {compact ? (
         <>
           <div className="quick-preview-body">
@@ -227,7 +230,7 @@ export function RecordPreview({
 }
 
 export function OverflowMenu({
-  label = "More",
+  label = t("referenceUI.more"),
   ariaLabel,
   children,
   disabled = false,
@@ -376,13 +379,13 @@ export function OverflowMenu({
   };
   return (
     <>
-      {["More", "⋯", "…"].includes(label) ? (
+      {[t("referenceUI.more"), "⋯", "…"].includes(label) ? (
         <IconButton
           {...triggerProps}
           icon="more"
-          label={ariaLabel ?? "More actions"}
-          visibleLabel="More"
-          tooltip="More actions"
+          label={ariaLabel ?? t("referenceUI.moreActions")}
+          visibleLabel={t("referenceUI.more")}
+          tooltip={t("referenceUI.moreActions")}
           tooltipDisabled={open}
         />
       ) : (

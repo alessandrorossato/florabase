@@ -1,5 +1,8 @@
 import { Icon } from "./Icon";
 import "./fullscreen.css";
+import { getT } from "../i18n";
+import { componentsCatalog } from "../i18n/catalogs/components";
+const t = getT(componentsCatalog);
 
 /** The toggle for useFullscreen; it names what it enlarges for assistive technology. */
 export function FullscreenButton({
@@ -15,12 +18,24 @@ export function FullscreenButton({
     <button
       type="button"
       className="button--secondary fullscreen-toggle"
-      aria-label={active ? `Exit full screen ${label}` : `Full screen ${label}`}
-      title={active ? "Exit full screen (Esc)" : "Full screen"}
+      aria-label={
+        active
+          ? t("fullscreenButton.exitFullScreen", { label })
+          : t("fullscreenButton.fullScreen", { label })
+      }
+      title={
+        active
+          ? t("fullscreenButton.exitFullScreenEsc")
+          : t("fullscreenButton.fullScreen2")
+      }
       onClick={toggle}
     >
       <Icon name={active ? "close" : "maximize"} />
-      <span>{active ? "Exit full screen" : "Full screen"}</span>
+      <span>
+        {active
+          ? t("fullscreenButton.exitFullScreen2")
+          : t("fullscreenButton.fullScreen2")}
+      </span>
     </button>
   );
 }

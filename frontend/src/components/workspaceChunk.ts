@@ -1,7 +1,11 @@
+import { getT } from "../i18n";
+import { componentsCatalog } from "../i18n/catalogs/components";
+
+const t = getT(componentsCatalog);
 export class WorkspaceChunkLoadError extends Error {
   constructor(cause: unknown) {
-    super("A workspace module failed to load.", { cause });
-    this.name = "WorkspaceChunkLoadError";
+    super(t("workspaceChunk.aWorkspaceModuleFailedTo"), { cause });
+    this.name = t("workspaceChunk.workspacechunkloaderror");
   }
 }
 

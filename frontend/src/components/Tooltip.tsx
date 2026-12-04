@@ -11,6 +11,9 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { controlOverlayHost, registerControlLayer } from "./controlLayers";
+import { getT } from "../i18n";
+import { componentsCatalog } from "../i18n/catalogs/components";
+const t = getT(componentsCatalog);
 
 type TriggerProps = HTMLAttributes<HTMLElement> & {
   ref?: Ref<HTMLElement>;
@@ -157,7 +160,9 @@ export function Tooltip({
           }
         }
       }
-      tooltip.style.maxWidth = `min(18rem, ${String(Math.max(16, rightEdge - leftEdge))}px)`;
+      tooltip.style.maxWidth = t("tooltip.min18remPx", {
+        max: String(Math.max(16, rightEdge - leftEdge)),
+      });
       const box = tooltip.getBoundingClientRect();
       let left = rect.left + (rect.width - box.width) / 2;
       let top = rect.top - box.height - 8;
@@ -281,7 +286,14 @@ export function Tooltip({
           close(true);
         }}
         onKeyDownCapture={(event) => {
-          if (["Enter", " ", "ArrowDown", "ArrowUp"].includes(event.key))
+          if (
+            [
+              t("tooltip.enter"),
+              " ",
+              t("tooltip.arrowdown"),
+              t("tooltip.arrowup"),
+            ].includes(event.key)
+          )
             close(true);
         }}
       >
