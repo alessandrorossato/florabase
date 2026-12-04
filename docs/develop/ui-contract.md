@@ -652,3 +652,17 @@ Domain state, relationships, permissions, quantities, Saved Views and safety gua
 capability-owned. Specialist tools and actual record Overview sections are outside this removal.
 The shared inspector API remains for UI Lab/specialist consumers; it is not rendered in the
 listed production directories. Final operator UAT and canonical verification remain pending.
+
+### Confirmation dialogs and dismissable overlays (`UI-POLISH-007`, 2026-12-04)
+
+- **Destructive confirmations (`ConfirmDialog`)**: All destructive delete, unlink, and revoke
+  confirmations reuse `frontend/src/components/ConfirmDialog.tsx` (built on `TaskDialog` with
+  `dismissOnBackdrop={false}`, `Cancel` secondary left, `button--danger` confirm right, pending
+  lock, and an inline `role="alert"` refusal slot with optional blocker links). Screens suppress
+  duplicate generic errors on `403 demo_read_only` via `isDemoReadOnlyError`.
+- **Dismissable overlays (`useDismissable`)**: Popovers, menus, typeahead pickers, and non-blocking
+  overlays reuse `frontend/src/components/useDismissable.ts`, which listens to document
+  `pointerdown` (mouse and touch), `registerControlLayer` Escape, and `hashchange`/`popstate` route
+  changes, restoring focus to the invoking trigger. Non-blocking shell sheets opt into
+  `TaskDialog`'s `dismissOnRouteChange`; dialogs with unsaved input or `dismissOnBackdrop={false}`
+  never auto-close on route change or outside tap.

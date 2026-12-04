@@ -345,7 +345,7 @@ def test_delete_location_reports_blocker_categories_and_counts(
     with pytest.raises(HTTPException) as conflict:
         api.delete(item.id, actor, database)
     assert conflict.value.status_code == 409
-    assert conflict.value.detail == {
+    assert cast(object, conflict.value.detail) == {
         "code": "location_in_use",
         "message": "This Location is retained by collection or Event history and cannot be deleted",
         "blockers": [

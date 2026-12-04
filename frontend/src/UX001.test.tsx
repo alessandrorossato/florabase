@@ -689,9 +689,6 @@ test("Botanical identity edit and guarded deletion stay explicit", async () => {
 
   referenced = false;
   await user.click(
-    screen.getByRole("button", { name: "Delete botanical identity" }),
-  );
-  await user.click(
     within(screen.getByRole("dialog")).getByRole("button", {
       name: "Delete botanical identity",
     }),

@@ -1,7 +1,8 @@
-import { useEffect, useId, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import type { ProtectedRequestCapability } from "../auth/api";
 import type { BotanicalIdentityResponse } from "../botanical-identities/api";
 import { FieldLabel } from "../components/FieldLabel";
+import { useDismissable } from "../components/useDismissable";
 import { searchNames, type Candidate } from "../taxonomy/api";
 import { getT } from "../i18n";
 import { quickAddCatalog } from "../i18n/catalogs/quickAdd";
@@ -153,12 +154,27 @@ export function QuickAddNameField({
             : t("nameField.newIdentitySavedAsTyped")
           : t("nameField.typeAtLeastTwoLetters");
 
+  const rootRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useDismissable({
+    open: shown,
+    containerRef: rootRef,
+    triggerRef: inputRef,
+    onClose: () => {
+      setOpen(false);
+    },
+    priority: 3,
+    restoreFocus: false,
+  });
+
   return (
-    <div className="field quick-add-name">
+    <div ref={rootRef} className="field quick-add-name">
       <FieldLabel required htmlFor={inputId}>
         {t("nameField.scientificName")}
       </FieldLabel>
       <input
+        ref={inputRef}
         id={inputId}
         role="combobox"
         aria-autocomplete="list"

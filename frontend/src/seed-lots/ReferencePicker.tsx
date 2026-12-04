@@ -13,7 +13,7 @@ import { FieldLabel } from "../components/FieldLabel";
 import { FieldHelp } from "../components/ContextualHelp";
 import { describedBy } from "../components/aria";
 import { BotanicalName } from "../components/ReferenceUI";
-import { registerControlLayer } from "../components/controlLayers";
+import { useDismissable } from "../components/useDismissable";
 import { getT } from "../i18n";
 import { seedLotsCatalog } from "../i18n/catalogs/seedLots";
 const t = getT(seedLotsCatalog);
@@ -183,16 +183,18 @@ export function ReferencePicker({
     setOpen(false);
   }
 
-  useEffect(() => {
-    if (!open || !menu.current) return;
-    return registerControlLayer({
-      element: menu.current,
-      priority: 3,
-      dismiss: () => {
-        closeMenu(true);
-      },
-    });
-  }, [open]);
+  const root = useRef<HTMLDivElement>(null);
+
+  useDismissable({
+    open,
+    containerRef: root,
+    triggerRef: input,
+    onClose: (reason) => {
+      closeMenu(reason === "escape");
+    },
+    priority: 3,
+    restoreFocus: false,
+  });
 
   function choose(choice: ReferenceChoice) {
     onChange(choice.id);
@@ -220,6 +222,7 @@ export function ReferencePicker({
 
   return (
     <div
+      ref={root}
       className="field reference-picker"
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) closeMenu();

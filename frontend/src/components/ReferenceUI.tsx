@@ -2,11 +2,10 @@ import { Breadcrumbs } from "./Breadcrumbs";
 import { workspaceBreadcrumbs } from "./breadcrumbPaths";
 import { Icon } from "./Icon";
 import { ActionButton, IconButton } from "./Action";
-import { registerControlLayer } from "./controlLayers";
+import { useDismissable } from "./useDismissable";
 import {
   Children,
   isValidElement,
-  useEffect,
   useLayoutEffect,
   useId,
   useRef,
@@ -303,52 +302,20 @@ export function OverflowMenu({
       window.removeEventListener("scroll", place, true);
     };
   }, [open, trigger]);
-  useEffect(() => {
-    if (!open) return;
-    const dismiss = (event: Event) => {
-      if (
-        keepMounted &&
-        event.target instanceof Element &&
-        event.target.closest("dialog")
-      )
-        return;
-      if (
-        event.target instanceof Node &&
-        !trigger.current?.contains(event.target) &&
-        !panel.current?.contains(event.target)
-      ) {
-        setOpen(false);
-        // A pointer dismissal restores focus before the clicked control takes it.
-        // Focus-driven dismissal (for example Tab) keeps the chosen destination.
-        if (event.type === "pointerdown") {
-          trigger.current?.focus();
-          requestAnimationFrame(() => {
-            // Clicking a non-focusable surface can blur the trigger after pointerdown.
-            if (document.activeElement === document.body)
-              trigger.current?.focus();
-          });
-        }
-      }
-    };
-    const unregister = panel.current
-      ? registerControlLayer({
-          element: panel.current,
-          priority: 2,
-          dismiss: () => {
-            setOpen(false);
-            trigger.current?.focus();
-          },
-        })
-      : undefined;
-    document.addEventListener("pointerdown", dismiss);
-    document.addEventListener("focusin", dismiss);
-
-    return () => {
-      document.removeEventListener("pointerdown", dismiss);
-      document.removeEventListener("focusin", dismiss);
-      unregister?.();
-    };
-  }, [open, trigger, keepMounted]);
+  useDismissable({
+    open,
+    containerRef: panel,
+    triggerRef: trigger,
+    onClose: () => {
+      setOpen(false);
+    },
+    priority: 2,
+    dismissOnOutsideFocus: true,
+    ignoreTarget: (target) =>
+      keepMounted &&
+      target instanceof Element &&
+      Boolean(target.closest("dialog")),
+  });
   const triggerProps = {
     ref: trigger,
     type: "button" as const,

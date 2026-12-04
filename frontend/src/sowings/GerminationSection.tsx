@@ -11,6 +11,7 @@ import {
 } from "../auth/api";
 import { useAuth } from "../auth/context";
 import { FieldHelp } from "../components/ContextualHelp";
+import { TaskDialog } from "../components/TaskDialog";
 import {
   deleteGerminationObservation,
   getSowingGermination,
@@ -399,39 +400,20 @@ export function GerminationSection({ sowingId }: { sowingId: string }) {
         </table>
       )}
       {editor && (
-        <div
-          className="dialog-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !saving) close();
+        <TaskDialog
+          title={
+            editor.kind === "add"
+              ? t("germinationSection.addGerminationObservation")
+              : editor.kind === "edit"
+                ? t("germinationSection.editGerminationObservation")
+                : t("germinationSection.deleteGerminationObservation")
+          }
+          className="context-dialog"
+          onClose={() => {
+            if (!saving) close();
           }}
         >
-          <div
-            className="context-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="germination-dialog-title"
-            ref={dialogRef}
-            onKeyDown={(event) => {
-              if (event.key === "Escape" && !saving) close();
-              if (event.key !== "Tab" || !dialogRef.current) return;
-              const focusable = Array.from(
-                dialogRef.current.querySelectorAll<HTMLElement>(
-                  "button:not([disabled]), input:not([disabled])",
-                ),
-              );
-              if (event.shiftKey && document.activeElement === focusable[0]) {
-                event.preventDefault();
-                focusable.at(-1)?.focus();
-              } else if (
-                !event.shiftKey &&
-                document.activeElement === focusable.at(-1)
-              ) {
-                event.preventDefault();
-                focusable[0]?.focus();
-              }
-            }}
-          >
+          <div ref={dialogRef}>
             <h3 id="germination-dialog-title">
               {editor.kind === "add"
                 ? t("germinationSection.addGerminationObservation")
@@ -527,7 +509,7 @@ export function GerminationSection({ sowingId }: { sowingId: string }) {
               </p>
             )}
           </div>
-        </div>
+        </TaskDialog>
       )}
     </section>
   );

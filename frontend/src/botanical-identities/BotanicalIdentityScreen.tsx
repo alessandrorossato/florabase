@@ -381,8 +381,7 @@ function IdentityDetails({
         ]);
       } else if (conflict) {
         setDeleteError(
-          conflict.message ??
-            t("botanicalIdentityScreen.thisBotanicalIdentityHasCollection"),
+          t("botanicalIdentityScreen.thisBotanicalIdentityHasCollection"),
         );
       } else {
         setDeleteError(

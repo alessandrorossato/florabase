@@ -91,6 +91,7 @@ export function MediaPicker({
     <PhotoDialog
       title={t("mediaPicker.linkExistingMedia")}
       className="media-picker-dialog"
+      dismissOnBackdrop
       onClose={() => {
         if (!pending) onClose();
       }}

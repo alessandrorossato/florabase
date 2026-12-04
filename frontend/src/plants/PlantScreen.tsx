@@ -41,6 +41,7 @@ import {
   useRecordName,
 } from "../components/recordPresentation";
 import { OverflowMenu } from "../components/ReferenceUI";
+import { TaskDialog } from "../components/TaskDialog";
 import { useRecordDetailFocus } from "../components/useRecordDetailFocus";
 import { useCollectionPageReturnFocus } from "../components/useCollectionPageReturnFocus";
 import { useDirectoryPagination } from "../components/useDirectoryPagination";
@@ -4308,52 +4309,15 @@ export function PlantScreen({
               selected?.kind === "plant" &&
               selected.value.originating_plant_group &&
               reintegration.status === "ready" && (
-                <div
-                  className="dialog-backdrop"
-                  role="presentation"
-                  onMouseDown={(event) => {
-                    if (
-                      event.target === event.currentTarget &&
-                      reintegrationMutation.status !== "saving"
-                    )
+                <TaskDialog
+                  title={t("plantScreen.reintegrateIntoOriginalGroup")}
+                  className="context-dialog event-dialog"
+                  onClose={() => {
+                    if (reintegrationMutation.status !== "saving")
                       setReintegrationOpen(false);
                   }}
                 >
-                  <div
-                    className="context-dialog event-dialog"
-                    role="dialog"
-                    aria-modal="true"
-                    aria-labelledby="reintegration-title"
-                    ref={reintegrationDialog}
-                    onKeyDown={(event) => {
-                      if (
-                        event.key === "Escape" &&
-                        reintegrationMutation.status !== "saving"
-                      ) {
-                        setReintegrationOpen(false);
-                        return;
-                      }
-                      if (event.key !== "Tab" || !reintegrationDialog.current)
-                        return;
-                      const focusable = Array.from(
-                        reintegrationDialog.current.querySelectorAll<HTMLElement>(
-                          "button:not([disabled])",
-                        ),
-                      );
-                      const first = focusable.at(0);
-                      const last = focusable.at(-1);
-                      if (event.shiftKey && document.activeElement === first) {
-                        event.preventDefault();
-                        last?.focus();
-                      } else if (
-                        !event.shiftKey &&
-                        document.activeElement === last
-                      ) {
-                        event.preventDefault();
-                        first?.focus();
-                      }
-                    }}
-                  >
+                  <div ref={reintegrationDialog}>
                     <h3 id="reintegration-title">
                       {t("plantScreen.reintegrateIntoOriginalGroup")}
                     </h3>
@@ -4419,54 +4383,22 @@ export function PlantScreen({
                       </button>
                     </div>
                   </div>
-                </div>
+                </TaskDialog>
               )}
             {transferTarget && (
-              <div
-                className="dialog-backdrop"
-                role="presentation"
-                onMouseDown={(event) => {
-                  if (
-                    event.target === event.currentTarget &&
-                    transferState.status !== "saving"
-                  )
+              <TaskDialog
+                title={
+                  transferTarget.kind === "plant"
+                    ? t("plantScreen.transfer")
+                    : t("plantScreen.transferGroup")
+                }
+                className="context-dialog event-dialog"
+                onClose={() => {
+                  if (transferState.status !== "saving")
                     setTransferTarget(null);
                 }}
               >
-                <div
-                  className="context-dialog event-dialog"
-                  role="dialog"
-                  aria-modal="true"
-                  aria-labelledby="transfer-title"
-                  ref={transferDialog}
-                  onKeyDown={(event) => {
-                    if (
-                      event.key === "Escape" &&
-                      transferState.status !== "saving"
-                    ) {
-                      setTransferTarget(null);
-                      return;
-                    }
-                    if (event.key !== "Tab" || !transferDialog.current) return;
-                    const focusable = Array.from(
-                      transferDialog.current.querySelectorAll<HTMLElement>(
-                        "button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])",
-                      ),
-                    );
-                    const first = focusable.at(0);
-                    const last = focusable.at(-1);
-                    if (event.shiftKey && document.activeElement === first) {
-                      event.preventDefault();
-                      last?.focus();
-                    } else if (
-                      !event.shiftKey &&
-                      document.activeElement === last
-                    ) {
-                      event.preventDefault();
-                      first?.focus();
-                    }
-                  }}
-                >
+                <div ref={transferDialog}>
                   <h3 id="transfer-title">
                     {transferTarget.kind === "plant"
                       ? t("plantScreen.transfer")
@@ -4500,6 +4432,7 @@ export function PlantScreen({
                       <input
                         id="transfer-recipient"
                         autoFocus
+                        data-autofocus=""
                         maxLength={255}
                         value={transferRecipient}
                         disabled={transferState.status === "saving"}
@@ -4550,7 +4483,7 @@ export function PlantScreen({
                     </div>
                   </form>
                 </div>
-              </div>
+              </TaskDialog>
             )}
           </div>
           {edit.modal && editor}

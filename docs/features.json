@@ -3388,6 +3388,25 @@
       "status": "implemented"
     },
     {
+      "id": "UI-POLISH-007",
+      "category": "ux",
+      "description": "Batch-16 pre-beta.12 UI polish: unified ConfirmDialog deletion and refusal feedback (with additive Location 409 blocker counts and demo read-only single-error handling), normalized action buttons/menus/DetailHeader slots, and shared useDismissable outside-tap/Escape/route-change dismissal",
+      "acceptance_criteria": [
+        "Destructive confirmations across Collection, Sourcing, Media, Photos, Crosses and Account use one shared ConfirmDialog (dismissOnBackdrop=false, Cancel secondary left, danger right) with inline refusal alerts and blocker links; Location 409 location_in_use exposes additive blocker categories and counts in OpenAPI; demo read-only 403 does not duplicate screen errors",
+        "ActionLink auto-applies button-link for variants, broken button--link usages become button--quiet, MoveDialog keeps one primary button at a time, DetailHeader bars on Plant/SeedLot/Sowing keep only the most frequent actions inline with the rest in OverflowMenu, dialog footers place Cancel left and Primary right, and mobile WorkbenchShell gates saved-view removal on demoReadOnly",
+        "Shared useDismissable hook (pointerdown for mouse and touch, controlLayers Escape, hashchange/popstate, trigger focus return) drives OverflowMenu, ReferencePicker, NameField and NativeImageViewer; ad-hoc onMouseDown backdrop modals (PhotoDialog, ContextHelpDialog, GerminationSection, PlantScreen Reintegration/Transfer) migrate to TaskDialog; destructive and unsaved-discard dialogs disable backdrop and route-change auto-dismissal"
+      ],
+      "dependencies": [
+        "UI-POLISH-006",
+        "CATALOG-001",
+        "ACQUISITION-001",
+        "CROSS-001",
+        "MOVE-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "FN-02",
       "category": "ux",
       "description": "Sort the Seeds, Sowings and Plants directories by name and by their own date",

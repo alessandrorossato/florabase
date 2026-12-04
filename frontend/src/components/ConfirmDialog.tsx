@@ -45,7 +45,7 @@ export function ConfirmDialog({
   fallbackFocusTo?: RefObject<HTMLElement | null>;
   children?: ReactNode;
 }) {
-  const alertRef = useRef<HTMLDivElement>(null);
+  const alertRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (error) alertRef.current?.focus();
@@ -64,15 +64,15 @@ export function ConfirmDialog({
       <h3>{heading ?? title}</h3>
       <p>{description}</p>
       {children}
-      {error && (
-        <div
-          className="notice notice--error"
-          ref={alertRef}
-          role="alert"
-          tabIndex={-1}
-        >
-          <p>{error}</p>
-          {blockers && blockers.length > 0 && (
+      {error &&
+        (blockers && blockers.length > 0 ? (
+          <div
+            className="notice notice--error"
+            ref={alertRef as RefObject<HTMLDivElement | null>}
+            role="alert"
+            tabIndex={-1}
+          >
+            <p>{error}</p>
             <ul className="confirm-dialog__blockers">
               {blockers.map((blocker) => (
                 <li key={blocker.label}>
@@ -91,9 +91,17 @@ export function ConfirmDialog({
                 </li>
               ))}
             </ul>
-          )}
-        </div>
-      )}
+          </div>
+        ) : (
+          <p
+            className="notice notice--error"
+            ref={alertRef as RefObject<HTMLParagraphElement | null>}
+            role="alert"
+            tabIndex={-1}
+          >
+            {error}
+          </p>
+        ))}
       <FormActions>
         <button
           type="button"

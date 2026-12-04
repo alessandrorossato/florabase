@@ -20,6 +20,7 @@ import {
   isPresentationRetainedState,
 } from "../auth/api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { TaskDialog } from "../components/TaskDialog";
 import { OverflowMenu } from "../components/ReferenceUI";
 import { saveLocalCopy } from "../media/api";
 import { ExternalCopyChoice } from "../media/ExternalCopyChoice";
@@ -55,70 +56,27 @@ type Editor = "local" | "external" | CollectionPhoto | null;
 export function PhotoDialog({
   title,
   className = "",
+  dismissOnBackdrop = false,
   onClose,
   children,
 }: {
   title: string;
   className?: string;
+  dismissOnBackdrop?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
   const titleId = useId();
-  const dialog = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const previousFocus =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    dialog.current
-      ?.querySelector<HTMLElement>(
-        "input:not([type=hidden]), textarea, select, button, a[href]",
-      )
-      ?.focus();
-    return () => {
-      previousFocus?.focus();
-    };
-  }, []);
   return (
-    <div
-      className="dialog-backdrop"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+    <TaskDialog
+      title={title}
+      className={`context-dialog ${className}`.trim()}
+      dismissOnBackdrop={dismissOnBackdrop}
+      onClose={onClose}
     >
-      <div
-        className={`context-dialog ${className}`.trim()}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        ref={dialog}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            onClose();
-            return;
-          }
-          if (event.key !== "Tab" || !dialog.current) return;
-          const focusable = Array.from(
-            dialog.current.querySelectorAll<HTMLElement>(
-              "button:not([disabled]), input:not([disabled]):not([type=hidden]), textarea:not([disabled]), select:not([disabled]), a[href]",
-            ),
-          );
-          const first = focusable.at(0);
-          const last = focusable.at(-1);
-          if (event.shiftKey && document.activeElement === first) {
-            event.preventDefault();
-            last?.focus();
-          } else if (!event.shiftKey && document.activeElement === last) {
-            event.preventDefault();
-            first?.focus();
-          }
-        }}
-      >
-        <h3 id={titleId}>{title}</h3>
-        {children}
-      </div>
-    </div>
+      <h3 id={titleId}>{title}</h3>
+      {children}
+    </TaskDialog>
   );
 }
 

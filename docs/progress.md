@@ -2,6 +2,41 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-04 — Batch-16 UI polish: deletion pattern, buttons/menus, dismissable overlays (`UI-POLISH-007`)
+
+- On `feat/ui-polish-007` from `origin/main` `148d3411` (writer `neon-ui-polish-007`; no Alembic
+  migration; `UI-POLISH-007` registered right after `UI-POLISH-006` in `docs/features.json` as
+  `implemented` and in `docs/release/scope-v1.json` as `best-effort`; documented in
+  `docs/develop/ui-contract.md`).
+- **Commit 1 (Record deletion & refusal feedback)**:
+  - Backend: additive `blockers` (`category`, `count`) on `409 location_in_use` in
+    `locations/{schemas,service,api}.py` and `schedule/service.py` (`retained_reference_count`),
+    regenerated `backend/openapi.json` and `frontend/src/api/schema.d.ts`, unit test in
+    `backend/tests/test_location.py`.
+  - Frontend: added shared `ConfirmDialog`, `deleteRefusal`, and `isDemoReadOnlyError`; migrated
+    Harvests, Acquisitions, Locations, Orders, Botanical identities, Events, Media, Photos, Identity
+    Cover, Crosses (exposing `DELETE /api/v1/crosses/{id}`), and Account device revocation; kept
+    Vegetative lots lifecycle-only (hidden); added `ConfirmDialog.test.tsx`.
+- **Commit 2 (Action buttons, menus & header slots)**:
+  - Fixed broken `button--link` → `button--quiet` (`ProvenanceQuestion`, `AcquisitionsScreen`),
+    added `variant` / auto `button-link` on `ActionLink`, fixed dual primaries in `MoveDialog`,
+    trimmed `DetailHeader` bars on Plant/SeedLot/Sowing to the most frequent actions inline + rest
+    in `OverflowMenu`, normalized `AcquisitionsScreen` / `OrderScreen` / `BotanicalIdentityScreen`
+    slots and `FormActions` (`Cancel` left, `Primary` right), fixed `button--danger` / Retry /
+    Close variants, replaced raw `×` in `BotanicalIdentityFilter`, raised `reference-catalog.css`
+    touch targets to `var(--control-height)`, and gated mobile `WorkbenchShell` `onRemoveView` on
+    `demoReadOnly`.
+- **Commit 3 (Dismissable overlays & modal safety)**:
+  - Added `useDismissable` (`pointerdown` for mouse & touch, `controlLayers` Escape,
+    `hashchange`/`popstate`, focus return) and `useDismissable.test.tsx`; migrated `OverflowMenu`,
+    `ReferencePicker`, `NameField`, and `NativeImageViewer`; added `dismissOnRouteChange` on
+    `TaskDialog` for non-blocking shell sheets (`WorkbenchShell`, `CommandPalette`, `RecordSheet`);
+    migrated ad-hoc `onMouseDown` modals (`PhotoDialog`, `ContextHelpDialog`, `GerminationSection`,
+    `PlantScreen` Reintegration/Transfer) to `TaskDialog`; disabled backdrop dismissal on
+    `EventJournal` & `ScheduleScreen` unsaved-discard dialogs and enabled it on empty-state
+    `NativeCoverageMap`.
+- Pending: independent review and operator canonical FULL (`env -u REUSE FRESH=1 make verify-full AGENT_ID=neon-ui-polish-007`).
+
 ## 2026-12-04 — Browsable local WFO botanical catalogue & gated WCVP enrichment (`CATALOG-001`)
 
 - On `feat/catalog-001` realigned onto `origin/main` `4a5a44b8` (writer `neon-catalog-001`; no

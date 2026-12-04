@@ -265,6 +265,7 @@ export function RecordSheet({
       className="wb-sheet wb-record"
       onClose={onClose}
       dismissOnBackdrop
+      dismissOnRouteChange
       returnFocusTo={returnFocusTo}
     >
       <div className="wb-sheet__header">
