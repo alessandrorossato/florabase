@@ -172,7 +172,7 @@ export function NativeCoverageMap({
       ? t("nativeCoverageMap.selectedSpeciesRecordedNativeRange")
       : t("nativeCoverageMap.collectionRecordedNativeRangeCoverage");
   function unitLabel(unit: Territory) {
-    return t("nativeCoverageMap.identities2", {
+    return t("nativeCoverageMap.nameCountIdentitiesCount", {
       count: unit.identity_count,
       name: unit.name,
     });

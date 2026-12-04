@@ -49,10 +49,10 @@ import { nativeRangesCatalog } from "../i18n/catalogs/nativeRanges";
 const t = getT(nativeRangesCatalog);
 
 const scopes = [
-  { value: "all", label: "All represented" },
-  { value: "living", label: "Living" },
-  { value: "current", label: "Current" },
-  { value: "historical", label: "Historical" },
+  { value: "all", label: t("nativeRangesScreen.allRepresented") },
+  { value: "living", label: t("nativeRangesScreen.living") },
+  { value: "current", label: t("nativeRangesScreen.current") },
+  { value: "historical", label: t("nativeRangesScreen.historical") },
 ] as const;
 
 function useLocalRead<T>(
@@ -226,7 +226,7 @@ function IdentityBrowser({
       {query.error ? (
         <ReadError
           retry={query.retry}
-          label={t("nativeRangesScreen.representedSpecies2")}
+          label={t("nativeRangesScreen.representedSpeciesLowercase")}
         />
       ) : !query.data ? (
         <p role="status">{t("nativeRangesScreen.loadingRepresentedSpecies")}</p>
@@ -416,11 +416,21 @@ function NativeMetric({
   onClick?: () => void;
 }) {
   const compactLabels: Record<string, string> = {
-    "Represented identities": t("nativeRangesScreen.represented"),
-    "With recorded native range": t("nativeRangesScreen.withRanges"),
-    "Without structured range": t("nativeRangesScreen.withoutRanges"),
-    "Mapped territories": t("nativeRangesScreen.territories"),
-    "Exact recorded places": t("nativeRangesScreen.recordedPlaces"),
+    [t("nativeRangesScreen.representedIdentitiesPlain")]: t(
+      "nativeRangesScreen.represented",
+    ),
+    [t("nativeRangesScreen.withRecordedNativeRange")]: t(
+      "nativeRangesScreen.withRanges",
+    ),
+    [t("nativeRangesScreen.withoutStructuredRange")]: t(
+      "nativeRangesScreen.withoutRanges",
+    ),
+    [t("nativeRangesScreen.mappedTerritories")]: t(
+      "nativeRangesScreen.territories",
+    ),
+    [t("nativeRangesScreen.exactRecordedPlaces")]: t(
+      "nativeRangesScreen.recordedPlaces",
+    ),
   };
   const content = (
     <>
@@ -480,7 +490,7 @@ function RecordedEvidence({
     return (
       <ReadError
         retry={query.retry}
-        label={t("nativeRangesScreen.recordedPlaces2")}
+        label={t("nativeRangesScreen.recordedPlacesLowercase")}
       />
     );
   if (!query.data)
@@ -551,16 +561,18 @@ function OverviewPanel({
       : null;
   return (
     <>
-      <h3 className="sr-only">{t("nativeRangesScreen.collectionOverview2")}</h3>
+      <h3 className="sr-only">
+        {t("nativeRangesScreen.collectionOverviewCapitalized")}
+      </h3>
       <div
         className="native-statistics"
         role="group"
         aria-label={t("nativeRangesScreen.nativeRangeCoverageSummary")}
       >
         <NativeMetric
-          label={t("nativeRangesScreen.representedIdentities2")}
+          label={t("nativeRangesScreen.representedIdentitiesPlain")}
           value={overview.represented}
-          context="Browse species →"
+          context={t("nativeRangesScreen.browseSpecies")}
           onClick={() => {
             choose();
           }}
@@ -568,7 +580,7 @@ function OverviewPanel({
         <NativeMetric
           label={t("nativeRangesScreen.withRecordedNativeRange")}
           value={overview.with_range}
-          context="Browse ranged species →"
+          context={t("nativeRangesScreen.browseRangedSpecies")}
           onClick={() => {
             choose(true);
           }}
@@ -576,7 +588,7 @@ function OverviewPanel({
         <NativeMetric
           label={t("nativeRangesScreen.withoutStructuredRange")}
           value={overview.without_range}
-          context="Reference knowledge not recorded"
+          context={t("nativeRangesScreen.referenceKnowledgeNotRecorded")}
         />
         <NativeMetric
           label={t("nativeRangesScreen.mappedTerritories")}
@@ -591,8 +603,8 @@ function OverviewPanel({
             mapped
               ? `${String(mapped.unavailable.length)} boundaries unavailable${mapped.available.length ? " · Details →" : ""}`
               : geometry.status === "error"
-                ? "Boundaries unavailable"
-                : "Checking boundaries"
+                ? t("nativeRangesScreen.boundariesUnavailable")
+                : t("nativeRangesScreen.checkingBoundaries")
           }
           onClick={
             mapped?.available.length
@@ -607,8 +619,8 @@ function OverviewPanel({
           value={overview.places_total}
           context={
             overview.places_total
-              ? "Broad, precise and custom →"
-              : "No recorded places"
+              ? t("nativeRangesScreen.broadPreciseAndCustom")
+              : t("nativeRangesScreen.noRecordedPlaces")
           }
           onClick={
             overview.places_total
@@ -815,7 +827,7 @@ function ComparisonPanel({
   return (
     <>
       <h3 className="sr-only">
-        {t("nativeRangesScreen.selectedSpeciesComparison2")}
+        {t("nativeRangesScreen.selectedSpeciesComparisonCapitalized")}
       </h3>
       {ids.length > 5 && (
         <p role="status" className="notice">
@@ -1025,7 +1037,7 @@ export function NativeRangesScreen() {
         actions={null}
         tools={
           <DirectoryTools
-            name="Native ranges"
+            name={t("nativeRangesScreen.nativeRanges")}
             search={
               <DirectorySearch
                 id="native-species-search"
@@ -1154,7 +1166,7 @@ export function NativeRangesScreen() {
                 ? [
                     {
                       label: t("nativeRangesScreen.range"),
-                      value: "With native range only",
+                      value: t("nativeRangesScreen.withNativeRangeOnly"),
                       onRemove: () => {
                         view.update("withRange", false);
                       },
