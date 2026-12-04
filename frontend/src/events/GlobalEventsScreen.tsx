@@ -25,6 +25,9 @@ import {
   type EntryCategory,
   entryLabels,
 } from "./eventData";
+import { getT } from "../i18n";
+import { eventsCatalog } from "../i18n/catalogs/events";
+const t = getT(eventsCatalog);
 
 type State =
   | { status: "loading" }
@@ -87,9 +90,9 @@ export function GlobalEventsScreen() {
       ? state.rooting.filter((entry) => {
           const query = view.state.q.trim().toLowerCase();
           return [
-            "Rooting observation",
+            t("globalEventsScreen.rootingObservation"),
             rootingStageLabels[entry.stage],
-            entry.attempt_label ?? "Rooting attempt",
+            entry.attempt_label ?? t("globalEventsScreen.rootingAttempt"),
             entry.notes,
           ].some((value) => value?.toLowerCase().includes(query));
         })
@@ -104,7 +107,7 @@ export function GlobalEventsScreen() {
         <ActivityPageHeader
           name="Journal"
           titleId="global-events-title"
-          subtitle="Record collection work and keep observations and notes."
+          subtitle={t("globalEventsScreen.recordCollectionWorkAndKeep")}
           primaryAction={<RecordLauncher />}
           query={view.state.q}
           onSearch={(q) => {
@@ -124,7 +127,7 @@ export function GlobalEventsScreen() {
             filter.length
               ? [
                   {
-                    label: "Entry type",
+                    label: t("globalEventsScreen.entryType"),
                     value: selectionLabel(filter, entryLabels),
                     onRemove: () => {
                       setFilter([]);
@@ -135,7 +138,7 @@ export function GlobalEventsScreen() {
           }
         >
           <ActivityChoices
-            title="Entry type"
+            title={t("globalEventsScreen.entryType")}
             labels={entryLabels}
             selected={filter}
             onChange={setFilter}
@@ -144,17 +147,19 @@ export function GlobalEventsScreen() {
       }
       chronology={
         <>
-          {state.status === "loading" && <p role="status">Loading Journal…</p>}
+          {state.status === "loading" && (
+            <p role="status">{t("globalEventsScreen.loadingJournal")}</p>
+          )}
           {state.status === "error" && (
             <div className="notice notice--error" role="alert">
-              <p>Florabase could not load Journal.</p>
+              <p>{t("globalEventsScreen.florabaseCouldNotLoadJournal")}</p>
               <button
                 type="button"
                 onClick={() => {
                   setAttempt((value) => value + 1);
                 }}
               >
-                Retry
+                {t("globalEventsScreen.retry")}
               </button>
             </div>
           )}
@@ -165,15 +170,17 @@ export function GlobalEventsScreen() {
               state.rooting.length === 0 ? (
                 <div className="empty-state">
                   <p>
-                    No Journal entries yet. Choose a{" "}
-                    <a href="#/plants">Plant</a> or{" "}
-                    <a href="#/plants?type=group">Plant group</a> to record an
-                    observation, note or action.
+                    {t.rich("globalEventsScreen.noJournalEntriesYetChoose", {
+                      a: (chunks) => <a href="#/plants">{chunks}</a>,
+                      a2: (chunks) => (
+                        <a href="#/plants?type=group">{chunks}</a>
+                      ),
+                    })}
                   </p>
                 </div>
               ) : visibleCount === 0 ? (
                 <p className="notice" role="status">
-                  No Journal entries match this search or filter.
+                  {t("globalEventsScreen.noJournalEntriesMatchThis")}
                 </p>
               ) : (
                 <EventFeed

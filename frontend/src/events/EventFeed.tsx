@@ -15,6 +15,9 @@ import {
   phenophaseLabels,
   rootingStageLabels,
 } from "./eventData";
+import { getT } from "../i18n";
+import { eventsCatalog } from "../i18n/catalogs/events";
+const t = getT(eventsCatalog);
 
 type JournalObservation = JournalRootingObservation & {
   occurred_on: EventResponse["occurred_on"];
@@ -56,35 +59,38 @@ export function EventFeed({
               </time>
               <div className="journal-content">
                 <div className="activity-row-heading">
-                  <StatusBadge>Rooting observation</StatusBadge>
+                  <StatusBadge>{t("eventFeed.rootingObservation")}</StatusBadge>
                   <h3>{rootingStageLabels[event.stage]}</h3>
                 </div>
                 {event.notes && <p className="preserve-lines">{event.notes}</p>}
                 <p>
                   {event.rooted_count == null
-                    ? "Rooted count unrecorded"
+                    ? t("eventFeed.rootedCountUnrecorded")
                     : `${String(event.rooted_count)} rooted`}
                 </p>
                 <a href={`#/cuttings/attempts/${event.propagation_attempt_id}`}>
-                  {event.attempt_label ?? "Rooting attempt"}
+                  {event.attempt_label ?? t("eventFeed.rootingAttempt")}
                 </a>
               </div>
             </article>
           </li>
         );
-      const type = event.target.type === "plant" ? "Plant" : "Plant group";
+      const type =
+        event.target.type === "plant"
+          ? t("eventFeed.plant")
+          : t("eventFeed.plantGroup");
       const name = recordName(
         event.target,
         event.target.type === "plant"
-          ? "Unlabelled plant"
-          : "Unlabelled plant group",
+          ? t("eventFeed.unlabelledPlant")
+          : t("eventFeed.unlabelledPlantGroup"),
       );
       const href = `#/${event.target.type === "plant" ? "plants" : "plant-groups"}/${event.target.id}?tab=events`;
       const related = (
         <>
           {event.target.botanical_identity.id !== identityContextId && (
             <p>
-              {journal && "Botanical identity: "}
+              {journal && t("eventFeed.botanicalIdentity")}
               <a
                 className="event-identity"
                 href={`#/identities/${event.target.botanical_identity.id}?tab=events`}
@@ -95,7 +101,7 @@ export function EventFeed({
           )}
           {event.destination_location && (
             <p>
-              Moved to{" "}
+              {t("eventFeed.movedTo2")}{" "}
               <a href={`#/locations/${event.destination_location.id}`}>
                 {event.destination_location.display_path}
               </a>
@@ -104,35 +110,51 @@ export function EventFeed({
           {event.measurement && <p>{measurementText(event.measurement)}</p>}
           {event.phenology && (
             <p>
-              Stage: {phenophaseLabels[event.phenology.phase]}
-              {event.phenology.date_is_approximate ? " (approximate date)" : ""}
+              {t("eventFeed.stage", {
+                value: phenophaseLabels[event.phenology.phase],
+              })}
+              {event.phenology.date_is_approximate
+                ? t("eventFeed.approximateDate")
+                : ""}
             </p>
           )}
-          {event.recipient && <p>Recipient: {event.recipient}</p>}
+          {event.recipient && (
+            <p>{t("eventFeed.recipient", { recipient: event.recipient })}</p>
+          )}
           {event.kind === "extraction" && event.resulting_plant && (
             <p>
-              1 individual extracted →{" "}
+              {t("eventFeed.n1IndividualExtracted")}{" "}
               <a href={`#/plants/${event.resulting_plant.id}`}>
-                {recordName(event.resulting_plant, "Unlabelled plant")}
+                {recordName(
+                  event.resulting_plant,
+                  t("eventFeed.unlabelledPlant"),
+                )}
               </a>
             </p>
           )}
           {event.kind === "reintegration" && event.resulting_plant && (
             <p>
-              Plant returned to this group →{" "}
+              {t("eventFeed.plantReturnedToThisGroup")}{" "}
               <a href={`#/plants/${event.resulting_plant.id}`}>
-                {recordName(event.resulting_plant, "Unlabelled plant")}
+                {recordName(
+                  event.resulting_plant,
+                  t("eventFeed.unlabelledPlant"),
+                )}
               </a>
             </p>
           )}
           {event.kind === "extraction" &&
             event.operation_status === "reversed" && (
-              <p className="record-state">Reversed by reintegration</p>
+              <p className="record-state">
+                {t("eventFeed.reversedByReintegration")}
+              </p>
             )}
           {event.harvest_id && (
             <p>
               <a href={`#/harvests/${event.harvest_id}`}>
-                {journal ? "Harvest: " : "Structured harvest · "}
+                {journal
+                  ? t("eventFeed.harvest")
+                  : t("eventFeed.structuredHarvest")}
                 {event.harvest_title}
               </a>
             </p>
@@ -146,7 +168,12 @@ export function EventFeed({
               <time className="journal-date">
                 {event.occurred_on
                   ? formatPartialDate(event.occurred_on)
-                  : `Recorded ${new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(event.created_at))} (UTC)`}
+                  : t("eventFeed.recordedUtc", {
+                      format: new Intl.DateTimeFormat("en-GB", {
+                        dateStyle: "medium",
+                        timeZone: "UTC",
+                      }).format(new Date(event.created_at)),
+                    })}
               </time>
               <div className="journal-content">
                 <div className="activity-row-heading">
@@ -178,7 +205,7 @@ export function EventFeed({
                 )}
                 {expandNotes && event.notes && event.notes.length > 240 && (
                   <details>
-                    <summary>Read full event notes</summary>
+                    <summary>{t("eventFeed.readFullEventNotes")}</summary>
                     <p className="preserve-lines">{event.notes}</p>
                   </details>
                 )}
@@ -275,10 +302,10 @@ function journalPhoto(event: EventResponse, name: string) {
     : event.target.primary_photo;
   if (!photo) return null;
   const whose = event.harvest_id
-    ? "Harvest"
+    ? t("eventFeed.harvest2")
     : event.target.type === "plant"
-      ? "Plant"
-      : "Plant group";
+      ? t("eventFeed.plant")
+      : t("eventFeed.plantGroup");
   return (
     <figure className="journal-photo">
       <RecordVisual
@@ -293,7 +320,7 @@ function journalPhoto(event: EventResponse, name: string) {
         label={name}
         compact
       />
-      <figcaption>{`${whose} primary photo`}</figcaption>
+      <figcaption>{t("eventFeed.primaryPhoto", { whose })}</figcaption>
     </figure>
   );
 }
