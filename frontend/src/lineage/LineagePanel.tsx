@@ -19,6 +19,9 @@ import {
   type LineageNode,
 } from "./useRecordedLineage";
 import "./lineage-panel.css";
+import { getT } from "../i18n";
+import { lineageCatalog } from "../i18n/catalogs/lineage";
+const t = getT(lineageCatalog);
 
 export interface LineagePanelSubject {
   kind: LineageNode["kind"] | "harvest";
@@ -86,7 +89,7 @@ export function LineagePanel({
 
   let body;
   if (upstream.status === "loading" || descendants.status === "loading")
-    body = <p role="status">Loading recorded lineage…</p>;
+    body = <p role="status">{t("lineagePanel.loadingRecordedLineage")}</p>;
   else {
     const responseSubject =
       upstream.status === "ready"
@@ -116,32 +119,34 @@ export function LineagePanel({
       ancestorNodes.length === 0 &&
       descendants.value.total === 0
     )
-      body = <DetailEmptyState>No recorded lineage.</DetailEmptyState>;
+      body = (
+        <DetailEmptyState>
+          {t("lineagePanel.noRecordedLineage")}
+        </DetailEmptyState>
+      );
     else
       // Each half fails on its own, so a loaded upstream path is never hidden by the other.
       body = (
         <>
           {upstream.status === "error" ? (
             <div className="notice notice--error" role="alert">
-              <p>Florabase could not load the recorded upstream path.</p>
+              <p>{t("lineagePanel.florabaseCouldNotLoadThe")}</p>
               <button type="button" onClick={retryUpstream}>
-                Retry lineage
+                {t("lineagePanel.retryLineage")}
               </button>
             </div>
           ) : ancestorNodes.length > 0 && currentRecord ? (
             <RecordedUpstream nodes={ancestorNodes} current={currentRecord} />
           ) : (
             <p className="lineage-panel__start">
-              No recorded source: this record starts its line.
+              {t("lineagePanel.noRecordedSourceThisRecord")}
             </p>
           )}
           {descendants.status === "error" ? (
             <div className="notice notice--error" role="alert">
-              <p>
-                Florabase could not load what was recorded from this record.
-              </p>
+              <p>{t("lineagePanel.florabaseCouldNotLoadWhat")}</p>
               <button type="button" onClick={retryDescendants}>
-                Retry recorded descendants
+                {t("lineagePanel.retryRecordedDescendants")}
               </button>
             </div>
           ) : (
@@ -157,7 +162,7 @@ export function LineagePanel({
   return (
     <>
       <p className="lineage-explore">
-        <a href={explorer}>Explore material ancestry</a>
+        <a href={explorer}>{t("lineagePanel.exploreMaterialAncestry")}</a>
       </p>
       {body}
     </>
@@ -176,16 +181,19 @@ function RecordedDescendants({
   const headingId = useId();
   if (value.total === 0)
     return (
-      <p className="lineage-panel__start">Nothing recorded from it yet.</p>
+      <p className="lineage-panel__start">
+        {t("lineagePanel.nothingRecordedFromItYet")}
+      </p>
     );
   return (
     <section className="lineage-panel__next" aria-labelledby={headingId}>
-      <h4 id={headingId}>Recorded from this record</h4>
+      <h4 id={headingId}>{t("lineagePanel.recordedFromThisRecord")}</h4>
       <ul className="lineage-panel__children">
         {value.items.map(({ record, descendant_count }) => (
           <li key={`${record.kind}:${record.id}`}>
             <span className="lineage-panel__verb">
-              {lineageVerbs[`${parentKind}>${record.kind}`] ?? "recorded as"}
+              {lineageVerbs[`${parentKind}>${record.kind}`] ??
+                t("lineagePanel.recordedAs")}
             </span>
             <article className="lineage-panel__card" data-kind={record.kind}>
               <span className="lineage-panel__kind">{labels[record.kind]}</span>
@@ -196,7 +204,9 @@ function RecordedDescendants({
                 <LifecycleStatus state={record.lifecycle} />
                 {descendant_count > 0 && (
                   <a href={ancestryHref(record.kind, record.id)}>
-                    {`${String(descendant_count)} recorded from it`}
+                    {t("lineagePanel.recordedFromIt", {
+                      descendant_count: String(descendant_count),
+                    })}
                   </a>
                 )}
               </span>
@@ -206,8 +216,11 @@ function RecordedDescendants({
       </ul>
       {value.total > value.items.length && (
         <p className="lineage-panel__more">
-          Showing {value.items.length} of {value.total}.{" "}
-          <a href={explorer}>Explore material ancestry</a> for the rest.
+          {t.rich("lineagePanel.showingOfExploreMaterialAncestry", {
+            length: String(value.items.length),
+            total: String(value.total),
+            a: (chunks) => <a href={explorer}>{chunks}</a>,
+          })}
         </p>
       )}
     </section>
@@ -227,8 +240,8 @@ function RecordedUpstream({
       : href(current.kind, current.id);
   return (
     <PropagationPath
-      title="Ancestors"
-      listLabel="Recorded upstream path"
+      title={t("lineagePanel.ancestors")}
+      listLabel={t("lineagePanel.recordedUpstreamPath")}
       stages={[
         ...nodes.map((node) => [
           {

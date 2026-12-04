@@ -15,6 +15,9 @@ import type { BotanicalIdentityResponse } from "../botanical-identities/api";
 import { ancestryHref, identityLineageHref } from "./useRecordedLineage";
 import "../maps/maps.css";
 import "./identity-lineage.css";
+import { getT } from "../i18n";
+import { lineageCatalog } from "../i18n/catalogs/lineage";
+const t = getT(lineageCatalog);
 
 type Counts = NonNullable<BotanicalIdentityResponse["collection_counts"]>;
 const countsOf = (item: BotanicalIdentityResponse): Counts =>
@@ -40,19 +43,24 @@ const plural = (n: number, one: string, many: string) =>
 function chain(c: Counts) {
   return (
     [
-      c.seed_lots && plural(c.seed_lots, "seed lot", "seed lots"),
+      c.seed_lots &&
+        plural(
+          c.seed_lots,
+          t("lineageHome.seedLot"),
+          t("lineageHome.seedLots"),
+        ),
       c.sowings && plural(c.sowings, "sowing", "sowings"),
       c.plants + c.plant_groups &&
         plural(
           c.plants + c.plant_groups,
-          "plant or group",
-          "plants and groups",
+          t("lineageHome.plantOrGroup"),
+          t("lineageHome.plantsAndGroups"),
         ),
       c.vegetative_lots + c.propagation_attempts &&
         plural(
           c.vegetative_lots + c.propagation_attempts,
-          "cutting record",
-          "cutting records",
+          t("lineageHome.cuttingRecord"),
+          t("lineageHome.cuttingRecords"),
         ),
     ]
       .filter(Boolean)
@@ -182,16 +190,16 @@ export function LineageHome() {
       aria-labelledby={titleId}
     >
       <PageHeader
-        eyebrow="Explore"
-        title="Lineage"
+        eyebrow={t("lineageHome.explore")}
+        title={t("lineageHome.lineage")}
         titleId={titleId}
-        description="Follow recorded material relationships for one record or across a whole botanical identity."
+        description={t("lineageHome.followRecordedMaterialRelationshipsFor")}
         directory
         tools={
           <DirectorySearch
             id={inputId}
-            label="Find an identity or record"
-            placeholder="Scientific name, label…"
+            label={t("lineageHome.findAnIdentityOrRecord")}
+            placeholder={t("lineageHome.scientificNameLabel")}
             value={query}
             onChange={setQuery}
             hideLabel
@@ -201,50 +209,61 @@ export function LineageHome() {
       {represented.length > 0 && (
         <div
           className="lineage-overview"
-          aria-label="Collection material counts"
+          aria-label={t("lineageHome.collectionMaterialCounts")}
         >
           <span>
-            <strong>{represented.length}</strong> Represented identities
+            {t.rich("lineageHome.representedIdentities", {
+              length: String(represented.length),
+              strong: (chunks) => <strong>{chunks}</strong>,
+            })}
           </span>
           <span>
-            <strong>{sum((c) => c.seed_lots)}</strong> Seed lots
+            {t.rich("lineageHome.seedLots2", {
+              sum: String(sum((c) => c.seed_lots)),
+              strong: (chunks) => <strong>{chunks}</strong>,
+            })}
           </span>
           <span>
-            <strong>{sum((c) => c.sowings)}</strong> Sowings
+            {t.rich("lineageHome.sowings", {
+              sum: String(sum((c) => c.sowings)),
+              strong: (chunks) => <strong>{chunks}</strong>,
+            })}
           </span>
           <span>
-            <strong>{sum((c) => c.plants + c.plant_groups)}</strong> Plants and
-            groups
+            {t.rich("lineageHome.plantsAndGroups2", {
+              sum: String(sum((c) => c.plants + c.plant_groups)),
+              strong: (chunks) => <strong>{chunks}</strong>,
+            })}
           </span>
           <span>
-            <strong>
-              {sum((c) => c.vegetative_lots + c.propagation_attempts)}
-            </strong>{" "}
-            Cutting records
+            {t.rich("lineageHome.cuttingRecords2", {
+              sum: String(
+                sum((c) => c.vegetative_lots + c.propagation_attempts),
+              ),
+              strong: (chunks) => <strong>{chunks}</strong>,
+            })}
           </span>
         </div>
       )}
-      <InfoDisclosure label="What lineage shows">
-        <p>
-          Choose a botanical identity to see every record of it arranged by its
-          recorded relationships, or choose a Seed lot, Sowing, Plant or Plant
-          group to explore its own ancestry and descendants. Only explicitly
-          recorded relationships are drawn; a shared identity, Location or
-          taxonomy never implies ancestry.
-        </p>
+      <InfoDisclosure label={t("lineageHome.whatLineageShows")}>
+        <p>{t("lineageHome.chooseABotanicalIdentityTo")}</p>
       </InfoDisclosure>
       {trimmed.length < 2 ? (
         <section className="lineage-stage" aria-labelledby={`${titleId}-all`}>
-          <h3 id={`${titleId}-all`}>Botanical identities in the collection</h3>
-          {identities === null && <p role="status">Loading identities…</p>}
+          <h3 id={`${titleId}-all`}>
+            {t("lineageHome.botanicalIdentitiesInTheCollection")}
+          </h3>
+          {identities === null && (
+            <p role="status">{t("lineageHome.loadingIdentities")}</p>
+          )}
           {identities === "error" && (
             <p className="notice notice--error" role="alert">
-              Florabase could not load the botanical identities.
+              {t("lineageHome.florabaseCouldNotLoadThe")}
             </p>
           )}
           {Array.isArray(identities) && represented.length === 0 && (
             <DetailEmptyState>
-              No botanical identity has collection records yet.
+              {t("lineageHome.noBotanicalIdentityHasCollection")}
             </DetailEmptyState>
           )}
           {represented.length > 0 && (
@@ -268,13 +287,15 @@ export function LineageHome() {
           )}
         </section>
       ) : !current ? (
-        <p role="status">Searching…</p>
+        <p role="status">{t("lineageHome.searching")}</p>
       ) : current.status === "error" ? (
         <p className="notice notice--error" role="alert">
-          Florabase could not search the collection.
+          {t("lineageHome.florabaseCouldNotSearchThe")}
         </p>
       ) : current.groups.length === 0 ? (
-        <DetailEmptyState>No identity or record matches.</DetailEmptyState>
+        <DetailEmptyState>
+          {t("lineageHome.noIdentityOrRecordMatches")}
+        </DetailEmptyState>
       ) : (
         <div className="lineage-home__results">
           {current.groups.map((group) => (
@@ -285,7 +306,7 @@ export function LineageHome() {
             >
               <h3 id={`${titleId}-${group.kind}`}>
                 {group.kind === "botanical_identity"
-                  ? "Botanical identities"
+                  ? t("lineageHome.botanicalIdentities")
                   : `${searchKindLabels[group.kind]} records`}
               </h3>
               <ul className="lineage-home__hits">

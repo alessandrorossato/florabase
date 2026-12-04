@@ -16,6 +16,9 @@ import {
   type LineageNode,
 } from "./useRecordedLineage";
 import "./lineage-strip.css";
+import { getT } from "../i18n";
+import { lineageCatalog } from "../i18n/catalogs/lineage";
+const t = getT(lineageCatalog);
 
 function Verb({
   from,
@@ -95,14 +98,18 @@ export function LineageStrip({
   let toggle = null;
   let body;
   if (state.status === "loading")
-    body = <p className="lineage-strip__note">Loading recorded lineage…</p>;
+    body = (
+      <p className="lineage-strip__note">
+        {t("lineageStrip.loadingRecordedLineage")}
+      </p>
+    );
   else if (state.status === "error")
     body = (
       // Visible, not announced (nor is loading): the strip is secondary to its record.
       <p className="lineage-strip__note">
-        Recorded lineage could not be loaded.{" "}
+        {t("lineageStrip.recordedLineageCouldNotBe")}{" "}
         <button type="button" className="button--quiet" onClick={retry}>
-          Retry lineage
+          {t("lineageStrip.retryLineage")}
         </button>
       </p>
     );
@@ -123,8 +130,10 @@ export function LineageStrip({
           }}
         >
           <span className="lineage-strip__toggle-label">
-            Recorded lineage · {nodes.length}{" "}
-            {nodes.length === 1 ? "step" : "steps"}
+            {t("lineageStrip.recordedLineage", {
+              length: String(nodes.length),
+              value: nodes.length === 1 ? "step" : "steps",
+            })}
           </span>
           <span className="lineage-strip__toggle-summary">
             {[
@@ -169,7 +178,7 @@ export function LineageStrip({
       </ol>
     ) : (
       <p className="lineage-strip__note">
-        No recorded source material.
+        {t("lineageStrip.noRecordedSourceMaterial")}
         {descendantText && (
           <span className="lineage-strip__descendants-inline">
             {" "}
@@ -189,12 +198,12 @@ export function LineageStrip({
   return (
     <nav
       className="lineage-strip"
-      aria-label="Recorded lineage"
+      aria-label={t("lineageStrip.recordedLineage2")}
       data-expanded={expanded || undefined}
     >
       <div className="lineage-strip__header">
         <p className="lineage-strip__label" aria-hidden="true">
-          Recorded lineage
+          {t("lineageStrip.recordedLineage2")}
         </p>
         {fullHref && (
           <a
@@ -203,7 +212,7 @@ export function LineageStrip({
             aria-current={onLineageTab ? "page" : undefined}
             onClick={onFull}
           >
-            Full lineage
+            {t("lineageStrip.fullLineage")}
           </a>
         )}
       </div>

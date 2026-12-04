@@ -18,6 +18,9 @@ import {
   recordHref,
 } from "./useRecordedLineage";
 import "./ancestry-explorer.css";
+import { getT } from "../i18n";
+import { lineageCatalog } from "../i18n/catalogs/lineage";
+const t = getT(lineageCatalog);
 
 type AncestryResponse = components["schemas"]["AncestryResponse"];
 type AncestryNode = components["schemas"]["AncestryNode"];
@@ -27,13 +30,13 @@ export type AncestryKind = AncestryNode["record"]["kind"];
 const PAGE = 25;
 
 const originLabels: Record<NonNullable<AncestryNode["origin"]>, string> = {
-  purchased: "Purchased",
-  purchased_fruit: "From purchased fruit",
-  self_collected: "Self-collected",
-  collection_produced: "Produced from my collection",
-  gift_exchange: "Gift / exchange",
-  other: "Other origin",
-  unknown: "Unknown origin",
+  purchased: t("ancestryExplorer.purchased"),
+  purchased_fruit: t("ancestryExplorer.fromPurchasedFruit"),
+  self_collected: t("ancestryExplorer.selfCollected"),
+  collection_produced: t("ancestryExplorer.producedFromMyCollection"),
+  gift_exchange: t("ancestryExplorer.giftExchange"),
+  other: t("ancestryExplorer.otherOrigin"),
+  unknown: t("ancestryExplorer.unknownOrigin"),
 };
 
 function nameOf(node: AncestryNode) {
@@ -58,12 +61,14 @@ export function OriginNote({
   if (origin === "collection_produced")
     text =
       node.record.kind === "seed_lot"
-        ? "Produced in the collection, but its producer was not recorded."
-        : "Produced in the collection, but its source was not recorded.";
+        ? t("ancestryExplorer.producedInTheCollectionBut")
+        : t("ancestryExplorer.producedInTheCollectionBut2");
   else if (!origin || origin === "unknown")
-    text = "Origin not recorded. No earlier record is known.";
+    text = t("ancestryExplorer.originNotRecordedNoEarlier");
   else
-    text = `${originLabels[origin]}. Independently acquired; no earlier collection record.`;
+    text = t("ancestryExplorer.independentlyAcquiredNoEarlierCollection", {
+      value: originLabels[origin],
+    });
   return <p className="ancestry-origin">{text}</p>;
 }
 
@@ -80,29 +85,29 @@ function Evidence({
     return (
       <p className="ancestry-evidence">
         {conversion.status === "reversed"
-          ? "Reversed harvest conversion"
-          : "Harvest conversion"}{" "}
-        from{" "}
+          ? t("ancestryExplorer.reversedHarvestConversion")
+          : t("ancestryExplorer.harvestConversion")}{" "}
+        {t("ancestryExplorer.from")}{" "}
         <a href={`#/harvests/${conversion.harvest_id}`}>
-          {conversion.harvest_label ?? "Unlabelled harvest"}
+          {conversion.harvest_label ?? t("ancestryExplorer.unlabelledHarvest")}
         </a>
         {" · "}
         {conversion.harvested_on
           ? formatPartialDate(conversion.harvested_on)
-          : "Harvest date not recorded"}
+          : t("ancestryExplorer.harvestDateNotRecorded")}
       </p>
     );
   if (!parentKind) return null;
   const owner = lineageKindLabels[node.record.kind].toLowerCase();
   const what =
     node.record.kind === "seed_lot"
-      ? "Producer"
+      ? t("ancestryExplorer.producer")
       : parentKind === "plant_group" && node.record.kind === "plant"
-        ? "Extraction"
-        : "Source";
+        ? t("ancestryExplorer.extraction")
+        : t("ancestryExplorer.source");
   return (
     <p className="ancestry-evidence">
-      {what} recorded on this {owner}
+      {t("ancestryExplorer.recordedOnThis", { what, owner })}
     </p>
   );
 }
@@ -129,10 +134,12 @@ function NodeCard({
     >
       <p className="ancestry-node__meta">
         <span>
-          {current ? "This " : ""}
+          {current ? t("ancestryExplorer.this") : ""}
           {lineageKindLabels[record.kind]}
         </span>
-        <span>Generation {generation}</span>
+        <span>
+          {t("ancestryExplorer.generation", { generation: String(generation) })}
+        </span>
       </p>
       <a
         className="ancestry-node__name"
@@ -152,9 +159,11 @@ function NodeCard({
         <a
           className="ancestry-node__focus"
           href={ancestryHref(record.kind, record.id)}
-          aria-label={`Explore ancestry from ${nameOf(node)}`}
+          aria-label={t("ancestryExplorer.exploreAncestryFrom", {
+            nameOf: nameOf(node),
+          })}
         >
-          Explore from here
+          {t("ancestryExplorer.exploreFromHere")}
         </a>
       )}
     </article>
@@ -253,13 +262,20 @@ function Descendants({
             }}
           >
             {more === "loading"
-              ? "Loading…"
+              ? t("ancestryExplorer.loading")
               : remaining <= PAGE
-                ? `Show ${String(remaining)} more`
-                : `Show ${String(PAGE)} more of ${String(remaining)} remaining`}
+                ? t("ancestryExplorer.showMore", {
+                    remaining: String(remaining),
+                  })
+                : t("ancestryExplorer.showMoreOfRemaining", {
+                    PAGE: String(PAGE),
+                    remaining: String(remaining),
+                  })}
           </button>
           {more === "error" && (
-            <span role="alert">Descendants could not be loaded.</span>
+            <span role="alert">
+              {t("ancestryExplorer.descendantsCouldNotBeLoaded")}
+            </span>
           )}
         </div>
       )}
@@ -331,18 +347,20 @@ function DescendantItem({
           }}
         >
           {`${open ? "Hide" : "Show"} ${String(count)} recorded ${count === 1 ? "descendant" : "descendants"}`}{" "}
-          <span className="sr-only">of {nameOf(node)}</span>
+          <span className="sr-only">
+            {t("ancestryExplorer.of", { nameOf: nameOf(node) })}
+          </span>
         </button>
       )}
       {count > 0 && (
         // Hidden, not unmounted, so collapsing keeps loaded pages and nested expansions.
         <div id={panelId} hidden={!open}>
           {load.status === "loading" && (
-            <p role="status">Loading descendants…</p>
+            <p role="status">{t("ancestryExplorer.loadingDescendants")}</p>
           )}
           {load.status === "error" && (
             <p className="notice notice--error" role="alert">
-              Descendants could not be loaded.{" "}
+              {t("ancestryExplorer.descendantsCouldNotBeLoaded")}{" "}
               <button
                 type="button"
                 className="button--quiet"
@@ -350,7 +368,7 @@ function DescendantItem({
                   setLoad({ status: "loading" });
                 }}
               >
-                Retry
+                {t("ancestryExplorer.retry")}
               </button>
             </p>
           )}
@@ -430,21 +448,25 @@ export function AncestryExplorer({
     return (
       <section className="ancestry-explorer" aria-labelledby={titleId}>
         <PageHeader
-          eyebrow="Material ancestry"
-          title={`${lineageKindLabels[kind]} ancestry`}
+          eyebrow={t("ancestryExplorer.materialAncestry")}
+          title={t("ancestryExplorer.ancestry", {
+            value: lineageKindLabels[kind],
+          })}
           titleId={titleId}
         />
         {state.status === "loading" && (
-          <p role="status">Loading recorded ancestry…</p>
+          <p role="status">{t("ancestryExplorer.loadingRecordedAncestry")}</p>
         )}
         {state.status === "missing" && (
-          <DetailEmptyState>This record was not found.</DetailEmptyState>
+          <DetailEmptyState>
+            {t("ancestryExplorer.thisRecordWasNotFound")}
+          </DetailEmptyState>
         )}
         {state.status === "error" && (
           <div className="notice notice--error" role="alert">
-            <p>Florabase could not load recorded ancestry.</p>
+            <p>{t("ancestryExplorer.florabaseCouldNotLoadRecorded")}</p>
             <button type="button" onClick={retry}>
-              Retry ancestry
+              {t("ancestryExplorer.retryAncestry")}
             </button>
           </div>
         )}
@@ -468,8 +490,8 @@ export function AncestryExplorer({
     <section className="ancestry-explorer" aria-labelledby={titleId}>
       <Breadcrumbs
         items={[
-          { label: "Explore", href: "#/explore" },
-          { label: "Lineage", href: "#/lineage" },
+          { label: t("ancestryExplorer.explore"), href: "#/explore" },
+          { label: t("ancestryExplorer.lineage"), href: "#/lineage" },
           { label: nameOf(focus) },
         ]}
       />
@@ -477,36 +499,34 @@ export function AncestryExplorer({
         eyebrow=""
         title={nameOf(focus)}
         titleId={titleId}
-        description={`${lineageKindLabels[focus.record.kind]} · recorded material relationships only`}
+        description={t("ancestryExplorer.recordedMaterialRelationshipsOnly", {
+          value: lineageKindLabels[focus.record.kind],
+        })}
         actions={
           <a
             className="button-link button--secondary"
             href={recordHref(focus.record.kind, focus.record.id)}
           >
-            Open {lineageKindLabels[focus.record.kind].toLowerCase()}
+            {t("ancestryExplorer.open", {
+              lowerCase: lineageKindLabels[focus.record.kind].toLowerCase(),
+            })}
           </a>
         }
       />
-      <InfoDisclosure label="How ancestry is recorded">
-        <p>
-          Only explicit collection records are shown. These include a Sowing’s
-          source Seed lot, a Plant or Plant group’s source Sowing, an extraction
-          from a Plant group, a Seed lot’s recorded producer and the clonal path
-          from a mother through a vegetative lot and rooting attempt to its
-          offspring. A shared Botanical identity, Location, taxonomy or
-          photograph never implies ancestry. Reversed and inactive records stay
-          visible with their status. Generations count recorded seed production
-          steps; they are not genetic generations.
-        </p>
+      <InfoDisclosure label={t("ancestryExplorer.howAncestryIsRecorded")}>
+        <p>{t("ancestryExplorer.onlyExplicitCollectionRecordsAre")}</p>
       </InfoDisclosure>
 
       <section
         className="ancestry-section"
         aria-labelledby={`${titleId}-origin`}
       >
-        <h3 id={`${titleId}-origin`}>Recorded origin</h3>
+        <h3 id={`${titleId}-origin`}>{t("ancestryExplorer.recordedOrigin")}</h3>
         <OriginNote node={oldest} />
-        <ol className="ancestry-chain" aria-label="Recorded upstream path">
+        <ol
+          className="ancestry-chain"
+          aria-label={t("ancestryExplorer.recordedUpstreamPath")}
+        >
           {chain.map((node, index) => (
             <li key={`${node.record.kind}:${node.record.id}`}>
               {index > 0 && (
@@ -542,11 +562,13 @@ export function AncestryExplorer({
       <FullscreenStage
         className="ancestry-section"
         titleId={`${titleId}-descendants`}
-        title="Recorded descendants"
-        label="recorded descendants"
+        title={t("ancestryExplorer.recordedDescendants")}
+        label={t("ancestryExplorer.recordedDescendants2")}
       >
         {children.total === 0 ? (
-          <DetailEmptyState>No recorded descendants.</DetailEmptyState>
+          <DetailEmptyState>
+            {t("ancestryExplorer.noRecordedDescendants")}
+          </DetailEmptyState>
         ) : (
           <Descendants
             parent={focus}
