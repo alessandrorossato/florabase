@@ -29,6 +29,9 @@ import {
   type SavedState,
   type Surface,
 } from "./state";
+import { getT } from "../i18n";
+import { savedViewsCatalog } from "../i18n/catalogs/savedViews";
+const t = getT(savedViewsCatalog);
 
 type Action =
   | { kind: "create" }
@@ -124,7 +127,7 @@ export function SavedViews({
         : null;
     if (!hash) {
       setNotice(
-        `“${view.name}” has unsupported or incompatible saved state. You can rename or delete it.`,
+        t("savedViews.hasUnsupportedOrIncompatibleSaved", { name: view.name }),
       );
       return;
     }
@@ -138,11 +141,11 @@ export function SavedViews({
       (action.kind === "create" || action.kind === "rename") &&
       !name.trim()
     ) {
-      setError("Enter a name for this view.");
+      setError(t("savedViews.enterANameForThis"));
       return;
     }
     if ((action.kind === "create" || action.kind === "update") && !meaningful) {
-      setError("Choose a search, filter or view mode before saving.");
+      setError(t("savedViews.chooseASearchFilterOr"));
       return;
     }
     setPending(true);
@@ -169,12 +172,12 @@ export function SavedViews({
       window.dispatchEvent(new Event(savedViewsChanged));
       setNotice(
         action.kind === "delete"
-          ? "Saved View deleted. Your records are unchanged."
+          ? t("savedViews.savedViewDeletedYourRecords")
           : action.kind === "rename"
-            ? "Saved View renamed."
+            ? t("savedViews.savedViewRenamed")
             : action.kind === "update"
-              ? "Saved View updated with the current filters."
-              : "View saved.",
+              ? t("savedViews.savedViewUpdatedWithThe")
+              : t("savedViews.viewSaved"),
       );
       setAction(null);
       setExpanded(true);
@@ -189,8 +192,8 @@ export function SavedViews({
       else
         setError(
           failure instanceof ApiError && failure.status === 409
-            ? "A Saved View with this name already exists on this surface. Choose another name."
-            : "Could not save this change. Check the name and filters, then try again.",
+            ? t("savedViews.aSavedViewWithThis")
+            : t("savedViews.couldNotSaveThisChange"),
         );
     } finally {
       setPending(false);
@@ -202,14 +205,16 @@ export function SavedViews({
       id={panelId}
       aria-label={
         allSurfaces
-          ? "All Saved Views"
-          : `${surfaceLabels[surface]} Saved Views`
+          ? t("savedViews.allSavedViews")
+          : t("savedViews.savedViews", { value: surfaceLabels[surface] })
       }
       className="saved-views__panel"
     >
       <h3>
-        Saved views
-        {allSurfaces ? " across Florabase" : ` · ${surfaceLabels[surface]}`}
+        {t("savedViews.savedViews2")}
+        {allSurfaces
+          ? t("savedViews.acrossFlorabase")
+          : ` · ${surfaceLabels[surface]}`}
       </h3>
       {notice && presentation === "dialog" && (
         <p role="status" className="field-help">
@@ -226,7 +231,7 @@ export function SavedViews({
                 begin({ kind: "create" });
               }}
             >
-              Save view
+              {t("savedViews.saveView")}
             </button>
           )}
           <ActionButton
@@ -237,13 +242,13 @@ export function SavedViews({
               setExpanded(false);
             }}
           >
-            Close
+            {t("savedViews.close")}
           </ActionButton>
         </div>
       )}
       {loadError ? (
         <p role="alert">
-          Could not load Saved Views.{" "}
+          {t("savedViews.couldNotLoadSavedViews")}{" "}
           <button
             type="button"
             onClick={() => {
@@ -251,15 +256,13 @@ export function SavedViews({
               setAttempt((value) => value + 1);
             }}
           >
-            Retry Saved Views
+            {t("savedViews.retrySavedViews")}
           </button>
         </p>
       ) : !views ? (
-        <p role="status">Loading Saved Views…</p>
+        <p role="status">{t("savedViews.loadingSavedViews")}</p>
       ) : !views.length ? (
-        <p className="field-help">
-          No Saved Views yet. Apply a search or filter, then choose Save view.
-        </p>
+        <p className="field-help">{t("savedViews.noSavedViewsYetApply")}</p>
       ) : (
         <ul className="saved-views__list">
           {views.map((view) => {
@@ -277,7 +280,7 @@ export function SavedViews({
                   </span>
                   {!compatible && (
                     <span className="field-help">
-                      Unsupported or incompatible saved state
+                      {t("savedViews.unsupportedOrIncompatibleSavedState")}
                     </span>
                   )}
                 </div>
@@ -285,44 +288,46 @@ export function SavedViews({
                   <button
                     type="button"
                     className="button--secondary"
-                    aria-label={`Open ${view.name}`}
+                    aria-label={t("savedViews.open", { name: view.name })}
                     onClick={() => {
                       open(view);
                     }}
                   >
-                    Open
+                    {t("savedViews.open2")}
                   </button>
                   <button
                     type="button"
                     className="button--secondary"
-                    aria-label={`Rename ${view.name}`}
+                    aria-label={t("savedViews.rename", { name: view.name })}
                     onClick={() => {
                       begin({ kind: "rename", view });
                     }}
                   >
-                    Rename
+                    {t("savedViews.rename2")}
                   </button>
                   {view.surface === surface && meaningful && (
                     <button
                       type="button"
                       className="button--secondary"
-                      aria-label={`Update ${view.name} with current view`}
+                      aria-label={t("savedViews.updateWithCurrentView", {
+                        name: view.name,
+                      })}
                       onClick={() => {
                         begin({ kind: "update", view });
                       }}
                     >
-                      Update with current view
+                      {t("savedViews.updateWithCurrentView2")}
                     </button>
                   )}
                   <button
                     type="button"
                     className="button--secondary"
-                    aria-label={`Delete ${view.name}`}
+                    aria-label={t("savedViews.delete", { name: view.name })}
                     onClick={() => {
                       begin({ kind: "delete", view });
                     }}
                   >
-                    Delete
+                    {t("savedViews.delete2")}
                   </button>
                 </div>
               </li>
@@ -341,7 +346,9 @@ export function SavedViews({
           }}
         >
           {" "}
-          {loadingMore ? "Loading more Saved Views…" : "Show more Saved Views"}
+          {loadingMore
+            ? t("savedViews.loadingMoreSavedViews")
+            : t("savedViews.showMoreSavedViews")}
         </button>
       )}
     </section>
@@ -360,7 +367,7 @@ export function SavedViews({
               begin({ kind: "create" });
             }}
           >
-            Save view
+            {t("savedViews.saveView")}
           </button>
         )}
         <ActionButton
@@ -381,8 +388,10 @@ export function SavedViews({
             setExpanded((value) => !value);
           }}
         >
-          Saved views
-          {allSurfaces && presentation === "inline" ? " · all surfaces" : ""}
+          {t("savedViews.savedViews2")}
+          {allSurfaces && presentation === "inline"
+            ? t("savedViews.allSurfaces")
+            : ""}
         </ActionButton>
         {utilityActions}
       </div>
@@ -394,7 +403,7 @@ export function SavedViews({
       {expanded &&
         (presentation === "dialog" ? (
           <TaskDialog
-            title="Saved views"
+            title={t("savedViews.savedViews2")}
             className="saved-views-dialog"
             dismissOnBackdrop
             onClose={() => {
@@ -410,12 +419,12 @@ export function SavedViews({
         <TaskDialog
           title={
             action.kind === "create"
-              ? "Save view"
+              ? t("savedViews.saveView")
               : action.kind === "rename"
-                ? "Rename Saved View"
+                ? t("savedViews.renameSavedView")
                 : action.kind === "update"
-                  ? "Update with current view"
-                  : "Delete Saved View"
+                  ? t("savedViews.updateWithCurrentView2")
+                  : t("savedViews.deleteSavedView")
           }
           onClose={() => {
             if (!pending) setAction(null);
@@ -428,12 +437,12 @@ export function SavedViews({
           >
             <h3>
               {action.kind === "create"
-                ? "Save view"
+                ? t("savedViews.saveView")
                 : action.kind === "rename"
-                  ? "Rename Saved View"
+                  ? t("savedViews.renameSavedView")
                   : action.kind === "update"
-                    ? "Update with current view"
-                    : "Delete Saved View"}
+                    ? t("savedViews.updateWithCurrentView2")
+                    : t("savedViews.deleteSavedView")}
             </h3>
             <p>
               {
@@ -444,7 +453,9 @@ export function SavedViews({
             </p>
             {action.kind === "create" || action.kind === "rename" ? (
               <div className="field">
-                <label htmlFor={`${panelId}-name`}>View name</label>
+                <label htmlFor={`${panelId}-name`}>
+                  {t("savedViews.viewName")}
+                </label>
                 <input
                   id={`${panelId}-name`}
                   value={name}
@@ -456,14 +467,18 @@ export function SavedViews({
                   }}
                 />
                 <p className="field-help">
-                  A unique name on this surface, up to 120 characters.
+                  {t("savedViews.aUniqueNameOnThis")}
                 </p>
               </div>
             ) : (
               <p>
                 {action.kind === "delete"
-                  ? `Delete “${action.view.name}”? Collection and reference records are kept.`
-                  : `Replace the saved filters in “${action.view.name}” with your current view? Manual filter changes are saved only when you confirm.`}
+                  ? t("savedViews.deleteCollectionAndReferenceRecords", {
+                      name: action.view.name,
+                    })
+                  : t("savedViews.replaceTheSavedFiltersIn", {
+                      name: action.view.name,
+                    })}
               </p>
             )}
             {error && (
@@ -482,14 +497,14 @@ export function SavedViews({
                 disabled={pending}
               >
                 {pending
-                  ? "Saving…"
+                  ? t("savedViews.saving")
                   : action.kind === "delete"
-                    ? "Delete Saved View"
+                    ? t("savedViews.deleteSavedView")
                     : action.kind === "update"
-                      ? "Update Saved View"
+                      ? t("savedViews.updateSavedView")
                       : action.kind === "rename"
-                        ? "Rename Saved View"
-                        : "Save view"}
+                        ? t("savedViews.renameSavedView")
+                        : t("savedViews.saveView")}
               </ActionButton>
               <button
                 type="button"
@@ -499,7 +514,7 @@ export function SavedViews({
                   setAction(null);
                 }}
               >
-                Cancel
+                {t("savedViews.cancel")}
               </button>
             </div>
           </form>

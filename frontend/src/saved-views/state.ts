@@ -20,6 +20,9 @@ import {
   searchParams,
   type SearchState,
 } from "../collection/searchApi";
+import { getT } from "../i18n";
+import { savedViewsCatalog } from "../i18n/catalogs/savedViews";
+const t = getT(savedViewsCatalog);
 
 export type Surface = components["schemas"]["SavedViewSurface"];
 export type SavedState = components["schemas"]["SavedViewResponse"]["state"];
@@ -132,24 +135,24 @@ export interface DirectoryStates {
 }
 
 export const surfaceLabels: Record<Surface, string> = {
-  global_search: "Global Search",
-  seed_lots: "Seed lots",
-  sowings: "Sowings",
-  cuttings: "Cuttings",
-  plants: "Plants and Plant groups",
-  harvests: "Harvests",
-  stored_material: "Stored material",
-  events: "Journal",
-  history: "History",
-  media: "Media Library",
-  species_distribution: "Species distribution",
-  native_ranges: "Native ranges",
-  botanical_identities: "Botanical identities",
-  suppliers: "Suppliers",
-  orders: "Orders",
-  locations: "Locations",
-  geography: "Geography",
-  provenance_map: "Collection origins",
+  global_search: t("state.globalSearch"),
+  seed_lots: t("state.seedLots"),
+  sowings: t("state.sowings"),
+  cuttings: t("state.cuttings"),
+  plants: t("state.plantsAndPlantGroups"),
+  harvests: t("state.harvests"),
+  stored_material: t("state.storedMaterial"),
+  events: t("state.journal"),
+  history: t("state.history"),
+  media: t("state.mediaLibrary"),
+  species_distribution: t("state.speciesDistribution"),
+  native_ranges: t("state.nativeRanges"),
+  botanical_identities: t("state.botanicalIdentities"),
+  suppliers: t("state.suppliers"),
+  orders: t("state.orders"),
+  locations: t("state.locations"),
+  geography: t("state.geography"),
+  provenance_map: t("state.collectionOrigins"),
 };
 export const directoryRoutes: Record<DirectorySurface, string> = {
   seed_lots: "seeds",
