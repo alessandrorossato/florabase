@@ -82,7 +82,17 @@ function summary(value: DashboardResponse) {
           .filter(Boolean)
           .join(" and ") + t("dashboardScreen.inTheSchedule");
   const { counts } = value;
-  return `${work}. You hold ${t("dashboardScreen.activePlants", { count: counts.active_plants })}, ${t("dashboardScreen.plantGroups2", { count: counts.active_plant_groups })}, ${t("dashboardScreen.seedLots2", { count: counts.active_seed_lots })} and ${t("dashboardScreen.activeSowings", { count: counts.active_sowings })}.`;
+  return t("dashboardScreen.youHoldAnd", {
+    work,
+    t: t("dashboardScreen.activePlants", { count: counts.active_plants }),
+    t2: t("dashboardScreen.countPlantGroupsCount", {
+      count: counts.active_plant_groups,
+    }),
+    t3: t("dashboardScreen.countSeedLotsCount", {
+      count: counts.active_seed_lots,
+    }),
+    t4: t("dashboardScreen.activeSowings", { count: counts.active_sowings }),
+  });
 }
 
 export function DashboardOverview() {
@@ -158,7 +168,7 @@ export function DashboardOverview() {
     },
     {
       key: "today",
-      label: t("dashboardScreen.dueToday2"),
+      label: t("dashboardScreen.dueTodayPlain"),
       total: data.due_today,
       items: data.due_today_items,
     },
@@ -233,7 +243,7 @@ export function DashboardOverview() {
                             total: String(total),
                           })}
                         >
-                          {t("dashboardScreen.allInSchedule2", {
+                          {t("dashboardScreen.allTotalInSchedule", {
                             total: String(total),
                           })}
                         </a>
@@ -398,31 +408,31 @@ export function DashboardOverview() {
             <Metric
               label={t("dashboardScreen.individualPlants")}
               value={counts.active_plants}
-              context="Active individual records"
+              context={t("dashboardScreen.activeIndividualRecords")}
               href="#/plants?type=plant"
             />
             <Metric
               label={t("dashboardScreen.plantGroups")}
               value={counts.active_plant_groups}
-              context="Active groups, not plant totals"
+              context={t("dashboardScreen.activeGroupsNotPlantTotals")}
               href="#/plants?type=group"
             />
             <Metric
               label={t("dashboardScreen.seedLots")}
               value={counts.active_seed_lots}
-              context="Active; quantity may be unknown"
+              context={t("dashboardScreen.activeQuantityMayBeUnknown")}
               href="#/seeds"
             />
             <Metric
               label={t("dashboardScreen.sowings")}
               value={counts.active_sowings}
-              context="Active propagation records"
+              context={t("dashboardScreen.activePropagationRecords")}
               href="#/sowings"
             />
             <Metric
               label={t("dashboardScreen.botanicalIdentities")}
               value={data.current_identities}
-              context="In current material, including stored harvests"
+              context={t("dashboardScreen.inCurrentMaterialIncludingStored")}
               href="#/species-distribution?scope=current"
             />
           </div>

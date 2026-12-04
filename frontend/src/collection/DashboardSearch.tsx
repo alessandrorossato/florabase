@@ -38,11 +38,11 @@ const labels: Record<SearchKind, string> = {
   plant_group: t("dashboardSearch.plantGroups"),
   harvest: t("dashboardSearch.harvests"),
   media_asset: t("dashboardSearch.media"),
-  event: "Events",
+  event: t("dashboardSearch.events"),
   botanical_identity: t("dashboardSearch.botanicalIdentities"),
   botanical_profile: t("dashboardSearch.referenceKnowledge"),
   supplier: t("dashboardSearch.suppliers"),
-  order: "Orders",
+  order: t("dashboardSearch.orders"),
   acquisition: t("dashboardSearch.acquisitions"),
   location: t("dashboardSearch.locations"),
   geographic_place: t("dashboardSearch.geographicPlaces"),
@@ -339,7 +339,7 @@ export function useDashboardSearch() {
         <DirectorySearch
           id="dashboard-search"
           label={t("dashboardSearch.searchYourCollection")}
-          placeholder={t("dashboardSearch.searchYourCollection2")}
+          placeholder={t("dashboardSearch.searchYourCollectionEllipsis")}
           value={state.q}
           onChange={(q) => {
             apply({ ...state, q }, true);
@@ -378,7 +378,7 @@ export function useDashboardSearch() {
             }}
           >
             <div className="section-heading">
-              <h3>{t("dashboardSearch.filters2")}</h3>
+              <h3>{t("dashboardSearch.filtersPlain")}</h3>
               <ActionButton
                 icon="close"
                 type="button"
@@ -506,7 +506,7 @@ export function useDashboardSearch() {
                       {singleKind
                         ? labels[singleKind]
                         : t("dashboardSearch.record")}{" "}
-                      {t("dashboardSearch.lifecycle2")}
+                      {t("dashboardSearch.lifecycleLowercase")}
                     </label>
                     <select
                       id="search-lifecycle"
@@ -565,7 +565,7 @@ export function useDashboardSearch() {
                             : singleKind === "event" || singleKind === "harvest"
                               ? t("dashboardSearch.occurred")
                               : t("dashboardSearch.collectionEntry")}{" "}
-                        {t("dashboardSearch.year2")}
+                        {t("dashboardSearch.yearLowercase")}
                       </label>
                       <input
                         id="search-year"
