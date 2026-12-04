@@ -77,7 +77,7 @@ function ParentPlacePicker({
       name="parent_id"
       label={t("geographyScreen.parentGeographicPlace")}
       required
-      help="This place and its descendants are excluded to prevent cycles."
+      help={t("geographyScreen.thisPlaceAndItsDescendants")}
       disabled={disabled}
       choices={options.map((place) => ({
         id: place.id,
@@ -165,7 +165,7 @@ function PlaceButton({
           {showPath
             ? place.display_path
             : place.source_code
-              ? `${place.source_code_type ?? "Reference"}: ${place.source_code}`
+              ? `${place.source_code_type ?? t("geographyScreen.reference")}: ${place.source_code}`
               : placeTypeLabel(place.place_type, place.place_kind)}
         </small>
       </button>
@@ -174,7 +174,9 @@ function PlaceButton({
           className="ui-directory-quick-action"
           icon="document"
           title={t("geographyScreen.openDetails")}
-          aria-label={t("geographyScreen.openDetails2", { name: place.name })}
+          aria-label={t("geographyScreen.openDetailsName", {
+            name: place.name,
+          })}
           href={`#/geography/places?place=${place.id}`}
         >
           <span className="sr-only">{t("geographyScreen.openDetails")}</span>
@@ -184,7 +186,7 @@ function PlaceButton({
             className="ui-directory-quick-action"
             icon="edit"
             title={t("geographyScreen.edit")}
-            aria-label={t("geographyScreen.edit2", { name: place.name })}
+            aria-label={t("geographyScreen.editName", { name: place.name })}
             href={`#/geography/places?place=${place.id}&tab=edit`}
           >
             <span className="sr-only">{t("geographyScreen.edit")}</span>
@@ -232,7 +234,7 @@ function PlaceTree({
                 <button
                   type="button"
                   className="location-tree-toggle"
-                  aria-label={`${expanded.has(place.id) ? "Collapse" : "Expand"} ${place.name}`}
+                  aria-label={`${expanded.has(place.id) ? t("geographyScreen.collapse") : t("geographyScreen.expand")} ${place.name}`}
                   aria-expanded={expanded.has(place.id)}
                   onClick={() => {
                     onToggle(place.id);
@@ -616,7 +618,7 @@ export function GeographyScreen({
             !initialSiteId &&
             !initialPlaceId && (
               <DirectoryTools
-                name="Geography"
+                name={t("geographyScreen.geography")}
                 search={
                   <DirectorySearch
                     hideLabel={!initialSiteId && !initialPlaceId}
