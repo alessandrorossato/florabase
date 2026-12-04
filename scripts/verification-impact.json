@@ -829,7 +829,8 @@
         "frontend/src/acquisitions/"
       ],
       "backend": [
-        "backend/tests/test_acquisitions.py"
+        "backend/tests/test_acquisitions.py",
+        "backend/tests/test_acquisitions_service.py"
       ],
       "integration": [
         "backend/tests/integration/test_acquisitions.py"

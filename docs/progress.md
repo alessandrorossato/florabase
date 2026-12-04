@@ -23,6 +23,28 @@
   operator machine: merge of `main` after 16c, independent review, fresh canonical FULL, and
   1440/390 px screenshots of Plant, Seed lot and Settings.
 
+## 2026-12-04 — BETA-SECURITY-001 Alpine OpenSSL + BusyBox refresh (PostgreSQL `.7`)
+
+- On `fix/alpine-openssl-busybox` from `origin/main` `6022c4d` (writer `neon-alpine-openssl-busybox`):
+  the PR #240 hosted rehearsal (run `47292443367`) blocked all PRs after a Trivy vulnerability DB
+  update reported seven HIGH findings in every image (`CVE-2026-107494` and `CVE-2026-124709` in
+  `libssl3`/`libcrypto3` `3.5.9-r0`, and `CVE-2026-140044` in `busybox`/`busybox-binsh`/`ssl_client`
+  `1.37.0-r31`). `apk info` confirmed all five packages are installed in all three base images.
+- Added exact Alpine 3.24 pins (`libssl3=3.5.10-r0`, `libcrypto3=3.5.10-r0`, `busybox=1.37.0-r32`,
+  `busybox-binsh=1.37.0-r32`, `ssl_client=1.37.0-r32`) to the existing `apk add` pin lines in
+  `postgres/Dockerfile` (bumped to `18.6-alpine-florabase.7`), `backend/Dockerfile` (`runtime`), and
+  `frontend/Dockerfile` (`runtime`). Pinned the reproduced PostgreSQL `.7` index
+  (`sha256:cf0e898f…3fc7`) and platform (`sha256:979631ed…e807`) digests in `release/inputs.json`;
+  upstream base digests and `source_date_epoch` are unchanged and GHCR is untouched.
+  [Evidence](security/beta-security-001/alpine-openssl-busybox-2026-12/README.md).
+- Checks: three independent `--no-cache` pinned-BuildKit `beta_release.py postgres-identity` builds
+  matched (`POSTGRES_IDENTITY_REPRODUCED`); local candidate build passed smoke and pinned Trivy
+  `0.69.3` scan with zero HIGH, CRITICAL, misconfiguration and secret findings across all three
+  images; `make doc-links`, `make test-beta-images`, `make test-beta-runtime` and `make workflow-check`
+  passed. Local release rehearsal (`make release-preflight-local`) runs on the clean commit.
+- Open: independent review, canonical FULL on the operator machine, hosted CI rehearsal, and
+  operator delivery.
+
 ## 2026-12-03 — Acquisitions, ITF2 provenance and accession numbers (`ACQUISITION-001`, batch 16c)
 
 - Branch `feat/acquisition-001` delivers **`CROSS-001` (reviewed at `3db6d4a`) and

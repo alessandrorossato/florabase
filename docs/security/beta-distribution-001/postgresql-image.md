@@ -1,5 +1,22 @@
 # Florabase PostgreSQL image (`florabase-postgres`)
 
+## `18.6-alpine-florabase.7` (2026-12-04, BETA-SECURITY-001)
+
+`18.6-alpine-florabase.7` adds exact Alpine 3.24 security pins for OpenSSL (`libssl3=3.5.10-r0`,
+`libcrypto3=3.5.10-r0` for HIGH CVE-2026-107494 and CVE-2026-124709) and BusyBox
+(`busybox=1.37.0-r32`, `busybox-binsh=1.37.0-r32`, `ssl_client=1.37.0-r32` for HIGH
+CVE-2026-140044) after the Trivy vulnerability database update blocked rehearsal run `47292443367`
+on PR #240. Upstream base digest, the other Alpine pins (`zlib=1.4-r0`, `krb5-libs=1.22.3-r0`,
+`libxslt=1.1.43-r4`, `libxml2=2.13.9-r5`), `gosu` removal, `USER 70:70`, `ENV`, `HEALTHCHECK`,
+`CMD`, entrypoint guards and `source_date_epoch` are unchanged. See the
+[Alpine OpenSSL + BusyBox evidence](../beta-security-001/alpine-openssl-busybox-2026-12/README.md).
+
+- Reproducible identity (`beta_release.py postgres-identity`, pinned `moby/buildkit:v0.34.2`,
+  `--no-cache`, three independent builds):
+  - index digest: `sha256:cf0e898fb54eac6aec0672007690605c81ad80556c1a04d535e88944e9cc3fc7`
+  - platform digest: `sha256:979631ed79e6bbd69aaad7d976e588247b011ce0ed1eef498a22f6ee61e0e807`
+- Cluster data compatibility: identical PostgreSQL 18.6 binary and `postgres/18/docker` layout.
+
 ## `18.6-alpine-florabase.6` (2026-11-26, BETA-SECURITY-001)
 
 `18.6-alpine-florabase.6` changes only the `libxml2` pin from `2.13.9-r3` to `2.13.9-r5`: the
