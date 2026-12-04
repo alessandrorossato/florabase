@@ -5,7 +5,7 @@ import {
   getBotanicalIdentity,
   type BotanicalIdentityResponse,
 } from "../botanical-identities/api";
-import { ActionButton } from "../components/Action";
+import { ActionButton, ActionLink } from "../components/Action";
 import { Breadcrumbs } from "../components/CollectionUI";
 import { DirectoryTools } from "../components/DirectoryTools";
 import { Icon } from "../components/Icon";
@@ -1053,6 +1053,15 @@ export function TaxonomyScreen() {
               onReset={clearFilters}
               filters={
                 <TaxonomyFilters data={rawData} state={state} update={update} />
+              }
+              actions={
+                <ActionLink
+                  className="button--secondary"
+                  icon="search"
+                  href="#/reference-catalog"
+                >
+                  {t("taxonomyScreen.browseCatalogue")}
+                </ActionLink>
               }
             />
           }

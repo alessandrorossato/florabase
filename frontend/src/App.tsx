@@ -85,6 +85,13 @@ const TaxonomyScreen = lazy(() =>
   }),
 );
 
+const ReferenceCatalogScreen = lazy(() =>
+  loadWorkspaceChunk(async () => {
+    const module = await import("./reference-catalog/ReferenceCatalogScreen");
+    return { default: module.ReferenceCatalogScreen };
+  }),
+);
+
 const GeographyWorkspace = lazy(() =>
   loadWorkspaceChunk(async () => {
     const module = await import("./geography/GeographyWorkspace");
@@ -428,6 +435,7 @@ function currentRoute(): Route {
     "account",
     "media",
     "quick-add",
+    "reference-catalog",
   ];
   return {
     section: valid.includes(first as Section)
@@ -768,6 +776,8 @@ function ApplicationShell({
                 <GlobalEventsScreen />
               ) : route.section === "taxonomy" ? (
                 <TaxonomyScreen />
+              ) : route.section === "reference-catalog" ? (
+                <ReferenceCatalogScreen />
               ) : route.section === "identities" ? (
                 <BotanicalIdentityScreen
                   initialId={route.recordId}

@@ -74,6 +74,7 @@ import { EventFeed } from "../events/EventFeed";
 import { identityLineageHref } from "../lineage/useRecordedLineage";
 import { BotanicalIdentityCover } from "../photos/BotanicalIdentityCover";
 import { PhotoDialog } from "../photos/PhotosSection";
+import { getSystemReferences } from "../settings/api";
 import { IdentityTaxonomyPanel } from "../taxonomy/IdentityTaxonomyPanel";
 import { taxonomyReturnHash } from "../taxonomy/state";
 import { ExternalBotanicalDataPanel } from "./ExternalBotanicalDataPanel";
@@ -120,6 +121,7 @@ function IdentityDetails({
   onDeleted,
   adjacent,
   directoryHref,
+  wcvpReady,
 }: {
   identity: BotanicalIdentityResponse;
   csrfToken: string;
@@ -131,6 +133,7 @@ function IdentityDetails({
   };
   onSaved: (identity: BotanicalIdentityResponse) => Promise<void>;
   onDeleted: () => Promise<void>;
+  wcvpReady: boolean;
 }) {
   const { state: detailAuthState, capability, sessionExpired } = useAuth();
   const authorized =
@@ -533,8 +536,22 @@ function IdentityDetails({
             </a>
           }
           secondary={
-            identity.common_name || (identity.synonyms?.length ?? 0) > 0 ? (
+            identity.common_name ||
+            (identity.synonyms?.length ?? 0) > 0 ||
+            (wcvpReady && identity.needs_enrichment_review) ? (
               <>
+                {wcvpReady && identity.needs_enrichment_review && (
+                  <p className="identity-header-review-badge">
+                    <span
+                      className="identity-review-badge"
+                      title={t(
+                        "botanicalIdentityScreen.needsEnrichmentReviewHint",
+                      )}
+                    >
+                      {t("botanicalIdentityScreen.needsReview")}
+                    </span>
+                  </p>
+                )}
                 {identity.common_name && (
                   <p className="entity-common-name">{identity.common_name}</p>
                 )}
@@ -1431,6 +1448,41 @@ export function BotanicalIdentityScreen({
     | { id: string; status: "error" }
     | null
   >(null);
+  const [wcvpAvailable, setWcvpAvailable] = useState(false);
+
+  const anyNeedsEnrichmentReview = useMemo(() => {
+    if (
+      directory.status === "ready" &&
+      directory.identities.some((item) => item.needs_enrichment_review)
+    ) {
+      return true;
+    }
+    return (
+      fallbackDetail?.status === "ready" &&
+      Boolean(fallbackDetail.identity.needs_enrichment_review)
+    );
+  }, [directory, fallbackDetail]);
+
+  const wcvpReady = authorized && anyNeedsEnrichmentReview && wcvpAvailable;
+
+  useEffect(() => {
+    if (!authorized || !anyNeedsEnrichmentReview) {
+      return;
+    }
+    const controller = new AbortController();
+    void getSystemReferences(capability, controller.signal)
+      .then((references) => {
+        if (!controller.signal.aborted) {
+          setWcvpAvailable(references.wcvp_v16.available);
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setWcvpAvailable(false);
+      });
+    return () => {
+      controller.abort();
+    };
+  }, [authorized, anyNeedsEnrichmentReview, capability]);
 
   useEffect(() => {
     if (
@@ -1710,6 +1762,7 @@ export function BotanicalIdentityScreen({
             initialTab={initialTab}
             onSaved={refreshAndSelect}
             onDeleted={removeSelected}
+            wcvpReady={wcvpReady}
           />
         ) : (
           <div className="empty-state">
@@ -1770,24 +1823,33 @@ export function BotanicalIdentityScreen({
               />
             }
             actions={
-              <ActionButton
-                icon="add"
-                type="button"
-                ref={creationTriggerRef}
-                aria-expanded={creationExpanded}
-                aria-haspopup="dialog"
-                onClick={() => {
-                  if (creationExpanded) {
-                    focusCreation();
-                    return;
-                  }
-                  formRef.current?.reset();
-                  setCreateState({ status: "idle" });
-                  openCreation();
-                }}
-              >
-                {t("botanicalIdentityScreen.newBotanicalIdentity")}
-              </ActionButton>
+              <>
+                <ActionLink
+                  className="button--secondary"
+                  icon="search"
+                  href="#/reference-catalog"
+                >
+                  {t("botanicalIdentityScreen.browseCatalogue")}
+                </ActionLink>
+                <ActionButton
+                  icon="add"
+                  type="button"
+                  ref={creationTriggerRef}
+                  aria-expanded={creationExpanded}
+                  aria-haspopup="dialog"
+                  onClick={() => {
+                    if (creationExpanded) {
+                      focusCreation();
+                      return;
+                    }
+                    formRef.current?.reset();
+                    setCreateState({ status: "idle" });
+                    openCreation();
+                  }}
+                >
+                  {t("botanicalIdentityScreen.newBotanicalIdentity")}
+                </ActionButton>
+              </>
             }
           />
         }
@@ -1886,7 +1948,21 @@ export function BotanicalIdentityScreen({
                             identity={identity}
                           />
                         }
-                        name={<IdentityName identity={identity} />}
+                        name={
+                          <span className="identity-name-with-badge">
+                            <IdentityName identity={identity} />
+                            {wcvpReady && identity.needs_enrichment_review && (
+                              <span
+                                className="identity-review-badge"
+                                title={t(
+                                  "botanicalIdentityScreen.needsEnrichmentReviewHint",
+                                )}
+                              >
+                                {t("botanicalIdentityScreen.needsReview")}
+                              </span>
+                            )}
+                          </span>
+                        }
                         secondary={identity.common_name}
                         summary={
                           <IdentityCardContext

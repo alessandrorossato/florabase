@@ -668,12 +668,15 @@
         "backend/tests/integration/taxonomy/"
       ],
       "frontend_dirs": [
-        "frontend/src/taxonomy/"
+        "frontend/src/taxonomy/",
+        "frontend/src/reference-catalog/"
       ],
       "backend": [
         "backend/tests/test_botanical_matching_classifier.py",
         "backend/tests/test_botanical_matching_normalizer.py",
         "backend/tests/test_botanical_matching_sources.py",
+        "backend/tests/test_reference_catalog_api.py",
+        "backend/tests/test_reference_catalog_browse.py",
         "backend/tests/test_reference_index.py",
         "backend/tests/test_taxonomy.py",
         "backend/tests/test_taxonomy_api.py",
@@ -681,6 +684,7 @@
       ],
       "integration": [
         "backend/tests/integration/test_botanical_matching_readonly.py",
+        "backend/tests/integration/test_reference_catalog_integration.py",
         "backend/tests/integration/test_taxonomy.py",
         "backend/tests/integration/test_taxonomy_migration.py"
       ],
@@ -1469,6 +1473,16 @@
       "path": "backend/scripts/botanical_match_qualify.py",
       "scope": "taxonomy",
       "layer": "backend"
+    },
+    {
+      "prefix": "backend/src/florabase/reference_catalog/",
+      "scope": "taxonomy",
+      "layer": "backend"
+    },
+    {
+      "prefix": "frontend/src/reference-catalog/",
+      "scope": "taxonomy",
+      "layer": "frontend"
     },
     {
       "prefix": "backend/src/florabase/taxonomy/",

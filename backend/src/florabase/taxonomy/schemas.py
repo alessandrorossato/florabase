@@ -7,6 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from florabase.explore.schemas import CollectionIdentity
 from florabase.taxonomy.source import WfoMetadata, WfoTaxon
 
+TaxonomyConfirmMethod = Literal["manual_confirm", "catalog_selection"]
+
 
 class TaxonomyEvidence(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -14,6 +16,7 @@ class TaxonomyEvidence(BaseModel):
     taxon: WfoTaxon
     classification: list[WfoTaxon]
     identity_updated_at: datetime
+    method: TaxonomyConfirmMethod | None = None
 
 
 class TaxonomyLink(BaseModel):
