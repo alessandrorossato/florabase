@@ -35,6 +35,9 @@ import {
   updateProvenanceSite,
   type ProvenanceSiteResponse,
 } from "./api";
+import { getT } from "../i18n";
+import { provenanceSitesCatalog } from "../i18n/catalogs/provenanceSites";
+const t = getT(provenanceSitesCatalog);
 
 const ProvenanceMap = lazy(() =>
   loadWorkspaceChunk(async () => {
@@ -219,7 +222,7 @@ export function ProvenanceSiteManager({
       await refresh();
       select(saved);
       setEditing(false);
-      setMessage(`${saved.name} was saved.`);
+      setMessage(t("provenanceSiteManager.wasSaved", { name: saved.name }));
     } catch (error: unknown) {
       if (isExpectedAuthCancellation(error)) return;
       if (error instanceof ApiError && error.status === 401) {
@@ -230,8 +233,8 @@ export function ProvenanceSiteManager({
         setValidationField(firstValidationField(error));
       setMessage(
         error instanceof ApiError && error.status === 422
-          ? "Check the coordinate pair and accuracy. Latitude and longitude must be entered together."
-          : "Florabase could not save this provenance site.",
+          ? t("provenanceSiteManager.checkTheCoordinatePairAnd")
+          : t("provenanceSiteManager.florabaseCouldNotSaveThis"),
       );
     } finally {
       setPending(false);
@@ -286,7 +289,7 @@ export function ProvenanceSiteManager({
       <header className="site-workspace-heading">
         <div>
           <h3 className="sr-only" id="provenance-sites-title">
-            Provenance sites
+            {t("provenanceSiteManager.provenanceSites")}
           </h3>
         </div>
         {showCreateAction && (
@@ -300,21 +303,24 @@ export function ProvenanceSiteManager({
               setEditing(true);
             }}
           >
-            New provenance site
+            {t("provenanceSiteManager.newProvenanceSite")}
           </ActionButton>
         )}
       </header>
       <p className="field-help">
-        Manage recorded sites, including sites without coordinates or collection
-        links. <a href="#/map">Collection origins</a> explores linked collection
-        material.
+        {t.rich("provenanceSiteManager.manageRecordedSitesIncludingSites", {
+          a: (chunks) => <a href="#/map">{chunks}</a>,
+        })}
       </p>
       {placeId && (
         <p className="notice">
-          Sites directly associated with{" "}
+          {t("provenanceSiteManager.sitesDirectlyAssociatedWith")}{" "}
           {places.find((place) => place.id === placeId)?.display_path ??
-            "the selected geographic place"}
-          . <a href="#/geography?mode=sites">Show all provenance sites</a>
+            t("provenanceSiteManager.theSelectedGeographicPlace")}
+          .{" "}
+          <a href="#/geography?mode=sites">
+            {t("provenanceSiteManager.showAllProvenanceSites")}
+          </a>
         </p>
       )}
       {!editing && message && (
@@ -324,12 +330,12 @@ export function ProvenanceSiteManager({
       )}
       {loading && (
         <p role="status" className="notice">
-          Loading provenance sites…
+          {t("provenanceSiteManager.loadingProvenanceSites")}
         </p>
       )}
       {loadError && (
         <div role="alert" className="notice notice--error">
-          <p>Florabase could not load provenance sites.</p>
+          <p>{t("provenanceSiteManager.florabaseCouldNotLoadProvenance")}</p>
           <button
             type="button"
             onClick={() => {
@@ -345,7 +351,7 @@ export function ProvenanceSiteManager({
                 });
             }}
           >
-            Retry sites
+            {t("provenanceSiteManager.retrySites")}
           </button>
         </div>
       )}
@@ -353,20 +359,27 @@ export function ProvenanceSiteManager({
         <DirectoryResults count={0} />
       )}
       {!loading && !loadError && sites.length === 0 && (
-        <p className="empty-state">No provenance sites recorded.</p>
+        <p className="empty-state">
+          {t("provenanceSiteManager.noProvenanceSitesRecorded")}
+        </p>
       )}
       {!loading && !loadError && sites.length > 0 && listed.length === 0 && (
         <p className="empty-state" role="status">
-          No provenance sites match this search.
+          {t("provenanceSiteManager.noProvenanceSitesMatchThis")}
         </p>
       )}
       {listed.length > 0 && (
         <div className="provenance-selection" data-presentation={mode}>
           <div className="site-navigation-inspector">
             <div className="site-directory-column">
-              <h4 className="sr-only">Site directory</h4>
+              <h4 className="sr-only">
+                {t("provenanceSiteManager.siteDirectory")}
+              </h4>
               {!initialSiteId && <DirectoryResults count={listed.length} />}
-              <ul className="identity-list" aria-label="Provenance sites">
+              <ul
+                className="identity-list"
+                aria-label={t("provenanceSiteManager.provenanceSites")}
+              >
                 {listed.map((site) => (
                   <li key={site.id}>
                     <button
@@ -385,13 +398,13 @@ export function ProvenanceSiteManager({
                         <strong>{site.name}</strong>
                         <span className="record-state">
                           {site.latitude != null && site.longitude != null
-                            ? "Coordinates recorded"
-                            : "No coordinates recorded"}
+                            ? t("provenanceSiteManager.coordinatesRecorded")
+                            : t("provenanceSiteManager.noCoordinatesRecorded")}
                         </span>
                       </span>
                       <small>
                         {site.geographic_place_path ??
-                          "No named geographic place"}
+                          t("provenanceSiteManager.noNamedGeographicPlace")}
                       </small>
                     </button>
                   </li>
@@ -401,10 +414,14 @@ export function ProvenanceSiteManager({
             <QuickPreview tabIndex={0}>
               {selected ? (
                 <article className="record-inspector">
-                  <p className="eyebrow">Provenance site</p>
+                  <p className="eyebrow">
+                    {t("provenanceSiteManager.provenanceSite")}
+                  </p>
                   <h3>{selected.name}</h3>
                   {selected.latitude == null || selected.longitude == null ? (
-                    <p className="record-state">No coordinates recorded</p>
+                    <p className="record-state">
+                      {t("provenanceSiteManager.noCoordinatesRecorded")}
+                    </p>
                   ) : null}
                   <div className="actions record-preview__actions">
                     {!initialSiteId && (
@@ -412,7 +429,7 @@ export function ProvenanceSiteManager({
                         className="button-link"
                         href={`#/geography/${selected.id}`}
                       >
-                        Open details
+                        {t("provenanceSiteManager.openDetails")}
                       </a>
                     )}
                     <ActionButton
@@ -423,15 +440,25 @@ export function ProvenanceSiteManager({
                         setEditing(true);
                       }}
                     >
-                      Edit
+                      {t("provenanceSiteManager.edit")}
                     </ActionButton>
-                    <OverflowMenu ariaLabel="More provenance site actions">
+                    <OverflowMenu
+                      ariaLabel={t(
+                        "provenanceSiteManager.moreProvenanceSiteActions",
+                      )}
+                    >
                       <button
                         type="button"
                         className="button--danger"
                         disabled={pending}
                         onClick={() => {
-                          if (!window.confirm(`Delete ${selected.name}?`))
+                          if (
+                            !window.confirm(
+                              t("provenanceSiteManager.delete", {
+                                name: selected.name,
+                              }),
+                            )
+                          )
                             return;
                           setPending(true);
                           void deleteProvenanceSite(
@@ -442,7 +469,11 @@ export function ProvenanceSiteManager({
                             .then(async () => {
                               await refresh();
                               setSelectedId(null);
-                              setMessage("The provenance site was deleted.");
+                              setMessage(
+                                t(
+                                  "provenanceSiteManager.theProvenanceSiteWasDeleted",
+                                ),
+                              );
                             })
                             .catch((error: unknown) => {
                               if (isExpectedAuthCancellation(error)) return;
@@ -456,8 +487,12 @@ export function ProvenanceSiteManager({
                               setMessage(
                                 error instanceof ApiError &&
                                   error.status === 409
-                                  ? "This provenance site is used by collection records and cannot be deleted."
-                                  : "Florabase could not delete this provenance site.",
+                                  ? t(
+                                      "provenanceSiteManager.thisProvenanceSiteIsUsed",
+                                    )
+                                  : t(
+                                      "provenanceSiteManager.florabaseCouldNotDeleteThis",
+                                    ),
                               );
                             })
                             .finally(() => {
@@ -465,13 +500,13 @@ export function ProvenanceSiteManager({
                             });
                         }}
                       >
-                        Delete provenance site
+                        {t("provenanceSiteManager.deleteProvenanceSite")}
                       </button>
                     </OverflowMenu>
                   </div>
                   <dl className="record-facts">
                     <div>
-                      <dt>Geographic place</dt>
+                      <dt>{t("provenanceSiteManager.geographicPlace")}</dt>
                       <dd>
                         {selected.geographic_place_id && onPlaceSelect ? (
                           <button
@@ -486,44 +521,53 @@ export function ProvenanceSiteManager({
                           </button>
                         ) : (
                           (selected.geographic_place_path ??
-                          "No named geographic place")
+                          t("provenanceSiteManager.noNamedGeographicPlace"))
                         )}
                       </dd>
                     </div>
                     <div>
-                      <dt>Coordinates</dt>
+                      <dt>{t("provenanceSiteManager.coordinates")}</dt>
                       <dd>
                         {selected.latitude != null && selected.longitude != null
                           ? `${selected.latitude}, ${selected.longitude}`
-                          : "Not recorded"}
+                          : t("provenanceSiteManager.notRecorded")}
                       </dd>
                     </div>
                     <div>
-                      <dt>Accuracy</dt>
+                      <dt>{t("provenanceSiteManager.accuracy")}</dt>
                       <dd>
                         {selected.coordinate_accuracy_m != null
-                          ? `± ${selected.coordinate_accuracy_m} m`
-                          : "Not recorded"}
+                          ? t("provenanceSiteManager.m", {
+                              coordinate_accuracy_m:
+                                selected.coordinate_accuracy_m,
+                            })
+                          : t("provenanceSiteManager.notRecorded")}
                       </dd>
                     </div>
                     {initialSiteId && selected.notes && (
                       <div>
-                        <dt>Notes</dt>
+                        <dt>{t("provenanceSiteManager.notes")}</dt>
                         <dd className="preserve-lines">{selected.notes}</dd>
                       </div>
                     )}
                   </dl>
                   <StatStrip
-                    label="Direct collection links"
+                    label={t("provenanceSiteManager.directCollectionLinks")}
                     items={[
-                      { label: "Seed lots", value: selected.usage.seed_lots },
-                      { label: "Plants", value: selected.usage.plants },
                       {
-                        label: "Plant groups",
+                        label: t("provenanceSiteManager.seedLots"),
+                        value: selected.usage.seed_lots,
+                      },
+                      {
+                        label: t("provenanceSiteManager.plants"),
+                        value: selected.usage.plants,
+                      },
+                      {
+                        label: t("provenanceSiteManager.plantGroups"),
                         value: selected.usage.plant_groups,
                       },
                       {
-                        label: "Vegetative lots",
+                        label: t("provenanceSiteManager.vegetativeLots"),
                         value: selected.usage.vegetative_lots,
                       },
                     ]}
@@ -540,14 +584,18 @@ export function ProvenanceSiteManager({
                 </article>
               ) : (
                 <div className="preview-empty">
-                  <h3>Select a provenance site</h3>
-                  <p>Choose a site from the list or map.</p>
+                  <h3>{t("provenanceSiteManager.selectAProvenanceSite")}</h3>
+                  <p>{t("provenanceSiteManager.chooseASiteFromThe")}</p>
                 </div>
               )}
             </QuickPreview>
           </div>
           <div className="map-canvas-card site-map-panel">
-            <Suspense fallback={<p role="status">Loading map…</p>}>
+            <Suspense
+              fallback={
+                <p role="status">{t("provenanceSiteManager.loadingMap")}</p>
+              }
+            >
               <ProvenanceMap
                 sites={mapPoints}
                 selectedId={
@@ -561,13 +609,14 @@ export function ProvenanceSiteManager({
                   select(site);
                   revealRow(rowRefs.current.get(id));
                 }}
-                label="Geography map of stored provenance sites"
+                label={t(
+                  "provenanceSiteManager.geographyMapOfStoredProvenance",
+                )}
               />
             </Suspense>
             {mapped.length === 0 && (
               <p className="notice">
-                No coordinates recorded for these sites. Select a site to
-                inspect or edit its record.
+                {t("provenanceSiteManager.noCoordinatesRecordedForThese")}
               </p>
             )}
           </div>
@@ -575,7 +624,11 @@ export function ProvenanceSiteManager({
       )}
       {editing && (
         <TaskDialog
-          title={selectedId ? "Edit provenance site" : "New provenance site"}
+          title={
+            selectedId
+              ? t("provenanceSiteManager.editProvenanceSite")
+              : t("provenanceSiteManager.newProvenanceSite")
+          }
           onClose={() => {
             setEditing(false);
           }}
@@ -588,7 +641,9 @@ export function ProvenanceSiteManager({
             aria-busy={pending}
           >
             <h4>
-              {selectedId ? "Edit provenance site" : "Create provenance site"}
+              {selectedId
+                ? t("provenanceSiteManager.editProvenanceSite")
+                : t("provenanceSiteManager.createProvenanceSite")}
             </h4>
             <FormSections
               mode={selectedId ? "edit" : "create"}
@@ -611,12 +666,12 @@ export function ProvenanceSiteManager({
               panels={[
                 {
                   id: "essentials",
-                  label: "Essentials",
+                  label: t("provenanceSiteManager.essentials"),
                   content: (
                     <>
                       <div className="field">
                         <FieldLabel required htmlFor="site-name">
-                          Provenance site name
+                          {t("provenanceSiteManager.provenanceSiteName")}
                         </FieldLabel>
                         <input
                           aria-describedby="provenance-site-name-help"
@@ -634,14 +689,15 @@ export function ProvenanceSiteManager({
                           }}
                         />
                         <FieldHelp id="provenance-site-name-help">
-                          A precise place where biological material originated
-                          or was collected, not its current collection Location.
+                          {t(
+                            "provenanceSiteManager.aPrecisePlaceWhereBiological",
+                          )}
                         </FieldHelp>
                       </div>
                       <ReferencePicker
                         id="site-place"
-                        label="Geographic place"
-                        placeholder="Not recorded"
+                        label={t("provenanceSiteManager.geographicPlace")}
+                        placeholder={t("provenanceSiteManager.notRecorded")}
                         disabled={pending}
                         choices={places.map((place) => ({
                           id: place.id,
@@ -658,7 +714,7 @@ export function ProvenanceSiteManager({
                 },
                 {
                   id: "coordinates",
-                  label: "Coordinates",
+                  label: t("provenanceSiteManager.coordinates"),
                   content: (
                     <>
                       <CoordinateFields
@@ -675,7 +731,9 @@ export function ProvenanceSiteManager({
                       />
                       <div className="field">
                         <label htmlFor="site-accuracy">
-                          Coordinate accuracy in metres
+                          {t(
+                            "provenanceSiteManager.coordinateAccuracyInMetres",
+                          )}
                         </label>
                         <input
                           id="site-accuracy"
@@ -697,11 +755,13 @@ export function ProvenanceSiteManager({
                 },
                 {
                   id: "notes",
-                  label: "Notes",
+                  label: t("provenanceSiteManager.notes"),
                   content: (
                     <>
                       <div className="field">
-                        <label htmlFor="site-notes">Notes</label>
+                        <label htmlFor="site-notes">
+                          {t("provenanceSiteManager.notes")}
+                        </label>
                         <textarea
                           id="site-notes"
                           disabled={pending}
@@ -728,7 +788,7 @@ export function ProvenanceSiteManager({
                     setEditing(false);
                   }}
                 >
-                  Cancel
+                  {t("provenanceSiteManager.cancel")}
                 </button>
               }
               submit={

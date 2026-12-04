@@ -1,3 +1,7 @@
+import { getT } from "../i18n";
+import { provenanceSitesCatalog } from "../i18n/catalogs/provenanceSites";
+
+const t = getT(provenanceSitesCatalog);
 export interface DmsCoordinate {
   degrees: string;
   minutes: string;
@@ -31,7 +35,10 @@ export function dmsToDecimal(
   parts: DmsCoordinate,
   axis: CoordinateAxis,
 ): { value: string; error?: string } {
-  const name = axis === "latitude" ? "Latitude" : "Longitude";
+  const name =
+    axis === "latitude"
+      ? t("coordinates.latitude")
+      : t("coordinates.longitude");
   if (
     ![parts.degrees, parts.minutes, parts.seconds].some((value) => value.trim())
   )
@@ -48,26 +55,34 @@ export function dmsToDecimal(
   )
     return {
       value: "",
-      error: `${name} degrees must be a whole number from 0 to ${String(max)}.`,
+      error: t("coordinates.degreesMustBeAWhole", { name, max: String(max) }),
     };
   if (!Number.isInteger(minutes) || minutes < 0 || minutes > 59)
     return {
       value: "",
-      error: `${name} minutes must be a whole number from 0 to 59.`,
+      error: t("coordinates.minutesMustBeAWhole", { name }),
     };
   if (!Number.isFinite(seconds) || seconds < 0 || seconds >= 60)
     return {
       value: "",
-      error: `${name} seconds must be at least 0 and less than 60.`,
+      error: t("coordinates.secondsMustBeAtLeast", { name }),
     };
   if (degrees === max && (minutes !== 0 || seconds !== 0))
     return {
       value: "",
-      error: `${name} at ${String(max)} degrees requires zero minutes and seconds.`,
+      error: t("coordinates.atDegreesRequiresZeroMinutes", {
+        name,
+        max: String(max),
+      }),
     };
   const allowed = axis === "latitude" ? ["N", "S"] : ["E", "W"];
   if (!allowed.includes(parts.direction))
-    return { value: "", error: `Choose a ${name.toLowerCase()} hemisphere.` };
+    return {
+      value: "",
+      error: t("coordinates.chooseAHemisphere", {
+        lowerCase: name.toLowerCase(),
+      }),
+    };
   const sign = parts.direction === "S" || parts.direction === "W" ? -1 : 1;
   return { value: String(sign * (degrees + minutes / 60 + seconds / 3600)) };
 }
