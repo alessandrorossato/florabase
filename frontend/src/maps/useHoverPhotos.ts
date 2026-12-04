@@ -1,10 +1,13 @@
 import { useState } from "react";
+import { getT } from "../i18n";
+import { mapsCatalog } from "../i18n/catalogs/maps";
+const t = getT(mapsCatalog);
 
 /** Pages that offer the optional photo popup; each remembers its own choice. */
 export type HoverPhotoPage = "native-ranges" | "collection-origins";
 
 const storageKey = (page: HoverPhotoPage) =>
-  `florabase.map-hover-photos.${page}.v1`;
+  t("useHoverPhotos.florabaseMapHoverPhotosV1", { page });
 
 function readPreference(page: HoverPhotoPage) {
   try {
