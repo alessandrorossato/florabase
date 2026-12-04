@@ -346,7 +346,7 @@ export function ConversionDialog({
                         value={location}
                         onChange={setLocation}
                         disabled={pending}
-                        help="Remaining material stays in its current Location."
+                        help={t("conversionDialog.remainingMaterialStaysInIts")}
                       />
                       {location && (
                         <button

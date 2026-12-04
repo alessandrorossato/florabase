@@ -402,11 +402,14 @@ export function HarvestScreen({
   const firstActiveInventory =
     harvestInventories?.find((inv) => inv.state === "active") ?? null;
   const harvestStatus = firstActiveInventory
-    ? { state: t("harvestScreen.active"), label: t("harvestScreen.active2") }
+    ? {
+        state: t("harvestScreen.active"),
+        label: t("harvestScreen.activeCapitalized"),
+      }
     : harvestInventories && harvestInventories.length > 0
       ? {
           state: t("harvestScreen.depleted"),
-          label: t("harvestScreen.depleted2"),
+          label: t("harvestScreen.depletedCapitalized"),
         }
       : {
           state: t("harvestScreen.completed"),
@@ -427,7 +430,9 @@ export function HarvestScreen({
         <Breadcrumbs
           items={[
             {
-              label: sourceId ? "Source" : "Harvests",
+              label: sourceId
+                ? t("harvestScreen.source")
+                : t("harvestScreen.harvests"),
               href: collectionPageParent(window.location.hash) ?? "#/harvests",
             },
             { label: t("harvestScreen.newHarvest") },
@@ -558,7 +563,7 @@ export function HarvestScreen({
               identity_id: "",
             });
           }}
-          name="Harvests"
+          name={t("harvestScreen.harvests")}
           search={
             <DirectorySearch
               hideLabel
@@ -651,7 +656,7 @@ export function HarvestScreen({
                     label: t("harvestScreen.botanicalIdentity"),
                     value:
                       identities.find((item) => item.id === identity)?.label ??
-                      "Selected identity",
+                      t("harvestScreen.selectedIdentity"),
                     onRemove: () => {
                       setIdentity("");
                     },
@@ -675,7 +680,10 @@ export function HarvestScreen({
               ? [
                   {
                     label: t("harvestScreen.sourceType"),
-                    value: type === "plant" ? "Plant" : "Plant group",
+                    value:
+                      type === "plant"
+                        ? t("harvestScreen.plant")
+                        : t("harvestScreen.plantGroup"),
                     onRemove: () => {
                       setType("");
                     },
@@ -717,8 +725,8 @@ export function HarvestScreen({
             <DetailHeader
               label={
                 <SpecimenLabel
-                  kind="Harvest"
-                  name="Harvest overview"
+                  kind={t("harvestScreen.harvest")}
+                  name={t("harvestScreen.harvestOverview")}
                   rows={[
                     {
                       label: t("harvestScreen.occurrenceDate"),
@@ -752,8 +760,10 @@ export function HarvestScreen({
                       : activeInventories.length === 1
                         ? remainingLabel(activeInventories[0])
                         : activeInventories.length === 0
-                          ? "Nothing held"
-                          : `${String(activeInventories.length)} materials`,
+                          ? t("harvestScreen.nothingHeld")
+                          : t("harvestScreen.materialsCount", {
+                              count: activeInventories.length,
+                            }),
                 },
                 {
                   label: t("harvestScreen.materialsCollected", {
@@ -808,7 +818,7 @@ export function HarvestScreen({
                   }
                   id={detail.source.id}
                   includeSubject
-                  current="This Harvest"
+                  current={t("harvestScreen.thisHarvest")}
                   currentKind="harvest"
                   descendantsSummary={harvestDescendantsSummary}
                   fullHref={`#/harvests/${detail.id}?tab=lineage`}
@@ -1146,7 +1156,7 @@ export function HarvestScreen({
             if (!pending) setDeleting(false);
           }}
         >
-          <h3>{t("harvestScreen.deleteHarvest2")}</h3>
+          <h3>{t("harvestScreen.deleteHarvestQuestion")}</h3>
           <p>{t("harvestScreen.thisRemovesTheStructuredHarvest")}</p>
           <div className="actions">
             <button

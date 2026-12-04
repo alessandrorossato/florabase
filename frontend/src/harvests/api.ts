@@ -72,7 +72,7 @@ export const materials: { id: MaterialKind; label: string }[] = [
 export function quantityLabel(item: HarvestItem): string {
   const q = item.quantity;
   return q
-    ? `${q.is_approximate ? "About " : ""}${String(q.value)} ${q.kind === "item_count" ? "items" : (q.unit ?? "g")}`
+    ? `${q.is_approximate ? t("api.about") : ""}${String(q.value)} ${q.kind === "item_count" ? "items" : (q.unit ?? "g")}`
     : t("api.quantityNotRecorded");
 }
 export function materialSummary(harvest: Harvest): string {

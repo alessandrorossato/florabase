@@ -470,7 +470,7 @@ export function InventoryDialog({
             )}
             {state === "active" && (
               <QuantityFields
-                label={t("inventoryDialog.remainingNow2")}
+                label={t("inventoryDialog.remainingNowPlain")}
                 value={quantity}
                 onChange={setQuantity}
                 disabled={pending}
@@ -490,7 +490,7 @@ export function InventoryDialog({
                       value={location}
                       onChange={setLocation}
                       disabled={pending}
-                      help="Where this material is stored now. Enable the Stored material scope on a Location to use it here."
+                      help={t("inventoryDialog.whereThisMaterialIsStored")}
                     />
                   ) : locationsError ? (
                     <p role="alert">

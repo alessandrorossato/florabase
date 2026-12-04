@@ -170,7 +170,7 @@ export function ConversionHistory({
                   <p>
                     {t("conversionHistory.transferred")}{" "}
                     {row.quantity
-                      ? `${row.quantity.is_approximate ? "About " : ""}${row.quantity.value} ${row.quantity.kind === "seed_count" ? "seeds" : (row.quantity.unit ?? "")}`
+                      ? `${row.quantity.is_approximate ? t("conversionHistory.about") : ""}${row.quantity.value} ${row.quantity.kind === "seed_count" ? t("conversionHistory.seeds") : (row.quantity.unit ?? "")}`
                       : t("conversionHistory.unknownQuantity")}
                   </p>
                   <a href={`#/harvests/${row.harvest_id}`}>
@@ -215,7 +215,7 @@ export function ConversionHistory({
             if (!pending) setSelected(null);
           }}
         >
-          <h3>{t("conversionHistory.undoSeedLotCreation2")}</h3>
+          <h3>{t("conversionHistory.undoSeedLotCreationQuestion")}</h3>
           <p>
             {t("conversionHistory.theSeedLotWillRemain", {
               remainingLabel: remainingLabel(selected.before),

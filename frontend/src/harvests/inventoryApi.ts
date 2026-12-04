@@ -111,6 +111,6 @@ export function remainingLabel(inventory: {
     return t("inventoryApi.depletedNoMaterialHeld");
   const q = inventory.quantity;
   return q
-    ? `${q.is_approximate ? "About " : ""}${String(q.value)} ${q.kind === "item_count" ? "items" : (q.unit ?? "")}`
+    ? `${q.is_approximate ? t("inventoryApi.about") : ""}${String(q.value)} ${q.kind === "item_count" ? "items" : (q.unit ?? "")}`
     : t("inventoryApi.unknownQuantity");
 }

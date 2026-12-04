@@ -134,7 +134,7 @@ function History({ inventory }: { inventory: Inventory }) {
         ) : !rows ? (
           <p role="status">{t("storedMaterial.loadingDispositionHistory")}</p>
         ) : (
-          <ol aria-label={t("storedMaterial.dispositionHistory2")}>
+          <ol aria-label={t("storedMaterial.dispositionHistoryCapitalized")}>
             {rows.map((row) => (
               <li key={row.id}>
                 <strong>
@@ -556,7 +556,8 @@ export function StoredMaterialSection({
                   {trackedWithDispositions.length > 1 && (
                     <p className="field-help">
                       {materials.find((m) => m.id === item.material_kind)
-                        ?.label ?? t("storedMaterial.storedMaterial2")}{" "}
+                        ?.label ??
+                        t("storedMaterial.storedMaterialCapitalized")}{" "}
                       {t("storedMaterial.trackingIsRetainedBecauseThis")}
                     </p>
                   )}
@@ -564,7 +565,7 @@ export function StoredMaterialSection({
               ))}
               {trackedWithDispositions.length === 1 && (
                 <p className="field-help">
-                  {t("storedMaterial.trackingIsRetainedBecauseThis2")}
+                  {t("storedMaterial.trackingIsRetainedBecauseThisMaterial")}
                 </p>
               )}
             </div>
@@ -655,7 +656,7 @@ export function StoredMaterialSection({
             if (!pending) setRemoving(null);
           }}
         >
-          <h3>{t("storedMaterial.removeInventoryTracking2")}</h3>
+          <h3>{t("storedMaterial.removeInventoryTrackingQuestion")}</h3>
           <p>{t("storedMaterial.thisMaterialHasNoDisposition")}</p>
           <div className="actions">
             <button
@@ -829,7 +830,7 @@ export function StoredMaterialDirectory({
       )}
       <DirectoryTools
         surfaces={surfaces}
-        name="Stored material"
+        name={t("storedMaterial.storedMaterialCapitalized")}
         actions={actions}
         stableFilterSummary
         search={
@@ -874,7 +875,7 @@ export function StoredMaterialDirectory({
                   value:
                     identityChoices(rows?.map((row) => row.source) ?? []).find(
                       (i) => i.id === identity,
-                    )?.label ?? "Selected identity",
+                    )?.label ?? t("storedMaterial.selectedIdentity"),
                   onRemove: () => {
                     setIdentity("");
                   },
@@ -885,7 +886,10 @@ export function StoredMaterialDirectory({
             ? [
                 {
                   label: t("storedMaterial.state"),
-                  value: state === "active" ? "Active" : "Depleted",
+                  value:
+                    state === "active"
+                      ? t("storedMaterial.active")
+                      : t("storedMaterial.depleted"),
                   onRemove: () => {
                     setState("");
                   },
@@ -898,7 +902,7 @@ export function StoredMaterialDirectory({
                   label: t("storedMaterial.storageLocation"),
                   value:
                     locations.find((l) => l.id === location)?.display_path ??
-                    "Unavailable Location",
+                    t("storedMaterial.unavailableLocationPlain"),
                   onRemove: () => {
                     setLocation("");
                   },
@@ -1001,7 +1005,7 @@ export function StoredMaterialDirectory({
       />
       {error && (
         <p role="alert">
-          {t("storedMaterial.couldNotLoadStoredMaterial2")}{" "}
+          {t("storedMaterial.couldNotLoadStoredMaterialSentence")}{" "}
           <button
             type="button"
             onClick={() => {
@@ -1049,7 +1053,7 @@ export function StoredMaterialDirectory({
                         aria-label={
                           t("storedMaterial.openDetails") +
                           row.harvest_title +
-                          t("storedMaterial.storedMaterial3")
+                          t("storedMaterial.storedMaterialSuffix")
                         }
                         description={
                           row.state === "active"
@@ -1155,13 +1159,13 @@ export function StoredMaterialDirectory({
                             aria-label={
                               t("storedMaterial.openDetails") +
                               row.harvest_title +
-                              t("storedMaterial.storedMaterial3")
+                              t("storedMaterial.storedMaterialSuffix")
                             }
-                            title={t("storedMaterial.openDetails2")}
+                            title={t("storedMaterial.openDetailsPlain")}
                             href={`#/harvests/${row.harvest_id}?inventory=${row.id}`}
                           >
                             <span className="sr-only">
-                              {t("storedMaterial.openDetails2")}
+                              {t("storedMaterial.openDetailsPlain")}
                             </span>
                           </ActionLink>
                         )}
@@ -1170,7 +1174,7 @@ export function StoredMaterialDirectory({
                             className="ui-directory-quick-action"
                             icon="edit"
                             aria-label={t(
-                              "storedMaterial.editStoredMaterial2",
+                              "storedMaterial.editHarvestTitleStoredMaterial",
                               { harvest_title: row.harvest_title },
                             )}
                             title={t("storedMaterial.edit")}

@@ -110,7 +110,7 @@ export function HarvestForm({
                 : t("harvestForm.plantGroup"),
             ),
             botanicalId: record.botanical_identity.id,
-            label: `${name(record, type === "plant" ? "Plant" : "Plant group")} · ${record.lifecycle}${record.label ? ` · ${record.botanical_identity.display_label}` : ""} · ${record.id.slice(-8)}`,
+            label: `${name(record, type === "plant" ? t("harvestForm.plant") : t("harvestForm.plantGroup"))} · ${record.lifecycle}${record.label ? ` · ${record.botanical_identity.display_label}` : ""} · ${record.id.slice(-8)}`,
           })),
         );
       })
@@ -205,7 +205,11 @@ export function HarvestForm({
         const index = problem?.loc?.find((part) => typeof part === "number");
         setError(
           typeof index === "number"
-            ? `Material line ${String(index + 1)}: ${problem?.msg ?? "check quantity and description"}`
+            ? t("harvestForm.materialLineProblem", {
+                line: String(index + 1),
+                problem:
+                  problem?.msg ?? t("harvestForm.checkQuantityAndDescription"),
+              })
             : failure instanceof ApiError && failure.status === 409
               ? inventoryError(failure)
               : t("harvestForm.couldNotSaveTheHarvest"),
@@ -622,7 +626,7 @@ export function HarvestForm({
                 ? t("harvestForm.saving")
                 : harvest
                   ? t("harvestForm.saveHarvest")
-                  : t("harvestForm.recordHarvest2")}
+                  : t("harvestForm.recordHarvestCapitalized")}
             </button>
           }
           cancel={
