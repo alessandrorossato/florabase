@@ -4,6 +4,9 @@
  */
 
 import { getCapacitorGlobal, type CapacitorGlobal } from "./runtime";
+import { getT } from "../i18n";
+import { mobileCatalog } from "../i18n/catalogs/mobile";
+const t = getT(mobileCatalog);
 
 export const SERVER_URL_PREFERENCE_KEY = "florabase.server_url";
 
@@ -39,7 +42,7 @@ function createCapacitorPreferencesStore(
     return {
       async load() {
         const result = await nativePromise<{ value?: string | null }>(
-          "Preferences",
+          t("preferences.preferences"),
           "get",
           { key: SERVER_URL_PREFERENCE_KEY },
         );
@@ -48,13 +51,13 @@ function createCapacitorPreferencesStore(
           : null;
       },
       async save(url: string) {
-        await nativePromise("Preferences", "set", {
+        await nativePromise(t("preferences.preferences"), "set", {
           key: SERVER_URL_PREFERENCE_KEY,
           value: url,
         });
       },
       async clear() {
-        await nativePromise("Preferences", "remove", {
+        await nativePromise(t("preferences.preferences"), "remove", {
           key: SERVER_URL_PREFERENCE_KEY,
         });
       },

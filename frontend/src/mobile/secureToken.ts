@@ -7,6 +7,9 @@
  */
 
 import { getCapacitorGlobal } from "./runtime";
+import { getT } from "../i18n";
+import { mobileCatalog } from "../i18n/catalogs/mobile";
+const t = getT(mobileCatalog);
 
 export interface SecureTokenStore {
   get(): Promise<string | null>;
@@ -15,7 +18,7 @@ export interface SecureTokenStore {
   getDeviceLabel(): Promise<string>;
 }
 
-const PLUGIN_NAME = "SecureToken";
+const PLUGIN_NAME = t("secureToken.securetoken");
 
 async function invokeSecureToken<T>(
   method: string,
@@ -36,7 +39,7 @@ async function invokeSecureToken<T>(
   if (typeof capacitor?.nativePromise === "function") {
     return await capacitor.nativePromise<T>(PLUGIN_NAME, method, options);
   }
-  throw new Error("SecureToken native plugin is unavailable.");
+  throw new Error(t("secureToken.securetokenNativePluginIsUnavailable"));
 }
 
 export function createSecureTokenStore(): SecureTokenStore {
@@ -66,9 +69,9 @@ export function createSecureTokenStore(): SecureTokenStore {
         );
         const label =
           typeof result.label === "string" ? result.label.trim() : "";
-        return label.slice(0, 120) || "Android device";
+        return label.slice(0, 120) || t("secureToken.androidDevice");
       } catch {
-        return "Android device";
+        return t("secureToken.androidDevice");
       }
     },
   };

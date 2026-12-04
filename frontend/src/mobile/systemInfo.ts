@@ -9,6 +9,9 @@ import {
   type HttpGetFn,
 } from "./healthProbe";
 import { isVersionAtLeast, parseSemver } from "./semver";
+import { getT } from "../i18n";
+import { mobileCatalog } from "../i18n/catalogs/mobile";
+const t = getT(mobileCatalog);
 
 export const SUPPORTED_API_VERSION = 1;
 export const REQUIRED_CAPABILITY = "device-auth";
@@ -41,21 +44,21 @@ export function onboardingErrorHeading(
 ): string {
   switch (category) {
     case "invalid-url":
-      return "Invalid server URL";
+      return t("systemInfo.invalidServerUrl");
     case "tls":
-      return "Certificate not trusted";
+      return t("systemInfo.certificateNotTrusted");
     case "cleartext":
-      return "HTTPS required";
+      return t("systemInfo.httpsRequired");
     case "unreachable":
-      return "Server unreachable";
+      return t("systemInfo.serverUnreachable");
     case "http-error":
-      return "Server error";
+      return t("systemInfo.serverError");
     case "non-florabase":
-      return "Not a Florabase server";
+      return t("systemInfo.notAFlorabaseServer");
     case "incompatible-server":
-      return "Server update required";
+      return t("systemInfo.serverUpdateRequired");
     case "incompatible-client":
-      return "App update required";
+      return t("systemInfo.appUpdateRequired");
   }
 }
 
@@ -142,8 +145,7 @@ export async function checkServerCompatibility(
     return {
       ok: false,
       kind: "unreachable",
-      message:
-        "Server responded to /api/v1/health, but the mobile app could not reach /api/v1/system/info. Check network and CORS configuration.",
+      message: t("systemInfo.serverRespondedToApiV1"),
     };
   }
 
@@ -151,8 +153,7 @@ export async function checkServerCompatibility(
     return {
       ok: false,
       kind: "incompatible-server",
-      message:
-        "This Florabase server does not support mobile device sign-in yet. Update your server to a version that provides /api/v1/system/info.",
+      message: t("systemInfo.thisFlorabaseServerDoesNot"),
     };
   }
 
@@ -160,7 +161,9 @@ export async function checkServerCompatibility(
     return {
       ok: false,
       kind: "http-error",
-      message: `Server responded with HTTP ${String(response.status)} at /api/v1/system/info.`,
+      message: t("systemInfo.serverRespondedWithHttpAt", {
+        status: String(response.status),
+      }),
     };
   }
 
@@ -169,8 +172,7 @@ export async function checkServerCompatibility(
     return {
       ok: false,
       kind: "incompatible-server",
-      message:
-        "Server returned an unexpected response from /api/v1/system/info.",
+      message: t("systemInfo.serverReturnedAnUnexpectedResponse"),
     };
   }
 
@@ -206,8 +208,7 @@ export async function checkServerCompatibility(
     return {
       ok: false,
       kind: "incompatible-server",
-      message:
-        "Server returned an incomplete compatibility contract at /api/v1/system/info.",
+      message: t("systemInfo.serverReturnedAnIncompleteCompatibility"),
     };
   }
 
@@ -215,7 +216,10 @@ export async function checkServerCompatibility(
     return {
       ok: false,
       kind: "incompatible-server",
-      message: `This server uses API version ${String(apiVersion)}, which is not supported by this Florabase app (supports API version ${String(SUPPORTED_API_VERSION)}).`,
+      message: t("systemInfo.thisServerUsesApiVersion", {
+        apiVersion: String(apiVersion),
+        SUPPORTED_API_VERSION: String(SUPPORTED_API_VERSION),
+      }),
     };
   }
 
@@ -223,8 +227,7 @@ export async function checkServerCompatibility(
     return {
       ok: false,
       kind: "incompatible-server",
-      message:
-        "This Florabase server does not advertise mobile device sign-in (device-auth). Update your server before signing in.",
+      message: t("systemInfo.thisFlorabaseServerDoesNot2"),
     };
   }
 
@@ -232,7 +235,10 @@ export async function checkServerCompatibility(
     return {
       ok: false,
       kind: "incompatible-client",
-      message: `This Florabase app (${appVersion}) is older than the minimum version required by your server (${minClientVersion}). Update the app from Obtainium or GitHub Releases before signing in.`,
+      message: t("systemInfo.thisFlorabaseAppIsOlder", {
+        appVersion,
+        minClientVersion,
+      }),
     };
   }
 

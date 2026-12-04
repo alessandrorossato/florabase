@@ -8,6 +8,9 @@ import {
 } from "./reminders";
 import { isValidReminderTime } from "./remindersPlan";
 import "./native-onboarding.css";
+import { getT } from "../i18n";
+import { mobileCatalog } from "../i18n/catalogs/mobile";
+const t = getT(mobileCatalog);
 
 function formatUpdatedTimestamp(iso: string): string {
   const date = new Date(iso);
@@ -66,11 +69,15 @@ export function NativeRemindersSettings({
           capability,
         );
         if (outcome.granted) {
-          setStatusMessage("Daily reminders enabled for this device.");
+          setStatusMessage(
+            t("nativeRemindersSettings.dailyRemindersEnabledForThis"),
+          );
         }
       } else {
         await resolvedCoordinator.disable();
-        setStatusMessage("Daily reminders turned off on this device.");
+        setStatusMessage(
+          t("nativeRemindersSettings.dailyRemindersTurnedOffOn"),
+        );
       }
     } finally {
       setBusy(false);
@@ -88,8 +95,10 @@ export function NativeRemindersSettings({
       );
       setStatusMessage(
         settings.enabled
-          ? `Reminder time updated to ${nextTime}.`
-          : `Default reminder time saved as ${nextTime}.`,
+          ? t("nativeRemindersSettings.reminderTimeUpdatedTo", { nextTime })
+          : t("nativeRemindersSettings.defaultReminderTimeSavedAs", {
+              nextTime,
+            }),
       );
     } finally {
       setBusy(false);
@@ -107,8 +116,8 @@ export function NativeRemindersSettings({
       );
       setStatusMessage(
         checked
-          ? "Overdue activities will be included in today's digest."
-          : "Overdue activities excluded from reminders.",
+          ? t("nativeRemindersSettings.overdueActivitiesWillBeIncluded")
+          : t("nativeRemindersSettings.overdueActivitiesExcludedFromReminders"),
       );
     } finally {
       setBusy(false);
@@ -119,12 +128,13 @@ export function NativeRemindersSettings({
 
   return (
     <section className="settings-panel" aria-labelledby="reminders-heading">
-      <h3 id="reminders-heading">Reminders</h3>
+      <h3 id="reminders-heading">{t("nativeRemindersSettings.reminders")}</h3>
       <p>
-        Schedule one daily local digest on this device for upcoming planned
-        activities. Reminders update when you open the app
+        {t("nativeRemindersSettings.scheduleOneDailyLocalDigest")}
         {plan !== null
-          ? ` · Last updated ${formatUpdatedTimestamp(plan.updatedAt)}.`
+          ? t("nativeRemindersSettings.lastUpdated", {
+              updatedTimestamp: formatUpdatedTimestamp(plan.updatedAt),
+            })
           : "."}
       </p>
 
@@ -138,12 +148,14 @@ export function NativeRemindersSettings({
               void handleToggleEnabled(event.currentTarget.checked);
             }}
           />
-          <span>Enable daily Schedule reminders on this device</span>
+          <span>
+            {t("nativeRemindersSettings.enableDailyScheduleRemindersOn")}
+          </span>
         </label>
 
         <div className="field mobile-reminders__time">
           <label htmlFor="mobile-reminder-time">
-            Daily reminder time (device local time)
+            {t("nativeRemindersSettings.dailyReminderTimeDeviceLocal")}
           </label>
           <input
             id="mobile-reminder-time"
@@ -165,17 +177,20 @@ export function NativeRemindersSettings({
               void handleIncludeOverdueChange(event.currentTarget.checked);
             }}
           />
-          <span>Include overdue activities</span>
+          <span>{t("nativeRemindersSettings.includeOverdueActivities")}</span>
         </label>
       </div>
 
       {permissionDenied && (
         <div className="notice notice--warning" role="alert">
           <p>
-            <strong>Notifications are disabled in Android.</strong> To turn
-            reminders on, open{" "}
-            <strong>Android Settings → Apps → Florabase → Notifications</strong>
-            , allow notifications, then return here and enable reminders.
+            {t.rich(
+              "nativeRemindersSettings.notificationsAreDisabledInAndroid",
+              {
+                strong: (chunks) => <strong>{chunks}</strong>,
+                strong2: (chunks) => <strong>{chunks}</strong>,
+              },
+            )}
           </p>
         </div>
       )}
@@ -191,18 +206,20 @@ export function NativeRemindersSettings({
       {settings.enabled && !permissionDenied && (
         <p className="mobile-reminders__meta" aria-live="polite">
           {syncing
-            ? "Updating reminder schedule…"
+            ? t("nativeRemindersSettings.updatingReminderSchedule")
             : plan === null
-              ? "Waiting for first Schedule sync."
+              ? t("nativeRemindersSettings.waitingForFirstScheduleSync")
               : scheduledDayCount === 0
-                ? "No upcoming activities in the next 14 days."
-                : `${String(scheduledDayCount)} upcoming ${scheduledDayCount === 1 ? "day" : "days"} scheduled (next 14 days).`}
+                ? t("nativeRemindersSettings.noUpcomingActivitiesInThe")
+                : t("nativeRemindersSettings.upcomingScheduledNext14Days", {
+                    scheduledDayCount: String(scheduledDayCount),
+                    value: scheduledDayCount === 1 ? "day" : "days",
+                  })}
         </p>
       )}
 
       <p className="mobile-reminders__meta">
-        Lock screen notifications hide activity titles until unlocked and
-        expanded. No server URL, target names, locations, or notes are included.
+        {t("nativeRemindersSettings.lockScreenNotificationsHideActivity")}
       </p>
     </section>
   );

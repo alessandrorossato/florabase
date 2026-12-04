@@ -8,6 +8,9 @@
  */
 
 import { getCapacitorGlobal } from "./runtime";
+import { getT } from "../i18n";
+import { mobileCatalog } from "../i18n/catalogs/mobile";
+const t = getT(mobileCatalog);
 
 export interface HttpGetResponse {
   status: number;
@@ -55,7 +58,7 @@ async function defaultHttpGet(url: string): Promise<HttpGetResponse> {
     const response = await capacitor.nativePromise<{
       status: number;
       data: unknown;
-    }>("CapacitorHttp", "get", {
+    }>(t("healthProbe.capacitorhttp"), "get", {
       url,
       headers,
       connectTimeout: REQUEST_TIMEOUT_MS,
@@ -110,8 +113,7 @@ function classifyNetworkError(
   ) {
     return {
       kind: "cleartext",
-      message:
-        "Cleartext HTTP traffic is blocked by Android network security policy. Use an https:// server URL.",
+      message: t("healthProbe.cleartextHttpTrafficIsBlocked"),
     };
   }
 
@@ -125,16 +127,15 @@ function classifyNetworkError(
   ) {
     return {
       kind: "tls",
-      message:
-        "TLS certificate was not trusted. If your NAS uses a self-signed or private CA, install the CA certificate in Android Settings (see docs/operate/mobile.md).",
+      message: t("healthProbe.tlsCertificateWasNotTrusted"),
     };
   }
 
   return {
     kind: "unreachable",
     message: allowDebugHttp
-      ? "Could not reach the server. Check the address, port, and network connection (use http://10.0.2.2:5173 to reach a local dev server from the Android emulator)."
-      : "Could not reach the server. Check the address, port, and network connection.",
+      ? t("healthProbe.couldNotReachTheServer")
+      : t("healthProbe.couldNotReachTheServer2"),
   };
 }
 
@@ -191,8 +192,7 @@ export async function probeFlorabaseHealth(
     return {
       ok: false,
       kind: "non-florabase",
-      message:
-        "Server responded with HTTP 404 at /api/v1/health. This does not appear to be a Florabase server.",
+      message: t("healthProbe.serverRespondedWithHttp404"),
     };
   }
 
@@ -200,7 +200,9 @@ export async function probeFlorabaseHealth(
     return {
       ok: false,
       kind: "http-error",
-      message: `Server responded with HTTP ${String(response.status)} at /api/v1/health.`,
+      message: t("healthProbe.serverRespondedWithHttpAt", {
+        status: String(response.status),
+      }),
     };
   }
 
@@ -219,8 +221,7 @@ export async function probeFlorabaseHealth(
     return {
       ok: false,
       kind: "non-florabase",
-      message:
-        'Server responded, but /api/v1/health did not report status "ok". Check that this URL points to Florabase.',
+      message: t("healthProbe.serverRespondedButApiV1"),
     };
   }
 

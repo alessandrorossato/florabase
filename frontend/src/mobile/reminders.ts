@@ -37,6 +37,9 @@ import {
   type CapacitorPluginListenerHandle,
   type LocalNotificationPermissionState,
 } from "./runtime";
+import { getT } from "../i18n";
+import { mobileCatalog } from "../i18n/catalogs/mobile";
+const t = getT(mobileCatalog);
 
 export const REMINDER_SETTINGS_PREFERENCE_KEY = "florabase.reminders.settings";
 export const REMINDER_PLAN_PREFERENCE_KEY = "florabase.reminders.plan";
@@ -185,17 +188,17 @@ function createRawPreferenceStore(
     return {
       async get(key) {
         const result = await nativePromise<{ value?: string | null }>(
-          "Preferences",
+          t("reminders.preferences"),
           "get",
           { key },
         );
         return typeof result.value === "string" ? result.value : null;
       },
       async set(key, value) {
-        await nativePromise("Preferences", "set", { key, value });
+        await nativePromise(t("reminders.preferences"), "set", { key, value });
       },
       async remove(key) {
-        await nativePromise("Preferences", "remove", { key });
+        await nativePromise(t("reminders.preferences"), "remove", { key });
       },
     };
   }
@@ -550,7 +553,7 @@ export function createReminderCoordinator({
       }
       emit({
         syncing: false,
-        error: "Could not refresh reminders from the server.",
+        error: t("reminders.couldNotRefreshRemindersFrom"),
       });
       return { status: "error", scheduledCount: 0 };
     }
@@ -806,7 +809,7 @@ export function subscribeNotificationTap(
     });
   } else if (typeof capacitor?.addListener === "function") {
     handle = capacitor.addListener(
-      "LocalNotifications",
+      t("reminders.localnotifications"),
       "localNotificationActionPerformed",
       (event) => {
         callback(event as CapacitorLocalNotificationActionPerformed);
@@ -852,9 +855,13 @@ export function subscribeAppResume(
       }
     });
   } else if (typeof capacitor?.addListener === "function") {
-    handle = capacitor.addListener("App", "appStateChange", (event) => {
-      handleStateChange(event as { isActive: boolean });
-    });
+    handle = capacitor.addListener(
+      t("reminders.app"),
+      "appStateChange",
+      (event) => {
+        handleStateChange(event as { isActive: boolean });
+      },
+    );
   }
 
   return () => {

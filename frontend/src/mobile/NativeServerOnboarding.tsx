@@ -12,6 +12,9 @@ import {
   type SystemInfo,
 } from "./systemInfo";
 import "./native-onboarding.css";
+import { getT } from "../i18n";
+import { mobileCatalog } from "../i18n/catalogs/mobile";
+const t = getT(mobileCatalog);
 
 interface ConnectedServerState {
   serverUrl: string;
@@ -134,12 +137,13 @@ export function NativeServerOnboarding({
   return (
     <main className="mobile-onboarding">
       <section aria-labelledby="mobile-onboarding-title" className="card">
-        <p className="eyebrow">Florabase Android</p>
-        <h1 id="mobile-onboarding-title">Connect to your server</h1>
-        <p className="intro">
-          Enter the URL of your self-hosted Florabase server to verify
-          compatibility and sign in.
+        <p className="eyebrow">
+          {t("nativeServerOnboarding.florabaseAndroid")}
         </p>
+        <h1 id="mobile-onboarding-title">
+          {t("nativeServerOnboarding.connectToYourServer")}
+        </h1>
+        <p className="intro">{t("nativeServerOnboarding.enterTheUrlOfYour")}</p>
 
         <form
           aria-busy={checking}
@@ -150,7 +154,7 @@ export function NativeServerOnboarding({
         >
           <div className="field">
             <FieldLabel required htmlFor="mobile-server-url">
-              Server URL
+              {t("nativeServerOnboarding.serverUrl")}
             </FieldLabel>
             <input
               id="mobile-server-url"
@@ -175,8 +179,8 @@ export function NativeServerOnboarding({
             />
             <p className="mobile-onboarding__hint">
               {allowDebugHttp
-                ? "Debug build: https:// URLs and local http:// addresses (such as http://10.0.2.2:5173) are permitted."
-                : "Requires an https:// URL. Private CA certificates installed in Android Settings are trusted."}
+                ? t("nativeServerOnboarding.debugBuildHttpsUrlsAnd")
+                : t("nativeServerOnboarding.requiresAnHttpsUrlPrivate")}
             </p>
           </div>
 
@@ -194,7 +198,9 @@ export function NativeServerOnboarding({
 
           <div className="mobile-onboarding__actions">
             <button type="submit" disabled={checking || loadingSaved}>
-              {checking ? "Checking server…" : "Connect"}
+              {checking
+                ? t("nativeServerOnboarding.checkingServer")
+                : t("nativeServerOnboarding.connect")}
             </button>
             {savedUrl !== null && (
               <button
@@ -205,7 +211,7 @@ export function NativeServerOnboarding({
                   void handleForgetSaved();
                 }}
               >
-                Forget saved URL
+                {t("nativeServerOnboarding.forgetSavedUrl")}
               </button>
             )}
           </div>
@@ -213,28 +219,28 @@ export function NativeServerOnboarding({
 
         {savedUrl !== null && connected === null && !checking && (
           <p className="mobile-onboarding__hint" role="status">
-            Saved server URL: {savedUrl}
+            {t("nativeServerOnboarding.savedServerUrl", { savedUrl })}
           </p>
         )}
 
         {connected !== null && onConnected === undefined && (
           <section
-            aria-label="Server connection result"
+            aria-label={t("nativeServerOnboarding.serverConnectionResult")}
             className="mobile-onboarding__result"
             role="status"
           >
-            <h2>Server compatible</h2>
+            <h2>{t("nativeServerOnboarding.serverCompatible")}</h2>
             <dl className="mobile-onboarding__meta">
               <div className="mobile-onboarding__meta-row">
-                <dt>Server URL</dt>
+                <dt>{t("nativeServerOnboarding.serverUrl")}</dt>
                 <dd>{connected.serverUrl}</dd>
               </div>
               <div className="mobile-onboarding__meta-row">
-                <dt>Server version</dt>
+                <dt>{t("nativeServerOnboarding.serverVersion")}</dt>
                 <dd>{connected.info.serverVersion}</dd>
               </div>
               <div className="mobile-onboarding__meta-row">
-                <dt>API version</dt>
+                <dt>{t("nativeServerOnboarding.apiVersion")}</dt>
                 <dd>{connected.info.apiVersion}</dd>
               </div>
             </dl>

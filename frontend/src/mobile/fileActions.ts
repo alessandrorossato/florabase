@@ -12,6 +12,9 @@ import {
   type ProtectedRequestCapability,
 } from "../auth/api";
 import { getCapacitorGlobal } from "./runtime";
+import { getT } from "../i18n";
+import { mobileCatalog } from "../i18n/catalogs/mobile";
+const t = getT(mobileCatalog);
 
 export const NATIVE_SHARED_CACHE_DIR = "shared";
 
@@ -135,7 +138,7 @@ export async function shareNativeBlob({
   const share = plugins?.Share;
   if (!filesystem || !share) {
     throw new NativeFileActionUnavailableError(
-      "File sharing is not available in this app build.",
+      t("fileActions.fileSharingIsNotAvailable"),
     );
   }
 
@@ -156,7 +159,7 @@ export async function shareNativeBlob({
       (await filesystem.getUri({ path: cachePath, directory: "CACHE" })).uri;
   } catch {
     throw new NativeFileActionUnavailableError(
-      "Could not prepare the file in app cache for sharing.",
+      t("fileActions.couldNotPrepareTheFile"),
     );
   }
 
@@ -171,7 +174,7 @@ export async function shareNativeBlob({
       return safeName;
     }
     throw new NativeFileActionUnavailableError(
-      "Could not open the Android share sheet for this file.",
+      t("fileActions.couldNotOpenTheAndroid"),
     );
   }
   return safeName;
@@ -202,7 +205,7 @@ export async function openNativeProtectedBlob({
 }
 
 export async function printNativePage(
-  jobName = "Florabase Labels",
+  jobName = t("fileActions.florabaseLabels"),
 ): Promise<void> {
   const capacitor = getCapacitorGlobal();
   const plugin = capacitor?.Plugins?.WebPrint;
@@ -211,10 +214,12 @@ export async function printNativePage(
     return;
   }
   if (typeof capacitor?.nativePromise === "function") {
-    await capacitor.nativePromise("WebPrint", "print", { jobName });
+    await capacitor.nativePromise(t("fileActions.webprint"), "print", {
+      jobName,
+    });
     return;
   }
   throw new NativeFileActionUnavailableError(
-    "Printing is not available in this app build. Open Florabase in a browser to print labels.",
+    t("fileActions.printingIsNotAvailableIn"),
   );
 }
