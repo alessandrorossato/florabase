@@ -36,10 +36,12 @@
   "speciesDistributionScreen.retryIdentities": "Retry identities",
   "speciesDistributionScreen.retrySelectedIdentity": "Retry selected identity",
   "speciesDistributionScreen.scientificNameCommonNameOr": "Scientific name, common name or cultivar",
+  "speciesDistributionScreen.searchSpecies": "Search species",
   "speciesDistributionScreen.selectASpecies": "Select a species",
   "speciesDistributionScreen.selectedIdentity": "Selected identity: {id}",
   "speciesDistributionScreen.selectedSpecies": "Selected species",
   "speciesDistributionScreen.species": "Species",
+  "speciesDistributionScreen.speciesDistribution": "Species distribution",
   "speciesDistributionScreen.theSelectedIdentityIsMissing": "The selected identity is missing or no longer represented in your collection.",
   "speciesDistributionScreen.theSelectedIdentityNoLonger": "The selected identity no longer matches this collection scope. Change the scope or clear the selection.",
   "speciesDistributionScreen.theSpeciesListIsUnavailable": "The species list is unavailable until the retry above succeeds."

@@ -453,8 +453,11 @@ export function SpeciesDistributionScreen() {
         actions={null}
         tools={
           <DirectoryTools
-            name="Species distribution"
-            search={search("distribution-search", "Search species")}
+            name={t("speciesDistributionScreen.speciesDistribution")}
+            search={search(
+              "distribution-search",
+              t("speciesDistributionScreen.searchSpecies"),
+            )}
             savedViews={
               <SavedViews
                 surface="species_distribution"
