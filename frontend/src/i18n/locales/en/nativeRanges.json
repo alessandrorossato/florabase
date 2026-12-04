@@ -165,6 +165,7 @@
   "territoryInspector.findMatchingIdentitiesOnThis": "Find matching identities on this page",
   "territoryInspector.historical": "Historical",
   "territoryInspector.identities": "{count, plural, one {{count} identity} other {{count} identities}}",
+  "territoryInspector.intersection": "intersection",
   "territoryInspector.living": "Living",
   "territoryInspector.loadingMatchingIdentities": "Loading matching identities…",
   "territoryInspector.matchTerritories": "Match territories",
@@ -186,6 +187,7 @@
   "territoryInspector.territoryChooser": "Territory chooser",
   "territoryInspector.territoryIdentityPages": "Territory identity pages",
   "territoryInspector.territoryInspector": "Territory inspector",
+  "territoryInspector.union": "union",
   "territoryInspector.withinTheActiveCollectionScope": "Within the active collection scope and filters.",
   "territoryInspector.withinTheChosenComparisonAnd": "Within the chosen comparison and active filters."
 }

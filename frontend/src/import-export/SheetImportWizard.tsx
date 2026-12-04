@@ -850,7 +850,11 @@ function ReviewGroups({
                   value: group.cultivar_name ? ` ‘${group.cultivar_name}’` : "",
                 })}{" "}
                 {group.status === "matched"
-                  ? `uses ${group.matched_label ?? "existing identity"}`
+                  ? t("sheetImportWizard.usesIdentity", {
+                      label:
+                        group.matched_label ??
+                        t("sheetImportWizard.existingIdentity"),
+                    })
                   : group.status === "new"
                     ? t("sheetImportWizard.willBeCreated")
                     : t("sheetImportWizard.needsAttention")}
@@ -889,7 +893,9 @@ function ReviewGroups({
                     {(group.candidates ?? []).map((candidate) => (
                       <option key={candidate.id} value={candidate.id}>
                         {candidate.label}
-                        {candidate.match_kind === "near" ? " (similar)" : ""}
+                        {candidate.match_kind === "near"
+                          ? ` ${t("sheetImportWizard.similar")}`
+                          : ""}
                       </option>
                     ))}
                   </select>
@@ -1198,7 +1204,9 @@ function ExistingSelect({
             {candidates.map((candidate) => (
               <option key={candidate.id} value={candidate.id}>
                 {candidate.label}
-                {candidate.match_kind === "near" ? " (similar)" : ""}
+                {candidate.match_kind === "near"
+                  ? ` ${t("sheetImportWizard.similar")}`
+                  : ""}
               </option>
             ))}
           </optgroup>

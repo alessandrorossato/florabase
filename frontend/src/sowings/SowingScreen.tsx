@@ -119,6 +119,8 @@ import {
 import { GerminationSection } from "./GerminationSection";
 import { getT } from "../i18n";
 import { sowingsCatalog } from "../i18n/catalogs/sowings";
+import { formatNumber } from "../i18n/format";
+import { formatPartialDate as formatIsoPartialDate } from "../i18n/format";
 const t = getT(sowingsCatalog);
 
 type CollectionState =
@@ -246,11 +248,7 @@ function payloadFrom(form: FormState): SowingCreate {
 
 function dateLabel(date: PartialDate | null): string {
   if (!date) return t("sowingScreen.notRecorded");
-  const year = String(date.year).padStart(4, "0");
-  if (date.precision === "year") return year;
-  const month = String(date.month).padStart(2, "0");
-  if (date.precision === "month") return `${year}-${month}`;
-  return `${year}-${month}-${String(date.day).padStart(2, "0")}`;
+  return formatIsoPartialDate(date, { padYear: true });
 }
 
 function quantityLabel(sowing: SowingResponse): string {
@@ -296,9 +294,7 @@ function germinationProgress(sowing: SowingResponse): {
     };
   const denominator = Number(quantity.value);
   const percent = (count / denominator) * 100;
-  const label = new Intl.NumberFormat(undefined, {
-    maximumFractionDigits: 1,
-  }).format(percent);
+  const label = formatNumber(percent, { maximumFractionDigits: 1 }, "device");
   return {
     text: t("sowingScreen.ofGerminated", {
       count: String(count),
@@ -1567,7 +1563,7 @@ export function SowingScreen({
               source: (
                 <ReferencePicker
                   id="sowing-seed-lot"
-                  label={"SeedLot"}
+                  label={t("sowingScreen.seedLotTerm")}
                   required
                   help="One source SeedLot; historical lots remain available."
                   placeholder={t("sowingScreen.chooseASeedlot2")}
@@ -2059,7 +2055,12 @@ export function SowingScreen({
                               <ActionLink
                                 className="ui-directory-quick-action"
                                 icon="plant"
-                                aria-label={`Create plant from ${recordName(sowing, "Unlabelled sowing")}`}
+                                aria-label={t("sowingScreen.createPlantFrom", {
+                                  name: recordName(
+                                    sowing,
+                                    t("sowingScreen.unlabelledSowing"),
+                                  ),
+                                })}
                                 title={t("sowingScreen.createPlant")}
                                 href={`#/plants?action=from-sowing&sowing=${sowing.id}&kind=plant`}
                               >
@@ -2070,7 +2071,15 @@ export function SowingScreen({
                               <ActionLink
                                 className="ui-directory-quick-action"
                                 icon="plant"
-                                aria-label={`Create plant group from ${recordName(sowing, "Unlabelled sowing")}`}
+                                aria-label={t(
+                                  "sowingScreen.createPlantGroupFrom",
+                                  {
+                                    name: recordName(
+                                      sowing,
+                                      t("sowingScreen.unlabelledSowing"),
+                                    ),
+                                  },
+                                )}
                                 title={t("sowingScreen.createPlantGroup")}
                                 href={`#/plants?action=from-sowing&sowing=${sowing.id}&kind=group`}
                               >
@@ -2081,7 +2090,15 @@ export function SowingScreen({
                               <ActionLink
                                 className="ui-directory-quick-action"
                                 icon="sprout"
-                                aria-label={`Record germination for ${recordName(sowing, "Unlabelled sowing")}`}
+                                aria-label={t(
+                                  "sowingScreen.recordGerminationFor",
+                                  {
+                                    name: recordName(
+                                      sowing,
+                                      t("sowingScreen.unlabelledSowing"),
+                                    ),
+                                  },
+                                )}
                                 title={t("sowingScreen.recordGermination")}
                                 href={`#/sowings/${sowing.id}?tab=germination`}
                               >

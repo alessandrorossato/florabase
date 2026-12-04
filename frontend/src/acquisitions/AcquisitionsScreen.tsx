@@ -996,17 +996,14 @@ function NumberingDialog({ onClose }: { onClose: () => void }) {
             maxLength={64}
             value={template ?? ""}
             disabled={busy || template === null}
-            placeholder="e.g. {year}-{seq:04}"
+            placeholder={t("acquisitionsScreen.numberTemplateExample")}
             aria-describedby={templateHelpId}
             onChange={(event) => {
               setTemplate(event.currentTarget.value);
             }}
           />
           <FieldHelp id={templateHelpId}>
-            {"{year}"} is the year received (or this year), {"{seq}"} counts up
-            within each year; {"{seq:04}"} pads it to four digits. Leave empty
-            to type numbers yourself. Changing it never renumbers existing
-            acquisitions.
+            {t("acquisitionsScreen.numberTemplateHelp")}
           </FieldHelp>
         </div>
         <p role="status">

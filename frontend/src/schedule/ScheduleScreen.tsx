@@ -48,6 +48,7 @@ import {
 import "./schedule.css";
 import { getT } from "../i18n";
 import { scheduleCatalog } from "../i18n/catalogs/schedule";
+import { formatDateTime } from "../i18n/format";
 const t = getT(scheduleCatalog);
 
 interface Dialog {
@@ -319,18 +320,22 @@ export function ActivityDialog({
                     {item?.completed_at && (
                       <p>
                         {t("scheduleScreen.completed", {
-                          localeString: new Date(
-                            item.completed_at,
-                          ).toLocaleString(),
+                          localeString: formatDateTime(
+                            new Date(item.completed_at),
+                            undefined,
+                            "device",
+                          ),
                         })}
                       </p>
                     )}
                     {item?.cancelled_at && (
                       <p>
                         {t("scheduleScreen.cancelled", {
-                          localeString: new Date(
-                            item.cancelled_at,
-                          ).toLocaleString(),
+                          localeString: formatDateTime(
+                            new Date(item.cancelled_at),
+                            undefined,
+                            "device",
+                          ),
                         })}
                       </p>
                     )}
@@ -985,7 +990,9 @@ export function ScheduleScreen() {
               {t("scheduleScreen.matchingActivities", {
                 total: String(page.total),
               })}
-              {state.date ? ` on ${state.date}` : ""}{" "}
+              {state.date
+                ? ` ${t("scheduleScreen.onDate", { date: state.date })}`
+                : ""}{" "}
               {t("scheduleScreen.countsBelowReferToThis")}
             </p>
           )}

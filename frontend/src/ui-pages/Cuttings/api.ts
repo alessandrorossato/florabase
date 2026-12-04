@@ -8,6 +8,7 @@ import { useAuth } from "../../auth/context";
 import { useEffect, useState } from "react";
 import { getT } from "../../i18n";
 import { cuttingsCatalog } from "../../i18n/catalogs/cuttings";
+import { formatNumber } from "../../i18n/format";
 const t = getT(cuttingsCatalog);
 
 type Schema = components["schemas"];
@@ -138,6 +139,6 @@ export function rootingLabel(attempt: Attempt) {
   return `${count} of ${countLabel(attempt.quantity).toLowerCase()}${
     attempt.rooting_rate_percent == null
       ? ""
-      : ` (${new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(attempt.rooting_rate_percent)}%)`
+      : ` (${formatNumber(attempt.rooting_rate_percent, { maximumFractionDigits: 1 }, "device")}%)`
   }`;
 }

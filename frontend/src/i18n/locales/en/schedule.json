@@ -90,6 +90,7 @@
   "scheduleScreen.noActivitiesMatchTheseFilters": "No activities match these filters.",
   "scheduleScreen.noPlannedActivitiesYet": "No planned activities yet.",
   "scheduleScreen.noScheduledActivitiesYet": "No scheduled activities yet.",
+  "scheduleScreen.onDate": "on {date}",
   "scheduleScreen.overdue": "Overdue",
   "scheduleScreen.page": "Page {value}",
   "scheduleScreen.plannedNotRecordedAsDone": "Planned, not recorded as done",

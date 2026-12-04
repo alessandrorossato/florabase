@@ -50,6 +50,7 @@
   "recordTimeline.noJournalEntriesYet": "No Journal entries yet.",
   "recordTimeline.noPlannedActivities": "No planned activities.",
   "recordTimeline.nothingPlanned": "Nothing planned",
+  "recordTimeline.observations": "observations",
   "recordTimeline.openJournal": "Open Journal",
   "recordTimeline.openJournalEntries": "Open Journal ({length} entries)",
   "recordTimeline.overdueNotRecordedAsDone": "Overdue · not recorded as done",

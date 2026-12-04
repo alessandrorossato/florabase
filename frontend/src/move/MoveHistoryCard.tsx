@@ -7,17 +7,18 @@ import { listMoves, type MoveHistory, type MoveKind } from "./api";
 import "./move.css";
 import { getT } from "../i18n";
 import { moveCatalog } from "../i18n/catalogs/move";
+import { formatDate } from "../i18n/format";
 const t = getT(moveCatalog);
 
 function sinceLabel(value: string): string {
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? value
-    : date.toLocaleDateString(undefined, {
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-      });
+    : formatDate(
+        date,
+        { year: "numeric", month: "long", day: "numeric" },
+        "device",
+      );
 }
 
 export function MoveHistoryCard({

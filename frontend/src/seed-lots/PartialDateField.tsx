@@ -146,7 +146,7 @@ export function PartialDateField({
           className={hidePrecisionLabel ? "sr-only" : undefined}
         >
           {hidePrecisionLabel
-            ? `${label} precision`
+            ? t("partialDateField.labelPrecision", { label })
             : t("partialDateField.precision")}
         </label>
         <select

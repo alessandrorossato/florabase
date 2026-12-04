@@ -182,6 +182,7 @@ import {
 } from "./api";
 import { getT } from "../i18n";
 import { seedLotsCatalog } from "../i18n/catalogs/seedLots";
+import { formatPartialDate as formatIsoPartialDate } from "../i18n/format";
 const t = getT(seedLotsCatalog);
 
 type InventoryState =
@@ -345,11 +346,7 @@ function inventoryLabel(lot: SeedLotResponse): string {
 
 function dateLabel(date: PartialDate | null): string {
   if (!date) return t("seedLotScreen.unknown");
-  const year = String(date.year).padStart(4, "0");
-  if (date.precision === "year") return year;
-  const month = String(date.month).padStart(2, "0");
-  if (date.precision === "month") return `${year}-${month}`;
-  return `${year}-${month}-${String(date.day).padStart(2, "0")}`;
+  return formatIsoPartialDate(date, { padYear: true });
 }
 
 function ContextDialog({
@@ -408,7 +405,9 @@ function RelatedSowings({ sowings }: { sowings: SowingResponse[] | null }) {
               <p>
                 {sowing.germinated_count === null
                   ? t("seedLotScreen.germinationNotRecorded")
-                  : `${String(sowing.germinated_count)} germinated`}
+                  : t("seedLotScreen.germinated", {
+                      count: String(sowing.germinated_count),
+                    })}
               </p>
               <p>
                 {sowing.location?.display_path ??
@@ -1927,7 +1926,9 @@ export function SeedLotScreen({
       modal={edit.modal && Boolean(selected)}
       title={
         selected
-          ? `Edit ${recordName(selected, "seed lot")}`
+          ? t("seedLotScreen.editName", {
+              name: recordName(selected, t("seedLotScreen.seedLotLower")),
+            })
           : t("seedLotScreen.addSeedLot")
       }
       onClose={() => {
@@ -1964,7 +1965,9 @@ export function SeedLotScreen({
           eyebrow={t("seedLotScreen.seedLot")}
           title={
             selected
-              ? `Edit ${recordName(selected, "seed lot")}`
+              ? t("seedLotScreen.editName", {
+                  name: recordName(selected, t("seedLotScreen.seedLotLower")),
+                })
               : t("seedLotScreen.addSeedLot")
           }
           secondary={
@@ -2861,7 +2864,15 @@ export function SeedLotScreen({
                                 <ActionLink
                                   className="ui-directory-quick-action"
                                   icon="sprout"
-                                  aria-label={`Start sowing from ${recordName(lot, "Unlabelled seed lot")}`}
+                                  aria-label={t(
+                                    "seedLotScreen.startSowingFrom",
+                                    {
+                                      name: recordName(
+                                        lot,
+                                        t("seedLotScreen.unlabelledSeedLot"),
+                                      ),
+                                    },
+                                  )}
                                   title={t("seedLotScreen.startSowing")}
                                   href={`#/sowings?action=start&seedLot=${lot.id}`}
                                 >

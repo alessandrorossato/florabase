@@ -23,6 +23,7 @@ import {
 import "./taxonomy.css";
 import { getT } from "../i18n";
 import { taxonomyCatalog } from "../i18n/catalogs/taxonomy";
+import { formatDate } from "../i18n/format";
 const t = getT(taxonomyCatalog);
 
 export function IdentityTaxonomyPanel({
@@ -354,9 +355,11 @@ export function IdentityTaxonomyPanel({
               <p>
                 {t("identityTaxonomyPanel.confirmedRelease", {
                   version: link.evidence.source.version,
-                  localeDateString: new Date(
-                    link.confirmed_at,
-                  ).toLocaleDateString(),
+                  localeDateString: formatDate(
+                    new Date(link.confirmed_at),
+                    undefined,
+                    "device",
+                  ),
                 })}
               </p>
               {link.evidence.taxon.taxonomic_status === "synonym" && (

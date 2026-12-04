@@ -819,7 +819,16 @@ export function PhotosSection({
                               className="button--secondary"
                               type="button"
                               disabled={pending}
-                              aria-label={`Remove primary designation from ${photo.caption ?? `${photo.kind} photo`}`}
+                              aria-label={t(
+                                "photosSection.removePrimaryDesignationFrom",
+                                {
+                                  name:
+                                    photo.caption ??
+                                    t("photosSection.kindPhoto", {
+                                      kind: photo.kind,
+                                    }),
+                                },
+                              )}
                               onClick={() => void choosePrimary(null)}
                             >
                               {t("photosSection.removePrimary")}
@@ -831,7 +840,16 @@ export function PhotosSection({
                                 className="button--secondary"
                                 type="button"
                                 disabled={pending}
-                                aria-label={`Set ${photo.caption ?? `${photo.kind} photo`} as primary`}
+                                aria-label={t(
+                                  "photosSection.setNameAsPrimary",
+                                  {
+                                    name:
+                                      photo.caption ??
+                                      t("photosSection.kindPhoto", {
+                                        kind: photo.kind,
+                                      }),
+                                  },
+                                )}
                                 onClick={() => void choosePrimary(photo)}
                               >
                                 {t("photosSection.setAsPrimary")}
@@ -874,7 +892,16 @@ export function PhotosSection({
                               className="button--secondary"
                               type="button"
                               disabled={pending}
-                              aria-label={`Remove primary designation from ${photo.caption ?? `${photo.kind} photo`}`}
+                              aria-label={t(
+                                "photosSection.removePrimaryDesignationFrom",
+                                {
+                                  name:
+                                    photo.caption ??
+                                    t("photosSection.kindPhoto", {
+                                      kind: photo.kind,
+                                    }),
+                                },
+                              )}
                               onClick={() => void choosePrimary(null)}
                             >
                               {t("photosSection.removePrimary")}
@@ -886,7 +913,16 @@ export function PhotosSection({
                                 className="button--secondary"
                                 type="button"
                                 disabled={pending}
-                                aria-label={`Set ${photo.caption ?? `${photo.kind} photo`} as primary`}
+                                aria-label={t(
+                                  "photosSection.setNameAsPrimary",
+                                  {
+                                    name:
+                                      photo.caption ??
+                                      t("photosSection.kindPhoto", {
+                                        kind: photo.kind,
+                                      }),
+                                  },
+                                )}
                                 onClick={() => void choosePrimary(photo)}
                               >
                                 {t("photosSection.setAsPrimary")}
@@ -1120,11 +1156,11 @@ export function PhotosSection({
       )}
       {removing && (
         <PhotoDialog
-          title={`Unlink ${
+          title={
             removing.kind === "local"
-              ? "uploaded photo"
-              : "external image reference"
-          }?`}
+              ? t("photosSection.unlinkUploadedPhoto")
+              : t("photosSection.unlinkExternalImageReference")
+          }
           onClose={() => {
             if (!pending) setRemoving(null);
           }}

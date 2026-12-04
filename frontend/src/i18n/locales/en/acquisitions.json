@@ -46,6 +46,8 @@
   "acquisitionsScreen.noTemplateNumbersAreTyped": "No template: numbers are typed by hand.",
   "acquisitionsScreen.notRecorded": "Not recorded",
   "acquisitionsScreen.notes": "Notes",
+  "acquisitionsScreen.numberTemplateExample": "e.g. '{year}'-'{seq:04}'",
+  "acquisitionsScreen.numberTemplateHelp": "'{year}' is the year received (or this year), '{seq}' counts up within each year; '{seq:04}' pads it to four digits. Leave empty to type numbers yourself. Changing it never renumbers existing acquisitions.",
   "acquisitionsScreen.numberingSaved": "Numbering saved.",
   "acquisitionsScreen.permitReference": "Permit reference",
   "acquisitionsScreen.plant": "Plant",

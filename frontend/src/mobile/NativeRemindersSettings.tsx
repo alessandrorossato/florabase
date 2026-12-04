@@ -10,18 +10,23 @@ import { isValidReminderTime } from "./remindersPlan";
 import "./native-onboarding.css";
 import { getT } from "../i18n";
 import { mobileCatalog } from "../i18n/catalogs/mobile";
+import { formatDateTime } from "../i18n/format";
 const t = getT(mobileCatalog);
 
 function formatUpdatedTimestamp(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  return formatDateTime(
+    date,
+    {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    },
+    "device",
+  );
 }
 
 export interface NativeRemindersSettingsProps {

@@ -214,7 +214,7 @@ export function SowingDescendantWizard({
         <p>
           {t("sowingDescendantWizard.theExactNonGerminatedRemainder")}{" "}
           {quantity?.kind === "weight"
-            ? "weight"
+            ? t("sowingDescendantWizard.weight")
             : quantity?.is_approximate
               ? t("sowingDescendantWizard.approximateQuantity")
               : t("sowingDescendantWizard.unknownQuantity")}
@@ -353,7 +353,7 @@ export function SowingDescendantWizard({
         aria-label={t("sowingDescendantWizard.creatingFrom")}
       >
         <div>
-          <dt>{"SeedLot"}</dt>
+          <dt>{t("sowingDescendantWizard.seedLotTerm")}</dt>
           <dd>
             <a href={`#/seeds/${sowing.seed_lot.id}`}>
               {recordName(
@@ -541,7 +541,9 @@ export function SowingDescendantWizard({
             <button type="submit" disabled={pending}>
               {pending
                 ? t("sowingDescendantWizard.creating")
-                : `Create ${kind === "plant" ? "Plant" : "Plant group"}`}
+                : kind === "plant"
+                  ? t("sowingDescendantWizard.createPlant")
+                  : t("sowingDescendantWizard.createPlantGroup")}
             </button>
           }
           cancel={

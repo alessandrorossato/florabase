@@ -606,7 +606,9 @@ function OrderDetailView({
                       </p>
                       <p>
                         {lot.acquisition_date
-                          ? `Acquired ${orderDate(lot.acquisition_date)}`
+                          ? t("orderScreen.acquiredOn", {
+                              date: orderDate(lot.acquisition_date),
+                            })
                           : t("orderScreen.acquisitionDateUnknown")}{" "}
                         · {lifecycleLabels[lot.lifecycle] ?? lot.lifecycle}
                       </p>

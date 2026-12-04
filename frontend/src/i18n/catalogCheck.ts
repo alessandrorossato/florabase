@@ -14,6 +14,20 @@ export interface CatalogUsage {
   dynamic: string[];
 }
 
+/** A key is a string literal, or a conditional choosing between literal keys. */
+function literalKeys(node: ts.Expression | undefined): string[] | undefined {
+  if (!node) return undefined;
+  if (ts.isParenthesizedExpression(node)) return literalKeys(node.expression);
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
+    return [node.text];
+  if (ts.isConditionalExpression(node)) {
+    const whenTrue = literalKeys(node.whenTrue);
+    const whenFalse = literalKeys(node.whenFalse);
+    return whenTrue && whenFalse ? [...whenTrue, ...whenFalse] : undefined;
+  }
+  return undefined;
+}
+
 export function collectUsage(
   files: readonly { fileName: string; text: string }[],
 ): CatalogUsage {
@@ -75,14 +89,11 @@ export function collectUsage(
           ? translators.get(callee.text)
           : undefined;
         if (area) {
-          const key = node.arguments.at(0);
-          if (
-            key &&
-            (ts.isStringLiteral(key) || ts.isNoSubstitutionTemplateLiteral(key))
-          ) {
+          const literals = literalKeys(node.arguments.at(0));
+          if (literals) {
             let keys = used.get(area);
             if (!keys) used.set(area, (keys = new Set()));
-            keys.add(key.text);
+            for (const key of literals) keys.add(key);
           } else {
             const { line } = source.getLineAndCharacterOfPosition(
               node.getStart(source),

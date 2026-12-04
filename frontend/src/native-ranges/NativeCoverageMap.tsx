@@ -12,6 +12,7 @@ import { coverageScale } from "./coverageScale";
 import { mapCoverage, type Geometry } from "./geometry";
 import { getT } from "../i18n";
 import { nativeRangesCatalog } from "../i18n/catalogs/nativeRanges";
+import { regionNames as interfaceRegionNames } from "../i18n/format";
 const t = getT(nativeRangesCatalog);
 
 export type GeometryState =
@@ -135,7 +136,7 @@ export function NativeCoverageMap({
     );
   const data = geometry.data;
   // Keep chosen territories visible even when a species/filter change removes their coverage.
-  const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
+  const regionNames = interfaceRegionNames();
   const displayed = [
     ...territories,
     ...inspectedCodes

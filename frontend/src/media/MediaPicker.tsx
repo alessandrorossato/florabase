@@ -178,7 +178,12 @@ export function MediaPicker({
       <form onSubmit={(event) => void submit(event)}>
         <p>
           {selected
-            ? `Selected: ${selected.title ?? selected.original_filename ?? "External reference"}`
+            ? t("mediaPicker.selected", {
+                title:
+                  selected.title ??
+                  selected.original_filename ??
+                  t("mediaPicker.externalReference"),
+              })
             : t("mediaPicker.chooseAnAssetAbove")}
         </p>
         <div className="field">

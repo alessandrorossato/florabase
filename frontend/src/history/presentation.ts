@@ -2,6 +2,7 @@ import type { HistoryEntry } from "./api";
 import { formatPartialDate } from "../events/eventData";
 import { getT } from "../i18n";
 import { historyCatalog } from "../i18n/catalogs/history";
+import { dateTimeFormat } from "../i18n/format";
 const t = getT(historyCatalog);
 
 export function historyOrigin(entry: HistoryEntry) {
@@ -35,7 +36,7 @@ export function historyOrigin(entry: HistoryEntry) {
 
 export function historyDateLabel(entry: HistoryEntry): string {
   const utcDay = (value: string) =>
-    new Intl.DateTimeFormat("en-GB", {
+    dateTimeFormat({
       dateStyle: "medium",
       timeZone: "UTC",
     }).format(new Date(value));

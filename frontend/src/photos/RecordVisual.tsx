@@ -119,7 +119,13 @@ export function RecordVisual({
       {source && media.src ? (
         <img
           src={media.src}
-          alt={`${primary ? "Primary photo" : inherited.includes(source) ? "Source primary photo" : "Botanical identity cover"} for ${label}`}
+          alt={
+            primary
+              ? t("recordVisual.primaryPhotoFor", { label })
+              : inherited.includes(source)
+                ? t("recordVisual.sourcePrimaryPhotoFor", { label })
+                : t("recordVisual.botanicalIdentityCoverFor", { label })
+          }
           loading="lazy"
           decoding="async"
           referrerPolicy={media.referrerPolicy}
@@ -158,7 +164,7 @@ export function RecordVisual({
                 : identity?.compact_cover_kind === "external"
                   ? t("recordVisual.externalImage")
                   : t("recordVisual.noCoverImage")
-              : `${kind === "group" ? "Plant group" : kind[0].toUpperCase() + kind.slice(1)} image placeholder`}
+              : t("recordVisual.imagePlaceholder", { kind })}
           </span>
         </>
       )}

@@ -244,7 +244,7 @@ export function QuickAddScreen() {
             <p role="status" className="notice quick-add-added">
               {t("quickAddScreen.added")}{" "}
               {added.record_kind === "plant"
-                ? "plant"
+                ? t("quickAddScreen.plant")
                 : t("quickAddScreen.plantGroup")}{" "}
               {t.rich("quickAddScreen.of", {
                 identity_display_label: added.identity_display_label,

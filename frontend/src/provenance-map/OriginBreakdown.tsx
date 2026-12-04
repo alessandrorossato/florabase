@@ -73,12 +73,7 @@ export function OriginBreakdown({
         />
       </label>
       <p role="status">
-        {count}{" "}
-        {kind === "sites"
-          ? "sites"
-          : kind === "identities"
-            ? "identities"
-            : "records"}
+        {t("originBreakdown.count", { kind, count: String(count) })}
       </p>
       {kind === "records" ? (
         <OriginRecords key={query} records={records} />

@@ -26,6 +26,7 @@ import {
 } from "./api";
 import { getT } from "../i18n";
 import { botanicalIdentitiesCatalog } from "../i18n/catalogs/botanicalIdentities";
+import { formatDate } from "../i18n/format";
 const t = getT(botanicalIdentitiesCatalog);
 
 const STATUS_KIND_LABELS: Record<string, string> = {
@@ -188,7 +189,9 @@ function prefillFromAssessment(
 function formatDateLabel(value: string | null | undefined): string | null {
   if (!value) return null;
   const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleDateString();
+  return Number.isNaN(parsed.getTime())
+    ? value
+    : formatDate(parsed, undefined, "device");
 }
 
 function OperatorSynonymForm({
@@ -1886,7 +1889,7 @@ export function IdentityReconciliationPanel({
                     </strong>
                     : {item.previous_scientific_name} →{" "}
                     {item.applied_scientific_name} ({item.source_provider}) ·{" "}
-                    {new Date(item.created_at).toLocaleDateString()}
+                    {formatDate(new Date(item.created_at), undefined, "device")}
                   </li>
                 ))}
               </ul>

@@ -16,6 +16,7 @@ import {
 import { inventoryError, remainingLabel } from "./inventoryApi";
 import { getT } from "../i18n";
 import { harvestsCatalog } from "../i18n/catalogs/harvests";
+import { formatDateTime } from "../i18n/format";
 const t = getT(harvestsCatalog);
 
 export function ConversionHistory({
@@ -193,9 +194,11 @@ export function ConversionHistory({
                   {row.reversed_at && (
                     <p>
                       {t("conversionHistory.undone", {
-                        localeString: new Date(
-                          row.reversed_at,
-                        ).toLocaleString(),
+                        localeString: formatDateTime(
+                          new Date(row.reversed_at),
+                          undefined,
+                          "device",
+                        ),
                       })}
                     </p>
                   )}

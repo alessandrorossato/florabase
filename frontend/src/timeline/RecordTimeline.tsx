@@ -399,7 +399,9 @@ export function RecordTimeline({
           <p className="record-timeline__lane-title" aria-hidden="true">
             {t("recordTimeline.recorded")}{" "}
             <span>
-              {journal ? t("recordTimeline.inTheJournal") : "observations"}
+              {journal
+                ? t("recordTimeline.inTheJournal")
+                : t("recordTimeline.observations")}
             </span>
           </p>
           {!journal ? (

@@ -294,7 +294,9 @@ export function LineageHome() {
               <h3 id={`${titleId}-${group.kind}`}>
                 {group.kind === "botanical_identity"
                   ? t("lineageHome.botanicalIdentities")
-                  : `${searchKindLabels[group.kind]} records`}
+                  : t("lineageHome.kindRecords", {
+                      kind: searchKindLabels[group.kind],
+                    })}
               </h3>
               <ul className="lineage-home__hits">
                 {group.items.map((hit) => (

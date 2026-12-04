@@ -28,6 +28,7 @@ import { isNativeShell } from "../mobile/runtime";
 import "./settings.css";
 import { getT } from "../i18n";
 import { settingsCatalog } from "../i18n/catalogs/settings";
+import { formatDateTime } from "../i18n/format";
 const t = getT(settingsCatalog);
 
 const NativeRemindersSettings = lazy(() =>
@@ -98,13 +99,17 @@ function changeError(error: unknown): FormError {
 function formatDeviceTimestamp(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  return formatDateTime(
+    date,
+    {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    },
+    "device",
+  );
 }
 
 export function AccountScreen({

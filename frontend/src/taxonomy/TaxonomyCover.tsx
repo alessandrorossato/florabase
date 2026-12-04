@@ -40,7 +40,13 @@ export function TaxonomyCover({
       media.src ? (
         <img
           src={media.src}
-          alt={`Cover of ${identity.display_label}${representative ? "; representative descendant, not an official taxon image" : ""}`}
+          alt={
+            representative
+              ? t("taxonomyCover.coverOfRepresentative", {
+                  label: identity.display_label,
+                })
+              : t("taxonomyCover.coverOf", { label: identity.display_label })
+          }
           loading="lazy"
           decoding="async"
           referrerPolicy={media.referrerPolicy}

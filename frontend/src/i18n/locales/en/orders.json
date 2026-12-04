@@ -31,6 +31,7 @@
   "orderPicker.supplierFromLinkedOrder": "Supplier from linked Order",
   "orderPicker.supplierUnknown": "Supplier unknown",
   "orderPicker.unlinkKeepsRecordedLotFacts": "Unlink keeps recorded lot facts.",
+  "orderScreen.acquiredOn": "Acquired {date}",
   "orderScreen.acquisitionDateUnknown": "Acquisition date unknown",
   "orderScreen.active": "Active",
   "orderScreen.addSeedLot": "Add seed lot",

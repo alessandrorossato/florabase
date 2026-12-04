@@ -652,7 +652,9 @@ export function ImportExportScreen() {
                       <legend>
                         {key === "record"
                           ? t("importExportScreen.chooseWhatHappensToThis")
-                          : `Choose ${key.replaceAll("_", " ")}`}
+                          : t("importExportScreen.chooseField", {
+                              field: key.replaceAll("_", " "),
+                            })}
                       </legend>
                       {row.options
                         .filter((option) => option.key === key)
@@ -709,8 +711,14 @@ export function ImportExportScreen() {
                                         <th scope="row">
                                           {change.field.replaceAll("_", " ")}
                                         </th>
-                                        <td>{change.before || "(blank)"}</td>
-                                        <td>{change.after || "(blank)"}</td>
+                                        <td>
+                                          {change.before ||
+                                            t("importExportScreen.blank")}
+                                        </td>
+                                        <td>
+                                          {change.after ||
+                                            t("importExportScreen.blank")}
+                                        </td>
                                       </tr>
                                     ))}
                                   </tbody>

@@ -3,6 +3,7 @@
   "appearanceSettings.appearance": "Appearance",
   "appearanceSettings.appliesImmediatelyToThisBrowser": "Applies immediately to this browser, including the sign-in screen.",
   "appearanceSettings.colorTheme": "Color theme",
+  "appearanceSettings.namedAppearance": "{value} appearance.",
   "appearanceSettings.selected": "Selected",
   "appearanceSettings.systemCurrently": "System · currently {value}.",
   "appearanceSettings.thisPreferenceIsTemporaryBecause": " This preference is temporary because browser storage is unavailable.",

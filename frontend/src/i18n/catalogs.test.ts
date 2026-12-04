@@ -69,6 +69,7 @@ describe("catalog check", () => {
       'export const a = t("used");',
       'export const b = t.rich("missing", {});',
       "export const c = (key: string) => t(key as never);",
+      'export const d = (on: boolean) => t(on ? "used" : "missing2");',
     ].join("\n"),
   };
 
@@ -78,7 +79,7 @@ describe("catalog check", () => {
       new Map([["plants", { used: "Used", unused: "Unused" }]]),
     );
     expect(problems).toEqual({
-      missing: ["plants.missing"],
+      missing: ["plants.missing", "plants.missing2"],
       unused: ["plants.unused"],
       dynamic: ["plants/Example.tsx:6"],
     });

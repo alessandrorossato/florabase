@@ -39,6 +39,7 @@
   "crossesCard.pollen": "· {partialDate} · Pollen: {pollenLabel}",
   "crossesCard.pollenParent": "Pollen parent",
   "crossesCard.recordACross": "Record a cross…",
+  "crossesCard.reversed": "(reversed)",
   "crossesCard.seedLots": "Seed lots:",
   "crossesCard.seedParent": "Seed parent",
   "crossesCard.status": "Status",

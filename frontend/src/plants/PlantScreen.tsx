@@ -951,7 +951,11 @@ function Detail({
               )}
             </>
           }
-          editLabel={`Edit ${record.kind === "plant" ? "Plant" : "Plant group"}`}
+          editLabel={
+            record.kind === "plant"
+              ? t("plantScreen.editPlant")
+              : t("plantScreen.editPlantGroup")
+          }
           onEdit={(event) => {
             onEdit(event.currentTarget);
           }}
@@ -2846,8 +2850,12 @@ export function PlantScreen({
               extractionSource
                 ? t("plantScreen.extractPlant")
                 : selected
-                  ? `Edit ${formKind === "plant" ? "Plant" : "Plant group"}`
-                  : `Record ${formKind === "plant" ? "Plant" : "Plant group"}`
+                  ? formKind === "plant"
+                    ? t("plantScreen.editPlant")
+                    : t("plantScreen.editPlantGroup")
+                  : formKind === "plant"
+                    ? t("plantScreen.recordPlant")
+                    : t("plantScreen.recordPlantGroup")
             }
             headingRef={editorHeading}
             secondary={
@@ -3245,8 +3253,21 @@ export function PlantScreen({
                         {cuttingEdit
                           ? t("plantScreen.thisSpecimenWasEstablishedFrom")
                           : extractionSource
-                            ? `Inherited from ${recordName(extractionSource, "Unlabelled plant group")}.`
-                            : `This Plant was extracted from ${selected?.kind === "plant" ? recordName(selected.value.originating_plant_group, "Unlabelled plant group") : "its Plant group"}.`}
+                            ? t("plantScreen.inheritedFrom", {
+                                name: recordName(
+                                  extractionSource,
+                                  t("plantScreen.unlabelledPlantGroup"),
+                                ),
+                              })
+                            : t("plantScreen.extractedFrom", {
+                                name:
+                                  selected?.kind === "plant"
+                                    ? recordName(
+                                        selected.value.originating_plant_group,
+                                        t("plantScreen.unlabelledPlantGroup"),
+                                      )
+                                    : t("plantScreen.itsPlantGroup"),
+                              })}
                       </div>
                     )}
                     {selected && !extractionSource && (
@@ -3352,7 +3373,9 @@ export function PlantScreen({
                       ? t("plantScreen.extractPlant")
                       : selected
                         ? t("plantScreen.saveChanges")
-                        : `Record ${formKind === "plant" ? "Plant" : "Plant group"}`}
+                        : formKind === "plant"
+                          ? t("plantScreen.recordPlant")
+                          : t("plantScreen.recordPlantGroup")}
                 </button>
                 {!selected && !extractionSource && (
                   <button

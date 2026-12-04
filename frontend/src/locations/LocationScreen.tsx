@@ -165,7 +165,7 @@ function CompactUsage({
               )}
             >
               {recordLabels[kind]} <strong>{inclusive}</strong>
-              {inclusive !== direct && " incl."}
+              {inclusive !== direct && ` ${t("locationScreen.incl")}`}
               {comparison && (
                 <small>
                   {" "}

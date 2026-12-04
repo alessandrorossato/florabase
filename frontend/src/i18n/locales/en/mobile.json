@@ -61,6 +61,7 @@
   "nativeServerOnboarding.serverCompatible": "Server compatible",
   "nativeServerOnboarding.serverConnectionResult": "Server connection result",
   "nativeServerOnboarding.serverUrl": "Server URL",
+  "nativeServerOnboarding.serverUrlPlaceholderDebug": "{secure} or {local}",
   "nativeServerOnboarding.serverVersion": "Server version",
   "nativeUpdateBanner.florabaseAppUpdate": "Florabase app update",
   "nativeUpdateBanner.githubReleases": "GitHub Releases",

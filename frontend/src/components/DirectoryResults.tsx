@@ -45,7 +45,7 @@ export function DirectoryResults({
               total: String(total),
             })
           : loadedOnly
-            ? `${String(count)} shown`
+            ? t("directoryResults.shown", { count: String(count) })
             : t("directoryResults.records2", { count: count })}
     </p>
   );

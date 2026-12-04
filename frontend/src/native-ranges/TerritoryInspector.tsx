@@ -266,7 +266,10 @@ export function TerritoryInspector({
                 : t("territoryInspector.distinctBotanicalIdentities", {
                     value: String(data?.total ?? local.length),
                   })}{" "}
-              · {match === "any" ? "union" : "intersection"}
+              ·{" "}
+              {match === "any"
+                ? t("territoryInspector.union")
+                : t("territoryInspector.intersection")}
             </p>
             <p className="field-help">
               {t("territoryInspector.drawingCoverageMayDeriveFrom")}

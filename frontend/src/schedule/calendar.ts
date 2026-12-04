@@ -1,3 +1,5 @@
+import { formatDate } from "../i18n/format";
+
 export function localDay(day = new Date()): string {
   return `${String(day.getFullYear()).padStart(4, "0")}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
 }
@@ -34,13 +36,13 @@ export function shiftMonth(month: string, delta: number): string {
   return localDay(day).slice(0, 7);
 }
 export function monthLabel(month: string): string {
-  return calendarDate(`${month}-01`).toLocaleDateString("en-GB", {
+  return formatDate(calendarDate(`${month}-01`), {
     month: "long",
     year: "numeric",
   });
 }
 export function dayLabel(day: string): string {
-  return calendarDate(day).toLocaleDateString("en-GB", {
+  return formatDate(calendarDate(day), {
     weekday: "long",
     day: "numeric",
     month: "long",

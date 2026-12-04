@@ -89,7 +89,9 @@ export function AppearanceSettings() {
           ? t("appearanceSettings.systemCurrently", {
               value: appearanceLabels[effectiveAppearance],
             })
-          : `${appearanceLabels[appearance]} appearance.`}
+          : t("appearanceSettings.namedAppearance", {
+              value: appearanceLabels[appearance],
+            })}
         {!persistent &&
           t("appearanceSettings.thisPreferenceIsTemporaryBecause")}
       </p>

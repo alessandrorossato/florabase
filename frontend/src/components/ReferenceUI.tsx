@@ -413,7 +413,9 @@ export function OverflowMenu({
             ref={panel}
             className={`overflow-popover ${popoverClassName}`}
             role="group"
-            aria-label={`${ariaLabel ?? "More actions"} menu`}
+            aria-label={t("referenceUI.menu", {
+              label: ariaLabel ?? t("referenceUI.moreActions"),
+            })}
             style={position}
             onClick={(event) => {
               if (keepMounted) event.stopPropagation();

@@ -30,6 +30,7 @@ import "./dashboard.css";
 import "./today.css";
 import { getT } from "../i18n";
 import { collectionCatalog } from "../i18n/catalogs/collection";
+import { dateTimeFormat } from "../i18n/format";
 const t = getT(collectionCatalog);
 
 type State =
@@ -54,7 +55,7 @@ function isDashboardResponse(value: unknown): value is DashboardResponse {
 /** The operator's local calendar day, written out; it is never a stored fact. */
 function dayLabel(day: string) {
   const [year, month, date] = day.split("-").map(Number);
-  return new Intl.DateTimeFormat("en-GB", {
+  return dateTimeFormat({
     weekday: "long",
     day: "numeric",
     month: "long",

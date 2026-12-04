@@ -78,6 +78,7 @@
   "nativeRangeEnrichmentPanel.nativeRangeProposal": "Native-range proposal",
   "nativeRangeEnrichmentPanel.noCurrentOrApplicableProposed": "No current or applicable proposed ranges.",
   "nativeRangeEnrichmentPanel.noDistributionAssertionsForThis": "No distribution assertions for this taxon.",
+  "nativeRangeEnrichmentPanel.noLevel3Code": "no level-3 code",
   "nativeRangeEnrichmentPanel.noMatchingTaxonInThis": "No matching taxon in this snapshot.",
   "nativeRangeEnrichmentPanel.officialArchive": "Official archive",
   "nativeRangeEnrichmentPanel.originalSourceEvidence": "Original source evidence ({length})",

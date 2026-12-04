@@ -1,6 +1,7 @@
 import type { EventResponse } from "../collection/api";
 import { getT } from "../i18n";
 import { eventsCatalog } from "../i18n/catalogs/events";
+import { formatPartialDate as formatIsoPartialDate } from "../i18n/format";
 const t = getT(eventsCatalog);
 
 export const entryLabels = {
@@ -110,11 +111,7 @@ export function phenologyStage(event: EventResponse): string | null {
 
 export function formatPartialDate(value: EventResponse["occurred_on"]): string {
   if (!value) return t("eventData.dateNotRecorded");
-  if (value.precision === "year") return String(value.year);
-  const year = String(value.year);
-  const month = String(value.month).padStart(2, "0");
-  if (value.precision === "month") return `${year}-${month}`;
-  return `${year}-${month}-${String(value.day).padStart(2, "0")}`;
+  return formatIsoPartialDate(value);
 }
 
 export function filteredEvents(

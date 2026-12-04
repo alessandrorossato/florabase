@@ -38,6 +38,7 @@
   "quickAddScreen.of": "of <a>{identity_display_label}</a>",
   "quickAddScreen.onePlant": "One plant",
   "quickAddScreen.origin": "Origin",
+  "quickAddScreen.plant": "plant",
   "quickAddScreen.plantGroup": "plant group",
   "quickAddScreen.purchased": "Purchased",
   "quickAddScreen.quickAddPlant": "Quick add plant",

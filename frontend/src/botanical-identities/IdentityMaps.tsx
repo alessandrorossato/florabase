@@ -21,6 +21,7 @@ import { identityOriginSites } from "./identityGeography";
 import { getCachedOccurrenceEvidence } from "../occurrence-map/api";
 import { getT } from "../i18n";
 import { botanicalIdentitiesCatalog } from "../i18n/catalogs/botanicalIdentities";
+import { formatNumber } from "../i18n/format";
 const t = getT(botanicalIdentitiesCatalog);
 
 type Evidence = "native-range" | "occurrences" | "origins";
@@ -137,7 +138,7 @@ export function IdentityMaps({
         cache:
           source.status === "fulfilled" && source.value.link
             ? source.value.cache?.summary
-              ? `${source.value.cache.summary.eligible_mapped_records.toLocaleString()} eligible mapped observations · ${source.value.cache.stale ? "cache needs review" : "saved evidence"}`
+              ? `${formatNumber(source.value.cache.summary.eligible_mapped_records, undefined, "device")} eligible mapped observations · ${source.value.cache.stale ? "cache needs review" : "saved evidence"}`
               : t("identityMaps.noSavedOccurrenceEvidence")
             : t("identityMaps.aConfirmedReferenceIsRequired"),
         failed:
@@ -262,7 +263,11 @@ export function IdentityMaps({
         <section
           id="identity-geographic-inspection"
           className="identity-map-preview"
-          aria-label={`${evidence.find((item) => item.key === open)?.title ?? "Geographic"} inspection`}
+          aria-label={t("identityMaps.inspection", {
+            title:
+              evidence.find((item) => item.key === open)?.title ??
+              t("identityMaps.geographic"),
+          })}
         >
           <div className="identity-inspection-heading">
             <h3 ref={inspectionHeading} tabIndex={-1}>

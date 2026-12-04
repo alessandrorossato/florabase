@@ -392,7 +392,9 @@ export function ProvenanceMap({
       <p className="origins-provider-note">
         {online
           ? t("provenanceMap.onlineTilesDiscloseTheViewed")
-          : `Local overview · generalized 1:110m geography, not street-level detail. Markers retain exact recorded coordinates.${mapRuntimeConfig.onlineConfigured ? " Online detail is optional." : " Online detail is not enabled for this deployment."}`}
+          : mapRuntimeConfig.onlineConfigured
+            ? t("provenanceMap.localOverviewOnlineOptional")
+            : t("provenanceMap.localOverviewOnlineDisabled")}
       </p>
     </div>
   );

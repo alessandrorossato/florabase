@@ -56,6 +56,7 @@ import {
 } from "./api";
 import { getT } from "../i18n";
 import { propagationCatalog } from "../i18n/catalogs/propagation";
+import { formatPartialDate as formatIsoPartialDate } from "../i18n/format";
 const t = getT(propagationCatalog);
 
 export type PotOnSource =
@@ -136,11 +137,7 @@ function defaultPatternFor(source: PotOnSource): string {
 
 function formatPartialDate(value: PartialDate | null): string {
   if (!value) return t("potOnDialog.notRecorded");
-  if (value.precision === "year") return String(value.year);
-  if (value.precision === "month") {
-    return `${String(value.year)}-${String(value.month ?? 1).padStart(2, "0")}`;
-  }
-  return `${String(value.year)}-${String(value.month ?? 1).padStart(2, "0")}-${String(value.day ?? 1).padStart(2, "0")}`;
+  return formatIsoPartialDate(value);
 }
 
 function conflictMessage(
@@ -1186,7 +1183,7 @@ export function PotOnDialog({
                 </label>
                 <input
                   id={patternId}
-                  placeholder="HOY-24-07-{n}"
+                  placeholder={t("potOnDialog.labelPatternExample")}
                   aria-describedby={patternHelpId}
                   value={labelPattern}
                   maxLength={MAX_LABEL_LENGTH}

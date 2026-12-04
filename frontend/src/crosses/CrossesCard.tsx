@@ -150,7 +150,8 @@ export function CrossesCard({
                         <a href={recordHref("seed_lot", lot.id)}>
                           {lot.label ?? t("crossesCard.unlabelledSeedLot")}
                         </a>
-                        {lot.lifecycle === "reversed" && " (reversed)"}
+                        {lot.lifecycle === "reversed" &&
+                          ` ${t("crossesCard.reversed")}`}
                       </span>
                     ))}
                   </span>

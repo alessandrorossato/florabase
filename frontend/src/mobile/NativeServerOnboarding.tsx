@@ -169,7 +169,10 @@ export function NativeServerOnboarding({
               disabled={checking || loadingSaved}
               placeholder={
                 allowDebugHttp
-                  ? "https://florabase.example.com or http://10.0.2.2:5173"
+                  ? t("nativeServerOnboarding.serverUrlPlaceholderDebug", {
+                      secure: "https://florabase.example.com",
+                      local: "http://10.0.2.2:5173",
+                    })
                   : "https://florabase.example.com"
               }
               value={serverUrlInput}

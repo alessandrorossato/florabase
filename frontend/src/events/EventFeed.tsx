@@ -17,6 +17,7 @@ import {
 } from "./eventData";
 import { getT } from "../i18n";
 import { eventsCatalog } from "../i18n/catalogs/events";
+import { dateTimeFormat } from "../i18n/format";
 const t = getT(eventsCatalog);
 
 type JournalObservation = JournalRootingObservation & {
@@ -66,7 +67,9 @@ export function EventFeed({
                 <p>
                   {event.rooted_count == null
                     ? t("eventFeed.rootedCountUnrecorded")
-                    : `${String(event.rooted_count)} rooted`}
+                    : t("eventFeed.rooted", {
+                        count: String(event.rooted_count),
+                      })}
                 </p>
                 <a href={`#/cuttings/attempts/${event.propagation_attempt_id}`}>
                   {event.attempt_label ?? t("eventFeed.rootingAttempt")}
@@ -169,7 +172,7 @@ export function EventFeed({
                 {event.occurred_on
                   ? formatPartialDate(event.occurred_on)
                   : t("eventFeed.recordedUtc", {
-                      format: new Intl.DateTimeFormat("en-GB", {
+                      format: dateTimeFormat({
                         dateStyle: "medium",
                         timeZone: "UTC",
                       }).format(new Date(event.created_at)),

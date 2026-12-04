@@ -18,6 +18,7 @@ import {
 } from "./api";
 import { getT } from "../i18n";
 import { occurrenceMapCatalog } from "../i18n/catalogs/occurrenceMap";
+import { dateTimeFormat, formatNumber } from "../i18n/format";
 const t = getT(occurrenceMapCatalog);
 
 const OccurrenceDensityMap = lazy(() =>
@@ -26,12 +27,11 @@ const OccurrenceDensityMap = lazy(() =>
     return { default: module.OccurrenceDensityMap };
   }),
 );
-const number = (value: number) => new Intl.NumberFormat().format(value);
+const number = (value: number) => formatNumber(value, undefined, "device");
 const dateTime = (value: string) =>
-  new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
+  dateTimeFormat({ dateStyle: "medium", timeStyle: "short" }, "device").format(
+    new Date(value),
+  );
 
 export function OccurrenceMapPanel({
   identityId,

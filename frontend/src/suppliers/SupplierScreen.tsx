@@ -1560,7 +1560,11 @@ export function SupplierScreen({
                           <DirectoryTrigger
                             className="sourcing-record-trigger"
                             aria-label={supplier.name}
-                            description={`${supplier.retired_at ? "Retired" : "Active"} · Open details`}
+                            description={
+                              supplier.retired_at
+                                ? t("supplierScreen.retiredOpenDetails")
+                                : t("supplierScreen.activeOpenDetails")
+                            }
                           >
                             <DirectoryRecordContent
                               visual={

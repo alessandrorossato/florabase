@@ -639,7 +639,15 @@ function TreeDiagram({
                     <button
                       type="button"
                       className="tree-node-expand"
-                      aria-label={`${expanded.has(id) ? "Collapse" : "Expand"} ${node.taxon.scientific_name} branch`}
+                      aria-label={
+                        expanded.has(id)
+                          ? t("treeExplorer.collapseBranch", {
+                              name: node.taxon.scientific_name,
+                            })
+                          : t("treeExplorer.expandBranch", {
+                              name: node.taxon.scientific_name,
+                            })
+                      }
                       aria-expanded={expanded.has(id)}
                       onClick={() => {
                         toggle(id);

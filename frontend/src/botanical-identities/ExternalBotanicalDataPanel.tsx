@@ -17,6 +17,7 @@ import {
 } from "./api";
 import { getT } from "../i18n";
 import { botanicalIdentitiesCatalog } from "../i18n/catalogs/botanicalIdentities";
+import { dateTimeFormat } from "../i18n/format";
 const t = getT(botanicalIdentitiesCatalog);
 
 function providerError(error: unknown): string {
@@ -30,10 +31,10 @@ function providerError(error: unknown): string {
 }
 
 function dateTime(value: string): string {
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
+  return dateTimeFormat(
+    { dateStyle: "medium", timeStyle: "short" },
+    "device",
+  ).format(new Date(value));
 }
 
 function gbifTaxonUrl(externalId: string): string {

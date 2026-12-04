@@ -96,6 +96,7 @@ import {
 } from "./api";
 import { getT } from "../i18n";
 import { botanicalIdentitiesCatalog } from "../i18n/catalogs/botanicalIdentities";
+import { formatDateTime } from "../i18n/format";
 const t = getT(botanicalIdentitiesCatalog);
 
 type DirectoryState =
@@ -1000,7 +1001,24 @@ function IdentityDetails({
                             <a
                               key={kind}
                               href={identityDirectory(kind, identity.id)}
-                              aria-label={`View all ${label}: ${String(records.length)} recorded${active === null ? "" : `, ${String(active)} active`}`}
+                              aria-label={
+                                active === null
+                                  ? t(
+                                      "botanicalIdentityScreen.viewAllRecorded",
+                                      {
+                                        label,
+                                        recorded: String(records.length),
+                                      },
+                                    )
+                                  : t(
+                                      "botanicalIdentityScreen.viewAllRecordedActive",
+                                      {
+                                        label,
+                                        recorded: String(records.length),
+                                        active: String(active),
+                                      },
+                                    )
+                              }
                             >
                               <strong>{records.length}</strong> {label}
                               {active !== null && (
@@ -1110,9 +1128,21 @@ function IdentityDetails({
                     </summary>
                     <dl>
                       <dt>{t("botanicalIdentityScreen.created")}</dt>
-                      <dd>{new Date(identity.created_at).toLocaleString()}</dd>
+                      <dd>
+                        {formatDateTime(
+                          new Date(identity.created_at),
+                          undefined,
+                          "device",
+                        )}
+                      </dd>
                       <dt>{t("botanicalIdentityScreen.lastUpdated")}</dt>
-                      <dd>{new Date(identity.updated_at).toLocaleString()}</dd>
+                      <dd>
+                        {formatDateTime(
+                          new Date(identity.updated_at),
+                          undefined,
+                          "device",
+                        )}
+                      </dd>
                     </dl>
                   </details>
                   <section

@@ -23,6 +23,7 @@ import {
 import "./native-range-enrichment.css";
 import { getT } from "../i18n";
 import { botanicalProfilesCatalog } from "../i18n/catalogs/botanicalProfiles";
+import { formatDateTime } from "../i18n/format";
 const t = getT(botanicalProfilesCatalog);
 
 function eligible(taxon: WcvpTaxon) {
@@ -505,9 +506,11 @@ export function NativeRangeEnrichmentPanel({
                 {t(
                   "nativeRangeEnrichmentPanel.evidenceRetrievedDestinationRevision",
                   {
-                    localeString: new Date(
-                      proposal.retrieved_at,
-                    ).toLocaleString(),
+                    localeString: formatDateTime(
+                      new Date(proposal.retrieved_at),
+                      undefined,
+                      "device",
+                    ),
                     destination_version: String(proposal.destination_version),
                   },
                 )}
@@ -547,9 +550,11 @@ export function NativeRangeEnrichmentPanel({
               {proposal.applied_at && (
                 <p className="notice">
                   {t("nativeRangeEnrichmentPanel.appliedThisFrozenEvidenceIs", {
-                    localeString: new Date(
-                      proposal.applied_at,
-                    ).toLocaleString(),
+                    localeString: formatDateTime(
+                      new Date(proposal.applied_at),
+                      undefined,
+                      "device",
+                    ),
                   })}
                   {proposal.application && (
                     <>
@@ -640,7 +645,10 @@ export function NativeRangeEnrichmentPanel({
                         :{" "}
                         {assertion.original.area ||
                           t("nativeRangeEnrichmentPanel.unnamedArea")}{" "}
-                        ({assertion.original.area_code_l3 || "no level-3 code"})
+                        (
+                        {assertion.original.area_code_l3 ||
+                          t("nativeRangeEnrichmentPanel.noLevel3Code")}
+                        )
                       </strong>
                       <small>
                         {assertion.mapping === "equivalent"
@@ -785,7 +793,12 @@ export function NativeRangeEnrichmentPanel({
                       }}
                     >
                       {previous.taxon.name} ·{" "}
-                      {new Date(previous.created_at).toLocaleString()} ·{" "}
+                      {formatDateTime(
+                        new Date(previous.created_at),
+                        undefined,
+                        "device",
+                      )}{" "}
+                      ·{" "}
                       {previous.applied_at
                         ? t("nativeRangeEnrichmentPanel.applied")
                         : t("nativeRangeEnrichmentPanel.reviewPending")}

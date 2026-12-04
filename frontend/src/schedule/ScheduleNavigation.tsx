@@ -3,6 +3,7 @@ import { calendarDate, dayLabel, monthLabel, shiftMonth } from "./calendar";
 import { localDay, type ScheduleState } from "./state";
 import { getT } from "../i18n";
 import { scheduleCatalog } from "../i18n/catalogs/schedule";
+import { formatDate } from "../i18n/format";
 const t = getT(scheduleCatalog);
 
 export function ScheduleNavigation({
@@ -122,7 +123,7 @@ export function ScheduleNavigation({
                 }}
               >
                 <span>
-                  {calendarDate(date).toLocaleDateString("en-GB", {
+                  {formatDate(calendarDate(date), {
                     weekday: "short",
                   })}
                 </span>
@@ -130,7 +131,7 @@ export function ScheduleNavigation({
                 <span>
                   {date === today
                     ? t("scheduleNavigation.today")
-                    : calendarDate(date).toLocaleDateString("en-GB", {
+                    : formatDate(calendarDate(date), {
                         month: "short",
                       })}
                 </span>

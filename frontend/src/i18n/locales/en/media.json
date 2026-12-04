@@ -65,6 +65,7 @@
   "mediaPicker.retryLoadingMedia": "Retry loading media",
   "mediaPicker.reuseALibraryAssetFor": "Reuse a library asset for {targetLabel}. The original file stays stored once.",
   "mediaPicker.searchMedia": "Search media",
+  "mediaPicker.selected": "Selected: {title}",
   "mediaPicker.titleFilenameOrAttribution": "Title, filename or attribution",
   "mediaPreview.deletionPending": "Deletion pending",
   "mediaPreview.imageUnavailable": "Image unavailable",

@@ -346,7 +346,9 @@ function DescendantItem({
               setLoad({ status: "loading" });
           }}
         >
-          {`${open ? "Hide" : "Show"} ${String(count)} recorded ${t("ancestryExplorer.descendants", { count: count })}`}{" "}
+          {open
+            ? t("ancestryExplorer.hideRecordedDescendants", { count })
+            : t("ancestryExplorer.showRecordedDescendants", { count })}{" "}
           <span className="sr-only">
             {t("ancestryExplorer.of", { nameOf: nameOf(node) })}
           </span>

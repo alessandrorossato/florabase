@@ -51,6 +51,7 @@
   "locationScreen.florabaseCouldNotSaveOr": "Florabase could not save or refresh this location. Check the connection and try again.",
   "locationScreen.fullPath": "Full path",
   "locationScreen.hierarchy": "Hierarchy",
+  "locationScreen.incl": "incl.",
   "locationScreen.includingSublocations": "Including sublocations",
   "locationScreen.includingSublocationsCountsThisLocation": "Including sublocations counts this location and every location beneath it.",
   "locationScreen.includingSublocationsDirectlyHere": "{value}: {inclusive} including sublocations, {direct} directly here",

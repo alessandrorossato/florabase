@@ -99,7 +99,10 @@ const blankForm: FormState = {
 
 function quantityText(lot: SeedLotResponse): string {
   if (!lot.quantity) return t("seedLotSowingWizard.quantityUnknown");
-  const unit = lot.quantity.kind === "seed_count" ? "seeds" : lot.quantity.unit;
+  const unit =
+    lot.quantity.kind === "seed_count"
+      ? t("seedLotSowingWizard.seeds")
+      : lot.quantity.unit;
   return `${lot.quantity.is_approximate ? "About " : ""}${lot.quantity.value} ${unit ?? ""}`;
 }
 
@@ -505,7 +508,18 @@ export function SeedLotSowingWizard({ seedLotId }: { seedLotId: string }) {
                 <strong>{t("seedLotSowingWizard.sowing")}</strong>{" "}
                 {form.quantityKind === "unknown"
                   ? t("seedLotSowingWizard.quantityUnknown")
-                  : `${form.quantityApproximate ? "About " : ""}${form.quantityValue} ${form.quantityKind === "seed_count" ? "seeds" : form.quantityUnit}`}
+                  : t(
+                      form.quantityApproximate
+                        ? "seedLotSowingWizard.aboutQuantity"
+                        : "seedLotSowingWizard.quantity",
+                      {
+                        value: form.quantityValue,
+                        unit:
+                          form.quantityKind === "seed_count"
+                            ? t("seedLotSowingWizard.seeds")
+                            : form.quantityUnit,
+                      },
+                    )}
               </p>
             </div>
             <fieldset className="choice-cards">
@@ -557,7 +571,7 @@ export function SeedLotSowingWizard({ seedLotId }: { seedLotId: string }) {
                                 value: String(preview?.suggested ?? ""),
                                 value2:
                                   lot.quantity?.kind === "seed_count"
-                                    ? "seeds"
+                                    ? t("seedLotSowingWizard.seeds")
                                     : (lot.quantity?.unit ?? ""),
                               },
                             )}
@@ -616,7 +630,7 @@ export function SeedLotSowingWizard({ seedLotId }: { seedLotId: string }) {
                     />
                     <span>
                       {lot.quantity?.kind === "seed_count"
-                        ? "seeds"
+                        ? t("seedLotSowingWizard.seeds")
                         : lot.quantity?.unit}
                     </span>
                   </div>
@@ -647,7 +661,7 @@ export function SeedLotSowingWizard({ seedLotId }: { seedLotId: string }) {
                                 remainder,
                                 value:
                                   lot.quantity?.kind === "seed_count"
-                                    ? "seeds"
+                                    ? t("seedLotSowingWizard.seeds")
                                     : (lot.quantity?.unit ?? ""),
                               },
                             )
@@ -658,7 +672,7 @@ export function SeedLotSowingWizard({ seedLotId }: { seedLotId: string }) {
                             value: String(preview?.suggested ?? ""),
                             value2:
                               lot.quantity?.kind === "seed_count"
-                                ? "seeds"
+                                ? t("seedLotSowingWizard.seeds")
                                 : (lot.quantity?.unit ?? ""),
                           })}
               </p>
