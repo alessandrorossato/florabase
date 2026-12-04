@@ -397,8 +397,8 @@ function OrderDetailView({
       <DetailHeader
         label={
           <SpecimenLabel
-            kind="Order"
-            name="Current Order state"
+            kind={t("orderScreen.order")}
+            name={t("orderScreen.currentOrderState")}
             rows={[
               {
                 label: t("orderScreen.orderDate"),
@@ -575,7 +575,7 @@ function OrderDetailView({
             aria-labelledby="order-lots-title"
           >
             <h4 id="order-lots-title">
-              {t("orderScreen.physicalSeedLots2", {
+              {t("orderScreen.physicalSeedLotsSeedLotsTotal", {
                 seed_lots_total: String(order.seed_lots_total),
               })}
             </h4>
@@ -592,7 +592,7 @@ function OrderDetailView({
                   {order.seed_lots.map((lot) => (
                     <CollectionCard
                       key={lot.id}
-                      eyebrow={"SeedLot"}
+                      eyebrow={t("orderScreen.seedlot")}
                       title={seedLotTitle(lot)}
                       href={`#/seeds/${lot.id}`}
                     >
@@ -986,7 +986,7 @@ export function OrderScreen({
     )
       choices.push({
         id: view.state.supplier_id,
-        label: t("orderScreen.unavailableSupplier2", {
+        label: t("orderScreen.unavailableSupplierSupplierId", {
           supplier_id: view.state.supplier_id,
         }),
         retired: true,
@@ -996,7 +996,7 @@ export function OrderScreen({
   }, [suppliers, view.state.supplier_id]);
   const activeSupplierName =
     suppliers?.find(({ id }) => id === view.state.supplier_id)?.name ??
-    t("orderScreen.unavailableSupplier2", {
+    t("orderScreen.unavailableSupplierSupplierId", {
       supplier_id: view.state.supplier_id,
     });
 
@@ -1353,7 +1353,7 @@ export function OrderScreen({
                     view.update("supplier_id", "");
                     setOffset(0);
                   }}
-                  name="Orders"
+                  name={t("orderScreen.orders")}
                   presentation={
                     <DirectoryViewSwitcher
                       value={presentation.view}
@@ -1376,7 +1376,7 @@ export function OrderScreen({
                   sort={
                     <DirectorySortSelect
                       value={view.state.sort}
-                      dateLabel={t("orderScreen.orderDate2")}
+                      dateLabel={t("orderScreen.orderDateLowercase")}
                       onChange={(value: DirectorySort) => {
                         view.update("sort", value);
                         setOffset(0);
@@ -1414,7 +1414,7 @@ export function OrderScreen({
                         }}
                         disabled={!suppliers}
                         placeholder={t("orderScreen.allSuppliers")}
-                        help="Optional. Narrow the directory to one recorded Supplier."
+                        help={t("orderScreen.optionalNarrowTheDirectoryTo")}
                         openOnFocus={false}
                       />
                     </div>
