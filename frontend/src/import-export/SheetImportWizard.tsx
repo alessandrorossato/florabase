@@ -25,35 +25,42 @@ import {
   type SheetRecordType,
   type SupplierKind,
 } from "./sheetApi";
+import { getT } from "../i18n";
+import { importExportCatalog } from "../i18n/catalogs/importExport";
+const t = getT(importExportCatalog);
 
 type Step = "upload" | "type" | "map" | "review" | "rows" | "done";
 const steps: { id: Step; label: string }[] = [
-  { id: "upload", label: "Upload" },
-  { id: "type", label: "Row type" },
-  { id: "map", label: "Columns" },
-  { id: "review", label: "Names and places" },
-  { id: "rows", label: "Rows" },
-  { id: "done", label: "Import" },
+  { id: "upload", label: t("sheetImportWizard.upload") },
+  { id: "type", label: t("sheetImportWizard.rowType") },
+  { id: "map", label: t("sheetImportWizard.columns") },
+  { id: "review", label: t("sheetImportWizard.namesAndPlaces") },
+  { id: "rows", label: t("sheetImportWizard.rows") },
+  { id: "done", label: t("sheetImportWizard.import") },
 ];
 
 const recordTypes: { id: SheetRecordType; label: string; hint: string }[] = [
   {
     id: "plants",
-    label: "Plant",
-    hint: "Each row is one individual specimen.",
+    label: t("sheetImportWizard.plant"),
+    hint: t("sheetImportWizard.eachRowIsOneIndividual"),
   },
   {
     id: "plant-groups",
-    label: "Plant group",
-    hint: "Each row is a managed group of specimens with a count.",
+    label: t("sheetImportWizard.plantGroup"),
+    hint: t("sheetImportWizard.eachRowIsAManaged"),
   },
-  { id: "seed-lots", label: "Seed lot", hint: "Each row is one lot of seeds." },
+  {
+    id: "seed-lots",
+    label: t("sheetImportWizard.seedLot"),
+    hint: t("sheetImportWizard.eachRowIsOneLot"),
+  },
 ];
 
 const pluralLabels: Record<SheetRecordType, string> = {
-  plants: "Plants",
-  "plant-groups": "Plant groups",
-  "seed-lots": "Seed lots",
+  plants: t("sheetImportWizard.plants"),
+  "plant-groups": t("sheetImportWizard.plantGroups"),
+  "seed-lots": t("sheetImportWizard.seedLots"),
 };
 
 const recordRoutes: Record<SheetRecordType, string> = {
@@ -63,45 +70,45 @@ const recordRoutes: Record<SheetRecordType, string> = {
 };
 
 const fieldLabels: Record<SheetField, string> = {
-  scientific_name: "Scientific name",
-  cultivar_name: "Cultivar",
-  common_name: "Common name",
-  label: "Label",
-  location: "Location",
-  supplier: "Supplier",
-  collection_entry_date: "Entry date",
-  acquisition_date: "Acquisition date",
-  harvest_date: "Harvest date",
-  expected_viability_until: "Viable until",
-  quantity_value: "Quantity",
-  quantity_approximate: "Quantity is approximate",
-  quantity_kind: "Quantity kind",
-  quantity_unit: "Quantity unit",
-  direct_origin_kind: "Origin kind",
-  direct_origin_detail: "Origin detail",
-  source_kind: "Source kind",
-  source_detail: "Source detail",
-  lifecycle: "Lifecycle",
-  notes: "Notes",
+  scientific_name: t("sheetImportWizard.scientificName"),
+  cultivar_name: t("sheetImportWizard.cultivar"),
+  common_name: t("sheetImportWizard.commonName"),
+  label: t("sheetImportWizard.label"),
+  location: t("sheetImportWizard.location"),
+  supplier: t("sheetImportWizard.supplier"),
+  collection_entry_date: t("sheetImportWizard.entryDate"),
+  acquisition_date: t("sheetImportWizard.acquisitionDate"),
+  harvest_date: t("sheetImportWizard.harvestDate"),
+  expected_viability_until: t("sheetImportWizard.viableUntil"),
+  quantity_value: t("sheetImportWizard.quantity"),
+  quantity_approximate: t("sheetImportWizard.quantityIsApproximate"),
+  quantity_kind: t("sheetImportWizard.quantityKind"),
+  quantity_unit: t("sheetImportWizard.quantityUnit"),
+  direct_origin_kind: t("sheetImportWizard.originKind"),
+  direct_origin_detail: t("sheetImportWizard.originDetail"),
+  source_kind: t("sheetImportWizard.sourceKind"),
+  source_detail: t("sheetImportWizard.sourceDetail"),
+  lifecycle: t("sheetImportWizard.lifecycle"),
+  notes: t("sheetImportWizard.notes"),
 };
 
 const outcomeLabels: Record<SheetPreview["rows"][number]["outcome"], string> = {
-  ready: "Ready to create",
-  already_exists: "Already exists",
-  needs_choice: "Choose an action",
-  invalid: "Invalid",
-  unresolved_reference: "Unresolved reference",
-  ambiguous_reference: "Ambiguous reference",
-  conflict: "Conflict",
+  ready: t("sheetImportWizard.readyToCreate"),
+  already_exists: t("sheetImportWizard.alreadyExists"),
+  needs_choice: t("sheetImportWizard.chooseAnAction"),
+  invalid: t("sheetImportWizard.invalid"),
+  unresolved_reference: t("sheetImportWizard.unresolvedReference"),
+  ambiguous_reference: t("sheetImportWizard.ambiguousReference"),
+  conflict: t("sheetImportWizard.conflict"),
 };
 
 const supplierKinds: Record<SupplierKind, string> = {
-  seller: "Seller",
-  nursery: "Nursery",
-  supermarket: "Supermarket",
-  person: "Person",
-  exchange: "Exchange",
-  other: "Other",
+  seller: t("sheetImportWizard.seller"),
+  nursery: t("sheetImportWizard.nursery"),
+  supermarket: t("sheetImportWizard.supermarket"),
+  person: t("sheetImportWizard.person"),
+  exchange: t("sheetImportWizard.exchange"),
+  other: t("sheetImportWizard.other"),
 };
 
 // Shared IMPORT-001 reference lines start with the record id; the wizard shows names only.
@@ -120,10 +127,13 @@ function errorMessage(error: unknown): string {
       const detail = body.detail;
       if (typeof detail === "string") return detail;
     }
-    if (error.status === 413) return "The spreadsheet is larger than 2 MiB.";
-    return `Request failed (${String(error.status)}). Check the spreadsheet and try again.`;
+    if (error.status === 413)
+      return t("sheetImportWizard.theSpreadsheetIsLargerThan");
+    return t("sheetImportWizard.requestFailedCheckTheSpreadsheet", {
+      status: String(error.status),
+    });
   }
-  return "Could not reach Florabase. Try again.";
+  return t("sheetImportWizard.couldNotReachFlorabaseTry");
 }
 
 function mappingProblem(columns: SheetMappingColumns): string | null {
@@ -131,10 +141,10 @@ function mappingProblem(columns: SheetMappingColumns): string | null {
     (field): field is SheetField => field !== null,
   );
   if (!used.includes("scientific_name"))
-    return "Map one column to Scientific name.";
+    return t("sheetImportWizard.mapOneColumnToScientific");
   const twice = used.find((field, index) => used.indexOf(field) !== index);
   return twice
-    ? `${fieldLabels[twice]} is mapped to more than one column.`
+    ? t("sheetImportWizard.isMappedToMoreThan", { value: fieldLabels[twice] })
     : null;
 }
 
@@ -296,7 +306,9 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
           return;
         }
         setError(
-          `${errorMessage(caught)} Nothing was imported. Check the names and places again.`,
+          t("sheetImportWizard.nothingWasImportedCheckThe", {
+            errorMessage: errorMessage(caught),
+          }),
         );
         setStep("review");
       })
@@ -326,10 +338,12 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
       className="card import-workspace__primary sheet-import"
       aria-labelledby="sheet-import-heading"
     >
-      <h3 id="sheet-import-heading">Import a spreadsheet</h3>
+      <h3 id="sheet-import-heading">
+        {t("sheetImportWizard.importASpreadsheet")}
+      </h3>
       <ol
         className="import-progress import-progress--sheet"
-        aria-label="Spreadsheet import steps"
+        aria-label={t("sheetImportWizard.spreadsheetImportSteps")}
       >
         {steps.map((item, index) => (
           <li
@@ -346,7 +360,9 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
       {step === "upload" && (
         <>
           <div className="field">
-            <label htmlFor="sheet-import-file">Spreadsheet</label>
+            <label htmlFor="sheet-import-file">
+              {t("sheetImportWizard.spreadsheet")}
+            </label>
             <input
               id="sheet-import-file"
               type="file"
@@ -368,15 +384,16 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
               }}
             />
             <small id="sheet-import-file-hint" className="import-field-hint">
-              CSV (UTF-8) or Excel .xlsx · up to 2 MiB and 2,000 rows · one
-              sheet, one row per record
+              {t("sheetImportWizard.csvUtf8OrExcel")}
             </small>
           </div>
           {file && inspect && (
             <>
               {inspect.sheets.length > 1 && (
                 <div className="field">
-                  <label htmlFor="sheet-import-sheet">Sheet</label>
+                  <label htmlFor="sheet-import-sheet">
+                    {t("sheetImportWizard.sheet")}
+                  </label>
                   <select
                     id="sheet-import-sheet"
                     value={inspect.selected_sheet ?? ""}
@@ -398,7 +415,9 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
                 </div>
               )}
               <div className="field">
-                <label htmlFor="sheet-import-header">Header row</label>
+                <label htmlFor="sheet-import-header">
+                  {t("sheetImportWizard.headerRow")}
+                </label>
                 <select
                   id="sheet-import-header"
                   value={inspect.header_row}
@@ -414,20 +433,27 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
                   {Array.from({ length: 10 }, (_, index) => index + 1).map(
                     (row) => (
                       <option key={row} value={row}>
-                        Row {row}
-                        {row === inspect.detected_header_row
-                          ? " (detected)"
-                          : ""}
+                        {t("sheetImportWizard.row", {
+                          row: String(row),
+                          value:
+                            row === inspect.detected_header_row
+                              ? " (detected)"
+                              : "",
+                        })}
                       </option>
                     ),
                   )}
                 </select>
               </div>
               <p role="status">
-                {inspect.row_count} data{" "}
-                {inspect.row_count === 1 ? "row" : "rows"} ·{" "}
-                {inspect.columns.length} columns:{" "}
-                {inspect.columns.map((column) => column.header).join(", ")}
+                {t("sheetImportWizard.dataColumns", {
+                  row_count: String(inspect.row_count),
+                  value: inspect.row_count === 1 ? "row" : "rows",
+                  length: String(inspect.columns.length),
+                  join: inspect.columns
+                    .map((column) => column.header)
+                    .join(", "),
+                })}
               </p>
             </>
           )}
@@ -436,7 +462,7 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
 
       {step === "type" && (
         <fieldset className="import-preview__choices">
-          <legend>What is each row?</legend>
+          <legend>{t("sheetImportWizard.whatIsEachRow")}</legend>
           {recordTypes.map((type) => (
             <label key={type.id} className="import-preview__choice">
               <input
@@ -458,18 +484,17 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
 
       {step === "map" && inspect && (
         <>
-          <p>
-            Choose the Florabase field for each column. Columns left on Ignore
-            are not imported.
-          </p>
+          <p>{t("sheetImportWizard.chooseTheFlorabaseFieldFor")}</p>
           <div className="sheet-import__table">
             <table className="import-field-guide__table">
-              <caption className="sr-only">Column mapping</caption>
+              <caption className="sr-only">
+                {t("sheetImportWizard.columnMapping")}
+              </caption>
               <thead>
                 <tr>
-                  <th scope="col">Your column</th>
-                  <th scope="col">Sample values</th>
-                  <th scope="col">Florabase field</th>
+                  <th scope="col">{t("sheetImportWizard.yourColumn")}</th>
+                  <th scope="col">{t("sheetImportWizard.sampleValues")}</th>
+                  <th scope="col">{t("sheetImportWizard.florabaseField")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -479,7 +504,9 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
                     <td>{column.samples.filter(Boolean).join(" · ") || "—"}</td>
                     <td>
                       <select
-                        aria-label={`Field for column ${column.header}`}
+                        aria-label={t("sheetImportWizard.fieldForColumn", {
+                          header: column.header,
+                        })}
                         value={columns[column.key] ?? ""}
                         onChange={(event) => {
                           const value = event.currentTarget.value;
@@ -489,7 +516,9 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
                           }));
                         }}
                       >
-                        <option value="">Ignore</option>
+                        <option value="">
+                          {t("sheetImportWizard.ignore")}
+                        </option>
                         {inspect.allowed_fields.map((field) => (
                           <option key={field} value={field}>
                             {fieldLabels[field]}
@@ -510,7 +539,7 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
                 setAppendUnmapped(event.currentTarget.checked);
               }}
             />
-            Add ignored columns to notes as “Column: value”
+            {t("sheetImportWizard.addIgnoredColumnsToNotes")}
           </label>
           {problem && (
             <p className="notice notice--error" role="alert">
@@ -534,9 +563,11 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
         <div className="import-preview">
           <div className="import-preview__heading">
             <p>
-              {preview.response.ready} ready ·{" "}
-              {preview.response.needs_attention} need attention (
-              {preview.response.invalid} invalid)
+              {t("sheetImportWizard.readyNeedAttentionInvalid", {
+                ready: String(preview.response.ready),
+                needs_attention: String(preview.response.needs_attention),
+                invalid: String(preview.response.invalid),
+              })}
             </p>
             <label className="sheet-import__check">
               <input
@@ -546,7 +577,7 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
                   setOnlyProblems(event.currentTarget.checked);
                 }}
               />
-              Only problems
+              {t("sheetImportWizard.onlyProblems")}
             </label>
           </div>
           <div className="import-preview__rows">
@@ -554,11 +585,16 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
               <article
                 key={row.row_number}
                 className="import-preview__row"
-                aria-label={`Spreadsheet row ${String(row.row_number)}`}
+                aria-label={t("sheetImportWizard.spreadsheetRow", {
+                  row_number: String(row.row_number),
+                })}
               >
                 <div className="import-preview__row-heading">
                   <h4>
-                    Row {row.row_number}: {row.record}
+                    {t("sheetImportWizard.row2", {
+                      row_number: String(row.row_number),
+                      record: row.record,
+                    })}
                   </h4>
                   <span
                     className={`import-preview__outcome import-preview__outcome--${row.outcome}`}
@@ -575,7 +611,7 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
                 )}
                 {row.normalized.length > 0 && (
                   <div className="import-preview__normalized">
-                    <strong>Florabase will use</strong>
+                    <strong>{t("sheetImportWizard.florabaseWillUse")}</strong>
                     <ul>
                       {row.normalized.map((item) => (
                         <li key={item}>{item}</li>
@@ -592,22 +628,28 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
                 )}
               </article>
             ))}
-            {rows?.length === 0 && <p>No rows with problems.</p>}
+            {rows?.length === 0 && (
+              <p>{t("sheetImportWizard.noRowsWithProblems")}</p>
+            )}
           </div>
           {preview.response.can_apply ? (
             <p>
-              Import will create {preview.response.ready}{" "}
-              {pluralLabels[recordType]},{" "}
-              {preview.response.will_create_identities} identities,{" "}
-              {preview.response.will_create_locations} locations and{" "}
-              {preview.response.will_create_suppliers} suppliers, all in one
-              step.
+              {t("sheetImportWizard.importWillCreateIdentitiesLocations", {
+                ready: String(preview.response.ready),
+                value: pluralLabels[recordType],
+                will_create_identities: String(
+                  preview.response.will_create_identities,
+                ),
+                will_create_locations: String(
+                  preview.response.will_create_locations,
+                ),
+                will_create_suppliers: String(
+                  preview.response.will_create_suppliers,
+                ),
+              })}
             </p>
           ) : (
-            <p>
-              Fix the spreadsheet or the names and places, then check again.
-              Nothing has been imported.
-            </p>
+            <p>{t("sheetImportWizard.fixTheSpreadsheetOrThe")}</p>
           )}
         </div>
       )}
@@ -615,9 +657,13 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
       {step === "done" && result && (
         <div role="status">
           <p className="notice">
-            Created {result.records_created} {pluralLabels[recordType]},{" "}
-            {result.identities_created} identities, {result.locations_created}{" "}
-            locations and {result.suppliers_created} suppliers.
+            {t("sheetImportWizard.createdIdentitiesLocationsAndSuppliers", {
+              records_created: String(result.records_created),
+              value: pluralLabels[recordType],
+              identities_created: String(result.identities_created),
+              locations_created: String(result.locations_created),
+              suppliers_created: String(result.suppliers_created),
+            })}
           </p>
           <ul className="sheet-import__created">
             {result.created_records.map((record) => (
@@ -647,7 +693,7 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
               setStep("type");
             }}
           >
-            Next
+            {t("sheetImportWizard.next")}
           </button>
         )}
         {step === "type" && file && inspect && (
@@ -670,7 +716,7 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
               );
             }}
           >
-            Next
+            {t("sheetImportWizard.next")}
           </button>
         )}
         {step === "map" && inspect && (
@@ -686,7 +732,9 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
               runPreview("review");
             }}
           >
-            {busy ? "Checking…" : "Check names and places"}
+            {busy
+              ? t("sheetImportWizard.checking")
+              : t("sheetImportWizard.checkNamesAndPlaces")}
           </button>
         )}
         {step === "review" && (
@@ -698,7 +746,9 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
                 runPreview("rows");
               }}
             >
-              {busy ? "Checking…" : "Check rows"}
+              {busy
+                ? t("sheetImportWizard.checking")
+                : t("sheetImportWizard.checkRows")}
             </button>
             <button
               type="button"
@@ -708,7 +758,7 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
                 runPreview("review");
               }}
             >
-              Update review
+              {t("sheetImportWizard.updateReview")}
             </button>
           </>
         )}
@@ -718,7 +768,9 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
             disabled={busy || !preview.response.can_apply}
             onClick={runApply}
           >
-            {busy ? "Importing…" : "Import"}
+            {busy
+              ? t("sheetImportWizard.importing")
+              : t("sheetImportWizard.import")}
           </button>
         )}
         {(step === "type" ||
@@ -734,7 +786,7 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
               setStep(steps[stepIndex - 1].id);
             }}
           >
-            Back
+            {t("sheetImportWizard.back")}
           </button>
         )}
         <button
@@ -743,7 +795,9 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
           disabled={busy}
           onClick={onClose}
         >
-          {step === "done" ? "Close" : "Cancel"}
+          {step === "done"
+            ? t("sheetImportWizard.close")
+            : t("sheetImportWizard.cancel")}
         </button>
       </div>
     </section>
@@ -772,15 +826,14 @@ function ReviewGroups({
     items.filter((item) => item.status === status).length;
   return (
     <div className="sheet-import__review">
-      <p>
-        Nothing is created until the last step. Changes here take effect when
-        you check again.
-      </p>
+      <p>{t("sheetImportWizard.nothingIsCreatedUntilThe")}</p>
 
       <fieldset className="import-preview__choices">
         <legend>
-          Species: {count(preview.identities, "matched")} match existing
-          identities · {count(preview.identities, "new")} new
+          {t("sheetImportWizard.speciesMatchExistingIdentitiesNew", {
+            count: String(count(preview.identities, "matched")),
+            count2: String(count(preview.identities, "new")),
+          })}
         </legend>
         {preview.identities.map((group, index) => {
           const choice = choices.identities[group.key];
@@ -795,8 +848,8 @@ function ReviewGroups({
                 {group.status === "matched"
                   ? `uses ${group.matched_label ?? "existing identity"}`
                   : group.status === "new"
-                    ? "will be created"
-                    : "needs attention"}
+                    ? t("sheetImportWizard.willBeCreated")
+                    : t("sheetImportWizard.needsAttention")}
               </p>
               {(group.messages ?? []).map((message) => (
                 <p key={message} className="import-preview__messages">
@@ -806,7 +859,7 @@ function ReviewGroups({
               {(group.candidates ?? []).length > 0 && (
                 <div className="field">
                   <label htmlFor={`${id}-existing`}>
-                    Use existing identity
+                    {t("sheetImportWizard.useExistingIdentity")}
                   </label>
                   <select
                     id={`${id}-existing`}
@@ -826,7 +879,9 @@ function ReviewGroups({
                       );
                     }}
                   >
-                    <option value="">No, create a new identity</option>
+                    <option value="">
+                      {t("sheetImportWizard.noCreateANewIdentity")}
+                    </option>
                     {(group.candidates ?? []).map((candidate) => (
                       <option key={candidate.id} value={candidate.id}>
                         {candidate.label}
@@ -838,7 +893,9 @@ function ReviewGroups({
               )}
               {action === "create" && (
                 <div className="field">
-                  <label htmlFor={`${id}-name`}>New scientific name</label>
+                  <label htmlFor={`${id}-name`}>
+                    {t("sheetImportWizard.newScientificName")}
+                  </label>
                   <WfoNameInput
                     id={`${id}-name`}
                     capability={capability}
@@ -861,8 +918,10 @@ function ReviewGroups({
       {preview.locations.length > 0 && (
         <fieldset className="import-preview__choices">
           <legend>
-            Locations: {count(preview.locations, "matched")} existing ·{" "}
-            {count(preview.locations, "new")} new
+            {t("sheetImportWizard.locationsExistingNew", {
+              count: String(count(preview.locations, "matched")),
+              count2: String(count(preview.locations, "new")),
+            })}
           </legend>
           {preview.locations.map((group, index) => {
             const choice = choices.locations[group.key];
@@ -873,7 +932,11 @@ function ReviewGroups({
                 <p>
                   <strong>{group.raw_value}</strong> · {group.row_count}{" "}
                   {group.row_count === 1 ? "row" : "rows"}
-                  {group.matched_label ? ` · uses ${group.matched_label}` : ""}
+                  {group.matched_label
+                    ? t("sheetImportWizard.uses", {
+                        matched_label: group.matched_label,
+                      })
+                    : ""}
                 </p>
                 {(group.messages ?? []).map((message) => (
                   <p key={message} className="import-preview__messages">
@@ -890,7 +953,7 @@ function ReviewGroups({
                 {action === "use_existing" && (
                   <ExistingSelect
                     id={`${id}-existing`}
-                    label="Existing location"
+                    label={t("sheetImportWizard.existingLocation")}
                     value={choice?.existing_id ?? group.matched_id ?? ""}
                     candidates={group.candidates ?? []}
                     all={locations.map((item) => ({
@@ -908,7 +971,9 @@ function ReviewGroups({
                 {action === "create" && (
                   <>
                     <div className="field">
-                      <label htmlFor={`${id}-name`}>New location name</label>
+                      <label htmlFor={`${id}-name`}>
+                        {t("sheetImportWizard.newLocationName")}
+                      </label>
                       <input
                         id={`${id}-name`}
                         value={
@@ -924,7 +989,9 @@ function ReviewGroups({
                       />
                     </div>
                     <div className="field">
-                      <label htmlFor={`${id}-parent`}>Create under</label>
+                      <label htmlFor={`${id}-parent`}>
+                        {t("sheetImportWizard.createUnder")}
+                      </label>
                       <select
                         id={`${id}-parent`}
                         value={choice?.parent_id ?? group.parent_id ?? ""}
@@ -936,7 +1003,9 @@ function ReviewGroups({
                           });
                         }}
                       >
-                        <option value="">Top level</option>
+                        <option value="">
+                          {t("sheetImportWizard.topLevel")}
+                        </option>
                         {locations.map((item) => (
                           <option key={item.id} value={item.id}>
                             {item.display_path}
@@ -955,8 +1024,10 @@ function ReviewGroups({
       {preview.suppliers.length > 0 && (
         <fieldset className="import-preview__choices">
           <legend>
-            Suppliers: {count(preview.suppliers, "matched")} existing ·{" "}
-            {count(preview.suppliers, "new")} new
+            {t("sheetImportWizard.suppliersExistingNew", {
+              count: String(count(preview.suppliers, "matched")),
+              count2: String(count(preview.suppliers, "new")),
+            })}
           </legend>
           {preview.suppliers.map((group, index) => {
             const choice = choices.suppliers[group.key];
@@ -967,7 +1038,11 @@ function ReviewGroups({
                 <p>
                   <strong>{group.raw_value}</strong> · {group.row_count}{" "}
                   {group.row_count === 1 ? "row" : "rows"}
-                  {group.matched_label ? ` · uses ${group.matched_label}` : ""}
+                  {group.matched_label
+                    ? t("sheetImportWizard.uses", {
+                        matched_label: group.matched_label,
+                      })
+                    : ""}
                 </p>
                 {(group.messages ?? []).map((message) => (
                   <p key={message} className="import-preview__messages">
@@ -984,7 +1059,7 @@ function ReviewGroups({
                 {action === "use_existing" && (
                   <ExistingSelect
                     id={`${id}-existing`}
-                    label="Existing supplier"
+                    label={t("sheetImportWizard.existingSupplier")}
                     value={choice?.existing_id ?? group.matched_id ?? ""}
                     candidates={group.candidates ?? []}
                     all={suppliers.map((item) => ({
@@ -1002,7 +1077,9 @@ function ReviewGroups({
                 {action === "create" && (
                   <>
                     <div className="field">
-                      <label htmlFor={`${id}-name`}>New supplier name</label>
+                      <label htmlFor={`${id}-name`}>
+                        {t("sheetImportWizard.newSupplierName")}
+                      </label>
                       <input
                         id={`${id}-name`}
                         value={
@@ -1018,7 +1095,9 @@ function ReviewGroups({
                       />
                     </div>
                     <div className="field">
-                      <label htmlFor={`${id}-kind`}>Kind</label>
+                      <label htmlFor={`${id}-kind`}>
+                        {t("sheetImportWizard.kind")}
+                      </label>
                       <select
                         id={`${id}-kind`}
                         value={choice?.kind ?? group.kind}
@@ -1061,7 +1140,7 @@ function ActionSelect({
 }) {
   return (
     <div className="field">
-      <label htmlFor={id}>What to do</label>
+      <label htmlFor={id}>{t("sheetImportWizard.whatToDo")}</label>
       <select
         id={id}
         value={value}
@@ -1069,9 +1148,11 @@ function ActionSelect({
           onChange(event.currentTarget.value as GroupAction);
         }}
       >
-        <option value="use_existing">Use an existing one</option>
-        <option value="create">Create new</option>
-        <option value="skip">Leave empty</option>
+        <option value="use_existing">
+          {t("sheetImportWizard.useAnExistingOne")}
+        </option>
+        <option value="create">{t("sheetImportWizard.createNew")}</option>
+        <option value="skip">{t("sheetImportWizard.leaveEmpty")}</option>
       </select>
     </div>
   );
@@ -1103,9 +1184,9 @@ function ExistingSelect({
           onChange(event.currentTarget.value);
         }}
       >
-        <option value="">Choose…</option>
+        <option value="">{t("sheetImportWizard.choose")}</option>
         {candidates.length > 0 && (
-          <optgroup label="Suggested">
+          <optgroup label={t("sheetImportWizard.suggested")}>
             {candidates.map((candidate) => (
               <option key={candidate.id} value={candidate.id}>
                 {candidate.label}
@@ -1114,7 +1195,7 @@ function ExistingSelect({
             ))}
           </optgroup>
         )}
-        <optgroup label="All">
+        <optgroup label={t("sheetImportWizard.all")}>
           {all
             .filter((item) => !suggested.has(item.id))
             .map((item) => (

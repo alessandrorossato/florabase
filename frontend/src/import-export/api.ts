@@ -1,4 +1,7 @@
 import { requestJson, type ProtectedRequestCapability } from "../auth/api";
+import { getT } from "../i18n";
+import { importExportCatalog } from "../i18n/catalogs/importExport";
+const t = getT(importExportCatalog);
 
 export const recordTypes = [
   { id: "botanical-identities", label: "Botanical identities" },
@@ -89,13 +92,13 @@ function encodeFile(file: File): Promise<string> {
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result !== "string") {
-        reject(new Error("Could not read CSV"));
+        reject(new Error(t("api.couldNotReadCsv")));
         return;
       }
       resolve(reader.result.slice(reader.result.indexOf(",") + 1));
     };
     reader.onerror = () => {
-      reject(new Error("Could not read CSV"));
+      reject(new Error(t("api.couldNotReadCsv")));
     };
     reader.readAsDataURL(file);
   });

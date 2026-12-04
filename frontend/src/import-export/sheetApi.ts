@@ -1,5 +1,8 @@
 import type { components } from "../api/schema";
 import { requestJson, type ProtectedRequestCapability } from "../auth/api";
+import { getT } from "../i18n";
+import { importExportCatalog } from "../i18n/catalogs/importExport";
+const t = getT(importExportCatalog);
 
 type Schemas = components["schemas"];
 export type SheetRecordType = Schemas["Body_inspectSheetImport"]["record_type"];
@@ -105,7 +108,10 @@ export function applySheet(
 // The last mapping for the same header set stays in this browser only (owner decision 4).
 function mappingKey(recordType: SheetRecordType, headers: string[]): string {
   const normalized = headers.map((header) => header.trim().toLowerCase());
-  return `florabase.sheet-import.mapping.${recordType}.${JSON.stringify(normalized)}`;
+  return t("sheetApi.florabaseSheetImportMapping", {
+    recordType,
+    stringify: JSON.stringify(normalized),
+  });
 }
 
 export function rememberedMapping(

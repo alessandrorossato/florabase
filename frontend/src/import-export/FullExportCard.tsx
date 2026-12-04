@@ -12,6 +12,9 @@ import { useAuth } from "../auth/context";
 import { isNativeBearerTransport } from "../auth/transport";
 import type { components } from "../api/schema";
 import { photosTooLargeForApp } from "./fullExportLimits";
+import { getT } from "../i18n";
+import { importExportCatalog } from "../i18n/catalogs/importExport";
+const t = getT(importExportCatalog);
 
 type FullExportSummary = components["schemas"]["FullExportSummary"];
 
@@ -82,7 +85,7 @@ export function FullExportCard() {
         setError(caught.message);
         return;
       }
-      setError("Could not download the export. Try again.");
+      setError(t("fullExportCard.couldNotDownloadTheExport"));
     } finally {
       setBusy(false);
     }
@@ -93,12 +96,8 @@ export function FullExportCard() {
       className="card import-workspace__primary"
       aria-labelledby="full-export-heading"
     >
-      <h3 id="full-export-heading">Export all data</h3>
-      <p>
-        Download every collection record as a ZIP of CSV files, one per record
-        type, with a manifest and a README. It opens in any spreadsheet and
-        stays readable without Florabase.
-      </p>
+      <h3 id="full-export-heading">{t("fullExportCard.exportAllData")}</h3>
+      <p>{t("fullExportCard.downloadEveryCollectionRecordAs")}</p>
       {filesAllowed ? (
         <div className="field">
           <label className="checkbox-label">
@@ -112,29 +111,35 @@ export function FullExportCard() {
                 if (checked) void loadSummary();
               }}
             />
-            Include photos and files
+            {t("fullExportCard.includePhotosAndFiles")}
           </label>
           {includeFiles && summary && tooLargeForApp && (
             <p className="field-help" role="status">
-              About {formatBytes(summary.attachment_bytes)} of photos is too
-              much to export in the app. Open Florabase in a web browser to
-              include them; the app exports the records without photos.
+              {t("fullExportCard.aboutOfPhotosIsToo", {
+                bytes: formatBytes(summary.attachment_bytes),
+              })}
             </p>
           )}
           {includeFiles && summary && !tooLargeForApp && (
             <p className="field-help" role="status">
               {summary.attachments === 0
-                ? "No photos stored yet."
-                : `${String(summary.attachments)} ${summary.attachments === 1 ? "file" : "files"}, about ${formatBytes(summary.attachment_bytes)} in total.`}
+                ? t("fullExportCard.noPhotosStoredYet")
+                : t("fullExportCard.aboutInTotal", {
+                    attachments: String(summary.attachments),
+                    value: summary.attachments === 1 ? "file" : "files",
+                    bytes: formatBytes(summary.attachment_bytes),
+                  })}
             </p>
           )}
           {includeFiles && summaryError && (
-            <p className="field-help">Size estimate unavailable.</p>
+            <p className="field-help">
+              {t("fullExportCard.sizeEstimateUnavailable")}
+            </p>
           )}
         </div>
       ) : (
         <p className="field-help">
-          Photos are not included in the public demo.
+          {t("fullExportCard.photosAreNotIncludedIn")}
         </p>
       )}
       <div className="actions">
@@ -143,7 +148,9 @@ export function FullExportCard() {
           disabled={busy || !authorized}
           onClick={() => void download()}
         >
-          {busy ? "Preparing export…" : "Export all data"}
+          {busy
+            ? t("fullExportCard.preparingExport")
+            : t("fullExportCard.exportAllData")}
         </ActionButton>
       </div>
       {error && (
@@ -152,12 +159,14 @@ export function FullExportCard() {
         </p>
       )}
       <p>
-        <strong>This is not a backup.</strong> It cannot be imported back. To
-        protect or move your installation, use{" "}
-        <a href={BACKUP_GUIDE_URL} target="_blank" rel="noreferrer">
-          backup and restore
-        </a>
-        .
+        {t.rich("fullExportCard.thisIsNotABackup", {
+          strong: (chunks) => <strong>{chunks}</strong>,
+          a: (chunks) => (
+            <a href={BACKUP_GUIDE_URL} target="_blank" rel="noreferrer">
+              {chunks}
+            </a>
+          ),
+        })}
       </p>
     </section>
   );

@@ -23,15 +23,18 @@ import {
   type PreviewOutcome,
   type RecordType,
 } from "./api";
+import { getT } from "../i18n";
+import { importExportCatalog } from "../i18n/catalogs/importExport";
+const t = getT(importExportCatalog);
 
 const outcomeLabels: Record<PreviewOutcome, string> = {
-  ready: "Ready to create",
-  already_exists: "Already exists",
-  needs_choice: "Choose an action",
-  invalid: "Invalid",
-  unresolved_reference: "Unresolved reference",
-  ambiguous_reference: "Ambiguous reference",
-  conflict: "Conflict",
+  ready: t("importExportScreen.readyToCreate"),
+  already_exists: t("importExportScreen.alreadyExists"),
+  needs_choice: t("importExportScreen.chooseAnAction"),
+  invalid: t("importExportScreen.invalid"),
+  unresolved_reference: t("importExportScreen.unresolvedReference"),
+  ambiguous_reference: t("importExportScreen.ambiguousReference"),
+  conflict: t("importExportScreen.conflict"),
 };
 
 const actionLabels = {
@@ -64,9 +67,11 @@ function errorMessage(error: unknown): string {
       const detail = body.detail;
       if (typeof detail === "string") return detail;
     }
-    return `Request failed (${String(error.status)}). Check the CSV and try again.`;
+    return t("importExportScreen.requestFailedCheckTheCsv", {
+      status: String(error.status),
+    });
   }
-  return "Could not reach Florabase. Try again.";
+  return t("importExportScreen.couldNotReachFlorabaseTry");
 }
 
 export function ImportExportScreen() {
@@ -133,7 +138,7 @@ export function ImportExportScreen() {
         setDownloadError(caught.message);
         return;
       }
-      setDownloadError("Could not download the requested CSV file. Try again.");
+      setDownloadError(t("importExportScreen.couldNotDownloadTheRequested"));
     } finally {
       setActiveDownload(null);
     }
@@ -209,7 +214,9 @@ export function ImportExportScreen() {
       }
       setPreview(null);
       setError(
-        `${errorMessage(caught)} Validate the file again before importing.`,
+        t("importExportScreen.validateTheFileAgainBefore", {
+          errorMessage: errorMessage(caught),
+        }),
       );
     } finally {
       setBusy(null);
@@ -235,10 +242,12 @@ export function ImportExportScreen() {
   return (
     <div className="import-workspace" aria-labelledby="import-title">
       <PageHeader
-        eyebrow="Settings"
-        title="Import / Export"
+        eyebrow={t("importExportScreen.settings")}
+        title={t("importExportScreen.importExport")}
         titleId="import-title"
-        description="Exchange collection data using Florabase's supported CSV workflows."
+        description={t(
+          "importExportScreen.exchangeCollectionDataUsingFlorabase",
+        )}
       />
       {sheetOpen ? (
         <SheetImportWizard
@@ -251,12 +260,10 @@ export function ImportExportScreen() {
           className="card import-workspace__primary"
           aria-labelledby="sheet-launch-heading"
         >
-          <h3 id="sheet-launch-heading">Import a spreadsheet</h3>
-          <p>
-            Bring in your own CSV or Excel sheet: one row per Plant, Plant group
-            or Seed lot. Florabase maps the columns and creates missing species,
-            locations and suppliers in one step.
-          </p>
+          <h3 id="sheet-launch-heading">
+            {t("importExportScreen.importASpreadsheet")}
+          </h3>
+          <p>{t("importExportScreen.bringInYourOwnCsv")}</p>
           <div className="actions">
             <button
               type="button"
@@ -265,7 +272,7 @@ export function ImportExportScreen() {
                 setSheetOpen(true);
               }}
             >
-              Import a spreadsheet
+              {t("importExportScreen.importASpreadsheet")}
             </button>
           </div>
         </section>
@@ -276,9 +283,12 @@ export function ImportExportScreen() {
           className="card import-workspace__primary"
           aria-labelledby="import-heading"
         >
-          <p className="eyebrow">Advanced</p>
-          <h3 id="import-heading">Import CSV</h3>
-          <ol className="import-progress" aria-label="Import steps">
+          <p className="eyebrow">{t("importExportScreen.advanced")}</p>
+          <h3 id="import-heading">{t("importExportScreen.importCsv")}</h3>
+          <ol
+            className="import-progress"
+            aria-label={t("importExportScreen.importSteps")}
+          >
             {(["Template", "Upload", "Preview", "Import"] as const).map(
               (step, index) => (
                 <li
@@ -293,7 +303,9 @@ export function ImportExportScreen() {
             )}
           </ol>
           <div className="field">
-            <label htmlFor="import-record-type">Record type</label>
+            <label htmlFor="import-record-type">
+              {t("importExportScreen.recordType")}
+            </label>
             <select
               id="import-record-type"
               value={kind}
@@ -317,7 +329,7 @@ export function ImportExportScreen() {
           <div
             className="import-format-actions"
             role="group"
-            aria-label="CSV preparation"
+            aria-label={t("importExportScreen.csvPreparation")}
           >
             <button
               type="button"
@@ -332,8 +344,8 @@ export function ImportExportScreen() {
               }
             >
               {activeDownload === "template"
-                ? "Downloading…"
-                : "Blank template"}
+                ? t("importExportScreen.downloading")
+                : t("importExportScreen.blankTemplate")}
             </button>
             <button
               type="button"
@@ -347,7 +359,9 @@ export function ImportExportScreen() {
                 )
               }
             >
-              {activeDownload === "example" ? "Downloading…" : "Example CSV"}
+              {activeDownload === "example"
+                ? t("importExportScreen.downloading")
+                : t("importExportScreen.exampleCsv")}
             </button>
             <button
               type="button"
@@ -356,7 +370,9 @@ export function ImportExportScreen() {
               aria-controls="import-field-guide"
               onClick={() => void toggleGuide()}
             >
-              {guideOpen ? "Hide guide" : "Field guide"}
+              {guideOpen
+                ? t("importExportScreen.hideGuide")
+                : t("importExportScreen.fieldGuide")}
             </button>
           </div>
           {downloadError && (
@@ -365,7 +381,9 @@ export function ImportExportScreen() {
             </p>
           )}
           <div className="field">
-            <label htmlFor="import-file">CSV file</label>
+            <label htmlFor="import-file">
+              {t("importExportScreen.csvFile")}
+            </label>
             <input
               id="import-file"
               key={kind}
@@ -379,17 +397,19 @@ export function ImportExportScreen() {
               }}
             />
             <small id="import-file-hint" className="import-field-hint">
-              UTF-8 · up to 2 MiB and 2,000 rows
+              {t("importExportScreen.utf8UpTo2")}
             </small>
           </div>
-          {!owner && <p>Only the collection owner can import records.</p>}
+          {!owner && <p>{t("importExportScreen.onlyTheCollectionOwnerCan")}</p>}
           <div className="actions">
             <button
               type="button"
               disabled={!file || busy !== null || !owner}
               onClick={() => void validate()}
             >
-              {busy === "preview" ? "Validating…" : "Validate and preview"}
+              {busy === "preview"
+                ? t("importExportScreen.validating")
+                : t("importExportScreen.validateAndPreview")}
             </button>
           </div>
           {error && (
@@ -399,9 +419,12 @@ export function ImportExportScreen() {
           )}
           {result && (
             <div className="notice" role="status">
-              Created {result.created}{" "}
-              {result.created === 1 ? "record" : "records"}. Updated{" "}
-              {result.updated}. Used existing {result.already_exists}.
+              {t("importExportScreen.createdUpdatedUsedExisting", {
+                created: String(result.created),
+                value: result.created === 1 ? "record" : "records",
+                updated: String(result.updated),
+                already_exists: String(result.already_exists),
+              })}
             </div>
           )}
         </section>
@@ -409,12 +432,12 @@ export function ImportExportScreen() {
           className="import-workspace__secondary"
           aria-labelledby="export-heading"
         >
-          <h3 id="export-heading">Export CSV</h3>
+          <h3 id="export-heading">{t("importExportScreen.exportCsv")}</h3>
           <p className="import-workspace__selected">{selectedType}</p>
           <ActionButton
             icon="download"
             variant="secondary"
-            aria-label={`Download ${selectedType} CSV`}
+            aria-label={t("importExportScreen.downloadCsv", { selectedType })}
             disabled={activeDownload !== null || !authorized}
             onClick={() =>
               void triggerDownload(
@@ -424,14 +447,15 @@ export function ImportExportScreen() {
               )
             }
           >
-            {activeDownload === "export" ? "Downloading…" : "Download CSV"}
+            {activeDownload === "export"
+              ? t("importExportScreen.downloading")
+              : t("importExportScreen.downloadCsv2")}
           </ActionButton>
-          <p>For spreadsheets, not backup or full collection transfer.</p>
+          <p>{t("importExportScreen.forSpreadsheetsNotBackupOr")}</p>
           <div className="import-order">
-            <strong>Recommended import order</strong>
+            <strong>{t("importExportScreen.recommendedImportOrder")}</strong>
             <p>
-              Identities → Suppliers → Locations → Seed lots → Plants → Plant
-              groups
+              {t("importExportScreen.identitiesSuppliersLocationsSeedLots")}
             </p>
           </div>
         </aside>
@@ -444,24 +468,22 @@ export function ImportExportScreen() {
       >
         <div className="import-field-guide__heading">
           <div>
-            <p className="eyebrow">CSV reference</p>
-            <h3 id="import-guide-heading">Field guide · {selectedType}</h3>
+            <p className="eyebrow">{t("importExportScreen.csvReference")}</p>
+            <h3 id="import-guide-heading">
+              {t("importExportScreen.fieldGuide2", { selectedType })}
+            </h3>
           </div>
-          <p>
-            Exact names and paths resolve in Preview. The example CSV shows a
-            valid sequence; referenced collection records must already exist.
-          </p>
+          <p>{t("importExportScreen.exactNamesAndPathsResolve")}</p>
         </div>
         {kind === "plants" && (
-          <p>A Plant is one individual specimen in the collection.</p>
+          <p>{t("importExportScreen.aPlantIsOneIndividual")}</p>
         )}
         {kind === "plant-groups" && (
-          <p>
-            A Plant group is a managed group of specimens. Its count can be
-            exact, approximate, or unknown.
-          </p>
+          <p>{t("importExportScreen.aPlantGroupIsA")}</p>
         )}
-        {guideBusy && <p role="status">Loading field guide…</p>}
+        {guideBusy && (
+          <p role="status">{t("importExportScreen.loadingFieldGuide")}</p>
+        )}
         {guideError && (
           <p className="notice notice--error" role="alert">
             {guideError}
@@ -472,14 +494,16 @@ export function ImportExportScreen() {
             <div className="import-field-guide__table-wrap">
               <table className="import-field-guide__table">
                 <caption className="sr-only">
-                  CSV fields for {selectedType}
+                  {t("importExportScreen.csvFieldsFor", { selectedType })}
                 </caption>
                 <thead>
                   <tr>
-                    <th scope="col">Field</th>
-                    <th scope="col">Required</th>
-                    <th scope="col">Accepted / format</th>
-                    <th scope="col">Example</th>
+                    <th scope="col">{t("importExportScreen.field")}</th>
+                    <th scope="col">{t("importExportScreen.required")}</th>
+                    <th scope="col">
+                      {t("importExportScreen.acceptedFormat")}
+                    </th>
+                    <th scope="col">{t("importExportScreen.example")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -490,7 +514,11 @@ export function ImportExportScreen() {
                         <span>{field.meaning}</span>
                         {field.notes && <small>{field.notes}</small>}
                       </th>
-                      <td>{field.required ? "Yes" : "No"}</td>
+                      <td>
+                        {field.required
+                          ? t("importExportScreen.yes")
+                          : t("importExportScreen.no")}
+                      </td>
                       <td>{acceptedValue(field)}</td>
                       <td>
                         <code>{field.example}</code>
@@ -507,14 +535,19 @@ export function ImportExportScreen() {
                     <h4>
                       <code>{field.field}</code>
                     </h4>
-                    <span>{field.required ? "Required" : "Optional"}</span>
+                    <span>
+                      {field.required
+                        ? t("importExportScreen.required")
+                        : t("importExportScreen.optional")}
+                    </span>
                   </div>
                   <p>{field.meaning}</p>
                   <p className="import-field-guide__accepted">
                     {acceptedValue(field)}
                   </p>
                   <p>
-                    Example: <code>{field.example}</code>
+                    {t("importExportScreen.example2")}{" "}
+                    <code>{field.example}</code>
                   </p>
                   {field.notes && <small>{field.notes}</small>}
                 </article>
@@ -530,16 +563,21 @@ export function ImportExportScreen() {
         >
           <div className="import-preview__heading">
             <div>
-              <h3 id="preview-heading">Preview: {file?.name}</h3>
+              <h3 id="preview-heading">
+                {t("importExportScreen.preview")} {file?.name}
+              </h3>
               <p>
-                {preview.ready} ready · {preview.already_exists} already exist ·{" "}
-                {preview.needs_attention} need attention
+                {t("importExportScreen.readyAlreadyExistNeedAttention", {
+                  ready: String(preview.ready),
+                  already_exists: String(preview.already_exists),
+                  needs_attention: String(preview.needs_attention),
+                })}
               </p>
             </div>
             <div
               className="import-preview__filters"
               role="group"
-              aria-label="Filter preview rows"
+              aria-label={t("importExportScreen.filterPreviewRows")}
             >
               {(["all", "ready", "attention"] as const).map((value) => (
                 <button
@@ -552,10 +590,10 @@ export function ImportExportScreen() {
                   }}
                 >
                   {value === "all"
-                    ? "All"
+                    ? t("importExportScreen.all")
                     : value === "ready"
-                      ? "Ready"
-                      : "Needs attention"}
+                      ? t("importExportScreen.ready")
+                      : t("importExportScreen.needsAttention")}
                 </button>
               ))}
             </div>
@@ -565,11 +603,16 @@ export function ImportExportScreen() {
               <article
                 key={row.row_number}
                 className="import-preview__row"
-                aria-label={`CSV record ${String(row.row_number)}`}
+                aria-label={t("importExportScreen.csvRecord", {
+                  row_number: String(row.row_number),
+                })}
               >
                 <div className="import-preview__row-heading">
                   <h4>
-                    Row {row.row_number}: {row.record}
+                    {t("importExportScreen.row", {
+                      row_number: String(row.row_number),
+                      record: row.record,
+                    })}
                   </h4>
                   <span
                     className={`import-preview__outcome import-preview__outcome--${row.outcome}`}
@@ -586,7 +629,7 @@ export function ImportExportScreen() {
                 )}
                 {row.normalized.length > 0 && (
                   <div className="import-preview__normalized">
-                    <strong>Florabase will use</strong>
+                    <strong>{t("importExportScreen.florabaseWillUse")}</strong>
                     <ul>
                       {row.normalized.map((item) => (
                         <li key={item}>{item}</li>
@@ -606,7 +649,7 @@ export function ImportExportScreen() {
                     <fieldset key={key} className="import-preview__choices">
                       <legend>
                         {key === "record"
-                          ? "Choose what happens to this record"
+                          ? t("importExportScreen.chooseWhatHappensToThis")
                           : `Choose ${key.replaceAll("_", " ")}`}
                       </legend>
                       {row.options
@@ -642,13 +685,19 @@ export function ImportExportScreen() {
                                 <table className="import-preview__diff-table">
                                   <caption>
                                     {option.action === "update_existing"
-                                      ? "Changes if updated"
-                                      : "CSV differences left unchanged"}
+                                      ? t("importExportScreen.changesIfUpdated")
+                                      : t(
+                                          "importExportScreen.csvDifferencesLeftUnchanged",
+                                        )}
                                   </caption>
                                   <thead>
                                     <tr>
-                                      <th scope="col">Field</th>
-                                      <th scope="col">Existing</th>
+                                      <th scope="col">
+                                        {t("importExportScreen.field")}
+                                      </th>
+                                      <th scope="col">
+                                        {t("importExportScreen.existing")}
+                                      </th>
                                       <th scope="col">CSV</th>
                                     </tr>
                                   </thead>
@@ -675,10 +724,7 @@ export function ImportExportScreen() {
             ))}
           </div>
           {!canApply ? (
-            <p>
-              Resolve each choice or correct the CSV and validate again. No
-              records have been changed.
-            </p>
+            <p>{t("importExportScreen.resolveEachChoiceOrCorrect")}</p>
           ) : (
             <div className="actions">
               <button
@@ -686,7 +732,9 @@ export function ImportExportScreen() {
                 disabled={busy !== null || !owner}
                 onClick={() => void confirm()}
               >
-                {busy === "apply" ? "Importing…" : "Confirm import"}
+                {busy === "apply"
+                  ? t("importExportScreen.importing")
+                  : t("importExportScreen.confirmImport")}
               </button>
               <button
                 type="button"
@@ -694,7 +742,7 @@ export function ImportExportScreen() {
                 disabled={busy !== null}
                 onClick={reset}
               >
-                Cancel preview
+                {t("importExportScreen.cancelPreview")}
               </button>
             </div>
           )}
