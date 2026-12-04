@@ -4,6 +4,9 @@ import {
   requestJson,
   type ProtectedRequestCapability,
 } from "../auth/api";
+import { getT } from "../i18n";
+import { seedLotsCatalog } from "../i18n/catalogs/seedLots";
+const t = getT(seedLotsCatalog);
 
 export type SeedLotCreate = components["schemas"]["SeedLotCreate"];
 export type SeedLotUpdate = components["schemas"]["SeedLotUpdate"];
@@ -76,20 +79,20 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 const fieldLabels: Record<string, string> = {
-  botanical_identity_id: "Botanical identity",
-  label: "Lot label",
-  acquisition_date: "Acquisition date",
-  harvest_date: "Harvest date",
-  expected_viability_until: "Expected viability",
-  source_detail: "Source detail",
-  supplier_id: "Supplier",
-  order_id: "Purchase Order",
-  material_provenance_place_id: "Material provenance",
-  provenance_site_id: "ProvenanceSite",
-  location_id: "Storage location",
-  notes: "Notes",
-  quantity: "Quantity",
-  lifecycle: "Lifecycle",
+  botanical_identity_id: t("api.botanicalIdentity"),
+  label: t("api.lotLabel"),
+  acquisition_date: t("api.acquisitionDate"),
+  harvest_date: t("api.harvestDate"),
+  expected_viability_until: t("api.expectedViability"),
+  source_detail: t("api.sourceDetail"),
+  supplier_id: t("api.supplier"),
+  order_id: t("api.purchaseOrder"),
+  material_provenance_place_id: t("api.materialProvenance"),
+  provenance_site_id: t("api.provenancesite"),
+  location_id: t("api.storageLocation"),
+  notes: t("api.notes"),
+  quantity: t("api.quantity"),
+  lifecycle: t("api.lifecycle"),
 };
 
 export function seedLotOrderError(error: ApiError): string | undefined {
@@ -102,13 +105,13 @@ export function seedLotOrderError(error: ApiError): string | undefined {
   switch (error.body.detail.code) {
     case "stale_purchase_context":
     case "purchase_context_changed":
-      return "The Order or reviewed acquisition context changed. Review purchase context again before creating this SeedLot.";
+      return t("api.theOrderOrReviewedAcquisition");
     case "order_not_found":
-      return "The selected Order no longer exists. Choose another Order or clear the link.";
+      return t("api.theSelectedOrderNoLonger");
     case "order_source_conflict":
-      return "Only purchased or purchased-fruit seed lots can link to an Order. Check the source or clear the Order link.";
+      return t("api.onlyPurchasedOrPurchasedFruit");
     case "order_supplier_conflict":
-      return "The seed lot Supplier must match the Order Supplier when both are known. Check the Supplier or choose another Order.";
+      return t("api.theSeedLotSupplierMust");
     default:
       return undefined;
   }
@@ -116,12 +119,12 @@ export function seedLotOrderError(error: ApiError): string | undefined {
 
 export function seedLotValidationMessages(error: ApiError): string[] {
   if (!isRecord(error.body) || !Array.isArray(error.body.detail))
-    return ["Check the seed lot details and try again."];
+    return [t("api.checkTheSeedLotDetails")];
   const detail: unknown[] = error.body.detail;
   return Array.from(
     new Set(
       detail.map((item: unknown) => {
-        if (!isRecord(item)) return "Check the seed lot details and try again.";
+        if (!isRecord(item)) return t("api.checkTheSeedLotDetails");
         const location: unknown[] = Array.isArray(item.loc) ? item.loc : [];
         const field = [...location]
           .reverse()
@@ -133,16 +136,18 @@ export function seedLotValidationMessages(error: ApiError): string[] {
         const message = typeof item.msg === "string" ? item.msg : "";
         const lower = message.toLocaleLowerCase();
         if (lower.includes("zero") || lower.includes("greater than zero"))
-          return "A known zero quantity is only valid for an exhausted lot, and it must be exact.";
+          return t("api.aKnownZeroQuantityIs");
         if (lower.includes("source detail"))
-          return "Source detail is only available when the source is Other.";
+          return t("api.sourceDetailIsOnlyAvailable");
         if (lower.includes("not found"))
           return `${label ?? "A selected reference"} no longer exists. Refresh the choices and select it again.`;
         if (lower.includes("blank"))
           return `${label ?? "This field"} cannot be blank.`;
         return label
-          ? `Check ${label.toLocaleLowerCase()} and try again.`
-          : "Check the seed lot details and try again.";
+          ? t("api.checkAndTryAgain", {
+              localeLowerCase: label.toLocaleLowerCase(),
+            })
+          : t("api.checkTheSeedLotDetails");
       }),
     ),
   );

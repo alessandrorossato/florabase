@@ -3,6 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { FieldLabel } from "../components/FieldLabel";
 import type { PartialDate } from "./api";
 import { FieldHelp } from "../components/ContextualHelp";
+import { getT } from "../i18n";
+import { seedLotsCatalog } from "../i18n/catalogs/seedLots";
+const t = getT(seedLotsCatalog);
 
 type Precision = PartialDate["precision"];
 type Part = "year" | "month" | "day";
@@ -110,7 +113,11 @@ export function PartialDateField({
   }
   const problem = problemOf(draft);
   const message = problem
-    ? `${label} is incomplete: enter a valid ${problem.part} (1–${String(problem.max)}), or change its precision.`
+    ? t("partialDateField.isIncompleteEnterAValid", {
+        label,
+        part: problem.part,
+        max: String(problem.max),
+      })
     : "";
   const parts = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -138,7 +145,9 @@ export function PartialDateField({
           htmlFor={`${id}-precision`}
           className={hidePrecisionLabel ? "sr-only" : undefined}
         >
-          {hidePrecisionLabel ? `${label} precision` : "Precision"}
+          {hidePrecisionLabel
+            ? `${label} precision`
+            : t("partialDateField.precision")}
         </label>
         <select
           aria-describedby={showHelp ? helpId : undefined}
@@ -157,15 +166,16 @@ export function PartialDateField({
             });
           }}
         >
-          {unknownOption && <option value="">Unknown</option>}
-          <option value="year">Year</option>
-          <option value="month">Year and month</option>
-          <option value="day">Complete date</option>
+          {unknownOption && (
+            <option value="">{t("partialDateField.unknown")}</option>
+          )}
+          <option value="year">{t("partialDateField.year")}</option>
+          <option value="month">{t("partialDateField.yearAndMonth")}</option>
+          <option value="day">{t("partialDateField.completeDate")}</option>
         </select>
         {showHelp && (
           <FieldHelp id={helpId}>
-            {helpText ??
-              "Choose only the precision you know; do not invent a missing month or day."}
+            {helpText ?? t("partialDateField.chooseOnlyThePrecisionYou")}
           </FieldHelp>
         )}
       </div>
@@ -198,8 +208,10 @@ export function PartialDateField({
       )}
       {problem && (
         <p className="field-help" id={problemId}>
-          Enter a valid {problem.part} (1–{problem.max}), or change the
-          precision. Nothing is filled in for you.
+          {t("partialDateField.enterAValid1Or", {
+            part: problem.part,
+            max: String(problem.max),
+          })}
         </p>
       )}
     </fieldset>
