@@ -20,23 +20,30 @@ import {
   type PedigreeLink,
 } from "./api";
 import "./crosses.css";
+import { getT } from "../i18n";
+import { crossesCatalog } from "../i18n/catalogs/crosses";
+const t = getT(crossesCatalog);
 
 const GENERATIONS = [2, 3, 4, 5, 6];
 const DEFAULT_GENERATIONS = 4;
 
 const roleLabels: Record<PedigreeLink["role"], string> = {
-  seed: "Seed parent",
-  pollen: "Pollen parent",
-  clone: "Cutting from",
-  group: "Extracted from",
-  origin: "Origin",
+  seed: t("pedigreePanel.seedParent"),
+  pollen: t("pedigreePanel.pollenParent"),
+  clone: t("pedigreePanel.cuttingFrom"),
+  group: t("pedigreePanel.extractedFrom"),
+  origin: t("pedigreePanel.origin"),
 };
 
 function via(link: PedigreeLink): string | null {
   const parts: string[] = [];
   if (link.via_cross)
     parts.push(
-      `Cross ${link.via_cross.code ?? formatPartialDate(link.via_cross.occurred_on)} · ${crossStatusLabels[link.via_cross.status]}`,
+      t("pedigreePanel.cross", {
+        value:
+          link.via_cross.code ?? formatPartialDate(link.via_cross.occurred_on),
+        value2: crossStatusLabels[link.via_cross.status],
+      }),
     );
   if (link.via_seed_lot)
     parts.push(
@@ -104,9 +111,9 @@ export function PedigreePanel({
   return (
     <section className="pedigree" aria-labelledby={headingId}>
       <div className="pedigree__header">
-        <h4 id={headingId}>Pedigree</h4>
+        <h4 id={headingId}>{t("pedigreePanel.pedigree")}</h4>
         <label htmlFor={selectId} className="crosses-card__status">
-          Generations
+          {t("pedigreePanel.generations")}
           <select
             id={selectId}
             value={generations}
@@ -122,24 +129,21 @@ export function PedigreePanel({
           </select>
         </label>
       </div>
-      <p className="field-help">
-        Seed and pollen parents of each generation, from recorded crosses and
-        seed lots.
-      </p>
+      <p className="field-help">{t("pedigreePanel.seedAndPollenParentsOf")}</p>
       {!current ? (
         <p className="field-help" role="status">
-          Loading pedigree…
+          {t("pedigreePanel.loadingPedigree")}
         </p>
       ) : !current.pedigree ? (
         <p role="alert">
-          Could not load the pedigree.{" "}
+          {t("pedigreePanel.couldNotLoadThePedigree")}{" "}
           <button
             type="button"
             onClick={() => {
               setAttempt((value) => value + 1);
             }}
           >
-            Retry
+            {t("pedigreePanel.retry")}
           </button>
         </p>
       ) : (
@@ -188,7 +192,7 @@ export function PedigreeTree({ pedigree }: { pedigree: Pedigree }) {
           {detail && <span className="pedigree__via">{detail}</span>}
           {repeat && (
             <span className="pedigree__via">
-              Shown above; see its parents there.
+              {t("pedigreePanel.shownAboveSeeItsParents")}
             </span>
           )}
         </div>
@@ -204,7 +208,9 @@ export function PedigreeTree({ pedigree }: { pedigree: Pedigree }) {
                       <span className="pedigree__role">
                         {roleLabels[parent.role]}
                       </span>
-                      <span>{parent.leaf?.label ?? "Not recorded"}</span>
+                      <span>
+                        {parent.leaf?.label ?? t("pedigreePanel.notRecorded")}
+                      </span>
                       {via(parent) && (
                         <span className="pedigree__via">{via(parent)}</span>
                       )}
@@ -221,12 +227,15 @@ export function PedigreeTree({ pedigree }: { pedigree: Pedigree }) {
 
   return (
     <>
-      <ul className="pedigree__tree" aria-label="Pedigree tree">
-        <li>{node(pedigree.subject, "This record", null)}</li>
+      <ul
+        className="pedigree__tree"
+        aria-label={t("pedigreePanel.pedigreeTree")}
+      >
+        <li>{node(pedigree.subject, t("pedigreePanel.thisRecord"), null)}</li>
       </ul>
       {pedigree.truncated && (
         <p className="field-help">
-          Older generations are recorded. Choose more generations to see them.
+          {t("pedigreePanel.olderGenerationsAreRecordedChoose")}
         </p>
       )}
     </>

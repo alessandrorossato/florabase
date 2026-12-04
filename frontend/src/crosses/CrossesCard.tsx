@@ -21,6 +21,9 @@ import {
   type ParentKind,
 } from "./api";
 import "./crosses.css";
+import { getT } from "../i18n";
+import { crossesCatalog } from "../i18n/catalogs/crosses";
+const t = getT(crossesCatalog);
 
 const MANUAL: Exclude<CrossStatus, "harvested">[] = [
   "pollinated",
@@ -89,34 +92,37 @@ export function CrossesCard({
         if (isExpectedAuthCancellation(failure)) return;
         if (failure instanceof ApiError && failure.status === 401)
           sessionExpired();
-        else setError(crossError(failure, "Could not change the status."));
+        else
+          setError(
+            crossError(failure, t("crossesCard.couldNotChangeTheStatus")),
+          );
       });
   }
 
   return (
     <section className="crosses-card" aria-labelledby={headingId}>
       <div className="crosses-card__header">
-        <h4 id={headingId}>Crosses</h4>
+        <h4 id={headingId}>{t("crossesCard.crosses")}</h4>
         {canWrite && onRequestCross && (
           <button
             type="button"
             className="button--secondary"
             onClick={onRequestCross}
           >
-            Record a cross…
+            {t("crossesCard.recordACross")}
           </button>
         )}
       </div>
       {!current ? (
         <p className="field-help" role="status">
-          Loading crosses…
+          {t("crossesCard.loadingCrosses")}
         </p>
       ) : !current.list ? (
         <p className="field-help" role="status">
-          Could not load crosses.
+          {t("crossesCard.couldNotLoadCrosses")}
         </p>
       ) : items.length === 0 ? (
-        <p className="field-help">No crosses recorded.</p>
+        <p className="field-help">{t("crossesCard.noCrossesRecorded")}</p>
       ) : (
         <ul className="crosses-card__list">
           {items.map((cross) => {
@@ -127,18 +133,22 @@ export function CrossesCard({
               <li key={cross.id}>
                 <strong>{crossName(cross)}</strong>
                 <span>
-                  {asSeed ? "Seed parent" : "Pollen parent"} ·{" "}
-                  {formatPartialDate(cross.occurred_on)} · Pollen:{" "}
-                  {pollenLabel(cross)}
+                  {asSeed
+                    ? t("crossesCard.seedParent")
+                    : t("crossesCard.pollenParent")}{" "}
+                  {t("crossesCard.pollen", {
+                    partialDate: formatPartialDate(cross.occurred_on),
+                    pollenLabel: pollenLabel(cross),
+                  })}
                 </span>
                 {cross.seed_lots.length > 0 && (
                   <span>
-                    Seed lots:{" "}
+                    {t("crossesCard.seedLots")}{" "}
                     {cross.seed_lots.map((lot, index) => (
                       <span key={lot.id}>
                         {index > 0 && ", "}
                         <a href={recordHref("seed_lot", lot.id)}>
-                          {lot.label ?? "Unlabelled seed lot"}
+                          {lot.label ?? t("crossesCard.unlabelledSeedLot")}
                         </a>
                         {lot.lifecycle === "reversed" && " (reversed)"}
                       </span>
@@ -147,7 +157,7 @@ export function CrossesCard({
                 )}
                 {canWrite && cross.status !== "harvested" ? (
                   <label className="crosses-card__status">
-                    Status
+                    {t("crossesCard.status")}
                     <select
                       value={cross.status}
                       onChange={(event) => {
