@@ -1,0 +1,5 @@
+{
+  "actions.cancel": "Cancel",
+  "items.count": "{count, plural, one {# item} other {# items}}",
+  "items.rich": "Open <link>{name}</link>"
+}
