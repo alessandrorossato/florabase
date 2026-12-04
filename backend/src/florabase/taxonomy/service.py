@@ -14,6 +14,7 @@ from florabase.explore.schemas import CollectionRecordCategory, RepresentationSc
 from florabase.taxonomy.model import WfoLink
 from florabase.taxonomy.schemas import (
     IdentityTaxonomy,
+    TaxonomyConfirmMethod,
     TaxonomyCounts,
     TaxonomyCover,
     TaxonomyEvidence,
@@ -55,7 +56,12 @@ def link_response(link: WfoLink, identity: BotanicalIdentity) -> TaxonomyLink:
 
 
 def confirm(
-    database: Session, identity_id: UUID, payload: TaxonomyLinkWrite, source: WfoSource
+    database: Session,
+    identity_id: UUID,
+    payload: TaxonomyLinkWrite,
+    source: WfoSource,
+    *,
+    method: TaxonomyConfirmMethod | None = None,
 ) -> TaxonomyLink:
     metadata = source.metadata()
     nodes = source.hierarchy([payload.source_taxon_id])
@@ -84,12 +90,16 @@ def confirm(
         database.add(link)
     link.version = uuid7()
     link.external_id = payload.source_taxon_id
-    link.evidence = TaxonomyEvidence(
+    evidence_payload = TaxonomyEvidence(
         source=metadata,
         taxon=nodes[payload.source_taxon_id],
         classification=classification,
         identity_updated_at=identity.updated_at,
+        method=method,
     ).model_dump(mode="json")
+    if method is None:
+        evidence_payload.pop("method", None)
+    link.evidence = evidence_payload
     link.confirmed_at = datetime.now(UTC)
     database.flush()
     return link_response(link, identity)

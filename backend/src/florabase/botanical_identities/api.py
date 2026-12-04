@@ -56,7 +56,9 @@ from florabase.collection_views.schemas import BotanicalIdentityCollectionRespon
 from florabase.collection_views.service import botanical_identity_collection
 from florabase.core.config import Settings, get_settings
 from florabase.db.session import get_database_session
+from florabase.native_range_enrichment.model import WcvpLink
 from florabase.native_range_enrichment.source import WcvpSource
+from florabase.taxonomy.model import WfoLink
 from florabase.taxonomy.source import WfoSource
 
 router = APIRouter(prefix="/botanical-identities", tags=["botanical identities"])
@@ -171,6 +173,21 @@ def _get_identity_synonyms(database: Session, identity: BotanicalIdentity) -> li
     return _synonyms_for_identities(database, [identity]).get(identity.id, [])
 
 
+def _enrichment_review_identity_ids(database: Session, identity_ids: Sequence[UUID]) -> set[UUID]:
+    if not identity_ids:
+        return set()
+    statement = (
+        select(WfoLink.identity_id)
+        .outerjoin(WcvpLink, WcvpLink.identity_id == WfoLink.identity_id)
+        .where(
+            WfoLink.identity_id.in_(identity_ids),
+            WfoLink.evidence["method"].astext == "catalog_selection",
+            WcvpLink.identity_id.is_(None),
+        )
+    )
+    return set(database.scalars(statement))
+
+
 @router.get(
     "",
     response_model=list[BotanicalIdentityResponse],
@@ -184,8 +201,10 @@ def list_all(
     database: Annotated[Session, Depends(get_database_session, scope="function")],
 ) -> list[BotanicalIdentityResponse]:
     directory_rows = list_botanical_identity_directory(database)
-    synonyms_by_id = _synonyms_for_identities(
-        database, [identity for identity, _, _, _ in directory_rows]
+    identities = [identity for identity, _, _, _ in directory_rows]
+    synonyms_by_id = _synonyms_for_identities(database, identities)
+    needs_review_ids = _enrichment_review_identity_ids(
+        database, [identity.id for identity in identities]
     )
 
     return [
@@ -195,6 +214,7 @@ def list_all(
             compact_external_cover_url=compact_external_cover_url,
             collection_counts=counts,
             synonyms=synonyms_by_id.get(botanical_identity.id, []),
+            needs_enrichment_review=botanical_identity.id in needs_review_ids,
         )
         for (
             botanical_identity,
@@ -271,6 +291,8 @@ def read(
     return BotanicalIdentityResponse.from_model(
         botanical_identity,
         synonyms=_get_identity_synonyms(database, botanical_identity),
+        needs_enrichment_review=botanical_identity.id
+        in _enrichment_review_identity_ids(database, [botanical_identity.id]),
     )
 
 
@@ -336,6 +358,8 @@ def update(
     return BotanicalIdentityResponse.from_model(
         updated,
         synonyms=_get_identity_synonyms(database, updated),
+        needs_enrichment_review=updated.id
+        in _enrichment_review_identity_ids(database, [updated.id]),
     )
 
 

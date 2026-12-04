@@ -137,6 +137,7 @@
   "taxonomyScreen.collectionTaxonomyWorkspace": "Collection taxonomy workspace",
   "taxonomyScreen.couldNotLoadCollectionTaxonomy": "Could not load collection taxonomy.",
   "taxonomyScreen.couldNotLoadThisBotanical": "Could not load this botanical identity.",
+  "taxonomyScreen.browseCatalogue": "Browse catalogue",
   "taxonomyScreen.countsAreDistinctIdentities": "Counts are distinct identities",
   "taxonomyScreen.exitFullscreen": "Exit fullscreen",
   "taxonomyScreen.expand": "Expand",

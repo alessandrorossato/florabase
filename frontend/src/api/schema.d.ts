@@ -356,6 +356,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/botanical-identities/from-catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add From Catalog */
+        post: operations["addBotanicalIdentitiesFromCatalog"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/botanical-identities/{botanical_identity_id}": {
         parameters: {
             query?: never;
@@ -2987,6 +3004,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reference-catalog/wfo/families": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Wfo Families */
+        get: operations["listReferenceCatalogWfoFamilies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reference-catalog/wfo/families/{family_id}/genera": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Wfo Family Genera */
+        get: operations["listReferenceCatalogWfoFamilyGenera"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reference-catalog/wfo/genera/{genus_id}/taxa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Wfo Genus Taxa */
+        get: operations["listReferenceCatalogWfoGenusTaxa"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reference-catalog/wfo/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search Wfo Catalog */
+        get: operations["searchReferenceCatalogWfo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/saved-views": {
         parameters: {
             query?: never;
@@ -4446,6 +4531,8 @@ export interface components {
             merged_at?: string | null;
             /** Merged Into Id */
             merged_into_id?: string | null;
+            /** Needs Enrichment Review */
+            needs_enrichment_review?: boolean;
             /** Scientific Name */
             scientific_name: string;
             /** Synonyms */
@@ -4717,6 +4804,91 @@ export interface components {
             /** Kept Count */
             kept_count: number;
         };
+        /** BulkCatalogAddEntry */
+        BulkCatalogAddEntry: {
+            /**
+             * Applied Place Count
+             * @default 0
+             */
+            applied_place_count: number;
+            /** Error Code */
+            error_code?: string | null;
+            /** Existing Identity Id */
+            existing_identity_id?: string | null;
+            /** Existing Identity Updated At */
+            existing_identity_updated_at?: string | null;
+            /** Identity Id */
+            identity_id?: string | null;
+            /** Message */
+            message?: string | null;
+            /**
+             * Native Range Status
+             * @enum {string}
+             */
+            native_range_status: "applied" | "skipped_by_option" | "skipped_non_empty" | "no_mappable_ranges" | "not_applicable" | "failed";
+            /** Requested Wfo Id */
+            requested_wfo_id: string;
+            /** Resolved Wfo Id */
+            resolved_wfo_id?: string | null;
+            /** Scientific Name */
+            scientific_name?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "created" | "needs_review" | "already_in_collection" | "conflict" | "failed";
+            /** Wcvp Classifier Outcome */
+            wcvp_classifier_outcome?: ("auto_eligible" | "already_linked" | "review_required" | "ambiguous" | "ineligible" | "no_match" | "source_unavailable") | null;
+            /** Wcvp Reason Codes */
+            wcvp_reason_codes?: string[];
+            /**
+             * Wcvp Status
+             * @enum {string}
+             */
+            wcvp_status: "linked" | "needs_review" | "unavailable" | "preparing" | "skipped" | "failed";
+            /**
+             * Wfo Status
+             * @enum {string}
+             */
+            wfo_status: "linked" | "already_linked" | "skipped" | "failed";
+        };
+        /** BulkCatalogAddRequest */
+        BulkCatalogAddRequest: {
+            /**
+             * Apply Native Range
+             * @default true
+             */
+            apply_native_range: boolean;
+            /** Wfo Ids */
+            wfo_ids: string[];
+        };
+        /** BulkCatalogAddResponse */
+        BulkCatalogAddResponse: {
+            /** Results */
+            results: components["schemas"]["BulkCatalogAddEntry"][];
+            summary: components["schemas"]["BulkCatalogAddSummary"];
+            /** Wcvp Available */
+            wcvp_available: boolean;
+            /** Wfo Checksum */
+            wfo_checksum: string;
+            /** Wfo Version */
+            wfo_version: string;
+        };
+        /** BulkCatalogAddSummary */
+        BulkCatalogAddSummary: {
+            /** Already In Collection */
+            already_in_collection: number;
+            /** Conflict */
+            conflict: number;
+            /** Created */
+            created: number;
+            /** Failed */
+            failed: number;
+            /** Needs Review */
+            needs_review: number;
+            /** Requested */
+            requested: number;
+        };
         /** BulkLocationApplyRequest */
         BulkLocationApplyRequest: {
             /**
@@ -4835,6 +5007,51 @@ export interface components {
              * @enum {string}
              */
             kind: "seed_lot" | "sowing" | "plant" | "plant_group" | "harvest_inventory" | "vegetative_lot";
+        };
+        /** CatalogPageResponse */
+        CatalogPageResponse: {
+            /** Items */
+            items: components["schemas"]["CatalogTaxonRow"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+            /**
+             * Partial
+             * @default false
+             */
+            partial: boolean;
+            source: components["schemas"]["WfoMetadata"];
+            /** Wcvp Available */
+            wcvp_available: boolean;
+            /** Wcvp Preparing */
+            wcvp_preparing: boolean;
+        };
+        /** CatalogTaxonRow */
+        CatalogTaxonRow: {
+            /** Accepted Id */
+            accepted_id?: string | null;
+            /** Accepted Name */
+            accepted_name?: string | null;
+            /** Authorship */
+            authorship: string;
+            /** Family */
+            family?: string | null;
+            /** Id */
+            id: string;
+            /** In Collection Identity Id */
+            in_collection_identity_id?: string | null;
+            /** Rank */
+            rank: string;
+            /** Scientific Name */
+            scientific_name: string;
+            /** Selectable */
+            selectable: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "accepted" | "synonym" | "unplaced";
+            /** Unselectable Reason */
+            unselectable_reason?: "unplaced_no_accepted_target" | null;
         };
         /** ChangePasswordRequest */
         ChangePasswordRequest: {
@@ -10888,6 +11105,8 @@ export interface components {
              * Format: date-time
              */
             identity_updated_at: string;
+            /** Method */
+            method?: ("manual_confirm" | "catalog_selection") | null;
             source: components["schemas"]["WfoMetadata"];
             taxon: components["schemas"]["WfoTaxon"];
         };
@@ -12798,6 +13017,71 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["InternalErrorResponse"];
                 };
+            };
+        };
+    };
+    addBotanicalIdentitiesFromCatalog: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkCatalogAddRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkCatalogAddResponse"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+            /** @description WFO index unavailable or preparing */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -21910,6 +22194,277 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["InternalErrorResponse"];
                 };
+            };
+        };
+    };
+    listReferenceCatalogWfoFamilies: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogPageResponse"];
+                };
+            };
+            /** @description Invalid pagination cursor */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+            /** @description WFO index unavailable or preparing */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listReferenceCatalogWfoFamilyGenera: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                family_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogPageResponse"];
+                };
+            };
+            /** @description Invalid pagination cursor */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Accepted WFO family not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+            /** @description WFO index unavailable or preparing */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listReferenceCatalogWfoGenusTaxa: {
+        parameters: {
+            query?: {
+                rank?: ("species" | "variety" | "subspecies" | "form" | "genus" | "section" | "subvariety" | "unranked" | "subgenus" | "family" | "prole" | "tribe" | "subtribe" | "series" | "subsection" | "subfamily" | "subform" | "order" | "lusus" | "subseries" | "suborder" | "subclass" | "class" | "supertribe" | "phylum" | "convar" | "superorder" | "subkingdom" | "kingdom") | null;
+                include_synonyms?: boolean;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                genus_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogPageResponse"];
+                };
+            };
+            /** @description Invalid pagination cursor */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Accepted WFO genus not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+            /** @description WFO index unavailable or preparing */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    searchReferenceCatalogWfo: {
+        parameters: {
+            query: {
+                q: string;
+                rank?: ("species" | "variety" | "subspecies" | "form" | "genus" | "section" | "subvariety" | "unranked" | "subgenus" | "family" | "prole" | "tribe" | "subtribe" | "series" | "subsection" | "subfamily" | "subform" | "order" | "lusus" | "subseries" | "suborder" | "subclass" | "class" | "supertribe" | "phylum" | "convar" | "superorder" | "subkingdom" | "kingdom") | null;
+                include_synonyms?: boolean;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogPageResponse"];
+                };
+            };
+            /** @description Invalid pagination cursor */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+            /** @description WFO index unavailable or preparing */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
