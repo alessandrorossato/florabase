@@ -1,5 +1,9 @@
 import type { Activity } from "./api";
 import { localDay, validDay, validMonth } from "./calendar";
+import { getT } from "../i18n";
+import { scheduleCatalog } from "../i18n/catalogs/schedule";
+const t = getT(scheduleCatalog);
+
 export { localDay } from "./calendar";
 
 export const activityLabels = {
@@ -146,11 +150,11 @@ export function targetHref(target: { kind: TargetKind; id: string }): string {
 }
 
 export function activityState(item: Activity, today: string): string {
-  if (item.status === "completed") return "Completed";
-  if (item.status === "cancelled") return "Cancelled";
-  if (item.due_on < today) return "Planned · Overdue";
-  if (item.due_on === today) return "Planned · Due today";
-  return "Planned";
+  if (item.status === "completed") return t("state.completed");
+  if (item.status === "cancelled") return t("state.cancelled");
+  if (item.due_on < today) return t("state.plannedOverdue");
+  if (item.due_on === today) return t("state.plannedDueToday");
+  return t("state.planned");
 }
 
 /** Whole calendar days from `from` to `to` (both YYYY-MM-DD), independent of time zone. */
@@ -167,7 +171,7 @@ function dayDistance(from: string, to: string): number {
 export function activityAge(item: Activity, today: string): string | null {
   if (item.status !== "planned") return null;
   const days = dayDistance(today, item.due_on);
-  if (days === 0) return "Due today";
+  if (days === 0) return t("state.dueToday");
   if (days < 0)
     return `${String(-days)} ${days === -1 ? "day" : "days"} overdue`;
   return `in ${String(days)} ${days === 1 ? "day" : "days"}`;
