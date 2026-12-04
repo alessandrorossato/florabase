@@ -26,6 +26,9 @@ import {
 } from "./format";
 import "./identifications.css";
 import { ReidentifyDialog } from "./ReidentifyDialog";
+import { getT } from "../i18n";
+import { identificationsCatalog } from "../i18n/catalogs/identifications";
+const t = getT(identificationsCatalog);
 
 function formatEntryDate(entry: IdentificationResponse): string {
   if (entry.determined_on) {
@@ -34,11 +37,11 @@ function formatEntryDate(entry: IdentificationResponse): string {
   if (entry.is_backfilled) {
     return BACKFILLED_DATE_NOTICE;
   }
-  return "Date not recorded";
+  return t("identificationCard.dateNotRecorded");
 }
 
 export function ReadOnlyIdentityField({
-  label = "Botanical identity",
+  label = t("identificationCard.botanicalIdentity"),
   displayLabel,
   onReidentify,
   disabled = false,
@@ -59,13 +62,12 @@ export function ReadOnlyIdentityField({
             className="button--secondary"
             onClick={onReidentify}
           >
-            Re-identify…
+            {t("identificationCard.reIdentify")}
           </button>
         )}
       </div>
       <p className="field-help">
-        Change the taxon via Re-identify so previous names and basis stay in
-        history.
+        {t("identificationCard.changeTheTaxonViaRe")}
       </p>
     </div>
   );
@@ -143,7 +145,7 @@ export function IdentificationCard({
         setFetchState({
           key: fetchKey,
           history: null,
-          error: "Could not load identification history.",
+          error: t("identificationCard.couldNotLoadIdentificationHistory"),
         });
       },
     );
@@ -186,7 +188,7 @@ export function IdentificationCard({
     <section className="identification-card" aria-labelledby={headingId}>
       <div className="identification-card__header">
         <div className="identification-card__title-group">
-          <h4 id={headingId}>Identification</h4>
+          <h4 id={headingId}>{t("identificationCard.identification")}</h4>
           {current && isProvisionalQualifier(current.qualifier) && (
             <span className="identification-badge identification-badge--provisional">
               {formatQualifierShort(current.qualifier)}
@@ -203,7 +205,7 @@ export function IdentificationCard({
                 setEditing(current);
               }}
             >
-              Edit details
+              {t("identificationCard.editDetails")}
             </button>
             <button
               ref={reidentifyButtonRef}
@@ -214,7 +216,7 @@ export function IdentificationCard({
                 else setReidentifyingLocal(true);
               }}
             >
-              Re-identify…
+              {t("identificationCard.reIdentify")}
             </button>
           </div>
         )}
@@ -222,7 +224,7 @@ export function IdentificationCard({
 
       {loading && !history ? (
         <p className="field-help" role="status">
-          Loading identification…
+          {t("identificationCard.loadingIdentification")}
         </p>
       ) : error && !history ? (
         <div>
@@ -236,55 +238,59 @@ export function IdentificationCard({
               setReloadTick((n) => n + 1);
             }}
           >
-            Retry
+            {t("identificationCard.retry")}
           </button>
         </div>
       ) : current ? (
         <>
           <dl className="detail-grid identification-card__summary">
             <div>
-              <dt>Current name</dt>
+              <dt>{t("identificationCard.currentName")}</dt>
               <dd className="identification-card__name-row">
                 <a href={`#/identities/${current.botanical_identity_id}`}>
                   <BotanicalName label={current.qualified_display_label} />
                 </a>
                 {current.received_as && (
-                  <span className="identification-badge">Received as</span>
+                  <span className="identification-badge">
+                    {t("identificationCard.receivedAs")}
+                  </span>
                 )}
                 {current.is_backfilled && (
-                  <span className="identification-badge">Backfilled</span>
+                  <span className="identification-badge">
+                    {t("identificationCard.backfilled")}
+                  </span>
                 )}
               </dd>
             </div>
             <div>
-              <dt>Basis</dt>
+              <dt>{t("identificationCard.basis")}</dt>
               <dd>{formatBasis(current.basis)}</dd>
             </div>
             {isProvisionalQualifier(current.qualifier) && (
               <div>
-                <dt>Qualifier</dt>
+                <dt>{t("identificationCard.qualifier")}</dt>
                 <dd>{formatQualifier(current.qualifier)}</dd>
               </div>
             )}
             <div>
-              <dt>Determined on</dt>
+              <dt>{t("identificationCard.determinedOn")}</dt>
               <dd>{formatEntryDate(current)}</dd>
             </div>
             {current.determined_by && (
               <div>
-                <dt>Determined by</dt>
+                <dt>{t("identificationCard.determinedBy")}</dt>
                 <dd>{current.determined_by}</dd>
               </div>
             )}
             {current.verification_level !== null && (
               <div>
-                <dt>Verification level</dt>
+                <dt>{t("identificationCard.verificationLevel")}</dt>
                 <dd>{formatVerificationLevel(current.verification_level)}</dd>
               </div>
             )}
             {current.remarks && (
               <div>
-                <dt>Remarks</dt>
+                <dt>{t("identificationCard.remarks")}</dt>
                 <dd>
                   <p className="identification-card__remarks">
                     {current.remarks}
@@ -306,7 +312,7 @@ export function IdentificationCard({
                 setDeleteError(null);
               }}
             >
-              History ({total})
+              {t("identificationCard.history", { total: String(total) })}
             </button>
           </div>
 
@@ -322,7 +328,7 @@ export function IdentificationCard({
                       <div className="identification-history__pills">
                         {item.is_current && (
                           <span className="identification-badge identification-badge--current">
-                            Current
+                            {t("identificationCard.current")}
                           </span>
                         )}
                         {isProvisionalQualifier(item.qualifier) && (
@@ -332,12 +338,12 @@ export function IdentificationCard({
                         )}
                         {item.received_as && (
                           <span className="identification-badge">
-                            Received as
+                            {t("identificationCard.receivedAs")}
                           </span>
                         )}
                         {item.is_backfilled && (
                           <span className="identification-badge">
-                            Backfilled
+                            {t("identificationCard.backfilled")}
                           </span>
                         )}
                       </div>
@@ -353,14 +359,24 @@ export function IdentificationCard({
                             setDeleteError(null);
                           }}
                         >
-                          Remove
+                          {t("identificationCard.remove")}
                         </button>
                       )}
                   </div>
                   <p className="identification-history__meta">
-                    <span>Basis: {formatBasis(item.basis)}</span>
+                    <span>
+                      {t("identificationCard.basis2", {
+                        basis: formatBasis(item.basis),
+                      })}
+                    </span>
                     <span>{formatEntryDate(item)}</span>
-                    {item.determined_by && <span>By {item.determined_by}</span>}
+                    {item.determined_by && (
+                      <span>
+                        {t("identificationCard.by", {
+                          determined_by: item.determined_by,
+                        })}
+                      </span>
+                    )}
                     {item.verification_level !== null && (
                       <span>
                         {formatVerificationLevel(item.verification_level)}
@@ -376,11 +392,14 @@ export function IdentificationCard({
                     <div
                       className="identification-history__confirm"
                       role="region"
-                      aria-label="Confirm identification removal"
+                      aria-label={t(
+                        "identificationCard.confirmIdentificationRemoval",
+                      )}
                     >
                       <p>
-                        Remove this identification and restore the previous
-                        identification as current?
+                        {t(
+                          "identificationCard.removeThisIdentificationAndRestore",
+                        )}
                       </p>
                       {deleteError && (
                         <p className="form-error" role="alert">
@@ -397,7 +416,7 @@ export function IdentificationCard({
                             setDeleteError(null);
                           }}
                         >
-                          Cancel
+                          {t("identificationCard.cancel")}
                         </button>
                         <button
                           type="button"
@@ -406,8 +425,8 @@ export function IdentificationCard({
                           onClick={() => void handleDelete(item.id)}
                         >
                           {deleting
-                            ? "Removing…"
-                            : "Remove and restore previous"}
+                            ? t("identificationCard.removing")
+                            : t("identificationCard.removeAndRestorePrevious")}
                         </button>
                       </div>
                     </div>

@@ -4,6 +4,9 @@ import {
   requestJson,
   type ProtectedRequestCapability,
 } from "../auth/api";
+import { getT } from "../i18n";
+import { identificationsCatalog } from "../i18n/catalogs/identifications";
+const t = getT(identificationsCatalog);
 
 export type IdentificationBasis = components["schemas"]["IdentificationBasis"];
 export type IdentificationQualifier =
@@ -114,11 +117,11 @@ export function identificationErrorMessage(error: unknown): string {
       }
     }
     if (error.status === 404) {
-      return "This record or identification could not be found.";
+      return t("api.thisRecordOrIdentificationCould");
     }
     if (error.status === 409) {
-      return "This identification changed or cannot be modified. Refresh and try again.";
+      return t("api.thisIdentificationChangedOrCannot");
     }
   }
-  return "Florabase could not save this identification. Please try again.";
+  return t("api.florabaseCouldNotSaveThis");
 }
