@@ -1,4 +1,7 @@
 import type { components } from "../api/schema";
+import { getT } from "../i18n";
+import { historyCatalog } from "../i18n/catalogs/history";
+const t = getT(historyCatalog);
 
 export type Category = components["schemas"]["HistoryCategory"];
 export type SubjectKind = components["schemas"]["HistorySubjectKind"];
@@ -18,22 +21,22 @@ export const categories: Category[] = [
 ];
 export const categoryLabels: Record<Category, string> = {
   event: "Journal",
-  propagation: "Propagation",
-  germination: "Germination",
-  harvest: "Harvests",
-  material: "Stored material",
-  schedule: "Schedule completions",
+  propagation: t("state.propagation"),
+  germination: t("state.germination"),
+  harvest: t("state.harvests"),
+  material: t("state.storedMaterial"),
+  schedule: t("state.scheduleCompletions"),
 };
 export const subjectLabels: Record<SubjectKind, string> = {
-  plant: "Plant",
-  plant_group: "Plant group",
-  sowing: "Sowing",
-  vegetative_lot: "Vegetative lot",
-  propagation_attempt: "Rooting attempt",
-  harvest: "Harvest",
-  harvest_inventory: "Stored material",
-  seed_lot: "Seed lot",
-  scheduled_activity: "Scheduled activity",
+  plant: t("state.plant"),
+  plant_group: t("state.plantGroup"),
+  sowing: t("state.sowing"),
+  vegetative_lot: t("state.vegetativeLot"),
+  propagation_attempt: t("state.rootingAttempt"),
+  harvest: t("state.harvest"),
+  harvest_inventory: t("state.storedMaterial"),
+  seed_lot: t("state.seedLot"),
+  scheduled_activity: t("state.scheduledActivity"),
 };
 const validYear = (value: unknown): value is number =>
   typeof value === "number" &&

@@ -1,5 +1,8 @@
 import type { HistoryEntry } from "./api";
 import { formatPartialDate } from "../events/eventData";
+import { getT } from "../i18n";
+import { historyCatalog } from "../i18n/catalogs/history";
+const t = getT(historyCatalog);
 
 export function historyOrigin(entry: HistoryEntry) {
   if (entry.source_kind === "event") {
@@ -7,8 +10,12 @@ export function historyOrigin(entry: HistoryEntry) {
       entry.status !== null ||
       ["extraction", "reintegration"].includes(entry.subtype);
     return {
-      surface: operation ? "History" : "Journal",
-      label: operation ? "Collection operation" : "Journal",
+      surface: operation
+        ? t("presentation.history")
+        : t("presentation.journal"),
+      label: operation
+        ? t("presentation.collectionOperation")
+        : t("presentation.journal"),
     };
   }
   const labels = {
@@ -20,7 +27,10 @@ export function historyOrigin(entry: HistoryEntry) {
     conversion: "Stored material",
     scheduled_activity: "Scheduled activity",
   } as const;
-  return { surface: "History", label: labels[entry.source_kind] };
+  return {
+    surface: t("presentation.history"),
+    label: labels[entry.source_kind],
+  };
 }
 
 export function historyDateLabel(entry: HistoryEntry): string {
@@ -30,8 +40,10 @@ export function historyDateLabel(entry: HistoryEntry): string {
       timeZone: "UTC",
     }).format(new Date(value));
   if (entry.source_kind === "scheduled_activity" && entry.occurred_at)
-    return `Completion recorded ${utcDay(entry.occurred_at)} (UTC)`;
+    return t("presentation.completionRecordedUtc", {
+      utcDay: utcDay(entry.occurred_at),
+    });
   return entry.date_basis === "recorded"
-    ? `Recorded ${utcDay(entry.recorded_at)} (UTC)`
+    ? t("presentation.recordedUtc", { utcDay: utcDay(entry.recorded_at) })
     : formatPartialDate(entry.occurred_on);
 }
