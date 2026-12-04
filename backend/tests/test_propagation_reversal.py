@@ -99,6 +99,8 @@ def database_for(
     def _scalar(stmt: object, *_args: object, **_kwargs: object) -> object:
         if "identifications" in str(stmt):
             return 1
+        if "FROM crosses" in str(stmt):
+            return None
         return next(scalar_queue)
 
     db.scalar.side_effect = _scalar
@@ -109,6 +111,7 @@ def database_for(
             queries.extend([children or [], []])
         else:
             queries.append([uuid7()] if produced else [])
+            queries.append([])  # CROSS-001: no seed lot names the result as pollen parent
             queries.append([])
             if kind == "plant_group":
                 queries.append(children or [])

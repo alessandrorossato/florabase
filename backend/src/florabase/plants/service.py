@@ -4,14 +4,16 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import case, desc, func, select
+from sqlalchemy import case, desc, func, or_, select
 from sqlalchemy.orm import Session, aliased
 from sqlalchemy.sql import Select
 
+from florabase.acquisitions.service import decorate as decorate_acquisitions
 from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.botanical_identities.schemas import BotanicalIdentityResponse
 from florabase.botanical_identities.service import get_active_botanical_identity
 from florabase.collection_photos.primary import primary_summaries
+from florabase.crosses.model import Cross
 from florabase.cuttings.model import VegetativeLot
 from florabase.events.model import Event, EventKind
 from florabase.geographic_places.model import GeographicPlace
@@ -639,6 +641,31 @@ def evaluate_reintegration(
         )
 
     if database.scalar(
+        select(func.count())
+        .select_from(SeedLot)
+        .join(Cross, Cross.id == SeedLot.cross_id)
+        .where(Cross.pollen_plant_id == plant.id)
+    ):
+        reasons.append(
+            _reason(
+                "pollen_parent_of_seed_lot",
+                "This Plant is the pollen parent of one or more SeedLots, so its extraction "
+                "cannot be reintegrated.",
+            )
+        )
+    if database.scalar(
+        select(Cross.id)
+        .where(or_(Cross.seed_plant_id == plant.id, Cross.pollen_plant_id == plant.id))
+        .limit(1)
+    ):
+        reasons.append(
+            _reason(
+                "cross_recorded",
+                "This Plant is a parent of a recorded cross, so its extraction cannot be "
+                "reintegrated.",
+            )
+        )
+    if database.scalar(
         select(VegetativeLot.id).where(VegetativeLot.mother_plant_id == plant.id).limit(1)
     ):
         reasons.append(
@@ -1171,7 +1198,7 @@ def plant_responses(database: Session, projections: list[PlantProjection]) -> li
         if site_models
         else {}
     )
-    return [
+    responses = [
         PlantResponse(
             primary_photo=primary_by_id.get(item.plant.id),
             identification_qualifier=qualifiers_by_id.get(
@@ -1220,6 +1247,7 @@ def plant_responses(database: Session, projections: list[PlantProjection]) -> li
         )
         for item in projections
     ]
+    return list(decorate_acquisitions(database, "plant", responses))
 
 
 def plant_group_responses(
@@ -1285,7 +1313,7 @@ def plant_group_responses(
                 lifecycle=item.plant_group.lifecycle,
             )
         )
-    return result
+    return list(decorate_acquisitions(database, "plant_group", result))
 
 
 def _lock_forward_sowing(database: Session, sowing_id: UUID | None) -> None:

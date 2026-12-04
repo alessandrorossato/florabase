@@ -16,6 +16,15 @@ import type { IdentificationQualifier } from "../../identifications/api";
 import { ReadOnlyIdentityField } from "../../identifications/IdentificationCard";
 import { formatQualifiedName } from "../../identifications/format";
 import type { LocationResponse, LocationUsageScope } from "../../locations/api";
+import { ProvenanceQuestion } from "../../acquisitions/ProvenanceQuestion";
+import {
+  acquisitionPayload,
+  blankAccession,
+  cuttingSource,
+  revealedFields,
+  type AccessionDraft,
+  type ProvenanceAnswer,
+} from "../../acquisitions/provenance";
 import { OrderPicker } from "../../orders/OrderPicker";
 import type { PlantGroupResponse, PlantResponse } from "../../plants/api";
 import type { ProvenanceSiteResponse } from "../../provenance-sites/api";
@@ -445,10 +454,15 @@ function ExternalOriginFields({
   lot,
   change,
   disabled,
+  showSupplier = true,
+  showPlace = true,
 }: {
   lot: LotWrite;
   change: (lot: LotWrite) => void;
   disabled: boolean;
+  /** ACQUISITION-001: the create question reveals only the fields its answer needs. */
+  showSupplier?: boolean;
+  showPlace?: boolean;
 }) {
   const [suppliers, retrySuppliers] =
     useCuttingData<SupplierListResponse[]>("/api/v1/suppliers");
@@ -477,19 +491,20 @@ function ExternalOriginFields({
   }
   return (
     <>
-      {suppliers.state === "error" && (
+      {showSupplier && suppliers.state === "error" && (
         <ErrorState onRetry={retrySuppliers}>
           Could not load suppliers.
         </ErrorState>
       )}
-      {picker(
-        "Supplier",
-        suppliers.state === "ready"
-          ? suppliers.value.map((item) => ({ id: item.id, label: item.name }))
-          : [],
-        "supplier_id",
-      )}
-      {lot.source_kind === "purchased" && (
+      {showSupplier &&
+        picker(
+          "Supplier",
+          suppliers.state === "ready"
+            ? suppliers.value.map((item) => ({ id: item.id, label: item.name }))
+            : [],
+          "supplier_id",
+        )}
+      {showSupplier && lot.source_kind === "purchased" && (
         <OrderPicker
           value={lot.order_id ?? ""}
           disabled={disabled}
@@ -504,35 +519,44 @@ function ExternalOriginFields({
           }
         />
       )}
-      {places.state === "error" && (
+      {showPlace && places.state === "error" && (
         <ErrorState onRetry={retryPlaces}>
           Could not load geographic places.
         </ErrorState>
       )}
-      {picker(
-        "Geographic place",
-        places.state === "ready"
-          ? places.value.map((item) => ({
-              id: item.id,
-              label: item.display_path,
-            }))
-          : [],
-        "material_provenance_place_id",
-      )}
-      {sites.state === "error" && (
+      {showPlace &&
+        picker(
+          "Geographic place",
+          places.state === "ready"
+            ? places.value.map((item) => ({
+                id: item.id,
+                label: item.display_path,
+              }))
+            : [],
+          "material_provenance_place_id",
+        )}
+      {showPlace && sites.state === "error" && (
         <ErrorState onRetry={retrySites}>
           Could not load provenance sites.
         </ErrorState>
       )}
-      {picker(
-        "Provenance site",
-        sites.state === "ready"
-          ? sites.value.map((item) => ({ id: item.id, label: item.name }))
-          : [],
-        "provenance_site_id",
-      )}
+      {showPlace &&
+        picker(
+          "Provenance site",
+          sites.state === "ready"
+            ? sites.value.map((item) => ({ id: item.id, label: item.name }))
+            : [],
+          "provenance_site_id",
+        )}
     </>
   );
+}
+
+/** ACQUISITION-001: the create form's answer to "Where did it come from?". */
+export interface LotProvenance {
+  answer: ProvenanceAnswer;
+  accession: AccessionDraft;
+  onChange: (answer: ProvenanceAnswer, accession: AccessionDraft) => void;
 }
 
 export function LotFields({
@@ -542,10 +566,16 @@ export function LotFields({
   identityReadOnly,
   children,
   locationField,
+  provenance,
+  wild = false,
 }: {
   lot: LotWrite;
   change: (lot: LotWrite) => void;
   disabled: boolean;
+  /** Create only: replaces the Source choice with the provenance question. */
+  provenance?: LotProvenance;
+  /** Edit only: the lot has its own W acquisition, so "Self-collected" reads as wild. */
+  wild?: boolean;
   /** Edit mode (MOVE-001): wraps the picker in the read-only Move… field. */
   locationField?: (picker: ReactNode) => ReactNode;
   identityReadOnly?: {
@@ -582,42 +612,117 @@ export function LotFields({
             change({ ...lot, material_type });
           }}
         />
-        <Choice
-          label="Source"
-          items={choices(sourceLabels)}
-          value={lot.source_kind}
-          onChange={(source_kind) => {
-            change({
-              ...lot,
-              source_kind,
-              source_detail: null,
-              mother_plant_id: null,
-              mother_plant_group_id: null,
-              supplier_id: null,
-              order_id: null,
-              material_provenance_place_id: null,
-              provenance_site_id: null,
-            });
-          }}
-        />
-        {lot.source_kind === "collection_produced" ? (
-          <MotherPicker
-            lot={lot}
-            change={change}
+        {provenance ? (
+          <ProvenanceQuestion
+            answer={provenance.answer}
+            onAnswer={(answer) => {
+              const shown = revealedFields(answer);
+              provenance.onChange(answer, provenance.accession);
+              change({
+                ...lot,
+                source_kind: cuttingSource(answer),
+                source_detail: answer === "other" ? lot.source_detail : null,
+                mother_plant_id: null,
+                mother_plant_group_id: null,
+                supplier_id: shown.supplier ? lot.supplier_id : null,
+                order_id: shown.order ? lot.order_id : null,
+                material_provenance_place_id: shown.place
+                  ? lot.material_provenance_place_id
+                  : null,
+                provenance_site_id: shown.place ? lot.provenance_site_id : null,
+              });
+            }}
+            accession={provenance.accession}
+            onAccession={(accession) => {
+              provenance.onChange(provenance.answer, accession);
+            }}
+            inherits={knownMother}
             disabled={disabled}
-            preserveIdentity={Boolean(identityReadOnly)}
-          />
-        ) : (
-          <ExternalOriginFields lot={lot} change={change} disabled={disabled} />
-        )}
-        {lot.source_kind === "other" && (
-          <TextField
-            label="Source detail"
-            value={lot.source_detail}
-            onChange={(source_detail) => {
-              change({ ...lot, source_detail });
+            slots={{
+              own: (
+                <MotherPicker
+                  lot={lot}
+                  change={change}
+                  disabled={disabled}
+                  preserveIdentity={Boolean(identityReadOnly)}
+                />
+              ),
+              detail: (
+                <TextField
+                  label="Source detail"
+                  value={lot.source_detail}
+                  onChange={(source_detail) => {
+                    change({ ...lot, source_detail });
+                  }}
+                />
+              ),
+              supplier: (
+                <ExternalOriginFields
+                  lot={lot}
+                  change={change}
+                  disabled={disabled}
+                  showSupplier
+                  showPlace={revealedFields(provenance.answer).place}
+                />
+              ),
+              place: revealedFields(provenance.answer).supplier ? undefined : (
+                <ExternalOriginFields
+                  lot={lot}
+                  change={change}
+                  disabled={disabled}
+                  showSupplier={false}
+                />
+              ),
             }}
           />
+        ) : (
+          <>
+            <Choice
+              label="Source"
+              items={choices(
+                wild
+                  ? { ...sourceLabels, self_collected: "Collected in the wild" }
+                  : sourceLabels,
+              )}
+              value={lot.source_kind}
+              onChange={(source_kind) => {
+                change({
+                  ...lot,
+                  source_kind,
+                  source_detail: null,
+                  mother_plant_id: null,
+                  mother_plant_group_id: null,
+                  supplier_id: null,
+                  order_id: null,
+                  material_provenance_place_id: null,
+                  provenance_site_id: null,
+                });
+              }}
+            />
+            {lot.source_kind === "collection_produced" ? (
+              <MotherPicker
+                lot={lot}
+                change={change}
+                disabled={disabled}
+                preserveIdentity={Boolean(identityReadOnly)}
+              />
+            ) : (
+              <ExternalOriginFields
+                lot={lot}
+                change={change}
+                disabled={disabled}
+              />
+            )}
+            {lot.source_kind === "other" && (
+              <TextField
+                label="Source detail"
+                value={lot.source_detail}
+                onChange={(source_detail) => {
+                  change({ ...lot, source_detail });
+                }}
+              />
+            )}
+          </>
         )}
         {identityReadOnly ? (
           <ReadOnlyIdentityField
@@ -716,6 +821,10 @@ export function CuttingForm({
     mother_plant_id: sourceType === "plant" ? sourceId : undefined,
     mother_plant_group_id: sourceType === "plant_group" ? sourceId : undefined,
   });
+  const [provenance, setProvenance] = useState<{
+    answer: ProvenanceAnswer;
+    accession: AccessionDraft;
+  }>({ answer: sourceId ? "own" : "unknown", accession: blankAccession() });
   const [immediate, setImmediate] = useState(Boolean(sourceId));
   const [sameDate, setSameDate] = useState(true);
   const [useAll, setUseAll] = useState(true);
@@ -737,12 +846,17 @@ export function CuttingForm({
     }
     setPending(true);
     setError("");
+    // ACQUISITION-001: the inline acquisition, only when the answer records one.
+    const acquisition = knownMother
+      ? null
+      : acquisitionPayload(provenance.answer, provenance.accession);
+    const lotPayload: LotWrite = acquisition ? { ...lot, acquisition } : lot;
     try {
       if (immediate) {
         const result = await saveCutting<Schema["AttemptTransitionResponse"]>(
           `${attempts}/fast-create`,
           {
-            vegetative_lot: lot,
+            vegetative_lot: lotPayload,
             source_adjustment: useAll
               ? { mode: "use_all" }
               : { mode: "partial", resulting_quantity: remainder },
@@ -764,7 +878,7 @@ export function CuttingForm({
       } else {
         const result = await saveCutting<Schema["VegetativeLotResponse"]>(
           lots,
-          lot,
+          lotPayload,
         );
         setRecordRoute(`#/cuttings/lots/${result.id}`, true);
       }
@@ -787,7 +901,17 @@ export function CuttingForm({
         }}
       >
         <fieldset disabled={pending} className="form-section">
-          <LotFields lot={lot} change={setLot} disabled={pending}>
+          <LotFields
+            lot={lot}
+            change={setLot}
+            disabled={pending}
+            provenance={{
+              ...provenance,
+              onChange: (answer, accession) => {
+                setProvenance({ answer, accession });
+              },
+            }}
+          >
             <QuantityField
               label="Initial lot quantity"
               value={lot.initial_quantity}

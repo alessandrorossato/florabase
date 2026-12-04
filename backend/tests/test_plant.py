@@ -330,7 +330,12 @@ def test_api_routes_success_not_found_reference_and_owner_errors(
     assert api.read_plant(plant.id, actor, database).id == plant.id
     assert (
         api.update_one_plant(
-            plant.id, PlantUpdate.model_validate(plant_write.model_dump()), actor, database
+            plant.id,
+            PlantUpdate.model_validate(
+                plant_write.model_dump(exclude={"acquisition_id", "acquisition"})
+            ),
+            actor,
+            database,
         ).id
         == plant.id
     )
@@ -338,7 +343,12 @@ def test_api_routes_success_not_found_reference_and_owner_errors(
     assert api.read_plant_group(group.id, actor, database).id == group.id
     assert (
         api.update_one_plant_group(
-            group.id, PlantGroupUpdate.model_validate(group_write.model_dump()), actor, database
+            group.id,
+            PlantGroupUpdate.model_validate(
+                group_write.model_dump(exclude={"acquisition_id", "acquisition"})
+            ),
+            actor,
+            database,
         ).id
         == group.id
     )
@@ -498,7 +508,8 @@ def reintegration_database(
     later_events: list[Event] | None = None,
 ) -> MagicMock:
     database = MagicMock()
-    database.scalar.side_effect = [receipt, group, plant, seed_lot_count, None, cutoff]
+    # CROSS-001: two cross lookups (pollen parent of a lot, parent of a cross) follow the lot count.
+    database.scalar.side_effect = [receipt, group, plant, seed_lot_count, 0, None, None, cutoff]
     database.get.return_value = event
     database.scalars.side_effect = [
         later_plant_receipts or [],

@@ -62,11 +62,14 @@ TABLES: tuple[ExportTable, ...] = (
     ExportTable("locations"),
     ExportTable("suppliers"),
     ExportTable("orders"),
+    ExportTable("acquisitions", {"created_by_user_id": _OWNER}),
     ExportTable("seed_lots"),
     ExportTable("sowings"),
     ExportTable("germination_observations"),
     ExportTable("plant_groups"),
     ExportTable("plants"),
+    ExportTable("external_parents", {"created_by_user_id": _OWNER}),
+    ExportTable("crosses", {"created_by_user_id": _OWNER}),
     ExportTable(
         "events",
         {"reversed_operation_receipt_id": "points to an internal undo receipt (excluded table)"},
@@ -101,6 +104,7 @@ EXCLUDED: Mapping[str, str] = MappingProxyType(
         "native_range_proposals": "provider evidence payloads; the applied ranges are exported",
         "native_range_applications": "provider evidence payloads; the applied ranges are exported",
         "native_range_revisions": "internal concurrency counter",
+        "accession_sequences": "accession allocation counter, derivable from accession numbers",
     }
 )
 
@@ -120,6 +124,7 @@ LABEL_TABLES = (
     "suppliers",
     "plants",
     "plant_groups",
+    "external_parents",
     "seed_lots",
     "sowings",
     "vegetative_lots",

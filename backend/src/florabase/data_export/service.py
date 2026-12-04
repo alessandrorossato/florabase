@@ -63,7 +63,8 @@ What is included
   locations, suppliers, orders, provenance sites, the geographic places the collection uses,
   schedule, saved views, media metadata and record photo links, and non-secret installation
   settings.
-- lineage_edges.csv: every recorded source relationship (parent -> child).
+- lineage_edges.csv: every recorded source relationship (parent -> child); role is seed or
+  pollen for a seed lot's two parents.
 - External catalogue links (WFO, WCVP, GBIF): provider ids only, no licensed provider data.
 - files/: the photo files, only when "Include photos and files" was chosen.
   attachments.csv maps each attachment id to its file_path.
@@ -299,12 +300,14 @@ def _referenced_places() -> Select[Any]:
 
 _LINEAGE = text(
     f"""
-    SELECT edge.parent_kind, edge.parent_id, edge.kind AS child_kind, edge.id AS child_id
+    SELECT edge.parent_kind, edge.parent_id, edge.kind AS child_kind, edge.id AS child_id,
+           edge.role
     FROM ({_CHILD_EDGES}) AS edge
     ORDER BY edge.parent_kind, edge.parent_id, edge.kind, edge.id
     """
 )
-LINEAGE_COLUMNS = ("parent_kind", "parent_id", "child_kind", "child_id")
+# role: "seed" (producer) or "pollen" (cross pollen parent) on seed-lot edges, else empty.
+LINEAGE_COLUMNS = ("parent_kind", "parent_id", "child_kind", "child_id", "role")
 
 
 def alembic_revision(database: Session) -> str | None:

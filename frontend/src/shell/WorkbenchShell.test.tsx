@@ -115,6 +115,7 @@ test("the navigation model lists every former destination and Settings tool exac
       "geography",
       "suppliers",
       "orders",
+      "acquisitions",
       "account",
       "settings",
       "media-settings",

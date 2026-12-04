@@ -5,6 +5,27 @@ When your plants produce fruit, flowers, leaves, roots, or seeds, Florabase lets
 a brand-new **Seed lot**, and trace the full **Lineage** chain from your original seed packet all
 the way to the new one.
 
+## 0. Record a cross (optional, before harvesting)
+
+If you hand-pollinated a plant or plant group and want the resulting seeds and seedlings to show
+both seed and pollen parents in their pedigree:
+
+1. Open the seed-bearing **Plant** or **Plant group** (it must be active) and click **Record a
+   cross…** in the secondary actions bar (or inside the **Crosses** card on its **Overview** tab).
+2. In the **Record a cross** dialog:
+   - The current record is locked as the **Seed parent**.
+   - Choose the **Pollen parent** kind: another **Plant** or **Plant group** in your collection, an
+     **External parent** (type a clone or cultivar name; matching existing names are reused),
+     **Open pollinated**, **Unknown**, or **Self**.
+   - Set the pollination date (always dated; use month or year precision if approximate) and
+     optionally add a **Cross code** and **Method notes**.
+3. Click **Record cross**.
+
+The **Crosses** card on the **Overview** tab lists every cross the plant or group took part in
+(as seed parent or pollen parent) and lets you update the status (`Pollinated`, `Fruit set`, or
+`Failed`) before seeds are harvested. Once a seed lot is linked, the status automatically becomes
+`Harvested`.
+
 ## 1. Record a harvest
 
 You can start a harvest either from the plant or group you are harvesting from, or from the
@@ -89,6 +110,9 @@ of it into a new **Seed lot** ready for sowing:
      - **Botanical identity** is locked to the producing plant or group's botanical identity so
        lineage stays consistent.
      - Optionally select a **Seed lot Location** (a location enabled for **Seed lots**).
+     - If the producing plant or group has recorded crosses as seed parent, optionally choose one in
+       **From a cross?** so the new seed lot (and any plants sown from it) records both parents and
+       marks the cross `Harvested`.
      - Optionally enter a **Seed lot label** (for example, `2025 Home-saved F1`), an **Expected
        viability until** date, and **Seed lot notes**.
    - **Conversion quantities**:
@@ -132,6 +156,10 @@ multi-generation chain (`Seed lot` → `Sowing` → `Plant` / `Plant group` → 
      seed lot, showing each ancestor record and the relationship between them (for example,
      `Seed lot` → *Sown from seed lot* → `Sowing` → *Propagated from sowing* → `Plant` / `Plant
      group` → *Converted from harvested material* → your new `Seed lot`).
+   - Under **Pedigree**, Florabase shows both seed and pollen parents across generations (`2` to
+     `6`), including external, open-pollinated, unknown, or self pollen leaves when linked to a
+     cross. The same **Pedigree** panel is available on every **Plant** and **Plant group**
+     **Lineage** tab.
 4. For the full interactive graph across generations, click **Explore material ancestry** in the
    **Lineage** tab (or select **Explore** → **Lineage** in the left rail and pick your new **Seed
    lot**):

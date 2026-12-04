@@ -120,6 +120,10 @@ import {
 } from "../geographic-places/api";
 import { labelComposerHref } from "../labels/labelData";
 import { LineagePanel } from "../lineage/LineagePanel";
+import { recordHref } from "../lineage/useRecordedLineage";
+import { PedigreePanel } from "../crosses/PedigreePanel";
+import { formatPartialDate } from "../events/eventData";
+import { crossStatusLabels, pollenKindLabels } from "../crosses/api";
 import {
   createLocation,
   listLocations,
@@ -142,6 +146,20 @@ import {
   supplierValidationMessages,
   type SupplierResponse,
 } from "../suppliers/api";
+import {
+  AcquisitionFact,
+  LinkedAcquisition,
+} from "../acquisitions/LinkedAcquisition";
+import { ProvenanceQuestion } from "../acquisitions/ProvenanceQuestion";
+import {
+  acquisitionPayload,
+  answerForSource,
+  blankAccession,
+  revealedFields,
+  seedLotSource,
+  type AccessionDraft,
+  type ProvenanceAnswer,
+} from "../acquisitions/provenance";
 import { PartialDateField } from "./PartialDateField";
 import {
   hasDateDraft,
@@ -198,7 +216,12 @@ interface FormState {
   expectedViabilityUntil: PartialDate | null;
   lifecycle: SeedLotLifecycle;
   notes: string;
+  /** ACQUISITION-001: create forms only; edits keep the Source select. */
+  provenanceAnswer: ProvenanceAnswer;
+  accession: AccessionDraft;
 }
+
+const WILD_LABEL = "Collected in the wild";
 
 const sourceLabels: Record<SeedLotSourceKind, string> = {
   purchased: "Purchased",
@@ -236,6 +259,8 @@ function blankForm(): FormState {
     expectedViabilityUntil: null,
     lifecycle: "active",
     notes: "",
+    provenanceAnswer: "unknown",
+    accession: blankAccession(),
   };
 }
 
@@ -259,6 +284,8 @@ function formFrom(lot: SeedLotResponse): FormState {
     expectedViabilityUntil: lot.expected_viability_until,
     lifecycle: lot.lifecycle,
     notes: lot.notes ?? "",
+    provenanceAnswer: answerForSource(lot.source_kind, lot.acquisition),
+    accession: blankAccession(),
   };
 }
 
@@ -288,6 +315,12 @@ function payloadFrom(form: FormState): SeedLotCreate {
     expected_viability_until: form.expectedViabilityUntil,
     notes: form.notes || null,
   };
+}
+
+/** The create payload plus the inline acquisition, only when the answer records one. */
+function withAcquisition<T extends object>(payload: T, form: FormState): T {
+  const acquisition = acquisitionPayload(form.provenanceAnswer, form.accession);
+  return acquisition ? { ...payload, acquisition } : payload;
 }
 
 function quantityLabel(lot: SeedLotResponse): string {
@@ -681,13 +714,47 @@ function Detail({
                     lot.lifecycle === "active" ? onMove : undefined
                   }
                 />
+                {lot.cross && (
+                  <section
+                    className="seed-fact-group"
+                    aria-labelledby="seed-overview-cross"
+                  >
+                    <h4 id="seed-overview-cross">Cross</h4>
+                    <p className="seed-fact-lead">
+                      {lot.cross.code ? `${lot.cross.code} · ` : ""}
+                      {formatPartialDate(lot.cross.occurred_on)} ·{" "}
+                      {crossStatusLabels[lot.cross.status]}
+                    </p>
+                    <p>
+                      Pollen parent:{" "}
+                      {lot.cross.pollen_parent_kind &&
+                      lot.cross.pollen_parent_id ? (
+                        <a
+                          href={recordHref(
+                            lot.cross.pollen_parent_kind,
+                            lot.cross.pollen_parent_id,
+                          )}
+                        >
+                          {lot.cross.pollen_label ??
+                            pollenKindLabels[lot.cross.pollen_parent_kind]}
+                        </a>
+                      ) : (
+                        (lot.cross.pollen_label ??
+                        pollenKindLabels[lot.cross.pollen_kind])
+                      )}
+                    </p>
+                  </section>
+                )}
                 <section
                   className="seed-fact-group"
                   aria-labelledby="seed-overview-acquisition"
                 >
                   <h4 id="seed-overview-acquisition">Acquisition</h4>
                   <p className="seed-fact-lead">
-                    {sourceLabels[lot.source_kind]}
+                    {answerForSource(lot.source_kind, lot.acquisition) ===
+                    "wild"
+                      ? WILD_LABEL
+                      : sourceLabels[lot.source_kind]}
                     {lot.source_detail ? ` — ${lot.source_detail}` : ""}
                   </p>
                   <p>
@@ -717,6 +784,9 @@ function Detail({
                     ) : (
                       "Not linked"
                     )}
+                  </p>
+                  <p className="seed-secondary-fact">
+                    Accession: <AcquisitionFact acquisition={lot.acquisition} />
                   </p>
                 </section>
                 <section
@@ -868,6 +938,11 @@ function Detail({
           aria-labelledby="tab-lineage"
         >
           <LineagePanel kind="seed-lots" id={lot.id} />
+          <PedigreePanel
+            endpoint="seed-lots"
+            id={lot.id}
+            refreshKey={lot.updated_at}
+          />
         </div>
       )}
       {tab === "photos" && (
@@ -1120,6 +1195,9 @@ export function SeedLotScreen({
             orderId: creationPurchaseContext.order_id ?? "",
             supplierId: creationPurchaseContext.supplier_id ?? "",
             sourceKind: creationPurchaseContext.source_kind,
+            provenanceAnswer: answerForSource(
+              creationPurchaseContext.source_kind,
+            ),
             acquisitionDate: creationPurchaseContext.acquisition_date ?? null,
           }
         : {}),
@@ -1457,12 +1535,16 @@ export function SeedLotScreen({
         : form.orderId && purchaseConfirmation
           ? await createPurchaseLot(
               form.orderId,
-              payload,
+              withAcquisition(payload, form),
               purchaseConfirmation,
               csrfToken,
               capability,
             )
-          : await createSeedLot(payload, csrfToken, capability);
+          : await createSeedLot(
+              withAcquisition(payload, form),
+              csrfToken,
+              capability,
+            );
       await refreshLots(lot);
       if (wasCreating && another) {
         // Stay in the create form; keep only the botanical identity for the next lot.
@@ -1693,6 +1775,139 @@ export function SeedLotScreen({
         editable.
       </small>
     </div>
+  );
+
+  // ACQUISITION-001: the create form opens with "Where did it come from?"; edits keep the
+  // Source select. Both send the same source and purchase columns as before.
+  function answerProvenance(answer: ProvenanceAnswer) {
+    const shown = revealedFields(answer);
+    setPurchaseConfirmation(null);
+    setForm((current) => ({
+      ...current,
+      provenanceAnswer: answer,
+      sourceKind: seedLotSource(answer),
+      sourceDetail: answer === "other" ? current.sourceDetail : "",
+      supplierId: shown.supplier ? current.supplierId : "",
+      orderId: shown.order ? current.orderId : "",
+    }));
+  }
+
+  const sourceDetailField = (
+    <div className="field">
+      <label htmlFor="source-detail">Source detail </label>
+      <input
+        id="source-detail"
+        value={form.sourceDetail}
+        disabled={pending}
+        onChange={(event) => {
+          const value = event.currentTarget.value;
+          setForm((current) => ({
+            ...current,
+            sourceDetail: value,
+          }));
+        }}
+      />
+    </div>
+  );
+
+  const supplierPicker = (
+    <ReferencePicker
+      label="Supplier"
+      help="Supplier does not establish its biological origin."
+      disabled={pending}
+      choices={references.suppliers.map((item) => ({
+        id: item.id,
+        label: item.name,
+        retired: Boolean(item.retired_at),
+      }))}
+      value={form.supplierId}
+      onChange={(id) => {
+        setForm((current) => ({
+          ...current,
+          supplierId: id,
+        }));
+        setPurchaseConfirmation(null);
+      }}
+      onCreate={(query) => {
+        openContext("supplier", query);
+      }}
+      createLabel="Create supplier"
+    />
+  );
+
+  const acquisitionDateField = (
+    <div className="acquisition-date-slot">
+      <PartialDateField
+        id="acquisition"
+        label="Acquisition date"
+        helpText="Do not invent a missing month or day."
+        value={form.acquisitionDate}
+        onChange={(value) => {
+          setForm((current) => ({
+            ...current,
+            acquisitionDate: value,
+          }));
+          setPurchaseConfirmation(null);
+        }}
+        disabled={pending}
+      />
+    </div>
+  );
+
+  const orderPicker = (
+    <OrderPicker
+      independentFields={
+        <>
+          {supplierPicker}
+          {acquisitionDateField}
+        </>
+      }
+      retainedKnowledge={
+        <div
+          className="acquisition-retained"
+          aria-label="Recorded seed lot knowledge"
+        >
+          <strong>Recorded on this seed lot</strong>
+          <p>
+            Supplier:{" "}
+            {references.suppliers.find((item) => item.id === form.supplierId)
+              ?.name ??
+              (form.supplierId
+                ? ((selected?.supplier_id === form.supplierId
+                    ? selected.supplier?.name
+                    : null) ?? "Recorded Supplier")
+                : "Not recorded")}{" "}
+            · Acquisition date: {dateLabel(form.acquisitionDate)}
+          </p>
+        </div>
+      }
+      reviewAction={
+        <button
+          type="button"
+          className="button--secondary"
+          disabled={pending}
+          onClick={() => {
+            setCandidateOrderId(form.orderId);
+          }}
+        >
+          Review purchase context / use Order date
+        </button>
+      }
+      value={form.orderId}
+      supplierId={form.supplierId}
+      refreshKey={purchaseConfirmation?.expected_order_updated_at}
+      disabled={pending}
+      onChange={(id) => {
+        if (id) setCandidateOrderId(id);
+        else {
+          setForm((current) => ({
+            ...current,
+            orderId: "",
+          }));
+          setPurchaseConfirmation(null);
+        }
+      }}
+    />
   );
 
   const editor = editing ? (
@@ -2009,140 +2224,125 @@ export function SeedLotScreen({
               label: "Acquisition",
               content: (
                 <>
-                  <div className="field">
-                    <label htmlFor="source-kind">Source</label>
-                    <select
-                      id="source-kind"
-                      value={form.sourceKind}
-                      disabled={
-                        pending || Boolean(selected?.harvest_conversion_id)
-                      }
-                      onChange={(event) => {
-                        setPurchaseConfirmation(null);
-                        const value = event.currentTarget
-                          .value as SeedLotSourceKind;
-                        setForm((current) => ({
-                          ...current,
-                          sourceKind: value,
-                          sourceDetail:
-                            value === "other" ? current.sourceDetail : "",
-                        }));
-                      }}
-                    >
-                      {Object.entries(sourceLabels).map(([value, label]) => (
-                        <option value={value} key={value}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  {form.sourceKind === "other" && (
-                    <div className="field">
-                      <label htmlFor="source-detail">Source detail </label>
-                      <input
-                        id="source-detail"
-                        value={form.sourceDetail}
-                        disabled={pending}
-                        onChange={(event) => {
-                          const value = event.currentTarget.value;
-                          setForm((current) => ({
-                            ...current,
-                            sourceDetail: value,
-                          }));
-                        }}
-                      />
-                    </div>
-                  )}
-                  <OrderPicker
-                    independentFields={
-                      <>
-                        <ReferencePicker
-                          label="Supplier"
-                          help="Supplier does not establish its biological origin."
-                          disabled={pending}
-                          choices={references.suppliers.map((item) => ({
-                            id: item.id,
-                            label: item.name,
-                            retired: Boolean(item.retired_at),
-                          }))}
-                          value={form.supplierId}
-                          onChange={(id) => {
+                  {selected && (
+                    <>
+                      <div className="field">
+                        <label htmlFor="source-kind">Source</label>
+                        <select
+                          id="source-kind"
+                          value={form.sourceKind}
+                          disabled={
+                            pending || Boolean(selected.harvest_conversion_id)
+                          }
+                          onChange={(event) => {
+                            setPurchaseConfirmation(null);
+                            const value = event.currentTarget
+                              .value as SeedLotSourceKind;
                             setForm((current) => ({
                               ...current,
-                              supplierId: id,
+                              sourceKind: value,
+                              sourceDetail:
+                                value === "other" ? current.sourceDetail : "",
                             }));
-                            setPurchaseConfirmation(null);
                           }}
-                          onCreate={(query) => {
-                            openContext("supplier", query);
-                          }}
-                          createLabel="Create supplier"
-                        />
-                        <div className="acquisition-date-slot">
-                          <PartialDateField
-                            id="acquisition"
-                            label="Acquisition date"
-                            helpText="Do not invent a missing month or day."
-                            value={form.acquisitionDate}
-                            onChange={(value) => {
-                              setForm((current) => ({
-                                ...current,
-                                acquisitionDate: value,
-                              }));
-                              setPurchaseConfirmation(null);
-                            }}
-                            disabled={pending}
-                          />
-                        </div>
-                      </>
-                    }
-                    retainedKnowledge={
-                      <div
-                        className="acquisition-retained"
-                        aria-label="Recorded seed lot knowledge"
-                      >
-                        <strong>Recorded on this seed lot</strong>
-                        <p>
-                          Supplier:{" "}
-                          {references.suppliers.find(
-                            (item) => item.id === form.supplierId,
-                          )?.name ??
-                            (form.supplierId
-                              ? ((selected?.supplier_id === form.supplierId
-                                  ? selected.supplier?.name
-                                  : null) ?? "Recorded Supplier")
-                              : "Not recorded")}{" "}
-                          · Acquisition date: {dateLabel(form.acquisitionDate)}
-                        </p>
+                        >
+                          {Object.entries(sourceLabels).map(
+                            ([value, label]) => (
+                              <option value={value} key={value}>
+                                {value === "self_collected" &&
+                                form.provenanceAnswer === "wild"
+                                  ? WILD_LABEL
+                                  : label}
+                              </option>
+                            ),
+                          )}
+                        </select>
                       </div>
-                    }
-                    reviewAction={
-                      <button
-                        type="button"
-                        className="button--secondary"
-                        disabled={pending}
-                        onClick={() => {
-                          setCandidateOrderId(form.orderId);
-                        }}
-                      >
-                        Review purchase context / use Order date
-                      </button>
-                    }
-                    value={form.orderId}
-                    supplierId={form.supplierId}
-                    refreshKey={purchaseConfirmation?.expected_order_updated_at}
-                    disabled={pending}
-                    onChange={(id) => {
-                      if (id) setCandidateOrderId(id);
-                      else {
-                        setForm((current) => ({
-                          ...current,
-                          orderId: "",
-                        }));
-                        setPurchaseConfirmation(null);
-                      }
-                    }}
-                  />
+                      {form.sourceKind === "other" && sourceDetailField}
+                    </>
+                  )}
+                  {selected && (
+                    <LinkedAcquisition
+                      kind="seed_lot"
+                      recordId={selected.id}
+                      acquisition={selected.acquisition}
+                      disabled={pending}
+                      onChanged={() => {
+                        void listSeedLots(capability)
+                          .then((lots) => {
+                            setInventory({ status: "ready", lots });
+                          })
+                          .catch(() => undefined);
+                      }}
+                    />
+                  )}
+                  {selected ? (
+                    orderPicker
+                  ) : (
+                    <ProvenanceQuestion
+                      answer={form.provenanceAnswer}
+                      onAnswer={answerProvenance}
+                      accession={form.accession}
+                      onAccession={(accession) => {
+                        setForm((current) => ({ ...current, accession }));
+                      }}
+                      disabled={pending}
+                      slots={{
+                        detail: sourceDetailField,
+                        supplier:
+                          form.provenanceAnswer === "bought"
+                            ? undefined
+                            : supplierPicker,
+                        order: (
+                          <>
+                            {orderPicker}
+                            <label className="checkbox-label">
+                              <input
+                                type="checkbox"
+                                checked={form.sourceKind === "purchased_fruit"}
+                                disabled={pending}
+                                onChange={(event) => {
+                                  const fruit = event.currentTarget.checked;
+                                  setPurchaseConfirmation(null);
+                                  setForm((current) => ({
+                                    ...current,
+                                    sourceKind: seedLotSource("bought", {
+                                      fruit,
+                                    }),
+                                  }));
+                                }}
+                              />
+                              Seeds from purchased fruit
+                            </label>
+                          </>
+                        ),
+                        own: (
+                          <label className="checkbox-label field--full">
+                            <input
+                              type="checkbox"
+                              checked={form.sourceKind === "self_collected"}
+                              disabled={pending}
+                              onChange={(event) => {
+                                const collectedElsewhere =
+                                  event.currentTarget.checked;
+                                setForm((current) => ({
+                                  ...current,
+                                  sourceKind: seedLotSource("own", {
+                                    collectedElsewhere,
+                                  }),
+                                }));
+                              }}
+                            />
+                            I collected them outside my collection
+                          </label>
+                        ),
+                        common:
+                          form.provenanceAnswer === "bought"
+                            ? undefined
+                            : acquisitionDateField,
+                      }}
+                    />
+                  )}
                 </>
               ),
             },
@@ -2860,6 +3060,7 @@ export function SeedLotScreen({
                   ...current,
                   orderId: result.context.order_id ?? "",
                   sourceKind: result.context.source_kind,
+                  provenanceAnswer: answerForSource(result.context.source_kind),
                   supplierId: result.context.supplier_id ?? "",
                   acquisitionDate: result.context.acquisition_date ?? null,
                 }));

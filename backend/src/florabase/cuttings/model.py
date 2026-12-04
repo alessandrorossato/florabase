@@ -18,6 +18,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
+from florabase.acquisitions.model import derived_record_check
 from florabase.db.base import Base
 
 MaterialType = Literal["stem_cutting", "leaf_cutting", "root_cutting"]
@@ -122,6 +123,10 @@ class VegetativeLot(CuttingRecord, Base):
             name="ck_vegetative_lots_lifecycle",
         ),
         CheckConstraint(_NOTES, name="ck_vegetative_lots_notes"),
+        CheckConstraint(
+            derived_record_check("vegetative_lots"),
+            name="ck_vegetative_lots_acquisition_direct",
+        ),
     )
 
     label: Mapped[str | None] = mapped_column(String(255))
@@ -152,6 +157,13 @@ class VegetativeLot(CuttingRecord, Base):
     )
     location_id: Mapped[UUID | None] = mapped_column(
         Uuid(), ForeignKey("locations.id", ondelete="RESTRICT"), index=True
+    )
+    acquisition_id: Mapped[UUID | None] = mapped_column(
+        Uuid(),
+        ForeignKey(
+            "acquisitions.id", ondelete="RESTRICT", name="fk_vegetative_lots_acquisition_id"
+        ),
+        index=True,
     )
     taken_on_precision: Mapped[str | None] = mapped_column(String(8))
     taken_on_year: Mapped[int | None] = mapped_column(SmallInteger())

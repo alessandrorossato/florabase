@@ -73,17 +73,25 @@
           "provenance.without_coordinates": 1
         },
         "baseline": {
-          "schema_revision": "20261129_0052",
+          "schema_revision": "20261129_0054",
           "volume": 12,
           "plan_sha256": "5afd6ffe46fce10ac62b1ef1233c9944d8c206bef9d407ce4396b5e6ce64b0d7",
-          "canonical_sha256": "e81eb431afbea0276edaef02d3247c406c329afd8f7b20b5520513d12b65c1d4",
+          "canonical_sha256": "85e2491b1813af617881c874e1ce5c823988852e4bc3a93d1ae9472142a75248",
           "media_files": 3,
           "media_sha256": "d3583210516d857e6f7c8c8c78a2c3e051d8fe31d001bb0f420c226bc5b39f6e",
           "scenario_keys_sha256": "e7d0d666d58604b23a8d3a8d8cd661b839265743501ad742225c3998a9ec7ffa",
           "tables": {
+            "accession_sequences": {
+              "rows": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "acquisitions": {
+              "rows": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
             "application_settings": {
               "rows": 1,
-              "sha256": "30c42aef74431a0b5948cabea9a726dbc90cd4ee624bffe1f0b5df2bb3f8821a"
+              "sha256": "895c805d42a0ad9c597dbbd2ac892d3e6dbf88c85601545ce58dd00033ae9067"
             },
             "attachments": {
               "rows": 3,
@@ -117,6 +125,10 @@
               "rows": 2,
               "sha256": "76728802a797ca95a07469cb3a5452addc132c4f153fd4dd00c3cc20e2aab0d0"
             },
+            "crosses": {
+              "rows": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
             "event_measurement_corrections": {
               "rows": 0,
               "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
@@ -124,6 +136,10 @@
             "events": {
               "rows": 20,
               "sha256": "3e0fccab6e723b5ea295bb34b12202d3aaac621a7b27f4593fa871655e93671d"
+            },
+            "external_parents": {
+              "rows": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
             },
             "external_provider_cache": {
               "rows": 1,
@@ -199,11 +215,11 @@
             },
             "plant_groups": {
               "rows": 7,
-              "sha256": "31d1474a78985bd1a40dde347dad95196979bec5f46920abe42427d32406ea5b"
+              "sha256": "bc9412bf424531d69eb6b684023757bfd81ee3f0eadc1f7a8e908b18046e4cdf"
             },
             "plants": {
               "rows": 19,
-              "sha256": "93d8b2a28bafbd81ae82fe67c8d74d7238d084051a644545b99764b9a0b23ef1"
+              "sha256": "bc4c0adffbb9a9f355fc4485da48b51aa97c9423e6a68cfd99a1d44d95be095b"
             },
             "propagation_attempts": {
               "rows": 0,
@@ -231,7 +247,7 @@
             },
             "seed_lots": {
               "rows": 31,
-              "sha256": "a7bc01e1b9843e9c29827d91b08f78ca9ddee58d147b1119dac48a94aadcea1b"
+              "sha256": "78e8344d5e24f64b1c8d73c9192903613a4bb07d2e831fad2e21c517fe0c4f6e"
             },
             "sowings": {
               "rows": 19,
@@ -396,17 +412,25 @@
           "taxonomy.unresolved": 84
         },
         "baseline": {
-          "schema_revision": "20261129_0052",
+          "schema_revision": "20261129_0054",
           "volume": 420,
           "plan_sha256": "8a1da67623c1f9c77071cf39e9bd0346a72483fa2a71cf5f1438877eb81c8c3f",
-          "canonical_sha256": "d33931ada0e1a8ababbddf4d35db7b1fa0c8423c6bf6e810407c4a58869e382e",
+          "canonical_sha256": "b196faf60e289cdac1fa64a7e0abfd895bd1e64172db9f4d73abe97fc27e3e30",
           "media_files": 34,
           "media_sha256": "50894e8a2283bf88349875824e1d3615d70d15be2ff43f708038c72a715afb93",
           "scenario_keys_sha256": "f72fe62a3ec0bc139a4f6d18ba730e5218467d8a8fc98699214b38cfc5001971",
           "tables": {
+            "accession_sequences": {
+              "rows": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "acquisitions": {
+              "rows": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
             "application_settings": {
               "rows": 1,
-              "sha256": "30c42aef74431a0b5948cabea9a726dbc90cd4ee624bffe1f0b5df2bb3f8821a"
+              "sha256": "895c805d42a0ad9c597dbbd2ac892d3e6dbf88c85601545ce58dd00033ae9067"
             },
             "attachments": {
               "rows": 32,
@@ -440,6 +464,10 @@
               "rows": 7,
               "sha256": "8cb42b6aedb3db597aa8b59750d728b5a21f9fdf1c66b83c15f87d0a41567527"
             },
+            "crosses": {
+              "rows": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
             "event_measurement_corrections": {
               "rows": 1,
               "sha256": "d0d6d117d30c511668dbc1b740294f71acab245cd3171dc1e3cfe0628c54889f"
@@ -447,6 +475,10 @@
             "events": {
               "rows": 851,
               "sha256": "b306d61aad04ba783f0524849b5fc7556de6bf40903af2ab2c46dac0e08ea6e9"
+            },
+            "external_parents": {
+              "rows": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
             },
             "external_provider_cache": {
               "rows": 7,
@@ -522,11 +554,11 @@
             },
             "plant_groups": {
               "rows": 137,
-              "sha256": "bc2204c1d4d0113c292a5d5ce926c3f0f908cb042ea3f0e5e0b3c4d4d7dc5eae"
+              "sha256": "aeb41a1ea6f162f3a1a9fa9eaa3ed5f860d72389d80df75b862b9e88feed3670"
             },
             "plants": {
               "rows": 213,
-              "sha256": "6486b80c9bb4cdce6e01cd258688827f395987b7ddac07113541eeb92f728e35"
+              "sha256": "a3cd78434384fff0b3eee7c14ed602f729fe38b5c1455b63607352595874c09c"
             },
             "propagation_attempts": {
               "rows": 2,
@@ -554,7 +586,7 @@
             },
             "seed_lots": {
               "rows": 429,
-              "sha256": "08fa83c824407b7e4f1a019059a7dbfc91817d01c035f1bb5e9eddf68efe3987"
+              "sha256": "2e6a1c545d539d491c1b2c966ec98d3319aa83a423a68d1c067a9a48edfb0793"
             },
             "sowings": {
               "rows": 538,
@@ -570,7 +602,7 @@
             },
             "vegetative_lots": {
               "rows": 1,
-              "sha256": "a058a4d45399c77d47bba17071e306de971c244e59e8687d0cb42fc8f9ac24a0"
+              "sha256": "105ecee4e14b641681fed5ff340a1b21dd9d77ef1d62b1e722ef0c1b289cf825"
             },
             "wcvp_links": {
               "rows": 4,

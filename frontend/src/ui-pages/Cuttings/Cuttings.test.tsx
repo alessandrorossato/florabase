@@ -664,3 +664,64 @@ test("MOVE-001 cuttings lots join the shared bulk Move; attempts and inactive lo
     screen.queryByRole("button", { name: "Select records" }),
   ).not.toBeInTheDocument();
 });
+
+test.each([
+  { answer: "Collected in the wild", source: "self_collected", wild: true },
+  { answer: "Gift or swap", source: "gift_exchange", wild: false },
+  { answer: "Unknown", source: "unknown", wild: false },
+])(
+  "ACQUISITION-001 $answer keeps the cuttings source and adds only a wild acquisition",
+  async ({ answer, source, wild }) => {
+    const bodies: Record<string, unknown>[] = [];
+    const fetch = vi.fn((path: string, init?: RequestInit) => {
+      if (path === "/api/v1/botanical-identities")
+        return Promise.resolve(
+          json([
+            {
+              id: "identity",
+              display_label: "Rosemary",
+              scientific_name: "Salvia rosmarinus",
+            },
+          ]),
+        );
+      if (path === "/api/v1/acquisitions/accession-preview")
+        return Promise.resolve(
+          json({ template: null, next_accession_number: null }),
+        );
+      if (path === "/api/v1/vegetative-lots" && init?.method === "POST") {
+        bodies.push(JSON.parse(init.body as string) as Record<string, unknown>);
+        return Promise.resolve(json(lot, 201));
+      }
+      return Promise.resolve(json([]));
+    });
+    vi.stubGlobal("fetch", fetch);
+    show({ route: "new" });
+    const user = userEvent.setup();
+    const identity = await screen.findByRole("combobox", {
+      name: "Botanical identity",
+    });
+    await waitFor(() => {
+      expect(identity).toBeEnabled();
+    });
+    await user.type(identity, "Rosemary");
+    await user.click(screen.getByRole("button", { name: "Rosemary" }));
+    await user.click(screen.getByRole("radio", { name: answer }));
+    if (wild)
+      await user.type(screen.getByLabelText("Permit reference"), "EXP-1");
+    await user.click(screen.getByRole("button", { name: "Save cuttings" }));
+    await waitFor(() => {
+      expect(bodies).toHaveLength(1);
+    });
+    expect(bodies[0]).toMatchObject({ source_kind: source });
+    expect(bodies[0].supplier_id ?? null).toBeNull();
+    if (wild)
+      expect(bodies[0]).toHaveProperty("acquisition", {
+        accession_number: null,
+        provenance_type: "W",
+        collector: null,
+        collector_number: null,
+        permit_reference: "EXP-1",
+      });
+    else expect(bodies[0]).not.toHaveProperty("acquisition");
+  },
+);

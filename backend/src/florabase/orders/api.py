@@ -4,6 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
+from florabase.acquisitions.http import acquisition_errors
 from florabase.auth.dependencies import (
     AuthenticatedActor,
     require_authenticated_actor,
@@ -12,6 +13,7 @@ from florabase.auth.dependencies import (
 )
 from florabase.db.ordering import DirectorySort
 from florabase.db.session import get_database_session
+from florabase.identifications.service import resolve_actor_user_id
 from florabase.orders import reconciliation, service
 from florabase.orders.purchase_schemas import (
     PurchaseApplyRequest,
@@ -155,7 +157,10 @@ def create_purchase_lot(
 ) -> SeedLotResponse:
     require_owner(actor)
     try:
-        return reconciliation.create(database, order_id, payload)
+        with acquisition_errors():
+            return reconciliation.create(
+                database, order_id, payload, actor_user_id=resolve_actor_user_id(actor)
+            )
     except service.OrderError as error:
         raise _error(error) from error
 

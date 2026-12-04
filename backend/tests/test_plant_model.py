@@ -35,7 +35,7 @@ def test_plant_and_group_are_distinct_focused_mappings() -> None:
         "collection_entry_date_month",
         "collection_entry_date_day",
     ]
-    tail = ["location_id", "lifecycle", "notes", "created_at", "updated_at"]
+    tail = ["location_id", "acquisition_id", "lifecycle", "notes", "created_at", "updated_at"]
     assert list(Plant.__table__.columns.keys()) == common + plant_origin + common_tail + tail
     assert list(PlantGroup.__table__.columns.keys()) == [
         *common,

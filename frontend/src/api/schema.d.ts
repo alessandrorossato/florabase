@@ -4,6 +4,132 @@
  */
 
 export interface paths {
+    "/api/v1/acquisitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List All */
+        get: operations["listAcquisitions"];
+        put?: never;
+        /** Create */
+        post: operations["createAcquisition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/acquisitions/accession-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Accession Preview */
+        get: operations["previewAccessionNumber"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/acquisitions/{acquisition_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read */
+        get: operations["getAcquisition"];
+        /** Update */
+        put: operations["updateAcquisition"];
+        post?: never;
+        /** Delete */
+        delete: operations["deleteAcquisition"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/acquisitions/{acquisition_id}/plant-groups/{record_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Link */
+        put: operations["linkPlantGroupToAcquisition"];
+        post?: never;
+        /** Unlink */
+        delete: operations["unlinkPlantGroupFromAcquisition"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/acquisitions/{acquisition_id}/plants/{record_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Link */
+        put: operations["linkPlantToAcquisition"];
+        post?: never;
+        /** Unlink */
+        delete: operations["unlinkPlantFromAcquisition"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/acquisitions/{acquisition_id}/seed-lots/{record_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Link */
+        put: operations["linkSeedLotToAcquisition"];
+        post?: never;
+        /** Unlink */
+        delete: operations["unlinkSeedLotFromAcquisition"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/acquisitions/{acquisition_id}/vegetative-lots/{record_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Link */
+        put: operations["linkVegetativeLotToAcquisition"];
+        post?: never;
+        /** Unlink */
+        delete: operations["unlinkVegetativeLotFromAcquisition"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/application-settings": {
         parameters: {
             query?: never;
@@ -961,6 +1087,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/crosses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List All */
+        get: operations["listCrosses"];
+        put?: never;
+        /** Create */
+        post: operations["createCross"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/crosses/{cross_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read */
+        get: operations["getCross"];
+        /** Update */
+        put: operations["updateCross"];
+        post?: never;
+        /** Delete */
+        delete: operations["deleteCross"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cutting-operations/{receipt_id}/reversal": {
         parameters: {
             query?: never;
@@ -1266,6 +1429,42 @@ export interface paths {
         /** Export Records */
         get: operations["exportCollectionCsv"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/external-parents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List External */
+        get: operations["listExternalParents"];
+        put?: never;
+        /** Create External */
+        post: operations["createExternalParent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/external-parents/{parent_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read External */
+        get: operations["getExternalParent"];
+        /** Update External */
+        put: operations["updateExternalParent"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2265,6 +2464,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plant-groups/{record_id}/pedigree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Pedigree */
+        get: operations["getPlantGroupPedigree"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plant-groups/{result_id}/creation-reversal": {
         parameters: {
             query?: never;
@@ -2466,6 +2682,23 @@ export interface paths {
         };
         /** List For Record */
         get: operations["listPlantMoves"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plants/{record_id}/pedigree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Pedigree */
+        get: operations["getPlantPedigree"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2974,6 +3207,23 @@ export interface paths {
         };
         /** List For Record */
         get: operations["listSeedLotMoves"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/seed-lots/{record_id}/pedigree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Pedigree */
+        get: operations["getSeedLotPedigree"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3605,6 +3855,13 @@ export interface components {
             /** Suggestion Id */
             suggestion_id: string;
         };
+        /** AccessionPreview */
+        AccessionPreview: {
+            /** Next Accession Number */
+            next_accession_number: string | null;
+            /** Template */
+            template: string | null;
+        };
         /** AcquisitionContext */
         AcquisitionContext: {
             acquisition_date?: components["schemas"]["PartialDate"] | null;
@@ -3614,6 +3871,151 @@ export interface components {
             source_kind: components["schemas"]["SeedLotSourceKind"];
             /** Supplier Id */
             supplier_id?: string | null;
+        };
+        /** AcquisitionCreate */
+        AcquisitionCreate: {
+            /** Accession Number */
+            accession_number?: string | null;
+            /** Collector */
+            collector?: string | null;
+            /** Collector Number */
+            collector_number?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Permit Reference */
+            permit_reference?: string | null;
+            /**
+             * Provenance Type
+             * @default U
+             * @enum {string}
+             */
+            provenance_type: "W" | "Z" | "G" | "U";
+            received_on?: components["schemas"]["ReceivedOn"] | null;
+        };
+        /** AcquisitionDetail */
+        AcquisitionDetail: {
+            /** Accession Number */
+            accession_number: string | null;
+            /** Collector */
+            collector: string | null;
+            /** Collector Number */
+            collector_number: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Material Count */
+            material_count: number;
+            /** Materials */
+            materials: components["schemas"]["AcquisitionMaterial"][];
+            /** Notes */
+            notes: string | null;
+            /** Permit Reference */
+            permit_reference: string | null;
+            /**
+             * Provenance Type
+             * @enum {string}
+             */
+            provenance_type: "W" | "Z" | "G" | "U";
+            received_on: components["schemas"]["ReceivedOn"] | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** AcquisitionList */
+        AcquisitionList: {
+            /** Items */
+            items: components["schemas"]["AcquisitionResponse"][];
+            /** Total */
+            total: number;
+        };
+        /** AcquisitionMaterial */
+        AcquisitionMaterial: {
+            /**
+             * Botanical Identity Id
+             * Format: uuid
+             */
+            botanical_identity_id: string;
+            /** Botanical Identity Label */
+            botanical_identity_label: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "plant" | "plant_group" | "seed_lot" | "vegetative_lot";
+            /** Label */
+            label: string | null;
+            /** Lifecycle */
+            lifecycle: string;
+        };
+        /** AcquisitionResponse */
+        AcquisitionResponse: {
+            /** Accession Number */
+            accession_number: string | null;
+            /** Collector */
+            collector: string | null;
+            /** Collector Number */
+            collector_number: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Material Count */
+            material_count: number;
+            /** Notes */
+            notes: string | null;
+            /** Permit Reference */
+            permit_reference: string | null;
+            /**
+             * Provenance Type
+             * @enum {string}
+             */
+            provenance_type: "W" | "Z" | "G" | "U";
+            received_on: components["schemas"]["ReceivedOn"] | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** AcquisitionUpdate */
+        AcquisitionUpdate: {
+            /** Accession Number */
+            accession_number?: string | null;
+            /** Collector */
+            collector?: string | null;
+            /** Collector Number */
+            collector_number?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Permit Reference */
+            permit_reference?: string | null;
+            /**
+             * Provenance Type
+             * @default U
+             * @enum {string}
+             */
+            provenance_type: "W" | "Z" | "G" | "U";
+            received_on?: components["schemas"]["ReceivedOn"] | null;
         };
         /** AncestryChildren */
         AncestryChildren: {
@@ -3628,8 +4030,11 @@ export interface components {
         };
         /** AncestryNode */
         AncestryNode: {
+            cross?: components["schemas"]["CrossEvidence"] | null;
             /** Descendant Count */
             descendant_count: number;
+            /** Edge Role */
+            edge_role?: ("seed" | "pollen") | null;
             harvest_conversion: components["schemas"]["HarvestConversionEvidence"] | null;
             /** Origin */
             origin: components["schemas"]["SeedLotSourceKind"] | components["schemas"]["DirectOriginKind"] | ("collection_produced" | "purchased" | "gift_exchange" | "self_collected" | "other" | "unknown") | null;
@@ -3664,6 +4069,8 @@ export interface components {
         };
         /** ApplicationSettingsValue */
         ApplicationSettingsValue: {
+            /** Accession Template */
+            accession_template?: string | null;
             /**
              * Default Label Preset
              * @enum {string}
@@ -4472,6 +4879,8 @@ export interface components {
         ConversionCreate: {
             /** Botanical Identity Id */
             botanical_identity_id?: string | null;
+            /** Cross Id */
+            cross_id?: string | null;
             expected_viability_until?: components["schemas"]["PartialDate"] | null;
             /** Label */
             label?: string | null;
@@ -4563,6 +4972,110 @@ export interface components {
             label: string;
             /** Url */
             url: string;
+        };
+        /** CrossCreate */
+        CrossCreate: {
+            /** Code */
+            code?: string | null;
+            /** Notes */
+            notes?: string | null;
+            occurred_on: components["schemas"]["PartialDate"];
+            pollen: components["schemas"]["PollenParentInput"];
+            seed_parent: components["schemas"]["ParentReference"];
+            /**
+             * Status
+             * @default pollinated
+             * @enum {string}
+             */
+            status: "pollinated" | "set" | "failed";
+        };
+        /**
+         * CrossEvidence
+         * @description The recorded cross of a seed lot: its pollen parent is the second (pollen) edge.
+         */
+        CrossEvidence: {
+            /** Code */
+            code: string | null;
+            external_parent: components["schemas"]["ExternalParentSummary"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            occurred_on: components["schemas"]["PartialDate"];
+            /**
+             * Pollen Kind
+             * @enum {string}
+             */
+            pollen_kind: "plant" | "plant_group" | "external" | "open" | "unknown" | "self";
+            /** Pollen Parent */
+            pollen_parent: components["schemas"]["PlantLineageNode"] | components["schemas"]["PlantGroupLineageNode"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pollinated" | "set" | "failed" | "harvested";
+        };
+        /** CrossList */
+        CrossList: {
+            /** Items */
+            items: components["schemas"]["CrossResponse"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /** CrossResponse */
+        CrossResponse: {
+            /** Code */
+            code: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            external_parent: components["schemas"]["ExternalParentSummary"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Notes */
+            notes: string | null;
+            occurred_on: components["schemas"]["PartialDate"];
+            pollen_kind: components["schemas"]["PollenKind"];
+            /** Pollen Parent */
+            pollen_parent: components["schemas"]["PlantLineageNode"] | components["schemas"]["PlantGroupLineageNode"] | null;
+            /** Seed Lots */
+            seed_lots: components["schemas"]["SeedLotLineageNode"][];
+            /** Seed Parent */
+            seed_parent: components["schemas"]["PlantLineageNode"] | components["schemas"]["PlantGroupLineageNode"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pollinated" | "set" | "failed" | "harvested";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** CrossUpdate */
+        CrossUpdate: {
+            /** Code */
+            code?: string | null;
+            /** Expected Updated At */
+            expected_updated_at?: string | null;
+            /** Notes */
+            notes?: string | null;
+            occurred_on: components["schemas"]["PartialDate"];
+            pollen: components["schemas"]["PollenParentInput"];
+            seed_parent: components["schemas"]["ParentReference"];
+            /** Status */
+            status?: ("pollinated" | "set" | "failed") | null;
         };
         /** CsrfResponse */
         CsrfResponse: {
@@ -5149,6 +5662,51 @@ export interface components {
             image_url: string;
             /** Source Url */
             source_url: string;
+        };
+        /** ExternalParentResponse */
+        ExternalParentResponse: {
+            botanical_identity: components["schemas"]["BotanicalIdentitySummary"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Notes */
+            notes: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Used By Crosses */
+            used_by_crosses: number;
+        };
+        /** ExternalParentSummary */
+        ExternalParentSummary: {
+            botanical_identity: components["schemas"]["BotanicalIdentitySummary"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** ExternalParentWrite */
+        ExternalParentWrite: {
+            /** Botanical Identity Id */
+            botanical_identity_id?: string | null;
+            /** Name */
+            name: string;
+            /** Notes */
+            notes?: string | null;
         };
         /** ExternalTaxonLinkCreate */
         ExternalTaxonLinkCreate: {
@@ -5862,8 +6420,11 @@ export interface components {
         };
         /** IdentityLineageNode */
         IdentityLineageNode: {
+            cross?: components["schemas"]["CrossEvidence"] | null;
             /** Descendant Count */
             descendant_count: number;
+            /** Edge Role */
+            edge_role?: ("seed" | "pollen") | null;
             harvest_conversion: components["schemas"]["HarvestConversionEvidence"] | null;
             /** In Identity */
             in_identity: boolean;
@@ -6194,6 +6755,8 @@ export interface components {
              * @enum {string}
              */
             parent_kind: "seed_lot" | "sowing" | "plant" | "plant_group" | "vegetative_lot" | "propagation_attempt";
+            /** Role */
+            role?: ("seed" | "pollen") | null;
         };
         /** LineageResponse */
         LineageResponse: {
@@ -6491,6 +7054,30 @@ export interface components {
         LogoutResponse: {
             /** Status */
             status: string;
+        };
+        /**
+         * MaterialAcquisition
+         * @description The acquisition shown on a material: its own, or the nearest ancestor's (inherited).
+         */
+        MaterialAcquisition: {
+            /** Accession Number */
+            accession_number: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Inherited */
+            inherited: boolean;
+            /**
+             * Provenance Type
+             * @enum {string}
+             */
+            provenance_type: "W" | "Z" | "G" | "U";
+            /** Source Id */
+            source_id?: string | null;
+            /** Source Kind */
+            source_kind?: ("plant" | "plant_group" | "seed_lot" | "vegetative_lot") | null;
         };
         /**
          * MaterialKind
@@ -6969,6 +7556,19 @@ export interface components {
              */
             seed_lot_id: string;
         };
+        /** ParentReference */
+        ParentReference: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "plant" | "plant_group";
+        };
         /** PartialDate */
         PartialDate: {
             /** Day */
@@ -7001,6 +7601,67 @@ export interface components {
             message: string;
         };
         /**
+         * PedigreeLeaf
+         * @description A parent with no recorded collection lineage of its own.
+         */
+        PedigreeLeaf: {
+            external_parent?: components["schemas"]["ExternalParentSummary"] | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "external" | "open" | "unknown" | "self" | "direct_origin" | "acquired" | "not_recorded";
+            /** Label */
+            label: string;
+            /** Origin */
+            origin?: components["schemas"]["SeedLotSourceKind"] | components["schemas"]["DirectOriginKind"] | ("collection_produced" | "purchased" | "gift_exchange" | "self_collected" | "other" | "unknown") | null;
+        };
+        /**
+         * PedigreeLink
+         * @description One parent of one pedigree member. Intermediate records collapse into ``via_*``.
+         */
+        PedigreeLink: {
+            /** Child */
+            child: string;
+            /** Generation */
+            generation: number;
+            leaf: components["schemas"]["PedigreeLeaf"] | null;
+            /** Parent */
+            parent: string | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "seed" | "pollen" | "clone" | "group" | "origin";
+            via_cross?: components["schemas"]["CrossEvidence"] | null;
+            via_seed_lot?: components["schemas"]["SeedLotLineageNode"] | null;
+            via_sowing?: components["schemas"]["SowingLineageNode"] | null;
+            via_vegetative_lot?: components["schemas"]["VegetativeLotLineageNode"] | null;
+        };
+        /** PedigreeMember */
+        PedigreeMember: {
+            /** Key */
+            key: string;
+            /** Record */
+            record: components["schemas"]["SeedLotLineageNode"] | components["schemas"]["SowingLineageNode"] | components["schemas"]["PlantLineageNode"] | components["schemas"]["PlantGroupLineageNode"] | components["schemas"]["VegetativeLotLineageNode"] | components["schemas"]["PropagationAttemptLineageNode"];
+        };
+        /**
+         * PedigreeResponse
+         * @description Both parents per generation; a member reached twice is listed once and linked by key.
+         */
+        PedigreeResponse: {
+            /** Generations */
+            generations: number;
+            /** Links */
+            links: components["schemas"]["PedigreeLink"][];
+            /** Members */
+            members: components["schemas"]["PedigreeMember"][];
+            /** Subject */
+            subject: string;
+            /** Truncated */
+            truncated: boolean;
+        };
+        /**
          * Phenology
          * @description A controlled phenological stage; see docs/features/activity/phenology.md.
          */
@@ -7019,6 +7680,9 @@ export interface components {
         Phenophase: "bud_break" | "leaf_color_change" | "leaf_fall" | "dormancy_entry" | "dormancy_exit" | "flowering_onset" | "flowering_ongoing" | "flowering_end" | "fruit_set" | "fruit_ripening" | "fruit_ripe";
         /** PlantCreate */
         PlantCreate: {
+            acquisition?: components["schemas"]["AcquisitionCreate"] | null;
+            /** Acquisition Id */
+            acquisition_id?: string | null;
             /**
              * Botanical Identity Id
              * Format: uuid
@@ -7116,6 +7780,9 @@ export interface components {
         };
         /** PlantGroupCreate */
         PlantGroupCreate: {
+            acquisition?: components["schemas"]["AcquisitionCreate"] | null;
+            /** Acquisition Id */
+            acquisition_id?: string | null;
             /**
              * Botanical Identity Id
              * Format: uuid
@@ -7257,6 +7924,7 @@ export interface components {
         };
         /** PlantGroupResponse */
         PlantGroupResponse: {
+            acquisition?: components["schemas"]["MaterialAcquisition"] | null;
             botanical_identity: components["schemas"]["BotanicalIdentitySummary"];
             /**
              * Botanical Identity Id
@@ -7403,6 +8071,7 @@ export interface components {
         };
         /** PlantResponse */
         PlantResponse: {
+            acquisition?: components["schemas"]["MaterialAcquisition"] | null;
             botanical_identity: components["schemas"]["BotanicalIdentitySummary"];
             /**
              * Botanical Identity Id
@@ -7494,6 +8163,23 @@ export interface components {
             provenance_site_id?: string | null;
             /** Supplier Id */
             supplier_id?: string | null;
+        };
+        /**
+         * PollenKind
+         * @enum {string}
+         */
+        PollenKind: "plant" | "plant_group" | "external" | "open" | "unknown" | "self";
+        /**
+         * PollenParentInput
+         * @description The pollen parent: a collection Plant or Plant group, an external parent, or a kind.
+         */
+        PollenParentInput: {
+            external_parent?: components["schemas"]["ExternalParentWrite"] | null;
+            /** External Parent Id */
+            external_parent_id?: string | null;
+            /** Id */
+            id?: string | null;
+            kind: components["schemas"]["PollenKind"];
         };
         /** PositiveCuttingQuantity */
         PositiveCuttingQuantity: {
@@ -8282,6 +8968,23 @@ export interface components {
              */
             place_id: string;
         };
+        /**
+         * ReceivedOn
+         * @description A partial date (year, month or day precision), like the material dates.
+         */
+        ReceivedOn: {
+            /** Day */
+            day?: number | null;
+            /** Month */
+            month?: number | null;
+            /**
+             * Precision
+             * @enum {string}
+             */
+            precision: "year" | "month" | "day";
+            /** Year */
+            year: number;
+        };
         /** ReconciliationConflictResponse */
         ReconciliationConflictResponse: {
             /** Colliding Identity Id */
@@ -8453,7 +9156,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "propagation_receipt_not_found" | "receipt_relationship_mismatch" | "receipt_already_reversed" | "legacy_receipt_missing_result_snapshot" | "result_lifecycle_changed" | "result_structural_state_changed" | "result_terminal_lifecycle" | "source_lifecycle_changed" | "source_quantity_changed" | "source_structural_state_changed" | "later_source_operation" | "transfer_exists" | "active_downstream_operation" | "downstream_lineage" | "produced_seed_lot_exists" | "produced_vegetative_lot_exists" | "linked_media_exists" | "scheduled_work_exists" | "later_extraction_exists" | "incompatible_result_history";
+            code: "propagation_receipt_not_found" | "receipt_relationship_mismatch" | "receipt_already_reversed" | "legacy_receipt_missing_result_snapshot" | "result_lifecycle_changed" | "result_structural_state_changed" | "result_terminal_lifecycle" | "source_lifecycle_changed" | "source_quantity_changed" | "source_structural_state_changed" | "later_source_operation" | "transfer_exists" | "active_downstream_operation" | "downstream_lineage" | "produced_seed_lot_exists" | "pollen_parent_of_seed_lot" | "cross_recorded" | "produced_vegetative_lot_exists" | "linked_media_exists" | "scheduled_work_exists" | "later_extraction_exists" | "incompatible_result_history";
             /** Entity Id */
             entity_id?: string | null;
             /** Entity Type */
@@ -8781,7 +9484,7 @@ export interface components {
          * SearchKind
          * @enum {string}
          */
-        SearchKind: "seed_lot" | "sowing" | "plant" | "plant_group" | "harvest" | "event" | "media_asset" | "botanical_identity" | "botanical_profile" | "supplier" | "order" | "location" | "geographic_place" | "provenance_site";
+        SearchKind: "seed_lot" | "sowing" | "plant" | "plant_group" | "harvest" | "event" | "media_asset" | "botanical_identity" | "botanical_profile" | "supplier" | "order" | "location" | "geographic_place" | "provenance_site" | "acquisition";
         /** SearchResponse */
         SearchResponse: {
             /** Groups */
@@ -8797,12 +9500,17 @@ export interface components {
         };
         /** SeedLotCreate */
         SeedLotCreate: {
+            acquisition?: components["schemas"]["AcquisitionCreate"] | null;
             acquisition_date?: components["schemas"]["PartialDate"] | null;
+            /** Acquisition Id */
+            acquisition_id?: string | null;
             /**
              * Botanical Identity Id
              * Format: uuid
              */
             botanical_identity_id: string;
+            /** Cross Id */
+            cross_id?: string | null;
             expected_viability_until?: components["schemas"]["PartialDate"] | null;
             harvest_date?: components["schemas"]["PartialDate"] | null;
             /** Label */
@@ -8832,6 +9540,36 @@ export interface components {
             supplier_id?: string | null;
         };
         /**
+         * SeedLotCrossSummary
+         * @description CROSS-001: the lot's cross; its pollen parent is the lot's second (pollen) parent.
+         */
+        SeedLotCrossSummary: {
+            /** Code */
+            code: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            occurred_on: components["schemas"]["PartialDate"];
+            /**
+             * Pollen Kind
+             * @enum {string}
+             */
+            pollen_kind: "plant" | "plant_group" | "external" | "open" | "unknown" | "self";
+            /** Pollen Label */
+            pollen_label: string | null;
+            /** Pollen Parent Id */
+            pollen_parent_id: string | null;
+            /** Pollen Parent Kind */
+            pollen_parent_kind: ("plant" | "plant_group") | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pollinated" | "set" | "failed" | "harvested";
+        };
+        /**
          * SeedLotLifecycle
          * @enum {string}
          */
@@ -8855,6 +9593,7 @@ export interface components {
         };
         /** SeedLotResponse */
         SeedLotResponse: {
+            acquisition?: components["schemas"]["MaterialAcquisition"] | null;
             acquisition_date: components["schemas"]["PartialDate"] | null;
             botanical_identity: components["schemas"]["BotanicalIdentitySummary"];
             /**
@@ -8867,6 +9606,9 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            cross?: components["schemas"]["SeedLotCrossSummary"] | null;
+            /** Cross Id */
+            cross_id?: string | null;
             expected_viability_until: components["schemas"]["PartialDate"] | null;
             /** Harvest Conversion Id */
             harvest_conversion_id?: string | null;
@@ -8939,6 +9681,8 @@ export interface components {
              * Format: uuid
              */
             botanical_identity_id: string;
+            /** Cross Id */
+            cross_id?: string | null;
             expected_viability_until?: components["schemas"]["PartialDate"] | null;
             harvest_date?: components["schemas"]["PartialDate"] | null;
             /** Label */
@@ -10357,6 +11101,9 @@ export interface components {
         };
         /** VegetativeLotCreate */
         VegetativeLotCreate: {
+            acquisition?: components["schemas"]["AcquisitionCreate"] | null;
+            /** Acquisition Id */
+            acquisition_id?: string | null;
             /** Botanical Identity Id */
             botanical_identity_id?: string | null;
             initial_quantity?: components["schemas"]["PositiveCuttingQuantity"] | null;
@@ -10395,6 +11142,7 @@ export interface components {
         };
         /** VegetativeLotDetail */
         VegetativeLotDetail: {
+            acquisition?: components["schemas"]["MaterialAcquisition"] | null;
             /** Attempts */
             attempts: components["schemas"]["PropagationAttemptResponse"][];
             /**
@@ -10482,6 +11230,7 @@ export interface components {
         };
         /** VegetativeLotResponse */
         VegetativeLotResponse: {
+            acquisition?: components["schemas"]["MaterialAcquisition"] | null;
             /**
              * Botanical Identity Id
              * Format: uuid
@@ -10698,6 +11447,466 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listAcquisitions: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                provenance_type?: ("W" | "Z" | "G" | "U") | null;
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcquisitionList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createAcquisition: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcquisitionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcquisitionDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    previewAccessionNumber: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessionPreview"];
+                };
+            };
+        };
+    };
+    getAcquisition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                acquisition_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcquisitionDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateAcquisition: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                acquisition_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcquisitionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcquisitionDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteAcquisition: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                acquisition_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    linkPlantGroupToAcquisition: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                acquisition_id: string;
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcquisitionDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unlinkPlantGroupFromAcquisition: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                acquisition_id: string;
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcquisitionDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    linkPlantToAcquisition: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                acquisition_id: string;
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcquisitionDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unlinkPlantFromAcquisition: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                acquisition_id: string;
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcquisitionDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    linkSeedLotToAcquisition: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                acquisition_id: string;
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcquisitionDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unlinkSeedLotFromAcquisition: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                acquisition_id: string;
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcquisitionDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    linkVegetativeLotToAcquisition: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                acquisition_id: string;
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcquisitionDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unlinkVegetativeLotFromAcquisition: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                acquisition_id: string;
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcquisitionDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     getApplicationSettings: {
         parameters: {
             query?: never;
@@ -13552,6 +14761,177 @@ export interface operations {
             };
         };
     };
+    listCrosses: {
+        parameters: {
+            query?: {
+                seed_plant_id?: string | null;
+                seed_plant_group_id?: string | null;
+                parent_plant_id?: string | null;
+                parent_plant_group_id?: string | null;
+                status?: ("pollinated" | "set" | "failed" | "harvested")[] | null;
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrossList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createCross: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CrossCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrossResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getCross: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cross_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrossResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateCross: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                cross_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CrossUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrossResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteCross: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                cross_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     getCuttingReversalEligibility: {
         parameters: {
             query?: never;
@@ -14215,6 +15595,141 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listExternalParents: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalParentResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createExternalParent: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExternalParentWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalParentResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getExternalParent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                parent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalParentResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateExternalParent: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                parent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExternalParentWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalParentResponse"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -16897,6 +18412,39 @@ export interface operations {
             };
         };
     };
+    getPlantGroupPedigree: {
+        parameters: {
+            query?: {
+                generations?: number;
+            };
+            header?: never;
+            path: {
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PedigreeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     getPlantGroupCreationReversalEligibility: {
         parameters: {
             query?: never;
@@ -17448,6 +18996,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MoveHistoryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getPlantPedigree: {
+        parameters: {
+            query?: {
+                generations?: number;
+            };
+            header?: never;
+            path: {
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PedigreeResponse"];
                 };
             };
             /** @description Validation Error */
@@ -18854,6 +20435,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MoveHistoryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getSeedLotPedigree: {
+        parameters: {
+            query?: {
+                generations?: number;
+            };
+            header?: never;
+            path: {
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PedigreeResponse"];
                 };
             };
             /** @description Validation Error */

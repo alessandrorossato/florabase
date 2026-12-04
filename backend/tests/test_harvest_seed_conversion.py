@@ -279,7 +279,7 @@ def test_reverse_restores_snapshots_and_rejects_blocked_results(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     inventory = SimpleNamespace(state="depleted")
-    lot = SimpleNamespace(lifecycle="active")
+    lot = SimpleNamespace(lifecycle="active", cross_id=None)
     conversion = SimpleNamespace(status="applied", reversed_at=None)
     disposition = SimpleNamespace(
         before_state="active",

@@ -18,6 +18,7 @@ export type Section =
   | "identities"
   | "suppliers"
   | "orders"
+  | "acquisitions"
   | "locations"
   | "geography"
   | "import-export"
@@ -191,6 +192,7 @@ export const workspaces: Workspace[] = [
       overview("sourcing"),
       destination("suppliers", "Suppliers"),
       destination("orders", "Orders"),
+      destination("acquisitions", "Acquisitions"),
     ],
   },
   {

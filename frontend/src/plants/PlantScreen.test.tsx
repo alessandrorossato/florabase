@@ -801,7 +801,7 @@ test("FN-04 a long Supplier list is searchable by typing and keyboard", async ()
     screen.getByRole("button", { name: /Plant.*One individually/s }),
   );
   await openFormSection(user, "Origin");
-  await user.selectOptions(screen.getByLabelText("Direct origin"), "purchased");
+  await user.click(screen.getByLabelText("Bought"));
   await openFormSection(user, "Origin");
   const picker = screen.getByRole("combobox", { name: "Supplier" });
   await user.click(picker);
@@ -891,6 +891,7 @@ test("layered help explains Plant location, supplier and provenance", async () =
     /record movements in Journal/i,
   );
   await openFormSection(user, "Origin");
+  await user.click(screen.getByLabelText("Bought"));
   expect(screen.getByLabelText("Supplier")).toHaveAccessibleDescription(
     /does not establish biological origin/i,
   );
@@ -939,7 +940,7 @@ test("direct origin, references, partial date, Location, lifecycle, notes, and s
   await user.type(screen.getByLabelText("Label"), "Courtyard avocado");
   await openFormSection(user, "Origin");
   await openFormSection(user, "Origin");
-  await user.selectOptions(screen.getByLabelText("Direct origin"), "other");
+  await user.click(screen.getByRole("button", { name: "Something else…" }));
   await openFormSection(user, "Origin");
   expect(screen.getByLabelText("Other origin detail")).toHaveAttribute(
     "aria-required",
@@ -953,7 +954,7 @@ test("direct origin, references, partial date, Location, lifecycle, notes, and s
     "Market rescue",
   );
   await openFormSection(user, "Origin");
-  await user.selectOptions(screen.getByLabelText("Direct origin"), "purchased");
+  await user.click(screen.getByLabelText("Bought"));
   expect(
     screen.queryByLabelText("Other origin detail"),
   ).not.toBeInTheDocument();
@@ -1042,23 +1043,23 @@ test("known Sowing clears direct provenance and preserves an independently chose
   await chooseReference(user, "Botanical identity", "Persea americana");
   await openFormSection(user, "Origin");
   await openFormSection(user, "Origin");
-  await user.selectOptions(screen.getByLabelText("Direct origin"), "purchased");
+  await user.click(screen.getByLabelText("Bought"));
   await openFormSection(user, "Origin");
   await pickReference(user, screen.getByLabelText("Supplier"), supplier.name);
   await openFormSection(user, "Origin");
-  await user.click(screen.getByLabelText("Known Sowing"));
-  expect(screen.queryByLabelText("Direct origin")).not.toBeInTheDocument();
+  // ACQUISITION-001: "My own seed or cutting" offers the Sowing and hides purchase fields.
+  await user.click(screen.getByLabelText("My own seed or cutting"));
   expect(screen.queryByLabelText("Supplier")).not.toBeInTheDocument();
+  expect(
+    screen.queryByLabelText("Material provenance"),
+  ).not.toBeInTheDocument();
   await chooseReference(user, "Originating Sowing", "Tray A");
   await openFormSection(user, "Origin");
-  await user.click(
-    screen.getByLabelText("Direct / origin not tracked through a Sowing"),
-  );
-  expect(screen.getByLabelText("Direct origin")).toHaveValue("unknown");
-  expect(screen.queryByLabelText("Originating Sowing")).not.toBeInTheDocument();
-  await openFormSection(user, "Origin");
-  await user.click(screen.getByLabelText("Known Sowing"));
-  await chooseReference(user, "Originating Sowing", "Tray A");
+  expect(
+    screen.getByText(
+      "This record will show the acquisition of the record it comes from.",
+    ),
+  ).toBeVisible();
   await openFormSection(user, "Lifecycle & notes");
   await user.click(screen.getByRole("button", { name: "Record Plant" }));
   expect(payloads[0]).toMatchObject({
@@ -1069,6 +1070,153 @@ test("known Sowing clears direct provenance and preserves an independently chose
     supplier_id: null,
     material_provenance_place_id: null,
   });
+});
+
+// ACQUISITION-001 payload equality: each answer sends exactly the origin columns the old
+// Direct origin select sent for the matching kind; only "Collected in the wild" adds a W
+// acquisition (the wild plant maps to Other with no detail).
+test.each([
+  { answer: "Bought", kind: "purchased", detail: null, acquisition: undefined },
+  {
+    answer: "Gift or swap",
+    kind: "gift_exchange",
+    detail: null,
+    acquisition: undefined,
+  },
+  {
+    answer: "My own seed or cutting",
+    kind: "collection_produced",
+    detail: null,
+    acquisition: undefined,
+  },
+  {
+    answer: "Collected in the wild",
+    kind: "other",
+    detail: null,
+    acquisition: {
+      accession_number: null,
+      provenance_type: "W",
+      collector: "A. Collector",
+      collector_number: null,
+      permit_reference: null,
+    },
+  },
+  { answer: "Unknown", kind: "unknown", detail: null, acquisition: undefined },
+  {
+    answer: "Something else…",
+    kind: "other",
+    detail: "Market rescue",
+    acquisition: undefined,
+  },
+])(
+  "ACQUISITION-001 $answer sends the same Plant payload as the old origin select",
+  async ({ answer, kind, detail, acquisition }) => {
+    const payloads: Record<string, unknown>[] = [];
+    let plants: unknown[] = [];
+    mockApi(
+      plantHandler(plants, [], (path, init) => {
+        if (path === "/api/v1/acquisitions/accession-preview")
+          return json({ template: null, next_accession_number: null });
+        if (path === "/api/v1/plants" && init?.method === "POST") {
+          const payload = body(init);
+          payloads.push(payload);
+          const created = plant({
+            ...payload,
+            id: "question-plant",
+            botanical_identity: {
+              id: identityId,
+              display_label: "Persea americana",
+            },
+            supplier: null,
+            material_provenance: null,
+            location: null,
+            originating_sowing: null,
+          });
+          plants = [created];
+          return json(created, 201);
+        }
+        if (
+          path === "/api/v1/plants" &&
+          (!init?.method || init.method === "GET")
+        )
+          return json(plants);
+        return undefined;
+      }),
+    );
+    const user = await openPlants();
+    await user.click(
+      await screen.findByRole("button", { name: "New plant or group" }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: /Plant.*One individually/s }),
+    );
+    await chooseReference(user, "Botanical identity", "Persea americana");
+    await openFormSection(user, "Origin");
+    expect(
+      screen.getByRole("group", { name: "Where did it come from?" }),
+    ).toBeVisible();
+    if (answer === "Something else…") {
+      await user.click(screen.getByRole("button", { name: answer }));
+      await openFormSection(user, "Origin");
+      await user.type(
+        screen.getByLabelText("Other origin detail"),
+        "Market rescue",
+      );
+    } else {
+      await user.click(screen.getByRole("radio", { name: answer }));
+    }
+    if (acquisition) {
+      await openFormSection(user, "Origin");
+      await user.type(screen.getByLabelText("Collector"), "A. Collector");
+    }
+    await openFormSection(user, "Lifecycle & notes");
+    await user.click(screen.getByRole("button", { name: "Record Plant" }));
+    await screen.findByText("Plant was added to the collection.");
+    expect(payloads[0]).toEqual({
+      botanical_identity_id: identityId,
+      label: null,
+      originating_sowing_id: null,
+      direct_origin_kind: kind,
+      direct_origin_detail: detail,
+      supplier_id: null,
+      material_provenance_place_id: null,
+      provenance_site_id: null,
+      location_id: null,
+      collection_entry_date: null,
+      notes: null,
+      lifecycle: "active",
+      ...(acquisition ? { acquisition } : {}),
+    });
+  },
+);
+
+test("ACQUISITION-001 a wild Plant reads Collected in the wild with its accession", async () => {
+  mockApi(
+    plantHandler(
+      [
+        plant({
+          direct_origin_kind: "other",
+          direct_origin_detail: null,
+          acquisition: {
+            id: "acq-1",
+            accession_number: "2026-0001",
+            provenance_type: "W",
+            inherited: false,
+            source_kind: null,
+            source_id: null,
+          },
+        }),
+      ],
+      [],
+    ),
+  );
+  window.location.hash = `#/plants/${plantId}`;
+  render(<App />);
+  expect(await screen.findByText("Collected in the wild")).toBeVisible();
+  expect(screen.getByRole("link", { name: "2026-0001 · W" })).toHaveAttribute(
+    "href",
+    "#/acquisitions/acq-1",
+  );
 });
 
 test("group count validation covers exact and approximate zero before valid atomic historical saves", async () => {
@@ -2541,10 +2689,7 @@ test.each(["plant", "group"] as const)(
       screen.queryByRole("tablist", { name: "Form sections" }),
     ).not.toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Origin" })).toBeVisible();
-    await user.selectOptions(
-      screen.getByRole("combobox", { name: "Direct origin" }),
-      "gift_exchange",
-    );
+    await user.click(screen.getByRole("radio", { name: "Gift or swap" }));
     await openFormSection(user, "Lifecycle & notes");
     await user.type(
       screen.getByRole("textbox", { name: "Notes" }),
@@ -2553,9 +2698,7 @@ test.each(["plant", "group"] as const)(
     expect(
       screen.queryByRole("button", { name: "Back" }),
     ).not.toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: "Direct origin" })).toHaveValue(
-      "gift_exchange",
-    );
+    expect(screen.getByRole("radio", { name: "Gift or swap" })).toBeChecked();
     expect(screen.queryByRole("textbox", { name: "Notes" })).toBeVisible();
     expect(
       screen.queryByRole("button", { name: "Next" }),
@@ -2803,6 +2946,7 @@ test("server validation focuses the visible error and preserves field values", a
   await chooseReference(user, "Botanical identity", "Persea americana");
   await openFormSection(user, "Origin");
   await openFormSection(user, "Origin");
+  await user.click(screen.getByLabelText("Bought"));
   await pickReference(user, screen.getByLabelText("Supplier"), supplier.name);
   await openFormSection(user, "Essentials");
   await openFormSection(user, "Lifecycle & notes");

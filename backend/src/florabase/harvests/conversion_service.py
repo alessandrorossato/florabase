@@ -122,6 +122,7 @@ def create(
             source_kind="collection_produced",
             producer_plant_id=harvest.plant_id,
             producer_plant_group_id=harvest.plant_group_id,
+            cross_id=payload.cross_id,
             label=payload.label,
             quantity=payload.quantity,
             location_id=payload.location_id,
@@ -292,4 +293,10 @@ def reverse(database: Session, conversion_id: UUID) -> Conversion:
     lot.updated_at = utc_now()
     conversion.status, conversion.reversed_at = "reversed", utc_now()
     database.flush()
+    if lot.cross_id is not None:
+        # CROSS-001 ruling R1: the reversed lot keeps its cross (as it keeps its producer);
+        # the cross returns to "set" when no live lot remains.
+        from florabase.crosses.service import refresh_status
+
+        refresh_status(database, lot.cross_id)
     return conversion

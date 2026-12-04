@@ -1,5 +1,22 @@
 {
+ "acquisitions": [
+  "accession_number",
+  "collector",
+  "collector_number",
+  "created_at",
+  "created_by_user_id",
+  "id",
+  "notes",
+  "permit_reference",
+  "provenance_type",
+  "received_on_day",
+  "received_on_month",
+  "received_on_precision",
+  "received_on_year",
+  "updated_at"
+ ],
  "application_settings": [
+  "accession_template",
   "default_label_preset",
   "id",
   "media_default_attribution",
@@ -96,6 +113,25 @@
   "updated_at",
   "vegetative_lot_id"
  ],
+ "crosses": [
+  "code",
+  "created_at",
+  "created_by_user_id",
+  "id",
+  "notes",
+  "occurred_on_day",
+  "occurred_on_month",
+  "occurred_on_precision",
+  "occurred_on_year",
+  "pollen_external_parent_id",
+  "pollen_kind",
+  "pollen_plant_group_id",
+  "pollen_plant_id",
+  "seed_plant_group_id",
+  "seed_plant_id",
+  "status",
+  "updated_at"
+ ],
  "event_measurement_corrections": [
   "event_id",
   "id",
@@ -131,6 +167,15 @@
   "recipient",
   "resulting_plant_id",
   "reversed_operation_receipt_id",
+  "updated_at"
+ ],
+ "external_parents": [
+  "botanical_identity_id",
+  "created_at",
+  "created_by_user_id",
+  "id",
+  "name",
+  "notes",
   "updated_at"
  ],
  "external_taxon_links": [
@@ -345,6 +390,7 @@
   "updated_at"
  ],
  "plant_groups": [
+  "acquisition_id",
   "botanical_identity_id",
   "collection_entry_date_day",
   "collection_entry_date_month",
@@ -368,6 +414,7 @@
   "updated_at"
  ],
  "plants": [
+  "acquisition_id",
   "botanical_identity_id",
   "collection_entry_date_day",
   "collection_entry_date_month",
@@ -497,8 +544,10 @@
   "acquisition_date_month",
   "acquisition_date_precision",
   "acquisition_date_year",
+  "acquisition_id",
   "botanical_identity_id",
   "created_at",
+  "cross_id",
   "expected_viability_until_day",
   "expected_viability_until_month",
   "expected_viability_until_precision",
@@ -564,6 +613,7 @@
   "website"
  ],
  "vegetative_lots": [
+  "acquisition_id",
   "botanical_identity_id",
   "created_at",
   "id",

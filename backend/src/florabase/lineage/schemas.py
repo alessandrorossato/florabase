@@ -91,11 +91,42 @@ class HarvestConversionEvidence(BaseModel):
     harvested_on: PartialDate | None
 
 
+# CROSS-001: a seed lot's producer is the "seed" edge, its cross's pollen parent the "pollen"
+# edge; every other recorded edge has no role. ACQUISITION-001 pins these values.
+EdgeRole = Literal["seed", "pollen"]
+PollenKindValue = Literal["plant", "plant_group", "external", "open", "unknown", "self"]
+CrossStatusValue = Literal["pollinated", "set", "failed", "harvested"]
+
+
+class ExternalParentSummary(BaseModel):
+    id: UUID
+    name: str
+    botanical_identity: BotanicalIdentitySummary | None
+
+
+class CrossEvidence(BaseModel):
+    """The recorded cross of a seed lot: its pollen parent is the second (pollen) edge."""
+
+    id: UUID
+    code: str | None
+    occurred_on: PartialDate
+    status: CrossStatusValue
+    pollen_kind: PollenKindValue
+    # Set for pollen kinds plant / plant_group.
+    pollen_parent: PlantLineageNode | PlantGroupLineageNode | None
+    # Set for pollen kind external.
+    external_parent: ExternalParentSummary | None
+
+
 class AncestryNode(BaseModel):
     record: LineageNode
     # The record's own recorded origin kind; absent for Sowings and records with a recorded source.
     origin: SeedLotSourceKind | DirectOriginKind | SourceKind | None
     harvest_conversion: HarvestConversionEvidence | None
+    # Seed lots only: the cross whose pollen parent is this lot's second parent.
+    cross: CrossEvidence | None = None
+    # Descendant pages only: the role of the edge from the requested parent to this child.
+    edge_role: EdgeRole | None = None
     descendant_count: int
 
 
@@ -125,6 +156,7 @@ class LineageEdge(BaseModel):
     parent_id: UUID
     child_kind: LineageKind
     child_id: UUID
+    role: EdgeRole | None = None
 
 
 class IdentityLineageGraph(BaseModel):
@@ -140,3 +172,51 @@ class IdentityLineageGraph(BaseModel):
     truncated: bool
     nodes: list[IdentityLineageNode]
     edges: list[LineageEdge]
+
+
+# origin: a member without a recorded parent (its leaf names the recorded origin).
+PedigreeLinkRole = Literal["seed", "pollen", "clone", "group", "origin"]
+PedigreeLeafKind = Literal[
+    "external", "open", "unknown", "self", "direct_origin", "acquired", "not_recorded"
+]
+
+
+class PedigreeLeaf(BaseModel):
+    """A parent with no recorded collection lineage of its own."""
+
+    kind: PedigreeLeafKind
+    label: str
+    # external: the external parent; direct_origin / acquired: the recorded origin kind.
+    external_parent: ExternalParentSummary | None = None
+    origin: SeedLotSourceKind | DirectOriginKind | SourceKind | None = None
+
+
+class PedigreeLink(BaseModel):
+    """One parent of one pedigree member. Intermediate records collapse into ``via_*``."""
+
+    child: str
+    role: PedigreeLinkRole
+    # 1 = the subject's parents. Clone and group links stay in the child's generation.
+    generation: int
+    parent: str | None
+    leaf: PedigreeLeaf | None
+    via_seed_lot: SeedLotLineageNode | None = None
+    via_cross: CrossEvidence | None = None
+    via_sowing: SowingLineageNode | None = None
+    via_vegetative_lot: VegetativeLotLineageNode | None = None
+
+
+class PedigreeMember(BaseModel):
+    key: str
+    record: LineageNode
+
+
+class PedigreeResponse(BaseModel):
+    """Both parents per generation; a member reached twice is listed once and linked by key."""
+
+    subject: str
+    generations: int
+    members: list[PedigreeMember]
+    links: list[PedigreeLink]
+    # True when recorded ancestry continues beyond ``generations``.
+    truncated: bool

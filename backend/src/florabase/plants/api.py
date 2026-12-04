@@ -5,6 +5,8 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
+from florabase.acquisitions import service as acquisitions
+from florabase.acquisitions.http import acquisition_errors
 from florabase.auth.dependencies import (
     AuthenticatedActor,
     require_authenticated_actor,
@@ -147,8 +149,18 @@ def create_one_plant(
     database: Annotated[Session, Depends(get_database_session, scope="function")],
 ) -> PlantResponse:
     require_owner(actor)
+    actor_user_id = resolve_actor_user_id(actor)
     try:
-        plant = create_plant(database, payload, actor_user_id=resolve_actor_user_id(actor))
+        plant = create_plant(database, payload, actor_user_id=actor_user_id)
+        with acquisition_errors():
+            acquisitions.attach_on_create(
+                database,
+                "plant",
+                plant,
+                acquisition_id=payload.acquisition_id,
+                acquisition=payload.acquisition,
+                actor_user_id=actor_user_id,
+            )
     except PlantDomainConflictError as error:
         raise _domain_conflict(error) from error
     except PlantReferenceNotFoundError as error:
@@ -262,6 +274,10 @@ def update_one_plant(
 ) -> PlantResponse:
     require_owner(actor)
     projection = _require_plant(database, plant_id)
+    with acquisition_errors():
+        acquisitions.refuse_derived_while_linked(
+            projection.plant.acquisition_id, payload.originating_sowing_id is not None
+        )
     try:
         update_plant(
             database, projection.plant, payload, actor_user_id=resolve_actor_user_id(actor)
@@ -323,10 +339,18 @@ def create_one_plant_group(
     database: Annotated[Session, Depends(get_database_session, scope="function")],
 ) -> PlantGroupResponse:
     require_owner(actor)
+    actor_user_id = resolve_actor_user_id(actor)
     try:
-        plant_group = create_plant_group(
-            database, payload, actor_user_id=resolve_actor_user_id(actor)
-        )
+        plant_group = create_plant_group(database, payload, actor_user_id=actor_user_id)
+        with acquisition_errors():
+            acquisitions.attach_on_create(
+                database,
+                "plant_group",
+                plant_group,
+                acquisition_id=payload.acquisition_id,
+                acquisition=payload.acquisition,
+                actor_user_id=actor_user_id,
+            )
     except PlantDomainConflictError as error:
         raise _domain_conflict(error) from error
     except PlantReferenceNotFoundError as error:
@@ -401,6 +425,10 @@ def update_one_plant_group(
 ) -> PlantGroupResponse:
     require_owner(actor)
     projection = _require_plant_group(database, plant_group_id)
+    with acquisition_errors():
+        acquisitions.refuse_derived_while_linked(
+            projection.plant_group.acquisition_id, payload.originating_sowing_id is not None
+        )
     try:
         update_plant_group(
             database, projection.plant_group, payload, actor_user_id=resolve_actor_user_id(actor)

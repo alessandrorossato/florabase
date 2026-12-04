@@ -28,6 +28,12 @@ import {
   type Quantity,
 } from "./inventoryApi";
 import {
+  crossName,
+  crossStatusLabels,
+  listCrosses,
+  type Cross,
+} from "../crosses/api";
+import {
   convertSeeds,
   type Conversion,
   type ConversionCreate,
@@ -75,6 +81,8 @@ export function ConversionDialog({
   const [viability, setViability] =
     useState<ConversionCreate["expected_viability_until"]>(null);
   const [pending, setPending] = useState(false);
+  const [crosses, setCrosses] = useState<Cross[]>([]);
+  const [crossId, setCrossId] = useState("");
   const [error, setError] = useState<string | null>(null);
   const draft = JSON.stringify({
     identity,
@@ -133,6 +141,30 @@ export function ConversionDialog({
     attempt,
     sessionExpired,
   ]);
+  // CROSS-001: a seed lot harvested from a pollinated seed parent can name its cross.
+  useEffect(() => {
+    if (!authorized) return;
+    const controller = new AbortController();
+    listCrosses(
+      {
+        parentKind: inventory.source.type,
+        parentId: inventory.source.id,
+        seedOnly: true,
+        statuses: ["pollinated", "set", "harvested"],
+      },
+      capability,
+      controller.signal,
+    )
+      .then((list) => {
+        if (!controller.signal.aborted) setCrosses(list.items);
+      })
+      .catch(() => {
+        // Optional link; the conversion still works without it.
+      });
+    return () => {
+      controller.abort();
+    };
+  }, [authorized, capability, inventory.source.id, inventory.source.type]);
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
@@ -161,6 +193,7 @@ export function ConversionDialog({
           quantity: target,
           resulting_quantity: mode === "partial" ? remainder : null,
           expected_viability_until: viability,
+          cross_id: crossId || null,
         },
         activeCsrfToken(auth.state),
         capability,
@@ -332,6 +365,33 @@ export function ConversionDialog({
                     </p>
                   ) : (
                     <p role="status">Loading creation choices…</p>
+                  )}
+                  {crosses.length > 0 && (
+                    <div className="field">
+                      <label htmlFor={`${id}-cross`}>From a cross?</label>
+                      <select
+                        id={`${id}-cross`}
+                        value={crossId}
+                        disabled={pending}
+                        aria-describedby={`${id}-cross-help`}
+                        onChange={(e) => {
+                          setCrossId(e.currentTarget.value);
+                        }}
+                      >
+                        <option value="">No recorded cross</option>
+                        {crosses.map((cross) => (
+                          <option key={cross.id} value={cross.id}>
+                            {crossName(cross)} ·{" "}
+                            {formatPartialDate(cross.occurred_on)} ·{" "}
+                            {crossStatusLabels[cross.status]}
+                          </option>
+                        ))}
+                      </select>
+                      <p id={`${id}-cross-help`} className="field-help">
+                        Links the seed lot to its pollen parent, so offspring
+                        show both parents.
+                      </p>
+                    </div>
                   )}
                   <div className="field">
                     <label htmlFor={`${id}-label`}>Seed lot label</label>

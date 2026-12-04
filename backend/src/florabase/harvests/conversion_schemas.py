@@ -19,6 +19,8 @@ class ConversionCreate(BaseModel):
     location_id: UUID | None = None
     expected_viability_until: PartialDate | None = None
     notes: str | None = Field(default=None, max_length=20000)
+    # CROSS-001: the cross on the harvested Plant / Plant group this seed came from.
+    cross_id: UUID | None = None
 
     @field_validator("label")
     @classmethod

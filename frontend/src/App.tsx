@@ -255,6 +255,12 @@ const SupplierScreen = lazy(() =>
   }),
 );
 
+const AcquisitionsScreen = lazy(() =>
+  loadWorkspaceChunk(async () => {
+    const module = await import("./acquisitions/AcquisitionsScreen");
+    return { default: module.AcquisitionsScreen };
+  }),
+);
 const OrderScreen = lazy(() =>
   loadWorkspaceChunk(async () => {
     const module = await import("./orders/OrderScreen");
@@ -405,6 +411,7 @@ function currentRoute(): Route {
     "identities",
     "suppliers",
     "orders",
+    "acquisitions",
     "locations",
     "geography",
     "import-export",
@@ -702,6 +709,11 @@ function ApplicationShell({
                   initialId={route.recordId}
                   initialTab={route.action === "edit" ? "edit" : route.tab}
                   startCreating={route.action === "create"}
+                />
+              ) : route.section === "acquisitions" ? (
+                <AcquisitionsScreen
+                  key={route.recordId ?? "directory"}
+                  initialId={route.recordId}
                 />
               ) : route.section === "media" ? (
                 <MediaScreen

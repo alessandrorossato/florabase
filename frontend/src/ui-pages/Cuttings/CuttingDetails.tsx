@@ -12,6 +12,11 @@ import {
   SpecimenPlate,
 } from "../../components/CollectionUI";
 import { RecordAlmanac } from "../../timeline/RecordAlmanac";
+import {
+  AcquisitionFact,
+  LinkedAcquisition,
+} from "../../acquisitions/LinkedAcquisition";
+import { answerForSource } from "../../acquisitions/provenance";
 import { setRecordRoute } from "../../components/recordNavigation";
 import {
   FormActions,
@@ -212,13 +217,21 @@ function LotFacts({ lot }: { lot: Lot }) {
       <div>
         <dt>Source</dt>
         <dd>
-          {sourceLabels[lot.source_kind]}
+          {answerForSource(lot.source_kind, lot.acquisition) === "wild"
+            ? "Collected in the wild"
+            : sourceLabels[lot.source_kind]}
           {lot.source_detail ? ` · ${lot.source_detail}` : ""}
         </dd>
       </div>
       <div>
         <dt>Initial quantity</dt>
         <dd>{countLabel(lot.initial_quantity)}</dd>
+      </div>
+      <div>
+        <dt>Acquisition</dt>
+        <dd>
+          <AcquisitionFact acquisition={lot.acquisition} />
+        </dd>
       </div>
       {lot.supplier_id && (
         <div>
@@ -867,6 +880,7 @@ function LotEditDialog({
         lot={details}
         change={setDetails}
         disabled={false}
+        wild={answerForSource(lot.source_kind, lot.acquisition) === "wild"}
         identityReadOnly={{
           qualifier: lot.identification_qualifier,
           onReidentify,
@@ -894,6 +908,12 @@ function LotEditDialog({
           </ReadOnlyLocationField>
         )}
       >
+        <LinkedAcquisition
+          kind="vegetative_lot"
+          recordId={lot.id}
+          acquisition={lot.acquisition}
+          onChanged={refresh}
+        />
         <Choice
           label="Lot status"
           value={status}

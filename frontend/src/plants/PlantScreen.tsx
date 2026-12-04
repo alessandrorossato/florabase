@@ -98,6 +98,23 @@ import { locationEdit } from "../move/api";
 import { MoveDialog } from "../move/MoveDialog";
 import { MoveHistoryCard } from "../move/MoveHistoryCard";
 import {
+  AcquisitionFact,
+  LinkedAcquisition,
+} from "../acquisitions/LinkedAcquisition";
+import { ProvenanceQuestion } from "../acquisitions/ProvenanceQuestion";
+import {
+  acquisitionPayload,
+  blankAccession,
+  isWildOther,
+  plantDirectOrigin,
+  revealedFields,
+  type AccessionDraft,
+  type ProvenanceAnswer,
+} from "../acquisitions/provenance";
+import { CrossDialog } from "../crosses/CrossDialog";
+import { CrossesCard } from "../crosses/CrossesCard";
+import { PedigreePanel } from "../crosses/PedigreePanel";
+import {
   Breadcrumbs,
   DetailContext,
   DetailHeader,
@@ -229,6 +246,9 @@ interface FormState {
   quantityKind: QuantityKind;
   quantityValue: string;
   notes: string;
+  /** ACQUISITION-001: create forms only; edits keep the existing origin fields. */
+  provenanceAnswer: ProvenanceAnswer;
+  accession: AccessionDraft;
 }
 
 const plantLifecycleLabels: Record<PlantLifecycle, string> = {
@@ -278,6 +298,8 @@ function blankForm(): FormState {
     quantityKind: "unknown",
     quantityValue: "",
     notes: "",
+    provenanceAnswer: "unknown",
+    accession: blankAccession(),
   };
 }
 
@@ -304,7 +326,16 @@ function formFrom(record: PlantRecord): FormState {
       : "unknown",
     quantityValue: quantity ? String(quantity.value) : "",
     notes: value.notes ?? "",
+    provenanceAnswer: "unknown",
+    accession: blankAccession(),
   };
+}
+
+/** The create payload plus the inline acquisition, only when the answer records one. */
+function withAcquisition<T extends object>(payload: T, form: FormState): T {
+  if (form.originMode === "sowing") return payload;
+  const acquisition = acquisitionPayload(form.provenanceAnswer, form.accession);
+  return acquisition ? { ...payload, acquisition } : payload;
 }
 
 function commonPayload(form: FormState) {
@@ -528,6 +559,9 @@ function Detail({
   const tabOf = (value?: string) =>
     value && allowedTabs.includes(value) ? value : "overview";
   const [tab, setTab] = useState(() => tabOf(initialTab));
+  const [crossing, setCrossing] = useState(false);
+  const [crossVersion, setCrossVersion] = useState(0);
+  const crossable = canWrite && value.lifecycle === "active";
   const photoCount = usePhotoCount(
     record.kind === "plant" ? "plant" : "plant_group",
     value.id,
@@ -580,6 +614,12 @@ function Detail({
         "Extracted from group"
       ) : value.originating_sowing ? (
         "From sowing"
+      ) : isWildOther(
+          value.direct_origin_kind,
+          value.direct_origin_detail,
+          value.acquisition,
+        ) ? (
+        "Collected in the wild"
       ) : (
         originLabels[value.direct_origin_kind ?? "unknown"]
       ),
@@ -661,6 +701,11 @@ function Detail({
           },
         ]
       : []),
+    {
+      label: "Acquisition",
+      value: <AcquisitionFact acquisition={value.acquisition} />,
+      unknown: !value.acquisition,
+    },
     {
       label: "Collection entry",
       value: dateLabel(value.collection_entry_date),
@@ -836,6 +881,17 @@ function Detail({
                   Move…
                 </button>
               )}
+              {crossable && (
+                <button
+                  type="button"
+                  className="button--secondary"
+                  onClick={() => {
+                    setCrossing(true);
+                  }}
+                >
+                  Record a cross…
+                </button>
+              )}
               {canWrite && value.lifecycle !== "reversed" && (
                 <button
                   type="button"
@@ -885,6 +941,27 @@ function Detail({
             )
           }
         />
+        {crossing && (
+          <CrossDialog
+            seedParent={{
+              kind: record.kind === "plant" ? "plant" : "plant_group",
+              id: value.id,
+              label: recordName(
+                value,
+                record.kind === "plant"
+                  ? "Unlabelled plant"
+                  : "Unlabelled plant group",
+              ),
+            }}
+            onDone={() => {
+              setCrossing(false);
+              setCrossVersion((current) => current + 1);
+            }}
+            onCancel={() => {
+              setCrossing(false);
+            }}
+          />
+        )}
         <PlantDetailTabs
           target={record.kind}
           id={value.id}
@@ -938,6 +1015,19 @@ function Detail({
                     onRequestMove={
                       canWrite && value.lifecycle === "active"
                         ? onMove
+                        : undefined
+                    }
+                  />
+                  <CrossesCard
+                    kind={record.kind === "plant" ? "plant" : "plant_group"}
+                    recordId={value.id}
+                    refreshKey={`${value.updated_at}:${String(crossVersion)}`}
+                    canWrite={canWrite}
+                    onRequestCross={
+                      crossable
+                        ? () => {
+                            setCrossing(true);
+                          }
                         : undefined
                     }
                   />
@@ -1073,6 +1163,11 @@ function Detail({
               key={value.updated_at}
               kind={record.kind === "plant" ? "plants" : "plant-groups"}
               id={value.id}
+            />
+            <PedigreePanel
+              endpoint={record.kind === "plant" ? "plants" : "plant-groups"}
+              id={value.id}
+              refreshKey={`${value.updated_at}:${String(crossVersion)}`}
             />
             {record.kind === "group" && (
               <section aria-label="Extraction history">
@@ -2226,6 +2321,15 @@ export function PlantScreen({
     });
   }
 
+  // "Collected in the wild" maps to Other with no detail; it needs no detail text.
+  const wildOrigin = selected
+    ? isWildOther(
+        selected.value.direct_origin_kind,
+        selected.value.direct_origin_detail,
+        selected.value.acquisition,
+      )
+    : form.provenanceAnswer === "wild";
+
   function validate(): string[] {
     const errors: string[] = [];
     if (!form.botanicalIdentityId) errors.push("Choose a Botanical identity.");
@@ -2234,7 +2338,8 @@ export function PlantScreen({
     if (
       form.directOriginKind === "other" &&
       form.originMode === "direct" &&
-      !form.directOriginDetail.trim()
+      !form.directOriginDetail.trim() &&
+      !wildOrigin
     )
       errors.push("Describe the other direct origin.");
     if (formKind === "group" && form.quantityKind !== "unknown") {
@@ -2350,7 +2455,11 @@ export function PlantScreen({
               csrfToken,
               capability,
             )
-          : await createPlant(plantPayload(form), csrfToken, capability);
+          : await createPlant(
+              withAcquisition(plantPayload(form), form),
+              csrfToken,
+              capability,
+            );
         authoritative = { kind: "plant", value };
       } else {
         const value = selected
@@ -2365,7 +2474,11 @@ export function PlantScreen({
               csrfToken,
               capability,
             )
-          : await createPlantGroup(groupPayload(form), csrfToken, capability);
+          : await createPlantGroup(
+              withAcquisition(groupPayload(form), form),
+              csrfToken,
+              capability,
+            );
         authoritative = { kind: "group", value };
       }
       const [plants, groups] = await Promise.all([
@@ -2471,6 +2584,135 @@ export function PlantScreen({
         });
     }
   }
+
+  // ACQUISITION-001: create forms open with "Where did it come from?" and reveal only the
+  // origin fields the answer needs; the payload keeps the same origin columns as before.
+  function answerProvenance(answer: ProvenanceAnswer) {
+    const shown = revealedFields(answer);
+    setForm((current) => ({
+      ...current,
+      provenanceAnswer: answer,
+      originMode: "direct",
+      sowingId: "",
+      directOriginKind: plantDirectOrigin(answer),
+      directOriginDetail: answer === "other" ? current.directOriginDetail : "",
+      supplierId: shown.supplier ? current.supplierId : "",
+      provenanceId: shown.place ? current.provenanceId : "",
+      provenanceSiteId: shown.place ? current.provenanceSiteId : "",
+    }));
+  }
+
+  const createOrigin = (
+    <ProvenanceQuestion
+      answer={form.provenanceAnswer}
+      onAnswer={answerProvenance}
+      accession={form.accession}
+      onAccession={(accession) => {
+        updateForm("accession", accession);
+      }}
+      inherits={form.originMode === "sowing"}
+      disabled={pending}
+      slots={{
+        own: (
+          <div className="field--full">
+            <ReferencePicker
+              key={`new-${formKind ?? ""}-sowing`}
+              label="Originating Sowing"
+              placeholder="Not recorded"
+              help="Optional. Choose the Sowing this came from to keep its lineage."
+              disabled={pending}
+              value={form.sowingId}
+              onChange={(value) => {
+                setForm((current) => ({
+                  ...current,
+                  sowingId: value,
+                  originMode: value ? "sowing" : "direct",
+                }));
+              }}
+              choices={references.sowings
+                .filter(
+                  (sowing) =>
+                    sowing.lifecycle !== "reversed" ||
+                    sowing.id === form.sowingId,
+                )
+                .map((sowing) => ({
+                  id: sowing.id,
+                  label: sowingChoice(sowing),
+                }))}
+            />
+          </div>
+        ),
+        detail: (
+          <div className="field">
+            <FieldLabel htmlFor="plant-origin-detail" required>
+              Other origin detail
+            </FieldLabel>
+            <input
+              id="plant-origin-detail"
+              aria-required="true"
+              value={form.directOriginDetail}
+              disabled={pending}
+              onChange={(event) => {
+                updateForm("directOriginDetail", event.currentTarget.value);
+              }}
+            />
+          </div>
+        ),
+        supplier: (
+          <ReferencePicker
+            id="plant-supplier"
+            label="Supplier"
+            help="Supplier does not establish biological origin."
+            placeholder="Not recorded"
+            disabled={pending}
+            choices={references.suppliers.map((supplier) => ({
+              id: supplier.id,
+              label: supplier.name,
+              retired: Boolean(supplier.retired_at),
+            }))}
+            value={form.supplierId}
+            onChange={(id) => {
+              updateForm("supplierId", id);
+            }}
+          />
+        ),
+        place: (
+          <>
+            <ReferencePicker
+              id="plant-provenance"
+              label="Material provenance"
+              help="Where the material originated or was collected."
+              placeholder="Not recorded"
+              disabled={pending}
+              choices={references.places.map((place) => ({
+                id: place.id,
+                label: place.display_path,
+                retired: Boolean(place.retired_at),
+              }))}
+              value={form.provenanceId}
+              onChange={(id) => {
+                updateForm("provenanceId", id);
+              }}
+            />
+            <ReferencePicker
+              id="plant-provenance-site"
+              label="Precise provenance site"
+              placeholder="Not recorded"
+              disabled={pending}
+              choices={references.sites.map((site) => ({
+                id: site.id,
+                label: `${site.geographic_place_path ? `${site.geographic_place_path} → ` : ""}${site.name}`,
+              }))}
+              value={form.provenanceSiteId}
+              onChange={(id) => {
+                updateForm("provenanceSiteId", id);
+              }}
+            />
+          </>
+        ),
+      }}
+    />
+  );
 
   const editor = editing ? (
     <EditWorkspace
@@ -2786,7 +3028,9 @@ export function PlantScreen({
                 label: "Origin",
                 content: (
                   <>
-                    {!cuttingEdit && !extractionSource && !extractedEdit ? (
+                    {!selected && !extractionSource ? (
+                      createOrigin
+                    ) : !cuttingEdit && !extractionSource && !extractedEdit ? (
                       <>
                         <fieldset className="origin-mode-field field--full">
                           <legend className="sr-only">Origin</legend>
@@ -2883,33 +3127,36 @@ export function PlantScreen({
                                   ) as DirectOriginKind[]
                                 ).map((kind) => (
                                   <option key={kind} value={kind}>
-                                    {originLabels[kind]}
+                                    {kind === "other" && wildOrigin
+                                      ? "Collected in the wild"
+                                      : originLabels[kind]}
                                   </option>
                                 ))}
                               </select>
                             </div>
-                            {form.directOriginKind === "other" && (
-                              <div className="field">
-                                <FieldLabel
-                                  htmlFor="plant-origin-detail"
-                                  required
-                                >
-                                  Other origin detail
-                                </FieldLabel>
-                                <input
-                                  id="plant-origin-detail"
-                                  aria-required="true"
-                                  value={form.directOriginDetail}
-                                  disabled={pending}
-                                  onChange={(event) => {
-                                    updateForm(
-                                      "directOriginDetail",
-                                      event.currentTarget.value,
-                                    );
-                                  }}
-                                />
-                              </div>
-                            )}
+                            {form.directOriginKind === "other" &&
+                              !wildOrigin && (
+                                <div className="field">
+                                  <FieldLabel
+                                    htmlFor="plant-origin-detail"
+                                    required
+                                  >
+                                    Other origin detail
+                                  </FieldLabel>
+                                  <input
+                                    id="plant-origin-detail"
+                                    aria-required="true"
+                                    value={form.directOriginDetail}
+                                    disabled={pending}
+                                    onChange={(event) => {
+                                      updateForm(
+                                        "directOriginDetail",
+                                        event.currentTarget.value,
+                                      );
+                                    }}
+                                  />
+                                </div>
+                              )}
                             <ReferencePicker
                               id="plant-supplier"
                               label="Supplier"
@@ -2968,6 +3215,22 @@ export function PlantScreen({
                             ? `Inherited from ${recordName(extractionSource, "Unlabelled plant group")}.`
                             : `This Plant was extracted from ${selected?.kind === "plant" ? recordName(selected.value.originating_plant_group, "Unlabelled plant group") : "its Plant group"}.`}
                       </div>
+                    )}
+                    {selected && !extractionSource && (
+                      <LinkedAcquisition
+                        kind={
+                          selected.kind === "plant" ? "plant" : "plant_group"
+                        }
+                        recordId={selected.value.id}
+                        acquisition={selected.value.acquisition}
+                        disabled={pending}
+                        onChanged={() => {
+                          void refreshEventTarget(
+                            selected.kind,
+                            selected.value.id,
+                          ).catch(() => undefined);
+                        }}
+                      />
                     )}
                     <PlantEntryDateField
                       form={form}

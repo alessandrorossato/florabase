@@ -3540,6 +3540,8 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
       });
     if (path.startsWith("/api/v1/history?"))
       return jsonResponse({ items: [], total: 0, offset: 0, limit: 50 });
+    if (path.startsWith("/api/v1/acquisitions?"))
+      return jsonResponse({ items: [], total: 0 });
     if (path.startsWith("/api/v1/media-assets?"))
       return jsonResponse({ items: [], total: 0, limit: 24, offset: 0 });
     if (path === "/api/v1/provenance-sites/map")
@@ -3631,6 +3633,7 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
     "Geography",
     "Suppliers",
     "Orders",
+    "Acquisitions",
   ];
   // Every destination appears exactly once across the workspace panels.
   const reachable: string[] = [];
@@ -3704,6 +3707,7 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
     "geography",
     "suppliers",
     "orders",
+    "acquisitions",
   ];
   const categories = [
     "Overview",
@@ -3721,6 +3725,7 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
     "Explore",
     "Explore",
     "Explore",
+    "Sourcing",
     "Sourcing",
     "Sourcing",
   ];

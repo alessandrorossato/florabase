@@ -123,6 +123,7 @@ export const searchKindLabels: Record<SearchKind, string> = {
   botanical_profile: "Reference knowledge",
   supplier: "Supplier",
   order: "Order",
+  acquisition: "Acquisition",
   location: "Location",
   geographic_place: "Geographic place",
   provenance_site: "Provenance site",

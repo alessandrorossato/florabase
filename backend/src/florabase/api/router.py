@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 
+from florabase.acquisitions.api import router as acquisitions_router
 from florabase.api.health import router as health_router
 from florabase.api.system import router as system_router
 from florabase.application_settings.api import router as application_settings_router
@@ -11,6 +12,9 @@ from florabase.bulk.api import router as bulk_router
 from florabase.bulk.care_api import router as bulk_care_router
 from florabase.collection_photos.api import router as collection_photos_router
 from florabase.collection_views.api import router as collection_views_router
+from florabase.crosses.api import external_router as external_parents_router
+from florabase.crosses.api import pedigree_routers
+from florabase.crosses.api import router as crosses_router
 from florabase.cuttings.api import router as cuttings_router
 from florabase.events.api import events_router, plant_groups_events_router, plants_events_router
 from florabase.explore.api import router as explore_router
@@ -86,6 +90,11 @@ api_router.include_router(cuttings_router)
 
 api_router.include_router(saved_views_router)
 
+api_router.include_router(crosses_router)
+api_router.include_router(acquisitions_router)
+api_router.include_router(external_parents_router)
+for _pedigree_router in pedigree_routers:
+    api_router.include_router(_pedigree_router)
 api_router.include_router(moves_router)
 for _move_history_router in move_history_routers:
     api_router.include_router(_move_history_router)

@@ -178,6 +178,10 @@ export async function listLabelRecords(
           ]
         : [];
     }
+    // ACQUISITION-001: one line for the accession, the record's own or inherited.
+    const accession =
+      "acquisition" in record ? record.acquisition?.accession_number : null;
+    if (accession) base.metadata.push(`Accession: ${accession}`);
     if (record.location?.display_path)
       base.metadata.push(`Location: ${record.location.display_path}`);
     return base;
