@@ -7,6 +7,9 @@ import {
   recordKey,
   recordTypeLabel,
 } from "./model";
+import { getT } from "../i18n";
+import { provenanceMapCatalog } from "../i18n/catalogs/provenanceMap";
+const t = getT(provenanceMapCatalog);
 
 const PAGE_SIZE = 25;
 
@@ -40,7 +43,9 @@ export function OriginRecords({ records }: { records: ProvenanceMapRecord[] }) {
             setLimit(limit + PAGE_SIZE);
           }}
         >
-          Show more records ({records.length - limit} remaining)
+          {t("originInspector.showMoreRecordsRemaining", {
+            value: String(records.length - limit),
+          })}
         </button>
       )}
     </>
@@ -60,7 +65,7 @@ function OriginIdentities({ records }: { records: ProvenanceMapRecord[] }) {
     <>
       {groups.length > 5 && (
         <label className="field">
-          Find a linked identity
+          {t("originInspector.findALinkedIdentity")}
           <input
             type="search"
             value={identityQuery}
@@ -84,13 +89,17 @@ function OriginIdentities({ records }: { records: ProvenanceMapRecord[] }) {
               className="origins-identity-link"
               href={`#/identities/${identity.id}`}
             >
-              Botanical identity: {identity.display_label}
+              {t("originInspector.botanicalIdentity", {
+                display_label: identity.display_label,
+              })}
             </a>
             <OriginRecords records={items} />
           </details>
         ))}
       </div>
-      {matches.length === 0 && <p>No linked identities match this search.</p>}
+      {matches.length === 0 && (
+        <p>{t("originInspector.noLinkedIdentitiesMatchThis")}</p>
+      )}
       {matches.length > identityLimit && (
         <button
           type="button"
@@ -99,7 +108,7 @@ function OriginIdentities({ records }: { records: ProvenanceMapRecord[] }) {
             setIdentityLimit(identityLimit + PAGE_SIZE);
           }}
         >
-          Show more identities
+          {t("originInspector.showMoreIdentities")}
         </button>
       )}
     </>
@@ -140,7 +149,7 @@ export function OriginInspector({
     <aside
       ref={root}
       className="origins-inspector"
-      aria-label="Provenance site inspector"
+      aria-label={t("originInspector.provenanceSiteInspector")}
       onKeyDown={(event) => {
         if (
           event.key === "Escape" &&
@@ -155,51 +164,64 @@ export function OriginInspector({
       {selected ? (
         <>
           <button type="button" className="button--quiet" onClick={clear}>
-            ← All visible sites
+            {t("originInspector.allVisibleSites")}
           </button>
           <section key={selected.id} aria-labelledby="origin-site-title">
-            <p className="eyebrow">Selected provenance site</p>
+            <p className="eyebrow">
+              {t("originInspector.selectedProvenanceSite")}
+            </p>
             <h3 tabIndex={-1} id="origin-site-title">
               {selected.name}
             </h3>
             <p className="origins-place">
-              {selected.geographic_place_path ?? "No named geographic place"}
+              {selected.geographic_place_path ??
+                t("originInspector.noNamedGeographicPlace")}
             </p>
             <dl className="detail-list detail-list--compact">
               <div>
-                <dt>Coordinates · WGS84</dt>
+                <dt>{t("originInspector.coordinatesWgs84")}</dt>
                 <dd>
                   {selected.latitude}, {selected.longitude}
                 </dd>
               </div>
               <div>
-                <dt>Recorded accuracy</dt>
+                <dt>{t("originInspector.recordedAccuracy")}</dt>
                 <dd>
                   {selected.coordinate_accuracy_m === null
-                    ? "Not recorded"
-                    : `± ${selected.coordinate_accuracy_m} m`}
+                    ? t("originInspector.notRecorded")
+                    : t("originInspector.m", {
+                        coordinate_accuracy_m: selected.coordinate_accuracy_m,
+                      })}
                 </dd>
               </div>
             </dl>
             <p className="origins-site-counts">
-              <strong>{selected.usage.total}</strong> directly linked{" "}
-              {selected.usage.total === 1 ? "record" : "records"} ·{" "}
-              <strong>{groups.length}</strong> botanical{" "}
-              {groups.length === 1 ? "identity" : "identities"}
+              {t.rich("originInspector.directlyLinkedBotanical", {
+                total: String(selected.usage.total),
+                value: selected.usage.total === 1 ? "record" : "records",
+                length: String(groups.length),
+                value2: groups.length === 1 ? "identity" : "identities",
+                strong: (chunks) => <strong>{chunks}</strong>,
+                strong2: (chunks) => <strong>{chunks}</strong>,
+              })}
             </p>
             <p className="field-help">
-              {selected.usage.seed_lots} SeedLots · {selected.usage.plants}{" "}
-              Plants · {selected.usage.plant_groups} PlantGroups
+              {t("originInspector.seedlotsPlantsPlantgroups", {
+                seed_lots: String(selected.usage.seed_lots),
+                plants: String(selected.usage.plants),
+                plant_groups: String(selected.usage.plant_groups),
+              })}
               {selected.usage.vegetative_lots > 0 &&
-                ` · ${String(selected.usage.vegetative_lots)} vegetative lots`}
+                t("originInspector.vegetativeLots", {
+                  vegetative_lots: String(selected.usage.vegetative_lots),
+                })}
             </p>
             <ActionLink icon="edit" href={`#/geography/${selected.id}`}>
-              Manage provenance site
+              {t("originInspector.manageProvenanceSite")}
             </ActionLink>
             {selected.records.length === 0 && (
               <p className="notice">
-                No directly linked eligible collection records. This site still
-                has recorded coordinates.
+                {t("originInspector.noDirectlyLinkedEligibleCollection")}
               </p>
             )}
             <OriginIdentities key={selected.id} records={selected.records} />
@@ -207,12 +229,10 @@ export function OriginInspector({
         </>
       ) : (
         <>
-          <h3>Recorded origin sites</h3>
-          <p>
-            Select a marker or a site to inspect its directly linked material.
-          </p>
+          <h3>{t("originInspector.recordedOriginSites")}</h3>
+          <p>{t("originInspector.selectAMarkerOrA")}</p>
           <label className="field">
-            Find a visible site
+            {t("originInspector.findAVisibleSite")}
             <input
               type="search"
               value={query}
@@ -223,7 +243,10 @@ export function OriginInspector({
             />
           </label>
           <p className="field-help">
-            {matches.length} of {sites.length} visible sites
+            {t("originInspector.ofVisibleSites", {
+              length: String(matches.length),
+              length2: String(sites.length),
+            })}
           </p>
           <ul className="origins-sites">
             {matches
@@ -246,19 +269,21 @@ export function OriginInspector({
                     <strong>{site.name}</strong>
                     <span>
                       {site.geographic_place_path ??
-                        "No named geographic place"}
+                        t("originInspector.noNamedGeographicPlace")}
                     </span>
                     <small>
-                      {site.usage.total} linked{" "}
-                      {site.usage.total === 1 ? "record" : "records"} ·{" "}
-                      {identityGroups(site.records).length} identities
+                      {t("originInspector.linkedIdentities", {
+                        total: String(site.usage.total),
+                        value: site.usage.total === 1 ? "record" : "records",
+                        length: String(identityGroups(site.records).length),
+                      })}
                     </small>
                   </button>
                 </li>
               ))}
           </ul>
           {matches.length === 0 && (
-            <p>No visible sites match this site search.</p>
+            <p>{t("originInspector.noVisibleSitesMatchThis")}</p>
           )}
           {matches.length > PAGE_SIZE && (
             <div className="actions">
@@ -270,7 +295,7 @@ export function OriginInspector({
                   setPage(page - 1);
                 }}
               >
-                Previous sites
+                {t("originInspector.previousSites")}
               </button>
               <button
                 type="button"
@@ -280,7 +305,7 @@ export function OriginInspector({
                   setPage(page + 1);
                 }}
               >
-                Next sites
+                {t("originInspector.nextSites")}
               </button>
             </div>
           )}

@@ -15,6 +15,9 @@ import { OriginInspector } from "./OriginInspector";
 import { ProvenanceMap } from "./ProvenanceMap";
 import { HoverPhotoStrip, HoverPhotosToggle } from "../maps/HoverPhotos";
 import { useHoverPhotos } from "../maps/useHoverPhotos";
+import { getT } from "../i18n";
+import { provenanceMapCatalog } from "../i18n/catalogs/provenanceMap";
+const t = getT(provenanceMapCatalog);
 
 type MapState =
   | { status: "loading" }
@@ -90,15 +93,17 @@ export function ProvenanceMapScreen() {
     >
       <GeographyHeader
         view="origins"
-        description="Recorded origins of physical collection material."
+        description={t(
+          "provenanceMapScreen.recordedOriginsOfPhysicalCollection",
+        )}
         tools={
           <DirectoryTools
             name="Collection origins"
             search={
               <DirectorySearch
                 id="origins-query"
-                label="Botanical identity"
-                placeholder="Search botanical identities"
+                label={t("provenanceMapScreen.botanicalIdentity")}
+                placeholder={t("provenanceMapScreen.searchBotanicalIdentities")}
                 value={view.state.q}
                 onChange={(q) => {
                   view.update("q", q);
@@ -118,12 +123,14 @@ export function ProvenanceMapScreen() {
                 className="button-link button--secondary"
                 href="#/geography?mode=sites"
               >
-                Manage provenance sites
+                {t("provenanceMapScreen.manageProvenanceSites")}
               </a>
             }
             filters={
               <fieldset className="origins-categories">
-                <legend>Directly linked record categories</legend>
+                <legend>
+                  {t("provenanceMapScreen.directlyLinkedRecordCategories")}
+                </legend>
                 <label>
                   <input
                     type="checkbox"
@@ -132,7 +139,7 @@ export function ProvenanceMapScreen() {
                       view.update("seed_lots", event.currentTarget.checked);
                     }}
                   />
-                  <span>Seed lots</span>
+                  <span>{t("provenanceMapScreen.seedLots")}</span>
                 </label>
                 <label>
                   <input
@@ -142,7 +149,7 @@ export function ProvenanceMapScreen() {
                       view.update("plants", event.currentTarget.checked);
                     }}
                   />
-                  <span>Plants and plant groups</span>
+                  <span>{t("provenanceMapScreen.plantsAndPlantGroups")}</span>
                 </label>
                 <label>
                   <input
@@ -152,11 +159,12 @@ export function ProvenanceMapScreen() {
                       view.update("cuttings", event.currentTarget.checked);
                     }}
                   />
-                  <span>Vegetative lots</span>
+                  <span>{t("provenanceMapScreen.vegetativeLots")}</span>
                 </label>
                 <p className="field-help">
-                  Includes retained historical records. Botanical search matches
-                  recorded identity labels only.
+                  {t(
+                    "provenanceMapScreen.includesRetainedHistoricalRecordsBotanical",
+                  )}
                 </p>
               </fieldset>
             }
@@ -164,7 +172,7 @@ export function ProvenanceMapScreen() {
               ...(!view.state.seed_lots
                 ? [
                     {
-                      label: "SeedLots",
+                      label: t("provenanceMapScreen.seedlots"),
                       value: "Excluded",
                       onRemove: () => {
                         view.update("seed_lots", true);
@@ -175,7 +183,7 @@ export function ProvenanceMapScreen() {
               ...(!view.state.cuttings
                 ? [
                     {
-                      label: "Vegetative lots",
+                      label: t("provenanceMapScreen.vegetativeLots"),
                       value: "Excluded",
                       onRemove: () => {
                         view.update("cuttings", true);
@@ -186,7 +194,7 @@ export function ProvenanceMapScreen() {
               ...(!view.state.plants
                 ? [
                     {
-                      label: "Plants and PlantGroups",
+                      label: t("provenanceMapScreen.plantsAndPlantgroups"),
                       value: "Excluded",
                       onRemove: () => {
                         view.update("plants", true);
@@ -207,11 +215,11 @@ export function ProvenanceMapScreen() {
         }
       />
       {state.status === "loading" && (
-        <p role="status">Loading collection origins…</p>
+        <p role="status">{t("provenanceMapScreen.loadingCollectionOrigins")}</p>
       )}
       {state.status === "error" && (
         <div className="notice notice--error" role="alert">
-          <p>Florabase could not load collection origins.</p>
+          <p>{t("provenanceMapScreen.florabaseCouldNotLoadCollection")}</p>
           <button
             type="button"
             onClick={() => {
@@ -219,7 +227,7 @@ export function ProvenanceMapScreen() {
               setAttempt(attempt + 1);
             }}
           >
-            Retry
+            {t("provenanceMapScreen.retry")}
           </button>
         </div>
       )}
@@ -227,7 +235,7 @@ export function ProvenanceMapScreen() {
         <>
           <div
             className="origins-overview"
-            aria-label="Collection origin counts"
+            aria-label={t("provenanceMapScreen.collectionOriginCounts")}
           >
             <button
               type="button"
@@ -238,11 +246,13 @@ export function ProvenanceMapScreen() {
             >
               <strong>{visibleSites.length}</strong>{" "}
               <span>
-                Mapped sites
+                {t("provenanceMapScreen.mappedSites")}
                 <small>
                   {filtered
-                    ? `of ${String(state.dataset.sites.length)} total · filtered`
-                    : "all mapped sites"}
+                    ? t("provenanceMapScreen.ofTotalFiltered", {
+                        length: String(state.dataset.sites.length),
+                      })
+                    : t("provenanceMapScreen.allMappedSites")}
                 </small>
               </span>
             </button>
@@ -255,9 +265,11 @@ export function ProvenanceMapScreen() {
             >
               <strong>{records.length}</strong>{" "}
               <span>
-                Directly linked records
+                {t("provenanceMapScreen.directlyLinkedRecords")}
                 <small>
-                  {filtered ? "filtered · mapped sites" : "at mapped sites"}
+                  {filtered
+                    ? t("provenanceMapScreen.filteredMappedSites")
+                    : t("provenanceMapScreen.atMappedSites")}
                 </small>
               </span>
             </button>
@@ -270,16 +282,21 @@ export function ProvenanceMapScreen() {
             >
               <strong>{identities.length}</strong>{" "}
               <span>
-                Botanical identities
+                {t("provenanceMapScreen.botanicalIdentities")}
                 <small>
-                  {filtered ? "filtered · mapped sites" : "at mapped sites"}
+                  {filtered
+                    ? t("provenanceMapScreen.filteredMappedSites")
+                    : t("provenanceMapScreen.atMappedSites")}
                 </small>
               </span>
             </button>
             <a href="#/geography?mode=sites">
               <strong>{state.dataset.coordinate_less_sites}</strong>{" "}
               <span>
-                Without coordinates<small>all sites · Geography ↗</small>
+                {t.rich(
+                  "provenanceMapScreen.withoutCoordinatesAllSitesGeography",
+                  { small: (chunks) => <small>{chunks}</small> },
+                )}
               </span>
             </a>
           </div>
@@ -287,21 +304,21 @@ export function ProvenanceMapScreen() {
             <div className="empty-state">
               <h3>
                 {state.dataset.total_provenance_sites === 0
-                  ? "No provenance sites recorded"
-                  : "No provenance sites have coordinates"}
+                  ? t("provenanceMapScreen.noProvenanceSitesRecorded")
+                  : t("provenanceMapScreen.noProvenanceSitesHaveCoordinates")}
               </h3>
               <p>
                 {state.dataset.total_provenance_sites === 0
-                  ? "Add a recorded origin through Geography or while recording an acquisition."
-                  : "Sites without coordinates remain valid records. Add a stored latitude and longitude to place a site on this map."}
+                  ? t("provenanceMapScreen.addARecordedOriginThrough")
+                  : t("provenanceMapScreen.sitesWithoutCoordinatesRemainValid")}
               </p>
               <a href="#/geography?mode=sites">
-                Open provenance sites in Geography
+                {t("provenanceMapScreen.openProvenanceSitesInGeography")}
               </a>
             </div>
           ) : (
             <MapWorkspace
-              browserLabel="Inspector"
+              browserLabel={t("provenanceMapScreen.inspector")}
               browser={
                 <OriginInspector
                   key={visibleSites.map(({ id }) => id).join(",")}
@@ -326,13 +343,15 @@ export function ProvenanceMapScreen() {
               >
                 {visibleSites.length === 0 && (
                   <div className="origins-empty" role="status">
-                    <h3>No provenance sites match the current filters</h3>
+                    <h3>
+                      {t("provenanceMapScreen.noProvenanceSitesMatchThe")}
+                    </h3>
                     <button
                       type="button"
                       className="button--secondary"
                       onClick={clearFilters}
                     >
-                      Clear filters
+                      {t("provenanceMapScreen.clearFilters")}
                     </button>
                   </div>
                 )}
@@ -369,13 +388,14 @@ export function ProvenanceMapScreen() {
           )}
           {selected && (
             <p className="sr-only" role="status">
-              Selected site: {selected.name}, {selected.usage.total} directly
-              linked records.
+              {t("provenanceMapScreen.selectedSiteDirectlyLinkedRecords", {
+                name: selected.name,
+                total: String(selected.usage.total),
+              })}
             </p>
           )}
           <p className="origins-evidence-note">
-            Recorded direct origins only · record counts are not material
-            quantities.
+            {t("provenanceMapScreen.recordedDirectOriginsOnlyRecord")}
           </p>
           {breakdown && (
             <OriginBreakdown

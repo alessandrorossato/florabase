@@ -3,12 +3,15 @@ import { TaskDialog } from "../components/TaskDialog";
 import type { ProvenanceMapSite } from "./api";
 import { identityGroups, uniqueRecords } from "./model";
 import { OriginRecords } from "./OriginInspector";
+import { getT } from "../i18n";
+import { provenanceMapCatalog } from "../i18n/catalogs/provenanceMap";
+const t = getT(provenanceMapCatalog);
 
 export type Breakdown = "sites" | "records" | "identities";
 const titles = {
-  sites: "Visible mapped sites",
-  records: "Directly linked collection records",
-  identities: "Botanical identities represented",
+  sites: t("originBreakdown.visibleMappedSites"),
+  records: t("originBreakdown.directlyLinkedCollectionRecords"),
+  identities: t("originBreakdown.botanicalIdentitiesRepresented"),
 };
 
 export function OriginBreakdown({
@@ -52,15 +55,14 @@ export function OriginBreakdown({
       <div className="section-heading">
         <h3>{titles[kind]}</h3>
         <button type="button" className="button--quiet" onClick={onClose}>
-          Close
+          {t("originBreakdown.close")}
         </button>
       </div>
       <p className="field-help">
-        Current map filters · record counts describe distinct records, not
-        material quantities.
+        {t("originBreakdown.currentMapFiltersRecordCounts")}
       </p>
       <label className="field">
-        Search breakdown
+        {t("originBreakdown.searchBreakdown")}
         <input
           type="search"
           value={query}
@@ -90,7 +92,11 @@ export function OriginBreakdown({
                   <a href={`#/identities/${item.identity.id}`}>
                     {item.identity.display_label}
                   </a>
-                  <span>{item.records.length} directly linked records</span>
+                  <span>
+                    {t("originBreakdown.directlyLinkedRecords", {
+                      length: String(item.records.length),
+                    })}
+                  </span>
                 </li>
               ) : (
                 <li key={item.id}>
@@ -105,9 +111,13 @@ export function OriginBreakdown({
                     <strong>{item.name}</strong>
                     <span>
                       {item.geographic_place_path ??
-                        "No named geographic place"}
+                        t("originBreakdown.noNamedGeographicPlace")}
                     </span>
-                    <small>{item.usage.total} directly linked records</small>
+                    <small>
+                      {t("originBreakdown.directlyLinkedRecords2", {
+                        total: String(item.usage.total),
+                      })}
+                    </small>
                   </button>
                 </li>
               ),
@@ -124,7 +134,7 @@ export function OriginBreakdown({
               setPage(page - 1);
             }}
           >
-            Previous
+            {t("originBreakdown.previous")}
           </button>
           <button
             type="button"
@@ -134,12 +144,12 @@ export function OriginBreakdown({
               setPage(page + 1);
             }}
           >
-            Next
+            {t("originBreakdown.next")}
           </button>
         </div>
       )}
       <button type="button" onClick={onClose}>
-        Done
+        {t("originBreakdown.done")}
       </button>
     </TaskDialog>
   );

@@ -1,15 +1,18 @@
 import type { ProvenanceMapRecord, ProvenanceMapSite } from "./api";
+import { getT } from "../i18n";
+import { provenanceMapCatalog } from "../i18n/catalogs/provenanceMap";
+const t = getT(provenanceMapCatalog);
 
 export function recordKey(record: ProvenanceMapRecord): string {
   return `${record.record_type}:${record.id}`;
 }
 export function recordTypeLabel(record: ProvenanceMapRecord): string {
-  if (record.record_type === "vegetative_lot") return "Vegetative lot";
+  if (record.record_type === "vegetative_lot") return t("model.vegetativeLot");
   return record.record_type === "seed_lot"
-    ? "SeedLot"
+    ? t("model.seedlot")
     : record.record_type === "plant_group"
-      ? "PlantGroup"
-      : "Plant";
+      ? t("model.plantgroup")
+      : t("model.plant");
 }
 export function recordHref(record: ProvenanceMapRecord): string {
   if (record.record_type === "vegetative_lot")
