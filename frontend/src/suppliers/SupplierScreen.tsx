@@ -375,8 +375,8 @@ function SupplierDetail({
       <DetailHeader
         label={
           <SpecimenLabel
-            kind="Supplier"
-            name="Current Supplier state"
+            kind={t("supplierScreen.supplier")}
+            name={t("supplierScreen.currentSupplierState")}
             rows={[
               {
                 label: t("supplierScreen.state"),
@@ -574,7 +574,7 @@ function SupplierDetail({
                       key={`${record.record_type}:${record.id}`}
                       eyebrow={
                         record.record_type === "seed_lot"
-                          ? "SeedLot"
+                          ? t("supplierScreen.seedlot")
                           : record.record_type === "plant"
                             ? t("supplierScreen.plant")
                             : t("supplierScreen.plantGroup")
@@ -651,7 +651,7 @@ function SupplierDetail({
                 {supplier.seed_lots.map((record) => (
                   <CollectionCard
                     key={record.id}
-                    eyebrow={"SeedLot"}
+                    eyebrow={t("supplierScreen.seedlot")}
                     title={recordTitle(record)}
                     href={`#/seeds/${record.id}`}
                   >
@@ -1215,7 +1215,11 @@ export function SupplierScreen({
         <Breadcrumbs
           items={[
             { label: t("supplierScreen.suppliers"), href: "#/suppliers" },
-            { label: target ? "Edit supplier" : "New supplier" },
+            {
+              label: target
+                ? t("supplierScreen.editSupplier")
+                : t("supplierScreen.newSupplier"),
+            },
           ]}
         />
         <DetailHeader
@@ -1405,7 +1409,7 @@ export function SupplierScreen({
               tools={
                 !creationExpanded && (
                   <DirectoryTools
-                    name="Suppliers"
+                    name={t("supplierScreen.suppliers")}
                     presentation={
                       <DirectoryViewSwitcher
                         value={presentation.view}
@@ -1590,7 +1594,7 @@ export function SupplierScreen({
                                     {supplier.usage_counts.direct_records_total}
                                   </strong>
                                   <small>
-                                    {t("supplierScreen.directRecords2")}
+                                    {t("supplierScreen.directRecordsLowercase")}
                                   </small>
                                   {supplier.retired_at && (
                                     <LifecycleStatus

@@ -22,8 +22,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 const labels: Record<string, string> = {
-  name: "Name",
-  kind: "Kind",
+  name: t("api.name"),
+  kind: t("api.kind"),
   website: t("api.website"),
   email: t("api.email"),
   phone: t("api.phone"),
@@ -40,11 +40,13 @@ export function supplierValidationMessages(error: ApiError): string[] {
         const field = item.loc.at(-1);
         const label = typeof field === "string" ? labels[field] : undefined;
         if (item.msg.toLowerCase().includes("not be blank"))
-          return `${label ?? "This field"} cannot be blank.`;
+          return t("api.cannotBeBlank", { value: label ?? t("api.thisField") });
         if (item.msg.toLowerCase().includes("control character"))
-          return `${label ?? "This field"} contains an unsupported character.`;
+          return t("api.containsAnUnsupportedCharacter", {
+            value: label ?? t("api.thisField"),
+          });
         if (item.type === "string_too_long")
-          return `${label ?? "This field"} is too long.`;
+          return t("api.isTooLong", { value: label ?? t("api.thisField") });
         return label
           ? t("api.checkAndTryAgain", { lowerCase: label.toLowerCase() })
           : t("api.checkTheSupplierDetailsAnd");
