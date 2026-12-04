@@ -193,7 +193,7 @@ function WorkspaceLinks({
                         aria-label={t("workbenchShell.removeSavedView", {
                           name: view.name,
                         })}
-                        title={t("workbenchShell.removeSavedView2")}
+                        title={t("workbenchShell.removeSavedViewPlain")}
                         onClick={(event) => {
                           onRemoveView(view, event.currentTarget);
                         }}

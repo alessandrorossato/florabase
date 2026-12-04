@@ -33,14 +33,22 @@ const NativeScanButton = lazy(() =>
 
 // Recording workflows that already have their own routes (as in the Journal's Record menu).
 const workflows = [
-  { label: "Quick add plant", href: "#/quick-add", icon: "add" },
+  { label: t("recordSheet.quickAddPlant"), href: "#/quick-add", icon: "add" },
   {
-    label: "Record harvest",
+    label: t("recordSheet.recordHarvest"),
     href: "#/harvests?action=create",
     icon: "harvest",
   },
-  { label: "Record sowing", href: "#/sowings?action=create", icon: "sprout" },
-  { label: "Complete scheduled work", href: "#/schedule", icon: "calendar" },
+  {
+    label: t("recordSheet.recordSowing"),
+    href: "#/sowings?action=create",
+    icon: "sprout",
+  },
+  {
+    label: t("recordSheet.completeScheduledWork"),
+    href: "#/schedule",
+    icon: "calendar",
+  },
 ] as const;
 
 type Hit = SearchResponse["groups"][number]["items"][number];
@@ -109,7 +117,9 @@ function useRecordSearch(query: string) {
   return {
     hits: current.hits,
     message: current.hits.length
-      ? t("recordSheet.matchingRecords2", { count: current.hits.length })
+      ? t("recordSheet.countMatchingRecordsCount", {
+          count: current.hits.length,
+        })
       : t("recordSheet.noPlantPlantGroupOr", { trimmed }),
   };
 }

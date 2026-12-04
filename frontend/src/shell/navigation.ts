@@ -230,16 +230,24 @@ export function workspaceOf(section: Section): Workspace {
 
 /** The single list of creation entry points; each is an existing create route. */
 export const createActions = [
-  ["New seed lot", "#/seeds?action=create", "seed"],
-  ["New sowing", "#/sowings?action=create", "sprout"],
-  ["New plant", "#/plants?action=create&kind=plant", "plant"],
-  ["New plant group", "#/plants?action=create&kind=group", "layers"],
-  ["Record harvest", "#/harvests?action=create", "harvest"],
-  ["New botanical identity", "#/identities?action=create", "flower"],
-  ["New supplier", "#/suppliers?action=create", "store"],
-  ["New location", "#/locations?action=create", "pin"],
-  ["New local place", "#/geography?action=create", "globe"],
-  ["Quick add plant", "#/quick-add", "add"],
+  [t("navigation.newSeedLot"), "#/seeds?action=create", "seed"],
+  [t("navigation.newSowing"), "#/sowings?action=create", "sprout"],
+  [t("navigation.newPlant"), "#/plants?action=create&kind=plant", "plant"],
+  [
+    t("navigation.newPlantGroup"),
+    "#/plants?action=create&kind=group",
+    "layers",
+  ],
+  [t("navigation.recordHarvest"), "#/harvests?action=create", "harvest"],
+  [
+    t("navigation.newBotanicalIdentity"),
+    "#/identities?action=create",
+    "flower",
+  ],
+  [t("navigation.newSupplier"), "#/suppliers?action=create", "store"],
+  [t("navigation.newLocation"), "#/locations?action=create", "pin"],
+  [t("navigation.newLocalPlace"), "#/geography?action=create", "globe"],
+  [t("navigation.quickAddPlant"), "#/quick-add", "add"],
 ] as const satisfies readonly (readonly [string, string, IconName])[];
 
 /** Flattened destinations, used by the command palette. */

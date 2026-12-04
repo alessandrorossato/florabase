@@ -28,7 +28,10 @@ export function recordContext(hash: string): RecordContext | null {
   const [path] = hash.split("?", 1);
   const [, route, recordId] = path.split("/");
   if (!recordId || !id.test(recordId)) return null;
-  const lineage = { label: "Open recorded lineage", icon: "layers" } as const;
+  const lineage = {
+    label: t("recordContext.openRecordedLineage"),
+    icon: "layers",
+  } as const;
   if (route === "plants" || route === "plant-groups") {
     const base = `#/${route}/${recordId}`;
     return {

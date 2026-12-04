@@ -174,7 +174,9 @@ export function CommandPalette({
         href,
         icon,
       }));
-    const hereLabel = `This ${context?.noun ?? "record"}`;
+    const hereLabel = t("commandPalette.this", {
+      value: context?.noun ?? "record",
+    });
     const views = savedViews
       .filter(
         (view) =>
@@ -273,7 +275,12 @@ export function CommandPalette({
         ? t("commandPalette.recordSearchIsUnavailableRight")
         : records.status === "ready"
           ? records.total
-            ? `${String(records.total)} matching ${records.total === 1 ? "record" : "records"}${records.total > RECORD_LIMIT ? `, showing ${String(Math.min(RECORD_LIMIT, records.hits.length))}` : ""}.`
+            ? records.total > RECORD_LIMIT
+              ? t("commandPalette.matchingRecordsShowing", {
+                  count: records.total,
+                  shown: String(Math.min(RECORD_LIMIT, records.hits.length)),
+                })
+              : t("commandPalette.matchingRecords", { count: records.total })
             : t("commandPalette.noRecordsMatch", { trimmed })
           : trimmed
             ? t("commandPalette.typeAtLeastTwoCharacters")
