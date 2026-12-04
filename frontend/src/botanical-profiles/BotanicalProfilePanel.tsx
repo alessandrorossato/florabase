@@ -22,11 +22,14 @@ import { botanicalProfilesCatalog } from "../i18n/catalogs/botanicalProfiles";
 const t = getT(botanicalProfilesCatalog);
 
 const sections = [
-  { field: "description", label: "Description" },
-  { field: "origin_distribution", label: "Origin & distribution" },
-  { field: "cultivation", label: "Cultivation" },
-  { field: "uses", label: "Uses" },
-  { field: "warnings", label: "Warnings" },
+  { field: "description", label: t("botanicalProfilePanel.description") },
+  {
+    field: "origin_distribution",
+    label: t("botanicalProfilePanel.originDistribution"),
+  },
+  { field: "cultivation", label: t("botanicalProfilePanel.cultivation") },
+  { field: "uses", label: t("botanicalProfilePanel.uses") },
+  { field: "warnings", label: t("botanicalProfilePanel.warnings") },
 ] as const;
 
 type FieldName = (typeof sections)[number]["field"];

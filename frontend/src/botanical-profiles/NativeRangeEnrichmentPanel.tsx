@@ -30,7 +30,12 @@ function eligible(taxon: WcvpTaxon) {
   return (
     taxon.status === "Accepted" &&
     taxon.accepted_id === taxon.external_id &&
-    ["Species", "Subspecies", "Variety", "Form"].includes(taxon.rank)
+    [
+      t("nativeRangeEnrichmentPanel.species"),
+      t("nativeRangeEnrichmentPanel.subspecies"),
+      t("nativeRangeEnrichmentPanel.variety"),
+      t("nativeRangeEnrichmentPanel.form"),
+    ].includes(taxon.rank)
   );
 }
 
@@ -273,7 +278,7 @@ export function NativeRangeEnrichmentPanel({
                   target="_blank"
                   rel="noreferrer"
                 >
-                  {t("nativeRangeEnrichmentPanel.ccBy30")}
+                  {t("nativeRangeEnrichmentPanel.ccBy")}
                 </a>{" "}
                 ·{" "}
                 <a
