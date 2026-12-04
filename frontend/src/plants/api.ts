@@ -4,6 +4,9 @@ import {
   requestJson,
   type ProtectedRequestCapability,
 } from "../auth/api";
+import { getT } from "../i18n";
+import { plantsCatalog } from "../i18n/catalogs/plants";
+const t = getT(plantsCatalog);
 
 export type DirectOriginKind = components["schemas"]["DirectOriginKind"];
 export type PartialDate = components["schemas"]["PartialDate"];
@@ -194,28 +197,28 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 const fieldLabels: Record<string, string> = {
-  botanical_identity_id: "Botanical identity",
-  originating_sowing_id: "Originating Sowing",
-  direct_origin_kind: "Direct origin",
-  direct_origin_detail: "Other origin detail",
-  supplier_id: "Supplier",
-  material_provenance_place_id: "Material provenance",
-  provenance_site_id: "ProvenanceSite",
-  location_id: "Current location",
-  collection_entry_date: "Collection-entry date",
-  lifecycle: "Lifecycle",
-  quantity: "Quantity",
-  label: "Label",
-  notes: "Notes",
+  botanical_identity_id: t("api.botanicalIdentity"),
+  originating_sowing_id: t("api.originatingSowing"),
+  direct_origin_kind: t("api.directOrigin"),
+  direct_origin_detail: t("api.otherOriginDetail"),
+  supplier_id: t("api.supplier"),
+  material_provenance_place_id: t("api.materialProvenance"),
+  provenance_site_id: t("api.provenancesite"),
+  location_id: t("api.currentLocation"),
+  collection_entry_date: t("api.collectionEntryDate"),
+  lifecycle: t("api.lifecycle"),
+  quantity: t("api.quantity"),
+  label: t("api.label"),
+  notes: t("api.notes"),
 };
 
 export function plantValidationMessages(error: ApiError): string[] {
   if (!isRecord(error.body) || !Array.isArray(error.body.detail))
-    return ["Check the Plant details and try again."];
+    return [t("api.checkThePlantDetailsAnd")];
   return Array.from(
     new Set(
       error.body.detail.map((item: unknown) => {
-        if (!isRecord(item)) return "Check the Plant details and try again.";
+        if (!isRecord(item)) return t("api.checkThePlantDetailsAnd");
         const location: unknown[] = Array.isArray(item.loc) ? item.loc : [];
         const field = [...location]
           .reverse()
@@ -227,14 +230,15 @@ export function plantValidationMessages(error: ApiError): string[] {
         const message = typeof item.msg === "string" ? item.msg : "";
         const lower = message.toLocaleLowerCase();
         if (lower.includes("zero") || lower.includes("greater than"))
-          return "Check quantity and lifecycle: exact zero is only valid for completed, dead, or discarded groups, and approximate counts must be positive.";
-        if (lower.includes("origin"))
-          return "Choose either a known Sowing or direct origin information, not both.";
+          return t("api.checkQuantityAndLifecycleExact");
+        if (lower.includes("origin")) return t("api.chooseEitherAKnownSowing");
         if (lower.includes("not found"))
           return `${label ?? "A selected reference"} no longer exists. Refresh the choices and select it again.`;
         return label
-          ? `Check ${label.toLocaleLowerCase()} and try again.`
-          : "Check the Plant details and try again.";
+          ? t("api.checkAndTryAgain", {
+              localeLowerCase: label.toLocaleLowerCase(),
+            })
+          : t("api.checkThePlantDetailsAnd");
       }),
     ),
   );
