@@ -465,7 +465,9 @@ def test_uvicorn_access_logs_once_with_request_id_and_preserves_filters(
         # Auth path with query string: query stripped by AuthAccessFilter.
         asyncio.run(
             simulate_uvicorn_request(
-                "/api/v1/auth/session?secret=access-canary", "203.0.113.5:43210", "access-auth-12345"
+                "/api/v1/auth/session?secret=access-canary",
+                "203.0.113.5:43210",
+                "access-auth-12345",
             )
         )
         # Loopback health probe: dropped by HealthProbeAccessFilter.
