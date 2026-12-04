@@ -253,7 +253,7 @@ function RecordedUpstream({
         ]),
         [
           {
-            type: `This ${labels[current.kind]}`,
+            type: t("lineagePanel.this", { value: labels[current.kind] }),
             label: current.label ?? fallbackLabels[current.kind],
             href: currentHref,
             state: current.lifecycle,

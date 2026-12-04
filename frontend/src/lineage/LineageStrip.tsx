@@ -198,12 +198,12 @@ export function LineageStrip({
   return (
     <nav
       className="lineage-strip"
-      aria-label={t("lineageStrip.recordedLineage2")}
+      aria-label={t("lineageStrip.recordedLineagePlain")}
       data-expanded={expanded || undefined}
     >
       <div className="lineage-strip__header">
         <p className="lineage-strip__label" aria-hidden="true">
-          {t("lineageStrip.recordedLineage2")}
+          {t("lineageStrip.recordedLineagePlain")}
         </p>
         {fullHref && (
           <a

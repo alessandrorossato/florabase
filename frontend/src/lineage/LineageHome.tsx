@@ -42,7 +42,7 @@ function chain(c: Counts) {
   return (
     [
       c.seed_lots && t("lineageHome.seedLots3", { count: c.seed_lots }),
-      c.sowings && t("lineageHome.sowings2", { count: c.sowings }),
+      c.sowings && t("lineageHome.countSowingsCount", { count: c.sowings }),
       c.plants + c.plant_groups &&
         t("lineageHome.plantsAndGroups3", { count: c.plants + c.plant_groups }),
       c.vegetative_lots + c.propagation_attempts &&

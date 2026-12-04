@@ -265,8 +265,8 @@ export function IdentityLineage({ identityId }: { identityId: string }) {
         <FullscreenStage
           className="ancestry-section lineage-stage"
           titleId={`${titleId}-lines`}
-          title={t("identityLineage.recordedLines2")}
-          label={t("identityLineage.recordedLines3")}
+          title={t("identityLineage.recordedLinesPlain")}
+          label={t("identityLineage.recordedLinesVariantAlt")}
         >
           <ul className="identity-lineage__roots">
             {lineItems.map((line) => (

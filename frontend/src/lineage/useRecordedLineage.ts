@@ -64,23 +64,17 @@ export const lineageFallbackLabels: Record<
   harvest: t("useRecordedLineage.unlabelledHarvest"),
 };
 
-const pluralKindLabels: Record<LineageNode["kind"], [string, string]> = {
-  seed_lot: [
-    t("useRecordedLineage.seedLot2"),
-    t("useRecordedLineage.seedLots"),
-  ],
-  sowing: ["sowing", "sowings"],
-  plant: ["plant", "plants"],
-  plant_group: [
-    t("useRecordedLineage.plantGroup2"),
-    t("useRecordedLineage.plantGroups"),
-  ],
-  vegetative_lot: [
-    t("useRecordedLineage.vegetativeLot2"),
-    t("useRecordedLineage.vegetativeLots"),
-  ],
-  propagation_attempt: ["attempt", "attempts"],
-};
+const kindCountLabels: Record<LineageNode["kind"], (count: number) => string> =
+  {
+    seed_lot: (count) => t("useRecordedLineage.seedLotsCount", { count }),
+    sowing: (count) => t("useRecordedLineage.sowingsCount", { count }),
+    plant: (count) => t("useRecordedLineage.plantsCount", { count }),
+    plant_group: (count) => t("useRecordedLineage.plantGroupsCount", { count }),
+    vegetative_lot: (count) =>
+      t("useRecordedLineage.vegetativeLotsCount", { count }),
+    propagation_attempt: (count) =>
+      t("useRecordedLineage.attemptsCount", { count }),
+  };
 
 /** Direct recorded descendants grouped by kind, in first-seen order: "2 sowings". */
 export function descendantCounts(
@@ -91,11 +85,10 @@ export function descendantCounts(
     counts.set(item.record.kind, (counts.get(item.record.kind) ?? 0) + 1);
   }
   return [...counts].map(([kind, count]) => {
-    const [singular, plural] = pluralKindLabels[kind];
     return {
       kind,
       count,
-      label: `${String(count)} ${count === 1 ? singular : plural}`,
+      label: kindCountLabels[kind](count),
     };
   });
 }

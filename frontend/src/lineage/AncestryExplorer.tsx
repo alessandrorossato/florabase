@@ -62,7 +62,7 @@ export function OriginNote({
     text =
       node.record.kind === "seed_lot"
         ? t("ancestryExplorer.producedInTheCollectionBut")
-        : t("ancestryExplorer.producedInTheCollectionBut2");
+        : t("ancestryExplorer.producedInTheCollectionButIts");
   else if (!origin || origin === "unknown")
     text = t("ancestryExplorer.originNotRecordedNoEarlier");
   else
@@ -565,7 +565,7 @@ export function AncestryExplorer({
         className="ancestry-section"
         titleId={`${titleId}-descendants`}
         title={t("ancestryExplorer.recordedDescendants")}
-        label={t("ancestryExplorer.recordedDescendants2")}
+        label={t("ancestryExplorer.recordedDescendantsLowercase")}
       >
         {children.total === 0 ? (
           <DetailEmptyState>
