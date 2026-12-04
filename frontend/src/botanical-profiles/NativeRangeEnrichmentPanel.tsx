@@ -21,12 +21,20 @@ import {
   type RangeProposal,
 } from "./enrichment-api";
 import "./native-range-enrichment.css";
+import { getT } from "../i18n";
+import { botanicalProfilesCatalog } from "../i18n/catalogs/botanicalProfiles";
+const t = getT(botanicalProfilesCatalog);
 
 function eligible(taxon: WcvpTaxon) {
   return (
     taxon.status === "Accepted" &&
     taxon.accepted_id === taxon.external_id &&
-    ["Species", "Subspecies", "Variety", "Form"].includes(taxon.rank)
+    [
+      t("nativeRangeEnrichmentPanel.species"),
+      t("nativeRangeEnrichmentPanel.subspecies"),
+      t("nativeRangeEnrichmentPanel.variety"),
+      t("nativeRangeEnrichmentPanel.form"),
+    ].includes(taxon.rank)
   );
 }
 
@@ -93,7 +101,7 @@ export function NativeRangeEnrichmentPanel({
       .catch((err: unknown) => {
         if (abort.signal.aborted || isExpectedAuthCancellation(err)) return;
         if (err instanceof ApiError && err.status === 401) sessionExpired();
-        else setError("Could not load the source. Retry source status.");
+        else setError(t("nativeRangeEnrichmentPanel.couldNotLoadTheSource"));
       });
     return () => {
       abort.abort();
@@ -137,14 +145,12 @@ export function NativeRangeEnrichmentPanel({
       if (operation.current !== current) return;
       if (err instanceof ApiError && err.status === 401) auth.sessionExpired();
       else if (err instanceof ApiError && isWithdrawnMapping(err))
-        setError(
-          "The historical Costa Rica mapping excludes Cocos Island. Deselect Costa Rica and retry, or retrieve a new proposal.",
-        );
+        setError(t("nativeRangeEnrichmentPanel.theHistoricalCostaRicaMapping"));
       else
         setError(
           err instanceof ApiError && err.status === 409
-            ? "This proposal or its destination changed. Retry source status, reconfirm the taxon if needed, and retrieve a new proposal. No ranges were changed."
-            : "The trusted-source request failed. Your recorded ranges and previous evidence remain available. Retry the request.",
+            ? t("nativeRangeEnrichmentPanel.thisProposalOrItsDestination")
+            : t("nativeRangeEnrichmentPanel.theTrustedSourceRequestFailed"),
         );
     } finally {
       if (operation.current === current) setBusy(false);
@@ -154,7 +160,7 @@ export function NativeRangeEnrichmentPanel({
   return (
     <section
       className="range-enrichment"
-      aria-label="Trusted native-range source"
+      aria-label={t("nativeRangeEnrichmentPanel.trustedNativeRangeSource")}
     >
       {!open ? (
         <button
@@ -164,18 +170,15 @@ export function NativeRangeEnrichmentPanel({
             setOpen(true);
           }}
         >
-          Check trusted source
+          {t("nativeRangeEnrichmentPanel.checkTrustedSource")}
         </button>
       ) : (
         <>
-          <h5>Review source range</h5>
-          <p>
-            Compare Kew WCVP evidence with your recorded range. Only reviewed
-            mapped Native assertions can be added. Existing ranges are kept.
-          </p>
+          <h5>{t("nativeRangeEnrichmentPanel.reviewSourceRange")}</h5>
+          <p>{t("nativeRangeEnrichmentPanel.compareKewWcvpEvidenceWith")}</p>
           <div className="field">
             <FieldLabel htmlFor={`wcvp-version-${identityId}`}>
-              WCVP source version
+              {t("nativeRangeEnrichmentPanel.wcvpSourceVersion")}
             </FieldLabel>
             <select
               id={`wcvp-version-${identityId}`}
@@ -197,16 +200,20 @@ export function NativeRangeEnrichmentPanel({
                 setSuccess("");
               }}
             >
-              <option value="16">WCVP v16 (default)</option>
-              <option value="15">WCVP v15</option>
+              <option value="16">
+                {t("nativeRangeEnrichmentPanel.wcvpV16Default")}
+              </option>
+              <option value="15">
+                {t("nativeRangeEnrichmentPanel.wcvpV15")}
+              </option>
             </select>
-            <p>
-              Choosing a version only changes source review. Confirming a new
-              match replaces the current link and makes earlier unapplied
-              proposals stale. Recorded ranges and applied evidence are kept.
-            </p>
+            <p>{t("nativeRangeEnrichmentPanel.choosingAVersionOnlyChanges")}</p>
           </div>
-          {!source && !error && <p role="status">Loading source status…</p>}
+          {!source && !error && (
+            <p role="status">
+              {t("nativeRangeEnrichmentPanel.loadingSourceStatus")}
+            </p>
+          )}
           {error && (
             <p
               ref={feedback}
@@ -236,23 +243,32 @@ export function NativeRangeEnrichmentPanel({
               setAttempt((a) => a + 1);
             }}
           >
-            Retry source status
+            {t("nativeRangeEnrichmentPanel.retrySourceStatus")}
           </button>
           {source && !source.available && (
             <p className="notice">
               {source.preparing
-                ? `${source.message ?? ""} Recorded ranges remain usable.`.trim()
-                : `${source.message ?? ""} Recorded ranges remain usable. Ask your installation operator to provision the reviewed snapshot.`.trim()}
+                ? t("nativeRangeEnrichmentPanel.recordedRangesRemainUsable", {
+                    value: source.message ?? "",
+                  }).trim()
+                : t(
+                    "nativeRangeEnrichmentPanel.recordedRangesRemainUsableAsk",
+                    { value: source.message ?? "" },
+                  ).trim()}
             </p>
           )}
           {source?.source && (
             <details className="range-source">
               <summary>
-                Kew WCVP v{source.source.version} · source and attribution
+                {t("nativeRangeEnrichmentPanel.kewWcvpVSourceAnd", {
+                  version: source.source.version,
+                })}
               </summary>
               <p>
-                Archive retrieved {source.source.retrieved_at}. Complete local
-                snapshot.
+                {t(
+                  "nativeRangeEnrichmentPanel.archiveRetrievedCompleteLocalSnapshot",
+                  { retrieved_at: source.source.retrieved_at },
+                )}
               </p>
               <p>{source.source.citation}</p>
               <p>
@@ -261,7 +277,7 @@ export function NativeRangeEnrichmentPanel({
                   target="_blank"
                   rel="noreferrer"
                 >
-                  CC BY 3.0
+                  {t("nativeRangeEnrichmentPanel.ccBy30")}
                 </a>{" "}
                 ·{" "}
                 <a
@@ -269,29 +285,33 @@ export function NativeRangeEnrichmentPanel({
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Official archive
+                  {t("nativeRangeEnrichmentPanel.officialArchive")}
                 </a>
               </p>
               <p className="range-checksum">
-                SHA-256: {source.source.checksum}
+                {t("nativeRangeEnrichmentPanel.sha256", {
+                  checksum: source.source.checksum,
+                })}
               </p>
               <p>
-                Florabase maps only reviewed equivalent TDWG units. Kew cannot
-                warrant the quality or accuracy of these data. This service is
-                not endorsed by Kew.
+                {t(
+                  "nativeRangeEnrichmentPanel.florabaseMapsOnlyReviewedEquivalent",
+                )}
               </p>
             </details>
           )}
           {source?.link && (
             <p>
-              Confirmed taxon:{" "}
-              <strong>
-                {source.link.taxon.name} {source.link.taxon.authorship}
-              </strong>{" "}
-              · {source.link.taxon.rank} · WCVP v{source.link.source.version} ·{" "}
-              {source.link.taxon.external_id}
+              {t.rich("nativeRangeEnrichmentPanel.confirmedTaxonWcvpV", {
+                name: source.link.taxon.name,
+                authorship: source.link.taxon.authorship,
+                rank: source.link.taxon.rank,
+                version: source.link.source.version,
+                external_id: source.link.taxon.external_id,
+                strong: (chunks) => <strong>{chunks}</strong>,
+              })}
               {source.link.stale &&
-                " · Identity or source changed: confirm a match again."}
+                t("nativeRangeEnrichmentPanel.identityOrSourceChangedConfirm")}
             </p>
           )}
           {source?.available && (
@@ -319,7 +339,9 @@ export function NativeRangeEnrichmentPanel({
               >
                 <div className="field">
                   <FieldLabel required htmlFor={`wcvp-query-${identityId}`}>
-                    WCVP scientific name (literal prefix)
+                    {t(
+                      "nativeRangeEnrichmentPanel.wcvpScientificNameLiteralPrefix",
+                    )}
                   </FieldLabel>
                   <input
                     ref={search}
@@ -341,14 +363,18 @@ export function NativeRangeEnrichmentPanel({
                   disabled={busy || query.trim().length < 2}
                   type="submit"
                 >
-                  Search WCVP taxa
+                  {t("nativeRangeEnrichmentPanel.searchWcvpTaxa")}
                 </button>
               </form>
               {searched && (
                 <fieldset disabled={busy}>
-                  <legend>Review exact taxon · up to 25 results</legend>
+                  <legend>
+                    {t("nativeRangeEnrichmentPanel.reviewExactTaxonUpTo")}
+                  </legend>
                   {taxa.length === 0 && (
-                    <p>No matching taxon in this snapshot.</p>
+                    <p>
+                      {t("nativeRangeEnrichmentPanel.noMatchingTaxonInThis")}
+                    </p>
                   )}
                   {taxa.map((taxon) => (
                     <label key={taxon.external_id} className="range-taxon">
@@ -366,15 +392,22 @@ export function NativeRangeEnrichmentPanel({
                           {taxon.name} {taxon.authorship}
                         </strong>
                         <small>
-                          {taxon.rank} · {taxon.status} · WCVP{" "}
-                          {taxon.external_id}
+                          {t("nativeRangeEnrichmentPanel.wcvp", {
+                            rank: taxon.rank,
+                            status: taxon.status,
+                            external_id: taxon.external_id,
+                          })}
                         </small>
                         {taxon.accepted_name &&
                           taxon.accepted_id !== taxon.external_id && (
                             <small>
-                              Accepted context: {taxon.accepted_name} ·{" "}
-                              {taxon.accepted_id}. Search and confirm that
-                              accepted taxon separately.
+                              {t(
+                                "nativeRangeEnrichmentPanel.acceptedContextSearchAndConfirm",
+                                {
+                                  accepted_name: taxon.accepted_name,
+                                  accepted_id: taxon.accepted_id,
+                                },
+                              )}
                             </small>
                           )}
                       </span>
@@ -385,13 +418,13 @@ export function NativeRangeEnrichmentPanel({
               {candidate && (
                 <div className="notice">
                   <p>
-                    Confirm{" "}
-                    <strong>
-                      {candidate.name} {candidate.authorship}
-                    </strong>
-                    , WCVP v{version} · {candidate.external_id}, for this
-                    Florabase identity. Scientific-name similarity alone does
-                    not establish a match.
+                    {t.rich("nativeRangeEnrichmentPanel.confirmWcvpVForThis", {
+                      name: candidate.name,
+                      authorship: candidate.authorship,
+                      version,
+                      external_id: candidate.external_id,
+                      strong: (chunks) => <strong>{chunks}</strong>,
+                    })}
                   </p>
                   <button
                     type="button"
@@ -412,12 +445,14 @@ export function NativeRangeEnrichmentPanel({
                         setProposal(null);
                         setSelected([]);
                         setSuccess(
-                          "WCVP taxon confirmed. Retrieve a proposal to review its distribution.",
+                          t(
+                            "nativeRangeEnrichmentPanel.wcvpTaxonConfirmedRetrieveA",
+                          ),
                         );
                       });
                     }}
                   >
-                    Confirm this taxon
+                    {t("nativeRangeEnrichmentPanel.confirmThisTaxon")}
                   </button>
                 </div>
               )}
@@ -447,63 +482,100 @@ export function NativeRangeEnrichmentPanel({
                       });
                     }}
                   >
-                    Retrieve source proposal
+                    {t("nativeRangeEnrichmentPanel.retrieveSourceProposal")}
                   </button>
                 )}
             </>
           )}
-          {busy && <p role="status">Working with trusted-source evidence…</p>}
+          {busy && (
+            <p role="status">
+              {t("nativeRangeEnrichmentPanel.workingWithTrustedSourceEvidence")}
+            </p>
+          )}
           {proposal && (
             <section
-              aria-label="Native-range proposal"
+              aria-label={t("nativeRangeEnrichmentPanel.nativeRangeProposal")}
               className="range-proposal"
             >
-              <h5>Current vs proposed range</h5>
+              <h5>{t("nativeRangeEnrichmentPanel.currentVsProposedRange")}</h5>
               <p>
-                Frozen Kew WCVP v{proposal.source.version} ·{" "}
-                {proposal.taxon.name} {proposal.taxon.authorship} · WCVP{" "}
-                {proposal.taxon.external_id}
+                {t("nativeRangeEnrichmentPanel.frozenKewWcvpVWcvp", {
+                  version: proposal.source.version,
+                  name: proposal.taxon.name,
+                  authorship: proposal.taxon.authorship,
+                  external_id: proposal.taxon.external_id,
+                })}
               </p>
               <p>
-                Evidence retrieved{" "}
-                {new Date(proposal.retrieved_at).toLocaleString()}. Destination
-                revision {proposal.destination_version}.
+                {t(
+                  "nativeRangeEnrichmentPanel.evidenceRetrievedDestinationRevision",
+                  {
+                    localeString: new Date(
+                      proposal.retrieved_at,
+                    ).toLocaleString(),
+                    destination_version: String(proposal.destination_version),
+                  },
+                )}
               </p>
               <details className="range-source">
-                <summary>Exact proposal source and crosswalk</summary>
+                <summary>
+                  {t(
+                    "nativeRangeEnrichmentPanel.exactProposalSourceAndCrosswalk",
+                  )}
+                </summary>
                 <p>{proposal.source.citation}</p>
                 <p>{proposal.source.archive_url}</p>
                 <p className="range-checksum">
-                  SHA-256: {proposal.source.checksum}
+                  {t("nativeRangeEnrichmentPanel.sha256", {
+                    checksum: proposal.source.checksum,
+                  })}
                 </p>
-                <p>Crosswalk: {proposal.crosswalk_version}</p>
                 <p>
-                  <a
-                    href={proposal.source.license}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    CC BY 3.0
-                  </a>
-                  . Original TDWG assertions are retained below. Kew cannot
-                  warrant data accuracy. This service is not endorsed by Kew.
+                  {t("nativeRangeEnrichmentPanel.crosswalk", {
+                    crosswalk_version: proposal.crosswalk_version,
+                  })}
+                </p>
+                <p>
+                  {t.rich("nativeRangeEnrichmentPanel.ccBy30Original", {
+                    a: (chunks) => (
+                      <a
+                        href={proposal.source.license}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {chunks}
+                      </a>
+                    ),
+                  })}
                 </p>
               </details>
               {proposal.applied_at && (
                 <p className="notice">
-                  Applied {new Date(proposal.applied_at).toLocaleString()}. This
-                  frozen evidence is retained.
+                  {t("nativeRangeEnrichmentPanel.appliedThisFrozenEvidenceIs", {
+                    localeString: new Date(
+                      proposal.applied_at,
+                    ).toLocaleString(),
+                  })}
                   {proposal.application && (
                     <>
                       {" "}
-                      Added {proposal.application.added.length} ranges; kept{" "}
-                      {proposal.application.kept.length}; removed none.
+                      {t(
+                        "nativeRangeEnrichmentPanel.addedRangesKeptRemovedNone",
+                        {
+                          length: String(proposal.application.added.length),
+                          length2: String(proposal.application.kept.length),
+                        },
+                      )}
                     </>
                   )}
                 </p>
               )}
               {proposal.choices.length === 0 && (
-                <p>No current or applicable proposed ranges.</p>
+                <p>
+                  {t(
+                    "nativeRangeEnrichmentPanel.noCurrentOrApplicableProposed",
+                  )}
+                </p>
               )}
               <ul className="range-proposal-list">
                 {proposal.choices.map((choice) => (
@@ -534,8 +606,9 @@ export function NativeRangeEnrichmentPanel({
                         <small>{choice.path}</small>
                         {choice.change === "CURRENT-ONLY" && (
                           <small>
-                            Recorded range absent from applicable source
-                            evidence. Kept.
+                            {t(
+                              "nativeRangeEnrichmentPanel.recordedRangeAbsentFromApplicable",
+                            )}
                           </small>
                         )}
                       </span>
@@ -545,35 +618,53 @@ export function NativeRangeEnrichmentPanel({
               </ul>
               <details>
                 <summary>
-                  Original source evidence ({proposal.assertions.length})
+                  {t("nativeRangeEnrichmentPanel.originalSourceEvidence", {
+                    length: String(proposal.assertions.length),
+                  })}
                 </summary>
                 {proposal.assertions.length === 0 && (
-                  <p>No distribution assertions for this taxon.</p>
+                  <p>
+                    {t(
+                      "nativeRangeEnrichmentPanel.noDistributionAssertionsForThis",
+                    )}
+                  </p>
                 )}
                 <ul className="range-proposal-list">
                   {proposal.assertions.map((assertion) => (
                     <li key={assertion.assertion_id}>
                       <strong>
                         {assertion.status === "native"
-                          ? "Native"
+                          ? t("nativeRangeEnrichmentPanel.native")
                           : assertion.status === "introduced"
-                            ? "Introduced — context only"
-                            : "Qualified — context only"}
-                        : {assertion.original.area || "Unnamed area"} (
-                        {assertion.original.area_code_l3 || "no level-3 code"})
+                            ? t(
+                                "nativeRangeEnrichmentPanel.introducedContextOnly",
+                              )
+                            : t(
+                                "nativeRangeEnrichmentPanel.qualifiedContextOnly",
+                              )}
+                        :{" "}
+                        {assertion.original.area ||
+                          t("nativeRangeEnrichmentPanel.unnamedArea")}{" "}
+                        ({assertion.original.area_code_l3 || "no level-3 code"})
                       </strong>
                       <small>
                         {assertion.mapping === "equivalent"
-                          ? "Mapped equivalent unit"
-                          : "UNMAPPED SOURCE"}{" "}
+                          ? t("nativeRangeEnrichmentPanel.mappedEquivalentUnit")
+                          : t("nativeRangeEnrichmentPanel.unmappedSource")}{" "}
                         · {assertion.note}
                       </small>
                       <small>
-                        Assertion {assertion.assertion_id} · introduced=
-                        {assertion.original.introduced}, extinct=
-                        {assertion.original.extinct}, doubtful=
-                        {assertion.original.location_doubtful} · TDWG region{" "}
-                        {assertion.original.region_code_l2}
+                        {t(
+                          "nativeRangeEnrichmentPanel.assertionIntroducedExtinctDoubtfulTdwg",
+                          {
+                            assertion_id: assertion.assertion_id,
+                            introduced: assertion.original.introduced,
+                            extinct: assertion.original.extinct,
+                            location_doubtful:
+                              assertion.original.location_doubtful,
+                            region_code_l2: assertion.original.region_code_l2,
+                          },
+                        )}
                       </small>
                     </li>
                   ))}
@@ -588,26 +679,31 @@ export function NativeRangeEnrichmentPanel({
                       setConfirming(true);
                     }}
                   >
-                    Apply reviewed changes
+                    {t("nativeRangeEnrichmentPanel.applyReviewedChanges")}
                   </button>
                   {confirming && (
                     <div
                       className="notice"
                       role="region"
-                      aria-label="Confirm native-range Apply"
+                      aria-label={t(
+                        "nativeRangeEnrichmentPanel.confirmNativeRangeApply",
+                      )}
                     >
                       <p>
-                        Add{" "}
-                        {
-                          proposal.choices.filter(
-                            (c) =>
-                              selected.includes(c.place_id) &&
-                              c.change === "ADD",
-                          ).length
-                        }{" "}
-                        selected ranges. Keep all {proposal.current_ids.length}{" "}
-                        existing ranges. Remove none. Apply this frozen WCVP v
-                        {proposal.source.version} evidence?
+                        {t(
+                          "nativeRangeEnrichmentPanel.addSelectedRangesKeepAll",
+                          {
+                            length: String(
+                              proposal.choices.filter(
+                                (c) =>
+                                  selected.includes(c.place_id) &&
+                                  c.change === "ADD",
+                              ).length,
+                            ),
+                            length2: String(proposal.current_ids.length),
+                            version: proposal.source.version,
+                          },
+                        )}
                       </p>
                       <button
                         type="button"
@@ -627,7 +723,13 @@ export function NativeRangeEnrichmentPanel({
                               application: result,
                             });
                             setSuccess(
-                              `Applied ${String(result.added.length)} additions. Kept ${String(result.kept.length)} existing ranges.`,
+                              t(
+                                "nativeRangeEnrichmentPanel.appliedAdditionsKeptExistingRanges",
+                                {
+                                  length: String(result.added.length),
+                                  length2: String(result.kept.length),
+                                },
+                              ),
                             );
                             onApplied();
                             try {
@@ -642,13 +744,15 @@ export function NativeRangeEnrichmentPanel({
                                 auth.sessionExpired();
                               else
                                 setError(
-                                  "Apply succeeded. Recent proposals could not be refreshed; retry source status.",
+                                  t(
+                                    "nativeRangeEnrichmentPanel.applySucceededRecentProposalsCould",
+                                  ),
                                 );
                             }
                           });
                         }}
                       >
-                        Confirm Apply
+                        {t("nativeRangeEnrichmentPanel.confirmApply")}
                       </button>
                       <button
                         type="button"
@@ -657,7 +761,7 @@ export function NativeRangeEnrichmentPanel({
                           setConfirming(false);
                         }}
                       >
-                        Cancel Apply
+                        {t("nativeRangeEnrichmentPanel.cancelApply")}
                       </button>
                     </div>
                   )}
@@ -667,7 +771,11 @@ export function NativeRangeEnrichmentPanel({
           )}
           {history.length > 0 && (
             <details>
-              <summary>Recent retained proposals ({history.length})</summary>
+              <summary>
+                {t("nativeRangeEnrichmentPanel.recentRetainedProposals", {
+                  length: String(history.length),
+                })}
+              </summary>
               <ul>
                 {history.map((previous) => (
                   <li key={previous.id}>
@@ -683,7 +791,9 @@ export function NativeRangeEnrichmentPanel({
                     >
                       {previous.taxon.name} ·{" "}
                       {new Date(previous.created_at).toLocaleString()} ·{" "}
-                      {previous.applied_at ? "Applied" : "Review pending"}
+                      {previous.applied_at
+                        ? t("nativeRangeEnrichmentPanel.applied")
+                        : t("nativeRangeEnrichmentPanel.reviewPending")}
                     </button>
                   </li>
                 ))}

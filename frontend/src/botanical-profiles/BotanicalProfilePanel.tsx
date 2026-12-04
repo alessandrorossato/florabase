@@ -17,6 +17,9 @@ import {
   type BotanicalProfilePut,
   type BotanicalProfileResponse,
 } from "./api";
+import { getT } from "../i18n";
+import { botanicalProfilesCatalog } from "../i18n/catalogs/botanicalProfiles";
+const t = getT(botanicalProfilesCatalog);
 
 const sections = [
   { field: "description", label: "Description" },
@@ -113,8 +116,7 @@ export function BotanicalProfilePanel({
         } else {
           setLoadState({
             status: "error",
-            message:
-              "Florabase could not load this botanical profile. Check the connection and try again.",
+            message: t("botanicalProfilePanel.florabaseCouldNotLoadThis"),
           });
         }
       });
@@ -159,12 +161,15 @@ export function BotanicalProfilePanel({
         setLoadState({ status: "ready", profile: null });
         setSaveState({
           status: "saved",
-          message: "Botanical profile cleared.",
+          message: t("botanicalProfilePanel.botanicalProfileCleared"),
         });
       } else {
         setValues(valuesFromProfile(profile));
         setLoadState({ status: "ready", profile });
-        setSaveState({ status: "saved", message: "Botanical profile saved." });
+        setSaveState({
+          status: "saved",
+          message: t("botanicalProfilePanel.botanicalProfileSaved"),
+        });
       }
       setEditing(false);
       requestAnimationFrame(() => {
@@ -178,20 +183,17 @@ export function BotanicalProfilePanel({
         setSaveState({
           status: "error",
           field: firstValidationField(error) ?? "description",
-          message:
-            "Add profile text or a structured native range, or leave the profile absent.",
+          message: t("botanicalProfilePanel.addProfileTextOrA"),
         });
       } else if (error instanceof ApiError && error.status === 403) {
         setSaveState({
           status: "error",
-          message:
-            "Florabase could not authorize this profile change. Refresh the page and try again.",
+          message: t("botanicalProfilePanel.florabaseCouldNotAuthorizeThis"),
         });
       } else {
         setSaveState({
           status: "error",
-          message:
-            "Florabase could not save this botanical profile. Check the connection and try again.",
+          message: t("botanicalProfilePanel.florabaseCouldNotSaveThis"),
         });
       }
     }
@@ -203,7 +205,9 @@ export function BotanicalProfilePanel({
       className="profile-panel"
     >
       <div className="profile-heading section-heading">
-        <h3 id="botanical-profile-title">Botanical profile</h3>
+        <h3 id="botanical-profile-title">
+          {t("botanicalProfilePanel.botanicalProfile")}
+        </h3>
         {onEditRequest &&
           !editing &&
           loadState.status === "ready" &&
@@ -215,14 +219,14 @@ export function BotanicalProfilePanel({
               ref={editTriggerRef}
               onClick={onEditRequest}
             >
-              Edit profile
+              {t("botanicalProfilePanel.editProfile")}
             </ActionButton>
           )}
       </div>
 
       {loadState.status === "loading" && (
         <p aria-live="polite" className="notice">
-          Loading botanical profile…
+          {t("botanicalProfilePanel.loadingBotanicalProfile")}
         </p>
       )}
       {loadState.status === "error" && (
@@ -236,7 +240,7 @@ export function BotanicalProfilePanel({
               setLoadAttempt((attempt) => attempt + 1);
             }}
           >
-            Retry profile
+            {t("botanicalProfilePanel.retryProfile")}
           </button>
         </div>
       )}
@@ -244,7 +248,7 @@ export function BotanicalProfilePanel({
         <>
           {loadState.profile === null ? (
             <div className="profile-empty">
-              <p>No botanical profile yet.</p>
+              <p>{t("botanicalProfilePanel.noBotanicalProfileYet")}</p>
               {!editing && (
                 <button
                   type="button"
@@ -254,7 +258,7 @@ export function BotanicalProfilePanel({
                     else setEditing(true);
                   }}
                 >
-                  Add profile
+                  {t("botanicalProfilePanel.addProfile")}
                 </button>
               )}
             </div>
@@ -263,7 +267,7 @@ export function BotanicalProfilePanel({
               {!editing && (
                 <div
                   className="profile-content"
-                  aria-label="Saved botanical profile"
+                  aria-label={t("botanicalProfilePanel.savedBotanicalProfile")}
                 >
                   {sections.map(({ field, label }) => {
                     const content = loadState.profile?.[field];
@@ -293,7 +297,7 @@ export function BotanicalProfilePanel({
                     setEditing(true);
                   }}
                 >
-                  Edit profile
+                  {t("botanicalProfilePanel.editProfile")}
                 </ActionButton>
               )}
             </>
@@ -307,7 +311,11 @@ export function BotanicalProfilePanel({
                 void save(event);
               }}
             >
-              <h4>{loadState.profile ? "Edit profile" : "Add profile"}</h4>
+              <h4>
+                {loadState.profile
+                  ? t("botanicalProfilePanel.editProfile")
+                  : t("botanicalProfilePanel.addProfile")}
+              </h4>
               <FormSections
                 mode="edit"
                 error={
@@ -332,17 +340,17 @@ export function BotanicalProfilePanel({
                 panels={[
                   {
                     id: "reference",
-                    label: "Description & origin",
+                    label: t("botanicalProfilePanel.descriptionOrigin"),
                     fields: ["description", "origin_distribution"],
                   },
                   {
                     id: "cultivation",
-                    label: "Cultivation",
+                    label: t("botanicalProfilePanel.cultivation"),
                     fields: ["cultivation"],
                   },
                   {
                     id: "uses",
-                    label: "Uses & warnings",
+                    label: t("botanicalProfilePanel.usesWarnings"),
                     fields: ["uses", "warnings"],
                   },
                 ].map(({ id, label, fields }) => ({
@@ -386,8 +394,9 @@ export function BotanicalProfilePanel({
                             />
                             {field === "cultivation" && (
                               <small id="profile-cultivation-hint">
-                                General cultivation guidance, not measurements
-                                or outcomes from your own plants.
+                                {t(
+                                  "botanicalProfilePanel.generalCultivationGuidanceNotMeasurements",
+                                )}
                               </small>
                             )}
                           </div>
@@ -409,7 +418,7 @@ export function BotanicalProfilePanel({
                       });
                     }}
                   >
-                    Cancel
+                    {t("botanicalProfilePanel.cancel")}
                   </button>
                 }
                 submit={
