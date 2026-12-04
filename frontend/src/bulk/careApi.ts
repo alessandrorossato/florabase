@@ -33,13 +33,13 @@ export const bulkCareKinds: readonly {
   id: BulkCareEventKind;
   label: string;
 }[] = [
-  { id: "watering", label: "Watering" },
-  { id: "feeding", label: "Feeding" },
-  { id: "treatment", label: "Treatment" },
-  { id: "repotting", label: "Repotting" },
-  { id: "pruning", label: "Pruning" },
-  { id: "observation", label: "Observation" },
-  { id: "other", label: "Other" },
+  { id: "watering", label: t("careApi.watering") },
+  { id: "feeding", label: t("careApi.feeding") },
+  { id: "treatment", label: t("careApi.treatment") },
+  { id: "repotting", label: t("careApi.repotting") },
+  { id: "pruning", label: t("careApi.pruning") },
+  { id: "observation", label: t("careApi.observation") },
+  { id: "other", label: t("careApi.other") },
 ] as const;
 
 export const bulkCareKindLabels: Record<BulkCareEventKind, string> = {

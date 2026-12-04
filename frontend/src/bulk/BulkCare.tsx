@@ -99,7 +99,9 @@ export function BulkCareDialog({
   const title =
     targets.mode === "location"
       ? t("bulkCare.logCareIn", { locationLabel: targets.locationLabel })
-      : `Log care for ${t("bulkCare.selectedRecords", { count: targets.records.length })}`;
+      : t("bulkCare.logCareFor", {
+          t: t("bulkCare.selectedRecords", { count: targets.records.length }),
+        });
 
   function buildRequest(): BulkCarePreviewRequest {
     return {
@@ -430,7 +432,7 @@ export function BulkCareSuccessNotice({
               plural: t("bulkCare.records", { count: result.logged_count }),
             })}
             {result.skipped_count > 0
-              ? t("bulkCare.skipped2", {
+              ? t("bulkCare.skippedCountSkipped", {
                   skipped_count: String(result.skipped_count),
                 })
               : ""}
