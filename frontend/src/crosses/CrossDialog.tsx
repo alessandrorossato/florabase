@@ -105,11 +105,11 @@ export function CrossDialog({
         setChoices({
           plant: usable(plants, "plant").map((row) => ({
             id: row.id,
-            label: `${row.label ?? "Unlabelled plant"} · ${row.botanical_identity.display_label}`,
+            label: `${row.label ?? t("crossDialog.unlabelledPlant")} · ${row.botanical_identity.display_label}`,
           })),
           plant_group: usable(groups, "plant_group").map((row) => ({
             id: row.id,
-            label: `${row.label ?? "Unlabelled plant group"} · ${row.botanical_identity.display_label}`,
+            label: `${row.label ?? t("crossDialog.unlabelledPlantGroup")} · ${row.botanical_identity.display_label}`,
           })),
         });
         setLoadError(false);
@@ -317,7 +317,7 @@ export function CrossDialog({
           value={occurredOn}
           disabled={busy}
           initialChoice="today"
-          unknownUnavailable="A cross is always dated; choose an approximate month or year if unsure."
+          unknownUnavailable={t("crossDialog.aCrossIsAlwaysDated")}
           onChange={setOccurredOn}
         />
         <div className="field">
@@ -329,7 +329,7 @@ export function CrossDialog({
             maxLength={64}
             value={code}
             disabled={busy}
-            placeholder={t("crossDialog.optionalEG202607")}
+            placeholder={t("crossDialog.optionalEG")}
             onChange={(event) => {
               setCode(event.currentTarget.value);
             }}
