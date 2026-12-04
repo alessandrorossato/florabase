@@ -16,6 +16,9 @@ import {
   refreshOccurrenceEvidence,
   type OccurrenceEvidence,
 } from "./api";
+import { getT } from "../i18n";
+import { occurrenceMapCatalog } from "../i18n/catalogs/occurrenceMap";
+const t = getT(occurrenceMapCatalog);
 
 const OccurrenceDensityMap = lazy(() =>
   loadWorkspaceChunk(async () => {
@@ -71,7 +74,7 @@ export function OccurrenceMapPanel({
           sessionExpired();
         else {
           setChecking(false);
-          setError("Could not read local occurrence evidence.");
+          setError(t("occurrenceMapPanel.couldNotReadLocalOccurrence"));
         }
       });
     return () => {
@@ -98,9 +101,7 @@ export function OccurrenceMapPanel({
       setEvidence(value);
       setLocalOnly(Boolean(value.provider_error));
       if (value.provider_error)
-        setError(
-          "GBIF refresh failed. Previously saved evidence is still available.",
-        );
+        setError(t("occurrenceMapPanel.gbifRefreshFailedPreviouslySaved"));
     } catch (failure) {
       if (isExpectedAuthCancellation(failure)) return;
       if (failure instanceof ApiError && failure.status === 401) {
@@ -108,9 +109,7 @@ export function OccurrenceMapPanel({
         return;
       }
       setLocalOnly(true);
-      setError(
-        "GBIF occurrence evidence is temporarily unavailable. Your Florabase botanical and collection data remain available.",
-      );
+      setError(t("occurrenceMapPanel.gbifOccurrenceEvidenceIsTemporarily"));
     } finally {
       setPending(false);
     }
@@ -129,9 +128,7 @@ export function OccurrenceMapPanel({
         sessionExpired();
         return;
       }
-      setError(
-        "Could not clear local evidence. The saved evidence remains available.",
-      );
+      setError(t("occurrenceMapPanel.couldNotClearLocalEvidence"));
     } finally {
       setPending(false);
     }
@@ -145,24 +142,21 @@ export function OccurrenceMapPanel({
         </p>
       )}
       {checking ? (
-        <p role="status">Checking local evidence…</p>
+        <p role="status">{t("occurrenceMapPanel.checkingLocalEvidence")}</p>
       ) : !link ? (
-        <p>
-          Confirm a GBIF taxon link above before loading occurrence evidence.
-          Florabase will not search by the identity name automatically.
-        </p>
+        <p>{t("occurrenceMapPanel.confirmAGbifTaxonLink")}</p>
       ) : (
         <>
           <p className="field-help">
             {summary
               ? !evidence.persisted
-                ? "Loaded for this visit · not saved"
+                ? t("occurrenceMapPanel.loadedForThisVisitNot")
                 : evidence.stale
-                  ? "Locally available · potentially outdated"
-                  : "Locally available"
-              : "Not downloaded · external evidence has not been requested."}
+                  ? t("occurrenceMapPanel.locallyAvailablePotentiallyOutdated")
+                  : t("occurrenceMapPanel.locallyAvailable")
+              : t("occurrenceMapPanel.notDownloadedExternalEvidenceHas")}
             {summary && !evidence.persisted
-              ? " · This response could not be retained under the provider cache policy."
+              ? t("occurrenceMapPanel.thisResponseCouldNotBe")
               : ""}
           </p>
           <ActionButton
@@ -174,10 +168,10 @@ export function OccurrenceMapPanel({
             }}
           >
             {pending
-              ? "Loading GBIF occurrence evidence…"
+              ? t("occurrenceMapPanel.loadingGbifOccurrenceEvidence")
               : summary
-                ? "Refresh from GBIF"
-                : "Load GBIF occurrence map"}
+                ? t("occurrenceMapPanel.refreshFromGbif")
+                : t("occurrenceMapPanel.loadGbifOccurrenceMap")}
           </ActionButton>
           {summary && (
             <button
@@ -188,14 +182,14 @@ export function OccurrenceMapPanel({
                 void clear();
               }}
             >
-              Clear local evidence for linked taxon
+              {t("occurrenceMapPanel.clearLocalEvidenceForLinked")}
             </button>
           )}
           {summary && (
             <p className="field-help">
               {localOnly
-                ? "Viewing saved tiles only. Missing areas will not contact GBIF."
-                : "Saving viewed GBIF tiles for this snapshot; only visited areas are available later."}
+                ? t("occurrenceMapPanel.viewingSavedTilesOnlyMissing")
+                : t("occurrenceMapPanel.savingViewedGbifTilesFor")}
             </p>
           )}
         </>
@@ -204,78 +198,75 @@ export function OccurrenceMapPanel({
   );
   const dataDetails = (
     <details className="distribution-evidence">
-      <summary>Data details</summary>
+      <summary>{t("occurrenceMapPanel.dataDetails")}</summary>
+      <p>{t("occurrenceMapPanel.gbifOccurrenceDataNotNative")}</p>
+      <h4>{t("occurrenceMapPanel.occurrenceEvidenceAndPrivacy")}</h4>
       <p>
-        GBIF occurrence data · not native-range data. Counts and downloaded
-        tiles are saved locally; there is no complete dataset of individual
-        records.
-      </p>
-      <h4>Occurrence evidence and privacy</h4>
-      <p>
-        Florabase asks GBIF for the exact linked taxon only after Load or
-        Refresh. Collection records, notes, account identity, and physical
-        location are not sent. Local evidence reads make no external requests.
+        {t("occurrenceMapPanel.florabaseAsksGbifForThe")}
         {mapRuntimeConfig.onlineConfigured
-          ? " The optional online basemap sends your IP and visible tile area to the configured provider."
-          : " Online basemaps are not enabled for this deployment."}
+          ? t("occurrenceMapPanel.theOptionalOnlineBasemapSends")
+          : t("occurrenceMapPanel.onlineBasemapsAreNotEnabled")}
       </p>
       {summary && (
         <>
           <p>
-            Source:{" "}
-            <a href={summary.provider_url} target="_blank" rel="noreferrer">
-              {summary.source}
-            </a>
-            . Linked taxon:{" "}
-            <a
-              href={summary.taxon_provider_url}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {summary.taxon_scientific_name}
-            </a>
-            .
+            {t.rich("occurrenceMapPanel.sourceLinkedTaxon", {
+              source: summary.source,
+              taxon_scientific_name: summary.taxon_scientific_name,
+              a: (chunks) => (
+                <a href={summary.provider_url} target="_blank" rel="noreferrer">
+                  {chunks}
+                </a>
+              ),
+              a2: (chunks) => (
+                <a
+                  href={summary.taxon_provider_url}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {chunks}
+                </a>
+              ),
+            })}
           </p>
           <p>
-            Taxonomy: {summary.checklist_name} ·{" "}
+            {t("occurrenceMapPanel.taxonomy", {
+              checklist_name: summary.checklist_name,
+            })}{" "}
             <code>{summary.checklist_key}</code>
           </p>
-          <h4>Mapping and quality policy</h4>
+          <h4>{t("occurrenceMapPanel.mappingAndQualityPolicy")}</h4>
           <p>
-            The map includes PRESENT records with usable coordinates and
-            excludes records GBIF flags as having a geospatial issue.{" "}
+            {t("occurrenceMapPanel.theMapIncludesPresentRecords")}{" "}
             {summary.total_matching_records >= summary.eligible_mapped_records
-              ? `${number(summary.total_matching_records - summary.eligible_mapped_records)} matching records are outside this mapped subset.`
-              : "The two live counts changed while GBIF processed them, so the eligible mapped count is the map’s current reference."}{" "}
-            Provider flags cannot eliminate every uncertainty or error.
+              ? t("occurrenceMapPanel.matchingRecordsAreOutsideThis", {
+                  number: number(
+                    summary.total_matching_records -
+                      summary.eligible_mapped_records,
+                  ),
+                })
+              : t("occurrenceMapPanel.theTwoLiveCountsChanged")}{" "}
+            {t("occurrenceMapPanel.providerFlagsCannotEliminateEvery")}
           </p>
+          <p>{t("occurrenceMapPanel.hexagonsShowGbifRecordingDensity")}</p>
+          <p>{t("occurrenceMapPanel.anOccurrenceMeansASpecimen")}</p>
+          <p>{t("occurrenceMapPanel.countsAndEachViewedTile")}</p>
           <p>
-            Hexagons show GBIF recording density at the current zoom, not
-            biological abundance. Numeric color thresholds and exact counts per
-            bin are not returned. Geographic resolution changes with zoom;
-            colors cannot compare different zoom levels.
-          </p>
-          <p>
-            An occurrence means a specimen or observation was recorded; it does
-            not mean the taxon is native there. Coordinates may be generalized,
-            obscured, uncertain, erroneous, historical, cultivated or
-            introduced. No displayed density does not prove species absence.
-          </p>
-          <p>
-            Counts and each viewed tile are obtained separately from a changing
-            provider. A snapshot isolates refresh generations, but is not a
-            transactionally frozen GBIF dataset. Evicted, missing or unavailable
-            tiles remain incomplete; a refresh never silently reuses an older
-            generation’s tiles.
-          </p>
-          <p>
-            Attribution: {summary.attribution}. Underlying records retain their
-            contributing datasets’ licences and attribution requirements; they
-            do not share one blanket licence. Review the{" "}
-            <a href={summary.licensing_url} target="_blank" rel="noreferrer">
-              GBIF terms and data-user requirements
-            </a>
-            . Local geographic context: Natural Earth 1:110m, public domain.
+            {t.rich(
+              "occurrenceMapPanel.attributionUnderlyingRecordsRetainTheir",
+              {
+                attribution: summary.attribution,
+                a: (chunks) => (
+                  <a
+                    href={summary.licensing_url}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {chunks}
+                  </a>
+                ),
+              },
+            )}
           </p>
         </>
       )}
@@ -284,21 +275,21 @@ export function OccurrenceMapPanel({
   const details = (
     <section
       className="distribution-evidence-inspector"
-      aria-label="Selected species evidence"
+      aria-label={t("occurrenceMapPanel.selectedSpeciesEvidence")}
     >
       {inspector}
       {summary && (
         <dl className="detail-list detail-list--compact occurrence-primary-counts">
           <div>
-            <dt>Eligible mapped records</dt>
+            <dt>{t("occurrenceMapPanel.eligibleMappedRecords")}</dt>
             <dd>{number(summary.eligible_mapped_records)}</dd>
           </div>
           <div>
-            <dt>All matching PRESENT records</dt>
+            <dt>{t("occurrenceMapPanel.allMatchingPresentRecords")}</dt>
             <dd>{number(summary.total_matching_records)}</dd>
           </div>
           <div>
-            <dt>Last checked</dt>
+            <dt>{t("occurrenceMapPanel.lastChecked")}</dt>
             <dd>{dateTime(summary.retrieved_at)}</dd>
           </div>
         </dl>
@@ -310,27 +301,30 @@ export function OccurrenceMapPanel({
   const canvas = (
     <>
       <h3 className="distribution-map-title">
-        {identityLabel ?? "Occurrence evidence"}
-        {summary ? " · Observed occurrences" : ""}
+        {identityLabel ?? t("occurrenceMapPanel.occurrenceEvidence")}
+        {summary ? t("occurrenceMapPanel.observedOccurrences") : ""}
       </h3>
       {!summary ? (
         <div className="distribution-map-placeholder">
           {controls}
           <p className="field-help">
-            GBIF occurrence data · not native-range data
+            {t("occurrenceMapPanel.gbifOccurrenceDataNotNative2")}
           </p>
         </div>
       ) : summary.eligible_mapped_records === 0 ? (
         <div className="distribution-map-placeholder">
-          <h4>No mapped occurrence records</h4>
-          <p>
-            The confirmed taxon has no records currently satisfying this
-            coordinate and quality policy. This is not proof of species absence.
-          </p>
+          <h4>{t("occurrenceMapPanel.noMappedOccurrenceRecords")}</h4>
+          <p>{t("occurrenceMapPanel.theConfirmedTaxonHasNo")}</p>
         </div>
       ) : (
         <div className="map-canvas-card">
-          <Suspense fallback={<p role="status">Loading occurrence map…</p>}>
+          <Suspense
+            fallback={
+              <p role="status">
+                {t("occurrenceMapPanel.loadingOccurrenceMap")}
+              </p>
+            }
+          >
             <OccurrenceDensityMap
               identityId={identityId}
               generation={evidence.generation}
@@ -340,15 +334,14 @@ export function OccurrenceMapPanel({
           </Suspense>
           <div
             className="occurrence-density-legend"
-            aria-label="Occurrence density legend"
+            aria-label={t("occurrenceMapPanel.occurrenceDensityLegend")}
           >
-            <span>Fewer records per hexagonal bin</span>
+            <span>{t("occurrenceMapPanel.fewerRecordsPerHexagonalBin")}</span>
             <span aria-hidden="true" className="occurrence-density-scale" />
-            <span>More records per hexagonal bin</span>
+            <span>{t("occurrenceMapPanel.moreRecordsPerHexagonalBin")}</span>
           </div>
           <p className="map-provider-note">
-            Recording density, not abundance. Blank areas do not prove absence.
-            Only downloaded areas are saved.
+            {t("occurrenceMapPanel.recordingDensityNotAbundanceBlank")}
           </p>
         </div>
       )}
@@ -358,7 +351,7 @@ export function OccurrenceMapPanel({
   if (inspector)
     return (
       <MapWorkspace
-        browserLabel="Inspector"
+        browserLabel={t("occurrenceMapPanel.inspector")}
         browser={
           summary ? (
             details
@@ -374,7 +367,10 @@ export function OccurrenceMapPanel({
       </MapWorkspace>
     );
   return (
-    <section className="occurrence-map-panel" aria-label="Occurrence evidence">
+    <section
+      className="occurrence-map-panel"
+      aria-label={t("occurrenceMapPanel.occurrenceEvidence")}
+    >
       {canvas}
       {summary ? details : dataDetails}
     </section>
