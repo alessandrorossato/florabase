@@ -382,7 +382,7 @@ export function RecordTimeline({
                 ? t("recordTimeline.viewAllInSchedule", {
                     total: String(planned.value.total),
                   })
-                : t("recordTimeline.viewAllInSchedule2")}
+                : t("recordTimeline.viewAllInSchedulePlain")}
             </a>
             {current && (
               <a href={`${href}${href.includes("?") ? "&" : "?"}action=create`}>

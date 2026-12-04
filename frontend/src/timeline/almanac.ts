@@ -155,8 +155,8 @@ function dayNumber(isoDay: string): number {
 /** "today", "tomorrow", "in 3 days", "2 days overdue" relative to the server's today. */
 export function dueLabel(due: string, today: string): string {
   const days = Math.round(dayNumber(due) - dayNumber(today));
-  if (days === 0) return "today";
-  if (days === 1) return "tomorrow";
+  if (days === 0) return t("almanac.today");
+  if (days === 1) return t("almanac.tomorrow");
   if (days > 1) return t("almanac.inDays", { days: String(days) });
   return days === -1
     ? t("almanac.n1DayOverdue")

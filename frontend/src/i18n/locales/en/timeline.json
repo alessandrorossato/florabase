@@ -17,6 +17,8 @@
   "almanac.november": "November",
   "almanac.october": "October",
   "almanac.september": "September",
+  "almanac.today": "today",
+  "almanac.tomorrow": "tomorrow",
   "recordAlmanac.almanac": "Almanac",
   "recordAlmanac.dateNotRecorded": "Date not recorded",
   "recordAlmanac.editsAndCollectionOperationsAre": "Edits and collection operations are kept in <a>History</a>.",
@@ -60,5 +62,5 @@
   "recordTimeline.retryJournal": "Retry Journal",
   "recordTimeline.scheduleActivity": "Schedule activity",
   "recordTimeline.viewAllInSchedule": "View all {total} in Schedule",
-  "recordTimeline.viewAllInSchedule2": "View all in Schedule"
+  "recordTimeline.viewAllInSchedulePlain": "View all in Schedule"
 }
