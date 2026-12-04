@@ -19,6 +19,9 @@ import { searchKindLabels, type SearchResponse } from "../collection/searchApi";
 import { isNativeShell } from "../mobile/runtime";
 import { labelRoute } from "./labelRoute";
 import { recordContext } from "./recordContext";
+import { getT } from "../i18n";
+import { shellCatalog } from "../i18n/catalogs/shell";
+const t = getT(shellCatalog);
 
 // MOBILE-005: the Android app scans with its own camera plugin. Loaded only on native, so the
 // web/PWA bundle never fetches it.
@@ -96,18 +99,18 @@ function useRecordSearch(query: string) {
   }, [authorized, capability, trimmed]);
   const current = answer?.query === trimmed ? answer : null;
   if (trimmed.length < 2)
-    return { hits: [], message: "Type at least two characters." };
-  if (!current) return { hits: [], message: "Searching…" };
+    return { hits: [], message: t("recordSheet.typeAtLeastTwoCharacters") };
+  if (!current) return { hits: [], message: t("recordSheet.searching") };
   if (!current.hits)
     return {
       hits: [],
-      message: "Search is unavailable. Open the record from Plants or Sowings.",
+      message: t("recordSheet.searchIsUnavailableOpenThe"),
     };
   return {
     hits: current.hits,
     message: current.hits.length
       ? `${String(current.hits.length)} matching ${current.hits.length === 1 ? "record" : "records"}`
-      : `No Plant, Plant group or Sowing matches “${trimmed}”.`,
+      : t("recordSheet.noPlantPlantGroupOr", { trimmed }),
   };
 }
 
@@ -190,7 +193,7 @@ function CameraScan({ onRoute }: { onRoute: (route: string) => void }) {
         hidden={state !== "scanning" && state !== "unrecognised"}
         muted
         playsInline
-        aria-label="Camera preview"
+        aria-label={t("recordSheet.cameraPreview")}
       />
       {state === "idle" || state === "denied" ? (
         <button
@@ -199,18 +202,18 @@ function CameraScan({ onRoute }: { onRoute: (route: string) => void }) {
           onClick={() => void start()}
         >
           <Icon name="tag" />
-          Scan with camera
+          {t("recordSheet.scanWithCamera")}
         </button>
       ) : null}
       <p className="field-help" role="status">
         {state === "starting"
-          ? "Starting the camera…"
+          ? t("recordSheet.startingTheCamera")
           : state === "scanning"
-            ? "Point the camera at a Florabase label."
+            ? t("recordSheet.pointTheCameraAtA")
             : state === "unrecognised"
-              ? "That code is not a Florabase label. Try another label."
+              ? t("recordSheet.thatCodeIsNotA")
               : state === "denied"
-                ? "The camera is unavailable or permission was declined."
+                ? t("recordSheet.theCameraIsUnavailableOr")
                 : ""}
       </p>
     </div>
@@ -248,23 +251,26 @@ export function RecordSheet({
   }
   return (
     <TaskDialog
-      title="Record"
+      title={t("recordSheet.record")}
       className="wb-sheet wb-record"
       onClose={onClose}
       dismissOnBackdrop
       returnFocusTo={returnFocusTo}
     >
       <div className="wb-sheet__header">
-        <h2>Record</h2>
+        <h2>{t("recordSheet.record")}</h2>
         <button type="button" className="button--secondary" onClick={onClose}>
-          Close
+          {t("recordSheet.close")}
         </button>
       </div>
 
       {context && (
-        <nav className="wb-record__group" aria-label={`This ${context.noun}`}>
+        <nav
+          className="wb-record__group"
+          aria-label={t("recordSheet.this", { noun: context.noun })}
+        >
           <p className="wb-record__title" aria-hidden="true">
-            This {context.noun}
+            {t("recordSheet.this", { noun: context.noun })}
           </p>
           {context.actions.map((action) => (
             <a
@@ -285,10 +291,10 @@ export function RecordSheet({
 
       <section className="wb-record__group" aria-labelledby={`${labelId}-pick`}>
         <h3 id={`${labelId}-pick`} className="wb-record__title">
-          Another record
+          {t("recordSheet.anotherRecord")}
         </h3>
         <label className="field">
-          Find a Plant, Plant group or Sowing
+          {t("recordSheet.findAPlantPlantGroup")}
           <input
             type="search"
             value={query}
@@ -303,7 +309,10 @@ export function RecordSheet({
           {search.message}
         </p>
         {search.hits.length > 0 && (
-          <ul className="wb-record__results" aria-label="Matching records">
+          <ul
+            className="wb-record__results"
+            aria-label={t("recordSheet.matchingRecords")}
+          >
             {search.hits.map((hit) => {
               const href = hitHref(hit);
               return (
@@ -321,8 +330,8 @@ export function RecordSheet({
                       <span className="wb-record__hint">
                         {searchKindLabels[hit.kind]} ·{" "}
                         {hit.kind === "sowing"
-                          ? "germination observation"
-                          : "Journal entry"}
+                          ? t("recordSheet.germinationObservation")
+                          : t("recordSheet.journalEntry")}
                       </span>
                     </span>
                   </a>
@@ -335,11 +344,11 @@ export function RecordSheet({
 
       <section className="wb-record__group" aria-labelledby={`${labelId}-qr`}>
         <h3 id={`${labelId}-qr`} className="wb-record__title">
-          Open a label
+          {t("recordSheet.openALabel")}
         </h3>
         <form className="wb-record__label" onSubmit={submitLabel} noValidate>
           <label className="field">
-            Label link
+            {t("recordSheet.labelLink")}
             <input
               value={label}
               inputMode="url"
@@ -354,13 +363,12 @@ export function RecordSheet({
             />
           </label>
           <button type="submit" className="button--secondary">
-            Open
+            {t("recordSheet.open")}
           </button>
         </form>
         {labelError && (
           <p id={`${labelId}-error`} className="field-error" role="alert">
-            Not a Florabase label link. Labels open a Seed lot, Plant, Plant
-            group or stored material.
+            {t("recordSheet.notAFlorabaseLabelLink")}
           </p>
         )}
         {isNativeShell() ? (
@@ -372,9 +380,12 @@ export function RecordSheet({
         )}
       </section>
 
-      <nav className="wb-record__group" aria-label="Other recording">
+      <nav
+        className="wb-record__group"
+        aria-label={t("recordSheet.otherRecording")}
+      >
         <p className="wb-record__title" aria-hidden="true">
-          Other recording
+          {t("recordSheet.otherRecording")}
         </p>
         {workflows.map((workflow) => (
           <a

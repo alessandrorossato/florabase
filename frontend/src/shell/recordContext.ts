@@ -1,6 +1,9 @@
 import { entryHref } from "../events/entryRequest";
 import { labelComposerHref } from "../labels/labelData";
 import type { IconName } from "../components/Icon";
+import { getT } from "../i18n";
+import { shellCatalog } from "../i18n/catalogs/shell";
+const t = getT(shellCatalog);
 
 export interface ContextAction {
   label: string;
@@ -29,16 +32,19 @@ export function recordContext(hash: string): RecordContext | null {
   if (route === "plants" || route === "plant-groups") {
     const base = `#/${route}/${recordId}`;
     return {
-      noun: route === "plants" ? "Plant" : "Plant group",
+      noun:
+        route === "plants"
+          ? t("recordContext.plant")
+          : t("recordContext.plantGroup"),
       actions: [
         {
-          label: "Add Journal entry",
+          label: t("recordContext.addJournalEntry"),
           href: entryHref(`${base}?tab=events`),
           icon: "journal",
         },
         { ...lineage, href: `${base}?tab=lineage` },
         {
-          label: "Print label",
+          label: t("recordContext.printLabel"),
           href: labelComposerHref(
             route === "plants" ? "plant" : "plant-group",
             recordId,
@@ -51,10 +57,10 @@ export function recordContext(hash: string): RecordContext | null {
   if (route === "sowings") {
     const base = `#/sowings/${recordId}`;
     return {
-      noun: "Sowing",
+      noun: t("recordContext.sowing"),
       actions: [
         {
-          label: "Add germination observation",
+          label: t("recordContext.addGerminationObservation"),
           href: entryHref(`${base}?tab=germination`),
           icon: "sprout",
         },
@@ -65,11 +71,11 @@ export function recordContext(hash: string): RecordContext | null {
   if (route === "seeds") {
     const base = `#/seeds/${recordId}`;
     return {
-      noun: "Seed lot",
+      noun: t("recordContext.seedLot"),
       actions: [
         { ...lineage, href: `${base}?tab=lineage` },
         {
-          label: "Print label",
+          label: t("recordContext.printLabel"),
           href: labelComposerHref("seed-lot", recordId),
           icon: "print",
         },
