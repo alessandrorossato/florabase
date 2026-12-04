@@ -9,6 +9,9 @@ import {
   type BulkChoice,
   type BulkSelection,
 } from "./useBulkSelection";
+import { getT } from "../i18n";
+import { bulkCatalog } from "../i18n/catalogs/bulk";
+const t = getT(bulkCatalog);
 
 export function BulkCheckbox({
   selection,
@@ -22,7 +25,7 @@ export function BulkCheckbox({
     <label className="bulk-checkbox">
       <input
         type="checkbox"
-        aria-label={`Select ${choice.label}`}
+        aria-label={t("bulkLocation.select", { label: choice.label })}
         checked={selection.checked(choice)}
         disabled={
           !choice.eligible ||
@@ -35,8 +38,8 @@ export function BulkCheckbox({
       />
       <span className="sr-only">
         {choice.eligible
-          ? "Current record"
-          : "Historical record cannot be moved"}
+          ? t("bulkLocation.currentRecord")
+          : t("bulkLocation.historicalRecordCannotBeMoved")}
       </span>
     </label>
   );
@@ -63,7 +66,7 @@ export function BulkSelect({
         selection.start();
       }}
     >
-      Select records
+      {t("bulkLocation.selectRecords")}
     </button>
   );
 }
@@ -119,9 +122,13 @@ export function BulkToolbar({
           className="bulk-toolbar"
           ref={toolbar}
           role="group"
-          aria-label="Selected records"
+          aria-label={t("bulkLocation.selectedRecords")}
         >
-          <strong role="status">{selection.selected.length} selected</strong>
+          <strong role="status">
+            {t("bulkLocation.selected", {
+              length: String(selection.selected.length),
+            })}
+          </strong>
           <div className="bulk-toolbar-secondary">
             <button
               type="button"
@@ -129,7 +136,7 @@ export function BulkToolbar({
               disabled={!eligibleCount || eligibleCount > BULK_LIMIT}
               onClick={selection.selectVisible}
             >
-              Select visible
+              {t("bulkLocation.selectVisible")}
             </button>
             <button
               type="button"
@@ -137,13 +144,13 @@ export function BulkToolbar({
               disabled={!selection.selected.length}
               onClick={selection.clear}
             >
-              Clear
+              {t("bulkLocation.clear")}
             </button>
           </div>
           <div className="bulk-toolbar-actions">
             <OverflowMenu
-              label="Actions ▾"
-              ariaLabel="Bulk actions"
+              label={t("bulkLocation.actions")}
+              ariaLabel={t("bulkLocation.bulkActions")}
               disabled={!selection.selected.length}
             >
               <button
@@ -155,7 +162,7 @@ export function BulkToolbar({
                   selection.openDialog();
                 }}
               >
-                Move to location
+                {t("bulkLocation.moveToLocation")}
               </button>
               {canLogCare && (
                 <button
@@ -167,7 +174,7 @@ export function BulkToolbar({
                     setCareOpen(true);
                   }}
                 >
-                  Log care…
+                  {t("bulkLocation.logCare")}
                 </button>
               )}
             </OverflowMenu>
@@ -181,13 +188,15 @@ export function BulkToolbar({
                 window.setTimeout(selection.focusEntry, 0);
               }}
             >
-              Exit selection
+              {t("bulkLocation.exitSelection")}
             </button>
           </div>
           <small>
-            Current visible records only · Maximum {BULK_LIMIT}
+            {t("bulkLocation.currentVisibleRecordsOnlyMaximum", {
+              BULK_LIMIT: String(BULK_LIMIT),
+            })}
             {eligibleCount > BULK_LIMIT
-              ? " — narrow the filters or select individually"
+              ? t("bulkLocation.narrowTheFiltersOrSelect")
               : ""}
           </small>
         </div>

@@ -1,3 +1,7 @@
+import { getT } from "../i18n";
+import { authCatalog } from "../i18n/catalogs/auth";
+
+const t = getT(authCatalog);
 /**
  * Runtime HTTP transport configuration shared by `AuthProvider` and `App`.
  *
@@ -114,7 +118,7 @@ export async function loadDefaultDeviceLabel(): Promise<string> {
   try {
     return (await state.getDefaultDeviceLabel()).trim().slice(0, 120);
   } catch {
-    return "Android device";
+    return t("transport.androidDevice");
   }
 }
 

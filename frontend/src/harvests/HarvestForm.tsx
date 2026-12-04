@@ -31,6 +31,9 @@ import {
   type HarvestWrite,
   type HarvestItem,
 } from "./api";
+import { getT } from "../i18n";
+import { harvestsCatalog } from "../i18n/catalogs/harvests";
+const t = getT(harvestsCatalog);
 
 type Line = HarvestItem & { key: number };
 export function HarvestForm({
@@ -102,10 +105,12 @@ export function HarvestForm({
             botanicalLabel: record.botanical_identity.display_label,
             sourceName: name(
               record,
-              type === "plant" ? "Plant" : "Plant group",
+              type === "plant"
+                ? t("harvestForm.plant")
+                : t("harvestForm.plantGroup"),
             ),
             botanicalId: record.botanical_identity.id,
-            label: `${name(record, type === "plant" ? "Plant" : "Plant group")} · ${record.lifecycle}${record.label ? ` · ${record.botanical_identity.display_label}` : ""} · ${record.id.slice(-8)}`,
+            label: `${name(record, type === "plant" ? t("harvestForm.plant") : t("harvestForm.plantGroup"))} · ${record.lifecycle}${record.label ? ` · ${record.botanical_identity.display_label}` : ""} · ${record.id.slice(-8)}`,
           })),
         );
       })
@@ -114,8 +119,7 @@ export function HarvestForm({
           return;
         if (failure instanceof ApiError && failure.status === 401)
           sessionExpired();
-        else
-          setError("Could not load Harvest sources. Retry to choose a source.");
+        else setError(t("harvestForm.couldNotLoadHarvestSources"));
       });
     return () => {
       controller.abort();
@@ -128,7 +132,7 @@ export function HarvestForm({
   const canDismiss = () =>
     !pending &&
     (snapshot === baseline.current ||
-      window.confirm("Discard unsaved Harvest changes?"));
+      window.confirm(t("harvestForm.discardUnsavedHarvestChanges")));
   useEffect(() => {
     if (dismissalRef) dismissalRef.current = canDismiss;
   });
@@ -161,7 +165,7 @@ export function HarvestForm({
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!source) {
-      setError("Choose a source Plant or Plant group.");
+      setError(t("harvestForm.chooseASourcePlantOr"));
       formRef.current?.querySelector<HTMLElement>('[role="combobox"]')?.focus();
       return;
     }
@@ -201,10 +205,14 @@ export function HarvestForm({
         const index = problem?.loc?.find((part) => typeof part === "number");
         setError(
           typeof index === "number"
-            ? `Material line ${String(index + 1)}: ${problem?.msg ?? "check quantity and description"}`
+            ? t("harvestForm.materialLineProblem", {
+                line: String(index + 1),
+                problem:
+                  problem?.msg ?? t("harvestForm.checkQuantityAndDescription"),
+              })
             : failure instanceof ApiError && failure.status === 409
               ? inventoryError(failure)
-              : "Could not save the Harvest. Check the source, date and material quantities, then try again.",
+              : t("harvestForm.couldNotSaveTheHarvest"),
         );
         if (typeof index === "number" && lines[index])
           focusLine(lines[index].key);
@@ -217,12 +225,14 @@ export function HarvestForm({
   const panels = [
     {
       id: "source",
-      label: "Source",
+      label: t("harvestForm.source"),
       content: (
         <>
           <div className="form-grid">
             <div className="field">
-              <label htmlFor={`${id}-source-type`}>Source type</label>
+              <label htmlFor={`${id}-source-type`}>
+                {t("harvestForm.sourceType")}
+              </label>
               <select
                 id={`${id}-source-type`}
                 value={type}
@@ -234,14 +244,16 @@ export function HarvestForm({
                   setSource("");
                 }}
               >
-                <option value="plant">Plant</option>
-                <option value="plant_group">Plant group</option>
+                <option value="plant">{t("harvestForm.plant")}</option>
+                <option value="plant_group">
+                  {t("harvestForm.plantGroup")}
+                </option>
               </select>
             </div>
             {choices ? (
               <ReferencePicker
                 key={type}
-                label="Harvest source"
+                label={t("harvestForm.harvestSource")}
                 choices={choices}
                 required
                 value={source}
@@ -250,7 +262,7 @@ export function HarvestForm({
               />
             ) : (
               <div role="status">
-                Loading sources…{" "}
+                {t("harvestForm.loadingSources")}{" "}
                 {error && (
                   <button
                     type="button"
@@ -260,7 +272,7 @@ export function HarvestForm({
                       setAttempt((value) => value + 1);
                     }}
                   >
-                    Retry
+                    {t("harvestForm.retry")}
                   </button>
                 )}
               </div>
@@ -268,7 +280,7 @@ export function HarvestForm({
           </div>
           {sourceChoice && (
             <p className="harvest-source-context">
-              <span>Harvest from</span>{" "}
+              <span>{t("harvestForm.harvestFrom")}</span>{" "}
               <strong>{sourceChoice.sourceName}</strong>
               <BotanicalName
                 label={sourceChoice.botanicalLabel}
@@ -284,12 +296,12 @@ export function HarvestForm({
     },
     {
       id: "harvest",
-      label: "Harvest",
+      label: t("harvestForm.harvest"),
       content: (
         <>
           {" "}
           <div className="field">
-            <label htmlFor={`${id}-label`}>Label</label>
+            <label htmlFor={`${id}-label`}>{t("harvestForm.label")}</label>
             <input
               id={`${id}-label`}
               value={label}
@@ -299,14 +311,11 @@ export function HarvestForm({
                 setLabel(event.currentTarget.value);
               }}
             />
-            <small>
-              Without a label, the title uses the source and harvested
-              materials.
-            </small>
+            <small>{t("harvestForm.withoutALabelTheTitle")}</small>
           </div>
           <PartialDateField
             id={`${id}-date`}
-            label="Occurrence date"
+            label={t("harvestForm.occurrenceDate")}
             showHelp={false}
             hidePrecisionLabel
             value={date}
@@ -318,10 +327,10 @@ export function HarvestForm({
     },
     {
       id: "materials",
-      label: "Materials collected",
+      label: t("harvestForm.materialsCollected"),
       content: (
         <>
-          <section aria-label="Harvest materials">
+          <section aria-label={t("harvestForm.harvestMaterials")}>
             {lines.map((line, index) => (
               <fieldset
                 className="harvest-line"
@@ -329,14 +338,17 @@ export function HarvestForm({
                 key={line.key}
                 disabled={pending}
               >
-                <legend className="sr-only">Material line {index + 1}</legend>
+                <legend className="sr-only">
+                  {t("harvestForm.materialLine", { value: String(index + 1) })}
+                </legend>
                 <div className="form-grid">
                   <div className="field harvest-line-material">
                     <FieldLabel
                       required
                       htmlFor={`${id}-material-${String(line.key)}`}
                     >
-                      Material<span className="sr-only"> {index + 1}</span>
+                      {t("harvestForm.material")}
+                      <span className="sr-only"> {index + 1}</span>
                     </FieldLabel>
                     <select
                       id={`${id}-material-${String(line.key)}`}
@@ -358,7 +370,11 @@ export function HarvestForm({
                   </div>
                   <div className="field harvest-line-quantity-kind">
                     <label htmlFor={`${id}-quantity-kind-${String(line.key)}`}>
-                      Quantity<span className="sr-only"> type {index + 1}</span>
+                      {t("harvestForm.quantity")}
+                      <span className="sr-only">
+                        {" "}
+                        {t("harvestForm.type", { value: String(index + 1) })}
+                      </span>
                     </label>
                     <select
                       id={`${id}-quantity-kind-${String(line.key)}`}
@@ -377,9 +393,11 @@ export function HarvestForm({
                         });
                       }}
                     >
-                      <option value="">Not recorded</option>
-                      <option value="item_count">Item count</option>
-                      <option value="weight">Weight</option>
+                      <option value="">{t("harvestForm.notRecorded")}</option>
+                      <option value="item_count">
+                        {t("harvestForm.itemCount")}
+                      </option>
+                      <option value="weight">{t("harvestForm.weight")}</option>
                     </select>
                   </div>
                   {line.quantity && (
@@ -390,7 +408,8 @@ export function HarvestForm({
                           className="sr-only"
                           htmlFor={`${id}-quantity-${String(line.key)}`}
                         >
-                          Quantity<span className="sr-only"> {index + 1}</span>
+                          {t("harvestForm.quantity")}
+                          <span className="sr-only"> {index + 1}</span>
                         </FieldLabel>
                         <input
                           id={`${id}-quantity-${String(line.key)}`}
@@ -412,7 +431,7 @@ export function HarvestForm({
                       {line.quantity.kind === "weight" && (
                         <div className="field">
                           <label htmlFor={`${id}-unit-${String(line.key)}`}>
-                            Weight unit
+                            {t("harvestForm.weightUnit")}
                             <span className="sr-only"> {index + 1}</span>
                           </label>
                           <select
@@ -436,7 +455,7 @@ export function HarvestForm({
                           className="sr-only"
                           htmlFor={`${id}-approx-${String(line.key)}`}
                         >
-                          Quantity precision
+                          {t("harvestForm.quantityPrecision")}
                           <span className="sr-only"> {index + 1}</span>
                         </label>
                         <select
@@ -453,15 +472,20 @@ export function HarvestForm({
                             });
                           }}
                         >
-                          <option value="exact">Exact</option>
-                          <option value="approximate">Approximate</option>
+                          <option value="exact">
+                            {t("harvestForm.exact")}
+                          </option>
+                          <option value="approximate">
+                            {t("harvestForm.approximate")}
+                          </option>
                         </select>
                       </div>
                     </>
                   )}
                   <div className="field harvest-line-description">
                     <label htmlFor={`${id}-description-${String(line.key)}`}>
-                      Description<span className="sr-only"> {index + 1}</span>
+                      {t("harvestForm.description")}
+                      <span className="sr-only"> {index + 1}</span>
                     </label>
                     <textarea
                       rows={2}
@@ -480,7 +504,9 @@ export function HarvestForm({
                   className="button--secondary"
                   type="button"
                   disabled={lines.length === 1}
-                  aria-label={`Remove material line ${String(index + 1)}`}
+                  aria-label={t("harvestForm.removeMaterialLine", {
+                    value: String(index + 1),
+                  })}
                   onClick={() => {
                     setLines((current) =>
                       current.filter((item) => item.key !== line.key),
@@ -488,7 +514,7 @@ export function HarvestForm({
                     focusLine(lines[index + 1]?.key ?? lines[index - 1].key);
                   }}
                 >
-                  Remove line
+                  {t("harvestForm.removeLine")}
                 </button>
               </fieldset>
             ))}
@@ -505,7 +531,7 @@ export function HarvestForm({
                 focusLine(key);
               }}
             >
-              Add material line
+              {t("harvestForm.addMaterialLine")}
             </button>
           </section>
         </>
@@ -513,13 +539,13 @@ export function HarvestForm({
     },
     {
       id: "notes",
-      label: "Notes",
+      label: t("harvestForm.notes"),
       content: (
         <>
           {" "}
           <div className="field">
             <label className="sr-only" htmlFor={`${id}-notes`}>
-              Notes
+              {t("harvestForm.notes")}
             </label>
             <textarea
               id={`${id}-notes`}
@@ -538,7 +564,9 @@ export function HarvestForm({
   return (
     <EditWorkspace
       modal={modal}
-      title={harvest ? "Edit harvest" : "Record harvest"}
+      title={
+        harvest ? t("harvestForm.editHarvest") : t("harvestForm.recordHarvest")
+      }
       onClose={dismiss}
     >
       <form
@@ -552,8 +580,8 @@ export function HarvestForm({
           <header className="harvest-edit-heading">
             {modal && (
               <>
-                <p className="eyebrow">Harvest correction</p>
-                <h3>Edit harvest</h3>
+                <p className="eyebrow">{t("harvestForm.harvestCorrection")}</p>
+                <h3>{t("harvestForm.editHarvest")}</h3>
               </>
             )}
             <p>{harvest.display_title}</p>
@@ -571,7 +599,7 @@ export function HarvestForm({
               ? [
                   {
                     id: "details",
-                    label: "Details",
+                    label: t("harvestForm.details"),
                     content: (
                       <>
                         {panels[0].content}
@@ -579,7 +607,7 @@ export function HarvestForm({
                       </>
                     ),
                   },
-                  { ...panels[2], label: "Materials" },
+                  { ...panels[2], label: t("harvestForm.materials") },
                   panels[3],
                 ]
               : panels
@@ -595,10 +623,10 @@ export function HarvestForm({
           submit={
             <button type="submit" disabled={pending || !choices}>
               {pending
-                ? "Saving…"
+                ? t("harvestForm.saving")
                 : harvest
-                  ? "Save harvest"
-                  : "Record Harvest"}
+                  ? t("harvestForm.saveHarvest")
+                  : t("harvestForm.recordHarvestCapitalized")}
             </button>
           }
           cancel={
@@ -608,7 +636,7 @@ export function HarvestForm({
               disabled={pending}
               onClick={dismiss}
             >
-              Cancel
+              {t("harvestForm.cancel")}
             </button>
           }
         />

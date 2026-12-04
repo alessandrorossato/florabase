@@ -1,6 +1,9 @@
 /** CROSS-001: crosses (pollinations), external parents and the two-line pedigree. */
 import type { components } from "../api/schema";
 import { requestJson, type ProtectedRequestCapability } from "../auth/api";
+import { getT } from "../i18n";
+import { crossesCatalog } from "../i18n/catalogs/crosses";
+const t = getT(crossesCatalog);
 
 export type Cross = components["schemas"]["CrossResponse"];
 export type CrossList = components["schemas"]["CrossList"];
@@ -16,19 +19,19 @@ export type PedigreeMember = components["schemas"]["PedigreeMember"];
 export type PedigreeEndpoint = "plants" | "plant-groups" | "seed-lots";
 
 export const crossStatusLabels: Record<CrossStatus, string> = {
-  pollinated: "Pollinated",
-  set: "Fruit set",
-  failed: "Failed",
-  harvested: "Harvested",
+  pollinated: t("api.pollinated"),
+  set: t("api.fruitSet"),
+  failed: t("api.failed"),
+  harvested: t("api.harvested"),
 };
 
 export const pollenKindLabels: Record<PollenKind, string> = {
-  plant: "Plant",
-  plant_group: "Plant group",
-  external: "External parent",
-  open: "Open pollinated",
-  unknown: "Unknown",
-  self: "Self",
+  plant: t("api.plant"),
+  plant_group: t("api.plantGroup"),
+  external: t("api.externalParent"),
+  open: t("api.openPollinated"),
+  unknown: t("api.unknown"),
+  self: t("api.self"),
 };
 
 /** Readable pollen parent of a cross: record label, external name or the kind. */
@@ -37,8 +40,8 @@ export function pollenLabel(cross: Cross): string {
     return (
       cross.pollen_parent.label ??
       (cross.pollen_parent.kind === "plant"
-        ? "Unlabelled plant"
-        : "Unlabelled plant group")
+        ? t("api.unlabelledPlant")
+        : t("api.unlabelledPlantGroup"))
     );
   if (cross.external_parent) return cross.external_parent.name;
   return pollenKindLabels[cross.pollen_kind];
@@ -48,8 +51,8 @@ export function crossName(cross: Cross): string {
   const seed =
     cross.seed_parent.label ??
     (cross.seed_parent.kind === "plant"
-      ? "Unlabelled plant"
-      : "Unlabelled plant group");
+      ? t("api.unlabelledPlant")
+      : t("api.unlabelledPlantGroup"));
   return cross.code ?? `${seed} × ${pollenLabel(cross)}`;
 }
 

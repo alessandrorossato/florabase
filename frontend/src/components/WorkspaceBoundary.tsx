@@ -1,6 +1,9 @@
 import { Component, type ReactNode } from "react";
 
 import { WorkspaceChunkLoadError } from "./workspaceChunk";
+import { getT } from "../i18n";
+import { componentsCatalog } from "../i18n/catalogs/components";
+const t = getT(componentsCatalog);
 
 // A route chunk can fail to download while the authenticated shell is still usable.
 export class WorkspaceBoundary extends Component<
@@ -18,14 +21,14 @@ export class WorkspaceBoundary extends Component<
     if (this.state.failed) {
       return (
         <div className="notice notice--error" role="alert">
-          <p>Florabase could not load this workspace.</p>
+          <p>{t("workspaceBoundary.florabaseCouldNotLoadThis")}</p>
           <button
             type="button"
             onClick={() => {
               window.location.reload();
             }}
           >
-            Reload and try again
+            {t("workspaceBoundary.reloadAndTryAgain")}
           </button>
         </div>
       );

@@ -61,6 +61,9 @@ import {
   type ProvenanceType,
 } from "./api";
 import "./acquisitions.css";
+import { getT } from "../i18n";
+import { acquisitionsCatalog } from "../i18n/catalogs/acquisitions";
+const t = getT(acquisitionsCatalog);
 
 type Load<T> =
   { status: "loading" } | { status: "ready"; value: T } | { status: "error" };
@@ -76,7 +79,7 @@ function detailMessage(failure: unknown, fallback: string): string {
 
 function receivedLabel(detail: AcquisitionDetail): string {
   const date = detail.received_on;
-  if (!date) return "Not recorded";
+  if (!date) return t("acquisitionsScreen.notRecorded");
   if (date.precision === "year") return String(date.year);
   const month = String(date.month ?? 1).padStart(2, "0");
   if (date.precision === "month") return `${String(date.year)}-${month}`;
@@ -132,10 +135,10 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
   return (
     <section className="acquisitions-page" aria-labelledby="acquisitions-title">
       <PageHeader
-        title="Acquisitions"
+        title={t("acquisitionsScreen.acquisitions")}
         titleId="acquisitions-title"
-        eyebrow="Sourcing"
-        description="Accession numbers, ITF2 provenance and wild-collection data for material received together."
+        eyebrow={t("acquisitionsScreen.sourcing")}
+        description={t("acquisitionsScreen.accessionNumbersItf2ProvenanceAnd")}
         directory
         actions={
           <>
@@ -146,7 +149,7 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
                 setNumbering(true);
               }}
             >
-              Accession numbering…
+              {t("acquisitionsScreen.accessionNumbering")}
             </button>
             <button
               type="button"
@@ -154,18 +157,18 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
                 setCreating(true);
               }}
             >
-              New acquisition
+              {t("acquisitionsScreen.newAcquisition")}
             </button>
           </>
         }
         tools={
           <DirectoryTools
-            name="Acquisitions"
+            name={t("acquisitionsScreen.acquisitions")}
             search={
               <DirectorySearch
                 id="acquisition-search"
-                label="Search acquisitions"
-                placeholder="Accession, collector or number…"
+                label={t("acquisitionsScreen.searchAcquisitions")}
+                placeholder={t("acquisitionsScreen.accessionCollectorOrNumber")}
                 value={query}
                 onChange={setQuery}
                 maxLength={200}
@@ -173,10 +176,10 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
             }
             filters={
               <DirectoryFilterSelect
-                label="ITF2 provenance"
+                label={t("acquisitionsScreen.itf2Provenance")}
                 value={type}
                 options={[
-                  { value: "" as const, label: "Any" },
+                  { value: "" as const, label: t("acquisitionsScreen.any") },
                   ...provenanceTypes.map((value) => ({
                     value,
                     label: provenanceTypeLabels[value],
@@ -189,28 +192,34 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
         }
       />
       {load.status === "loading" ? (
-        <LoadingState>Loading acquisitions…</LoadingState>
+        <LoadingState>
+          {t("acquisitionsScreen.loadingAcquisitions")}
+        </LoadingState>
       ) : load.status === "error" ? (
         <ErrorState
           onRetry={() => {
             setAttempt((value) => value + 1);
           }}
         >
-          Could not load acquisitions.
+          {t("acquisitionsScreen.couldNotLoadAcquisitions")}
         </ErrorState>
       ) : load.value.items.length === 0 ? (
         <EmptyState>
           {query || type
-            ? "No acquisition matches these filters."
-            : "No acquisitions yet. Create one when you receive material you want to track by accession number, or choose “Collected in the wild” when adding a record."}
+            ? t("acquisitionsScreen.noAcquisitionMatchesTheseFilters")
+            : t("acquisitionsScreen.noAcquisitionsYetCreateOne")}
         </EmptyState>
       ) : (
-        <ul className="acquisition-list" aria-label="Acquisitions">
+        <ul
+          className="acquisition-list"
+          aria-label={t("acquisitionsScreen.acquisitions")}
+        >
           {load.value.items.map((item) => (
             <li key={item.id}>
               <a href={acquisitionHref(item.id)}>
                 <strong>
-                  {item.accession_number ?? "No accession number"}
+                  {item.accession_number ??
+                    t("acquisitionsScreen.noAccessionNumber")}
                 </strong>
                 <span className="acquisition-list__type">
                   {provenanceTypeLabels[item.provenance_type]}
@@ -231,7 +240,7 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
       )}
       {creating && (
         <AcquisitionFormDialog
-          title="New acquisition"
+          title={t("acquisitionsScreen.newAcquisition")}
           onCancel={() => {
             setCreating(false);
           }}
@@ -282,7 +291,9 @@ function AcquisitionPage({ id }: { id: string }) {
   }, [attempt, capability, id, sessionExpired]);
 
   if (load.status === "loading")
-    return <LoadingState>Loading acquisition…</LoadingState>;
+    return (
+      <LoadingState>{t("acquisitionsScreen.loadingAcquisition")}</LoadingState>
+    );
   if (load.status === "error")
     return (
       <ErrorState
@@ -290,7 +301,7 @@ function AcquisitionPage({ id }: { id: string }) {
           setAttempt((value) => value + 1);
         }}
       >
-        Could not load this acquisition.
+        {t("acquisitionsScreen.couldNotLoadThisAcquisition")}
       </ErrorState>
     );
   const detail = load.value;
@@ -324,9 +335,9 @@ function AcquisitionPage({ id }: { id: string }) {
   return (
     <section className="acquisitions-page" aria-labelledby="acquisition-title">
       <PageHeader
-        title={detail.accession_number ?? "Acquisition"}
+        title={detail.accession_number ?? t("acquisitionsScreen.acquisition")}
         titleId="acquisition-title"
-        eyebrow="Sourcing"
+        eyebrow={t("acquisitionsScreen.sourcing")}
         actions={
           <>
             <button
@@ -337,7 +348,7 @@ function AcquisitionPage({ id }: { id: string }) {
                 setEditing(true);
               }}
             >
-              Edit
+              {t("acquisitionsScreen.edit")}
             </button>
             <button
               type="button"
@@ -348,7 +359,7 @@ function AcquisitionPage({ id }: { id: string }) {
                 if (!token) return;
                 if (
                   !window.confirm(
-                    "Delete this acquisition? Linked records must be unlinked first.",
+                    t("acquisitionsScreen.deleteThisAcquisitionLinkedRecords"),
                   )
                 )
                   return;
@@ -364,7 +375,10 @@ function AcquisitionPage({ id }: { id: string }) {
                       sessionExpired();
                     else
                       setError(
-                        detailMessage(failure, "Could not delete. Retry."),
+                        detailMessage(
+                          failure,
+                          t("acquisitionsScreen.couldNotDeleteRetry"),
+                        ),
                       );
                   })
                   .finally(() => {
@@ -372,38 +386,42 @@ function AcquisitionPage({ id }: { id: string }) {
                   });
               }}
             >
-              Delete
+              {t("acquisitionsScreen.delete")}
             </button>
           </>
         }
       />
       <p>
-        <a href="#/acquisitions">All acquisitions</a>
+        <a href="#/acquisitions">{t("acquisitionsScreen.allAcquisitions")}</a>
       </p>
       {error && <p role="alert">{error}</p>}
       <dl className="acquisition-facts">
-        <dt>ITF2 provenance</dt>
+        <dt>{t("acquisitionsScreen.itf2Provenance")}</dt>
         <dd>{provenanceTypeLabels[detail.provenance_type]}</dd>
-        <dt>Received</dt>
+        <dt>{t("acquisitionsScreen.received")}</dt>
         <dd>{receivedLabel(detail)}</dd>
-        <dt>Collector</dt>
+        <dt>{t("acquisitionsScreen.collector")}</dt>
         <dd>
           {[detail.collector, detail.collector_number]
             .filter(Boolean)
-            .join(" · ") || "Not recorded"}
+            .join(" · ") || t("acquisitionsScreen.notRecorded")}
         </dd>
-        <dt>Permit reference</dt>
-        <dd>{detail.permit_reference ?? "Not recorded"}</dd>
+        <dt>{t("acquisitionsScreen.permitReference")}</dt>
+        <dd>
+          {detail.permit_reference ?? t("acquisitionsScreen.notRecorded")}
+        </dd>
         {detail.notes && (
           <>
-            <dt>Notes</dt>
+            <dt>{t("acquisitionsScreen.notes")}</dt>
             <dd className="acquisition-facts__notes">{detail.notes}</dd>
           </>
         )}
       </dl>
       <section aria-labelledby="acquisition-materials">
         <div className="acquisition-materials__header">
-          <h3 id="acquisition-materials">Linked materials</h3>
+          <h3 id="acquisition-materials">
+            {t("acquisitionsScreen.linkedMaterials")}
+          </h3>
           <button
             type="button"
             className="button--secondary"
@@ -412,13 +430,12 @@ function AcquisitionPage({ id }: { id: string }) {
               setLinking(true);
             }}
           >
-            Link material…
+            {t("acquisitionsScreen.linkMaterial")}
           </button>
         </div>
         {grouped.length === 0 ? (
           <EmptyState>
-            No material is linked yet. Records raised from linked material show
-            this accession automatically.
+            {t("acquisitionsScreen.noMaterialIsLinkedYet")}
           </EmptyState>
         ) : (
           grouped.map((group) => (
@@ -428,7 +445,7 @@ function AcquisitionPage({ id }: { id: string }) {
                 {group.items.map((item) => (
                   <li key={item.id}>
                     <a href={materialHref(item.kind, item.id)}>
-                      {item.label ?? "Unlabelled"}
+                      {item.label ?? t("acquisitionsScreen.unlabelled")}
                     </a>{" "}
                     <span className="acquisition-list__meta">
                       {item.botanical_identity_label} · {item.lifecycle}
@@ -437,7 +454,9 @@ function AcquisitionPage({ id }: { id: string }) {
                       type="button"
                       className="button--link"
                       disabled={busy}
-                      aria-label={`Unlink ${item.label ?? item.botanical_identity_label}`}
+                      aria-label={t("acquisitionsScreen.unlink", {
+                        value: item.label ?? item.botanical_identity_label,
+                      })}
                       onClick={() => {
                         mutate(
                           (token) =>
@@ -448,11 +467,11 @@ function AcquisitionPage({ id }: { id: string }) {
                               token,
                               capability,
                             ),
-                          "Could not unlink. Retry.",
+                          t("acquisitionsScreen.couldNotUnlinkRetry"),
                         );
                       }}
                     >
-                      Unlink
+                      {t("acquisitionsScreen.unlinkPlain")}
                     </button>
                   </li>
                 ))}
@@ -463,7 +482,7 @@ function AcquisitionPage({ id }: { id: string }) {
       </section>
       {editing && (
         <AcquisitionFormDialog
-          title="Edit acquisition"
+          title={t("acquisitionsScreen.editAcquisition")}
           initial={detail}
           onCancel={() => {
             setEditing(false);
@@ -555,7 +574,10 @@ function AcquisitionFormDialog({
         if (isExpectedAuthCancellation(failure)) return;
         if (failure instanceof ApiError && failure.status === 401)
           sessionExpired();
-        else setError(detailMessage(failure, "Could not save. Retry."));
+        else
+          setError(
+            detailMessage(failure, t("acquisitionsScreen.couldNotSaveRetry")),
+          );
       })
       .finally(() => {
         setBusy(false);
@@ -573,18 +595,26 @@ function AcquisitionFormDialog({
       <h2>{title}</h2>
       <form className="acquisition-form" onSubmit={submit}>
         <div className="field">
-          <label htmlFor={`${id}-number`}>Accession number</label>
+          <label htmlFor={`${id}-number`}>
+            {t("acquisitionsScreen.accessionNumber")}
+          </label>
           <input
             id={`${id}-number`}
             name="accession_number"
             maxLength={64}
             defaultValue={initial?.accession_number ?? ""}
-            placeholder={next ? `Next: ${next}` : "Not recorded"}
+            placeholder={
+              next
+                ? t("acquisitionsScreen.next", { next })
+                : t("acquisitionsScreen.notRecorded")
+            }
             disabled={busy}
           />
         </div>
         <div className="field">
-          <label htmlFor={`${id}-type`}>ITF2 provenance type</label>
+          <label htmlFor={`${id}-type`}>
+            {t("acquisitionsScreen.itf2ProvenanceType")}
+          </label>
           <select
             id={`${id}-type`}
             name="provenance_type"
@@ -599,7 +629,9 @@ function AcquisitionFormDialog({
           </select>
         </div>
         <div className="field">
-          <label htmlFor={`${id}-year`}>Year received</label>
+          <label htmlFor={`${id}-year`}>
+            {t("acquisitionsScreen.yearReceived")}
+          </label>
           <input
             id={`${id}-year`}
             name="year"
@@ -610,7 +642,9 @@ function AcquisitionFormDialog({
           />
         </div>
         <div className="field">
-          <label htmlFor={`${id}-collector`}>Collector</label>
+          <label htmlFor={`${id}-collector`}>
+            {t("acquisitionsScreen.collector")}
+          </label>
           <input
             id={`${id}-collector`}
             name="collector"
@@ -620,7 +654,9 @@ function AcquisitionFormDialog({
           />
         </div>
         <div className="field">
-          <label htmlFor={`${id}-collector-number`}>Collector number</label>
+          <label htmlFor={`${id}-collector-number`}>
+            {t("acquisitionsScreen.collectorNumber")}
+          </label>
           <input
             id={`${id}-collector-number`}
             name="collector_number"
@@ -630,7 +666,9 @@ function AcquisitionFormDialog({
           />
         </div>
         <div className="field">
-          <label htmlFor={`${id}-permit`}>Permit reference</label>
+          <label htmlFor={`${id}-permit`}>
+            {t("acquisitionsScreen.permitReference")}
+          </label>
           <input
             id={`${id}-permit`}
             name="permit_reference"
@@ -640,7 +678,7 @@ function AcquisitionFormDialog({
           />
         </div>
         <div className="field field--full">
-          <label htmlFor={`${id}-notes`}>Notes</label>
+          <label htmlFor={`${id}-notes`}>{t("acquisitionsScreen.notes")}</label>
           <textarea
             id={`${id}-notes`}
             name="notes"
@@ -652,7 +690,9 @@ function AcquisitionFormDialog({
         {error && <p role="alert">{error}</p>}
         <div className="form-actions">
           <button type="submit" disabled={busy}>
-            {busy ? "Saving…" : "Save"}
+            {busy
+              ? t("acquisitionsScreen.saving")
+              : t("acquisitionsScreen.save")}
           </button>
           <button
             type="button"
@@ -660,7 +700,7 @@ function AcquisitionFormDialog({
             disabled={busy}
             onClick={onCancel}
           >
-            Cancel
+            {t("acquisitionsScreen.cancel")}
           </button>
         </div>
       </form>
@@ -675,10 +715,10 @@ const linkKinds: MaterialKind[] = [
   "vegetative_lot",
 ];
 const linkKindNames: Record<MaterialKind, string> = {
-  plant: "Plant",
-  plant_group: "Plant group",
-  seed_lot: "Seed lot",
-  vegetative_lot: "Cuttings lot",
+  plant: t("acquisitionsScreen.plant"),
+  plant_group: t("acquisitionsScreen.plantGroup"),
+  seed_lot: t("acquisitionsScreen.seedLot"),
+  vegetative_lot: t("acquisitionsScreen.cuttingsLot"),
 };
 
 interface LotRow {
@@ -723,7 +763,7 @@ function LinkMaterialDialog({
           )
           .map((row) => ({
             id: row.id,
-            label: `${row.label ?? "Unlabelled plant"} · ${row.botanical_identity.display_label}`,
+            label: `${row.label ?? t("acquisitionsScreen.unlabelledPlant")} · ${row.botanical_identity.display_label}`,
           }));
       }
       if (value === "plant_group") {
@@ -736,7 +776,7 @@ function LinkMaterialDialog({
           )
           .map((row) => ({
             id: row.id,
-            label: `${row.label ?? "Unlabelled plant group"} · ${row.botanical_identity.display_label}`,
+            label: `${row.label ?? t("acquisitionsScreen.unlabelledPlantGroup")} · ${row.botanical_identity.display_label}`,
           }));
       }
       if (value === "seed_lot") {
@@ -747,7 +787,7 @@ function LinkMaterialDialog({
           )
           .map((row) => ({
             id: row.id,
-            label: `${row.label ?? "Unlabelled seed lot"} · ${row.botanical_identity.display_label}`,
+            label: `${row.label ?? t("acquisitionsScreen.unlabelledSeedLot")} · ${row.botanical_identity.display_label}`,
           }));
       }
       const rows = await requestJson<LotRow[]>(
@@ -758,7 +798,7 @@ function LinkMaterialDialog({
         .filter((row) => !row.mother_plant_id && !row.mother_plant_group_id)
         .map((row) => ({
           id: row.id,
-          label: row.label ?? "Unlabelled cuttings lot",
+          label: row.label ?? t("acquisitionsScreen.unlabelledCuttingsLot"),
         }));
     },
     [capability],
@@ -772,7 +812,7 @@ function LinkMaterialDialog({
         if (abort.signal.aborted || isExpectedAuthCancellation(failure)) return;
         if (failure instanceof ApiError && failure.status === 401)
           sessionExpired();
-        else setError("Could not load records.");
+        else setError(t("acquisitionsScreen.couldNotLoadRecords"));
       });
     return () => {
       abort.abort();
@@ -781,13 +821,13 @@ function LinkMaterialDialog({
 
   return (
     <TaskDialog
-      title="Link material"
+      title={t("acquisitionsScreen.linkMaterialPlain")}
       dismissOnBackdrop
       onClose={() => {
         if (!busy) onCancel();
       }}
     >
-      <h2>Link material</h2>
+      <h2>{t("acquisitionsScreen.linkMaterialPlain")}</h2>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -801,7 +841,13 @@ function LinkMaterialDialog({
               if (isExpectedAuthCancellation(failure)) return;
               if (failure instanceof ApiError && failure.status === 401)
                 sessionExpired();
-              else setError(detailMessage(failure, "Could not link. Retry."));
+              else
+                setError(
+                  detailMessage(
+                    failure,
+                    t("acquisitionsScreen.couldNotLinkRetry"),
+                  ),
+                );
             })
             .finally(() => {
               setBusy(false);
@@ -809,7 +855,7 @@ function LinkMaterialDialog({
         }}
       >
         <fieldset className="acquisition-link-kinds">
-          <legend>Record type</legend>
+          <legend>{t("acquisitionsScreen.recordType")}</legend>
           {linkKinds.map((value) => (
             <label className="checkbox-label" key={value}>
               <input
@@ -835,15 +881,19 @@ function LinkMaterialDialog({
             value={recordId}
             onChange={setRecordId}
             choices={choices}
-            help="Records raised from another record are not listed: they show their parent's acquisition."
+            help={t("acquisitionsScreen.recordsRaisedFromAnotherRecord")}
           />
         ) : (
-          !error && <p role="status">Loading records…</p>
+          !error && (
+            <p role="status">{t("acquisitionsScreen.loadingRecords")}</p>
+          )
         )}
         {error && <p role="alert">{error}</p>}
         <div className="form-actions">
           <button type="submit" disabled={busy || !recordId}>
-            {busy ? "Linking…" : "Link"}
+            {busy
+              ? t("acquisitionsScreen.linking")
+              : t("acquisitionsScreen.link")}
           </button>
           <button
             type="button"
@@ -851,7 +901,7 @@ function LinkMaterialDialog({
             disabled={busy}
             onClick={onCancel}
           >
-            Cancel
+            {t("acquisitionsScreen.cancel")}
           </button>
         </div>
       </form>
@@ -884,7 +934,7 @@ function NumberingDialog({ onClose }: { onClose: () => void }) {
         if (abort.signal.aborted || isExpectedAuthCancellation(failure)) return;
         if (failure instanceof ApiError && failure.status === 401)
           sessionExpired();
-        else setError("Could not load the numbering settings.");
+        else setError(t("acquisitionsScreen.couldNotLoadTheNumbering"));
       });
     return () => {
       abort.abort();
@@ -893,13 +943,13 @@ function NumberingDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <TaskDialog
-      title="Accession numbering"
+      title={t("acquisitionsScreen.accessionNumberingPlain")}
       dismissOnBackdrop
       onClose={() => {
         if (!busy) onClose();
       }}
     >
-      <h2>Accession numbering</h2>
+      <h2>{t("acquisitionsScreen.accessionNumberingPlain")}</h2>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -919,7 +969,7 @@ function NumberingDialog({ onClose }: { onClose: () => void }) {
             .then(() => previewAccession(capability))
             .then((preview) => {
               setNext(preview.next_accession_number);
-              setMessage("Numbering saved.");
+              setMessage(t("acquisitionsScreen.numberingSaved"));
             })
             .catch((failure: unknown) => {
               if (isExpectedAuthCancellation(failure)) return;
@@ -928,8 +978,8 @@ function NumberingDialog({ onClose }: { onClose: () => void }) {
               else
                 setError(
                   failure instanceof ApiError && failure.status === 422
-                    ? "Use one {seq} or {seq:04}, at most one {year}, and no other braces."
-                    : "Could not save. Retry.",
+                    ? t("acquisitionsScreen.numberTemplateRules")
+                    : t("acquisitionsScreen.couldNotSaveRetry"),
                 );
             })
             .finally(() => {
@@ -938,35 +988,36 @@ function NumberingDialog({ onClose }: { onClose: () => void }) {
         }}
       >
         <div className="field">
-          <label htmlFor="accession-template">Accession number template</label>
+          <label htmlFor="accession-template">
+            {t("acquisitionsScreen.accessionNumberTemplate")}
+          </label>
           <input
             id="accession-template"
             maxLength={64}
             value={template ?? ""}
             disabled={busy || template === null}
-            placeholder="e.g. {year}-{seq:04}"
+            placeholder={t("acquisitionsScreen.numberTemplateExample")}
             aria-describedby={templateHelpId}
             onChange={(event) => {
               setTemplate(event.currentTarget.value);
             }}
           />
           <FieldHelp id={templateHelpId}>
-            {"{year}"} is the year received (or this year), {"{seq}"} counts up
-            within each year; {"{seq:04}"} pads it to four digits. Leave empty
-            to type numbers yourself. Changing it never renumbers existing
-            acquisitions.
+            {t("acquisitionsScreen.numberTemplateHelp")}
           </FieldHelp>
         </div>
         <p role="status">
           {next
-            ? `Next number: ${next}`
-            : "No template: numbers are typed by hand."}
+            ? t("acquisitionsScreen.nextNumber", { next })
+            : t("acquisitionsScreen.noTemplateNumbersAreTyped")}
         </p>
         {message && <p role="status">{message}</p>}
         {error && <p role="alert">{error}</p>}
         <div className="form-actions">
           <button type="submit" disabled={busy || template === null}>
-            {busy ? "Saving…" : "Save numbering"}
+            {busy
+              ? t("acquisitionsScreen.saving")
+              : t("acquisitionsScreen.saveNumbering")}
           </button>
           <button
             type="button"
@@ -974,7 +1025,7 @@ function NumberingDialog({ onClose }: { onClose: () => void }) {
             disabled={busy}
             onClick={onClose}
           >
-            Close
+            {t("acquisitionsScreen.close")}
           </button>
         </div>
       </form>

@@ -1,5 +1,8 @@
 import { useId } from "react";
 import type { DirectoryNameSort, DirectorySort } from "./directorySort";
+import { getT } from "../i18n";
+import { componentsCatalog } from "../i18n/catalogs/components";
+const t = getT(componentsCatalog);
 
 type DirectorySortSelectProps =
   | {
@@ -22,21 +25,27 @@ export function DirectorySortSelect({
   const id = useId();
   const options = dateLabel
     ? [
-        { value: "", label: "Default order" },
-        { value: "name", label: "Name A–Z" },
-        { value: "name_desc", label: "Name Z–A" },
-        { value: "newest", label: `Newest ${dateLabel} first` },
-        { value: "oldest", label: `Oldest ${dateLabel} first` },
+        { value: "", label: t("directorySort.defaultOrder") },
+        { value: "name", label: t("directorySort.nameAZ") },
+        { value: "name_desc", label: t("directorySort.nameZA") },
+        {
+          value: "newest",
+          label: t("directorySort.newestFirst", { dateLabel }),
+        },
+        {
+          value: "oldest",
+          label: t("directorySort.oldestFirst", { dateLabel }),
+        },
       ]
     : [
-        { value: "", label: "Default order" },
-        { value: "name", label: "Name A–Z" },
-        { value: "name_desc", label: "Name Z–A" },
+        { value: "", label: t("directorySort.defaultOrder") },
+        { value: "name", label: t("directorySort.nameAZ") },
+        { value: "name_desc", label: t("directorySort.nameZA") },
       ];
   return (
     <div className="field directory-sort">
       <label className="sr-only" htmlFor={id}>
-        Sort by
+        {t("directorySort.sortBy")}
       </label>
       <select
         id={id}

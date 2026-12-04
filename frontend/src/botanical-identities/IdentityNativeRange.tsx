@@ -9,6 +9,9 @@ import {
 } from "../native-ranges/NativeCoverageMap";
 import { recordCategories } from "../saved-views/state";
 import "../native-ranges/native-ranges.css";
+import { getT } from "../i18n";
+import { botanicalIdentitiesCatalog } from "../i18n/catalogs/botanicalIdentities";
+const t = getT(botanicalIdentitiesCatalog);
 
 export function IdentityNativeRange({ id }: { id: string }) {
   const auth = useAuth();
@@ -72,33 +75,28 @@ export function IdentityNativeRange({ id }: { id: string }) {
     setAttempt((n) => n + 1);
   }
   if (result?.missing)
-    return (
-      <p>
-        The native-range map currently covers identities represented in the
-        collection. Use Edit native range for this reference-only identity.
-      </p>
-    );
+    return <p>{t("identityNativeRange.theNativeRangeMapCurrently")}</p>;
   if (result?.failed)
     return (
       <div role="alert">
-        <p>Could not load structured native-range evidence.</p>
+        <p>{t("identityNativeRange.couldNotLoadStructuredNative")}</p>
         <button type="button" onClick={retry}>
-          Retry native-range evidence
+          {t("identityNativeRange.retryNativeRangeEvidence")}
         </button>
       </div>
     );
-  if (!result?.data) return <p role="status">Loading native-range evidence…</p>;
+  if (!result?.data)
+    return (
+      <p role="status">{t("identityNativeRange.loadingNativeRangeEvidence")}</p>
+    );
   const data = result.data;
   return (
     <section
       className="native-ranges identity-native-preview"
-      aria-label="Identity native-range evidence"
+      aria-label={t("identityNativeRange.identityNativeRangeEvidence")}
     >
       {data.total === 0 ? (
-        <p>
-          No structured native range is recorded. Distribution prose and
-          occurrence records are not native-range assertions.
-        </p>
+        <p>{t("identityNativeRange.noStructuredNativeRangeIs")}</p>
       ) : (
         <>
           <NativeCoverageMap
@@ -108,12 +106,12 @@ export function IdentityNativeRange({ id }: { id: string }) {
             }))}
             identities={[data.identity]}
             comparisonIds={[id]}
-            scopeLabel="Current botanical identity"
+            scopeLabel={t("identityNativeRange.currentBotanicalIdentity")}
             geometry={geometry}
             selected
             retry={retry}
           />
-          <h4>Recorded areas</h4>
+          <h4>{t("identityNativeRange.recordedAreas")}</h4>
           <ul>
             {data.ranges.map((range) => (
               <li key={range.id}>{range.display_path}</li>
@@ -121,8 +119,10 @@ export function IdentityNativeRange({ id }: { id: string }) {
           </ul>
           {data.total > data.ranges.length && (
             <p>
-              Showing {data.ranges.length} of {data.total} recorded areas. Open
-              Native ranges for the complete evidence list.
+              {t("identityNativeRange.showingOfRecordedAreasOpen", {
+                length: String(data.ranges.length),
+                total: String(data.total),
+              })}
             </p>
           )}
         </>

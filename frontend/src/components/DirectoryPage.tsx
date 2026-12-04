@@ -17,6 +17,9 @@ import type { DirectoryView } from "./directoryPresentation";
 import "../styles/directory.css";
 import "../styles/directory-workspace.css";
 import "../styles/directory-system.css";
+import { getT } from "../i18n";
+import { componentsCatalog } from "../i18n/catalogs/components";
+const t = getT(componentsCatalog);
 
 /** Named layout slots only. The caller owns loading, URLs, filtering and mutations. */
 export function DirectoryPage({
@@ -73,12 +76,12 @@ export function DirectoryViewSwitcher({
       <ActionButton
         variant="secondary"
         icon={next}
-        title={`Show as ${next}`}
+        title={t("directoryPage.showAs", { next })}
         onClick={() => {
           onChange(next);
         }}
       >
-        {next === "list" ? "List" : "Gallery"}
+        {next === "list" ? t("directoryPage.list") : t("directoryPage.gallery")}
       </ActionButton>
     </div>
   );
@@ -86,7 +89,7 @@ export function DirectoryViewSwitcher({
 
 /** A native record surface; status description is shared with pointer and keyboard users. */
 export function DirectoryTrigger({
-  description = "Open details",
+  description = t("directoryPage.openDetails"),
   children,
   ...props
 }: ComponentPropsWithRef<"button"> & { description?: string }) {
@@ -113,7 +116,7 @@ export function DirectoryInspectorPlaceholder({
   return (
     <aside
       className="ui-directory-inspector ui-directory-side-preview ui-inspector-placeholder"
-      aria-label="Quick preview"
+      aria-label={t("directoryPage.quickPreview")}
     >
       <h3>{title}</h3>
       <p>{children}</p>
@@ -208,11 +211,13 @@ function RecordControls({
               onCheck(e.currentTarget.checked);
             }}
           />
-          <span className="sr-only">Select {label}</span>
+          <span className="sr-only">
+            {t("directoryPage.select", { label })}
+          </span>
         </label>
       )}
       <a className="button-link button--secondary" href={href}>
-        Details {label}
+        {t("directoryPage.details", { label })}
       </a>
       {actions}
     </div>
@@ -258,7 +263,7 @@ function RecordSurface({
   return (
     <DirectoryTrigger
       ref={previewRef}
-      aria-label={`Quick preview ${label}`}
+      aria-label={t("directoryPage.quickPreviewLabel", { label })}
       aria-pressed={selected ?? false}
       onClick={(event) => {
         onPreview(event.currentTarget);
@@ -268,7 +273,9 @@ function RecordSurface({
         className={gallery ? "ui-directory-visual" : "ui-directory-thumbnail"}
       >
         {visual ?? (
-          <span className="ui-directory-no-image">No image for {label}</span>
+          <span className="ui-directory-no-image">
+            {t("directoryPage.noImageFor", { label })}
+          </span>
         )}
       </span>
       <span className="ui-directory-record-name">
@@ -363,7 +370,7 @@ export function DirectoryInspector({
       <div className="ui-inspector-heading">
         <h3>{title}</h3>
         <ActionButton icon="close" variant="quiet" onClick={onClose}>
-          Close preview
+          {t("directoryPage.closePreview")}
         </ActionButton>
       </div>
       {children}
@@ -430,13 +437,13 @@ function SideInspector({
         <h3>{title}</h3>
         <ActionButton
           ref={closeButton}
-          aria-label="Close preview"
-          title="Close preview"
+          aria-label={t("directoryPage.closePreview")}
+          title={t("directoryPage.closePreview")}
           icon="close"
           variant="quiet"
           onClick={dismiss}
         >
-          Close preview
+          {t("directoryPage.closePreview")}
         </ActionButton>
       </div>
       <div className="ui-inspector-content">{children}</div>
@@ -461,11 +468,11 @@ export function DirectoryRecordActions({
     <div
       className="ui-directory-record-actions"
       role="group"
-      aria-label={`Actions for ${label}`}
+      aria-label={t("directoryPage.actionsFor", { label })}
     >
       {extraActions && (
         <OverflowMenu
-          ariaLabel={`Create or record for ${label}`}
+          ariaLabel={t("directoryPage.createOrRecordFor", { label })}
           triggerRef={trigger}
           keepMounted
           closeOnAction={false}
@@ -476,18 +483,18 @@ export function DirectoryRecordActions({
       )}
       <IconButton
         icon="document"
-        label={`Open details ${label}`}
-        visibleLabel="Open details"
-        tooltip="Open details"
+        label={t("directoryPage.openDetailsLabel", { label })}
+        visibleLabel={t("directoryPage.openDetails")}
+        tooltip={t("directoryPage.openDetails")}
         onClick={(e) => {
           onDetails(e.currentTarget);
         }}
       />
       <IconButton
         icon="edit"
-        label={`Edit ${label}`}
-        visibleLabel="Edit"
-        tooltip="Edit"
+        label={t("directoryPage.edit", { label })}
+        visibleLabel={t("directoryPage.editPlain")}
+        tooltip={t("directoryPage.editPlain")}
         onClick={(e) => {
           onEdit(e.currentTarget);
         }}

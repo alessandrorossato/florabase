@@ -27,6 +27,9 @@ import {
 } from "./scanActions";
 import { scanSession } from "./scanSession";
 import "./native-scan.css";
+import { getT } from "../i18n";
+import { mobileCatalog } from "../i18n/catalogs/mobile";
+const t = getT(mobileCatalog);
 
 /** Runs the native scanner; a label starts a bench session, anything else returns a message. */
 function useScanner(onRoute: (route: string) => void) {
@@ -74,7 +77,7 @@ function ScanFeedback({ outcome }: { outcome: ScanOutcome | null }) {
           onClick={() => void openAppSettings().catch(() => undefined)}
         >
           <Icon name="settings" />
-          Open Android settings
+          {t("nativeLabelScan.openAndroidSettings")}
         </button>
       )}
     </div>
@@ -97,7 +100,7 @@ export function NativeScanButton({
         onClick={() => void scan()}
       >
         <Icon name="tag" />
-        {busy ? "Scanning…" : "Scan label"}
+        {busy ? t("nativeLabelScan.scanning") : t("nativeLabelScan.scanLabel")}
       </button>
       <ScanFeedback outcome={outcome} />
     </div>
@@ -168,11 +171,11 @@ function useScannedRecord(target: ScanTarget | null): RecordState {
 
 function serverHost(): string {
   const url = getConfiguredServerUrl();
-  if (!url) return "this server";
+  if (!url) return t("nativeLabelScan.thisServer");
   try {
     return new URL(url).host;
   } catch {
-    return "this server";
+    return t("nativeLabelScan.thisServer");
   }
 }
 
@@ -237,7 +240,7 @@ export function NativeScanLayer({
     const actions = scanQuickActions(session.route);
     return (
       <TaskDialog
-        title="Label scanned"
+        title={t("nativeLabelScan.labelScanned")}
         className="wb-sheet wb-record native-scan-sheet"
         onClose={() => {
           scanSession.closeSheet();
@@ -258,17 +261,21 @@ export function NativeScanLayer({
               scanSession.closeSheet();
             }}
           >
-            Close
+            {t("nativeLabelScan.close")}
           </button>
         </div>
         {record.status === "missing" ? (
           <p className="field-error" role="alert">
-            This label does not match a record on {serverHost()}.
+            {t("nativeLabelScan.thisLabelDoesNotMatch", {
+              serverHost: serverHost(),
+            })}
           </p>
         ) : (
           <nav
             className="wb-record__group"
-            aria-label={`Quick actions for this ${target.noun}`}
+            aria-label={t("nativeLabelScan.quickActionsForThis", {
+              noun: target.noun,
+            })}
           >
             {actions.map((action) => (
               <a
@@ -293,7 +300,7 @@ export function NativeScanLayer({
               }}
             >
               <Icon name="pin" />
-              Move…
+              {t("nativeLabelScan.move")}
             </button>
           </nav>
         )}
@@ -305,7 +312,7 @@ export function NativeScanLayer({
             onClick={() => void scanner.scan()}
           >
             <Icon name="tag" />
-            Scan next label
+            {t("nativeLabelScan.scanNextLabel")}
           </button>
           <ScanFeedback outcome={scanner.outcome} />
         </div>
@@ -318,7 +325,7 @@ export function NativeScanLayer({
       <div
         className="native-scan-bar"
         role="region"
-        aria-label="Label scanning"
+        aria-label={t("nativeLabelScan.labelScanning")}
       >
         <ScanFeedback outcome={scanner.outcome} />
         <div className="native-scan-bar__actions">
@@ -329,7 +336,7 @@ export function NativeScanLayer({
             onClick={() => void scanner.scan()}
           >
             <Icon name="tag" />
-            Scan next label
+            {t("nativeLabelScan.scanNextLabel")}
           </button>
           <button
             type="button"
@@ -338,7 +345,7 @@ export function NativeScanLayer({
               scanSession.end();
             }}
           >
-            Done
+            {t("nativeLabelScan.done")}
           </button>
         </div>
       </div>
@@ -347,7 +354,11 @@ export function NativeScanLayer({
 
   // The launcher shortcut can scan before any session exists; show its feedback alone.
   return scanner.outcome ? (
-    <div className="native-scan-bar" role="region" aria-label="Label scanning">
+    <div
+      className="native-scan-bar"
+      role="region"
+      aria-label={t("nativeLabelScan.labelScanning")}
+    >
       <ScanFeedback outcome={scanner.outcome} />
     </div>
   ) : null;

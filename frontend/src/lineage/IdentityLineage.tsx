@@ -27,6 +27,9 @@ import {
 import "./ancestry-explorer.css";
 import "../maps/maps.css";
 import "./identity-lineage.css";
+import { getT } from "../i18n";
+import { lineageCatalog } from "../i18n/catalogs/lineage";
+const t = getT(lineageCatalog);
 
 const nameOf = (node: GraphNode) =>
   node.record.label ?? lineageFallbackLabels[node.record.kind];
@@ -41,7 +44,9 @@ function NodeCard({ node }: { node: GraphNode }) {
     >
       <p className="ancestry-node__meta">
         <span>{lineageKindLabels[record.kind]}</span>
-        {!node.in_identity && <span>Outside this identity</span>}
+        {!node.in_identity && (
+          <span>{t("identityLineage.outsideThisIdentity")}</span>
+        )}
       </p>
       <a
         className="ancestry-node__name"
@@ -57,9 +62,11 @@ function NodeCard({ node }: { node: GraphNode }) {
         <a
           className="ancestry-node__focus"
           href={ancestryHref(record.kind, record.id)}
-          aria-label={`Explore ancestry from ${nameOf(node)}`}
+          aria-label={t("identityLineage.exploreAncestryFrom", {
+            nameOf: nameOf(node),
+          })}
         >
-          Ancestry
+          {t("identityLineage.ancestry")}
         </a>
       </p>
     </article>
@@ -76,10 +83,14 @@ function Branch({ item }: { item: LineItem }) {
       <li>
         {verb && <span className="ancestry-verb">{verb}</span>}
         <p className="identity-lineage__reference">
-          <a href={recordHref(node.record.kind, node.record.id)}>
-            {nameOf(node)}
-          </a>{" "}
-          (shown above)
+          {t.rich("identityLineage.shownAbove", {
+            nameOf: nameOf(node),
+            a: (chunks) => (
+              <a href={recordHref(node.record.kind, node.record.id)}>
+                {chunks}
+              </a>
+            ),
+          })}
         </p>
       </li>
     );
@@ -153,23 +164,23 @@ export function IdentityLineage({ identityId }: { identityId: string }) {
     return (
       <section className="ancestry-explorer" aria-labelledby={titleId}>
         <PageHeader
-          eyebrow="Explore"
-          title="Identity lineage"
+          eyebrow={t("identityLineage.explore")}
+          title={t("identityLineage.identityLineage")}
           titleId={titleId}
         />
         {state.status === "loading" && (
-          <p role="status">Loading recorded lineage…</p>
+          <p role="status">{t("identityLineage.loadingRecordedLineage")}</p>
         )}
         {state.status === "missing" && (
           <DetailEmptyState>
-            This botanical identity was not found.
+            {t("identityLineage.thisBotanicalIdentityWasNot")}
           </DetailEmptyState>
         )}
         {state.status === "error" && (
           <div className="notice notice--error" role="alert">
-            <p>Florabase could not load recorded lineage.</p>
+            <p>{t("identityLineage.florabaseCouldNotLoadRecorded")}</p>
             <button type="button" onClick={retry}>
-              Retry lineage
+              {t("identityLineage.retryLineage")}
             </button>
           </div>
         )}
@@ -185,8 +196,8 @@ export function IdentityLineage({ identityId }: { identityId: string }) {
     <section className="ancestry-explorer" aria-labelledby={titleId}>
       <Breadcrumbs
         items={[
-          { label: "Explore", href: "#/explore" },
-          { label: "Lineage", href: "#/lineage" },
+          { label: t("identityLineage.explore"), href: "#/explore" },
+          { label: t("identityLineage.lineage"), href: "#/lineage" },
           { label: identity.display_label },
         ]}
       />
@@ -194,56 +205,68 @@ export function IdentityLineage({ identityId }: { identityId: string }) {
         eyebrow=""
         title={identity.display_label}
         titleId={titleId}
-        description="Every record of this identity, connected only where a relationship was recorded."
+        description={t("identityLineage.everyRecordOfThisIdentity")}
         actions={
           <a
             className="button-link button--secondary"
             href={`#/identities/${identity.id}`}
           >
-            Open identity
+            {t("identityLineage.openIdentity")}
           </a>
         }
       />
-      <InfoDisclosure label="How identity lineage is built">
-        <p>
-          Every Seed lot, Sowing, Plant group, Plant, vegetative lot and rooting
-          attempt of this identity is listed, but they are connected only where
-          a relationship was explicitly recorded. Sharing a Botanical identity
-          never implies shared ancestry. Records of other identities appear only
-          when they are explicitly linked, marked “Outside this identity”.
-          Inactive and reversed records keep their status.
-        </p>
+      <InfoDisclosure label={t("identityLineage.howIdentityLineageIsBuilt")}>
+        <p>{t("identityLineage.everySeedLotSowingPlant")}</p>
       </InfoDisclosure>
       {graph.truncated && (
         <p className="notice" role="note">
-          Showing the first {String(graph.limit)} of {String(graph.total)}{" "}
-          records. Open a record’s ancestry to follow the rest.
+          {t("identityLineage.showingTheFirstOfRecords", {
+            limit: String(graph.limit),
+            total: String(graph.total),
+          })}
         </p>
       )}
       {graph.total === 0 && (
-        <DetailEmptyState>No records use this identity yet.</DetailEmptyState>
+        <DetailEmptyState>
+          {t("identityLineage.noRecordsUseThisIdentity")}
+        </DetailEmptyState>
       )}
 
-      <div className="lineage-overview" aria-label="Identity lineage counts">
+      <div
+        className="lineage-overview"
+        aria-label={t("identityLineage.identityLineageCounts")}
+      >
         <span>
-          <strong>{graph.total}</strong> Records
+          {t.rich("identityLineage.records", {
+            total: String(graph.total),
+            strong: (chunks) => <strong>{chunks}</strong>,
+          })}
         </span>
         <span>
-          <strong>{relationships}</strong> Recorded relationships
+          {t.rich("identityLineage.recordedRelationships", {
+            relationships: String(relationships),
+            strong: (chunks) => <strong>{chunks}</strong>,
+          })}
         </span>
         <span>
-          <strong>{lineItems.length}</strong> Recorded lines
+          {t.rich("identityLineage.recordedLines", {
+            length: String(lineItems.length),
+            strong: (chunks) => <strong>{chunks}</strong>,
+          })}
         </span>
         <span>
-          <strong>{forest.independent.length}</strong> Without relationships
+          {t.rich("identityLineage.withoutRelationships", {
+            length: String(forest.independent.length),
+            strong: (chunks) => <strong>{chunks}</strong>,
+          })}
         </span>
       </div>
       {lineItems.length > 0 && (
         <FullscreenStage
           className="ancestry-section lineage-stage"
           titleId={`${titleId}-lines`}
-          title="Recorded lines"
-          label="recorded lines"
+          title={t("identityLineage.recordedLinesPlain")}
+          label={t("identityLineage.recordedLinesVariantAlt")}
         >
           <ul className="identity-lineage__roots">
             {lineItems.map((line) => (
@@ -263,7 +286,9 @@ export function IdentityLineage({ identityId }: { identityId: string }) {
           className="ancestry-section lineage-stage"
           aria-labelledby={`${titleId}-independent`}
         >
-          <h3 id={`${titleId}-independent`}>Without recorded relationships</h3>
+          <h3 id={`${titleId}-independent`}>
+            {t("identityLineage.withoutRecordedRelationships")}
+          </h3>
           <ul className="identity-lineage__independent">
             {forest.independent.map((node) => (
               <li key={nodeKey(node)}>

@@ -1,5 +1,8 @@
 import { ActionButton } from "./Action";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { getT } from "../i18n";
+import { componentsCatalog } from "../i18n/catalogs/components";
+const t = getT(componentsCatalog);
 
 export function FieldHelp({
   id,
@@ -150,7 +153,7 @@ export function ContextHelpDialog({
               type="button"
               onClick={close}
             >
-              Close
+              {t("contextualHelp.close")}
             </ActionButton>
           </div>
         </div>

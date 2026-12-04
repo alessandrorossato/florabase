@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import "./demo.css";
 import { subscribeDemoReadOnlyBlocked } from "./readonlyNotice";
@@ -9,6 +15,9 @@ import {
   readTourDismissed,
   writeTourDismissed,
 } from "./tourSteps";
+import { getT } from "../../i18n";
+import { shellCatalog } from "../../i18n/catalogs/shell";
+const t = getT(shellCatalog);
 
 export interface DemoExperienceProps {
   onNavigate: (href: string) => void;
@@ -27,7 +36,10 @@ export function DemoExperience({ onNavigate }: DemoExperienceProps) {
   const tourTitleRef = useRef<HTMLHeadingElement>(null);
   const tourStartedRef = useRef(false);
 
-  useEffect(() => {
+  // Subscribe during commit, not in a passive effect: once the banner is on screen a write can
+  // already be answered with a demo 403, and a notice published before a passive effect ran
+  // would be lost.
+  useLayoutEffect(() => {
     let timeoutId: number | undefined;
     const unsubscribe = subscribeDemoReadOnlyBlocked((message) => {
       setBlockedMessage(message);
@@ -100,12 +112,14 @@ export function DemoExperience({ onNavigate }: DemoExperienceProps) {
       <div
         className="demo-banner"
         role="region"
-        aria-label="Public demo notice"
+        aria-label={t("demoExperience.publicDemoNotice")}
       >
         <div className="demo-banner__meta">
-          <span className="demo-banner__badge">Read-only demo</span>
+          <span className="demo-banner__badge">
+            {t("demoExperience.readOnlyDemo")}
+          </span>
           <p className="demo-banner__text">
-            Sample botanical collection · Changes are disabled
+            {t("demoExperience.sampleBotanicalCollectionChangesAre")}
           </p>
         </div>
         <div className="demo-banner__actions">
@@ -114,7 +128,9 @@ export function DemoExperience({ onNavigate }: DemoExperienceProps) {
             className="button--secondary"
             onClick={startTour}
           >
-            {tourOpen ? "Restart tour" : "Start guided tour"}
+            {tourOpen
+              ? t("demoExperience.restartTour")
+              : t("demoExperience.startGuidedTour")}
           </button>
           <a
             className="demo-banner__install"
@@ -122,7 +138,7 @@ export function DemoExperience({ onNavigate }: DemoExperienceProps) {
             target="_blank"
             rel="noopener noreferrer"
           >
-            Install Florabase
+            {t("demoExperience.installFlorabase")}
           </a>
         </div>
       </div>
@@ -137,7 +153,7 @@ export function DemoExperience({ onNavigate }: DemoExperienceProps) {
               setBlockedMessage(null);
             }}
           >
-            Dismiss
+            {t("demoExperience.dismiss")}
           </button>
         </div>
       )}
@@ -146,12 +162,16 @@ export function DemoExperience({ onNavigate }: DemoExperienceProps) {
         <aside
           className="demo-tour"
           role="region"
-          aria-label="Interactive guided tour"
+          aria-label={t("demoExperience.interactiveGuidedTour")}
         >
           <div className="demo-tour__header">
             <div>
               <p className="demo-tour__eyebrow">
-                {`Step ${String(stepIndex + 1)} of ${String(DEMO_TOUR_STEPS.length)} · ${currentStep.workspaceLabel}`}
+                {t("demoExperience.stepOf", {
+                  value: String(stepIndex + 1),
+                  length: String(DEMO_TOUR_STEPS.length),
+                  workspaceLabel: currentStep.workspaceLabel,
+                })}
               </p>
               <h2 className="demo-tour__title" ref={tourTitleRef} tabIndex={-1}>
                 {currentStep.title}
@@ -160,7 +180,7 @@ export function DemoExperience({ onNavigate }: DemoExperienceProps) {
             <button
               type="button"
               className="demo-tour__close"
-              aria-label="Close guided tour"
+              aria-label={t("demoExperience.closeGuidedTour")}
               onClick={dismissTour}
             >
               ×
@@ -170,7 +190,7 @@ export function DemoExperience({ onNavigate }: DemoExperienceProps) {
           <div
             className="demo-tour__dots"
             role="group"
-            aria-label="Tour progress"
+            aria-label={t("demoExperience.tourProgress")}
           >
             {DEMO_TOUR_STEPS.map((step, index) => (
               <button
@@ -183,7 +203,10 @@ export function DemoExperience({ onNavigate }: DemoExperienceProps) {
                       ? " demo-tour__dot--done"
                       : ""
                 }`}
-                aria-label={`Go to step ${String(index + 1)}: ${step.title}`}
+                aria-label={t("demoExperience.goToStep", {
+                  value: String(index + 1),
+                  title: step.title,
+                })}
                 aria-current={index === stepIndex ? "step" : undefined}
                 onClick={() => {
                   goToStep(index);
@@ -201,7 +224,7 @@ export function DemoExperience({ onNavigate }: DemoExperienceProps) {
               className="button--quiet"
               onClick={dismissTour}
             >
-              Skip tour
+              {t("demoExperience.skipTour")}
             </button>
             <div className="demo-tour__nav">
               {!isFirst && (
@@ -212,7 +235,7 @@ export function DemoExperience({ onNavigate }: DemoExperienceProps) {
                     goToStep(stepIndex - 1);
                   }}
                 >
-                  Back
+                  {t("demoExperience.back")}
                 </button>
               )}
               {isLast ? (
@@ -223,10 +246,10 @@ export function DemoExperience({ onNavigate }: DemoExperienceProps) {
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    Install Florabase
+                    {t("demoExperience.installFlorabase")}
                   </a>
                   <button type="button" onClick={dismissTour}>
-                    Explore freely
+                    {t("demoExperience.exploreFreely")}
                   </button>
                 </>
               ) : (
@@ -236,7 +259,7 @@ export function DemoExperience({ onNavigate }: DemoExperienceProps) {
                     goToStep(stepIndex + 1);
                   }}
                 >
-                  Next
+                  {t("demoExperience.next")}
                 </button>
               )}
             </div>

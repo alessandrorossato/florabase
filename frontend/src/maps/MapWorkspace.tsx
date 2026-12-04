@@ -1,5 +1,8 @@
 import { useId, useState, type ReactNode } from "react";
 import "./maps.css";
+import { getT } from "../i18n";
+import { mapsCatalog } from "../i18n/catalogs/maps";
+const t = getT(mapsCatalog);
 
 /** Presentation only: callers retain their own data, selection and evidence contracts. */
 export function MapWorkspace({
@@ -22,7 +25,7 @@ export function MapWorkspace({
         <div
           className="maps-pane-switch"
           role="group"
-          aria-label="Map workspace view"
+          aria-label={t("mapWorkspace.mapWorkspaceView")}
         >
           <button
             type="button"
@@ -33,7 +36,7 @@ export function MapWorkspace({
               setPane("map");
             }}
           >
-            Map & evidence
+            {t("mapWorkspace.mapEvidence")}
           </button>
           <button
             type="button"

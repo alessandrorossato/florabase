@@ -17,6 +17,9 @@ import {
   type ProvenanceAnswer,
 } from "./provenance";
 import "./acquisitions.css";
+import { getT } from "../i18n";
+import { acquisitionsCatalog } from "../i18n/catalogs/acquisitions";
+const t = getT(acquisitionsCatalog);
 
 export interface ProvenanceSlots {
   /** Supplier picker (Bought, Gift or swap, Something else). */
@@ -82,13 +85,19 @@ export function ProvenanceQuestion({
   };
   const numberField = (
     <div className="field">
-      <label htmlFor={`${id}-accession`}>Accession number</label>
+      <label htmlFor={`${id}-accession`}>
+        {t("provenanceQuestion.accessionNumber")}
+      </label>
       <input
         id={`${id}-accession`}
         maxLength={64}
         value={accession.accessionNumber}
         disabled={disabled}
-        placeholder={next ? `Next: ${next}` : "Not recorded"}
+        placeholder={
+          next
+            ? t("provenanceQuestion.next", { next })
+            : t("provenanceQuestion.notRecorded")
+        }
         aria-describedby={`${id}-accession-help`}
         onChange={(event) => {
           set("accessionNumber", event.currentTarget.value);
@@ -96,8 +105,8 @@ export function ProvenanceQuestion({
       />
       <FieldHelp id={`${id}-accession-help`}>
         {next
-          ? "Leave empty to use the next number from your template."
-          : "Optional. Groups everything received together."}
+          ? t("provenanceQuestion.leaveEmptyToUseThe")
+          : t("provenanceQuestion.optionalGroupsEverythingReceivedTogether")}
       </FieldHelp>
     </div>
   );
@@ -105,7 +114,7 @@ export function ProvenanceQuestion({
   return (
     <div className="provenance-question field--full">
       <fieldset className="provenance-question__answers">
-        <legend>Where did it come from?</legend>
+        <legend>{t("provenanceQuestion.whereDidItComeFrom")}</legend>
         {provenanceAnswers.map((option) => (
           <label className="checkbox-label" key={option.value}>
             <input
@@ -131,7 +140,7 @@ export function ProvenanceQuestion({
               disabled={disabled}
               readOnly
             />
-            Something else
+            {t("provenanceQuestion.somethingElse")}
           </label>
         ) : (
           <button
@@ -142,7 +151,7 @@ export function ProvenanceQuestion({
               onAnswer("other");
             }}
           >
-            Something else…
+            {t("provenanceQuestion.somethingElseEllipsis")}
           </button>
         )}
       </fieldset>
@@ -158,14 +167,18 @@ export function ProvenanceQuestion({
 
       {inherits ? (
         <p className="field-help provenance-question__inherits">
-          This record will show the acquisition of the record it comes from.
+          {t("provenanceQuestion.thisRecordWillShowThe")}
         </p>
       ) : shown.wild ? (
         <fieldset className="provenance-question__wild">
-          <legend>Wild collection (ITF2 provenance W)</legend>
+          <legend>
+            {t("provenanceQuestion.wildCollectionItf2ProvenanceW")}
+          </legend>
           {numberField}
           <div className="field">
-            <label htmlFor={`${id}-collector`}>Collector</label>
+            <label htmlFor={`${id}-collector`}>
+              {t("provenanceQuestion.collector")}
+            </label>
             <input
               id={`${id}-collector`}
               maxLength={200}
@@ -177,7 +190,9 @@ export function ProvenanceQuestion({
             />
           </div>
           <div className="field">
-            <label htmlFor={`${id}-collector-number`}>Collector number</label>
+            <label htmlFor={`${id}-collector-number`}>
+              {t("provenanceQuestion.collectorNumber")}
+            </label>
             <input
               id={`${id}-collector-number`}
               maxLength={64}
@@ -189,7 +204,9 @@ export function ProvenanceQuestion({
             />
           </div>
           <div className="field">
-            <label htmlFor={`${id}-permit`}>Permit reference</label>
+            <label htmlFor={`${id}-permit`}>
+              {t("provenanceQuestion.permitReference")}
+            </label>
             <input
               id={`${id}-permit`}
               maxLength={255}
@@ -201,16 +218,18 @@ export function ProvenanceQuestion({
               }}
             />
             <FieldHelp id={`${id}-permit-help`}>
-              The collecting or export permit number, as text.
+              {t("provenanceQuestion.theCollectingOrExportPermit")}
             </FieldHelp>
           </div>
         </fieldset>
       ) : (
         <details className="provenance-question__accession">
-          <summary>Accession details</summary>
+          <summary>{t("provenanceQuestion.accessionDetails")}</summary>
           {numberField}
           <div className="field">
-            <FieldLabel htmlFor={`${id}-itf2`}>ITF2 provenance type</FieldLabel>
+            <FieldLabel htmlFor={`${id}-itf2`}>
+              {t("provenanceQuestion.itf2ProvenanceType")}
+            </FieldLabel>
             <select
               id={`${id}-itf2`}
               value={accession.provenanceType}
@@ -220,7 +239,7 @@ export function ProvenanceQuestion({
                 set("provenanceType", event.currentTarget.value);
               }}
             >
-              <option value="">Not set</option>
+              <option value="">{t("provenanceQuestion.notSet")}</option>
               {provenanceTypes.map((type) => (
                 <option key={type} value={type}>
                   {provenanceTypeLabels[type]}
@@ -228,8 +247,9 @@ export function ProvenanceQuestion({
               ))}
             </select>
             <FieldHelp id={`${id}-itf2-help`}>
-              An acquisition is recorded only when you give a number or a type.
-              Suggested for this answer: {suggestedProvenanceType(answer)}.
+              {t("provenanceQuestion.anAcquisitionIsRecordedOnly", {
+                suggestedProvenanceType: suggestedProvenanceType(answer),
+              })}
             </FieldHelp>
           </div>
         </details>

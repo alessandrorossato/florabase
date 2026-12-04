@@ -8,6 +8,9 @@ import {
 } from "../provenance-map/api";
 import { OriginRecords } from "../provenance-map/OriginInspector";
 import { ProvenanceMap } from "../provenance-map/ProvenanceMap";
+import { getT } from "../i18n";
+import { botanicalIdentitiesCatalog } from "../i18n/catalogs/botanicalIdentities";
+const t = getT(botanicalIdentitiesCatalog);
 
 export function IdentityOrigins({
   id,
@@ -47,7 +50,7 @@ export function IdentityOrigins({
   if (result?.failed)
     return (
       <div role="alert">
-        <p>Could not load recorded collection origins.</p>
+        <p>{t("identityOrigins.couldNotLoadRecordedCollection")}</p>
         <button
           type="button"
           onClick={() => {
@@ -55,24 +58,24 @@ export function IdentityOrigins({
             setAttempt((n) => n + 1);
           }}
         >
-          Retry collection origins
+          {t("identityOrigins.retryCollectionOrigins")}
         </button>
       </div>
     );
   const sites = initialSites ?? result?.sites;
-  if (!sites) return <p role="status">Loading recorded collection origins…</p>;
-  if (!sites.length)
+  if (!sites)
     return (
-      <p>
-        No directly linked provenance sites with coordinates are recorded for
-        this identity. Unmapped or unrecorded origins are not inferred.
+      <p role="status">
+        {t("identityOrigins.loadingRecordedCollectionOrigins")}
       </p>
     );
+  if (!sites.length)
+    return <p>{t("identityOrigins.noDirectlyLinkedProvenanceSites")}</p>;
   const site = sites.find((s) => s.id === selected);
   return (
     <section
       className="identity-origins-view"
-      aria-label="Identity collection origins"
+      aria-label={t("identityOrigins.identityCollectionOrigins")}
     >
       <ProvenanceMap
         sites={sites}
@@ -80,8 +83,7 @@ export function IdentityOrigins({
         onSelect={setSelected}
       />
       <p className="field-help">
-        Mapped direct links only, including retained historical material.
-        Coordinate-less sites are not included in this map.
+        {t("identityOrigins.mappedDirectLinksOnlyIncluding")}
       </p>
       <ul className="identity-origin-sites">
         {sites.map((s) => (
@@ -94,7 +96,10 @@ export function IdentityOrigins({
                 setSelected(s.id);
               }}
             >
-              {s.name} · {s.records.length} linked records
+              {t("identityOrigins.linkedRecords", {
+                name: s.name,
+                length: String(s.records.length),
+              })}
             </button>
           </li>
         ))}
@@ -102,12 +107,18 @@ export function IdentityOrigins({
       {site && (
         <div aria-live="polite">
           <h4>{site.name}</h4>
-          <p>{site.geographic_place_path ?? "No named area recorded"}</p>
           <p>
-            Recorded coordinates: {site.latitude}, {site.longitude}. Accuracy:{" "}
+            {site.geographic_place_path ??
+              t("identityOrigins.noNamedAreaRecorded")}
+          </p>
+          <p>
+            {t("identityOrigins.recordedCoordinatesAccuracy", {
+              latitude: site.latitude,
+              longitude: site.longitude,
+            })}{" "}
             {site.coordinate_accuracy_m
               ? `${site.coordinate_accuracy_m} m`
-              : "not recorded"}
+              : t("identityOrigins.notRecorded")}
             .
           </p>
           <OriginRecords records={site.records} />

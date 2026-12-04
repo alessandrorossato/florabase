@@ -77,6 +77,9 @@ import {
   type ReceiptEligibility,
   type RootingObservation,
 } from "./api";
+import { getT } from "../../i18n";
+import { cuttingsCatalog } from "../../i18n/catalogs/cuttings";
+const t = getT(cuttingsCatalog);
 
 type Schema = components["schemas"];
 type DetailTarget = "vegetative_lot" | "propagation_attempt";
@@ -140,12 +143,12 @@ function CuttingPlate({
 }
 
 const lifecycleLabels: Record<string, string> = {
-  active: "Active",
-  exhausted: "Exhausted",
-  completed: "Completed",
-  failed: "Failed",
-  abandoned: "Abandoned",
-  reversed: "Reversed",
+  active: t("cuttingDetails.active"),
+  exhausted: t("cuttingDetails.exhausted"),
+  completed: t("cuttingDetails.completed"),
+  failed: t("cuttingDetails.failed"),
+  abandoned: t("cuttingDetails.abandoned"),
+  reversed: t("cuttingDetails.reversed"),
 };
 function lifecycleLabel(state: string) {
   return (
@@ -202,76 +205,82 @@ function PlanLink({ kind, id }: { kind: DetailTarget; id: string }) {
       className="button-link button--secondary"
       href={`#/schedule?target_kind=${kind}&target_id=${id}&action=create`}
     >
-      Schedule a rooting check
+      {t("cuttingDetails.scheduleARootingCheck")}
     </a>
   );
 }
 
 function displayAttempt(attempt: Attempt) {
-  return attempt.label ?? attempt.substrate ?? "Rooting attempt";
+  return (
+    attempt.label ?? attempt.substrate ?? t("cuttingDetails.rootingAttempt")
+  );
 }
 
 function LotFacts({ lot }: { lot: Lot }) {
   return (
     <dl className="record-facts">
       <div>
-        <dt>Source</dt>
+        <dt>{t("cuttingDetails.source")}</dt>
         <dd>
           {answerForSource(lot.source_kind, lot.acquisition) === "wild"
-            ? "Collected in the wild"
+            ? t("cuttingDetails.collectedInTheWild")
             : sourceLabels[lot.source_kind]}
           {lot.source_detail ? ` · ${lot.source_detail}` : ""}
         </dd>
       </div>
       <div>
-        <dt>Initial quantity</dt>
+        <dt>{t("cuttingDetails.initialQuantity")}</dt>
         <dd>{countLabel(lot.initial_quantity)}</dd>
       </div>
       <div>
-        <dt>Acquisition</dt>
+        <dt>{t("cuttingDetails.acquisition")}</dt>
         <dd>
           <AcquisitionFact acquisition={lot.acquisition} />
         </dd>
       </div>
       {lot.supplier_id && (
         <div>
-          <dt>Supplier</dt>
+          <dt>{t("cuttingDetails.supplier")}</dt>
           <dd>
-            <a href={`#/suppliers/${lot.supplier_id}`}>Open supplier</a>
+            <a href={`#/suppliers/${lot.supplier_id}`}>
+              {t("cuttingDetails.openSupplier")}
+            </a>
           </dd>
         </div>
       )}
       {lot.order_id && (
         <div>
-          <dt>Purchase order</dt>
+          <dt>{t("cuttingDetails.purchaseOrder")}</dt>
           <dd>
-            <a href={`#/orders/${lot.order_id}`}>Open purchase order</a>
+            <a href={`#/orders/${lot.order_id}`}>
+              {t("cuttingDetails.openPurchaseOrder")}
+            </a>
           </dd>
         </div>
       )}
       {lot.material_provenance_place_id && (
         <div>
-          <dt>Geographic place</dt>
+          <dt>{t("cuttingDetails.geographicPlace")}</dt>
           <dd>
             <a href={`#/geography?place=${lot.material_provenance_place_id}`}>
-              Open geographic place
+              {t("cuttingDetails.openGeographicPlace")}
             </a>
           </dd>
         </div>
       )}
       {lot.provenance_site_id && (
         <div>
-          <dt>Provenance</dt>
+          <dt>{t("cuttingDetails.provenance")}</dt>
           <dd>
             <a href={`#/geography/${lot.provenance_site_id}`}>
-              Open collection site
+              {t("cuttingDetails.openCollectionSite")}
             </a>
           </dd>
         </div>
       )}
       {lot.notes && (
         <div>
-          <dt>Notes</dt>
+          <dt>{t("cuttingDetails.notes")}</dt>
           <dd>{lot.notes}</dd>
         </div>
       )}
@@ -293,7 +302,7 @@ function IdentityLink({
     <a href={`#/identities/${id}`}>
       {data.state === "ready" && data.value.display_label
         ? formatQualifiedName(data.value.display_label, qualifier)
-        : "Open botanical identity"}
+        : t("cuttingDetails.openBotanicalIdentity")}
     </a>
   );
 }
@@ -333,14 +342,16 @@ export function LotPage({ id, token }: { id: string; token: string }) {
       {data.state === "loading" && (
         <>
           <h2 id="cutting-lot-title" className="sr-only">
-            Vegetative lot
+            {t("cuttingDetails.vegetativeLot")}
           </h2>
-          <LoadingState>Loading vegetative lot…</LoadingState>
+          <LoadingState>
+            {t("cuttingDetails.loadingVegetativeLot")}
+          </LoadingState>
         </>
       )}
       {data.state === "error" && (
         <>
-          <h2 id="cutting-lot-title">Vegetative lot</h2>
+          <h2 id="cutting-lot-title">{t("cuttingDetails.vegetativeLot")}</h2>
           <ErrorState onRetry={retry}>{cuttingError(data.error)}</ErrorState>
         </>
       )}
@@ -391,7 +402,7 @@ export function LotPage({ id, token }: { id: string; token: string }) {
         <ReidentifyDialog
           kind="vegetative_lot"
           recordId={lot.id}
-          recordLabel={lot.label ?? "Unlabelled vegetative lot"}
+          recordLabel={lot.label ?? t("cuttingDetails.unlabelledVegetativeLot")}
           currentIdentityId={lot.botanical_identity_id}
           onClose={() => {
             setDialog(undefined);
@@ -447,31 +458,36 @@ function LotRecord({
   onIdentificationChanged: () => void;
 }) {
   const [tab, setTab] = useRecordTab(`#/cuttings/lots/${id}`, lotTabs);
-  const label = lot.label ?? "Unlabelled vegetative lot";
+  const label = lot.label ?? t("cuttingDetails.unlabelledVegetativeLot");
   const photos = useCuttingPhotos("vegetative_lot", id, lot);
   const photoCount = usePhotoCount("vegetative_lot", id, tab);
   return (
     <DetailPage as="div" className="cutting-detail">
       <Breadcrumbs
         items={[
-          { label: "Collection", href: "#/dashboard" },
-          { label: "Cuttings", href: "#/cuttings" },
+          { label: t("cuttingDetails.collection"), href: "#/dashboard" },
+          { label: t("cuttingDetails.cuttings"), href: "#/cuttings" },
           { label },
         ]}
       />
       <DetailHeader
         headingLevel={2}
         titleId="cutting-lot-title"
-        eyebrow="Vegetative lot"
+        eyebrow={t("cuttingDetails.vegetativeLot")}
         title={label}
         keyFacts={[
-          { label: "taken", value: countLabel(lot.initial_quantity) },
-          { label: "remaining", value: countLabel(lot.quantity) },
           {
-            label:
-              lot.attempts.length === 1
-                ? "rooting attempt"
-                : "rooting attempts",
+            label: t("cuttingDetails.taken"),
+            value: countLabel(lot.initial_quantity),
+          },
+          {
+            label: t("cuttingDetails.remaining"),
+            value: countLabel(lot.quantity),
+          },
+          {
+            label: t("cuttingDetails.rootingAttemptsCount", {
+              count: lot.attempts.length,
+            }),
             value: String(lot.attempts.length),
           },
         ]}
@@ -488,28 +504,31 @@ function LotRecord({
         }
         label={
           <SpecimenLabel
-            kind="Cuttings"
-            name="Current material"
+            kind={t("cuttingDetails.cuttings")}
+            name={t("cuttingDetails.currentMaterial")}
             rows={[
               {
-                label: "Remaining",
+                label: t("cuttingDetails.remainingCapitalized"),
                 value: countLabel(lot.quantity),
                 emphasis: true,
               },
-              { label: "Material", value: materialLabels[lot.material_type] },
               {
-                label: "Taken on",
+                label: t("cuttingDetails.material"),
+                value: materialLabels[lot.material_type],
+              },
+              {
+                label: t("cuttingDetails.takenOn"),
                 value: formatPartialDate(lot.taken_on ?? null),
               },
               {
-                label: "Location",
+                label: t("cuttingDetails.location"),
                 wide: true,
                 value: lot.location_id ? (
                   <a href={`#/locations/${lot.location_id}`}>
-                    Open holding location
+                    {t("cuttingDetails.openHoldingLocation")}
                   </a>
                 ) : (
-                  "Not recorded"
+                  t("cuttingDetails.notRecorded")
                 ),
               },
             ]}
@@ -531,7 +550,7 @@ function LotRecord({
             key={lot.updated_at}
             kind="vegetative-lots"
             id={id}
-            current="This Vegetative lot"
+            current={t("cuttingDetails.thisVegetativeLot")}
             currentKind="vegetative_lot"
             fullHref={`#/cuttings/lots/${id}?tab=lineage`}
             onLineageTab={tab === "lineage"}
@@ -544,7 +563,7 @@ function LotRecord({
         primaryActions={
           lot.lifecycle === "active" ? (
             <button type="button" onClick={onStart}>
-              Start rooting attempt
+              {t("cuttingDetails.startRootingAttempt")}
             </button>
           ) : undefined
         }
@@ -557,7 +576,7 @@ function LotRecord({
                   className="button--secondary"
                   onClick={onMove}
                 >
-                  Move…
+                  {t("cuttingDetails.move")}
                 </button>
               )}
               <button
@@ -565,16 +584,18 @@ function LotRecord({
                 className="button--secondary"
                 onClick={onReidentify}
               >
-                Re-identify…
+                {t("cuttingDetails.reIdentify")}
               </button>
             </>
           ) : undefined
         }
-        editLabel="Edit vegetative lot"
+        editLabel={t("cuttingDetails.editVegetativeLot")}
         onEdit={lot.lifecycle !== "reversed" ? onEdit : undefined}
         overflow={
           lot.lifecycle === "active" ? (
-            <OverflowMenu ariaLabel="More vegetative lot actions">
+            <OverflowMenu
+              ariaLabel={t("cuttingDetails.moreVegetativeLotActions")}
+            >
               <PlanLink kind="vegetative_lot" id={id} />
             </OverflowMenu>
           ) : undefined
@@ -582,14 +603,18 @@ function LotRecord({
       />
       <DetailTabs
         tabs={[
-          { id: "overview", label: "Overview" },
+          { id: "overview", label: t("cuttingDetails.overview") },
           {
             id: "attempts",
-            label: "Rooting attempts",
+            label: t("cuttingDetails.rootingAttempts"),
             count: lot.attempts.length,
           },
-          { id: "photos", label: "Photos", count: photoCount },
-          { id: "lineage", label: "Lineage" },
+          {
+            id: "photos",
+            label: t("cuttingDetails.photos"),
+            count: photoCount,
+          },
+          { id: "lineage", label: t("cuttingDetails.lineage") },
         ]}
         selected={tab}
         onSelect={setTab}
@@ -624,14 +649,18 @@ function LotRecord({
                   }
                 />
                 <section aria-labelledby="cutting-lot-facts">
-                  <h3 id="cutting-lot-facts">Material and source</h3>
+                  <h3 id="cutting-lot-facts">
+                    {t("cuttingDetails.materialAndSource")}
+                  </h3>
                   <LotFacts lot={lot} />
                 </section>
                 <RecordDescendants
                   headingId="cutting-lot-descendants"
                   items={[
                     {
-                      label: `${String(lot.attempts.length)} ${lot.attempts.length === 1 ? "rooting attempt" : "rooting attempts"}`,
+                      label: t("cuttingDetails.countRootingAttemptsCount", {
+                        count: lot.attempts.length,
+                      }),
                       href: `#/cuttings/lots/${id}?tab=attempts`,
                       onClick: (event) => {
                         event.preventDefault();
@@ -655,8 +684,10 @@ function LotRecord({
                 recordedElsewhere={
                   <>
                     {lot.attempts.length > 0
-                      ? `${String(lot.attempts.length)} ${lot.attempts.length === 1 ? "rooting attempt" : "rooting attempts"} recorded. `
-                      : "No rooting attempts recorded yet. "}
+                      ? t("cuttingDetails.rootingAttemptsRecorded", {
+                          count: lot.attempts.length,
+                        })
+                      : t("cuttingDetails.noRootingAttemptsRecordedYet")}
                     <a
                       href={`#/cuttings/lots/${id}?tab=attempts`}
                       onClick={(event) => {
@@ -664,7 +695,7 @@ function LotRecord({
                         setTab("attempts");
                       }}
                     >
-                      Open Rooting attempts
+                      {t("cuttingDetails.openRootingAttempts")}
                     </a>
                   </>
                 }
@@ -681,7 +712,9 @@ function LotRecord({
           className="detail-tab-panel"
         >
           <section aria-labelledby="cutting-lot-attempts">
-            <h3 id="cutting-lot-attempts">Rooting attempts</h3>
+            <h3 id="cutting-lot-attempts">
+              {t("cuttingDetails.rootingAttempts")}
+            </h3>
             {lot.attempts.length ? (
               <div className="record-child-grid">
                 {lot.attempts.map((attempt) => (
@@ -698,7 +731,7 @@ function LotRecord({
               </div>
             ) : (
               <EmptyState>
-                No attempts have been started for this lot.
+                {t("cuttingDetails.noAttemptsHaveBeenStarted")}
               </EmptyState>
             )}
           </section>
@@ -751,7 +784,10 @@ function SaveDialog({
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState("");
   function dismiss() {
-    if (!busy && (!dirty || window.confirm("Discard unsaved changes?")))
+    if (
+      !busy &&
+      (!dirty || window.confirm(t("cuttingDetails.discardUnsavedChanges")))
+    )
       close();
   }
   return (
@@ -797,10 +833,10 @@ function SaveDialog({
             onClick={dismiss}
             disabled={busy}
           >
-            Cancel
+            {t("cuttingDetails.cancel")}
           </button>
           <button type="submit" disabled={busy}>
-            {busy ? "Saving…" : label}
+            {busy ? t("cuttingDetails.saving") : label}
           </button>
         </FormActions>
         <fieldset disabled={busy} className="form-section">
@@ -861,8 +897,8 @@ function LotEditDialog({
       : null;
   return (
     <SaveDialog
-      title="Edit vegetative lot"
-      label="Save lot"
+      title={t("cuttingDetails.editVegetativeLot")}
+      label={t("cuttingDetails.saveLot")}
       close={close}
       onSave={async () => {
         const payload: Schema["VegetativeLotUpdate"] = {
@@ -890,7 +926,9 @@ function LotEditDialog({
             displayLabel={
               lot.location_id
                 ? (currentLocation ??
-                  (locations.state === "loading" ? "Loading…" : null))
+                  (locations.state === "loading"
+                    ? t("cuttingDetails.loading")
+                    : null))
                 : null
             }
             onMove={lot.lifecycle === "active" ? onMove : undefined}
@@ -915,18 +953,18 @@ function LotEditDialog({
           onChanged={refresh}
         />
         <Choice
-          label="Lot status"
+          label={t("cuttingDetails.lotStatus")}
           value={status}
           onChange={setStatus}
           items={[
-            { id: "active", label: "Active" },
-            { id: "exhausted", label: "Exhausted" },
-            { id: "discarded", label: "Discarded" },
-            { id: "lost", label: "Lost" },
+            { id: "active", label: t("cuttingDetails.active") },
+            { id: "exhausted", label: t("cuttingDetails.exhausted") },
+            { id: "discarded", label: t("cuttingDetails.discarded") },
+            { id: "lost", label: t("cuttingDetails.lost") },
           ]}
         />
         <QuantityField
-          label="Remaining quantity"
+          label={t("cuttingDetails.remainingQuantity")}
           value={quantity}
           onChange={setQuantity}
           minimum={status === "exhausted" ? 0 : 1}
@@ -956,8 +994,8 @@ function StartDialog({
     mode === "use_all" && lot.quantity?.is_approximate === false;
   return (
     <SaveDialog
-      title="Start rooting attempt"
-      label="Start attempt"
+      title={t("cuttingDetails.startRootingAttempt")}
+      label={t("cuttingDetails.startAttempt")}
       close={close}
       onSave={async () => {
         const result = await saveCutting<Schema["AttemptTransitionResponse"]>(
@@ -979,23 +1017,23 @@ function StartDialog({
       }}
     >
       <Choice
-        label="Material use"
+        label={t("cuttingDetails.materialUse")}
         value={mode}
         items={[
-          { id: "use_all", label: "Use all cuttings" },
-          { id: "partial", label: "Use part of the lot" },
-          { id: "none", label: "Leave stock unchanged" },
+          { id: "use_all", label: t("cuttingDetails.useAllCuttings") },
+          { id: "partial", label: t("cuttingDetails.usePartOfTheLot") },
+          { id: "none", label: t("cuttingDetails.leaveStockUnchanged") },
         ]}
         onChange={setMode}
       />
       {mode === "partial" && lot.quantity?.is_approximate && (
         <QuantityField
-          label="Confirmed remaining quantity"
+          label={t("cuttingDetails.confirmedRemainingQuantity")}
           value={remainder}
           onChange={setRemainder}
         />
       )}
-      <FormSection title="Rooting setup">
+      <FormSection title={t("cuttingDetails.rootingSetup")}>
         <AttemptSetupFields
           setup={setup}
           onChange={setSetup}
@@ -1030,9 +1068,11 @@ function ObservationDialog({
   return (
     <SaveDialog
       title={
-        observation ? "Correct rooting observation" : "Log rooting observation"
+        observation
+          ? t("cuttingDetails.correctRootingObservation")
+          : t("cuttingDetails.logRootingObservation")
       }
-      label="Save observation"
+      label={t("cuttingDetails.saveObservation")}
       close={close}
       onSave={async () => {
         const path = `${attempts}/${attempt.id}/observations`;
@@ -1044,16 +1084,16 @@ function ObservationDialog({
         refresh();
       }}
     >
-      <FormSection title="Rooting check">
+      <FormSection title={t("cuttingDetails.rootingCheck")}>
         <Choice
-          label="Stage"
+          label={t("cuttingDetails.stage")}
           value={values.stage}
           items={[
-            { id: "inspection", label: "Inspection" },
-            { id: "callus", label: "Callus" },
-            { id: "root_initials", label: "Root initials" },
-            { id: "rooted", label: "Rooted" },
-            { id: "loss", label: "Loss" },
+            { id: "inspection", label: t("cuttingDetails.inspection") },
+            { id: "callus", label: t("cuttingDetails.callus") },
+            { id: "root_initials", label: t("cuttingDetails.rootInitials") },
+            { id: "rooted", label: t("cuttingDetails.rooted") },
+            { id: "loss", label: t("cuttingDetails.loss") },
           ]}
           onChange={(stage) => {
             setValues({ ...values, stage });
@@ -1061,7 +1101,7 @@ function ObservationDialog({
         />
         <PartialDateField
           id="rooting-observed"
-          label="Observed on"
+          label={t("cuttingDetails.observedOn")}
           value={values.observed_on ?? null}
           disabled={false}
           onChange={(observed_on) => {
@@ -1069,7 +1109,7 @@ function ObservationDialog({
           }}
         />
         <CountField
-          label="Observed rooted count"
+          label={t("cuttingDetails.observedRootedCount")}
           value={values.rooted_count}
           onChange={(rooted_count) => {
             setValues({ ...values, rooted_count });
@@ -1104,8 +1144,8 @@ function EstablishDialog({
   });
   return (
     <SaveDialog
-      title="Establish Plant or Plant group"
-      label="Establish"
+      title={t("cuttingDetails.establishPlantOrPlantGroup")}
+      label={t("cuttingDetails.establish")}
       close={close}
       onSave={async () => {
         const { quantity, ...plant } = values;
@@ -1116,18 +1156,18 @@ function EstablishDialog({
         refresh();
       }}
     >
-      <FormSection title="Established specimen">
+      <FormSection title={t("cuttingDetails.establishedSpecimen")}>
         <Choice
-          label="Result"
+          label={t("cuttingDetails.result")}
           value={kind}
           items={[
-            { id: "plant", label: "Individual Plant" },
-            { id: "plant_group", label: "Plant group" },
+            { id: "plant", label: t("cuttingDetails.individualPlant") },
+            { id: "plant_group", label: t("cuttingDetails.plantGroup") },
           ]}
           onChange={setKind}
         />
         <TextField
-          label="Label"
+          label={t("cuttingDetails.label")}
           value={values.label}
           onChange={(label) => {
             setValues({ ...values, label });
@@ -1135,7 +1175,7 @@ function EstablishDialog({
         />
         {kind === "plant_group" && (
           <QuantityField
-            label="Group quantity"
+            label={t("cuttingDetails.groupQuantity")}
             value={values.quantity}
             onChange={(quantity) => {
               setValues({ ...values, quantity });
@@ -1144,7 +1184,7 @@ function EstablishDialog({
         )}
         <PartialDateField
           id="cutting-established"
-          label="Collection entry date"
+          label={t("cuttingDetails.collectionEntryDate")}
           value={values.collection_entry_date ?? null}
           disabled={false}
           onChange={(collection_entry_date) => {
@@ -1159,12 +1199,12 @@ function EstablishDialog({
           }}
         />
         <Choice
-          label="Attempt after establishment"
+          label={t("cuttingDetails.attemptAfterEstablishment")}
           value={values.resulting_attempt_lifecycle}
           items={[
-            { id: "active", label: "Keep attempt active" },
-            { id: "completed", label: "Mark completed" },
-            { id: "abandoned", label: "Mark abandoned" },
+            { id: "active", label: t("cuttingDetails.keepAttemptActive") },
+            { id: "completed", label: t("cuttingDetails.markCompleted") },
+            { id: "abandoned", label: t("cuttingDetails.markAbandoned") },
           ]}
           onChange={(resulting_attempt_lifecycle) => {
             setValues({ ...values, resulting_attempt_lifecycle });
@@ -1213,8 +1253,8 @@ function AttemptEditDialog({
   const [ended, setEnded] = useState(attempt.ended_on ?? null);
   return (
     <SaveDialog
-      title="Edit rooting attempt"
-      label="Save attempt"
+      title={t("cuttingDetails.editRootingAttempt")}
+      label={t("cuttingDetails.saveAttempt")}
       close={close}
       onSave={async () => {
         await saveCutting(
@@ -1231,28 +1271,32 @@ function AttemptEditDialog({
         refresh();
       }}
     >
-      <FormSection title="Outcome">
+      <FormSection title={t("cuttingDetails.outcome")}>
         <Choice
-          label="Status"
+          label={t("cuttingDetails.status")}
           value={lifecycle}
           items={[
-            { id: "active", label: "Active" },
-            { id: "completed", label: "Completed" },
-            { id: "failed", label: "Failed" },
-            { id: "abandoned", label: "Abandoned" },
+            { id: "active", label: t("cuttingDetails.active") },
+            { id: "completed", label: t("cuttingDetails.completed") },
+            { id: "failed", label: t("cuttingDetails.failed") },
+            { id: "abandoned", label: t("cuttingDetails.abandoned") },
           ]}
           onChange={setLifecycle}
         />
-        <CountField label="Rooted count" value={rooted} onChange={setRooted} />
+        <CountField
+          label={t("cuttingDetails.rootedCount")}
+          value={rooted}
+          onChange={setRooted}
+        />
         <PartialDateField
           id="cutting-ended"
-          label="Ended on"
+          label={t("cuttingDetails.endedOn")}
           value={ended}
           disabled={false}
           onChange={setEnded}
         />
       </FormSection>
-      <FormSection title="Rooting setup">
+      <FormSection title={t("cuttingDetails.rootingSetup")}>
         <AttemptSetupFields
           setup={setup}
           onChange={setSetup}
@@ -1311,22 +1355,19 @@ function UndoDialog({
   }
   return (
     <TaskDialog
-      title="Undo cutting operation"
+      title={t("cuttingDetails.undoCuttingOperation")}
       onClose={() => {
         if (!pending) close();
       }}
     >
-      <h3>Undo cutting operation</h3>
-      <p>
-        This restores the source’s recorded pre-operation state and keeps the
-        result in history.
-      </p>
+      <h3>{t("cuttingDetails.undoCuttingOperation")}</h3>
+      <p>{t("cuttingDetails.thisRestoresTheSourceS")}</p>
       {eligibility.state === "loading" && (
-        <LoadingState>Checking eligibility…</LoadingState>
+        <LoadingState>{t("cuttingDetails.checkingEligibility")}</LoadingState>
       )}
       {eligibility.state === "error" && (
         <ErrorState onRetry={retry}>
-          Could not check reversal eligibility.
+          {t("cuttingDetails.couldNotCheckReversalEligibility")}
         </ErrorState>
       )}
       {error && (
@@ -1350,7 +1391,7 @@ function UndoDialog({
           disabled={pending}
           onClick={close}
         >
-          Cancel
+          {t("cuttingDetails.cancel")}
         </button>
         {current && current.status !== "blocked" && (
           <button
@@ -1364,7 +1405,9 @@ function UndoDialog({
               void undo();
             }}
           >
-            {pending ? "Reversing…" : "Confirm undo"}
+            {pending
+              ? t("cuttingDetails.reversing")
+              : t("cuttingDetails.confirmUndo")}
           </button>
         )}
       </FormActions>
@@ -1378,7 +1421,7 @@ function UndoDialog({
               setConfirmed(event.currentTarget.checked);
             }}
           />
-          Keep recorded observations on the reversed result
+          {t("cuttingDetails.keepRecordedObservationsOnThe")}
         </label>
       )}
     </TaskDialog>
@@ -1427,27 +1470,30 @@ function AttemptRecord({
     <DetailPage as="div" className="cutting-detail">
       <Breadcrumbs
         items={[
-          { label: "Collection", href: "#/dashboard" },
-          { label: "Cuttings", href: "#/cuttings" },
+          { label: t("cuttingDetails.collection"), href: "#/dashboard" },
+          { label: t("cuttingDetails.cuttings"), href: "#/cuttings" },
           { label },
         ]}
       />
       <DetailHeader
         headingLevel={2}
         titleId="cutting-attempt-title"
-        eyebrow="Rooting attempt"
+        eyebrow={t("cuttingDetails.rootingAttempt")}
         title={label}
         keyFacts={[
-          { label: "struck", value: countLabel(attempt.quantity) },
           {
-            label: "rooted",
+            label: t("cuttingDetails.struck"),
+            value: countLabel(attempt.quantity),
+          },
+          {
+            label: t("cuttingDetails.rootedLowercase"),
             value:
               attempt.rooted_count == null
-                ? "Not recorded"
+                ? t("cuttingDetails.notRecorded")
                 : String(attempt.rooted_count),
           },
           {
-            label: "established",
+            label: t("cuttingDetails.established"),
             value: offspringCount === null ? "…" : String(offspringCount),
           },
         ]}
@@ -1464,21 +1510,24 @@ function AttemptRecord({
         }
         label={
           <SpecimenLabel
-            kind="Rooting attempt"
-            name="Current rooting state"
+            kind={t("cuttingDetails.rootingAttempt")}
+            name={t("cuttingDetails.currentRootingState")}
             rows={[
               {
-                label: "Rooting",
+                label: t("cuttingDetails.rooting"),
                 value: rootingLabel(attempt),
                 emphasis: true,
               },
-              { label: "Started with", value: countLabel(attempt.quantity) },
               {
-                label: "Started on",
+                label: t("cuttingDetails.startedWith"),
+                value: countLabel(attempt.quantity),
+              },
+              {
+                label: t("cuttingDetails.startedOn"),
                 value: formatPartialDate(attempt.started_on ?? null),
               },
               {
-                label: "Material lot",
+                label: t("cuttingDetails.materialLot"),
                 wide: true,
                 value: (
                   <a href={`#/cuttings/lots/${attempt.vegetative_lot_id}`}>
@@ -1505,7 +1554,7 @@ function AttemptRecord({
             key={attempt.updated_at}
             kind="propagation-attempts"
             id={id}
-            current="This Rooting attempt"
+            current={t("cuttingDetails.thisRootingAttempt")}
             currentKind="propagation_attempt"
             fullHref={`#/cuttings/attempts/${id}?tab=lineage`}
             onLineageTab={tab === "lineage"}
@@ -1517,21 +1566,29 @@ function AttemptRecord({
         }
         primaryActions={primaryActions}
         secondaryActions={secondaryActions}
-        editLabel="Edit attempt"
+        editLabel={t("cuttingDetails.editAttempt")}
         onEdit={onEdit}
         overflow={overflow}
       />
       <DetailTabs
         tabs={[
-          { id: "overview", label: "Overview" },
+          { id: "overview", label: t("cuttingDetails.overview") },
           {
             id: "observations",
-            label: "Observations",
+            label: t("cuttingDetails.observations"),
             count: attempt.observations.length,
           },
-          { id: "offspring", label: "Offspring", count: offspringCount },
-          { id: "photos", label: "Photos", count: photoCount },
-          { id: "lineage", label: "Lineage" },
+          {
+            id: "offspring",
+            label: t("cuttingDetails.offspring"),
+            count: offspringCount,
+          },
+          {
+            id: "photos",
+            label: t("cuttingDetails.photos"),
+            count: photoCount,
+          },
+          { id: "lineage", label: t("cuttingDetails.lineage") },
         ]}
         selected={tab}
         onSelect={setTab}
@@ -1597,20 +1654,26 @@ export function AttemptPage({ id, token }: { id: string; token: string }) {
     requestAnimationFrame(() => overview.current?.focus());
   }
 
-  const label = attempt ? displayAttempt(attempt) : "Rooting attempt";
+  const label = attempt
+    ? displayAttempt(attempt)
+    : t("cuttingDetails.rootingAttempt");
   return (
     <Page titleId="cutting-attempt-title" className="cuttings-record">
       {data.state === "loading" && (
         <>
           <h2 id="cutting-attempt-title" className="sr-only">
-            Rooting attempt
+            {t("cuttingDetails.rootingAttempt")}
           </h2>
-          <LoadingState>Loading rooting attempt…</LoadingState>
+          <LoadingState>
+            {t("cuttingDetails.loadingRootingAttempt")}
+          </LoadingState>
         </>
       )}
       {data.state === "error" && (
         <>
-          <h2 id="cutting-attempt-title">Rooting attempt</h2>
+          <h2 id="cutting-attempt-title">
+            {t("cuttingDetails.rootingAttempt")}
+          </h2>
           <ErrorState onRetry={retry}>{cuttingError(data.error)}</ErrorState>
         </>
       )}
@@ -1632,7 +1695,7 @@ export function AttemptPage({ id, token }: { id: string; token: string }) {
                   setDialog({ type: "establish" });
                 }}
               >
-                Establish Plant or group
+                {t("cuttingDetails.establishPlantOrGroup")}
               </button>
             ) : undefined
           }
@@ -1645,7 +1708,7 @@ export function AttemptPage({ id, token }: { id: string; token: string }) {
                   setDialog({ type: "observe" });
                 }}
               >
-                Log rooting observation
+                {t("cuttingDetails.logRootingObservation")}
               </button>
             ) : undefined
           }
@@ -1658,7 +1721,9 @@ export function AttemptPage({ id, token }: { id: string; token: string }) {
           }
           overflow={
             active ? (
-              <OverflowMenu ariaLabel="More rooting attempt actions">
+              <OverflowMenu
+                ariaLabel={t("cuttingDetails.moreRootingAttemptActions")}
+              >
                 <PlanLink kind="propagation_attempt" id={id} />
               </OverflowMenu>
             ) : undefined
@@ -1676,52 +1741,52 @@ export function AttemptPage({ id, token }: { id: string; token: string }) {
                   <>
                     <section aria-labelledby="rooting-overview">
                       <h3 id="rooting-overview" ref={overview} tabIndex={-1}>
-                        Rooting overview
+                        {t("cuttingDetails.rootingOverview")}
                       </h3>
                       <dl className="record-facts">
                         {attempt.ended_on && (
                           <div>
-                            <dt>Ended on</dt>
+                            <dt>{t("cuttingDetails.endedOn")}</dt>
                             <dd>{formatPartialDate(attempt.ended_on)}</dd>
                           </div>
                         )}
                         {attempt.substrate && (
                           <div>
-                            <dt>Substrate</dt>
+                            <dt>{t("cuttingDetails.substrate")}</dt>
                             <dd>{attempt.substrate}</dd>
                           </div>
                         )}
                         {attempt.hormone_treatment && (
                           <div>
-                            <dt>Hormone treatment</dt>
+                            <dt>{t("cuttingDetails.hormoneTreatment")}</dt>
                             <dd>{attempt.hormone_treatment}</dd>
                           </div>
                         )}
                         {attempt.container && (
                           <div>
-                            <dt>Container</dt>
+                            <dt>{t("cuttingDetails.container")}</dt>
                             <dd>{attempt.container}</dd>
                           </div>
                         )}
                         {attempt.environment && (
                           <div>
-                            <dt>Environment</dt>
+                            <dt>{t("cuttingDetails.environment")}</dt>
                             <dd>{attempt.environment}</dd>
                           </div>
                         )}
                         {attempt.location_id && (
                           <div>
-                            <dt>Location</dt>
+                            <dt>{t("cuttingDetails.location")}</dt>
                             <dd>
                               <a href={`#/locations/${attempt.location_id}`}>
-                                Open rooting location
+                                {t("cuttingDetails.openRootingLocation")}
                               </a>
                             </dd>
                           </div>
                         )}
                         {attempt.notes && (
                           <div>
-                            <dt>Notes</dt>
+                            <dt>{t("cuttingDetails.notes")}</dt>
                             <dd>{attempt.notes}</dd>
                           </div>
                         )}
@@ -1739,7 +1804,7 @@ export function AttemptPage({ id, token }: { id: string; token: string }) {
                                 });
                             }}
                           >
-                            Undo starting attempt
+                            {t("cuttingDetails.undoStartingAttempt")}
                           </button>
                         </p>
                       )}
@@ -1752,7 +1817,14 @@ export function AttemptPage({ id, token }: { id: string; token: string }) {
                         summary.state === "ready"
                           ? [
                               {
-                                label: `${String(summary.value.offspring.length)} established offspring`,
+                                label: t(
+                                  "cuttingDetails.establishedOffspring",
+                                  {
+                                    length: String(
+                                      summary.value.offspring.length,
+                                    ),
+                                  },
+                                ),
                                 href: `#/cuttings/attempts/${id}?tab=offspring`,
                                 onClick: (event) => {
                                   event.preventDefault();
@@ -1778,8 +1850,15 @@ export function AttemptPage({ id, token }: { id: string; token: string }) {
                     recordedElsewhere={
                       <>
                         {attempt.observations.length > 0
-                          ? `${String(attempt.observations.length)} rooting ${attempt.observations.length === 1 ? "observation" : "observations"} recorded. `
-                          : "No rooting observations recorded yet. "}
+                          ? t("cuttingDetails.rootingRecorded", {
+                              length: String(attempt.observations.length),
+                              value: t("cuttingDetails.observationsCount", {
+                                count: attempt.observations.length,
+                              }),
+                            })
+                          : t(
+                              "cuttingDetails.noRootingObservationsRecordedYet",
+                            )}
                         <a
                           href={`#/cuttings/attempts/${id}?tab=observations`}
                           onClick={(event) => {
@@ -1787,7 +1866,7 @@ export function AttemptPage({ id, token }: { id: string; token: string }) {
                             setTab("observations");
                           }}
                         >
-                          Open Observations
+                          {t("cuttingDetails.openObservations")}
                         </a>
                       </>
                     }
@@ -1804,7 +1883,9 @@ export function AttemptPage({ id, token }: { id: string; token: string }) {
               className="detail-tab-panel"
             >
               <section aria-labelledby="rooting-timeline">
-                <h3 id="rooting-timeline">Rooting observations</h3>
+                <h3 id="rooting-timeline">
+                  {t("cuttingDetails.rootingObservations")}
+                </h3>
                 {attempt.observations.length ? (
                   <ol className="lineage-list">
                     {attempt.observations.map((item) => (
@@ -1813,7 +1894,9 @@ export function AttemptPage({ id, token }: { id: string; token: string }) {
                         {" · "}
                         {formatPartialDate(item.observed_on ?? null)}
                         {item.rooted_count != null &&
-                          ` · ${String(item.rooted_count)} rooted`}
+                          t("cuttingDetails.rootedCountRooted", {
+                            rooted_count: String(item.rooted_count),
+                          })}
                         {item.notes && <p>{item.notes}</p>}
                         {editable && (
                           <button
@@ -1823,14 +1906,16 @@ export function AttemptPage({ id, token }: { id: string; token: string }) {
                               setDialog({ type: "observe", observation: item });
                             }}
                           >
-                            Correct observation
+                            {t("cuttingDetails.correctObservation")}
                           </button>
                         )}
                       </li>
                     ))}
                   </ol>
                 ) : (
-                  <EmptyState>No rooting observations recorded.</EmptyState>
+                  <EmptyState>
+                    {t("cuttingDetails.noRootingObservationsRecorded")}
+                  </EmptyState>
                 )}
               </section>
             </div>
@@ -1843,13 +1928,17 @@ export function AttemptPage({ id, token }: { id: string; token: string }) {
               className="detail-tab-panel"
             >
               <section aria-labelledby="rooting-offspring">
-                <h3 id="rooting-offspring">Established offspring</h3>
+                <h3 id="rooting-offspring">
+                  {t("cuttingDetails.establishedOffspringPlain")}
+                </h3>
                 {summary.state === "loading" && (
-                  <LoadingState>Loading offspring…</LoadingState>
+                  <LoadingState>
+                    {t("cuttingDetails.loadingOffspring")}
+                  </LoadingState>
                 )}
                 {summary.state === "error" && (
                   <ErrorState onRetry={retrySummary}>
-                    Could not load offspring.
+                    {t("cuttingDetails.couldNotLoadOffspring")}
                   </ErrorState>
                 )}
                 {summary.state === "ready" &&
@@ -1858,11 +1947,17 @@ export function AttemptPage({ id, token }: { id: string; token: string }) {
                       {summary.value.offspring.map((item) => (
                         <RecordChildCard
                           key={item.id}
-                          kind={item.kind === "plant" ? "Plant" : "Plant group"}
+                          kind={
+                            item.kind === "plant"
+                              ? t("cuttingDetails.plant")
+                              : t("cuttingDetails.plantGroup")
+                          }
                           href={`#/${item.kind === "plant" ? "plants" : "plant-groups"}/${item.id}`}
                           title={
                             item.label ??
-                            (item.kind === "plant" ? "Plant" : "Plant group")
+                            (item.kind === "plant"
+                              ? t("cuttingDetails.plant")
+                              : t("cuttingDetails.plantGroup"))
                           }
                           status={item.lifecycle}
                           statusLabel={lifecycleLabel(item.lifecycle)}
@@ -1880,7 +1975,7 @@ export function AttemptPage({ id, token }: { id: string; token: string }) {
                                     });
                                 }}
                               >
-                                Undo establishment
+                                {t("cuttingDetails.undoEstablishment")}
                               </button>
                             ) : undefined
                           }
@@ -1888,7 +1983,9 @@ export function AttemptPage({ id, token }: { id: string; token: string }) {
                       ))}
                     </div>
                   ) : (
-                    <EmptyState>No established offspring.</EmptyState>
+                    <EmptyState>
+                      {t("cuttingDetails.noEstablishedOffspring")}
+                    </EmptyState>
                   ))}
               </section>
             </div>

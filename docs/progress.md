@@ -2,6 +2,27 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-04 — Frontend message catalogs and i18n guard (`I18N-001`, batch 16d)
+
+- Branch `feat/i18n-001` (writer `claude-i18n-001`), built on `feat/acquisition-001` at `4123c5e`
+  until batch 16c is on `main`. `I18N-001` is registered after `UX-TODAY-001` (`implemented`,
+  `best-effort` in `docs/release/scope-v1.json`; [ADR 0015](decisions/0015-frontend-i18n.md),
+  [developer guide](develop/i18n.md), [handoff](archive/I18N-001/handoff.md)). No migration, no
+  backend change.
+- `frontend/src/i18n/`: react-intl 12.2.3 behind `getT(catalog)` / `t.rich`, `AppRoot` +
+  `I18nProvider` around every production root (`<html lang>`), per-area English catalogs
+  precompiled by the `florabase-i18n-catalogs` Vite plugin (runtime parser aliased away), and
+  `format.ts` for dates, numbers, region names and partial dates with each call site's previous
+  locale (app `en-GB` or device).
+- About 5,700 messages in 45 area catalogs; count-dependent nouns are ICU plurals; SVG paths,
+  keyboard keys, plugin and error class names, API kind codes and CSS stay literal.
+- Guards: local ESLint rule `florabase/no-literal-ui-string` (with RuleTester test) and
+  `src/i18n/catalogs.test.ts` (missing, unused and non-literal keys).
+- Verification so far: `tsc -b`, `eslint .`, `prettier --check .`, whole frontend Vitest suite
+  green with no test rewritten to keys; entry bundle 92.04 → about 105 kB gzip. Pending on the
+  operator machine: merge of `main` after 16c, independent review, fresh canonical FULL, and
+  1440/390 px screenshots of Plant, Seed lot and Settings.
+
 ## 2026-12-04 — BETA-SECURITY-001 Alpine OpenSSL + BusyBox refresh (PostgreSQL `.7`)
 
 - On `fix/alpine-openssl-busybox` from `origin/main` `6022c4d` (writer `neon-alpine-openssl-busybox`):

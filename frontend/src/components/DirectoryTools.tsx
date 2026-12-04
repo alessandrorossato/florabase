@@ -3,6 +3,9 @@ import { ActionButton, IconButton } from "./Action";
 import { useId, useState, type ReactNode } from "react";
 import { DirectorySearch } from "./ReferenceUI";
 import { TaskDialog } from "./TaskDialog";
+import { getT } from "../i18n";
+import { componentsCatalog } from "../i18n/catalogs/components";
+const t = getT(componentsCatalog);
 
 export interface ActiveDirectoryFilter {
   label: string;
@@ -46,7 +49,7 @@ export function DirectoryTools({
       <div
         className="directory-tools"
         role="group"
-        aria-label={`${name} toolbar`}
+        aria-label={t("directoryTools.toolbar", { name })}
       >
         {search}
         {presentation}
@@ -63,8 +66,11 @@ export function DirectoryTools({
               setOpen(true);
             }}
           >
-            Filters
-            {activeFilters.length ? ` (${String(activeFilters.length)})` : ""}
+            {t("directoryTools.filters", {
+              value: activeFilters.length
+                ? ` (${String(activeFilters.length)})`
+                : "",
+            })}
           </ActionButton>
         )}
         {savedViews}
@@ -76,7 +82,9 @@ export function DirectoryTools({
         <div
           className="directory-filter-summary"
           role={activeFilters.length ? "group" : undefined}
-          aria-label={activeFilters.length ? "Active filters" : undefined}
+          aria-label={
+            activeFilters.length ? t("directoryTools.activeFilters") : undefined
+          }
           aria-hidden={activeFilters.length ? undefined : true}
         >
           {activeFilters.map((filter) => (
@@ -84,7 +92,9 @@ export function DirectoryTools({
               type="button"
               className="button--quiet control-action"
               key={filter.label}
-              aria-label={`Remove ${filter.label.toLowerCase()} filter`}
+              aria-label={t("directoryTools.removeFilter", {
+                lowerCase: filter.label.toLowerCase(),
+              })}
               onClick={filter.onRemove}
             >
               <span>
@@ -98,7 +108,7 @@ export function DirectoryTools({
       {open && (
         <TaskDialog
           id={id}
-          title={`${name} filters`}
+          title={t("directoryTools.nameFilters", { name })}
           className="directory-filter-drawer"
           dismissOnBackdrop
           onClose={() => {
@@ -106,12 +116,12 @@ export function DirectoryTools({
           }}
         >
           <div className="section-heading">
-            <h3>Filters</h3>
+            <h3>{t("directoryTools.filtersPlain")}</h3>
             <IconButton
               icon="close"
-              label="Close"
-              tooltip={`Close ${name} filters`}
-              visibleLabel="Close"
+              label={t("directoryTools.close")}
+              tooltip={t("directoryTools.closeFilters", { name })}
+              visibleLabel={t("directoryTools.close")}
               className="button--quiet"
               onClick={() => {
                 setOpen(false);
@@ -120,7 +130,7 @@ export function DirectoryTools({
           </div>
           <div className="directory-filter-fields">{filters}</div>
           <p className="field-help">
-            Filters apply as you choose. Search stays unchanged.
+            {t("directoryTools.filtersApplyAsYouChoose")}
           </p>
           <div className="actions">
             {activeFilters.length > 0 && onReset && (
@@ -129,7 +139,7 @@ export function DirectoryTools({
                 className="button--secondary"
                 onClick={onReset}
               >
-                Reset filters
+                {t("directoryTools.resetFilters")}
               </button>
             )}
             <ActionButton
@@ -139,7 +149,7 @@ export function DirectoryTools({
                 setOpen(false);
               }}
             >
-              Done
+              {t("directoryTools.done")}
             </ActionButton>
           </div>
         </TaskDialog>

@@ -35,6 +35,9 @@ import {
 } from "./state";
 import "./taxonomy.css";
 import "./explorer.css";
+import { getT } from "../i18n";
+import { taxonomyCatalog } from "../i18n/catalogs/taxonomy";
+const t = getT(taxonomyCatalog);
 
 const major = new Set([
   "kingdom",
@@ -79,7 +82,7 @@ function Branch({
             type="button"
             className="taxonomy-disclosure"
             aria-expanded={open}
-            aria-label={`${open ? "Collapse" : "Expand"} ${node.taxon.scientific_name}`}
+            aria-label={`${open ? t("taxonomyScreen.collapse") : t("taxonomyScreen.expand")} ${node.taxon.scientific_name}`}
             onClick={() => {
               toggle(id);
             }}
@@ -92,7 +95,12 @@ function Branch({
         <button
           type="button"
           className="taxonomy-node"
-          aria-label={`${node.taxon.scientific_name} ${node.taxon.rank} ${String(node.counts.represented)} ${node.counts.represented === 1 ? "identity" : "identities"}${selected === id ? " Selected" : ""}`}
+          aria-label={t("taxonomyScreen.nodeLabel", {
+            name: node.taxon.scientific_name,
+            rank: node.taxon.rank,
+            count: node.counts.represented,
+            selected: selected === id ? "yes" : "no",
+          })}
           aria-pressed={selected === id}
           onClick={() => {
             select(id);
@@ -114,10 +122,14 @@ function Branch({
             {node.counts.represented}
             <span className="sr-only">
               {" "}
-              {node.counts.represented === 1 ? "identity" : "identities"}
+              {t("taxonomyScreen.identities", {
+                count: node.counts.represented,
+              })}
             </span>
           </span>
-          {selected === id && <span className="sr-only">Selected</span>}
+          {selected === id && (
+            <span className="sr-only">{t("taxonomyScreen.selected")}</span>
+          )}
         </button>
       </div>
       {open && descendants.length > 0 && (
@@ -183,7 +195,7 @@ function IdentityReview({
   return (
     <div className="taxonomy-review">
       <header className="taxonomy-inspector-heading">
-        <p className="eyebrow">Botanical identity</p>
+        <p className="eyebrow">{t("taxonomyScreen.botanicalIdentity")}</p>
         <h3>
           <BotanicalName
             label={result?.data?.display_label ?? identity.display_label}
@@ -193,22 +205,28 @@ function IdentityReview({
           />
         </h3>
         <p className="taxonomy-meta">
-          {commonName ? `${commonName} · ` : ""}
-          {representation[identity.representation]} ·{" "}
-          {identity.retained_records} retained{" "}
-          {identity.retained_records === 1 ? "record" : "records"}
+          {t("taxonomyScreen.retained", {
+            value: commonName ? `${commonName} · ` : "",
+            value2: representation[identity.representation],
+            retained_records: String(identity.retained_records),
+            value3: t("taxonomyScreen.records", {
+              count: identity.retained_records,
+            }),
+          })}
         </p>
       </header>
       <a
         className="taxonomy-identity-link"
         href={taxonomyIdentityHash(identity.id, state, true)}
       >
-        Open botanical identity →
+        {t("taxonomyScreen.openBotanicalIdentity")}
       </a>
-      {!result && <p role="status">Loading botanical identity…</p>}
+      {!result && (
+        <p role="status">{t("taxonomyScreen.loadingBotanicalIdentity")}</p>
+      )}
       {result?.failed && (
         <div role="alert">
-          <p>Could not load this botanical identity.</p>
+          <p>{t("taxonomyScreen.couldNotLoadThisBotanical")}</p>
           <ActionButton
             variant="secondary"
             onClick={() => {
@@ -216,7 +234,7 @@ function IdentityReview({
               setAttempt(attempt + 1);
             }}
           >
-            Retry identity
+            {t("taxonomyScreen.retryIdentity")}
           </ActionButton>
         </div>
       )}
@@ -362,7 +380,7 @@ function CollectionTree({
       className={`taxonomy-workspace${state.view === "tree" && !reviewing ? " taxonomy-workspace--graph" : ""}${!detailsOpen ? " taxonomy-workspace--wide" : ""}`}
     >
       <section
-        aria-label="Taxonomic tree"
+        aria-label={t("taxonomyScreen.taxonomicTree")}
         className="taxonomy-browser"
         ref={browser}
         tabIndex={-1}
@@ -370,7 +388,7 @@ function CollectionTree({
         <div
           className="taxonomy-browser-tabs"
           role="group"
-          aria-label="Taxonomy presentation"
+          aria-label={t("taxonomyScreen.taxonomyPresentation")}
         >
           <button
             type="button"
@@ -380,7 +398,9 @@ function CollectionTree({
               update({ ...state, panel: undefined, identity: undefined });
             }}
           >
-            {state.view === "tree" ? "Represented" : "Classification"}{" "}
+            {state.view === "tree"
+              ? t("taxonomyScreen.represented")
+              : t("taxonomyScreen.classification")}{" "}
             <span>
               {data.source_available
                 ? data.counts.represented - data.unresolved
@@ -394,7 +414,9 @@ function CollectionTree({
               update({ ...state, panel: "unresolved" });
             }}
           >
-            {data.source_available ? "Needs review" : "Local identities"}{" "}
+            {data.source_available
+              ? t("taxonomyScreen.needsReview")
+              : t("taxonomyScreen.localIdentities")}{" "}
             <span>{unresolved.length}</span>
           </button>
         </div>
@@ -415,16 +437,17 @@ function CollectionTree({
           <>
             <div className="taxonomy-list-meta">
               <span>
-                {data.counts.represented} represented ·{" "}
-                {
-                  data.nodes.filter((node) => node.taxon.rank === "family")
-                    .length
-                }{" "}
-                placed families
+                {t("taxonomyScreen.representedPlacedFamilies", {
+                  represented: String(data.counts.represented),
+                  length: String(
+                    data.nodes.filter((node) => node.taxon.rank === "family")
+                      .length,
+                  ),
+                })}
               </span>
             </div>
             <div className="taxonomy-tree-tools">
-              <span>Counts are distinct identities</span>
+              <span>{t("taxonomyScreen.countsAreDistinctIdentities")}</span>
               <button
                 type="button"
                 onClick={() => {
@@ -436,7 +459,7 @@ function CollectionTree({
                   setClosed(new Set());
                 }}
               >
-                Expand all
+                {t("taxonomyScreen.expandAll")}
               </button>
               <button
                 type="button"
@@ -449,13 +472,13 @@ function CollectionTree({
                   );
                 }}
               >
-                Collapse all
+                {t("taxonomyScreen.collapseAll")}
               </button>
             </div>
             <div className="taxonomy-tree-scroll">
               <ul
                 className="taxonomy-branches taxonomy-branches--root"
-                aria-label="Taxonomic classification"
+                aria-label={t("taxonomyScreen.taxonomicClassification")}
               >
                 {(children.get(null) ?? []).map((node) => (
                   <Branch
@@ -485,20 +508,24 @@ function CollectionTree({
               {!data.nodes.length && (
                 <p className="taxonomy-empty">
                   {data.counts.represented
-                    ? "No identities under these filters have confirmed taxonomy placement."
-                    : "No represented identities match these filters."}
+                    ? t("taxonomyScreen.noIdentitiesUnderTheseFilters")
+                    : t("taxonomyScreen.noRepresentedIdentitiesMatchThese")}
                 </p>
               )}
             </div>
             <div className="taxonomy-browser-footer">
-              <span>{data.unresolved} unresolved</span>
+              <span>
+                {t("taxonomyScreen.unresolved", {
+                  unresolved: String(data.unresolved),
+                })}
+              </span>
               <button
                 type="button"
                 onClick={() => {
                   update({ ...state, panel: "unresolved" });
                 }}
               >
-                Review links →
+                {t("taxonomyScreen.reviewLinks")}
               </button>
             </div>
           </>
@@ -508,19 +535,18 @@ function CollectionTree({
               <span>
                 {unresolved.length}{" "}
                 {data.source_available
-                  ? "unresolved identities"
-                  : "local identities"}
+                  ? t("taxonomyScreen.unresolvedIdentities")
+                  : t("taxonomyScreen.localIdentitiesLowercase")}
               </span>
             </div>
             {data.source_available && (
               <p className="taxonomy-list-help">
-                Unlinked, stale or unavailable placement. Local names stay
-                unchanged.
+                {t("taxonomyScreen.unlinkedStaleOrUnavailablePlacement")}
               </p>
             )}
             <ul
               className="taxonomy-review-list"
-              aria-label="Unresolved taxonomy"
+              aria-label={t("taxonomyScreen.unresolvedTaxonomy")}
             >
               {unresolved.map((identity) => (
                 <li key={identity.id}>
@@ -552,7 +578,10 @@ function CollectionTree({
                     </span>
                     <span className="taxonomy-count">
                       {identity.retained_records}
-                      <span className="sr-only"> retained records</span>
+                      <span className="sr-only">
+                        {" "}
+                        {t("taxonomyScreen.retainedRecords")}
+                      </span>
                     </span>
                   </button>
                 </li>
@@ -560,7 +589,7 @@ function CollectionTree({
             </ul>
             {!unresolved.length && (
               <p className="taxonomy-empty">
-                No unresolved identities match these filters.
+                {t("taxonomyScreen.noUnresolvedIdentitiesMatchThese")}
               </p>
             )}
           </>
@@ -572,11 +601,11 @@ function CollectionTree({
             jump(inspector.current);
           }}
         >
-          Inspect selection ↓
+          {t("taxonomyScreen.inspectSelection")}
         </ActionButton>
       </section>
       <section
-        aria-label="Selected taxon detail"
+        aria-label={t("taxonomyScreen.selectedTaxonDetail")}
         className="taxonomy-inspector"
         hidden={state.view === "tree" && !reviewing && !detailsOpen}
         ref={inspector}
@@ -589,7 +618,7 @@ function CollectionTree({
             jump(browser.current);
           }}
         >
-          ↑ Back to hierarchy
+          {t("taxonomyScreen.backToHierarchy")}
         </ActionButton>
         {reviewing ? (
           selectedIdentity ? (
@@ -609,18 +638,18 @@ function CollectionTree({
           ) : (
             <p className="taxonomy-empty">
               {state.identity
-                ? "Selected identity is no longer eligible under these filters."
-                : "Select an identity to review its source link."}
+                ? t("taxonomyScreen.selectedIdentityIsNoLonger")
+                : t("taxonomyScreen.selectAnIdentityToReview")}
             </p>
           )
         ) : !selected ? (
           <div className="taxonomy-empty">
             <h3>
               {state.taxon
-                ? "Selected taxon is missing or no longer eligible under these filters."
-                : "Select a taxon"}
+                ? t("taxonomyScreen.selectedTaxonIsMissingOr")
+                : t("taxonomyScreen.selectATaxon")}
             </h3>
-            <p>Inspect its source classification and represented identities.</p>
+            <p>{t("taxonomyScreen.inspectItsSourceClassificationAnd")}</p>
           </div>
         ) : (
           <>
@@ -630,25 +659,26 @@ function CollectionTree({
                 {selected.taxon.scientific_name}
               </h3>
               <p className="taxonomy-meta">
-                {selected.taxon.authorship || "Authorship not supplied"}
+                {selected.taxon.authorship ||
+                  t("taxonomyScreen.authorshipNotSupplied")}
               </p>
               <span className="taxonomy-source-status">
-                Accepted source concept
+                {t("taxonomyScreen.acceptedSourceConcept")}
               </span>
             </header>
             <dl className="taxonomy-source-facts">
               <div>
-                <dt>Rank</dt>
+                <dt>{t("taxonomyScreen.rank")}</dt>
                 <dd>{selected.taxon.rank}</dd>
               </div>
               <div>
-                <dt>WFO identifier</dt>
+                <dt>{t("taxonomyScreen.wfoIdentifier")}</dt>
                 <dd>
                   <code>{selected.taxon.source_taxon_id}</code>
                 </dd>
               </div>
               <div>
-                <dt>Source version</dt>
+                <dt>{t("taxonomyScreen.sourceVersion")}</dt>
                 <dd>{data.source?.version}</dd>
               </div>
             </dl>
@@ -669,10 +699,10 @@ function CollectionTree({
               state={state}
             />
             <nav
-              aria-label="Source classification"
+              aria-label={t("taxonomyScreen.sourceClassification")}
               className="taxonomy-classification"
             >
-              <h4>Full classification path</h4>
+              <h4>{t("taxonomyScreen.fullClassificationPath")}</h4>
               <ol>
                 {path.map((node) => (
                   <li key={node.taxon.source_taxon_id}>
@@ -696,7 +726,11 @@ function CollectionTree({
             </nav>
             {genera.length > 0 && (
               <details className="taxonomy-genera">
-                <summary>Represented genera ({genera.length})</summary>
+                <summary>
+                  {t("taxonomyScreen.representedGenera", {
+                    length: String(genera.length),
+                  })}
+                </summary>
                 <ul>
                   {genera.map((node) => (
                     <li key={node.taxon.source_taxon_id}>
@@ -715,8 +749,7 @@ function CollectionTree({
               </details>
             )}
             <p className="taxonomy-meta taxonomy-boundary">
-              Classification does not measure genetic distance or recorded
-              material Lineage.
+              {t("taxonomyScreen.classificationDoesNotMeasureGenetic")}
             </p>
           </>
         )}
@@ -728,7 +761,7 @@ function CollectionTree({
               select("");
             }}
           >
-            Clear selected taxon
+            {t("taxonomyScreen.clearSelectedTaxon")}
           </button>
         )}
       </section>
@@ -754,7 +787,7 @@ export function TaxonomyScreen() {
     )
       void document.exitFullscreen().catch(() => {
         if (document.fullscreenElement === fullscreenHost.current)
-          setFullscreenNotice("Use your browser's fullscreen control to exit.");
+          setFullscreenNotice(t("taxonomyScreen.useYourBrowserSFullscreen"));
       });
     nativeFullscreen.current = false;
   }, []);
@@ -768,7 +801,7 @@ export function TaxonomyScreen() {
       if (!host?.isConnected) return;
       setFullscreen(true);
       setFullscreenNotice(
-        "Browser fullscreen unavailable; using a full viewport workspace.",
+        t("taxonomyScreen.browserFullscreenUnavailableUsingA"),
       );
     };
     if (host && typeof host.requestFullscreen === "function") {
@@ -855,8 +888,8 @@ export function TaxonomyScreen() {
               data: previous?.key === key ? previous.data : undefined,
               error:
                 error instanceof ApiError && error.status === 409
-                  ? "Collection exceeds the taxonomy limit. Narrow the representation or record filters."
-                  : "Could not load collection taxonomy.",
+                  ? t("taxonomyScreen.collectionExceedsTheTaxonomyLimit")
+                  : t("taxonomyScreen.couldNotLoadCollectionTaxonomy"),
             }));
         });
     }, 150);
@@ -884,10 +917,10 @@ export function TaxonomyScreen() {
     ...(state.scope !== "all"
       ? [
           {
-            label: "Representation",
+            label: t("taxonomyScreen.representation"),
             value:
               scopes.find((scope) => scope.value === state.scope)?.label ??
-              "All represented",
+              t("taxonomyScreen.allRepresented"),
             onRemove: () => {
               update({ ...state, scope: "all" });
             },
@@ -906,12 +939,12 @@ export function TaxonomyScreen() {
     })),
   ];
   for (const [key, label] of [
-    ["branch", "Hierarchy focus"],
-    ["status", "Source placement"],
-    ["media", "Stored thumbnail"],
-    ["through", "Tree depth"],
-    ["ranks", "List ranks"],
-    ["photos", "Node thumbnails"],
+    ["branch", t("taxonomyScreen.hierarchyFocus")],
+    ["status", t("taxonomyScreen.sourcePlacement")],
+    ["media", t("taxonomyScreen.storedThumbnail")],
+    ["through", t("taxonomyScreen.treeDepth")],
+    ["ranks", t("taxonomyScreen.listRanks")],
+    ["photos", t("taxonomyScreen.nodeThumbnails")],
   ] as const) {
     const value = state[key];
     if (value)
@@ -952,32 +985,36 @@ export function TaxonomyScreen() {
       className={`taxonomy-screen taxonomy-refined${state.view === "tree" ? " taxonomy-screen--tree" : ""}`}
     >
       <TaskDialog
-        title="Collection taxonomy workspace"
+        title={t("taxonomyScreen.collectionTaxonomyWorkspace")}
         modal={fullscreen}
         onClose={leaveFullscreen}
         className={`taxonomy-stage${fullscreen ? " taxonomy-stage--fullscreen" : ""}`}
       >
         <Breadcrumbs
           items={[
-            { label: "Explore", href: "#/explore" },
-            { label: "Taxonomy" },
+            { label: t("taxonomyScreen.explore"), href: "#/explore" },
+            { label: t("taxonomyScreen.taxonomy") },
           ]}
         />
         <PageHeader
           eyebrow=""
-          title="Taxonomy"
+          title={t("taxonomyScreen.taxonomy")}
           titleId="taxonomy-title"
-          description="Classification of the botanical identities in your collection."
+          description={t(
+            "taxonomyScreen.classificationOfTheBotanicalIdentities",
+          )}
           directory
           tools={
             <DirectoryTools
-              name="Taxonomy"
+              name={t("taxonomyScreen.taxonomy")}
               search={
                 <>
                   <DirectorySearch
                     id="taxonomy-query"
-                    label="Search collection taxonomy"
-                    placeholder="Search identities, genera, families…"
+                    label={t("taxonomyScreen.searchCollectionTaxonomy")}
+                    placeholder={t(
+                      "taxonomyScreen.searchIdentitiesGeneraFamilies",
+                    )}
                     value={state.q}
                     hideLabel
                     maxLength={200}
@@ -996,7 +1033,7 @@ export function TaxonomyScreen() {
                           update({ ...state, view: undefined });
                         }}
                       >
-                        List
+                        {t("taxonomyScreen.list")}
                       </ActionButton>
                     ) : (
                       <ActionButton
@@ -1006,7 +1043,7 @@ export function TaxonomyScreen() {
                           update({ ...state, view: "tree" });
                         }}
                       >
-                        Tree explorer
+                        {t("taxonomyScreen.treeExplorer")}
                       </ActionButton>
                     )}
                   </div>
@@ -1031,45 +1068,42 @@ export function TaxonomyScreen() {
               }
             >
               {!data
-                ? "Checking WFO source…"
+                ? t("taxonomyScreen.checkingWfoSource")
                 : data.source_available
-                  ? "WFO source available"
+                  ? t("taxonomyScreen.wfoSourceAvailable")
                   : preparingSource
-                    ? "WFO source preparing…"
+                    ? t("taxonomyScreen.wfoSourcePreparing")
                     : missingSource
-                      ? "WFO source not installed"
-                      : "WFO source unavailable"}
+                      ? t("taxonomyScreen.wfoSourceNotInstalled")
+                      : t("taxonomyScreen.wfoSourceUnavailable")}
             </span>
             {data?.source && (
               <details>
                 <summary>{data.source.version}</summary>
                 <p>{data.source.citation}</p>
                 <p>
-                  Snapshot checksum: <code>{data.source.checksum}</code>
+                  {t("taxonomyScreen.snapshotChecksum")}{" "}
+                  <code>{data.source.checksum}</code>
                 </p>
                 <a
                   href="https://zenodo.org/records/20782718"
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Source release
+                  {t("taxonomyScreen.sourceRelease")}
                 </a>{" "}
                 ·{" "}
                 <a href={data.source.license} target="_blank" rel="noreferrer">
-                  CC0
+                  {"CC0"}
                 </a>
               </details>
             )}
           </div>
           <OverflowMenu
-            label="About taxonomy search"
-            ariaLabel="About taxonomy search"
+            label={t("taxonomyScreen.aboutTaxonomySearch")}
+            ariaLabel={t("taxonomyScreen.aboutTaxonomySearch")}
           >
-            <p>
-              Collection search is separate from explicit WFO candidate
-              matching. Filters retain distinct identity counts and
-              source-backed classification.
-            </p>
+            <p>{t("taxonomyScreen.collectionSearchIsSeparateFrom")}</p>
           </OverflowMenu>
         </div>
         {fullscreenNotice && (
@@ -1085,16 +1119,17 @@ export function TaxonomyScreen() {
               icon="maximize"
               onClick={leaveFullscreen}
             >
-              Exit fullscreen
+              {t("taxonomyScreen.exitFullscreen")}
             </ActionButton>
           )}
         {state.view === "tree" && data && !data.source_available && (
           <p className="taxonomy-meta">
-            The diagram needs the configured WFO source. Local identities and
-            saved link evidence remain below; Classification remains available.
+            {t("taxonomyScreen.theDiagramNeedsTheConfigured")}
           </p>
         )}
-        {!current && <p role="status">Loading collection taxonomy…</p>}
+        {!current && (
+          <p role="status">{t("taxonomyScreen.loadingCollectionTaxonomy")}</p>
+        )}
         {current?.error && (
           <div role="alert" className="taxonomy-source-notice">
             <p>{current.error}</p>
@@ -1105,29 +1140,30 @@ export function TaxonomyScreen() {
                 setAttempt(attempt + 1);
               }}
             >
-              Retry taxonomy
+              {t("taxonomyScreen.retryTaxonomy")}
             </ActionButton>
           </div>
         )}
         {data && (
           <>
             <p className="sr-only" role="status">
-              {data.counts.represented} represented identities ·{" "}
-              {data.unresolved} unresolved taxonomy
+              {t("taxonomyScreen.representedIdentitiesUnresolvedTaxonomy", {
+                represented: String(data.counts.represented),
+                unresolved: String(data.unresolved),
+              })}
             </p>
             {!data.source_available && (
               <div className="taxonomy-source-notice">
                 <p>
                   <strong>
                     {preparingSource
-                      ? "Reference data is being prepared…"
+                      ? t("taxonomyScreen.referenceDataIsBeingPrepared")
                       : missingSource
-                        ? "The optional WFO source is not installed."
-                        : "Taxonomy source error."}
+                        ? t("taxonomyScreen.theOptionalWfoSourceIs")
+                        : t("taxonomyScreen.taxonomySourceError")}
                   </strong>{" "}
-                  {preparingSource ? null : data.message} Local identities and
-                  retained confirmation evidence remain accessible. Matching
-                  needs the local source.
+                  {preparingSource ? null : data.message}{" "}
+                  {t("taxonomyScreen.localIdentitiesAndRetainedConfirmation")}
                 </p>
                 <ActionButton
                   icon="refresh"
@@ -1136,12 +1172,14 @@ export function TaxonomyScreen() {
                     setAttempt(attempt + 1);
                   }}
                 >
-                  Retry source
+                  {t("taxonomyScreen.retrySource")}
                 </ActionButton>
                 <span className="taxonomy-meta">
                   {preparingSource
-                    ? "Retry checks whether background preparation has finished."
-                    : "Retry rechecks the configured source; it does not install WFO."}
+                    ? t(
+                        "taxonomyScreen.retryChecksWhetherBackgroundPreparation",
+                      )
+                    : t("taxonomyScreen.retryRechecksTheConfiguredSource")}
                 </span>
               </div>
             )}

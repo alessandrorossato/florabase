@@ -11,6 +11,9 @@ import {
   requestProtectedBlob,
   type ProtectedRequestCapability,
 } from "../auth/api";
+import { getT } from "../i18n";
+import { occurrenceMapCatalog } from "../i18n/catalogs/occurrenceMap";
+const t = getT(occurrenceMapCatalog);
 
 export const EMPTY_TILE = Util.emptyImageUrl;
 export interface TileStatus {
@@ -109,7 +112,10 @@ export class EvidenceTiles extends GridLayer {
   private async load(job: Job): Promise<void> {
     if (!this.capability.isAuthorized() || this.cancelled(job)) {
       job.state = "failed";
-      job.done(new Error("Occurrence tile suspended"), job.image);
+      job.done(
+        new Error(t("evidenceTiles.occurrenceTileSuspended")),
+        job.image,
+      );
       this.notify();
       return;
     }
@@ -140,7 +146,7 @@ export class EvidenceTiles extends GridLayer {
       job.image.onerror = () => {
         if (!job.controller.signal.aborted) {
           job.state = "failed";
-          job.done(new Error("Invalid tile image"), job.image);
+          job.done(new Error(t("evidenceTiles.invalidTileImage")), job.image);
           this.notify();
         }
       };
@@ -152,7 +158,7 @@ export class EvidenceTiles extends GridLayer {
         job.done(
           error instanceof Error
             ? error
-            : new Error("Occurrence tile suspended"),
+            : new Error(t("evidenceTiles.occurrenceTileSuspended")),
           job.image,
         );
         this.notify();
@@ -162,7 +168,7 @@ export class EvidenceTiles extends GridLayer {
         if (error.status === 401) {
           job.state = "failed";
           job.done(
-            new Error("Occurrence tile authentication required"),
+            new Error(t("evidenceTiles.occurrenceTileAuthenticationRequired")),
             job.image,
           );
           this.notify();
@@ -188,7 +194,11 @@ export class EvidenceTiles extends GridLayer {
         }
         job.state = [404, 409].includes(error.status) ? "missing" : "failed";
         job.done(
-          new Error(`Occurrence tile HTTP ${String(error.status)}`),
+          new Error(
+            t("evidenceTiles.occurrenceTileHttp", {
+              status: String(error.status),
+            }),
+          ),
           job.image,
         );
         this.notify();
@@ -203,7 +213,10 @@ export class EvidenceTiles extends GridLayer {
         }, job.attempts * 1000);
       } else {
         job.state = "failed";
-        job.done(new Error("Occurrence tile unavailable"), job.image);
+        job.done(
+          new Error(t("evidenceTiles.occurrenceTileUnavailable")),
+          job.image,
+        );
         this.notify();
       }
     }
@@ -232,7 +245,10 @@ export class EvidenceTiles extends GridLayer {
       const wasPending = job.state === "pending";
       this.dispose(job);
       if (notifyPending && wasPending) {
-        job.done(new Error("Occurrence tile suspended"), job.image);
+        job.done(
+          new Error(t("evidenceTiles.occurrenceTileSuspended")),
+          job.image,
+        );
       }
     }
     this.jobs.clear();

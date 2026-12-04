@@ -82,6 +82,9 @@ import {
   type SupplierResponse,
   type SupplierUpdate,
 } from "./api";
+import { getT } from "../i18n";
+import { suppliersCatalog } from "../i18n/catalogs/suppliers";
+const t = getT(suppliersCatalog);
 
 type DirectoryState =
   | { status: "loading" }
@@ -110,33 +113,32 @@ interface SupplierFormState {
 type SupplierRecord = SupplierResponse | SupplierDetailResponse;
 
 const supplierPage = {
-  eyebrow: "Sourcing",
-  title: "Suppliers",
+  eyebrow: t("supplierScreen.sourcing"),
+  title: t("supplierScreen.suppliers"),
   directory: true,
   titleId: "suppliers-title",
-  description:
-    "Manage the sources from which collection material was directly acquired.",
+  description: t("supplierScreen.manageTheSourcesFromWhich"),
 };
 
 const kindLabels: Record<SupplierResponse["kind"], string> = {
-  seller: "Seller",
-  nursery: "Nursery",
-  supermarket: "Supermarket",
-  person: "Person",
-  exchange: "Exchange",
-  other: "Other",
+  seller: t("supplierScreen.seller"),
+  nursery: t("supplierScreen.nursery"),
+  supermarket: t("supplierScreen.supermarket"),
+  person: t("supplierScreen.person"),
+  exchange: t("supplierScreen.exchange"),
+  other: t("supplierScreen.other"),
 };
 
 const lifecycleLabels: Record<string, string> = {
-  active: "Active",
-  exhausted: "Exhausted",
-  discarded: "Discarded",
-  lost: "Lost",
-  transferred: "Transferred",
-  completed: "Completed",
-  dead: "Dead",
-  reversed: "Reversed",
-  reintegrated: "Reintegrated",
+  active: t("supplierScreen.active"),
+  exhausted: t("supplierScreen.exhausted"),
+  discarded: t("supplierScreen.discarded"),
+  lost: t("supplierScreen.lost"),
+  transferred: t("supplierScreen.transferred"),
+  completed: t("supplierScreen.completed"),
+  dead: t("supplierScreen.dead"),
+  reversed: t("supplierScreen.reversed"),
+  reintegrated: t("supplierScreen.reintegrated"),
 };
 
 function dateLabel(
@@ -147,7 +149,7 @@ function dateLabel(
     day?: number | null;
   } | null,
 ): string {
-  if (!date) return "Date not recorded";
+  if (!date) return t("supplierScreen.dateNotRecorded");
   const year = String(date.year).padStart(4, "0");
   if (date.precision === "year") return year;
   const month = String(date.month).padStart(2, "0");
@@ -208,7 +210,7 @@ function SupplierEssentialsFields({
     <>
       <div className="field">
         <FieldLabel required htmlFor="supplier-name">
-          Name
+          {t("supplierScreen.name")}
         </FieldLabel>
         <input
           id="supplier-name"
@@ -224,7 +226,7 @@ function SupplierEssentialsFields({
       </div>
       <div className="field">
         <FieldLabel required htmlFor="supplier-kind">
-          Kind
+          {t("supplierScreen.kind")}
         </FieldLabel>
         <select
           id="supplier-kind"
@@ -261,7 +263,7 @@ function SupplierContactFields({
   return (
     <>
       <div className="field">
-        <label htmlFor="supplier-website">Website</label>
+        <label htmlFor="supplier-website">{t("supplierScreen.website")}</label>
         <input
           id="supplier-website"
           name="website"
@@ -275,7 +277,7 @@ function SupplierContactFields({
         />
       </div>
       <div className="field">
-        <label htmlFor="supplier-email">Email</label>
+        <label htmlFor="supplier-email">{t("supplierScreen.email")}</label>
         <input
           id="supplier-email"
           name="email"
@@ -289,7 +291,7 @@ function SupplierContactFields({
         />
       </div>
       <div className="field">
-        <label htmlFor="supplier-phone">Phone</label>
+        <label htmlFor="supplier-phone">{t("supplierScreen.phone")}</label>
         <input
           id="supplier-phone"
           name="phone"
@@ -303,7 +305,7 @@ function SupplierContactFields({
         />
       </div>
       <div className="field">
-        <label htmlFor="supplier-notes">Notes</label>
+        <label htmlFor="supplier-notes">{t("supplierScreen.notes")}</label>
         <textarea
           id="supplier-notes"
           name="notes"
@@ -360,34 +362,42 @@ function SupplierDetail({
   );
   return (
     <DetailPage
-      aria-label="Supplier detail"
+      aria-label={t("supplierScreen.supplierDetail")}
       className="supplier-detail collection-detail"
     >
       <Breadcrumbs
         items={[
-          { label: "Sourcing", href: "#/dashboard" },
-          { label: "Suppliers", href: "#/suppliers" },
+          { label: t("supplierScreen.sourcing"), href: "#/dashboard" },
+          { label: t("supplierScreen.suppliers"), href: "#/suppliers" },
           { label: supplier.name },
         ]}
       />
       <DetailHeader
         label={
           <SpecimenLabel
-            kind="Supplier"
-            name="Current Supplier state"
+            kind={t("supplierScreen.supplier")}
+            name={t("supplierScreen.currentSupplierState")}
             rows={[
               {
-                label: "State",
+                label: t("supplierScreen.state"),
                 value: (
                   <LifecycleStatus
                     state={supplier.retired_at ? "retired" : "active"}
                   >
-                    {supplier.retired_at ? "Retired" : "Active"}
+                    {supplier.retired_at
+                      ? t("supplierScreen.retired")
+                      : t("supplierScreen.active")}
                   </LifecycleStatus>
                 ),
               },
-              { label: "Kind", value: kindLabels[supplier.kind] },
-              { label: "Direct records", value: counts.direct_records_total },
+              {
+                label: t("supplierScreen.kind"),
+                value: kindLabels[supplier.kind],
+              },
+              {
+                label: t("supplierScreen.directRecords"),
+                value: counts.direct_records_total,
+              },
             ]}
           />
         }
@@ -401,18 +411,20 @@ function SupplierDetail({
             />
           </SpecimenPlate>
         }
-        eyebrow="Supplier"
+        eyebrow={t("supplierScreen.supplier")}
         title={supplier.name}
         secondary={<span>{kindLabels[supplier.kind]}</span>}
         status={
           <LifecycleStatus state={supplier.retired_at ? "retired" : "active"}>
-            {supplier.retired_at ? "Retired" : "Active"}
+            {supplier.retired_at
+              ? t("supplierScreen.retired")
+              : t("supplierScreen.active")}
           </LifecycleStatus>
         }
-        editLabel="Edit supplier"
+        editLabel={t("supplierScreen.editSupplier")}
         onEdit={onEdit}
         overflow={
-          <OverflowMenu ariaLabel="More supplier actions">
+          <OverflowMenu ariaLabel={t("supplierScreen.moreSupplierActions")}>
             <button
               className="button--secondary"
               type="button"
@@ -427,27 +439,37 @@ function SupplierDetail({
                     ),
                   (value) =>
                     value.retired_at
-                      ? `${value.name} was retired. Historical links are preserved.`
-                      : `${value.name} was reactivated.`,
+                      ? t("supplierScreen.wasRetiredHistoricalLinksAre", {
+                          name: value.name,
+                        })
+                      : t("supplierScreen.wasReactivated", {
+                          name: value.name,
+                        }),
                 );
               }}
             >
-              {supplier.retired_at ? "Reactivate supplier" : "Retire supplier"}
+              {supplier.retired_at
+                ? t("supplierScreen.reactivateSupplier")
+                : t("supplierScreen.retireSupplier")}
             </button>
           </OverflowMenu>
         }
       />
       {supplier.retired_at && (
         <p className="record-empty">
-          This supplier is retired. Existing acquisition history remains
-          available.
+          {t("supplierScreen.thisSupplierIsRetiredExisting")}
         </p>
       )}
       <DetailTabs
         tabs={[
-          { id: "overview", label: "Overview" },
-          { id: "photos", label: "Photos" },
-          { id: "material", label: `Linked material (${String(linkedTotal)})` },
+          { id: "overview", label: t("supplierScreen.overview") },
+          { id: "photos", label: t("supplierScreen.photos") },
+          {
+            id: "material",
+            label: t("supplierScreen.linkedMaterial", {
+              linkedTotal: String(linkedTotal),
+            }),
+          },
         ]}
         selected={tab}
         onSelect={(next) => {
@@ -470,25 +492,27 @@ function SupplierDetail({
             className="supplier-fact-group"
             aria-labelledby="supplier-about-title"
           >
-            <h4 id="supplier-about-title">About this supplier</h4>
+            <h4 id="supplier-about-title">
+              {t("supplierScreen.aboutThisSupplier")}
+            </h4>
             <dl>
               <div>
-                <dt>Kind</dt>
+                <dt>{t("supplierScreen.kind")}</dt>
                 <dd>{kindLabels[supplier.kind]}</dd>
               </div>
               {supplier.website && (
                 <div>
-                  <dt>Website</dt>
+                  <dt>{t("supplierScreen.website")}</dt>
                   <dd>
                     <a href={supplier.website} target="_blank" rel="noreferrer">
-                      Visit supplier website
+                      {t("supplierScreen.visitSupplierWebsite")}
                     </a>
                   </dd>
                 </div>
               )}
               {supplier.email && (
                 <div>
-                  <dt>Email</dt>
+                  <dt>{t("supplierScreen.email")}</dt>
                   <dd>
                     <a href={`mailto:${supplier.email}`}>{supplier.email}</a>
                   </dd>
@@ -496,30 +520,32 @@ function SupplierDetail({
               )}
               {supplier.phone && (
                 <div>
-                  <dt>Phone</dt>
+                  <dt>{t("supplierScreen.phone")}</dt>
                   <dd>{supplier.phone}</dd>
                 </div>
               )}
               {supplier.notes && (
                 <div>
-                  <dt>Notes</dt>
+                  <dt>{t("supplierScreen.notes")}</dt>
                   <dd className="preserve-lines">{supplier.notes}</dd>
                 </div>
               )}
             </dl>
             {!hasContact && !supplier.notes && (
-              <p className="record-empty">No contact details recorded.</p>
+              <p className="record-empty">
+                {t("supplierScreen.noContactDetailsRecorded")}
+              </p>
             )}
           </section>
           <section
             className="supplier-fact-group"
             aria-labelledby="supplier-orders-title"
           >
-            <h4 id="supplier-orders-title">Orders</h4>
-            <p>Purchase transactions recorded for this Supplier.</p>
+            <h4 id="supplier-orders-title">{t("supplierScreen.orders")}</h4>
+            <p>{t("supplierScreen.purchaseTransactionsRecordedForThis")}</p>
             <p>
               <a href={`#/orders?supplier_id=${supplier.id}`}>
-                View Orders for this Supplier
+                {t("supplierScreen.viewOrdersForThisSupplier")}
               </a>
             </p>
           </section>
@@ -527,11 +553,12 @@ function SupplierDetail({
             className="supplier-fact-group supplier-overview-wide"
             aria-labelledby="recent-acquisitions-title"
           >
-            <h4 id="recent-acquisitions-title">Recent acquisitions</h4>
+            <h4 id="recent-acquisitions-title">
+              {t("supplierScreen.recentAcquisitions")}
+            </h4>
             {supplier.recent_acquisitions.length === 0 ? (
               <DetailEmptyState>
-                No directly linked acquisitions have a recorded acquisition
-                date.
+                {t("supplierScreen.noDirectlyLinkedAcquisitionsHave")}
               </DetailEmptyState>
             ) : (
               <div className="card-grid">
@@ -547,10 +574,10 @@ function SupplierDetail({
                       key={`${record.record_type}:${record.id}`}
                       eyebrow={
                         record.record_type === "seed_lot"
-                          ? "SeedLot"
+                          ? t("supplierScreen.seedlot")
                           : record.record_type === "plant"
-                            ? "Plant"
-                            : "Plant group"
+                            ? t("supplierScreen.plant")
+                            : t("supplierScreen.plantGroup")
                       }
                       title={recordTitle(record)}
                       href={`#/${route}/${record.id}`}
@@ -561,13 +588,17 @@ function SupplierDetail({
                         >
                           {recordTitle(record) ===
                           record.botanical_identity.display_label
-                            ? "View botanical identity"
+                            ? t("supplierScreen.viewBotanicalIdentity")
                             : record.botanical_identity.display_label}
                         </a>
                       </p>
                       <p>
-                        Acquired {dateLabel(record.acquired_on)} ·{" "}
-                        {lifecycleLabels[record.lifecycle] ?? record.lifecycle}
+                        {t("supplierScreen.acquired", {
+                          dateLabel: dateLabel(record.acquired_on),
+                          value:
+                            lifecycleLabels[record.lifecycle] ??
+                            record.lifecycle,
+                        })}
                       </p>
                     </CollectionCard>
                   );
@@ -607,18 +638,20 @@ function SupplierDetail({
             aria-labelledby="supplier-seed-lots-title"
           >
             <h4 id="supplier-seed-lots-title">
-              Seed lots ({supplier.seed_lots.length})
+              {t("supplierScreen.seedLots", {
+                length: String(supplier.seed_lots.length),
+              })}
             </h4>
             {supplier.seed_lots.length === 0 ? (
               <DetailEmptyState>
-                No Seed lots directly reference this supplier.
+                {t("supplierScreen.noSeedLotsDirectlyReference")}
               </DetailEmptyState>
             ) : (
               <div className="card-grid">
                 {supplier.seed_lots.map((record) => (
                   <CollectionCard
                     key={record.id}
-                    eyebrow="SeedLot"
+                    eyebrow={t("supplierScreen.seedlot")}
                     title={recordTitle(record)}
                     href={`#/seeds/${record.id}`}
                   >
@@ -626,13 +659,15 @@ function SupplierDetail({
                       <a href={`#/identities/${record.botanical_identity.id}`}>
                         {recordTitle(record) ===
                         record.botanical_identity.display_label
-                          ? "View botanical identity"
+                          ? t("supplierScreen.viewBotanicalIdentity")
                           : record.botanical_identity.display_label}
                       </a>
                     </p>
                     <p>
-                      Acquired {dateLabel(record.acquisition_date)} ·{" "}
-                      {lifecycleLabels[record.lifecycle]}
+                      {t("supplierScreen.acquired", {
+                        dateLabel: dateLabel(record.acquisition_date),
+                        value: lifecycleLabels[record.lifecycle],
+                      })}
                     </p>
                   </CollectionCard>
                 ))}
@@ -644,12 +679,15 @@ function SupplierDetail({
             aria-labelledby="supplier-plants-title"
           >
             <h4 id="supplier-plants-title">
-              Plants ({supplier.plants.length + supplier.plant_groups.length})
+              {t("supplierScreen.plants", {
+                value: String(
+                  supplier.plants.length + supplier.plant_groups.length,
+                ),
+              })}
             </h4>
             {supplier.plants.length + supplier.plant_groups.length === 0 ? (
               <DetailEmptyState>
-                No directly acquired Plants or Plant groups reference this
-                supplier.
+                {t("supplierScreen.noDirectlyAcquiredPlantsOr")}
               </DetailEmptyState>
             ) : (
               <div className="card-grid">
@@ -666,7 +704,9 @@ function SupplierDetail({
                   <CollectionCard
                     key={`${record.recordType}:${record.id}`}
                     eyebrow={
-                      record.recordType === "plant" ? "Plant" : "Plant group"
+                      record.recordType === "plant"
+                        ? t("supplierScreen.plant")
+                        : t("supplierScreen.plantGroup")
                     }
                     title={recordTitle(record)}
                     href={`#/${record.recordType === "plant" ? "plants" : "plant-groups"}/${record.id}`}
@@ -675,13 +715,15 @@ function SupplierDetail({
                       <a href={`#/identities/${record.botanical_identity.id}`}>
                         {recordTitle(record) ===
                         record.botanical_identity.display_label
-                          ? "View botanical identity"
+                          ? t("supplierScreen.viewBotanicalIdentity")
                           : record.botanical_identity.display_label}
                       </a>
                     </p>
                     <p>
-                      Collection entry {dateLabel(record.collection_entry_date)}{" "}
-                      · {lifecycleLabels[record.lifecycle]}
+                      {t("supplierScreen.collectionEntry", {
+                        dateLabel: dateLabel(record.collection_entry_date),
+                        value: lifecycleLabels[record.lifecycle],
+                      })}
                     </p>
                   </CollectionCard>
                 ))}
@@ -764,7 +806,7 @@ export function SupplierScreen({
       if (pending) return false;
       return (
         JSON.stringify(form) === editBaseline.current ||
-        window.confirm("Discard unsaved supplier changes?")
+        window.confirm(t("supplierScreen.discardUnsavedSupplierChanges"))
       );
     },
     onDismiss: () => {
@@ -1044,16 +1086,12 @@ export function SupplierScreen({
       else if (error instanceof ApiError && error.status === 403)
         setSave({
           status: "error",
-          messages: [
-            "Florabase could not authorize this change. Refresh the page and try again.",
-          ],
+          messages: [t("supplierScreen.florabaseCouldNotAuthorizeThis")],
         });
       else
         setSave({
           status: "error",
-          messages: [
-            "Florabase could not save or refresh this supplier. Check the connection and try again.",
-          ],
+          messages: [t("supplierScreen.florabaseCouldNotSaveOr")],
         });
     }
   }
@@ -1091,7 +1129,10 @@ export function SupplierScreen({
     event.preventDefault();
     if (pending || !csrfToken) return;
     if (!form.name.trim()) {
-      setSave({ status: "error", messages: ["Name cannot be blank."] });
+      setSave({
+        status: "error",
+        messages: [t("supplierScreen.nameCannotBeBlank")],
+      });
       return;
     }
     const wasCreating = !target;
@@ -1122,8 +1163,8 @@ export function SupplierScreen({
         setSave({
           status: "success",
           message: wasCreating
-            ? `${supplier.name} was created and selected.`
-            : `${supplier.name} was updated.`,
+            ? t("supplierScreen.wasCreatedAndSelected", { name: supplier.name })
+            : t("supplierScreen.wasUpdated", { name: supplier.name }),
         });
         if (
           wasCreating ||
@@ -1146,16 +1187,12 @@ export function SupplierScreen({
         else if (error instanceof ApiError && error.status === 403)
           setSave({
             status: "error",
-            messages: [
-              "Florabase could not authorize this change. Refresh the page and try again.",
-            ],
+            messages: [t("supplierScreen.florabaseCouldNotAuthorizeThis")],
           });
         else
           setSave({
             status: "error",
-            messages: [
-              "Florabase could not save or refresh this supplier. Check the connection and try again.",
-            ],
+            messages: [t("supplierScreen.florabaseCouldNotSaveOr")],
           });
       }
     })();
@@ -1165,7 +1202,11 @@ export function SupplierScreen({
     <EditWorkspace
       returnFocusTo={editTrigger}
       modal={edit.modal && Boolean(target)}
-      title={target ? `Edit ${target.name}` : "Add supplier"}
+      title={
+        target
+          ? t("supplierScreen.edit", { name: target.name })
+          : t("supplierScreen.addSupplier")
+      }
       onClose={() => {
         edit.close();
       }}
@@ -1173,24 +1214,37 @@ export function SupplierScreen({
       <form className="supplier-form collection-form" onSubmit={submit}>
         <Breadcrumbs
           items={[
-            { label: "Suppliers", href: "#/suppliers" },
-            { label: target ? "Edit supplier" : "New supplier" },
+            { label: t("supplierScreen.suppliers"), href: "#/suppliers" },
+            {
+              label: target
+                ? t("supplierScreen.editSupplier")
+                : t("supplierScreen.newSupplier"),
+            },
           ]}
         />
         <DetailHeader
-          eyebrow="Supplier"
-          title={target ? `Edit ${target.name}` : "Add supplier"}
+          eyebrow={t("supplierScreen.supplier")}
+          title={
+            target
+              ? t("supplierScreen.edit", { name: target.name })
+              : t("supplierScreen.addSupplier")
+          }
           secondary={
             target && (
               <DetailContext
-                items={[{ label: "Kind", value: kindLabels[target.kind] }]}
+                items={[
+                  {
+                    label: t("supplierScreen.kind"),
+                    value: kindLabels[target.kind],
+                  },
+                ]}
               />
             )
           }
         />
         {save.status === "error" && (
           <div className="notice notice--error" role="alert" tabIndex={-1}>
-            <h4>Check the supplier</h4>
+            <h4>{t("supplierScreen.checkTheSupplier")}</h4>
             <ul>
               {save.messages.map((message) => (
                 <li key={message}>{message}</li>
@@ -1204,7 +1258,7 @@ export function SupplierScreen({
           panels={[
             {
               id: "essentials",
-              label: "Essentials",
+              label: t("supplierScreen.essentials"),
               content: (
                 <SupplierEssentialsFields
                   form={form}
@@ -1215,7 +1269,7 @@ export function SupplierScreen({
             },
             {
               id: "contact",
-              label: "Contact and notes",
+              label: t("supplierScreen.contactAndNotes"),
               content: (
                 <SupplierContactFields
                   form={form}
@@ -1228,10 +1282,10 @@ export function SupplierScreen({
           submit={
             <button type="submit" disabled={pending}>
               {pending
-                ? "Saving supplier…"
+                ? t("supplierScreen.savingSupplier")
                 : target
-                  ? "Save supplier"
-                  : "Add supplier"}
+                  ? t("supplierScreen.saveSupplier")
+                  : t("supplierScreen.addSupplier")}
             </button>
           }
           cancel={
@@ -1252,7 +1306,7 @@ export function SupplierScreen({
                 closeCollectionPage("#/suppliers");
               }}
             >
-              Cancel
+              {t("supplierScreen.cancel")}
             </button>
           }
         />
@@ -1274,18 +1328,18 @@ export function SupplierScreen({
           <WorkspaceIntro contextOnly {...supplierPage} />
           {detail.status === "loading" && (
             <DetailLoading
-              eyebrow="Supplier"
-              label="Loading supplier…"
+              eyebrow={t("supplierScreen.supplier")}
+              label={t("supplierScreen.loadingSupplier")}
               parents={[
-                { label: "Sourcing", href: "#/dashboard" },
-                { label: "Suppliers", href: "#/suppliers" },
+                { label: t("supplierScreen.sourcing"), href: "#/dashboard" },
+                { label: t("supplierScreen.suppliers"), href: "#/suppliers" },
               ]}
               className="supplier-detail"
             />
           )}
           {detail.status === "error" && (
             <div className="notice notice--error" role="alert">
-              <p>Florabase could not load this supplier.</p>
+              <p>{t("supplierScreen.florabaseCouldNotLoadThis")}</p>
               <button
                 type="button"
                 onClick={() => {
@@ -1293,7 +1347,7 @@ export function SupplierScreen({
                   setDetailRefresh((value) => value + 1);
                 }}
               >
-                Retry supplier
+                {t("supplierScreen.retrySupplier")}
               </button>
             </div>
           )}
@@ -1315,7 +1369,7 @@ export function SupplierScreen({
             ))}
           <div aria-live="polite">
             {save.status === "saving" && (
-              <p className="notice">Saving the supplier…</p>
+              <p className="notice">{t("supplierScreen.savingTheSupplier")}</p>
             )}
             {save.status === "success" && (
               <p className="notice notice--success" role="status">
@@ -1355,7 +1409,7 @@ export function SupplierScreen({
               tools={
                 !creationExpanded && (
                   <DirectoryTools
-                    name="Suppliers"
+                    name={t("supplierScreen.suppliers")}
                     presentation={
                       <DirectoryViewSwitcher
                         value={presentation.view}
@@ -1366,8 +1420,8 @@ export function SupplierScreen({
                       <DirectorySearch
                         hideLabel
                         id="supplier-filter"
-                        label="Filter suppliers"
-                        placeholder="Search supplier names"
+                        label={t("supplierScreen.filterSuppliers")}
+                        placeholder={t("supplierScreen.searchSupplierNames")}
                         value={filter}
                         onChange={setFilter}
                         disabled={directory.status !== "ready"}
@@ -1405,7 +1459,7 @@ export function SupplierScreen({
                           startCreate();
                         }}
                       >
-                        New supplier
+                        {t("supplierScreen.newSupplier")}
                       </ActionButton>
                     }
                   />
@@ -1434,17 +1488,17 @@ export function SupplierScreen({
                   aria-labelledby="supplier-directory-title"
                 >
                   <h3 className="sr-only" id="supplier-directory-title">
-                    Supplier directory
+                    {t("supplierScreen.supplierDirectory")}
                   </h3>
 
                   {directory.status === "loading" && (
                     <p aria-live="polite" className="notice">
-                      Loading suppliers…
+                      {t("supplierScreen.loadingSuppliers")}
                     </p>
                   )}
                   {directory.status === "error" && (
                     <div className="notice notice--error" role="alert">
-                      <p>Florabase could not load the supplier directory.</p>
+                      <p>{t("supplierScreen.florabaseCouldNotLoadThe")}</p>
                       <button
                         type="button"
                         onClick={() => {
@@ -1452,30 +1506,27 @@ export function SupplierScreen({
                           refreshDirectory();
                         }}
                       >
-                        Retry directory
+                        {t("supplierScreen.retryDirectory")}
                       </button>
                     </div>
                   )}
                   {directory.status === "ready" && suppliers.length === 0 && (
                     <div className="empty-state">
-                      <h3>No suppliers yet</h3>
-                      <p>
-                        Add a supplier to record where collection material was
-                        acquired.
-                      </p>
+                      <h3>{t("supplierScreen.noSuppliersYet")}</h3>
+                      <p>{t("supplierScreen.addASupplierToRecord")}</p>
                     </div>
                   )}
                   {directory.status === "ready" &&
                     suppliers.length > 0 &&
                     visible.length === 0 && (
                       <p className="notice" role="status">
-                        No suppliers match this search.
+                        {t("supplierScreen.noSuppliersMatchThisSearch")}
                       </p>
                     )}
                   {visible.length > 0 && (
                     <DirectoryRecords
                       view={presentation.view}
-                      label="Suppliers"
+                      label={t("supplierScreen.suppliers")}
                       listRef={directoryList}
                     >
                       {pageVisible.map((supplier) => (
@@ -1513,7 +1564,11 @@ export function SupplierScreen({
                           <DirectoryTrigger
                             className="sourcing-record-trigger"
                             aria-label={supplier.name}
-                            description={`${supplier.retired_at ? "Retired" : "Active"} · Open details`}
+                            description={
+                              supplier.retired_at
+                                ? t("supplierScreen.retiredOpenDetails")
+                                : t("supplierScreen.activeOpenDetails")
+                            }
                           >
                             <DirectoryRecordContent
                               visual={
@@ -1538,7 +1593,9 @@ export function SupplierScreen({
                                   <strong>
                                     {supplier.usage_counts.direct_records_total}
                                   </strong>
-                                  <small>direct records</small>
+                                  <small>
+                                    {t("supplierScreen.directRecordsLowercase")}
+                                  </small>
                                   {supplier.retired_at && (
                                     <LifecycleStatus
                                       state={
@@ -1548,8 +1605,8 @@ export function SupplierScreen({
                                       }
                                     >
                                       {supplier.retired_at
-                                        ? "Retired"
-                                        : "Active"}
+                                        ? t("supplierScreen.retired")
+                                        : t("supplierScreen.active")}
                                     </LifecycleStatus>
                                   )}
                                 </>
@@ -1557,7 +1614,7 @@ export function SupplierScreen({
                               status={
                                 !supplier.retired_at ? (
                                   <StatusBadge compactState="active">
-                                    Active
+                                    {t("supplierScreen.active")}
                                   </StatusBadge>
                                 ) : undefined
                               }
@@ -1582,7 +1639,7 @@ export function SupplierScreen({
                     id={creationExpanded ? "new-supplier-panel" : undefined}
                     className="seed-detail-pane supplier-detail-pane seed-creation-panel"
                     ref={creationExpanded ? creationPanelRef : undefined}
-                    aria-label="Supplier detail and editor"
+                    aria-label={t("supplierScreen.supplierDetailAndEditor")}
                   >
                     {editor}
                   </section>
@@ -1590,7 +1647,9 @@ export function SupplierScreen({
               </DirectoryWorkspace>
               <div aria-live="polite">
                 {save.status === "saving" && (
-                  <p className="notice">Saving the supplier…</p>
+                  <p className="notice">
+                    {t("supplierScreen.savingTheSupplier")}
+                  </p>
                 )}
                 {save.status === "success" && (
                   <p className="notice notice--success" role="status">

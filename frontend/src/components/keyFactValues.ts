@@ -1,4 +1,8 @@
 import type { components } from "../api/schema";
+import { getT } from "../i18n";
+import { componentsCatalog } from "../i18n/catalogs/components";
+
+const t = getT(componentsCatalog);
 
 type PartialDate = components["schemas"]["PartialDate"];
 
@@ -16,5 +20,5 @@ export function daysSince(
 
 /** "1 day" / "12 days". */
 export function daysLabel(days: number): string {
-  return `${String(days)} ${days === 1 ? "day" : "days"}`;
+  return t("keyFactValues.days", { days });
 }

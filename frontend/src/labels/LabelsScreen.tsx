@@ -45,6 +45,9 @@ import {
   type LabelPresetId,
 } from "./labelData";
 import "./labels.css";
+import { getT } from "../i18n";
+import { labelsCatalog } from "../i18n/catalogs/labels";
+const t = getT(labelsCatalog);
 
 type RecordsState =
   | { status: "loading" }
@@ -153,12 +156,10 @@ export function LabelsScreen({
           if (initialKind || initialId) {
             const target = loaded.find((record) => record.id === initialId);
             if (!isLabelKind(initialKind) || !target)
-              setError(
-                "The requested label source is unavailable. Choose a supported collection record.",
-              );
+              setError(t("labelsScreen.theRequestedLabelSourceIs"));
             else {
               setEntries([{ record: target, copies: 1 }]);
-              setMessage("Record added to the batch.");
+              setMessage(t("labelsScreen.recordAddedToTheBatch"));
             }
           }
         }
@@ -187,7 +188,7 @@ export function LabelsScreen({
     const record = records.records.find(({ id }) => id === selectedId);
     if (!record) return;
     if (total >= maxLabels) {
-      setError("A batch holds 360 labels. Reduce copies or remove records.");
+      setError(t("labelsScreen.aBatchHolds360Labels"));
       return;
     }
     setEntries((current) =>
@@ -201,7 +202,11 @@ export function LabelsScreen({
     );
     setError(null);
     setMessage(
-      `${labelTypeNames[kind]} added. ${String(total + 1)} ${total + 1 === 1 ? "label" : "labels"} in the batch.`,
+      t("labelsScreen.addedInTheBatch", {
+        value: labelTypeNames[kind],
+        value2: String(total + 1),
+        value3: t("labelsScreen.labelsCount", { count: total + 1 }),
+      }),
     );
   }
   async function setAsDefault() {
@@ -220,15 +225,12 @@ export function LabelsScreen({
       );
       setDefaultPreset(saved.default_label_preset);
       setConfiguration({ status: "ready", baseUrl: saved.public_qr_base_url });
-      setDefaultMessage("Default label size saved.");
+      setDefaultMessage(t("labelsScreen.defaultLabelSizeSaved"));
     } catch (failure) {
       if (isExpectedAuthCancellation(failure)) return;
       if (failure instanceof ApiError && failure.status === 401)
         sessionExpired();
-      else
-        setDefaultError(
-          "Could not save the default label size. Your batch is unchanged. Try again.",
-        );
+      else setDefaultError(t("labelsScreen.couldNotSaveTheDefault"));
     } finally {
       setSavingDefault(false);
     }
@@ -236,10 +238,10 @@ export function LabelsScreen({
   return (
     <Page className="labels-workspace" titleId="labels-heading">
       <PageHeader
-        title="Labels"
+        title={t("labelsScreen.labels")}
         titleId="labels-heading"
-        eyebrow="Settings"
-        description="Prepare collection material for print."
+        eyebrow={t("labelsScreen.settings")}
+        description={t("labelsScreen.prepareCollectionMaterialForPrint")}
         tools={
           <ActionButton
             icon="print"
@@ -251,30 +253,26 @@ export function LabelsScreen({
                 setError("");
                 void import("../mobile/fileActions")
                   .then(({ printNativePage }) =>
-                    printNativePage("Florabase Labels"),
+                    printNativePage(t("labelsScreen.florabaseLabels")),
                   )
                   .catch(() => {
-                    setError(
-                      "Could not open Android printing. Open Florabase in a browser to print labels.",
-                    );
+                    setError(t("labelsScreen.couldNotOpenAndroidPrinting"));
                   });
                 return;
               }
               try {
                 window.print();
               } catch {
-                setError(
-                  "Could not open browser printing. Use your browser’s Print command.",
-                );
+                setError(t("labelsScreen.couldNotOpenBrowserPrinting"));
               }
             }}
           >
-            Print
+            {t("labelsScreen.print")}
           </ActionButton>
         }
       />
       {configuration.status === "loading" ? (
-        <LoadingState>Loading print settings…</LoadingState>
+        <LoadingState>{t("labelsScreen.loadingPrintSettings")}</LoadingState>
       ) : configuration.status === "error" ? (
         <ErrorState
           onRetry={() => {
@@ -282,7 +280,7 @@ export function LabelsScreen({
             setSettingsRetry((n) => n + 1);
           }}
         >
-          Could not load print settings. Printing is unavailable.
+          {t("labelsScreen.couldNotLoadPrintSettings")}
         </ErrorState>
       ) : (
         <section
@@ -290,20 +288,21 @@ export function LabelsScreen({
           aria-labelledby="label-qr-destination-title"
         >
           <div className="label-qr-destination__text">
-            <h3 id="label-qr-destination-title">QR destination</h3>
+            <h3 id="label-qr-destination-title">
+              {t("labelsScreen.qrDestination")}
+            </h3>
             <p className="label-qr-destination__help">
-              The public address encoded in every QR code you print. Scanning a
-              label opens that record at this address. Labels already printed
-              keep the address they were printed with.
+              {t("labelsScreen.thePublicAddressEncodedIn")}
             </p>
             {configuration.baseUrl ? (
               <p className="label-qr-destination__value">
-                {`QR destination: ${configuration.baseUrl}`}
+                {t("labelsScreen.qrDestinationBaseUrl", {
+                  baseUrl: configuration.baseUrl,
+                })}
               </p>
             ) : (
               <p className="label-qr-destination__warning">
-                QR destination is not configured. Printing is unavailable until
-                an address is saved.
+                {t("labelsScreen.qrDestinationIsNotConfigured")}
               </p>
             )}
           </div>
@@ -315,7 +314,7 @@ export function LabelsScreen({
               setEditingQr(true);
             }}
           >
-            Edit QR destination
+            {t("labelsScreen.editQrDestination")}
           </ActionButton>
         </section>
       )}
@@ -331,14 +330,13 @@ export function LabelsScreen({
               baseUrl: settings.public_qr_base_url,
             });
             setDefaultPreset(settings.default_label_preset);
-            setMessage("QR destination saved. Labels updated.");
+            setMessage(t("labelsScreen.qrDestinationSavedLabelsUpdated"));
           }}
         />
       )}
       {denseQr && (
         <p className="notice notice--warning" role="alert">
-          The QR destination is too dense for this label size. Choose a larger
-          preset or configure a shorter public URL before printing.
+          {t("labelsScreen.theQrDestinationIsToo")}
         </p>
       )}
       <div className="label-composer">
@@ -347,10 +345,10 @@ export function LabelsScreen({
           aria-labelledby="label-selection-heading"
         >
           <div className="label-preset">
-            <h3>Print format</h3>
+            <h3>{t("labelsScreen.printFormat")}</h3>
             <div className="label-format-choice">
               <label>
-                Label size
+                {t("labelsScreen.labelSize")}
                 <select
                   value={presetId}
                   disabled={configuration.status === "loading" || savingDefault}
@@ -369,7 +367,9 @@ export function LabelsScreen({
                 </select>
               </label>
               {defaultPreset === presetId ? (
-                <span className="label-default-indicator">Default</span>
+                <span className="label-default-indicator">
+                  {t("labelsScreen.default")}
+                </span>
               ) : (
                 <button
                   type="button"
@@ -379,20 +379,25 @@ export function LabelsScreen({
                     void setAsDefault();
                   }}
                 >
-                  {savingDefault ? "Saving…" : "Set as default"}
+                  {savingDefault
+                    ? t("labelsScreen.saving")
+                    : t("labelsScreen.setAsDefault")}
                 </button>
               )}
             </div>
             {defaultError && <p role="alert">{defaultError}</p>}
             {defaultMessage && <p role="status">{defaultMessage}</p>}
             <small>
-              A4 · {preset.columns} columns × {preset.rows} rows ·{" "}
-              {labelsPerPage} labels / sheet · fresh sheets
+              {t("labelsScreen.a4ColumnsRowsLabelsSheet", {
+                columns: String(preset.columns),
+                rows: String(preset.rows),
+                labelsPerPage: String(labelsPerPage),
+              })}
             </small>
           </div>
-          <h3 id="label-selection-heading">Add material</h3>
+          <h3 id="label-selection-heading">{t("labelsScreen.addMaterial")}</h3>
           <label>
-            Record type
+            {t("labelsScreen.recordType")}
             <select
               ref={recordType}
               value={kind}
@@ -416,7 +421,7 @@ export function LabelsScreen({
             </select>
           </label>
           {records.status === "loading" ? (
-            <LoadingState>Loading records…</LoadingState>
+            <LoadingState>{t("labelsScreen.loadingRecords")}</LoadingState>
           ) : records.status === "error" ? (
             <ErrorState
               onRetry={() => {
@@ -424,16 +429,18 @@ export function LabelsScreen({
                 setRetry((value) => value + 1);
               }}
             >
-              Could not load records.
+              {t("labelsScreen.couldNotLoadRecords")}
             </ErrorState>
           ) : !records.records.length ? (
             <EmptyState>
-              No {labelTypeNames[kind].toLowerCase()} records available.
+              {t("labelsScreen.noRecordsAvailable", {
+                lowerCase: labelTypeNames[kind].toLowerCase(),
+              })}
             </EmptyState>
           ) : (
             <ReferencePicker
               key={kind}
-              label="Record"
+              label={t("labelsScreen.record")}
               choices={records.records.map((record) => ({
                 id: record.id,
                 label: pickerLabel(record),
@@ -451,7 +458,7 @@ export function LabelsScreen({
             }
             onClick={addRecord}
           >
-            Add record
+            {t("labelsScreen.addRecord")}
           </button>
           {error && (
             <p className="notice notice--error" role="alert">
@@ -462,17 +469,18 @@ export function LabelsScreen({
             {message}
           </p>
           <div className="label-batch-heading">
-            <h3>Selected material</h3>
-            <span>
-              {entries.length} {entries.length === 1 ? "record" : "records"}
-            </span>
+            <h3>{t("labelsScreen.selectedMaterial")}</h3>
+            <span>{t("labelsScreen.records", { count: entries.length })}</span>
           </div>
           {!entries.length ? (
             <EmptyState>
-              No material selected. Add collection records to prepare labels.
+              {t("labelsScreen.noMaterialSelectedAddCollection")}
             </EmptyState>
           ) : (
-            <ul className="label-entries" aria-label="Selected material">
+            <ul
+              className="label-entries"
+              aria-label={t("labelsScreen.selectedMaterial")}
+            >
               {entries.map((entry) => {
                 const key = labelKey(entry.record);
                 const description = `${labelTypeNames[entry.record.kind]}: ${entry.record.context ?? entry.record.botanicalName}`;
@@ -493,11 +501,13 @@ export function LabelsScreen({
                     <div className="label-entry-actions">
                       <label>
                         <FieldLabel as="span" required>
-                          Copies
+                          {t("labelsScreen.copies")}
                         </FieldLabel>
                         <input
                           aria-required="true"
-                          aria-label={`Copies for ${description}`}
+                          aria-label={t("labelsScreen.copiesFor", {
+                            description,
+                          })}
                           type="number"
                           min="1"
                           max={maxLabels - total + entry.copies}
@@ -510,9 +520,7 @@ export function LabelsScreen({
                               copies < 1 ||
                               total - entry.copies + copies > maxLabels
                             ) {
-                              setError(
-                                "Copies must be a whole number of at least 1; a batch holds 360 labels.",
-                              );
+                              setError(t("labelsScreen.copiesMustBeAWhole"));
                               return;
                             }
                             setEntries((current) =>
@@ -523,14 +531,14 @@ export function LabelsScreen({
                               ),
                             );
                             setError(null);
-                            setMessage("Copies updated.");
+                            setMessage(t("labelsScreen.copiesUpdated"));
                           }}
                         />
                       </label>
                       <button
                         className="button--secondary"
                         type="button"
-                        aria-label={`Remove ${description}`}
+                        aria-label={t("labelsScreen.remove", { description })}
                         onClick={() => {
                           setEntries((current) =>
                             current.filter(
@@ -538,27 +546,31 @@ export function LabelsScreen({
                             ),
                           );
                           setError(null);
-                          setMessage("Record removed.");
+                          setMessage(t("labelsScreen.recordRemoved"));
                           recordType.current?.focus();
                         }}
                       >
-                        Remove
+                        {t("labelsScreen.removePlain")}
                       </button>
                     </div>
                     <details className="label-content-details">
-                      <summary>Label content</summary>
+                      <summary>{t("labelsScreen.labelContent")}</summary>
                       <div>
-                        <strong>Printed names</strong>
+                        <strong>{t("labelsScreen.printedNames")}</strong>
                         <LabelIdentity record={entry.record} />
                         {entry.record.commonName && (
                           <span>{entry.record.commonName}</span>
                         )}
-                        <strong>Record details (not printed)</strong>
+                        <strong>
+                          {t("labelsScreen.recordDetailsNotPrinted")}
+                        </strong>
                         <span>{labelTypeNames[entry.record.kind]}</span>
                         {entry.record.context && (
                           <span>{entry.record.context}</span>
                         )}
-                        <span>Record ID: {entry.record.id}</span>
+                        <span>
+                          {t("labelsScreen.recordId", { id: entry.record.id })}
+                        </span>
                         {entry.record.metadata.map((line, index) => (
                           <span key={index}>{line}</span>
                         ))}
@@ -571,36 +583,40 @@ export function LabelsScreen({
           )}
 
           <p className="label-totals" aria-live="polite">
-            {entries.length} {entries.length === 1 ? "record" : "records"} ·{" "}
-            {total} {total === 1 ? "label" : "labels"} · {pages.length} A4{" "}
-            {pages.length === 1 ? "sheet" : "sheets"}
+            {t("labelsScreen.a4", {
+              length: String(entries.length),
+              value: t("labelsScreen.recordsCount", { count: entries.length }),
+              total: String(total),
+              value2: t("labelsScreen.labelsCount", { count: total }),
+              length2: String(pages.length),
+              value3: t("labelsScreen.sheets", { count: pages.length }),
+            })}
           </p>
           {total > 0 && (
             <p className="field-help">
-              {labelsPerPage - (total % labelsPerPage || labelsPerPage)} empty
-              cells on the final sheet · maximum 360 labels per batch
+              {t("labelsScreen.emptyCellsOnTheFinal", {
+                value: String(
+                  labelsPerPage - (total % labelsPerPage || labelsPerPage),
+                ),
+              })}
             </p>
           )}
           <details className="label-print-guidance">
-            <summary>Print setup</summary>
+            <summary>{t("labelsScreen.printSetup")}</summary>
             <p>
-              A4 portrait · 100% / Actual size. Disable Fit to page and browser
-              headers and footers. Keep the stylesheet’s margins. Measure a
-              trial label: {preset.widthMm} × {preset.heightMm} mm. Scan a trial
-              QR before printing the batch.
+              {t("labelsScreen.a4Portrait100ActualSize", {
+                widthMm: String(preset.widthMm),
+                heightMm: String(preset.heightMm),
+              })}
             </p>
-            <p>
-              Screen zoom changes the preview, while print dimensions remain in
-              millimetres. Leaving or refreshing discards this temporary batch.
-              Reopen after editing source records.
-            </p>
+            <p>{t("labelsScreen.screenZoomChangesThePreview")}</p>
           </details>
         </section>
         <section
           className="label-preview"
           aria-labelledby="label-preview-heading"
         >
-          <h3 id="label-preview-heading">Print preview</h3>
+          <h3 id="label-preview-heading">{t("labelsScreen.printPreview")}</h3>
           {total ? (
             <LabelSheet
               pages={pages}
@@ -610,7 +626,7 @@ export function LabelsScreen({
             />
           ) : (
             <EmptyState>
-              Your sheets will appear here after adding material.
+              {t("labelsScreen.yourSheetsWillAppearHere")}
             </EmptyState>
           )}
         </section>
@@ -625,8 +641,7 @@ export function LabelsScreen({
             />
           ) : (
             <p className="label-print-blocked">
-              Labels cannot be printed until a valid QR destination and
-              scannable size are configured.
+              {t("labelsScreen.labelsCannotBePrintedUntil")}
             </p>
           )}
         </div>,

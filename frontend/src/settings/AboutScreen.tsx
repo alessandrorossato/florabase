@@ -4,6 +4,9 @@ import { PageHeader } from "../components/ReferenceUI";
 import { Page } from "../components/WorkspaceUI";
 import { fetchReleaseInfo, type ReleaseInfo } from "../pwa/releaseWatcher";
 import "./settings.css";
+import { getT } from "../i18n";
+import { settingsCatalog } from "../i18n/catalogs/settings";
+const t = getT(settingsCatalog);
 
 export const PROJECT_URL = "https://github.com/alessandrorossato/florabase";
 
@@ -11,7 +14,7 @@ export const PROJECT_URL = "https://github.com/alessandrorossato/florabase";
 function shortRevision(revision: string): string {
   return /^[0-9a-f]{8,64}$/i.test(revision)
     ? revision.slice(0, 7).toLowerCase()
-    : revision || "not recorded";
+    : revision || t("aboutScreen.notRecorded");
 }
 
 /** Settings → About: running release, changelog, licence and project link. */
@@ -39,28 +42,28 @@ export function AboutScreen() {
   return (
     <Page className="settings-workspace" titleId="about-heading">
       <PageHeader
-        title="About"
+        title={t("aboutScreen.about")}
         titleId="about-heading"
-        eyebrow="Settings"
-        description="Which Florabase release is running, what changed, and under which licence."
+        eyebrow={t("aboutScreen.settings")}
+        description={t("aboutScreen.whichFlorabaseReleaseIsRunning")}
       />
       <div className="settings-content">
         <section className="settings-panel" aria-labelledby="about-release">
-          <h3 id="about-release">Release</h3>
+          <h3 id="about-release">{t("aboutScreen.release")}</h3>
           <dl className="help-concepts">
-            <dt>Version</dt>
-            <dd>Florabase {version}</dd>
-            <dt>Image revision</dt>
+            <dt>{t("aboutScreen.version")}</dt>
+            <dd>{t("aboutScreen.florabase", { version })}</dd>
+            <dt>{t("aboutScreen.imageRevision")}</dt>
             <dd>
               {release === undefined ? (
-                <span role="status">Checking…</span>
+                <span role="status">{t("aboutScreen.checking")}</span>
               ) : release === null ? (
-                "Development build (no release metadata)"
+                t("aboutScreen.developmentBuildNoReleaseMetadata")
               ) : (
                 <code>{shortRevision(release.revision)}</code>
               )}
             </dd>
-            <dt>Project</dt>
+            <dt>{t("aboutScreen.project")}</dt>
             <dd>
               <a href={project} target="_blank" rel="noopener noreferrer">
                 {project}
@@ -69,7 +72,7 @@ export function AboutScreen() {
           </dl>
         </section>
         <section className="settings-panel" aria-labelledby="about-changes">
-          <h3 id="about-changes">What changed</h3>
+          <h3 id="about-changes">{t("aboutScreen.whatChanged")}</h3>
           <ul>
             <li>
               <a
@@ -77,7 +80,7 @@ export function AboutScreen() {
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Changelog for {tag}
+                {t("aboutScreen.changelogFor", { tag })}
               </a>
             </li>
             <li>
@@ -86,21 +89,18 @@ export function AboutScreen() {
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Release notes for {tag}
+                {t("aboutScreen.releaseNotesFor", { tag })}
               </a>
             </li>
           </ul>
         </section>
         <section className="settings-panel" aria-labelledby="about-licence">
-          <h3 id="about-licence">Licence</h3>
-          <p>
-            Florabase is free software under the GNU Affero General Public
-            License, version 3 or later (AGPL-3.0-or-later).
-          </p>
+          <h3 id="about-licence">{t("aboutScreen.licence")}</h3>
+          <p>{t("aboutScreen.florabaseIsFreeSoftwareUnder")}</p>
           <ul>
             <li>
               <a href="/LICENSE" target="_blank" rel="noopener noreferrer">
-                Licence text
+                {t("aboutScreen.licenceText")}
               </a>
             </li>
             <li>
@@ -109,7 +109,7 @@ export function AboutScreen() {
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Third-party notices
+                {t("aboutScreen.thirdPartyNotices")}
               </a>
             </li>
           </ul>

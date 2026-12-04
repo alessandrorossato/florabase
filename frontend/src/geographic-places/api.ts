@@ -4,6 +4,9 @@ import {
   requestJson,
   type ProtectedRequestCapability,
 } from "../auth/api";
+import { getT } from "../i18n";
+import { geographicPlacesCatalog } from "../i18n/catalogs/geographicPlaces";
+const t = getT(geographicPlacesCatalog);
 
 export type GeographicPlaceCreate =
   components["schemas"]["GeographicPlaceCreate"];
@@ -19,18 +22,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export function geographyValidationMessages(error: ApiError): string[] {
   if (!isRecord(error.body) || !Array.isArray(error.body.detail))
-    return ["Check the local place details and try again."];
+    return [t("api.checkTheLocalPlaceDetails")];
   const detail = error.body as HTTPValidationError;
   return Array.from(
     new Set(
       (detail.detail ?? []).map((item) => {
         const field = item.loc.at(-1);
         if (field === "name" && item.msg.toLowerCase().includes("blank"))
-          return "Name cannot be blank.";
+          return t("api.nameCannotBeBlank");
         if (field === "name" && item.type === "string_too_long")
-          return "Name is too long.";
-        if (field === "parent_id") return "Choose a parent geographic place.";
-        return "Check the local place details and try again.";
+          return t("api.nameIsTooLong");
+        if (field === "parent_id") return t("api.chooseAParentGeographicPlace");
+        return t("api.checkTheLocalPlaceDetails");
       }),
     ),
   );
@@ -39,18 +42,17 @@ export function geographyValidationMessages(error: ApiError): string[] {
 export function geographyConflictMessage(error: ApiError): string | null {
   if (!isRecord(error.body) || !isRecord(error.body.detail)) return null;
   const code = error.body.detail.code;
-  if (code === "geographic_place_cycle")
-    return "That parent would create a hierarchy cycle. Choose another place.";
+  if (code === "geographic_place_cycle") return t("api.thatParentWouldCreateA");
   if (code === "geographic_place_active_descendants")
-    return "Retire active descendants before retiring this place.";
+    return t("api.retireActiveDescendantsBeforeRetiring");
   if (code === "geographic_place_retired_ancestor")
-    return "Reactivate retired ancestors before making this place active.";
+    return t("api.reactivateRetiredAncestorsBeforeMaking");
   if (code === "geographic_place_parent_not_found")
-    return "The selected parent no longer exists. Refresh and choose again.";
+    return t("api.theSelectedParentNoLonger");
   if (code === "canonical_geographic_place_immutable")
-    return "Canonical geographic places are maintained from CLDR and cannot be changed here.";
+    return t("api.canonicalGeographicPlacesAreMaintained");
   if (code === "geographic_place_has_native_ranges")
-    return "Remove botanical native-range references before deleting this place.";
+    return t("api.removeBotanicalNativeRangeReferences");
   return null;
 }
 

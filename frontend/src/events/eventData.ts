@@ -1,10 +1,14 @@
 import type { EventResponse } from "../collection/api";
+import { getT } from "../i18n";
+import { eventsCatalog } from "../i18n/catalogs/events";
+import { formatPartialDate as formatIsoPartialDate } from "../i18n/format";
+const t = getT(eventsCatalog);
 
 export const entryLabels = {
-  care: "Care",
-  observations: "Observations",
-  cultivation: "Cultivation",
-  status: "Lifecycle",
+  care: t("eventData.care"),
+  observations: t("eventData.observations"),
+  cultivation: t("eventData.cultivation"),
+  status: t("eventData.lifecycle"),
 } as const;
 export type EntryCategory = keyof typeof entryLabels;
 export type EventFilter =
@@ -12,32 +16,32 @@ export type EventFilter =
 
 export function eventSourceLabel(event: EventResponse): string {
   return event.harvest_id
-    ? "Harvest"
+    ? t("eventData.harvest")
     : event.operation_kind ||
         ["extraction", "reintegration"].includes(event.kind)
-      ? "Collection operation"
-      : "Journal";
+      ? t("eventData.collectionOperation")
+      : t("eventData.journal");
 }
 
 export const eventLabels: Record<EventResponse["kind"], string> = {
-  observation: "Observation",
-  movement: "Movement",
-  repotting: "Repotting",
-  flowering: "Flowering",
-  fruiting: "Fruiting",
-  pruning: "Pruning",
-  treatment: "Treatment",
-  harvest: "Harvest",
-  extraction: "Extraction",
-  reintegration: "Reintegration",
-  transfer: "Transfer",
-  death: "Death",
-  loss: "Loss",
-  discarded: "Discarded",
-  measurement: "Measurement",
-  watering: "Watering",
-  feeding: "Feeding",
-  other: "Other",
+  observation: t("eventData.observation"),
+  movement: t("eventData.movement"),
+  repotting: t("eventData.repotting"),
+  flowering: t("eventData.flowering"),
+  fruiting: t("eventData.fruiting"),
+  pruning: t("eventData.pruning"),
+  treatment: t("eventData.treatment"),
+  harvest: t("eventData.harvest"),
+  extraction: t("eventData.extraction"),
+  reintegration: t("eventData.reintegration"),
+  transfer: t("eventData.transfer"),
+  death: t("eventData.death"),
+  loss: t("eventData.loss"),
+  discarded: t("eventData.discarded"),
+  measurement: t("eventData.measurement"),
+  watering: t("eventData.watering"),
+  feeding: t("eventData.feeding"),
+  other: t("eventData.other"),
 };
 
 const groups: Record<Exclude<EventFilter, "all">, EventResponse["kind"][]> = {
@@ -57,7 +61,7 @@ const groups: Record<Exclude<EventFilter, "all">, EventResponse["kind"][]> = {
 
 type Measurement = NonNullable<EventResponse["measurement"]>;
 const quantityLabels: Record<Measurement["quantity"], string> = {
-  height: "Height",
+  height: t("eventData.height"),
 };
 
 export function measurementText(measurement: Measurement): string {
@@ -83,34 +87,31 @@ export const phenophaseKinds: Record<
 };
 
 export const phenophaseLabels: Record<Phenophase, string> = {
-  bud_break: "Bud break / new growth",
-  leaf_color_change: "Leaf colour change",
-  leaf_fall: "Leaf loss",
-  dormancy_entry: "Entering dormancy",
-  dormancy_exit: "Dormancy exit / renewed growth",
-  flowering_onset: "Flowering began",
-  flowering_ongoing: "In flower",
-  flowering_end: "Flowering ended",
-  fruit_set: "Fruit set",
-  fruit_ripening: "Fruit ripening",
-  fruit_ripe: "Fruit ready for harvest",
+  bud_break: t("eventData.budBreakNewGrowth"),
+  leaf_color_change: t("eventData.leafColourChange"),
+  leaf_fall: t("eventData.leafLoss"),
+  dormancy_entry: t("eventData.enteringDormancy"),
+  dormancy_exit: t("eventData.dormancyExitRenewedGrowth"),
+  flowering_onset: t("eventData.floweringBegan"),
+  flowering_ongoing: t("eventData.inFlower"),
+  flowering_end: t("eventData.floweringEnded"),
+  fruit_set: t("eventData.fruitSet"),
+  fruit_ripening: t("eventData.fruitRipening"),
+  fruit_ripe: t("eventData.fruitReadyForHarvest"),
 };
 
 /** The stage of a phenology entry; stage-less flowering/fruiting is still phenology evidence. */
 export function phenologyStage(event: EventResponse): string | null {
   if (event.phenology) return phenophaseLabels[event.phenology.phase];
-  if (event.kind === "flowering") return "Flowering, stage not recorded";
-  if (event.kind === "fruiting") return "Fruiting, stage not recorded";
+  if (event.kind === "flowering")
+    return t("eventData.floweringStageNotRecorded");
+  if (event.kind === "fruiting") return t("eventData.fruitingStageNotRecorded");
   return null;
 }
 
 export function formatPartialDate(value: EventResponse["occurred_on"]): string {
-  if (!value) return "Date not recorded";
-  if (value.precision === "year") return String(value.year);
-  const year = String(value.year);
-  const month = String(value.month).padStart(2, "0");
-  if (value.precision === "month") return `${year}-${month}`;
-  return `${year}-${month}-${String(value.day).padStart(2, "0")}`;
+  if (!value) return t("eventData.dateNotRecorded");
+  return formatIsoPartialDate(value);
 }
 
 export function filteredEvents(
@@ -169,9 +170,9 @@ export function searchJournal(
 }
 
 export const rootingStageLabels = {
-  callus: "Callus",
-  root_initials: "Root initials",
-  rooted: "Rooted",
-  loss: "Loss",
-  inspection: "Inspection",
+  callus: t("eventData.callus"),
+  root_initials: t("eventData.rootInitials"),
+  rooted: t("eventData.rooted"),
+  loss: t("eventData.loss"),
+  inspection: t("eventData.inspection"),
 };

@@ -11,6 +11,9 @@ import {
   savePublicQrBaseUrl,
   type ApplicationSettings,
 } from "./api";
+import { getT } from "../i18n";
+import { settingsCatalog } from "../i18n/catalogs/settings";
+const t = getT(settingsCatalog);
 
 export function QrDestinationDialog({
   value,
@@ -54,7 +57,7 @@ export function QrDestinationDialog({
         setError(
           failure instanceof ApiError && failure.status === 422
             ? publicQrValidationMessage
-            : "Could not save the QR destination. Your changes are retained. Try again.",
+            : t("qrDestinationDialog.couldNotSaveTheQr"),
         );
     } finally {
       setSaving(false);
@@ -62,18 +65,20 @@ export function QrDestinationDialog({
   }
   return (
     <TaskDialog
-      title="QR destination"
+      title={t("qrDestinationDialog.qrDestination")}
       className="qr-destination-dialog"
       onClose={dismiss}
       dismissOnBackdrop
     >
-      <h3>QR destination</h3>
+      <h3>{t("qrDestinationDialog.qrDestination")}</h3>
       <form
         onSubmit={(event) => {
           void submit(event);
         }}
       >
-        <label htmlFor="labels-qr-base-url">Public / QR base URL</label>
+        <label htmlFor="labels-qr-base-url">
+          {t("qrDestinationDialog.publicQrBaseUrl")}
+        </label>
         <input
           id="labels-qr-base-url"
           type="url"
@@ -88,8 +93,7 @@ export function QrDestinationDialog({
           disabled={saving}
         />
         <p id="labels-qr-base-help" className="field-help">
-          Printed QR codes will open records using this address. Use an HTTP(S)
-          origin; leave blank to disable printing.
+          {t("qrDestinationDialog.printedQrCodesWillOpen")}
         </p>
         {error && (
           <p role="alert" className="notice notice--error">
@@ -98,7 +102,7 @@ export function QrDestinationDialog({
         )}
         {discard ? (
           <div className="qr-discard" role="alert">
-            <p>Discard unsaved QR destination changes?</p>
+            <p>{t("qrDestinationDialog.discardUnsavedQrDestinationChanges")}</p>
             <div className="actions">
               <button
                 type="button"
@@ -107,10 +111,10 @@ export function QrDestinationDialog({
                   setDiscard(false);
                 }}
               >
-                Continue editing
+                {t("qrDestinationDialog.continueEditing")}
               </button>
               <button type="button" onClick={onClose}>
-                Discard changes
+                {t("qrDestinationDialog.discardChanges")}
               </button>
             </div>
           </div>
@@ -122,10 +126,12 @@ export function QrDestinationDialog({
               disabled={saving}
               onClick={dismiss}
             >
-              Cancel
+              {t("qrDestinationDialog.cancel")}
             </button>
             <button type="submit" disabled={saving || !dirty}>
-              {saving ? "Saving…" : "Save"}
+              {saving
+                ? t("qrDestinationDialog.saving")
+                : t("qrDestinationDialog.save")}
             </button>
           </div>
         )}

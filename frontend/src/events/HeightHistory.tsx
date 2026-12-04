@@ -1,5 +1,8 @@
 import type { EventResponse } from "./api";
 import { formatPartialDate } from "./eventData";
+import { getT } from "../i18n";
+import { eventsCatalog } from "../i18n/catalogs/events";
+const t = getT(eventsCatalog);
 
 type Measurement = NonNullable<EventResponse["measurement"]>;
 type Dated = EventResponse & {
@@ -74,13 +77,18 @@ export function HeightHistory({ events }: { events: EventResponse[] }) {
 
   return (
     <section className="height-history" aria-labelledby="height-history-title">
-      <h5 id="height-history-title">Height history</h5>
+      <h5 id="height-history-title">{t("heightHistory.heightHistory")}</h5>
       {plotted.length > 1 && (
         <figure>
           <svg
             viewBox="0 0 320 160"
             role="img"
-            aria-label={`Height in ${unit} from ${formatPartialDate(first)} to ${formatPartialDate(last)}, ${String(plotted.length)} measurements`}
+            aria-label={t("heightHistory.heightInFromToMeasurements", {
+              unit,
+              partialDate: formatPartialDate(first),
+              partialDate2: formatPartialDate(last),
+              length: String(plotted.length),
+            })}
           >
             <line
               className="height-axis"
@@ -134,18 +142,16 @@ export function HeightHistory({ events }: { events: EventResponse[] }) {
             })}
           </svg>
           <figcaption className="field-help">
-            Dots are dated to the day. Bars cover a month or year recorded
-            without a day. Dashed or hollow marks are approximate. Values are
-            plotted in {unit}; the table keeps each recorded unit.
+            {t("heightHistory.dotsAreDatedToThe", { unit })}
           </figcaption>
         </figure>
       )}
       <table className="germination-history">
         <thead>
           <tr>
-            <th scope="col">Date</th>
-            <th scope="col">Height</th>
-            <th scope="col">Basis</th>
+            <th scope="col">{t("heightHistory.date")}</th>
+            <th scope="col">{t("heightHistory.height")}</th>
+            <th scope="col">{t("heightHistory.basis")}</th>
           </tr>
         </thead>
         <tbody>
@@ -158,7 +164,9 @@ export function HeightHistory({ events }: { events: EventResponse[] }) {
                 {event.measurement.value} {event.measurement.unit}
               </td>
               <td data-label="Basis">
-                {event.measurement.is_approximate ? "Approximate" : "Measured"}
+                {event.measurement.is_approximate
+                  ? t("heightHistory.approximate")
+                  : t("heightHistory.measured")}
               </td>
             </tr>
           ))}

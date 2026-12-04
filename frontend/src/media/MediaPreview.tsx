@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { useProtectedImage } from "../photos/useProtectedImage";
 import type { MediaAsset } from "./api";
+import { getT } from "../i18n";
+import { mediaCatalog } from "../i18n/catalogs/media";
+const t = getT(mediaCatalog);
 
 export function MediaPreview({
   asset,
@@ -13,7 +16,8 @@ export function MediaPreview({
 }) {
   const [loadExternal, setLoadExternal] = useState(false);
   const [broken, setBroken] = useState(false);
-  const alt = asset.title ?? asset.original_filename ?? "Media image";
+  const alt =
+    asset.title ?? asset.original_filename ?? t("mediaPreview.mediaImage");
   const rawSrc = asset.deletion_pending
     ? null
     : asset.content_url != null
@@ -32,7 +36,7 @@ export function MediaPreview({
   if (broken || media.failed)
     return (
       <div className="media-image media-placeholder" role="status">
-        Image unavailable
+        {t("mediaPreview.imageUnavailable")}
       </div>
     );
   if (rawSrc && media.src && !asset.deletion_pending)
@@ -55,10 +59,10 @@ export function MediaPreview({
       <span aria-hidden="true">▧</span>
       <span>
         {asset.deletion_pending
-          ? "Deletion pending"
+          ? t("mediaPreview.deletionPending")
           : asset.kind === "external"
-            ? "Not stored locally"
-            : "Image unavailable"}
+            ? t("mediaPreview.notStoredLocally")
+            : t("mediaPreview.imageUnavailable")}
       </span>
       {allowExternal &&
         asset.kind === "external" &&
@@ -66,8 +70,9 @@ export function MediaPreview({
         !asset.deletion_pending && (
           <>
             <p>
-              Loading contacts {new URL(asset.image_url).hostname} and shares
-              normal network information, including your IP address.
+              {t("mediaPreview.loadingContactsAndSharesNormal", {
+                hostname: new URL(asset.image_url).hostname,
+              })}
             </p>
             <button
               type="button"
@@ -76,7 +81,7 @@ export function MediaPreview({
                 setLoadExternal(true);
               }}
             >
-              Preview once
+              {t("mediaPreview.previewOnce")}
             </button>
           </>
         )}

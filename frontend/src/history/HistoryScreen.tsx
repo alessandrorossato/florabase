@@ -26,6 +26,9 @@ import {
   type HistoryState,
   type SubjectKind,
 } from "./state";
+import { getT } from "../i18n";
+import { historyCatalog } from "../i18n/catalogs/history";
+const t = getT(historyCatalog);
 
 export function HistoryScreen() {
   const auth = useAuth();
@@ -107,7 +110,7 @@ export function HistoryScreen() {
         <ActivityPageHeader
           name="History"
           titleId="history-title"
-          subtitle="Past collection activity, with links to its source records."
+          subtitle={t("historyScreen.pastCollectionActivityWithLinks")}
           query={filters.q}
           onSearch={(q) => {
             update({ ...filters, q }, true);
@@ -126,7 +129,7 @@ export function HistoryScreen() {
             ...(filters.category.length > 0 && filters.category.length < 6
               ? [
                   {
-                    label: "Fact type",
+                    label: t("historyScreen.factType"),
                     value: selectionLabel(filters.category, categoryLabels),
                     onRemove: () => {
                       update({ ...filters, category: [] });
@@ -138,7 +141,7 @@ export function HistoryScreen() {
             filters.subject_kind.length < Object.keys(subjectLabels).length
               ? [
                   {
-                    label: "Record type",
+                    label: t("historyScreen.recordType"),
                     value: selectionLabel(filters.subject_kind, subjectLabels),
                     onRemove: () => {
                       update({ ...filters, subject_kind: [] });
@@ -149,7 +152,7 @@ export function HistoryScreen() {
             ...(filters.year
               ? [
                   {
-                    label: "Year",
+                    label: t("historyScreen.year"),
                     value: filters.year,
                     onRemove: () => {
                       update({ ...filters, year: "" });
@@ -160,7 +163,7 @@ export function HistoryScreen() {
           ]}
         >
           <ActivityChoices
-            title="Fact type"
+            title={t("historyScreen.factType")}
             labels={categoryLabels}
             selected={filters.category}
             onChange={(category) => {
@@ -168,7 +171,7 @@ export function HistoryScreen() {
             }}
           />
           <ActivityChoices
-            title="Primary record type"
+            title={t("historyScreen.primaryRecordType")}
             labels={subjectLabels}
             selected={filters.subject_kind}
             onChange={(subject_kind) => {
@@ -176,7 +179,9 @@ export function HistoryScreen() {
             }}
           />
           <div className="field activity-year-field">
-            <label htmlFor="history-year">Timeline year</label>
+            <label htmlFor="history-year">
+              {t("historyScreen.timelineYear")}
+            </label>
             <input
               id="history-year"
               inputMode="numeric"
@@ -202,8 +207,8 @@ export function HistoryScreen() {
             />
             <span id="history-year-help" role={yearError ? "alert" : undefined}>
               {yearError
-                ? "Enter a year from 1 to 9999."
-                : "Leave empty for every year."}
+                ? t("historyScreen.enterAYearFrom1")
+                : t("historyScreen.leaveEmptyForEveryYear")}
             </span>
           </div>
         </ActivityPageHeader>
@@ -216,17 +221,17 @@ export function HistoryScreen() {
               update({ ...filters, category });
             }}
           />
-          {loading && <p role="status">Loading History…</p>}
+          {loading && <p role="status">{t("historyScreen.loadingHistory")}</p>}
           {error && (
             <div className="notice notice--error" role="alert">
-              <p>Florabase could not load History.</p>
+              <p>{t("historyScreen.florabaseCouldNotLoadHistory")}</p>
               <button
                 type="button"
                 onClick={() => {
                   setAttempt((n) => n + 1);
                 }}
               >
-                Retry
+                {t("historyScreen.retry")}
               </button>
             </div>
           )}
@@ -236,18 +241,18 @@ export function HistoryScreen() {
               {!data.items.length ? (
                 <p className="empty-state">
                   {data.total
-                    ? "No entries on this page."
-                    : "No recorded activity matches these filters."}
+                    ? t("historyScreen.noEntriesOnThisPage")
+                    : t("historyScreen.noRecordedActivityMatchesThese")}
                 </p>
               ) : (
                 <ol className="history-list">
                   <li className="history-columns" aria-hidden="true">
-                    <span>When</span>
-                    <span>Fact type</span>
-                    <span>What happened</span>
-                    <span>Record</span>
-                    <span>Related</span>
-                    <span>State</span>
+                    <span>{t("historyScreen.when")}</span>
+                    <span>{t("historyScreen.factType")}</span>
+                    <span>{t("historyScreen.whatHappened")}</span>
+                    <span>{t("historyScreen.record")}</span>
+                    <span>{t("historyScreen.related")}</span>
+                    <span>{t("historyScreen.state")}</span>
                   </li>
                   {data.items.map((entry) => (
                     <HistoryRow key={entry.key} entry={entry} />
@@ -257,7 +262,7 @@ export function HistoryScreen() {
               {(offset > 0 || offset + data.items.length < data.total) && (
                 <nav
                   className="actions history-pagination"
-                  aria-label="History pages"
+                  aria-label={t("historyScreen.historyPages")}
                 >
                   <button
                     type="button"
@@ -266,9 +271,13 @@ export function HistoryScreen() {
                       setOffset(Math.max(0, offset - data.limit));
                     }}
                   >
-                    Previous page
+                    {t("historyScreen.previousPage")}
                   </button>
-                  <span>Page {Math.floor(offset / data.limit) + 1}</span>
+                  <span>
+                    {t("historyScreen.page", {
+                      value: String(Math.floor(offset / data.limit) + 1),
+                    })}
+                  </span>
                   <button
                     type="button"
                     disabled={offset + data.items.length >= data.total}
@@ -276,7 +285,7 @@ export function HistoryScreen() {
                       setOffset(offset + data.limit);
                     }}
                   >
-                    Next page
+                    {t("historyScreen.nextPage")}
                   </button>
                 </nav>
               )}
@@ -343,7 +352,7 @@ function HistoryCategoryChips({
       ref={strip}
       className="history-chips"
       role="group"
-      aria-label="Quick fact type filters"
+      aria-label={t("historyScreen.quickFactTypeFilters")}
       data-overflow-start={overflow.start || undefined}
       data-overflow-end={overflow.end || undefined}
       onFocus={(event) => {
@@ -360,7 +369,7 @@ function HistoryCategoryChips({
           onChange([]);
         }}
       >
-        All facts
+        {t("historyScreen.allFacts")}
       </button>
       {values.map((value) => (
         <button
@@ -395,14 +404,18 @@ function HistoryRow({ entry }: { entry: HistoryEntry }) {
           {/* Occurred: when it happened, at its recorded precision. Recorded: when
               Florabase stored it, because no occurrence date was given. */}
           {occurred && (
-            <span className="history-basis">{`occurred · ${occurred}`}</span>
+            <span className="history-basis">
+              {t("historyScreen.occurred", { occurred })}
+            </span>
           )}
         </div>
         <div className="history-content">
           <div className="activity-row-heading">
             <StatusBadge>{origin.label}</StatusBadge>
             <h3>{entry.title}</h3>
-            {entry.status === "reversed" && <StatusBadge>Reversed</StatusBadge>}
+            {entry.status === "reversed" && (
+              <StatusBadge>{t("historyScreen.reversed")}</StatusBadge>
+            )}
           </div>
           <a
             className="history-primary"
@@ -424,8 +437,10 @@ function HistoryRow({ entry }: { entry: HistoryEntry }) {
               {entry.related.map((ref) => (
                 <li key={`${ref.kind}:${ref.id}`}>
                   <a href={historyHref(ref)}>
-                    {ref.kind === "location" ? "Destination" : "Related"}:{" "}
-                    {ref.label}
+                    {ref.kind === "location"
+                      ? t("historyScreen.destination")
+                      : t("historyScreen.related")}
+                    : {ref.label}
                   </a>
                 </li>
               ))}

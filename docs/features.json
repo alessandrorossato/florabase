@@ -3239,6 +3239,24 @@
       "status": "implemented"
     },
     {
+      "id": "I18N-001",
+      "category": "ux",
+      "description": "User-visible frontend copy comes from English ICU message catalogs through one react-intl API (documented exceptions: data-source attributions with links and a few lookup keys), with centralised date and number formatting, a lint rule against hard-coded JSX strings and a catalog check; no translations and no language picker, and the app reads exactly as before",
+      "acceptance_criteria": [
+        "Per-area English catalogs under frontend/src/i18n/locales/en are precompiled at build time, imported only by their area so they stay in lazy chunks, and typed so a misspelt key fails tsc",
+        "getT works at module scope and without a provider; production web and native roots always mount the i18n provider, which keeps html lang in step with the active locale",
+        "User-visible JSX text, user-visible props, frontend validation messages and helper copy come from catalogs; count-dependent nouns use ICU plurals and text with elements uses rich-text messages",
+        "Dates, numbers, region names and partial dates go through i18n/format.ts with the locale each call site used before (app en-GB or device)",
+        "ESLint fails on a new literal such as <p>Hello</p> in any screen, and the catalog test fails on a missing, unused or non-literal key",
+        "The existing frontend Vitest suite passes without any test rewritten to keys, and the entry bundle grows by less than 15 kB gzip"
+      ],
+      "dependencies": [
+        "FRONTEND-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "UI-POLISH-002",
       "category": "ux",
       "description": "Batch 14 UAT polish (26/11): Seed lot Lineage tab shows recorded descendants, Today without the photo strip, Plant groups and Stored material no longer pinned in the sidebar, Lineage without the dotted canvas and with elbow-connector trees, aligned GBIF search, a longer provenance-site list kept in step with the map, and licence links served by the development server",

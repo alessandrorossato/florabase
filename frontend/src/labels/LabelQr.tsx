@@ -7,6 +7,10 @@ import {
   type LabelRecord,
 } from "./labelData";
 import { qrGeometry } from "./qrCode";
+import { getT } from "../i18n";
+import { labelsCatalog } from "../i18n/catalogs/labels";
+const t = getT(labelsCatalog);
+
 export function LabelQr({
   record,
   baseUrl,
@@ -29,7 +33,9 @@ export function LabelQr({
     >
       <svg
         role="img"
-        aria-label={`QR to ${labelTypeNames[record.kind]} source record`}
+        aria-label={t("labelQr.qrToSourceRecord", {
+          value: labelTypeNames[record.kind],
+        })}
         viewBox={`0 0 ${String(geometry.size)} ${String(geometry.size)}`}
         className="label-qr__code"
         shapeRendering="crispEdges"

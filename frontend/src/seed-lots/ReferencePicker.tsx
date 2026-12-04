@@ -14,6 +14,9 @@ import { FieldHelp } from "../components/ContextualHelp";
 import { describedBy } from "../components/aria";
 import { BotanicalName } from "../components/ReferenceUI";
 import { registerControlLayer } from "../components/controlLayers";
+import { getT } from "../i18n";
+import { seedLotsCatalog } from "../i18n/catalogs/seedLots";
+const t = getT(seedLotsCatalog);
 
 export interface ReferenceChoice {
   id: string;
@@ -32,7 +35,7 @@ export function ReferencePicker({
   onCreate,
   required = false,
   disabled = false,
-  createLabel = "Create new",
+  createLabel = t("referencePicker.createNew"),
   help,
   placeholder,
   openOnFocus = true,
@@ -314,13 +317,15 @@ export function ReferencePicker({
                       </small>
                     )}
                     {choice.retired
-                      ? ` (${choice.inactiveLabel ?? "retired"})`
+                      ? ` (${choice.inactiveLabel ?? t("referencePicker.retired")})`
                       : ""}
                   </button>
                 </li>
               ))}
             </ul>
-            {matches.length === 0 && <p>No matching references.</p>}
+            {matches.length === 0 && (
+              <p>{t("referencePicker.noMatchingReferences")}</p>
+            )}
             {onCreate && (
               <button
                 type="button"
@@ -344,7 +349,9 @@ export function ReferencePicker({
       {help && <FieldHelp id={helpId}>{help}</FieldHelp>}
       {selected?.retired && (
         <small id={retiredId}>
-          Current selection is {selected.inactiveLabel ?? "retired"}.
+          {t("referencePicker.currentSelectionIs", {
+            value: selected.inactiveLabel ?? "retired",
+          })}
         </small>
       )}
     </div>

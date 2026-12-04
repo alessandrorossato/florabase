@@ -63,6 +63,9 @@ import {
   type Disposition,
   type Inventory,
 } from "./inventoryApi";
+import { getT } from "../i18n";
+import { harvestsCatalog } from "../i18n/catalogs/harvests";
+const t = getT(harvestsCatalog);
 
 function History({ inventory }: { inventory: Inventory }) {
   const auth = useAuth();
@@ -112,25 +115,26 @@ function History({ inventory }: { inventory: Inventory }) {
           setOpen((v) => !v);
         }}
       >
-        {open ? "Hide" : "Show"} disposition history
+        {open ? t("storedMaterial.hide") : t("storedMaterial.show")}{" "}
+        {t("storedMaterial.dispositionHistory")}
       </button>
       {open &&
         (error ? (
           <p role="alert">
-            Could not load history.{" "}
+            {t("storedMaterial.couldNotLoadHistory")}{" "}
             <button
               type="button"
               onClick={() => {
                 setAttempt((v) => v + 1);
               }}
             >
-              Retry history
+              {t("storedMaterial.retryHistory")}
             </button>
           </p>
         ) : !rows ? (
-          <p role="status">Loading disposition history…</p>
+          <p role="status">{t("storedMaterial.loadingDispositionHistory")}</p>
         ) : (
-          <ol aria-label="Disposition history">
+          <ol aria-label={t("storedMaterial.dispositionHistoryCapitalized")}>
             {rows.map((row) => (
               <li key={row.id}>
                 <strong>
@@ -139,14 +143,22 @@ function History({ inventory }: { inventory: Inventory }) {
                 <span>
                   {formatPartialDate(row.occurred_on)} ·{" "}
                   {row.mode === "use_all"
-                    ? "All remaining"
+                    ? t("storedMaterial.allRemaining")
                     : remainingLabel({
                         state: "active",
                         quantity: row.quantity,
                       })}
                 </span>
-                <span>Before: {remainingLabel(row.before)}</span>
-                <span>After: {remainingLabel(row.after)}</span>
+                <span>
+                  {t("storedMaterial.before", {
+                    remainingLabel: remainingLabel(row.before),
+                  })}
+                </span>
+                <span>
+                  {t("storedMaterial.after", {
+                    remainingLabel: remainingLabel(row.after),
+                  })}
+                </span>
                 {row.notes && <p className="preserve-lines">{row.notes}</p>}
               </li>
             ))}
@@ -225,10 +237,7 @@ export function StoredMaterialSection({
           return;
         if (failure instanceof ApiError && failure.status === 401)
           sessionExpired();
-        else
-          setError(
-            "Could not load stored material. Retry before managing inventory.",
-          );
+        else setError(t("storedMaterial.couldNotLoadStoredMaterial"));
       });
     return () => {
       controller.abort();
@@ -285,9 +294,7 @@ export function StoredMaterialSection({
         capability,
       );
       setRemoving(null);
-      setNotice(
-        "Inventory tracking removed. Collected material stays recorded.",
-      );
+      setNotice(t("storedMaterial.inventoryTrackingRemovedCollectedMaterial"));
       setAttempt((v) => v + 1);
     } catch (failure: unknown) {
       if (isExpectedAuthCancellation(failure)) return;
@@ -307,9 +314,9 @@ export function StoredMaterialSection({
   return (
     <section
       className="stored-material-section record-section"
-      aria-label="Materials and stored inventory"
+      aria-label={t("storedMaterial.materialsAndStoredInventory")}
     >
-      <h4>Materials collected</h4>
+      <h4>{t("storedMaterial.materialsCollected")}</h4>
       {error && (
         <p role="alert">
           {error}{" "}
@@ -319,30 +326,35 @@ export function StoredMaterialSection({
               setAttempt((v) => v + 1);
             }}
           >
-            Retry stored material
+            {t("storedMaterial.retryStoredMaterial")}
           </button>
         </p>
       )}
       {notice && <p role="status">{notice}</p>}
       {created && (
         <p role="status">
-          Seed lot created.{" "}
-          <a href={`#/seeds/${created.seed_lot_id}`}>Open Seed lot</a>
+          {t.rich("storedMaterial.seedLotCreatedOpenSeed", {
+            a: (chunks) => (
+              <a href={`#/seeds/${created.seed_lot_id}`}>{chunks}</a>
+            ),
+          })}
         </p>
       )}
-      {!rows && !error && <p role="status">Loading stored material…</p>}
+      {!rows && !error && (
+        <p role="status">{t("storedMaterial.loadingStoredMaterial")}</p>
+      )}
       {rows && (
         <>
           <div className="harvest-materials-table-wrap">
             <table className="harvest-materials-table">
               <thead>
                 <tr>
-                  <th scope="col">Material</th>
-                  <th scope="col">Quantity</th>
-                  <th scope="col">Remaining</th>
-                  <th scope="col">State</th>
-                  <th scope="col">Storage</th>
-                  <th scope="col">Actions</th>
+                  <th scope="col">{t("storedMaterial.material")}</th>
+                  <th scope="col">{t("storedMaterial.quantity")}</th>
+                  <th scope="col">{t("storedMaterial.remaining")}</th>
+                  <th scope="col">{t("storedMaterial.state")}</th>
+                  <th scope="col">{t("storedMaterial.storage")}</th>
+                  <th scope="col">{t("storedMaterial.actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -352,7 +364,7 @@ export function StoredMaterialSection({
                   );
                   const materialLabel =
                     materials.find((m) => m.id === item.material_kind)?.label ??
-                    "stored material";
+                    t("storedMaterial.storedMaterial");
                   return (
                     <tr
                       key={item.id}
@@ -373,7 +385,7 @@ export function StoredMaterialSection({
                           remainingLabel(inventory)
                         ) : (
                           <span className="field-help">
-                            Not tracked as stored material
+                            {t("storedMaterial.notTrackedAsStoredMaterial")}
                           </span>
                         )}
                       </td>
@@ -387,11 +399,13 @@ export function StoredMaterialSection({
                             }
                           >
                             {inventory.state === "active"
-                              ? "Active"
-                              : "Depleted"}
+                              ? t("storedMaterial.active")
+                              : t("storedMaterial.depleted")}
                           </LifecycleStatus>
                         ) : (
-                          <span className="field-help">Not tracked</span>
+                          <span className="field-help">
+                            {t("storedMaterial.notTracked")}
+                          </span>
                         )}
                       </td>
                       <td>
@@ -401,7 +415,7 @@ export function StoredMaterialSection({
                               {inventory.location.display_path}
                             </a>
                           ) : (
-                            "Not recorded"
+                            t("storedMaterial.notRecorded")
                           )
                         ) : (
                           "—"
@@ -427,11 +441,13 @@ export function StoredMaterialSection({
                               setEditor({ item });
                             }}
                           >
-                            Track stored material
+                            {t("storedMaterial.trackStoredMaterial")}
                           </button>
                         ) : (
                           <OverflowMenu
-                            ariaLabel={`More ${materialLabel} actions`}
+                            ariaLabel={t("storedMaterial.moreActions", {
+                              materialLabel,
+                            })}
                           >
                             {inventory.state === "active" && (
                               <button
@@ -445,7 +461,7 @@ export function StoredMaterialSection({
                                   });
                                 }}
                               >
-                                Record disposition
+                                {t("storedMaterial.recordDisposition")}
                               </button>
                             )}
                             {inventory.state === "active" && (
@@ -456,7 +472,7 @@ export function StoredMaterialSection({
                                   setMoving(inventory);
                                 }}
                               >
-                                Move…
+                                {t("storedMaterial.move")}
                               </button>
                             )}
                             <button
@@ -466,7 +482,7 @@ export function StoredMaterialSection({
                                 setMovesOf(inventory);
                               }}
                             >
-                              Moves history
+                              {t("storedMaterial.movesHistory")}
                             </button>
                             {inventory.state === "active" &&
                               item.material_kind === "seed" && (
@@ -477,7 +493,7 @@ export function StoredMaterialSection({
                                     setConverting(inventory);
                                   }}
                                 >
-                                  Create Seed lot
+                                  {t("storedMaterial.createSeedLot")}
                                 </button>
                               )}
                             <ActionLink
@@ -488,7 +504,7 @@ export function StoredMaterialSection({
                                 inventory.id,
                               )}
                             >
-                              Print label
+                              {t("storedMaterial.printLabel")}
                             </ActionLink>
                             <ActionButton
                               icon="edit"
@@ -498,7 +514,7 @@ export function StoredMaterialSection({
                                 setEditor({ item, inventory });
                               }}
                             >
-                              Edit stored material
+                              {t("storedMaterial.editStoredMaterial")}
                             </ActionButton>
                             {!inventory.has_dispositions && (
                               <button
@@ -509,7 +525,7 @@ export function StoredMaterialSection({
                                   setRemoving(inventory);
                                 }}
                               >
-                                Remove tracking
+                                {t("storedMaterial.removeTracking")}
                               </button>
                             )}
                           </OverflowMenu>
@@ -540,17 +556,16 @@ export function StoredMaterialSection({
                   {trackedWithDispositions.length > 1 && (
                     <p className="field-help">
                       {materials.find((m) => m.id === item.material_kind)
-                        ?.label ?? "Stored material"}{" "}
-                      · Tracking is retained because this material has
-                      disposition history.
+                        ?.label ??
+                        t("storedMaterial.storedMaterialCapitalized")}{" "}
+                      {t("storedMaterial.trackingIsRetainedBecauseThis")}
                     </p>
                   )}
                 </div>
               ))}
               {trackedWithDispositions.length === 1 && (
                 <p className="field-help">
-                  Tracking is retained because this material has disposition
-                  history.
+                  {t("storedMaterial.trackingIsRetainedBecauseThisMaterial")}
                 </p>
               )}
             </div>
@@ -577,21 +592,21 @@ export function StoredMaterialSection({
           onDone={(result) => {
             setMoving(null);
             if (!result) return;
-            setNotice("Stored material moved.");
+            setNotice(t("storedMaterial.storedMaterialMoved"));
             setAttempt((v) => v + 1);
           }}
         />
       )}
       {movesOf && (
         <TaskDialog
-          title="Moves history"
+          title={t("storedMaterial.movesHistory")}
           returnFocusTo={operationReturn}
           dismissOnBackdrop
           onClose={() => {
             setMovesOf(null);
           }}
         >
-          <h3>Moves history</h3>
+          <h3>{t("storedMaterial.movesHistory")}</h3>
           <MoveHistoryCard
             kind="harvest_inventory"
             recordId={movesOf.id}
@@ -605,7 +620,7 @@ export function StoredMaterialSection({
                 setMovesOf(null);
               }}
             >
-              Close
+              {t("storedMaterial.close")}
             </button>
           </div>
         </TaskDialog>
@@ -628,24 +643,21 @@ export function StoredMaterialSection({
           }}
           onSaved={() => {
             setEditor(null);
-            setNotice("Stored material saved.");
+            setNotice(t("storedMaterial.storedMaterialSaved"));
             setAttempt((v) => v + 1);
           }}
         />
       )}
       {removing && (
         <TaskDialog
-          title="Remove inventory tracking"
+          title={t("storedMaterial.removeInventoryTracking")}
           returnFocusTo={operationReturn}
           onClose={() => {
             if (!pending) setRemoving(null);
           }}
         >
-          <h3>Remove inventory tracking?</h3>
-          <p>
-            This material has no disposition history. Its collected quantity
-            remains in the Harvest.
-          </p>
+          <h3>{t("storedMaterial.removeInventoryTrackingQuestion")}</h3>
+          <p>{t("storedMaterial.thisMaterialHasNoDisposition")}</p>
           <div className="actions">
             <button
               type="button"
@@ -655,7 +667,7 @@ export function StoredMaterialSection({
                 setRemoving(null);
               }}
             >
-              Cancel
+              {t("storedMaterial.cancel")}
             </button>
 
             <button
@@ -666,7 +678,7 @@ export function StoredMaterialSection({
                 void remove();
               }}
             >
-              Remove tracking
+              {t("storedMaterial.removeTracking")}
             </button>
           </div>
           {error && <p role="alert">{error}</p>}
@@ -765,7 +777,11 @@ export function StoredMaterialDirectory({
   const bulkChoices = ordered.map((row) => ({
     kind: "harvest_inventory" as const,
     id: row.id,
-    label: `Stored ${row.material_kind} · ${row.harvest_title} · ${row.source.botanical_identity.display_label}`,
+    label: t("storedMaterial.stored", {
+      material_kind: row.material_kind,
+      harvest_title: row.harvest_title,
+      display_label: row.source.botanical_identity.display_label,
+    }),
     eligible: row.state === "active",
   }));
   const pageIds = new Set(pageRows.map((row) => row.id));
@@ -792,8 +808,11 @@ export function StoredMaterialDirectory({
     <div className="stored-material-directory">
       {created && (
         <p role="status">
-          Seed lot created.{" "}
-          <a href={`#/seeds/${created.seed_lot_id}`}>Open Seed lot</a>
+          {t.rich("storedMaterial.seedLotCreatedOpenSeed", {
+            a: (chunks) => (
+              <a href={`#/seeds/${created.seed_lot_id}`}>{chunks}</a>
+            ),
+          })}
         </p>
       )}
       {converting && (
@@ -811,15 +830,15 @@ export function StoredMaterialDirectory({
       )}
       <DirectoryTools
         surfaces={surfaces}
-        name="Stored material"
+        name={t("storedMaterial.storedMaterialCapitalized")}
         actions={actions}
         stableFilterSummary
         search={
           <DirectorySearch
             hideLabel
             id={`${id}-search`}
-            label="Search stored material"
-            placeholder="Harvest, source or botanical identity"
+            label={t("storedMaterial.searchStoredMaterial")}
+            placeholder={t("storedMaterial.harvestSourceOrBotanicalIdentity")}
             value={query}
             onChange={setQuery}
           />
@@ -852,11 +871,11 @@ export function StoredMaterialDirectory({
           ...(identity
             ? [
                 {
-                  label: "Botanical identity",
+                  label: t("storedMaterial.botanicalIdentity"),
                   value:
                     identityChoices(rows?.map((row) => row.source) ?? []).find(
                       (i) => i.id === identity,
-                    )?.label ?? "Selected identity",
+                    )?.label ?? t("storedMaterial.selectedIdentity"),
                   onRemove: () => {
                     setIdentity("");
                   },
@@ -866,8 +885,11 @@ export function StoredMaterialDirectory({
           ...(state
             ? [
                 {
-                  label: "State",
-                  value: state === "active" ? "Active" : "Depleted",
+                  label: t("storedMaterial.state"),
+                  value:
+                    state === "active"
+                      ? t("storedMaterial.active")
+                      : t("storedMaterial.depleted"),
                   onRemove: () => {
                     setState("");
                   },
@@ -877,10 +899,10 @@ export function StoredMaterialDirectory({
           ...(location
             ? [
                 {
-                  label: "Storage Location",
+                  label: t("storedMaterial.storageLocation"),
                   value:
                     locations.find((l) => l.id === location)?.display_path ??
-                    "Unavailable Location",
+                    t("storedMaterial.unavailableLocationPlain"),
                   onRemove: () => {
                     setLocation("");
                   },
@@ -890,7 +912,7 @@ export function StoredMaterialDirectory({
           ...(material
             ? [
                 {
-                  label: "Material",
+                  label: t("storedMaterial.material"),
                   value:
                     materials.find((m) => m.id === material)?.label ?? material,
                   onRemove: () => {
@@ -908,7 +930,7 @@ export function StoredMaterialDirectory({
               onChange={setIdentity}
             />
             <div className="field">
-              <label htmlFor={`${id}-state`}>State</label>
+              <label htmlFor={`${id}-state`}>{t("storedMaterial.state")}</label>
               <select
                 id={`${id}-state`}
                 value={state}
@@ -916,23 +938,29 @@ export function StoredMaterialDirectory({
                   setState(event.currentTarget.value);
                 }}
               >
-                <option value="active">Active material</option>
-                <option value="depleted">Depleted material</option>
-                <option value="">All states</option>
+                <option value="active">
+                  {t("storedMaterial.activeMaterial")}
+                </option>
+                <option value="depleted">
+                  {t("storedMaterial.depletedMaterial")}
+                </option>
+                <option value="">{t("storedMaterial.allStates")}</option>
               </select>
             </div>
             <div className="stored-material-location-filter">
               <ReferencePicker
                 id={`${id}-location`}
-                label="Storage Location"
-                placeholder="All Locations"
+                label={t("storedMaterial.storageLocation")}
+                placeholder={t("storedMaterial.allLocations")}
                 choices={[
                   ...(location &&
                   !locations.some((item) => item.id === location)
                     ? [
                         {
                           id: location,
-                          label: `Unavailable Location · ${location}`,
+                          label: t("storedMaterial.unavailableLocation", {
+                            location,
+                          }),
                         },
                       ]
                     : []),
@@ -946,7 +974,9 @@ export function StoredMaterialDirectory({
               />
             </div>
             <div className="field">
-              <label htmlFor={`${id}-material`}>Material</label>
+              <label htmlFor={`${id}-material`}>
+                {t("storedMaterial.material")}
+              </label>
               <select
                 id={`${id}-material`}
                 value={material}
@@ -954,7 +984,7 @@ export function StoredMaterialDirectory({
                   setMaterial(event.currentTarget.value);
                 }}
               >
-                <option value="">All materials</option>
+                <option value="">{t("storedMaterial.allMaterials")}</option>
                 {materials.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.label}
@@ -975,26 +1005,28 @@ export function StoredMaterialDirectory({
       />
       {error && (
         <p role="alert">
-          Could not load stored material.{" "}
+          {t("storedMaterial.couldNotLoadStoredMaterialSentence")}{" "}
           <button
             type="button"
             onClick={() => {
               setAttempt((v) => v + 1);
             }}
           >
-            Retry
+            {t("storedMaterial.retry")}
           </button>
         </p>
       )}
-      {!rows && !error && <p role="status">Loading stored material…</p>}
+      {!rows && !error && (
+        <p role="status">{t("storedMaterial.loadingStoredMaterial")}</p>
+      )}
       {filtered && (
         <>
           {!matching.length && directoryResults}
           {!matching.length ? (
             <p className="empty-state">
               {rows?.length
-                ? "No stored material matches these filters."
-                : "No stored material tracked yet. Open a Harvest and choose Track stored material."}
+                ? t("storedMaterial.noStoredMaterialMatchesThese")
+                : t("storedMaterial.noStoredMaterialTrackedYet")}
             </p>
           ) : (
             <DirectoryWorkspace>
@@ -1002,7 +1034,7 @@ export function StoredMaterialDirectory({
               <div className="harvest-directory-results">
                 <ul
                   className="harvest-directory ui-directory-records ui-directory-records--list"
-                  aria-label="Stored material directory"
+                  aria-label={t("storedMaterial.storedMaterialDirectory")}
                   ref={directoryList}
                 >
                   {pageRows.map((row, bulkIndex) => (
@@ -1019,14 +1051,14 @@ export function StoredMaterialDirectory({
                       />
                       <DirectoryTrigger
                         aria-label={
-                          "Open details " +
+                          t("storedMaterial.openDetails") +
                           row.harvest_title +
-                          " stored material"
+                          t("storedMaterial.storedMaterialSuffix")
                         }
                         description={
                           row.state === "active"
-                            ? "Active · Open details"
-                            : "Depleted · Open details"
+                            ? t("storedMaterial.activeOpenDetails")
+                            : t("storedMaterial.depletedOpenDetails")
                         }
                         onClick={() => {
                           if (bulk.active) {
@@ -1070,11 +1102,11 @@ export function StoredMaterialDirectory({
                           status={
                             row.state === "active" ? (
                               <StatusBadge compactState="active">
-                                Active
+                                {t("storedMaterial.active")}
                               </StatusBadge>
                             ) : (
                               <LifecycleStatus state="depleted">
-                                Depleted
+                                {t("storedMaterial.depleted")}
                               </LifecycleStatus>
                             )
                           }
@@ -1083,7 +1115,9 @@ export function StoredMaterialDirectory({
                               <strong>{remainingLabel(row)}</strong>
                               <small title={row.location?.display_path}>
                                 {row.location?.display_path ??
-                                  "Storage Location not recorded"}
+                                  t(
+                                    "storedMaterial.storageLocationNotRecorded",
+                                  )}
                               </small>
                             </>
                           }
@@ -1094,15 +1128,17 @@ export function StoredMaterialDirectory({
                           (row.material_kind === "seed" &&
                           row.state === "active" ? (
                             <OverflowMenu
-                              ariaLabel={`Create or record for ${row.harvest_title}`}
+                              ariaLabel={t("storedMaterial.createOrRecordFor", {
+                                harvest_title: row.harvest_title,
+                              })}
                               keepMounted
                               closeOnAction={false}
                               popoverClassName="ui-directory-action-menu"
                             >
                               <IconButton
                                 icon="seed"
-                                label="Create Seed lot"
-                                tooltip="Create Seed lot"
+                                label={t("storedMaterial.createSeedLot")}
+                                tooltip={t("storedMaterial.createSeedLot")}
                                 className="ui-directory-quick-action"
                                 onClick={() => {
                                   setConverting(row);
@@ -1121,25 +1157,32 @@ export function StoredMaterialDirectory({
                             className="ui-directory-quick-action"
                             icon="document"
                             aria-label={
-                              "Open details " +
+                              t("storedMaterial.openDetails") +
                               row.harvest_title +
-                              " stored material"
+                              t("storedMaterial.storedMaterialSuffix")
                             }
-                            title="Open details"
+                            title={t("storedMaterial.openDetailsPlain")}
                             href={`#/harvests/${row.harvest_id}?inventory=${row.id}`}
                           >
-                            <span className="sr-only">Open details</span>
+                            <span className="sr-only">
+                              {t("storedMaterial.openDetailsPlain")}
+                            </span>
                           </ActionLink>
                         )}
                         {!bulk.active && (
                           <ActionLink
                             className="ui-directory-quick-action"
                             icon="edit"
-                            aria-label={`Edit ${row.harvest_title} stored material`}
-                            title="Edit"
+                            aria-label={t(
+                              "storedMaterial.editHarvestTitleStoredMaterial",
+                              { harvest_title: row.harvest_title },
+                            )}
+                            title={t("storedMaterial.edit")}
                             href={`#/harvests/${row.harvest_id}?inventory=${row.id}&inventoryAction=edit`}
                           >
-                            <span className="sr-only">Edit</span>
+                            <span className="sr-only">
+                              {t("storedMaterial.edit")}
+                            </span>
                           </ActionLink>
                         )}
                       </div>

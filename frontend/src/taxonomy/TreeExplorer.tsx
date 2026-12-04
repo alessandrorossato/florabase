@@ -18,6 +18,9 @@ import {
   type GraphLayout,
 } from "./graph";
 import "./tree-explorer.css";
+import { getT } from "../i18n";
+import { taxonomyCatalog } from "../i18n/catalogs/taxonomy";
+const t = getT(taxonomyCatalog);
 
 export function TreeExplorer({
   data,
@@ -115,11 +118,13 @@ export function TreeExplorer({
             variant="secondary"
             onClick={toggleFullscreen}
           >
-            {fullscreen ? "Exit fullscreen" : "Fullscreen"}
+            {fullscreen
+              ? t("treeExplorer.exitFullscreen")
+              : t("treeExplorer.fullscreen")}
           </ActionButton>
         )}
         <details className="tree-branch-controls">
-          <summary>Branches</summary>
+          <summary>{t("treeExplorer.branches")}</summary>
           <div>
             <ActionButton
               variant="quiet"
@@ -128,7 +133,7 @@ export function TreeExplorer({
                 setClosed(new Set());
               }}
             >
-              Expand displayed
+              {t("treeExplorer.expandDisplayed")}
             </ActionButton>
             <ActionButton
               variant="quiet"
@@ -137,12 +142,9 @@ export function TreeExplorer({
                 setClosed(new Set(index.nodes.keys()));
               }}
             >
-              Collapse all
+              {t("treeExplorer.collapseAll")}
             </ActionButton>
-            <p>
-              Expand progressively within the 240-node display bound. Hierarchy
-              and rank controls are in Filters.
-            </p>
+            <p>{t("treeExplorer.expandProgressivelyWithinThe240")}</p>
           </div>
         </details>
         <ActionButton
@@ -152,7 +154,7 @@ export function TreeExplorer({
             focus(state.taxon);
           }}
         >
-          Focus selected branch
+          {t("treeExplorer.focusSelectedBranch")}
         </ActionButton>
         <ActionButton
           variant="quiet"
@@ -163,17 +165,19 @@ export function TreeExplorer({
             update({ ...state, branch: undefined, through: undefined });
           }}
         >
-          Reset view
+          {t("treeExplorer.resetView")}
         </ActionButton>
         <ActionButton variant="secondary" onClick={toggleDetails}>
-          {detailsOpen ? "Hide details" : "Show details"}
+          {detailsOpen
+            ? t("treeExplorer.hideDetails")
+            : t("treeExplorer.showDetails")}
         </ActionButton>
       </div>
       {state.branch && (
         <p className="tree-focus-note">
-          Focused branch:{" "}
+          {t("treeExplorer.focusedBranch")}{" "}
           {index.nodes.get(state.branch)?.taxon.scientific_name ??
-            "No longer eligible"}
+            t("treeExplorer.noLongerEligible")}
           .{" "}
           <button
             className="button--quiet"
@@ -181,7 +185,7 @@ export function TreeExplorer({
               focus("");
             }}
           >
-            Clear branch focus
+            {t("treeExplorer.clearBranchFocus")}
           </button>
         </p>
       )}
@@ -189,15 +193,14 @@ export function TreeExplorer({
         !layout.nodes.some((node) => node.id === state.taxon) &&
         index.nodes.has(state.taxon) && (
           <p role="status" className="tree-focus-note">
-            Selection is outside displayed branches or ranks. Its details are
-            retained.{" "}
+            {t("treeExplorer.selectionIsOutsideDisplayedBranches")}{" "}
             <button
               className="button--quiet"
               onClick={() => {
                 focus(state.taxon);
               }}
             >
-              Reveal selection
+              {t("treeExplorer.revealSelection")}
             </button>
           </p>
         )}
@@ -215,13 +218,12 @@ export function TreeExplorer({
         select={select}
       />
       <p className="tree-explorer-caption">
-        {layout.nodes.length} displayed taxa · {data.counts.represented}{" "}
-        eligible identities · represented branches only · accepted concepts;
-        linked synonyms remain in identity details.
-        {layout.limited
-          ? " Display limit reached (240 nodes). Collapse branches or focus a family/genus before expanding further."
-          : ""}{" "}
-        Taxonomic classification, without evolutionary distance.
+        {t("treeExplorer.displayedTaxaEligibleIdentitiesRepresented", {
+          length: String(layout.nodes.length),
+          represented: String(data.counts.represented),
+        })}
+        {layout.limited ? t("treeExplorer.displayLimitReached240Nodes") : ""}{" "}
+        {t("treeExplorer.taxonomicClassificationWithoutEvolutionaryDistance")}
       </p>
     </div>
   );
@@ -357,7 +359,7 @@ function TreeDiagram({
       <div
         className="tree-camera-controls"
         role="group"
-        aria-label="Diagram camera"
+        aria-label={t("treeExplorer.diagramCamera")}
       >
         <ActionButton
           variant="secondary"
@@ -365,22 +367,22 @@ function TreeDiagram({
             setCamera(fitCamera(layout, size));
           }}
         >
-          Fit to view
+          {t("treeExplorer.fitToView")}
         </ActionButton>
         <IconButton
           icon="add"
-          label="Zoom in"
-          tooltip="Zoom into the taxonomy diagram"
+          label={t("treeExplorer.zoomIn")}
+          tooltip={t("treeExplorer.zoomIntoTheTaxonomyDiagram")}
           onClick={() => {
             zoom(1.35);
           }}
         />
-        <output aria-label="Diagram zoom">
+        <output aria-label={t("treeExplorer.diagramZoom")}>
           {Math.round(active.zoom * 100)}%
         </output>
         <ActionButton
           variant="secondary"
-          aria-label="Zoom out"
+          aria-label={t("treeExplorer.zoomOut")}
           onClick={() => {
             zoom(1 / 1.35);
           }}
@@ -388,8 +390,7 @@ function TreeDiagram({
           −
         </ActionButton>
         <span className="tree-camera-help" id="tree-camera-help">
-          Drag / scroll to pan · Ctrl+scroll or pinch to zoom · arrow keys
-          browse nodes
+          {t("treeExplorer.dragScrollToPanCtrl")}
         </span>
       </div>
       <div
@@ -397,7 +398,7 @@ function TreeDiagram({
         ref={viewport}
         tabIndex={0}
         role="region"
-        aria-label="Interactive taxonomy diagram"
+        aria-label={t("treeExplorer.interactiveTaxonomyDiagram")}
         aria-describedby="tree-camera-help"
         onKeyDown={(event) => {
           if (event.target !== event.currentTarget) return;
@@ -497,8 +498,7 @@ function TreeDiagram({
       >
         {!layout.nodes.length ? (
           <p className="taxonomy-empty">
-            No classified taxa match these filters. Unresolved identities remain
-            available in Needs review.
+            {t("treeExplorer.noClassifiedTaxaMatchThese")}
           </p>
         ) : (
           <div
@@ -549,7 +549,11 @@ function TreeDiagram({
                   <button
                     className="tree-node-select"
                     type="button"
-                    aria-label={`${node.taxon.scientific_name}, ${node.taxon.rank}, ${String(node.counts.represented)} identities`}
+                    aria-label={t("treeExplorer.identities", {
+                      scientific_name: node.taxon.scientific_name,
+                      rank: node.taxon.rank,
+                      represented: String(node.counts.represented),
+                    })}
                     aria-pressed={id === selected}
                     tabIndex={
                       roving === id || (!positions.has(roving) && i === 0)
@@ -635,7 +639,15 @@ function TreeDiagram({
                     <button
                       type="button"
                       className="tree-node-expand"
-                      aria-label={`${expanded.has(id) ? "Collapse" : "Expand"} ${node.taxon.scientific_name} branch`}
+                      aria-label={
+                        expanded.has(id)
+                          ? t("treeExplorer.collapseBranch", {
+                              name: node.taxon.scientific_name,
+                            })
+                          : t("treeExplorer.expandBranch", {
+                              name: node.taxon.scientific_name,
+                            })
+                      }
                       aria-expanded={expanded.has(id)}
                       onClick={() => {
                         toggle(id);

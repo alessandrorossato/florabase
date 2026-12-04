@@ -3,9 +3,11 @@ import { useEffect, useState } from "react";
 import { ActionButton } from "../components/Action";
 import { watchForNewRelease } from "./releaseWatcher";
 import "./update-notice.css";
+import { getT } from "../i18n";
+import { pwaCatalog } from "../i18n/catalogs/pwa";
+const t = getT(pwaCatalog);
 
-const UPDATE_MESSAGE =
-  "A new version of Florabase is available. Save any open changes, then reload to use it.";
+const UPDATE_MESSAGE = t("updateNotice.aNewVersionOfFlorabase");
 
 /**
  * Polite, non-blocking notice shown when the server runs a newer Florabase release than the one
@@ -41,17 +43,22 @@ export function UpdateNotice({
         {visible ? UPDATE_MESSAGE : ""}
       </p>
       {visible && (
-        <aside className="pwa-update-notice" aria-label="Florabase update">
+        <aside
+          className="pwa-update-notice"
+          aria-label={t("updateNotice.florabaseUpdate")}
+        >
           <p>{UPDATE_MESSAGE}</p>
           <div className="pwa-update-notice__actions">
-            <ActionButton onClick={reload}>Reload now</ActionButton>
+            <ActionButton onClick={reload}>
+              {t("updateNotice.reloadNow")}
+            </ActionButton>
             <ActionButton
               variant="quiet"
               onClick={() => {
                 setDismissed(true);
               }}
             >
-              Later
+              {t("updateNotice.later")}
             </ActionButton>
           </div>
         </aside>

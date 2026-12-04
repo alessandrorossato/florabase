@@ -4,6 +4,9 @@ import {
   requestJson,
   type ProtectedRequestCapability,
 } from "../auth/api";
+import { getT } from "../i18n";
+import { suppliersCatalog } from "../i18n/catalogs/suppliers";
+const t = getT(suppliersCatalog);
 
 export type SupplierCreate = components["schemas"]["SupplierCreate"];
 export type SupplierDetailResponse =
@@ -19,17 +22,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 const labels: Record<string, string> = {
-  name: "Name",
-  kind: "Kind",
-  website: "Website",
-  email: "Email",
-  phone: "Phone",
-  notes: "Notes",
+  name: t("api.name"),
+  kind: t("api.kind"),
+  website: t("api.website"),
+  email: t("api.email"),
+  phone: t("api.phone"),
+  notes: t("api.notes"),
 };
 
 export function supplierValidationMessages(error: ApiError): string[] {
   if (!isRecord(error.body) || !Array.isArray(error.body.detail))
-    return ["Check the supplier details and try again."];
+    return [t("api.checkTheSupplierDetailsAnd")];
   const detail = error.body as HTTPValidationError;
   return Array.from(
     new Set(
@@ -37,14 +40,16 @@ export function supplierValidationMessages(error: ApiError): string[] {
         const field = item.loc.at(-1);
         const label = typeof field === "string" ? labels[field] : undefined;
         if (item.msg.toLowerCase().includes("not be blank"))
-          return `${label ?? "This field"} cannot be blank.`;
+          return t("api.cannotBeBlank", { value: label ?? t("api.thisField") });
         if (item.msg.toLowerCase().includes("control character"))
-          return `${label ?? "This field"} contains an unsupported character.`;
+          return t("api.containsAnUnsupportedCharacter", {
+            value: label ?? t("api.thisField"),
+          });
         if (item.type === "string_too_long")
-          return `${label ?? "This field"} is too long.`;
+          return t("api.isTooLong", { value: label ?? t("api.thisField") });
         return label
-          ? `Check ${label.toLowerCase()} and try again.`
-          : "Check the supplier details and try again.";
+          ? t("api.checkAndTryAgain", { lowerCase: label.toLowerCase() })
+          : t("api.checkTheSupplierDetailsAnd");
       }),
     ),
   );

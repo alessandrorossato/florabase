@@ -1,0 +1,16 @@
+{
+  "appearanceSettings.aa": "Aa",
+  "appearanceSettings.appearance": "Appearance",
+  "appearanceSettings.appliesImmediatelyToThisBrowser": "Applies immediately to this browser, including the sign-in screen.",
+  "appearanceSettings.colorTheme": "Color theme",
+  "appearanceSettings.namedAppearance": "{value} appearance.",
+  "appearanceSettings.selected": "Selected",
+  "appearanceSettings.systemCurrently": "System · currently {value}.",
+  "appearanceSettings.thisPreferenceIsTemporaryBecause": " This preference is temporary because browser storage is unavailable.",
+  "theme.botanical": "Botanical",
+  "theme.dark": "Dark",
+  "theme.herbarium": "Herbarium",
+  "theme.light": "Light",
+  "theme.mineral": "Mineral",
+  "theme.system": "System"
+}

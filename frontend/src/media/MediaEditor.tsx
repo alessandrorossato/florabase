@@ -17,6 +17,9 @@ import {
   uploadMedia,
   type MediaAsset,
 } from "./api";
+import { getT } from "../i18n";
+import { mediaCatalog } from "../i18n/catalogs/media";
+const t = getT(mediaCatalog);
 
 export function MediaEditor({
   asset,
@@ -80,7 +83,7 @@ export function MediaEditor({
       } else {
         const file = fileInput.current?.files?.[0];
         if (!(file instanceof File) || file.size === 0) {
-          setError("Choose a JPEG, PNG or WebP image.");
+          setError(t("mediaEditor.chooseAJpegPngOr"));
           return;
         }
         result = await uploadMedia(
@@ -108,15 +111,12 @@ export function MediaEditor({
   if (createdReference && error)
     return (
       <PhotoDialog
-        title="External reference saved"
+        title={t("mediaEditor.externalReferenceSaved")}
         onClose={() => {
           if (!pending) onSaved(createdReference);
         }}
       >
-        <p role="alert">
-          Local copy could not be downloaded. The external reference remains
-          saved.
-        </p>
+        <p role="alert">{t("mediaEditor.localCopyCouldNotBe")}</p>
         <div className="actions">
           <button
             type="button"
@@ -136,7 +136,7 @@ export function MediaEditor({
                 });
             }}
           >
-            {pending ? "Saving…" : "Retry save"}
+            {pending ? t("mediaEditor.saving") : t("mediaEditor.retrySave")}
           </button>
           <button
             type="button"
@@ -146,14 +146,16 @@ export function MediaEditor({
               onSaved(createdReference);
             }}
           >
-            Keep reference only
+            {t("mediaEditor.keepReferenceOnly")}
           </button>
         </div>
       </PhotoDialog>
     );
   return (
     <PhotoDialog
-      title={asset ? "Edit media details" : "Add new media"}
+      title={
+        asset ? t("mediaEditor.editMediaDetails") : t("mediaEditor.addNewMedia")
+      }
       onClose={() => {
         if (!pending) onClose();
       }}
@@ -161,7 +163,7 @@ export function MediaEditor({
       <form onSubmit={(event) => void submit(event)}>
         {!asset && (
           <fieldset className="media-kind-choice">
-            <legend>Media source</legend>
+            <legend>{t("mediaEditor.mediaSource")}</legend>
             <label>
               <input
                 type="radio"
@@ -172,7 +174,7 @@ export function MediaEditor({
                 }}
                 disabled={pending}
               />{" "}
-              Local image
+              {t("mediaEditor.localImage")}
             </label>
             <label>
               <input
@@ -184,12 +186,12 @@ export function MediaEditor({
                 }}
                 disabled={pending}
               />{" "}
-              External reference
+              {t("mediaEditor.externalReference")}
             </label>
           </fieldset>
         )}
         <div className="field">
-          <label htmlFor="media-title">Title</label>
+          <label htmlFor="media-title">{t("mediaEditor.title")}</label>
           <input
             id="media-title"
             name="title"
@@ -201,7 +203,7 @@ export function MediaEditor({
         {!asset && kind === "local" && (
           <div className="field">
             <FieldLabel required htmlFor="media-file">
-              Image file
+              {t("mediaEditor.imageFile")}
             </FieldLabel>
             <input
               ref={fileInput}
@@ -212,17 +214,14 @@ export function MediaEditor({
               required
               disabled={pending}
             />
-            <p>
-              JPEG, PNG or WebP, up to 25 MiB. Stored once and reusable across
-              records.
-            </p>
+            <p>{t("mediaEditor.jpegPngOrWebpUp")}</p>
           </div>
         )}
         {!asset && kind === "external" && (
           <>
             <div className="field">
               <FieldLabel required htmlFor="media-image-url">
-                Image URL
+                {t("mediaEditor.imageUrl")}
               </FieldLabel>
               <input
                 id="media-image-url"
@@ -235,7 +234,7 @@ export function MediaEditor({
             </div>
             <div className="field">
               <FieldLabel required htmlFor="media-source-url">
-                Source page URL
+                {t("mediaEditor.sourcePageUrl")}
               </FieldLabel>
               <input
                 id="media-source-url"
@@ -254,7 +253,7 @@ export function MediaEditor({
             required={kind === "external"}
             htmlFor="media-attribution"
           >
-            Attribution
+            {t("mediaEditor.attribution")}
           </FieldLabel>
           <textarea
             key={prefillKey}
@@ -269,7 +268,7 @@ export function MediaEditor({
           />
         </div>
         <div className="field">
-          <label htmlFor="media-licence">Licence label</label>
+          <label htmlFor="media-licence">{t("mediaEditor.licenceLabel")}</label>
           <input
             key={prefillKey}
             id="media-licence"
@@ -283,7 +282,9 @@ export function MediaEditor({
           />
         </div>
         <div className="field">
-          <label htmlFor="media-licence-url">Licence URL</label>
+          <label htmlFor="media-licence-url">
+            {t("mediaEditor.licenceUrl")}
+          </label>
           <input
             key={prefillKey}
             id="media-licence-url"
@@ -296,12 +297,7 @@ export function MediaEditor({
             disabled={pending}
           />
         </div>
-        {asset && (
-          <p>
-            Asset details apply everywhere this media is used. Captions and
-            order belong to each record link.
-          </p>
-        )}
+        {asset && <p>{t("mediaEditor.assetDetailsApplyEverywhereThis")}</p>}
         {error && (
           <p className="notice notice--error" role="alert">
             {error}
@@ -309,7 +305,7 @@ export function MediaEditor({
         )}
         <div className="actions">
           <button disabled={pending}>
-            {pending ? "Saving…" : "Save media"}
+            {pending ? t("mediaEditor.saving") : t("mediaEditor.saveMedia")}
           </button>
           <button
             type="button"
@@ -317,7 +313,7 @@ export function MediaEditor({
             onClick={onClose}
             disabled={pending}
           >
-            Cancel
+            {t("mediaEditor.cancel")}
           </button>
         </div>
       </form>

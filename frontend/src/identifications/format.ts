@@ -1,22 +1,24 @@
 import type { IdentificationBasis, IdentificationQualifier } from "./api";
+import { getT } from "../i18n";
+import { identificationsCatalog } from "../i18n/catalogs/identifications";
+const t = getT(identificationsCatalog);
 
-export const BACKFILLED_DATE_NOTICE =
-  "Recorded when the record was created (date of determination unknown)";
+export const BACKFILLED_DATE_NOTICE = t("format.recordedWhenTheRecordWas");
 
 export const BASIS_OPTIONS: readonly {
   value: IdentificationBasis;
   label: string;
 }[] = [
-  { value: "unknown", label: "Unknown" },
-  { value: "received_label", label: "Received label" },
-  { value: "lineage_default", label: "Inherited from parent" },
-  { value: "morphology", label: "Morphology (leaves / habit)" },
-  { value: "flowers", label: "Flowers" },
-  { value: "fruit", label: "Fruit / seed" },
-  { value: "dna", label: "DNA / molecular" },
-  { value: "expert", label: "Expert review" },
-  { value: "reference_key", label: "Reference / botanical key" },
-  { value: "other", label: "Other" },
+  { value: "unknown", label: t("format.unknown") },
+  { value: "received_label", label: t("format.receivedLabel") },
+  { value: "lineage_default", label: t("format.inheritedFromParent") },
+  { value: "morphology", label: t("format.morphologyLeavesHabit") },
+  { value: "flowers", label: t("format.flowers") },
+  { value: "fruit", label: t("format.fruitSeed") },
+  { value: "dna", label: t("format.dnaMolecular") },
+  { value: "expert", label: t("format.expertReview") },
+  { value: "reference_key", label: t("format.referenceBotanicalKey") },
+  { value: "other", label: t("format.other") },
 ];
 
 export const QUALIFIER_OPTIONS: readonly {
@@ -24,14 +26,14 @@ export const QUALIFIER_OPTIONS: readonly {
   label: string;
   shortLabel: string;
 }[] = [
-  { value: "none", label: "No qualifier", shortLabel: "" },
-  { value: "cf", label: "cf. — compare with", shortLabel: "cf." },
-  { value: "aff", label: "aff. — affinity to", shortLabel: "aff." },
-  { value: "sp", label: "sp. — species undetermined", shortLabel: "sp." },
+  { value: "none", label: t("format.noQualifier"), shortLabel: "" },
+  { value: "cf", label: t("format.cfCompareWith"), shortLabel: "cf." },
+  { value: "aff", label: t("format.affAffinityTo"), shortLabel: "aff." },
+  { value: "sp", label: t("format.spSpeciesUndetermined"), shortLabel: "sp." },
   {
     value: "provisional",
-    label: "Provisional / tentative",
-    shortLabel: "Provisional",
+    label: t("format.provisionalTentative"),
+    shortLabel: t("format.provisional"),
   },
 ];
 
@@ -39,11 +41,11 @@ export const VERIFICATION_LEVEL_OPTIONS: readonly {
   value: number;
   label: string;
 }[] = [
-  { value: 0, label: "0 — Unverified" },
-  { value: 1, label: "1 — Checked against reference / nursery list" },
-  { value: 2, label: "2 — Verified by comparison with named material" },
-  { value: 3, label: "3 — Verified by taxonomist or specialist" },
-  { value: 4, label: "4 — Type or herbarium-vouchered material" },
+  { value: 0, label: t("format.n0Unverified") },
+  { value: 1, label: t("format.n1CheckedAgainstReferenceNursery") },
+  { value: 2, label: t("format.n2VerifiedByComparisonWith") },
+  { value: 3, label: t("format.n3VerifiedByTaxonomistOr") },
+  { value: 4, label: t("format.n4TypeOrHerbariumVouchered") },
 ];
 
 export function isProvisionalQualifier(
@@ -62,7 +64,7 @@ export function formatBasis(basis: IdentificationBasis): string {
 export function formatQualifier(
   qualifier: IdentificationQualifier | null | undefined,
 ): string {
-  if (!qualifier || qualifier === "none") return "No qualifier";
+  if (!qualifier || qualifier === "none") return t("format.noQualifier");
   return (
     QUALIFIER_OPTIONS.find((item) => item.value === qualifier)?.label ??
     qualifier
@@ -85,7 +87,7 @@ export function formatVerificationLevel(
   if (level === null || level === undefined) return "";
   return (
     VERIFICATION_LEVEL_OPTIONS.find((item) => item.value === level)?.label ??
-    `Level ${String(level)}`
+    t("format.level", { level: String(level) })
   );
 }
 

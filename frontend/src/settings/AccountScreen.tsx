@@ -26,6 +26,10 @@ import { Page } from "../components/WorkspaceUI";
 import { isRecordTaskNavigation } from "../components/recordNavigation";
 import { isNativeShell } from "../mobile/runtime";
 import "./settings.css";
+import { getT } from "../i18n";
+import { settingsCatalog } from "../i18n/catalogs/settings";
+import { formatDateTime } from "../i18n/format";
+const t = getT(settingsCatalog);
 
 const NativeRemindersSettings = lazy(() =>
   import("../mobile/NativeRemindersSettings").then((module) => ({
@@ -56,12 +60,14 @@ function changeError(error: unknown): FormError {
       error.status === 403 &&
       body?.detail?.code === "invalid_current_password"
     ) {
-      return { field: "current", message: "Current password is incorrect." };
+      return {
+        field: "current",
+        message: t("accountScreen.currentPasswordIsIncorrect"),
+      };
     }
     if (error.status === 403) {
       return {
-        message:
-          "Refresh this page to restore your session before trying again.",
+        message: t("accountScreen.refreshThisPageToRestore"),
       };
     }
     if (error.status === 422) {
@@ -69,8 +75,8 @@ function changeError(error: unknown): FormError {
         field: "new",
         message:
           body?.detail?.code === "password_unchanged"
-            ? "Choose a different password."
-            : "Check the password fields and try again.",
+            ? t("accountScreen.chooseADifferentPassword")
+            : t("accountScreen.checkThePasswordFieldsAnd"),
       };
     }
     if (error.status === 429) {
@@ -78,27 +84,32 @@ function changeError(error: unknown): FormError {
       return {
         message:
           Number.isSafeInteger(seconds) && seconds > 0
-            ? `Too many attempts. Try again in ${String(seconds)} seconds.`
-            : "Too many attempts. Wait before trying again.",
+            ? t("accountScreen.tooManyAttemptsTryAgain", {
+                seconds: String(seconds),
+              })
+            : t("accountScreen.tooManyAttemptsWaitBefore"),
       };
     }
   }
   return {
-    message:
-      "The password change could not be confirmed. Refresh to check your session and verify your password by signing in.",
+    message: t("accountScreen.thePasswordChangeCouldNot"),
   };
 }
 
 function formatDeviceTimestamp(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  return formatDateTime(
+    date,
+    {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    },
+    "device",
+  );
 }
 
 export function AccountScreen({
@@ -156,7 +167,7 @@ export function AccountScreen({
           sessionExpired();
           return;
         }
-        setDevicesError("Could not load connected devices.");
+        setDevicesError(t("accountScreen.couldNotLoadConnectedDevices"));
       })
       .finally(() => {
         if (!controller.signal.aborted) setDevicesLoadedKey(requestKey);
@@ -167,7 +178,10 @@ export function AccountScreen({
   }, [capability, devicesReload, isAuthenticated, sessionExpired]);
   const canLeave = useCallback(() => {
     if (submitting.current) return false;
-    if (dirty.current && !window.confirm("Discard the entered passwords?"))
+    if (
+      dirty.current &&
+      !window.confirm(t("accountScreen.discardTheEnteredPasswords"))
+    )
       return false;
     dirty.current = false;
     clearFormChanged();
@@ -254,18 +268,24 @@ export function AccountScreen({
     const next = newInput.current?.value ?? "";
     const currentLength = Array.from(current).length;
     if (currentLength < 1 || currentLength > 1024) {
-      setError({ field: "current", message: "Enter your current password." });
+      setError({
+        field: "current",
+        message: t("accountScreen.enterYourCurrentPassword"),
+      });
       return;
     }
     const newLength = Array.from(next).length;
     if (newLength < 12 || newLength > 1024) {
-      setError({ field: "new", message: "Use 12 to 1024 characters." });
+      setError({
+        field: "new",
+        message: t("accountScreen.use12To1024Characters"),
+      });
       return;
     }
     if (next !== confirmInput.current?.value) {
       setError({
         field: "confirm",
-        message: "The new passwords do not match.",
+        message: t("accountScreen.theNewPasswordsDoNot"),
       });
       return;
     }
@@ -306,14 +326,16 @@ export function AccountScreen({
         return;
       }
       setDevices((current) => current.filter((entry) => entry.id !== item.id));
-      setDevicesStatus(`Revoked "${item.device_label}".`);
+      setDevicesStatus(
+        t("accountScreen.revoked", { device_label: item.device_label }),
+      );
     } catch (caught: unknown) {
       if (isExpectedAuthCancellation(caught)) return;
       if (caught instanceof ApiError && caught.status === 401) {
         sessionExpired();
         return;
       }
-      setDevicesError("Could not revoke that device. Try again.");
+      setDevicesError(t("accountScreen.couldNotRevokeThatDevice"));
     } finally {
       setRevokingId(null);
     }
@@ -323,11 +345,7 @@ export function AccountScreen({
     if (revokingId !== null || revokingAll || !capability.isAuthorized()) {
       return;
     }
-    if (
-      !window.confirm(
-        "Revoke all connected mobile devices? They will need to sign in again.",
-      )
-    ) {
+    if (!window.confirm(t("accountScreen.revokeAllConnectedMobileDevices"))) {
       return;
     }
     const includesCurrent = devices.some((item) => item.current);
@@ -341,14 +359,14 @@ export function AccountScreen({
         return;
       }
       setDevices([]);
-      setDevicesStatus("All connected devices were revoked.");
+      setDevicesStatus(t("accountScreen.allConnectedDevicesWereRevoked"));
     } catch (caught: unknown) {
       if (isExpectedAuthCancellation(caught)) return;
       if (caught instanceof ApiError && caught.status === 401) {
         sessionExpired();
         return;
       }
-      setDevicesError("Could not revoke connected devices. Try again.");
+      setDevicesError(t("accountScreen.couldNotRevokeConnectedDevices"));
     } finally {
       setRevokingAll(false);
     }
@@ -357,9 +375,9 @@ export function AccountScreen({
   return (
     <Page className="settings-workspace" titleId="account-heading">
       <PageHeader
-        title="Account"
+        title={t("accountScreen.account")}
         titleId="account-heading"
-        eyebrow="Settings"
+        eyebrow={t("accountScreen.settings")}
       />
       <div className="settings-content">
         {authenticatedOwner && (
@@ -367,15 +385,14 @@ export function AccountScreen({
             className="settings-panel"
             aria-labelledby="change-password-heading"
           >
-            <h3 id="change-password-heading">Change password</h3>
+            <h3 id="change-password-heading">
+              {t("accountScreen.changePassword")}
+            </h3>
             {nativeMode ? (
-              <p>Change your password in the web app.</p>
+              <p>{t("accountScreen.changeYourPasswordInThe")}</p>
             ) : (
               <>
-                <p>
-                  Other browser sessions and connected devices will need to sign
-                  in again.
-                </p>
+                <p>{t("accountScreen.otherBrowserSessionsAndConnected")}</p>
                 <form
                   aria-labelledby="change-password-heading"
                   aria-busy={pending}
@@ -392,14 +409,19 @@ export function AccountScreen({
                     [
                       [
                         "current",
-                        "Current password",
+                        t("accountScreen.currentPassword"),
                         currentInput,
                         "current-password",
                       ],
-                      ["new", "New password", newInput, "new-password"],
+                      [
+                        "new",
+                        t("accountScreen.newPassword"),
+                        newInput,
+                        "new-password",
+                      ],
                       [
                         "confirm",
-                        "Confirm new password",
+                        t("accountScreen.confirmNewPassword"),
                         confirmInput,
                         "new-password",
                       ],
@@ -434,7 +456,7 @@ export function AccountScreen({
                       />
                       {field === "new" && (
                         <p id="account-password-policy">
-                          12 to 1024 characters.
+                          {t("accountScreen.n12To1024Characters")}
                         </p>
                       )}
                     </div>
@@ -450,9 +472,13 @@ export function AccountScreen({
                       {error.message}
                     </p>
                   )}
-                  {success && <p role="status">Password changed.</p>}
+                  {success && (
+                    <p role="status">{t("accountScreen.passwordChanged")}</p>
+                  )}
                   <button type="submit" disabled={pending}>
-                    {pending ? "Changing password…" : "Change password"}
+                    {pending
+                      ? t("accountScreen.changingPassword")
+                      : t("accountScreen.changePassword")}
                   </button>
                 </form>
               </>
@@ -466,7 +492,9 @@ export function AccountScreen({
             aria-labelledby="connected-devices-heading"
           >
             <div className="device-sessions-header">
-              <h3 id="connected-devices-heading">Connected devices</h3>
+              <h3 id="connected-devices-heading">
+                {t("accountScreen.connectedDevices")}
+              </h3>
               {devices.length > 0 && (
                 <button
                   type="button"
@@ -476,14 +504,13 @@ export function AccountScreen({
                     void handleRevokeAllDevices();
                   }}
                 >
-                  {revokingAll ? "Revoking…" : "Revoke all devices"}
+                  {revokingAll
+                    ? t("accountScreen.revoking")
+                    : t("accountScreen.revokeAllDevices")}
                 </button>
               )}
             </div>
-            <p>
-              Signed-in Android app sessions. Revoking a device signs it out
-              immediately.
-            </p>
+            <p>{t("accountScreen.signedInAndroidAppSessions")}</p>
             {devicesError && (
               <p className="notice notice--error" role="alert">
                 {devicesError}
@@ -491,10 +518,12 @@ export function AccountScreen({
             )}
             {devicesStatus && <p role="status">{devicesStatus}</p>}
             {devicesLoading ? (
-              <p aria-live="polite">Loading connected devices…</p>
+              <p aria-live="polite">
+                {t("accountScreen.loadingConnectedDevices")}
+              </p>
             ) : devices.length === 0 ? (
               <p className="device-sessions-empty">
-                No mobile devices are currently signed in.
+                {t("accountScreen.noMobileDevicesAreCurrently")}
               </p>
             ) : (
               <ul className="device-sessions-list">
@@ -505,25 +534,35 @@ export function AccountScreen({
                         <strong>{item.device_label}</strong>
                         {item.current && (
                           <span className="device-sessions-badge">
-                            This device
+                            {t("accountScreen.thisDevice")}
                           </span>
                         )}
                       </div>
                       <span className="device-sessions-dates">
-                        Signed in {formatDeviceTimestamp(item.created_at)} ·
-                        Last seen {formatDeviceTimestamp(item.last_seen_at)}
+                        {t("accountScreen.signedInLastSeen", {
+                          deviceTimestamp: formatDeviceTimestamp(
+                            item.created_at,
+                          ),
+                          deviceTimestamp2: formatDeviceTimestamp(
+                            item.last_seen_at,
+                          ),
+                        })}
                       </span>
                     </div>
                     <button
                       type="button"
                       className="button--secondary"
                       disabled={revokingAll || revokingId !== null}
-                      aria-label={`Revoke ${item.device_label}`}
+                      aria-label={t("accountScreen.revoke", {
+                        device_label: item.device_label,
+                      })}
                       onClick={() => {
                         void handleRevokeDevice(item);
                       }}
                     >
-                      {revokingId === item.id ? "Revoking…" : "Revoke"}
+                      {revokingId === item.id
+                        ? t("accountScreen.revoking")
+                        : t("accountScreen.revokePlain")}
                     </button>
                   </li>
                 ))}

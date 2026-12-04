@@ -1,12 +1,15 @@
 import { requestJson, type ProtectedRequestCapability } from "../auth/api";
+import { getT } from "../i18n";
+import { importExportCatalog } from "../i18n/catalogs/importExport";
+const t = getT(importExportCatalog);
 
 export const recordTypes = [
-  { id: "botanical-identities", label: "Botanical identities" },
-  { id: "suppliers", label: "Suppliers" },
-  { id: "locations", label: "Locations" },
-  { id: "seed-lots", label: "Seed lots" },
-  { id: "plants", label: "Plants" },
-  { id: "plant-groups", label: "Plant groups" },
+  { id: "botanical-identities", label: t("api.botanicalIdentities") },
+  { id: "suppliers", label: t("api.suppliers") },
+  { id: "locations", label: t("api.locations") },
+  { id: "seed-lots", label: t("api.seedLots") },
+  { id: "plants", label: t("api.plants") },
+  { id: "plant-groups", label: t("api.plantGroups") },
 ] as const;
 
 export type RecordType = (typeof recordTypes)[number]["id"];
@@ -89,13 +92,13 @@ function encodeFile(file: File): Promise<string> {
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result !== "string") {
-        reject(new Error("Could not read CSV"));
+        reject(new Error(t("api.couldNotReadCsv")));
         return;
       }
       resolve(reader.result.slice(reader.result.indexOf(",") + 1));
     };
     reader.onerror = () => {
-      reject(new Error("Could not read CSV"));
+      reject(new Error(t("api.couldNotReadCsv")));
     };
     reader.readAsDataURL(file);
   });

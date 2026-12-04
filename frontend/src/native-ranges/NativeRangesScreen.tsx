@@ -44,12 +44,15 @@ import { MapWorkspace } from "../maps/MapWorkspace";
 import { HoverPhotoStrip, HoverPhotosToggle } from "../maps/HoverPhotos";
 import { useHoverPhotos } from "../maps/useHoverPhotos";
 import "./native-ranges.css";
+import { getT } from "../i18n";
+import { nativeRangesCatalog } from "../i18n/catalogs/nativeRanges";
+const t = getT(nativeRangesCatalog);
 
 const scopes = [
-  { value: "all", label: "All represented" },
-  { value: "living", label: "Living" },
-  { value: "current", label: "Current" },
-  { value: "historical", label: "Historical" },
+  { value: "all", label: t("nativeRangesScreen.allRepresented") },
+  { value: "living", label: t("nativeRangesScreen.living") },
+  { value: "current", label: t("nativeRangesScreen.current") },
+  { value: "historical", label: t("nativeRangesScreen.historical") },
 ] as const;
 
 function useLocalRead<T>(
@@ -112,9 +115,9 @@ function useLocalRead<T>(
 function ReadError({ retry, label }: { retry: () => void; label: string }) {
   return (
     <div role="alert" className="notice notice--error">
-      <p>Could not load {label}.</p>
+      <p>{t("nativeRangesScreen.couldNotLoad", { label })}</p>
       <button type="button" onClick={retry}>
-        Retry {label}
+        {t("nativeRangesScreen.retry", { label })}
       </button>
     </div>
   );
@@ -142,9 +145,13 @@ function Pages({
           onChange(Math.max(0, offset - 50));
         }}
       >
-        Previous
+        {t("nativeRangesScreen.previous")}
       </button>
-      <span>Page {Math.floor(offset / 50) + 1}</span>
+      <span>
+        {t("nativeRangesScreen.page", {
+          value: String(Math.floor(offset / 50) + 1),
+        })}
+      </span>
       <button
         type="button"
         className="button--secondary"
@@ -153,7 +160,7 @@ function Pages({
           onChange(offset + 50);
         }}
       >
-        Next
+        {t("nativeRangesScreen.next")}
       </button>
     </nav>
   );
@@ -170,15 +177,17 @@ function Representation({
     <span className="native-representation">
       <strong>
         {identity.representation === "living"
-          ? "Living"
+          ? t("nativeRangesScreen.living")
           : identity.representation === "current"
-            ? "Current"
-            : "Historical"}
+            ? t("nativeRangesScreen.current")
+            : t("nativeRangesScreen.historical")}
       </strong>
       {!compact && (
         <span>
-          {identity.current_records} current · {identity.retained_records}{" "}
-          retained records
+          {t("nativeRangesScreen.currentRetainedRecords", {
+            current_records: String(identity.current_records),
+            retained_records: String(identity.retained_records),
+          })}
         </span>
       )}
     </span>
@@ -207,25 +216,30 @@ function IdentityBrowser({
       aria-labelledby="native-identities-title"
     >
       <h3 id="native-identities-title" className="sr-only">
-        Represented species
+        {t("nativeRangesScreen.representedSpecies")}
       </h3>
       {selectedIds.length >= 5 && (
         <p role="status" className="field-help">
-          Selection limit reached; remove a species to choose another.
+          {t("nativeRangesScreen.selectionLimitReachedRemoveA")}
         </p>
       )}
       {query.error ? (
-        <ReadError retry={query.retry} label="represented species" />
+        <ReadError
+          retry={query.retry}
+          label={t("nativeRangesScreen.representedSpeciesLowercase")}
+        />
       ) : !query.data ? (
-        <p role="status">Loading represented species…</p>
+        <p role="status">{t("nativeRangesScreen.loadingRepresentedSpecies")}</p>
       ) : (
         <>
           <p className="directory-results" role="status">
-            {query.data.total} represented identities
+            {t("nativeRangesScreen.representedIdentities", {
+              total: String(query.data.total),
+            })}
           </p>
           {!query.data.items.length ? (
             <p className="empty-state">
-              No represented identities match these filters.
+              {t("nativeRangesScreen.noRepresentedIdentitiesMatchThese")}
             </p>
           ) : (
             <ul className="native-identities">
@@ -256,9 +270,15 @@ function IdentityBrowser({
                       <Representation identity={identity} compact />
                       <small>
                         {identity.native_range_count
-                          ? `${String(identity.native_range_count)} recorded native-range ${identity.native_range_count === 1 ? "place" : "places"}`
-                          : "No structured native range recorded"}
-                        {selectedIds.includes(identity.id) ? " · Selected" : ""}
+                          ? t("nativeRangesScreen.recordedNativeRangePlaces", {
+                              count: identity.native_range_count,
+                            })
+                          : t(
+                              "nativeRangesScreen.noStructuredNativeRangeRecorded",
+                            )}
+                        {selectedIds.includes(identity.id)
+                          ? t("nativeRangesScreen.selected")
+                          : ""}
                       </small>
                     </span>
                   </label>
@@ -270,7 +290,7 @@ function IdentityBrowser({
             offset={offset}
             total={query.data.total}
             onChange={setOffset}
-            label="Represented species pages"
+            label={t("nativeRangesScreen.representedSpeciesPages")}
           />
         </>
       )}
@@ -306,28 +326,34 @@ function RangeList({
               <strong>{place.name}</strong>
               {overview && "identity_count" in place && (
                 <span>
-                  {place.identity_count}{" "}
-                  {place.identity_count === 1 ? "identity" : "identities"}
+                  {t("nativeRangesScreen.identities", {
+                    count: place.identity_count,
+                  })}
                 </span>
               )}
             </div>
             <small>{place.display_path}</small>
             <span className="field-help">
               {place.place_kind === "custom"
-                ? "Custom recorded place"
+                ? t("nativeRangesScreen.customRecordedPlace")
                 : broad
-                  ? "Broad recorded range"
-                  : "Recorded territory / named area"}{" "}
+                  ? t("nativeRangesScreen.broadRecordedRange")
+                  : t("nativeRangesScreen.recordedTerritoryNamedArea")}{" "}
               ·{" "}
               {unavailable || (mapping && !mapping.codes.length)
-                ? "Map boundary unavailable"
+                ? t("nativeRangesScreen.mapBoundaryUnavailable")
                 : mapping
                   ? mapping.missing.length
-                    ? `Partial map: ${String(mapping.codes.length)} of ${String(mapping.codes.length + mapping.missing.length)} territory boundaries available`
-                    : "Map boundary available"
+                    ? t("nativeRangesScreen.partialMapOfTerritoryBoundaries", {
+                        length: String(mapping.codes.length),
+                        value: String(
+                          mapping.codes.length + mapping.missing.length,
+                        ),
+                      })
+                    : t("nativeRangesScreen.mapBoundaryAvailable")
                   : geometry.status === "error"
-                    ? "Map boundaries unavailable while the asset cannot load"
-                    : "Checking local map boundaries…"}
+                    ? t("nativeRangesScreen.mapBoundariesUnavailableWhileThe")
+                    : t("nativeRangesScreen.checkingLocalMapBoundaries")}
             </span>
           </li>
         );
@@ -366,7 +392,8 @@ function TerritoryPhotos({
   );
   const query = useLocalRead(read);
   if (query.error) return null;
-  if (!query.data) return <small>Loading photos…</small>;
+  if (!query.data)
+    return <small>{t("nativeRangesScreen.loadingPhotos")}</small>;
   return (
     <HoverPhotoStrip identities={query.data.items} total={query.data.total} />
   );
@@ -389,11 +416,21 @@ function NativeMetric({
   onClick?: () => void;
 }) {
   const compactLabels: Record<string, string> = {
-    "Represented identities": "Represented",
-    "With recorded native range": "With ranges",
-    "Without structured range": "Without ranges",
-    "Mapped territories": "Territories",
-    "Exact recorded places": "Recorded places",
+    [t("nativeRangesScreen.representedIdentitiesPlain")]: t(
+      "nativeRangesScreen.represented",
+    ),
+    [t("nativeRangesScreen.withRecordedNativeRange")]: t(
+      "nativeRangesScreen.withRanges",
+    ),
+    [t("nativeRangesScreen.withoutStructuredRange")]: t(
+      "nativeRangesScreen.withoutRanges",
+    ),
+    [t("nativeRangesScreen.mappedTerritories")]: t(
+      "nativeRangesScreen.territories",
+    ),
+    [t("nativeRangesScreen.exactRecordedPlaces")]: t(
+      "nativeRangesScreen.recordedPlaces",
+    ),
   };
   const content = (
     <>
@@ -450,27 +487,38 @@ function RecordedEvidence({
   );
   const query = useLocalRead<Overview | SelectedRanges>(read);
   if (query.error)
-    return <ReadError retry={query.retry} label="recorded places" />;
-  if (!query.data) return <p role="status">Loading recorded places…</p>;
+    return (
+      <ReadError
+        retry={query.retry}
+        label={t("nativeRangesScreen.recordedPlacesLowercase")}
+      />
+    );
+  if (!query.data)
+    return <p role="status">{t("nativeRangesScreen.loadingRecordedPlaces")}</p>;
   const places = "ranges" in query.data ? query.data.ranges : query.data.places;
   const total =
     "total" in query.data ? query.data.total : query.data.places_total;
   return (
     <>
       <h4>
-        {id ? "Recorded native range" : "Exact recorded places"} · {total}{" "}
-        {id ? (total === 1 ? "place" : "places") : ""}
+        {id
+          ? t("nativeRangesScreen.recordedNativeRange")
+          : t("nativeRangesScreen.exactRecordedPlaces")}{" "}
+        · {total} {id ? t("nativeRangesScreen.places", { count: total }) : ""}
       </h4>
       <p className="field-help">
-        Explicit broad, precise and custom places remain separate evidence.
-        Counts cannot be added to infer map coverage.
+        {t("nativeRangesScreen.explicitBroadPreciseAndCustom")}
       </p>
       <RangeList places={places} geometry={geometry} overview={!id} />
       <Pages
         offset={offset}
         total={total}
         onChange={setOffset}
-        label={id ? "Selected native-range pages" : "Recorded place pages"}
+        label={
+          id
+            ? t("nativeRangesScreen.selectedNativeRangePages")
+            : t("nativeRangesScreen.recordedPlacePages")
+        }
       />
     </>
   );
@@ -496,8 +544,16 @@ function OverviewPanel({
   );
   const query = useLocalRead(read);
   if (query.error)
-    return <ReadError retry={query.retry} label="collection overview" />;
-  if (!query.data) return <p role="status">Loading collection overview…</p>;
+    return (
+      <ReadError
+        retry={query.retry}
+        label={t("nativeRangesScreen.collectionOverview")}
+      />
+    );
+  if (!query.data)
+    return (
+      <p role="status">{t("nativeRangesScreen.loadingCollectionOverview")}</p>
+    );
   const overview = query.data;
   const mapped =
     "data" in geometry
@@ -505,35 +561,37 @@ function OverviewPanel({
       : null;
   return (
     <>
-      <h3 className="sr-only">Collection overview</h3>
+      <h3 className="sr-only">
+        {t("nativeRangesScreen.collectionOverviewCapitalized")}
+      </h3>
       <div
         className="native-statistics"
         role="group"
-        aria-label="Native-range coverage summary"
+        aria-label={t("nativeRangesScreen.nativeRangeCoverageSummary")}
       >
         <NativeMetric
-          label="Represented identities"
+          label={t("nativeRangesScreen.representedIdentitiesPlain")}
           value={overview.represented}
-          context="Browse species →"
+          context={t("nativeRangesScreen.browseSpecies")}
           onClick={() => {
             choose();
           }}
         />
         <NativeMetric
-          label="With recorded native range"
+          label={t("nativeRangesScreen.withRecordedNativeRange")}
           value={overview.with_range}
-          context="Browse ranged species →"
+          context={t("nativeRangesScreen.browseRangedSpecies")}
           onClick={() => {
             choose(true);
           }}
         />
         <NativeMetric
-          label="Without structured range"
+          label={t("nativeRangesScreen.withoutStructuredRange")}
           value={overview.without_range}
-          context="Reference knowledge not recorded"
+          context={t("nativeRangesScreen.referenceKnowledgeNotRecorded")}
         />
         <NativeMetric
-          label="Mapped territories"
+          label={t("nativeRangesScreen.mappedTerritories")}
           value={
             mapped
               ? mapped.available.length
@@ -545,8 +603,8 @@ function OverviewPanel({
             mapped
               ? `${String(mapped.unavailable.length)} boundaries unavailable${mapped.available.length ? " · Details →" : ""}`
               : geometry.status === "error"
-                ? "Boundaries unavailable"
-                : "Checking boundaries"
+                ? t("nativeRangesScreen.boundariesUnavailable")
+                : t("nativeRangesScreen.checkingBoundaries")
           }
           onClick={
             mapped?.available.length
@@ -557,12 +615,12 @@ function OverviewPanel({
           }
         />
         <NativeMetric
-          label="Exact recorded places"
+          label={t("nativeRangesScreen.exactRecordedPlaces")}
           value={overview.places_total}
           context={
             overview.places_total
-              ? "Broad, precise and custom →"
-              : "No recorded places"
+              ? t("nativeRangesScreen.broadPreciseAndCustom")
+              : t("nativeRangesScreen.noRecordedPlaces")
           }
           onClick={
             overview.places_total
@@ -575,13 +633,11 @@ function OverviewPanel({
       </div>
       {overview.represented === 0 ? (
         <p className="empty-state" role="status">
-          No represented identities match this collection view. Reference-only
-          identities are excluded.
+          {t("nativeRangesScreen.noRepresentedIdentitiesMatchThis")}
         </p>
       ) : overview.with_range === 0 ? (
         <p className="empty-state" role="status">
-          None of these represented identities has a structured native range
-          recorded. Select a species to edit its recorded range.
+          {t("nativeRangesScreen.noneOfTheseRepresentedIdentities")}
         </p>
       ) : (
         <>
@@ -633,16 +689,23 @@ function SelectedPanel({
   if (query.error === "missing")
     return (
       <div role="alert" className="notice">
-        <p>
-          The selected identity is missing or no longer represented in your
-          collection. Clear the selection or choose another species.
+        <p>{t("nativeRangesScreen.theSelectedIdentityIsMissing")}</p>
+        <p className="field-help">
+          {t("nativeRangesScreen.selectedIdentity", { id })}
         </p>
-        <p className="field-help">Selected identity: {id}</p>
       </div>
     );
   if (query.error)
-    return <ReadError retry={query.retry} label="selected species" />;
-  if (!query.data) return <p role="status">Loading selected species…</p>;
+    return (
+      <ReadError
+        retry={query.retry}
+        label={t("nativeRangesScreen.selectedSpecies")}
+      />
+    );
+  if (!query.data)
+    return (
+      <p role="status">{t("nativeRangesScreen.loadingSelectedSpecies")}</p>
+    );
   const { identity, territories, total } = query.data;
   const recorded = (
     <RecordedEvidence filters={filters} geometry={geometry} id={id} />
@@ -658,7 +721,7 @@ function SelectedPanel({
         </h3>
         {recorded}
         <ActionLink icon="edit" href={`#/identities/${id}?tab=native-range`}>
-          Edit recorded range
+          {t("nativeRangesScreen.editRecordedRange")}
         </ActionLink>
       </section>
     );
@@ -672,17 +735,12 @@ function SelectedPanel({
       </h3>
       {!identity.matches_scope || !identity.matches_filters ? (
         <p role="status" className="notice">
-          The selected identity no longer matches these collection filters.
-          Change the filters or clear the selection.
+          {t("nativeRangesScreen.theSelectedIdentityNoLonger")}
         </p>
       ) : total === 0 ? (
         <div className="empty-state" role="status">
-          <h4>No structured native range recorded</h4>
-          <p>
-            Use Edit recorded range to open the existing native-range manager in
-            Reference details. Distribution prose and occurrence evidence are
-            not mapped.
-          </p>
+          <h4>{t("nativeRangesScreen.noStructuredNativeRangeRecorded")}</h4>
+          <p>{t("nativeRangesScreen.useEditRecordedRangeTo")}</p>
         </div>
       ) : (
         <>
@@ -706,13 +764,13 @@ function SelectedPanel({
       <Representation identity={identity} />
       <div className="actions native-links">
         <a href={`#/identities/${id}?tab=reference`}>
-          Botanical identity details
+          {t("nativeRangesScreen.botanicalIdentityDetails")}
         </a>
         <ActionLink icon="edit" href={`#/identities/${id}?tab=native-range`}>
-          Edit recorded range
+          {t("nativeRangesScreen.editRecordedRange")}
         </ActionLink>
         <a href={`#/species-distribution?identity=${id}`}>
-          View occurrence distribution
+          {t("nativeRangesScreen.viewOccurrenceDistribution")}
         </a>
       </div>
     </>
@@ -745,10 +803,17 @@ function ComparisonPanel({
   const [evidenceId, setEvidenceId] = useState<string | null>(null);
   if (query.error)
     return (
-      <ReadError retry={query.retry} label="selected species comparison" />
+      <ReadError
+        retry={query.retry}
+        label={t("nativeRangesScreen.selectedSpeciesComparison")}
+      />
     );
   if (!query.data)
-    return <p role="status">Loading selected species comparison…</p>;
+    return (
+      <p role="status">
+        {t("nativeRangesScreen.loadingSelectedSpeciesComparison")}
+      </p>
+    );
   const { identities, missing_ids, territories } = query.data;
   const labels = new Map(
     identities.map((identity) => [identity.id, identity.display_label]),
@@ -761,12 +826,14 @@ function ComparisonPanel({
   );
   return (
     <>
-      <h3 className="sr-only">Selected species comparison</h3>
+      <h3 className="sr-only">
+        {t("nativeRangesScreen.selectedSpeciesComparisonCapitalized")}
+      </h3>
       {ids.length > 5 && (
         <p role="status" className="notice">
-          This saved selection contains {ids.length} identities. All are
-          preserved in count-based coverage. Remove identities explicitly to use
-          five-color comparison.
+          {t("nativeRangesScreen.thisSavedSelectionContainsIdentities", {
+            length: String(ids.length),
+          })}
         </p>
       )}
       <NativeCoverageMap
@@ -784,19 +851,18 @@ function ComparisonPanel({
         showEvidence={setEvidenceId}
       />
       <p className="field-help">
-        Each territory counts distinct selected species that match the filters.
-        Overlapping recorded ranges count once per species.
+        {t("nativeRangesScreen.eachTerritoryCountsDistinctSelected")}
       </p>
       {missing_ids.map((id) => (
         <p key={id}>
-          Missing or no longer represented: {id}{" "}
+          {t("nativeRangesScreen.missingOrNoLongerRepresented", { id })}{" "}
           <button
             type="button"
             onClick={() => {
               remove(id);
             }}
           >
-            Remove {id}
+            {t("nativeRangesScreen.remove", { id })}
           </button>
         </p>
       ))}
@@ -808,12 +874,14 @@ function ComparisonPanel({
             only(identities[0].id);
           }}
         >
-          View only {identities[0].display_label}
+          {t("nativeRangesScreen.viewOnly", {
+            display_label: identities[0].display_label,
+          })}
         </button>
       )}
       {evidenceId && (
         <TaskDialog
-          title="Recorded native-range evidence"
+          title={t("nativeRangesScreen.recordedNativeRangeEvidence")}
           className="native-evidence-dialog"
           dismissOnBackdrop
           onClose={() => {
@@ -827,7 +895,7 @@ function ComparisonPanel({
               setEvidenceId(null);
             }}
           >
-            Done
+            {t("nativeRangesScreen.done")}
           </ActionButton>
           <SelectedPanel
             id={evidenceId}
@@ -843,13 +911,13 @@ function ComparisonPanel({
 }
 
 const categoryLabels: Record<RecordCategory, string> = {
-  seed_lot: "Seeds",
-  sowing: "Sowings",
-  plant: "Plants",
-  plant_group: "Plant groups",
-  stored_material: "Stored material",
-  vegetative_lot: "Vegetative lots",
-  propagation_attempt: "Rooting attempts",
+  seed_lot: t("nativeRangesScreen.seeds"),
+  sowing: t("nativeRangesScreen.sowings"),
+  plant: t("nativeRangesScreen.plants"),
+  plant_group: t("nativeRangesScreen.plantGroups"),
+  stored_material: t("nativeRangesScreen.storedMaterial"),
+  vegetative_lot: t("nativeRangesScreen.vegetativeLots"),
+  propagation_attempt: t("nativeRangesScreen.rootingAttempts"),
 };
 
 export function NativeRangesScreen() {
@@ -963,17 +1031,19 @@ export function NativeRangesScreen() {
     >
       <GeographyHeader
         view="native-ranges"
-        description="Structured botanical ranges, distinct from occurrences and material origins."
+        description={t(
+          "nativeRangesScreen.structuredBotanicalRangesDistinctFrom",
+        )}
         actions={null}
         tools={
           <DirectoryTools
-            name="Native ranges"
+            name={t("nativeRangesScreen.nativeRanges")}
             search={
               <DirectorySearch
                 id="native-species-search"
-                label="Search species"
+                label={t("nativeRangesScreen.searchSpecies")}
                 hideLabel
-                placeholder="Scientific name, common name or cultivar"
+                placeholder={t("nativeRangesScreen.scientificNameCommonNameOr")}
                 value={q}
                 onChange={(value) => {
                   view.update("q", Array.from(value).slice(0, 200).join(""));
@@ -998,14 +1068,14 @@ export function NativeRangesScreen() {
                   choose();
                 }}
               >
-                Choose species
+                {t("nativeRangesScreen.chooseSpecies")}
               </button>
             }
             filters={
               <>
                 <div className="representation-filter">
                   <DirectoryFilterSelect
-                    label="Collection representation"
+                    label={t("nativeRangesScreen.collectionRepresentation")}
                     value={scope}
                     options={scopes}
                     onChange={(scope) => {
@@ -1014,15 +1084,12 @@ export function NativeRangesScreen() {
                   />
                 </div>
                 <p className="field-help">
-                  Living includes active Plants and Plant groups. Current also
-                  includes active seeds, sowings and managed stored material.
-                  Historical has retained evidence with no current material.
+                  {t("nativeRangesScreen.livingIncludesActivePlantsAnd")}
                 </p>
                 <fieldset className="native-category-filters">
-                  <legend>Collection records</legend>
+                  <legend>{t("nativeRangesScreen.collectionRecords")}</legend>
                   <p className="field-help">
-                    Choose any record types (OR). None selected includes all
-                    types within the status above.
+                    {t("nativeRangesScreen.chooseAnyRecordTypesOr")}
                   </p>
                   {recordCategories.map((category) => (
                     <label key={category}>
@@ -1052,7 +1119,7 @@ export function NativeRangesScreen() {
                       view.update("withRange", event.currentTarget.checked);
                     }}
                   />
-                  With native range only
+                  {t("nativeRangesScreen.withNativeRangeOnly")}
                 </label>
               </>
             }
@@ -1061,7 +1128,7 @@ export function NativeRangesScreen() {
               ...(q
                 ? [
                     {
-                      label: "Search",
+                      label: t("nativeRangesScreen.search"),
                       value: q,
                       onRemove: () => {
                         view.update("q", "");
@@ -1072,7 +1139,7 @@ export function NativeRangesScreen() {
               ...(scope !== "all"
                 ? [
                     {
-                      label: "Representation",
+                      label: t("nativeRangesScreen.representation"),
                       value:
                         scopes.find((item) => item.value === scope)?.label ??
                         scope,
@@ -1085,7 +1152,7 @@ export function NativeRangesScreen() {
               ...(record.length
                 ? [
                     {
-                      label: "Records",
+                      label: t("nativeRangesScreen.records"),
                       value: record
                         .map((category) => categoryLabels[category])
                         .join(", "),
@@ -1098,8 +1165,8 @@ export function NativeRangesScreen() {
               ...(withRange
                 ? [
                     {
-                      label: "Range",
-                      value: "With native range only",
+                      label: t("nativeRangesScreen.range"),
+                      value: t("nativeRangesScreen.withNativeRangeOnly"),
                       onRemove: () => {
                         view.update("withRange", false);
                       },
@@ -1112,15 +1179,14 @@ export function NativeRangesScreen() {
       />
       {invalidSelection && (
         <p role="alert">
-          Selection could not be restored: use valid identity IDs and select at
-          most 20 distinct species. No IDs were substituted.
+          {t("nativeRangesScreen.selectionCouldNotBeRestored")}
         </p>
       )}
       <div className="native-mode-toolbar">
         <div
           className="native-controls"
           role="group"
-          aria-label="Native ranges mode"
+          aria-label={t("nativeRangesScreen.nativeRangesMode")}
         >
           <button
             type="button"
@@ -1130,7 +1196,7 @@ export function NativeRangesScreen() {
               view.update("mode", "overview");
             }}
           >
-            By place
+            {t("nativeRangesScreen.byPlace")}
           </button>
           <button
             ref={speciesMode}
@@ -1141,7 +1207,9 @@ export function NativeRangesScreen() {
               view.update("mode", "species");
             }}
           >
-            By species ({selectedIds.length})
+            {t("nativeRangesScreen.bySpecies", {
+              length: String(selectedIds.length),
+            })}
           </button>
         </div>
         {selectedIds.length > 0 && (
@@ -1154,7 +1222,7 @@ export function NativeRangesScreen() {
               speciesMode.current?.focus();
             }}
           >
-            Clear selection
+            {t("nativeRangesScreen.clearSelection")}
           </ActionButton>
         )}
         <HoverPhotosToggle checked={hoverPhotos} onChange={setHoverPhotos} />
@@ -1164,8 +1232,8 @@ export function NativeRangesScreen() {
           className="native-panel"
           aria-label={
             mode === "overview"
-              ? "Collection native-range overview"
-              : "Selected species native range"
+              ? t("nativeRangesScreen.collectionNativeRangeOverview")
+              : t("nativeRangesScreen.selectedSpeciesNativeRange")
           }
         >
           {mode === "overview" ? (
@@ -1208,11 +1276,9 @@ export function NativeRangesScreen() {
             />
           ) : (
             <div className="empty-state">
-              <h3>Select a species</h3>
+              <h3>{t("nativeRangesScreen.selectASpecies")}</h3>
               <p>
-                Choose a represented botanical identity to explore its exact
-                recorded native-range places. Species without a range remain
-                visible.
+                {t("nativeRangesScreen.chooseARepresentedBotanicalIdentity")}
               </p>
               <button
                 type="button"
@@ -1220,7 +1286,7 @@ export function NativeRangesScreen() {
                   choose();
                 }}
               >
-                Choose species to compare
+                {t("nativeRangesScreen.chooseSpeciesToCompare")}
               </button>
             </div>
           )}
@@ -1228,36 +1294,38 @@ export function NativeRangesScreen() {
       </MapWorkspace>
       {chooserOpen && (
         <TaskDialog
-          title="Choose represented species"
+          title={t("nativeRangesScreen.chooseRepresentedSpecies")}
           className="native-species-dialog"
           dismissOnBackdrop
           onClose={closeChooser}
         >
           <div className="section-heading">
-            <h3>Choose species</h3>
+            <h3>{t("nativeRangesScreen.chooseSpecies")}</h3>
             <ActionButton
               variant="secondary"
               type="button"
               className="button--secondary"
               onClick={closeChooser}
             >
-              Done
+              {t("nativeRangesScreen.done")}
             </ActionButton>
           </div>
           <DirectorySearch
             id="native-chooser-search"
-            label="Find represented species"
-            placeholder="Scientific name, common name or cultivar"
+            label={t("nativeRangesScreen.findRepresentedSpecies")}
+            placeholder={t("nativeRangesScreen.scientificNameCommonNameOr")}
             value={q}
             onChange={(value) => {
               view.update("q", Array.from(value).slice(0, 200).join(""));
             }}
           />
           <p className="field-help">
-            Search filters this workspace; selected species stay selected.
+            {t("nativeRangesScreen.searchFiltersThisWorkspaceSelected")}
           </p>
           <p className="native-chooser-summary" role="status">
-            {selectedIds.length} species selected · maximum 5 color layers.{" "}
+            {t("nativeRangesScreen.speciesSelectedMaximum5Color", {
+              length: String(selectedIds.length),
+            })}{" "}
             {selectedIds.length > 0 && (
               <button
                 type="button"
@@ -1266,7 +1334,7 @@ export function NativeRangesScreen() {
                   view.update("identity", []);
                 }}
               >
-                Clear chosen species
+                {t("nativeRangesScreen.clearChosenSpecies")}
               </button>
             )}
           </p>

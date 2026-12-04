@@ -5,9 +5,12 @@
  */
 import { useId, type ReactNode } from "react";
 import "./move.css";
+import { getT } from "../i18n";
+import { moveCatalog } from "../i18n/catalogs/move";
+const t = getT(moveCatalog);
 
 export function ReadOnlyLocationField({
-  label = "Location",
+  label = t("locationField.location"),
   displayLabel,
   onMove,
   correcting,
@@ -29,17 +32,14 @@ export function ReadOnlyLocationField({
     <div className="field location-readonly">
       <span className="field-label">{label}</span>
       <div className="location-readonly__value">
-        <span>{displayLabel ?? "Location not recorded"}</span>
+        <span>{displayLabel ?? t("locationField.locationNotRecorded")}</span>
         {onMove && !disabled && (
           <button type="button" className="button--secondary" onClick={onMove}>
-            Move…
+            {t("locationField.move")}
           </button>
         )}
       </div>
-      <p className="field-help">
-        Use Move… to change the location with a date, so the move stays in
-        history.
-      </p>
+      <p className="field-help">{t("locationField.useMoveToChangeThe")}</p>
       <details
         className="location-correction"
         open={correcting}
@@ -47,14 +47,13 @@ export function ReadOnlyLocationField({
           onCorrectingChange(event.currentTarget.open);
         }}
       >
-        <summary>Correct location without history</summary>
+        <summary>{t("locationField.correctLocationWithoutHistory")}</summary>
         <p
           id={warningId}
           className="field-help location-correction__warning"
           role="note"
         >
-          Only for fixing a mistake: the location is overwritten and no move is
-          recorded.
+          {t("locationField.onlyForFixingAMistake")}
         </p>
         {correcting && children}
       </details>

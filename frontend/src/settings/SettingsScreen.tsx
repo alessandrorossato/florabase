@@ -2,6 +2,9 @@ import { PageHeader } from "../components/ReferenceUI";
 import { Page } from "../components/WorkspaceUI";
 import "./settings.css";
 import { AppearanceSettings } from "../appearance/AppearanceSettings";
+import { getT } from "../i18n";
+import { settingsCatalog } from "../i18n/catalogs/settings";
+const t = getT(settingsCatalog);
 
 /**
  * Theme (route #/settings, kept for compatibility): palette and appearance for this
@@ -12,10 +15,10 @@ export function SettingsScreen() {
   return (
     <Page className="settings-workspace" titleId="settings-heading">
       <PageHeader
-        title="Theme"
+        title={t("settingsScreen.theme")}
         titleId="settings-heading"
-        eyebrow="Settings"
-        description="Palette and appearance for this browser."
+        eyebrow={t("settingsScreen.settings")}
+        description={t("settingsScreen.paletteAndAppearanceForThis")}
       />
       <div className="settings-content">
         <AppearanceSettings />

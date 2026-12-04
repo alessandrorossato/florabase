@@ -41,6 +41,9 @@ import {
   isGenusLevelName,
   VERIFICATION_LEVEL_OPTIONS,
 } from "./format";
+import { getT } from "../i18n";
+import { identificationsCatalog } from "../i18n/catalogs/identifications";
+const t = getT(identificationsCatalog);
 
 export interface ReidentifyDialogProps {
   kind: IdentificationTargetKind;
@@ -58,8 +61,7 @@ export interface ReidentifyDialogProps {
   onIdentityCreated?: (identity: BotanicalIdentityResponse) => void;
 }
 
-const SP_HINT =
-  "sp. needs a genus-level identity (for example Hoya). Pick the genus, or use cf., aff. or provisional.";
+const SP_HINT = t("reidentifyDialog.spNeedsAGenusLevel");
 
 export function ReidentifyDialog({
   kind,
@@ -145,7 +147,7 @@ export function ReidentifyDialog({
           return;
         }
         setLoadingIdentities(false);
-        setError("Could not load botanical identities. Close and try again.");
+        setError(t("reidentifyDialog.couldNotLoadBotanicalIdentities"));
       },
     );
     return () => {
@@ -199,7 +201,7 @@ export function ReidentifyDialog({
     event.stopPropagation();
     if (saving || !csrfToken) return;
     if (!isEditMode && !identityId) {
-      setError("Choose a botanical identity before saving.");
+      setError(t("reidentifyDialog.chooseABotanicalIdentityBefore"));
       return;
     }
     if (spBlocked) {
@@ -258,8 +260,8 @@ export function ReidentifyDialog({
   }
 
   const dialogTitle = isEditMode
-    ? "Edit current identification details"
-    : "Re-identify record";
+    ? t("reidentifyDialog.editCurrentIdentificationDetails")
+    : t("reidentifyDialog.reIdentifyRecord");
 
   return (
     <>
@@ -276,14 +278,20 @@ export function ReidentifyDialog({
           {recordLabel && (
             <p className="field-help">
               {isEditMode
-                ? `Correcting metadata for the latest identification of ${recordLabel}. To change the taxon, use Re-identify instead.`
-                : `Record a new botanical determination for ${recordLabel}. Previous identifications stay in history.`}
+                ? t("reidentifyDialog.correctingMetadataForTheLatest", {
+                    recordLabel,
+                  })
+                : t("reidentifyDialog.recordANewBotanicalDetermination", {
+                    recordLabel,
+                  })}
             </p>
           )}
           <form onSubmit={(event) => void submit(event)} noValidate>
             {isEditMode ? (
               <div className="field">
-                <span className="field-label">Botanical identity</span>
+                <span className="field-label">
+                  {t("reidentifyDialog.botanicalIdentity")}
+                </span>
                 <div className="identification-readonly-field">
                   <BotanicalName
                     label={formatQualifiedName(
@@ -296,14 +304,14 @@ export function ReidentifyDialog({
             ) : (
               <ReferencePicker
                 id={ids.identity}
-                label="Botanical identity"
+                label={t("reidentifyDialog.botanicalIdentity")}
                 required
                 disabled={saving || loadingIdentities}
                 openOnFocus={false}
                 placeholder={
                   loadingIdentities
-                    ? "Loading botanical identities…"
-                    : "Search botanical identities…"
+                    ? t("reidentifyDialog.loadingBotanicalIdentities")
+                    : t("reidentifyDialog.searchBotanicalIdentities")
                 }
                 choices={choices}
                 value={identityId}
@@ -313,21 +321,22 @@ export function ReidentifyDialog({
                 onCreate={(query) => {
                   setCreatingQuery(query);
                 }}
-                createLabel="Create botanical identity"
-                help="Pre-filled with the current identity so you can also confirm a provisional name."
+                createLabel={t("reidentifyDialog.createBotanicalIdentity")}
+                help={t("reidentifyDialog.preFilledWithTheCurrent")}
               />
             )}
 
             {previewName && (
               <p className="field-help" aria-live="polite">
-                Displayed as: <BotanicalName label={previewName} />
+                {t("reidentifyDialog.displayedAs")}{" "}
+                <BotanicalName label={previewName} />
               </p>
             )}
 
             <div className="reidentify-dialog__grid">
               <div className="field">
                 <FieldLabel htmlFor={ids.qualifier} required>
-                  Qualifier
+                  {t("reidentifyDialog.qualifier")}
                 </FieldLabel>
                 <select
                   id={ids.qualifier}
@@ -362,7 +371,7 @@ export function ReidentifyDialog({
 
               <div className="field">
                 <FieldLabel htmlFor={ids.basis} required>
-                  Basis
+                  {t("reidentifyDialog.basis")}
                 </FieldLabel>
                 <select
                   id={ids.basis}
@@ -383,7 +392,7 @@ export function ReidentifyDialog({
 
             <PartialDateField
               id={ids.date}
-              label="Determined on"
+              label={t("reidentifyDialog.determinedOn")}
               hidePrecisionLabel
               value={determinedOn}
               disabled={saving}
@@ -394,14 +403,16 @@ export function ReidentifyDialog({
 
             <div className="reidentify-dialog__grid">
               <div className="field">
-                <label htmlFor={ids.determinedBy}>Determined by</label>
+                <label htmlFor={ids.determinedBy}>
+                  {t("reidentifyDialog.determinedBy")}
+                </label>
                 <input
                   id={ids.determinedBy}
                   type="text"
                   maxLength={200}
                   value={determinedBy}
                   disabled={saving}
-                  placeholder="Optional person or source"
+                  placeholder={t("reidentifyDialog.optionalPersonOrSource")}
                   onChange={(event) => {
                     setDeterminedBy(event.currentTarget.value);
                   }}
@@ -409,7 +420,9 @@ export function ReidentifyDialog({
               </div>
 
               <div className="field">
-                <label htmlFor={ids.vlev}>Verification level (ITF2)</label>
+                <label htmlFor={ids.vlev}>
+                  {t("reidentifyDialog.verificationLevelItf2")}
+                </label>
                 <select
                   id={ids.vlev}
                   value={verificationLevel}
@@ -418,7 +431,7 @@ export function ReidentifyDialog({
                     setVerificationLevel(event.currentTarget.value);
                   }}
                 >
-                  <option value="">Not recorded</option>
+                  <option value="">{t("reidentifyDialog.notRecorded")}</option>
                   {VERIFICATION_LEVEL_OPTIONS.map((option) => (
                     <option key={option.value} value={String(option.value)}>
                       {option.label}
@@ -439,25 +452,29 @@ export function ReidentifyDialog({
                     setReceivedAs(event.currentTarget.checked);
                   }}
                 />
-                <span>Received under this name (vendor or donor label)</span>
+                <span>{t("reidentifyDialog.receivedUnderThisNameVendor")}</span>
               </label>
             </div>
 
             <div className="field">
-              <label htmlFor={ids.remarks}>Remarks</label>
+              <label htmlFor={ids.remarks}>
+                {t("reidentifyDialog.remarks")}
+              </label>
               <textarea
                 id={ids.remarks}
                 rows={3}
                 maxLength={20000}
                 value={remarks}
                 disabled={saving}
-                placeholder="Diagnostic features, flower characters, key or reference used…"
+                placeholder={t(
+                  "reidentifyDialog.diagnosticFeaturesFlowerCharactersKey",
+                )}
                 onChange={(event) => {
                   setRemarks(event.currentTarget.value);
                 }}
               />
               <FieldHelp id={`${ids.remarks}-help`}>
-                Optional notes retained on this identification entry.
+                {t("reidentifyDialog.optionalNotesRetainedOnThis")}
               </FieldHelp>
             </div>
 
@@ -474,14 +491,14 @@ export function ReidentifyDialog({
                 disabled={saving}
                 onClick={onClose}
               >
-                Cancel
+                {t("reidentifyDialog.cancel")}
               </button>
               <button type="submit" disabled={saving || !csrfToken}>
                 {saving
-                  ? "Saving…"
+                  ? t("reidentifyDialog.saving")
                   : isEditMode
-                    ? "Save details"
-                    : "Save identification"}
+                    ? t("reidentifyDialog.saveDetails")
+                    : t("reidentifyDialog.saveIdentification")}
               </button>
             </div>
           </form>
