@@ -11,6 +11,9 @@ import { getCollectionProvenanceMap } from "../provenance-map/api";
 import { recordHref, uniqueRecords } from "../provenance-map/model";
 import { listRepresentedIdentities } from "../species-distribution/api";
 import { GeographyHeader } from "./GeographyHeader";
+import { getT } from "../i18n";
+import { geographyCatalog } from "../i18n/catalogs/geography";
+const t = getT(geographyCatalog);
 
 const filters = { q: "", scope: "all", withRange: false, record: [] } as const;
 
@@ -31,29 +34,38 @@ async function nativeSummary(
     <>
       <p className="geography-coverage">
         <strong>
-          {overview.with_range} <span>of {overview.represented}</span>
+          {overview.with_range}{" "}
+          <span>
+            {t("geographyOverview.of", {
+              represented: String(overview.represented),
+            })}
+          </span>
         </strong>
-        represented identities with structured ranges
+        {t("geographyOverview.representedIdentitiesWithStructuredRanges")}
       </p>
       <dl className="geography-summary-facts">
         <div>
-          <dt>Without structured ranges</dt>
+          <dt>{t("geographyOverview.withoutStructuredRanges")}</dt>
           <dd>{overview.without_range}</dd>
         </div>
         <div>
-          <dt>Recorded named areas</dt>
+          <dt>{t("geographyOverview.recordedNamedAreas")}</dt>
           <dd>{overview.places_total}</dd>
         </div>
       </dl>
       {overview.with_range === 0 && (
         <p className="field-help">
-          No structured native ranges recorded for represented identities.
+          {t("geographyOverview.noStructuredNativeRangesRecorded")}
         </p>
       )}
       {page.items.length > 0 && (
         <details className="geography-summary-links">
-          <summary>Linked Botanical Identities</summary>
-          <ul aria-label="Example identities with structured ranges">
+          <summary>{t("geographyOverview.linkedBotanicalIdentities")}</summary>
+          <ul
+            aria-label={t(
+              "geographyOverview.exampleIdentitiesWithStructuredRanges",
+            )}
+          >
             {page.items.slice(0, 2).map((identity) => (
               <li key={identity.id}>
                 <a href={`#/identities/${identity.id}?tab=reference`}>
@@ -63,7 +75,7 @@ async function nativeSummary(
                 <a
                   href={`#/geography/native-ranges?mode=species&identity=${identity.id}`}
                 >
-                  Explore range
+                  {t("geographyOverview.exploreRange")}
                 </a>
               </li>
             ))}
@@ -88,24 +100,27 @@ async function distributionSummary(
     <>
       <p className="geography-coverage">
         <strong>
-          {page.occurrence_ready} <span>of {page.total}</span>
+          {page.occurrence_ready}{" "}
+          <span>
+            {t("geographyOverview.of2", { total: String(page.total) })}
+          </span>
         </strong>
-        represented identities with eligible confirmed GBIF links
+        {t("geographyOverview.representedIdentitiesWithEligibleConfirmed")}
       </p>
       <dl className="geography-summary-facts">
         <div>
-          <dt>Represented identities</dt>
+          <dt>{t("geographyOverview.representedIdentities")}</dt>
           <dd>{page.total}</dd>
         </div>
         <div>
-          <dt>Occurrence counts</dt>
-          <dd>Not checked here</dd>
+          <dt>{t("geographyOverview.occurrenceCounts")}</dt>
+          <dd>{t("geographyOverview.notCheckedHere")}</dd>
         </div>
       </dl>
       <p className="field-help">
         {page.total
-          ? "Inspect the selected species’ local cache or explicitly load GBIF evidence. Unknown occurrence totals are not zero."
-          : "No collection identities represented yet. Add collection material to explore occurrence evidence."}
+          ? t("geographyOverview.inspectTheSelectedSpeciesLocal")
+          : t("geographyOverview.noCollectionIdentitiesRepresentedYet")}
       </p>
     </>
   );
@@ -120,29 +135,36 @@ async function originsSummary(
     <>
       <p className="geography-coverage">
         <strong>
-          {data.sites.length} <span>of {data.total_provenance_sites}</span>
+          {data.sites.length}{" "}
+          <span>
+            {t("geographyOverview.of3", {
+              total_provenance_sites: String(data.total_provenance_sites),
+            })}
+          </span>
         </strong>
-        recorded provenance sites with coordinates
+        {t("geographyOverview.recordedProvenanceSitesWithCoordinates")}
       </p>
       <dl className="geography-summary-facts">
         <div>
-          <dt>Without coordinates</dt>
+          <dt>{t("geographyOverview.withoutCoordinates")}</dt>
           <dd>{data.coordinate_less_sites}</dd>
         </div>
         <div>
-          <dt>Direct records at mapped sites</dt>
+          <dt>{t("geographyOverview.directRecordsAtMappedSites")}</dt>
           <dd>{records.length}</dd>
         </div>
       </dl>
       <p className="field-help">
         {data.total_provenance_sites
-          ? "Includes retained historical records. Record counts are not material quantities."
-          : "No provenance sites recorded. Record operator-confirmed origins on collection material to establish links."}
+          ? t("geographyOverview.includesRetainedHistoricalRecordsRecord")
+          : t("geographyOverview.noProvenanceSitesRecordedRecord")}
       </p>
       {data.sites.length > 0 && (
         <details className="geography-summary-links">
-          <summary>Linked sites and source records</summary>
-          <ul aria-label="Example provenance sites">
+          <summary>
+            {t("geographyOverview.linkedSitesAndSourceRecords")}
+          </summary>
+          <ul aria-label={t("geographyOverview.exampleProvenanceSites")}>
             {data.sites.slice(0, 2).map((site) => (
               <li key={site.id}>
                 <a href={`#/geography/${site.id}`}>{site.name}</a>
@@ -151,11 +173,12 @@ async function originsSummary(
           </ul>
           {records.length > 0 && (
             <p>
-              Source record:{" "}
-              <a href={recordHref(records[0])}>
-                {records[0].label ??
-                  records[0].botanical_identity.display_label}
-              </a>
+              {t.rich("geographyOverview.sourceRecord", {
+                value:
+                  records[0].label ??
+                  records[0].botanical_identity.display_label,
+                a: (chunks) => <a href={recordHref(records[0])}>{chunks}</a>,
+              })}
             </p>
           )}
         </details>
@@ -200,13 +223,11 @@ function EvidenceSummary({
     };
   }, [attempt, authorized, capability, load, sessionExpired]);
   if (state.status === "loading")
-    return <p role="status">Loading local evidence…</p>;
+    return <p role="status">{t("geographyOverview.loadingLocalEvidence")}</p>;
   if (state.status === "error")
     return (
       <div role="alert">
-        <p>
-          Could not load this local summary. The workspace is still available.
-        </p>
+        <p>{t("geographyOverview.couldNotLoadThisLocal")}</p>
         <button
           type="button"
           className="button--secondary"
@@ -215,7 +236,7 @@ function EvidenceSummary({
             setAttempt(attempt + 1);
           }}
         >
-          Retry summary
+          {t("geographyOverview.retrySummary")}
         </button>
       </div>
     );
@@ -230,23 +251,25 @@ export function GeographyOverview() {
     >
       <GeographyHeader
         view="overview"
-        description="Geographic evidence, botanical distribution and recorded collection provenance."
+        description={t(
+          "geographyOverview.geographicEvidenceBotanicalDistributionAnd",
+        )}
       />
       <div className="geography-overview-intro">
-        <h3>Geographic overview</h3>
-        <p>
-          Three distinct evidence types. Explore existing coverage or manage
-          geographic records.
-        </p>
+        <h3>{t("geographyOverview.geographicOverview")}</h3>
+        <p>{t("geographyOverview.threeDistinctEvidenceTypesExplore")}</p>
       </div>
-      <h3 className="geography-coverage-title">Geographic coverage</h3>
+      <h3 className="geography-coverage-title">
+        {t("geographyOverview.geographicCoverage")}
+      </h3>
       <div className="geography-destinations">
         <section aria-labelledby="geography-native-title">
           <div className="geography-summary-heading">
-            <h4 id="geography-native-title">Native ranges</h4>
+            <h4 id="geography-native-title">
+              {t("geographyOverview.nativeRanges")}
+            </h4>
             <p className="geography-summary-description">
-              Structured native-area assertions, separate from observed
-              occurrences.
+              {t("geographyOverview.structuredNativeAreaAssertionsSeparate")}
             </p>
           </div>
           <div className="geography-summary-body">
@@ -257,14 +280,16 @@ export function GeographyOverview() {
             className="button-link button--secondary"
             icon="layers"
           >
-            Explore native ranges
+            {t("geographyOverview.exploreNativeRanges")}
           </ActionLink>
         </section>
         <section aria-labelledby="geography-distribution-title">
           <div className="geography-summary-heading">
-            <h4 id="geography-distribution-title">Species distribution</h4>
+            <h4 id="geography-distribution-title">
+              {t("geographyOverview.speciesDistribution")}
+            </h4>
             <p className="geography-summary-description">
-              Observed occurrence density; neither native range nor abundance.
+              {t("geographyOverview.observedOccurrenceDensityNeitherNative")}
             </p>
           </div>
           <div className="geography-summary-body">
@@ -275,15 +300,16 @@ export function GeographyOverview() {
             className="button-link button--secondary"
             icon="layers"
           >
-            Explore species distribution
+            {t("geographyOverview.exploreSpeciesDistribution")}
           </ActionLink>
         </section>
         <section aria-labelledby="geography-origins-title">
           <div className="geography-summary-heading">
-            <h4 id="geography-origins-title">Collection origins</h4>
+            <h4 id="geography-origins-title">
+              {t("geographyOverview.collectionOrigins")}
+            </h4>
             <p className="geography-summary-description">
-              Operator-confirmed origins, separate from Suppliers and storage
-              Locations.
+              {t("geographyOverview.operatorConfirmedOriginsSeparateFrom")}
             </p>
           </div>
           <div className="geography-summary-body">
@@ -294,7 +320,7 @@ export function GeographyOverview() {
             className="button-link button--secondary"
             icon="layers"
           >
-            Explore collection origins
+            {t("geographyOverview.exploreCollectionOrigins")}
           </ActionLink>
         </section>
       </div>
@@ -302,19 +328,27 @@ export function GeographyOverview() {
         className="geography-records"
         aria-labelledby="geography-records-title"
       >
-        <h3 id="geography-records-title">Geographic records</h3>
-        <p>
-          Named places and precise provenance sites used by collection records.
-        </p>
+        <h3 id="geography-records-title">
+          {t("geographyOverview.geographicRecords")}
+        </h3>
+        <p>{t("geographyOverview.namedPlacesAndPreciseProvenance")}</p>
         <div>
-          <a href="#/geography/places" aria-label="Places">
-            <strong>Places</strong>
-            <span>Hierarchical geographic places, canonical and local</span>
-          </a>
-          <a href="#/geography/sites" aria-label="Provenance sites">
-            <strong>Provenance sites</strong>
+          <a
+            href="#/geography/places"
+            aria-label={t("geographyOverview.places")}
+          >
+            <strong>{t("geographyOverview.places")}</strong>
             <span>
-              Precise collection-origin sites and recorded coordinates
+              {t("geographyOverview.hierarchicalGeographicPlacesCanonicalAnd")}
+            </span>
+          </a>
+          <a
+            href="#/geography/sites"
+            aria-label={t("geographyOverview.provenanceSites")}
+          >
+            <strong>{t("geographyOverview.provenanceSites")}</strong>
+            <span>
+              {t("geographyOverview.preciseCollectionOriginSitesAnd")}
             </span>
           </a>
         </div>
