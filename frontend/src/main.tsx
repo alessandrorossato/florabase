@@ -1,8 +1,8 @@
-import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { App } from "./App.tsx";
 import { trackInputModality } from "./focusModality";
+import { AppRoot } from "./i18n/AppRoot";
 import { isNativeShell } from "./mobile/runtime";
 import { registerServiceWorker } from "./pwa/registerServiceWorker";
 import { UpdateNotice } from "./pwa/UpdateNotice";
@@ -37,12 +37,13 @@ if (isNativeShell()) {
   void import("./mobile/NativeApp")
     .then(({ NativeApp }) => {
       reactRoot.render(
-        <StrictMode>
+        <AppRoot>
           <NativeApp />
-        </StrictMode>,
+        </AppRoot>,
       );
     })
     .catch(() => {
+      // The static fallback stays outside AppRoot: it must render even if i18n setup failed.
       reactRoot.render(
         <main className="card" role="alert">
           <h1>Florabase failed to start</h1>
@@ -56,9 +57,9 @@ if (isNativeShell()) {
 } else {
   void registerServiceWorker();
   createRoot(root).render(
-    <StrictMode>
+    <AppRoot>
       <App />
       <UpdateNotice />
-    </StrictMode>,
+    </AppRoot>,
   );
 }
