@@ -317,7 +317,7 @@ export function ReferencePicker({
                       </small>
                     )}
                     {choice.retired
-                      ? ` (${choice.inactiveLabel ?? "retired"})`
+                      ? ` (${choice.inactiveLabel ?? t("referencePicker.retired")})`
                       : ""}
                   </button>
                 </li>

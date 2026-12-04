@@ -88,7 +88,7 @@ const fieldLabels: Record<string, string> = {
   supplier_id: t("api.supplier"),
   order_id: t("api.purchaseOrder"),
   material_provenance_place_id: t("api.materialProvenance"),
-  provenance_site_id: "ProvenanceSite",
+  provenance_site_id: t("api.provenancesite"),
   location_id: t("api.storageLocation"),
   notes: t("api.notes"),
   quantity: t("api.quantity"),
@@ -140,9 +140,11 @@ export function seedLotValidationMessages(error: ApiError): string[] {
         if (lower.includes("source detail"))
           return t("api.sourceDetailIsOnlyAvailable");
         if (lower.includes("not found"))
-          return `${label ?? "A selected reference"} no longer exists. Refresh the choices and select it again.`;
+          return t("api.noLongerExistsRefreshThe", {
+            value: label ?? t("api.aSelectedReference"),
+          });
         if (lower.includes("blank"))
-          return `${label ?? "This field"} cannot be blank.`;
+          return t("api.cannotBeBlank", { value: label ?? t("api.thisField") });
         return label
           ? t("api.checkAndTryAgain", {
               localeLowerCase: label.toLocaleLowerCase(),

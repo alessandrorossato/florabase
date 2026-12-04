@@ -399,7 +399,7 @@ function RelatedSowings({ sowings }: { sowings: SowingResponse[] | null }) {
               <p>{dateLabel(sowing.sowing_date)}</p>
               <p>
                 {sowing.quantity
-                  ? `${sowing.quantity.is_approximate ? "~" : ""}${sowing.quantity.value} ${sowing.quantity.kind === "seed_count" ? "seeds used" : `${sowing.quantity.unit ?? "weight"} used`}`
+                  ? `${sowing.quantity.is_approximate ? "~" : ""}${sowing.quantity.value} ${sowing.quantity.kind === "seed_count" ? t("seedLotScreen.seedsUsed") : t("seedLotScreen.used", { value: sowing.quantity.unit ?? "weight" })}`
                   : t("seedLotScreen.quantityUsedNotRecorded")}
               </p>
               <p>
@@ -530,14 +530,14 @@ function Detail({
         items={[
           { label: t("seedLotScreen.collection"), href: "#/dashboard" },
           { label: t("seedLotScreen.seeds"), href: "#/seeds" },
-          { label: recordName(lot, "Seed lot") },
+          { label: recordName(lot, t("seedLotScreen.seedLot")) },
         ]}
       />
       <DetailHeader
         label={
           <SpecimenLabel
-            kind="Seed lot"
-            name="Current inventory"
+            kind={t("seedLotScreen.seedLot")}
+            name={t("seedLotScreen.currentInventory")}
             rows={[
               {
                 label: inventoryLabel(lot),
@@ -552,7 +552,7 @@ function Detail({
                     {lot.location.display_path}
                   </a>
                 ) : (
-                  "Not recorded"
+                  t("seedLotScreen.notRecorded")
                 ),
               },
             ]}
@@ -585,14 +585,16 @@ function Detail({
             value: quantityLabel(lot),
           },
           {
-            label: sowingsForLot?.length === 1 ? "sowing" : "sowings",
+            label: t("seedLotScreen.sowingCountNoun", {
+              count: sowingsForLot?.length ?? 0,
+            }),
             value: sowingsForLot ? String(sowingsForLot.length) : "…",
           },
           {
             label: t("seedLotScreen.viableUntil"),
             value: lot.expected_viability_until
               ? dateLabel(lot.expected_viability_until)
-              : "Not recorded",
+              : t("seedLotScreen.notRecorded"),
           },
         ]}
         secondary={
@@ -617,7 +619,7 @@ function Detail({
             key={lot.updated_at}
             kind="seed-lots"
             id={lot.id}
-            current="This Seed lot"
+            current={t("seedLotScreen.thisSeedLot")}
             fullHref={`#/seeds/${lot.id}?tab=lineage`}
             onLineageTab={tab === "lineage"}
             onFull={() => {
@@ -786,7 +788,7 @@ function Detail({
                       {linkedTransaction?.supplier
                         ? t("seedLotScreen.fromLinkedOrder")
                         : linkedTransaction
-                          ? t("seedLotScreen.recordedOnThisSeedLot2")
+                          ? t("seedLotScreen.recordedOnThisSeedLotOrder")
                           : t("seedLotScreen.recordedOnThisSeedLot")}
                     </small>
                   )}
@@ -864,7 +866,7 @@ function Detail({
                     sowingsForLot
                       ? [
                           {
-                            label: t("seedLotScreen.sowings2", {
+                            label: t("seedLotScreen.countSowingsCount", {
                               count: sowingsForLot.length,
                             }),
                             href: `#/seeds/${lot.id}?tab=sowings`,
@@ -907,12 +909,12 @@ function Detail({
                 current={lot.lifecycle === "active"}
                 recordedElsewhere={
                   sowingsForLot === null ? (
-                    "Loading sowings…"
+                    t("seedLotScreen.loadingSowingsCapitalized")
                   ) : sowingsForLot.length > 0 ? (
                     <>
                       {t.rich("seedLotScreen.startedFromThisLotOpen", {
                         length: String(sowingsForLot.length),
-                        value: t("seedLotScreen.sowings3", {
+                        value: t("seedLotScreen.sowingsCount", {
                           count: sowingsForLot.length,
                         }),
                         a: (chunks) => (
@@ -1356,7 +1358,9 @@ export function SeedLotScreen({
   const bulkChoices = visible.map((lot) => ({
     kind: "seed_lot" as const,
     id: lot.id,
-    label: `Seed Lot · ${recordName(lot, "Unlabelled seed lot")}`,
+    label: t("seedLotScreen.seedLotRecordName", {
+      recordName: recordName(lot, t("seedLotScreen.unlabelledSeedLot")),
+    }),
     eligible: lot.lifecycle === "active",
   }));
   const bulk = useBulkSelection(
@@ -1593,7 +1597,7 @@ export function SeedLotScreen({
         status: "success",
         message: selected
           ? t("seedLotScreen.seedLotChangesWereSaved")
-          : t("seedLotScreen.seedLotWasAddedTo2"),
+          : t("seedLotScreen.seedLotWasAddedToThe"),
       });
       if (wasCreating) setRecordRoute(`#/seeds/${lot.id}`, true);
       if (!edit.modal)
@@ -1735,7 +1739,7 @@ export function SeedLotScreen({
           }
         } else
           setContextError(
-            t("seedLotScreen.thatBotanicalIdentityAlreadyExists2"),
+            t("seedLotScreen.thatBotanicalIdentityAlreadyExistsSearch"),
           );
       } else if (error instanceof ApiError && error.status === 422) {
         const messages =
@@ -1748,7 +1752,9 @@ export function SeedLotScreen({
                 : geographyValidationMessages(error);
         setContextError(messages.join(" "));
       } else if (error instanceof ApiError && error.status === 403)
-        setContextError(t("seedLotScreen.florabaseCouldNotAuthorizeThis2"));
+        setContextError(
+          t("seedLotScreen.florabaseCouldNotAuthorizeThisReference"),
+        );
       else setContextError(t("seedLotScreen.florabaseCouldNotCreateThis"));
     } finally {
       setContextSaving(false);
@@ -1821,7 +1827,7 @@ export function SeedLotScreen({
   const supplierPicker = (
     <ReferencePicker
       label={t("seedLotScreen.supplier")}
-      help="Supplier does not establish its biological origin."
+      help={t("seedLotScreen.supplierDoesNotEstablishIts")}
       disabled={pending}
       choices={references.suppliers.map((item) => ({
         id: item.id,
@@ -1877,7 +1883,7 @@ export function SeedLotScreen({
         >
           <strong>{t("seedLotScreen.recordedOnThisSeedLot")}</strong>
           <p>
-            {t("seedLotScreen.supplier2")}{" "}
+            {t("seedLotScreen.supplierColon")}{" "}
             {references.suppliers.find((item) => item.id === form.supplierId)
               ?.name ??
               (form.supplierId
@@ -1885,7 +1891,7 @@ export function SeedLotScreen({
                     ? selected.supplier?.name
                     : null) ?? t("seedLotScreen.recordedSupplier"))
                 : t("seedLotScreen.notRecorded"))}{" "}
-            {t("seedLotScreen.acquisitionDate2", {
+            {t("seedLotScreen.acquisitionDateDateLabel", {
               dateLabel: dateLabel(form.acquisitionDate),
             })}
           </p>
@@ -1958,7 +1964,11 @@ export function SeedLotScreen({
               ? [{ label: t("seedLotScreen.collection"), href: "#/dashboard" }]
               : []),
             { label: t("seedLotScreen.seeds"), href: "#/seeds" },
-            { label: selected ? "Edit seed lot" : "New" },
+            {
+              label: selected
+                ? t("seedLotScreen.editSeedLot")
+                : t("seedLotScreen.new"),
+            },
           ]}
         />
         <DetailHeader
@@ -2047,7 +2057,9 @@ export function SeedLotScreen({
           panels={[
             {
               id: "essentials",
-              label: selected ? "Essentials" : "Identity",
+              label: selected
+                ? t("seedLotScreen.essentials")
+                : t("seedLotScreen.identity"),
               content: (
                 <>
                   {selected ? (
@@ -2064,7 +2076,7 @@ export function SeedLotScreen({
                   ) : (
                     <ReferencePicker
                       label={t("seedLotScreen.botanicalIdentity")}
-                      help="A shared botanical identity keeps the botanical name consistent across records; it does not establish lineage."
+                      help={t("seedLotScreen.aSharedBotanicalIdentityKeeps")}
                       required
                       disabled={pending}
                       choices={references.identities.map((item) => ({
@@ -2150,7 +2162,7 @@ export function SeedLotScreen({
                         }}
                       >
                         <option value="seeds">
-                          {t("seedLotScreen.seeds2")}
+                          {t("seedLotScreen.seedsLowercase")}
                         </option>
                         <option value="g">g</option>
                         <option value="mg">mg</option>
@@ -2181,7 +2193,7 @@ export function SeedLotScreen({
                     const picker = (
                       <ReferencePicker
                         label={t("seedLotScreen.storageLocation")}
-                        help="Where this SeedLot is currently kept in your collection, not where it originated."
+                        help={t("seedLotScreen.whereThisSeedlotIsCurrently")}
                         disabled={pending}
                         choices={locationsForScope(
                           references.locations,
@@ -2371,7 +2383,9 @@ export function SeedLotScreen({
                 <>
                   <ReferencePicker
                     label={t("seedLotScreen.materialProvenance")}
-                    help="Where the biological material originated, not its Supplier or current storage location."
+                    help={t(
+                      "seedLotScreen.whereTheBiologicalMaterialOriginated",
+                    )}
                     disabled={pending}
                     choices={references.places.map((item) => ({
                       id: item.id,
@@ -2545,7 +2559,7 @@ export function SeedLotScreen({
                         identity_id: "",
                       });
                     }}
-                    name="Seeds"
+                    name={t("seedLotScreen.seeds")}
                     search={
                       <DirectorySearch
                         hideLabel
@@ -2636,7 +2650,10 @@ export function SeedLotScreen({
                         ? [
                             {
                               label: t("seedLotScreen.lifecycle"),
-                              value: filter === "active" ? "Active" : "History",
+                              value:
+                                filter === "active"
+                                  ? t("seedLotScreen.active")
+                                  : t("seedLotScreen.history"),
                               onRemove: () => {
                                 setFilter("all");
                               },
@@ -2829,7 +2846,7 @@ export function SeedLotScreen({
                                   >
                                     {quantityLabel(lot)}
                                     {lot.quantity && lot.lifecycle === "active"
-                                      ? t("seedLotScreen.remaining2")
+                                      ? t("seedLotScreen.remainingSuffix")
                                       : ""}
                                   </strong>
                                   {lot.lifecycle !== "active" && (
