@@ -26,6 +26,9 @@ import {
   type BulkCareRecordReference,
   type BulkCareUndoResponse,
 } from "./careApi";
+import { getT } from "../i18n";
+import { bulkCatalog } from "../i18n/catalogs/bulk";
+const t = getT(bulkCatalog);
 
 export type BulkCareDialogTargets =
   | { mode: "records"; records: BulkCareRecordReference[] }
@@ -57,9 +60,11 @@ function extractApiError(failure: unknown): {
     if (detail && typeof detail === "object" && detail.message) {
       return { code: detail.code, message: detail.message };
     }
-    return { message: `Request failed (${String(failure.status)}).` };
+    return {
+      message: t("bulkCare.requestFailed", { status: String(failure.status) }),
+    };
   }
-  return { message: "Could not reach Florabase. Try again." };
+  return { message: t("bulkCare.couldNotReachFlorabaseTry") };
 }
 
 export function BulkCareDialog({
@@ -97,7 +102,7 @@ export function BulkCareDialog({
 
   const title =
     targets.mode === "location"
-      ? `Log care in ${targets.locationLabel}`
+      ? t("bulkCare.logCareIn", { locationLabel: targets.locationLabel })
       : `Log care for ${plural(targets.records.length, "selected record", "selected records")}`;
 
   function buildRequest(): BulkCarePreviewRequest {
@@ -131,7 +136,7 @@ export function BulkCareDialog({
     if (formRef.current) {
       const invalid = invalidDateControls(formRef.current);
       if (invalid.length > 0 || hasDateDraft(formRef.current)) {
-        setError("Finish or clear the date before previewing.");
+        setError(t("bulkCare.finishOrClearTheDate"));
         invalid[0]?.focus();
         return;
       }
@@ -214,7 +219,7 @@ export function BulkCareDialog({
       >
         <div className="field">
           <FieldLabel required htmlFor={kindId}>
-            Care type
+            {t("bulkCare.careType")}
           </FieldLabel>
           <select
             id={kindId}
@@ -249,7 +254,7 @@ export function BulkCareDialog({
                 setStale(false);
               }}
             />
-            Include sub-locations
+            {t("bulkCare.includeSubLocations")}
           </label>
         )}
 
@@ -266,14 +271,14 @@ export function BulkCareDialog({
         />
 
         <div className="field">
-          <FieldLabel htmlFor={notesId}>Notes</FieldLabel>
+          <FieldLabel htmlFor={notesId}>{t("bulkCare.notes")}</FieldLabel>
           <textarea
             id={notesId}
             rows={2}
             maxLength={20_000}
             disabled={busy !== null}
             value={notes}
-            placeholder="Optional product, dose, or care details…"
+            placeholder={t("bulkCare.optionalProductDoseOrCare")}
             onChange={(event) => {
               setNotes(event.currentTarget.value);
               setPreview(null);
@@ -292,7 +297,7 @@ export function BulkCareDialog({
                 disabled={busy !== null}
                 onClick={() => void runPreview()}
               >
-                Refresh preview
+                {t("bulkCare.refreshPreview")}
               </button>
             )}
           </div>
@@ -301,7 +306,7 @@ export function BulkCareDialog({
         {preview && (
           <section
             className="bulk-preview"
-            aria-label="Care log preview"
+            aria-label={t("bulkCare.careLogPreview")}
             aria-live="polite"
           >
             {preview.can_apply ? (
@@ -310,8 +315,7 @@ export function BulkCareDialog({
               </p>
             ) : (
               <div className="notice notice--error" role="alert">
-                Nothing to log. There are no active plants or plant groups in
-                this scope.
+                {t("bulkCare.nothingToLogThereAre")}
               </div>
             )}
             {skippedRows && skippedRows.length > 0 && (
@@ -319,14 +323,14 @@ export function BulkCareDialog({
                 <summary>
                   {plural(
                     skippedRows.length,
-                    "skipped record",
-                    "skipped records",
+                    t("bulkCare.skippedRecord"),
+                    t("bulkCare.skippedRecords"),
                   )}
                 </summary>
                 <ul>
                   {skippedRows.map((row) => (
                     <li key={`${row.kind}-${row.id}`}>
-                      {row.label} — {row.reason ?? "Skipped"}
+                      {row.label} — {row.reason ?? t("bulkCare.skipped")}
                     </li>
                   ))}
                 </ul>
@@ -338,7 +342,9 @@ export function BulkCareDialog({
         <div className="form-actions">
           {!preview ? (
             <button type="submit" disabled={busy !== null || !token}>
-              {busy === "preview" ? "Checking targets…" : "Preview care log"}
+              {busy === "preview"
+                ? t("bulkCare.checkingTargets")
+                : t("bulkCare.previewCareLog")}
             </button>
           ) : (
             <>
@@ -349,8 +355,10 @@ export function BulkCareDialog({
                 }
               >
                 {busy === "apply"
-                  ? "Logging…"
-                  : `Log for ${String(preview.log_count)}`}
+                  ? t("bulkCare.logging")
+                  : t("bulkCare.logFor", {
+                      log_count: String(preview.log_count),
+                    })}
               </button>
               <button
                 type="button"
@@ -362,7 +370,7 @@ export function BulkCareDialog({
                   setStale(false);
                 }}
               >
-                Edit details
+                {t("bulkCare.editDetails")}
               </button>
             </>
           )}
@@ -372,7 +380,7 @@ export function BulkCareDialog({
             disabled={busy !== null}
             onClick={onClose}
           >
-            Cancel
+            {t("bulkCare.cancel")}
           </button>
         </div>
       </form>
@@ -425,10 +433,14 @@ export function BulkCareSuccessNotice({
       {!undoResult ? (
         <>
           <p>
-            Logged {bulkCareKindLabels[result.kind]} for{" "}
-            {plural(result.logged_count, "record", "records")}
+            {t("bulkCare.loggedFor", {
+              value: bulkCareKindLabels[result.kind],
+              plural: plural(result.logged_count, "record", "records"),
+            })}
             {result.skipped_count > 0
-              ? ` (${String(result.skipped_count)} skipped)`
+              ? t("bulkCare.skipped2", {
+                  skipped_count: String(result.skipped_count),
+                })
               : ""}
             .
           </p>
@@ -439,7 +451,7 @@ export function BulkCareSuccessNotice({
               disabled={undoBusy || !token}
               onClick={() => void handleUndo()}
             >
-              {undoBusy ? "Undoing…" : "Undo"}
+              {undoBusy ? t("bulkCare.undoing") : t("bulkCare.undo")}
             </button>
             <button
               type="button"
@@ -447,7 +459,7 @@ export function BulkCareSuccessNotice({
               disabled={undoBusy}
               onClick={onDismiss}
             >
-              Dismiss
+              {t("bulkCare.dismiss")}
             </button>
           </div>
           {undoError && <p role="alert">{undoError}</p>}
@@ -455,10 +467,13 @@ export function BulkCareSuccessNotice({
       ) : (
         <>
           <p>
-            Undone: {plural(undoResult.deleted_count, "entry", "entries")}{" "}
-            removed
+            {t("bulkCare.undoneRemoved", {
+              plural: plural(undoResult.deleted_count, "entry", "entries"),
+            })}
             {undoResult.kept_count > 0
-              ? ` · ${plural(undoResult.kept_count, "entry", "entries")} kept`
+              ? t("bulkCare.kept", {
+                  plural: plural(undoResult.kept_count, "entry", "entries"),
+                })
               : ""}
             .
           </p>
@@ -473,7 +488,7 @@ export function BulkCareSuccessNotice({
           )}
           <div className="form-actions">
             <button type="button" className="button--quiet" onClick={onDismiss}>
-              Dismiss
+              {t("bulkCare.dismiss")}
             </button>
           </div>
         </>

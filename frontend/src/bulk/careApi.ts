@@ -1,5 +1,8 @@
 import type { components } from "../api/schema";
 import { requestJson, type ProtectedRequestCapability } from "../auth/api";
+import { getT } from "../i18n";
+import { bulkCatalog } from "../i18n/catalogs/bulk";
+const t = getT(bulkCatalog);
 
 export type BulkCareRecordReference =
   components["schemas"]["BulkCareRecordReference"];
@@ -19,11 +22,11 @@ export type BulkCareKeptReason = BulkCareKeptEvent["reason"];
 export type BulkCareEventKind = BulkCarePreviewRequest["kind"];
 
 export const bulkCareKeptReasonLabels: Record<BulkCareKeptReason, string> = {
-  edited: "Edited after batch creation",
-  has_photos: "Has attached photos",
-  linked_to_schedule: "Linked to a completed scheduled activity",
-  operation_owned: "Owned by an authoritative operation",
-  harvest_owned: "Owned by a Harvest record",
+  edited: t("careApi.editedAfterBatchCreation"),
+  has_photos: t("careApi.hasAttachedPhotos"),
+  linked_to_schedule: t("careApi.linkedToACompletedScheduled"),
+  operation_owned: t("careApi.ownedByAnAuthoritativeOperation"),
+  harvest_owned: t("careApi.ownedByAHarvestRecord"),
 };
 
 export const bulkCareKinds: readonly {
@@ -40,13 +43,13 @@ export const bulkCareKinds: readonly {
 ] as const;
 
 export const bulkCareKindLabels: Record<BulkCareEventKind, string> = {
-  watering: "Watering",
-  feeding: "Feeding",
-  treatment: "Treatment",
-  repotting: "Repotting",
-  pruning: "Pruning",
-  observation: "Observation",
-  other: "Other",
+  watering: t("careApi.watering"),
+  feeding: t("careApi.feeding"),
+  treatment: t("careApi.treatment"),
+  repotting: t("careApi.repotting"),
+  pruning: t("careApi.pruning"),
+  observation: t("careApi.observation"),
+  other: t("careApi.other"),
 };
 
 function plural(count: number, singular: string, pluralWord: string): string {
