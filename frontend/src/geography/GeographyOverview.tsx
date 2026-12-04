@@ -102,7 +102,7 @@ async function distributionSummary(
         <strong>
           {page.occurrence_ready}{" "}
           <span>
-            {t("geographyOverview.of2", { total: String(page.total) })}
+            {t("geographyOverview.ofTotal", { total: String(page.total) })}
           </span>
         </strong>
         {t("geographyOverview.representedIdentitiesWithEligibleConfirmed")}
@@ -137,7 +137,7 @@ async function originsSummary(
         <strong>
           {data.sites.length}{" "}
           <span>
-            {t("geographyOverview.of3", {
+            {t("geographyOverview.ofTotalProvenanceSites", {
               total_provenance_sites: String(data.total_provenance_sites),
             })}
           </span>
