@@ -4,7 +4,7 @@
 
 ## 2026-12-04 — Batch-16 UI polish: deletion pattern, buttons/menus, dismissable overlays (`UI-POLISH-007`)
 
-- On `feat/ui-polish-007` from `origin/main` `148d3411` (writer `neon-ui-polish-007`; no Alembic
+- On `feat/ui-polish-007` from `origin/main` `148d3411` (merged `origin/main` `16a35a36`; writer `neon-ui-polish-007`; no Alembic
   migration; `UI-POLISH-007` registered right after `UI-POLISH-006` in `docs/features.json` as
   `implemented` and in `docs/release/scope-v1.json` as `best-effort`; documented in
   `docs/develop/ui-contract.md`).
@@ -24,18 +24,69 @@
     in `OverflowMenu`, normalized `AcquisitionsScreen` / `OrderScreen` / `BotanicalIdentityScreen`
     slots and `FormActions` (`Cancel` left, `Primary` right), fixed `button--danger` / Retry /
     Close variants, replaced raw `×` in `BotanicalIdentityFilter`, raised `reference-catalog.css`
-    touch targets to `var(--control-height)`, and gated mobile `WorkbenchShell` `onRemoveView` on
-    `demoReadOnly`.
+    touch targets to `var(--control-height)`.
 - **Commit 3 (Dismissable overlays & modal safety)**:
   - Added `useDismissable` (`pointerdown` for mouse & touch, `controlLayers` Escape,
     `hashchange`/`popstate`, focus return) and `useDismissable.test.tsx`; migrated `OverflowMenu`,
     `ReferencePicker`, `NameField`, and `NativeImageViewer`; added `dismissOnRouteChange` on
     `TaskDialog` for non-blocking shell sheets (`WorkbenchShell`, `CommandPalette`, `RecordSheet`);
     migrated ad-hoc `onMouseDown` modals (`PhotoDialog`, `ContextHelpDialog`, `GerminationSection`,
-    `PlantScreen` Reintegration/Transfer) to `TaskDialog`; disabled backdrop dismissal on
-    `EventJournal` & `ScheduleScreen` unsaved-discard dialogs and enabled it on empty-state
+    `PlantScreen` Reintegration/Transfer) to `TaskDialog`; enabled backdrop dismissal on empty-state
     `NativeCoverageMap`.
 - Pending: independent review and operator canonical FULL (`env -u REUSE FRESH=1 make verify-full AGENT_ID=neon-ui-polish-007`).
+
+## 2026-12-04 — Camera capture, Android "Share to Florabase" and bottom-bar fixes (`MOBILE-006`)
+
+- On `feat/mobile-006-camera-share` from `origin/main` `4a5a44b8` (writer `neon-mobile-006`; no DB
+  migration or backend change; `MOBILE-006` registered right after `MOBILE-005` in
+  `docs/features.json` as `implemented` and in `docs/release/scope-v1.json` as `best-effort`).
+- Camera capture (`frontend/src/photos/imageValidation.ts`, `PhotosSection.tsx`,
+  `media/MediaEditor.tsx`, `mobile/android/app/src/main/AndroidManifest.xml`,
+  `res/xml/file_paths.xml`):
+  - Added **Take photo** (`<input type="file" accept="image/*" capture="environment">`) alongside
+    the file picker in both record photo uploads and Media uploads, with client-side JPEG/PNG/WebP
+    and 25 MiB refusal without canvas re-encoding or downscaling (preserving raw bytes for
+    `FIELD-CAPTURE-001`'s EXIF/GPS policy).
+  - Fixed Capacitor 8 `BridgeWebChromeClient` camera launch on Android 11–16 by adding
+    `<queries><intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent></queries>`
+    and scoping `file_paths.xml` to `<cache-path name="shared" path="shared/" />` plus
+    `<external-files-path name="capture_pictures" path="Pictures/" />`.
+- "Share to Florabase" (`mobile/android/.../IncomingSharePlugin.java`, `MainActivity.java`,
+  `frontend/src/mobile/runtime.ts`, `incomingShare.ts`, `NativeShareSheet.tsx`, `native-share.css`,
+  `NativeApp.tsx`):
+  - Added single-image `ACTION_SEND` (`image/*`) filter on `.MainActivity` and in-repo
+    `IncomingSharePlugin` validating `content://` scheme, JPEG/PNG/WebP magic bytes, and 25 MiB
+    stream cap on a single background executor (`IO_EXECUTOR`, avoiding main-thread/ANR stalls on
+    cloud providers; emits `incomingShare` on completion for both cold and warm start), staging
+    privately in `cache/shared-in/` without echoing source URIs.
+  - Added age-based cleanup scheduled onto `IO_EXECUTOR` from `MainActivity.onCreate()` and
+    `onResume()` (`files/Pictures/JPEG_*.jpg` > 1h, `cache/shared-in/` > 24h excluding active
+    pending share) plus post-upload/cancel deletion and trust-loss/sign-out/server-switch clearing
+    via `NativeApp`'s `onTrustLost` hook.
+  - Lazily loaded `NativeShareLayer` behind `isNativeShell()` in `WorkbenchShell.tsx`: searches
+    only photo-uploadable targets derived from `uploadCollectionPhoto` OpenAPI enum, supports
+    `MOBILE-005` label scan, never auto-uploads, holds shares while signed out (noting process
+    death drops the in-memory pointer), and leaves a hidden `onStartFieldCapture` extension hook
+    for `FIELD-CAPTURE-001`.
+- Bottom bar (`frontend/src/shell/WorkbenchShell.tsx`, `shell/workbench.css`):
+  - Bottom-bar workspace buttons now navigate directly to `#/dashboard` / `#/<workspace>` from any
+    route (clearing stale `panelChoice`), use `aria-current="page"`, and drop the redundant
+    workspace modal sheet (all subsections remain reachable in ≤ 2 taps via the phone section strip
+    and workspace overview pages; added a phone-only **Saved views** pill in the section strip that
+    opens a sheet to open or remove the active workspace's saved views in ≤ 2 taps).
+  - Removed Android tap-highlight shadow flash (`-webkit-tap-highlight-color: transparent`,
+    `touch-action: manipulation`, `:active` reset, `@media (hover: hover)` hover tint) while
+    preserving `:focus-visible`.
+- Checks: `tsc -b`, `eslint . --max-warnings 0`, `prettier --check .`, `vite build` (entry bundle
+  `index-*.js`: `353.19 kB` / `106.10 kB` gzip → `357.99 kB` / `107.25 kB` gzip, delta `+4.80 kB` /
+  `+1.15 kB` gzip; `NativeShareSheet` `8.2 kB` and `incomingShare` `2.9 kB` in lazy chunks),
+  Vitest (full suite including new 390 px saved-views tests for all 5 workspaces; 3 existing
+  bottom-bar modal-sheet assertions in `WorkbenchShell.test.tsx`, `App.test.tsx`, and
+  `UX001.test.tsx` were updated under Phase 1 ruling Q1 because they asserted the removed workspace
+  modal), `MobileReleaseContract` (7/7), `scripts/check-features.py` (221 valid), `make doc-links`
+  (455 docs). Environmental limit: host has JRE 21 only (no `javac`), so APK compile
+  (`make mobile-android-debug`), emulator/device evidence, and canonical FULL run on Alessandro's
+  machine.
 
 ## 2026-12-04 — Browsable local WFO botanical catalogue & gated WCVP enrichment (`CATALOG-001`)
 

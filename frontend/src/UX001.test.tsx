@@ -189,14 +189,15 @@ test("Dashboard is the default workspace with Workbench workspaces and mobile wo
   );
   await user.keyboard("{Escape}");
   await user.click(within(mobile).getByRole("button", { name: "Activity" }));
-  const sheet = screen.getByRole("dialog", { name: "Activity" });
-  expect(
-    within(sheet).getByRole("link", { name: "Journal" }),
-  ).toBeInTheDocument();
-  await user.click(within(sheet).getByRole("button", { name: "Close" }));
+  expect(window.location.hash).toBe("#/activity");
   expect(
     screen.queryByRole("dialog", { name: "Activity" }),
   ).not.toBeInTheDocument();
+  expect(
+    within(
+      screen.getByRole("navigation", { name: "Primary navigation" }),
+    ).getByRole("link", { name: "Journal" }),
+  ).toBeInTheDocument();
 
   await openSection(user, "Journal");
   expect(

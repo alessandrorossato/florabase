@@ -112,7 +112,7 @@ export function TaskDialog({
     const initialFocus =
       element.querySelector<HTMLElement>(
         "[autofocus]:not(:disabled), [data-autofocus]:not(:disabled)",
-      ) ?? focusableControls(element)[0];
+      ) ?? focusableControls(element).at(0);
     initialFocus?.focus();
     return () => {
       if (typeof element.close === "function") element.close();

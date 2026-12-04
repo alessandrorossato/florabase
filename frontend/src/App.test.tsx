@@ -3674,29 +3674,41 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
     "aria-current",
     "page",
   );
-  // Mobile: each workspace opens a sheet with the same destinations.
+  // Mobile: each workspace button navigates straight to its overview and updates the section strip.
   const mobile = screen.getByRole("navigation", {
     name: "Mobile primary navigation",
   });
   const mobileReachable: string[] = [];
   for (const button of within(mobile).getAllByRole("button")) {
     await user.click(button);
-    // Today goes straight to Today; it has no sheet of its own.
+    if (button.textContent === "Record") {
+      const recordSheet = screen.getByRole("dialog", { name: "Record" });
+      await user.click(
+        within(recordSheet).getByRole("button", { name: "Close" }),
+      );
+      continue;
+    }
     if (button.textContent === "Today") {
       expect(window.location.hash).toBe("#/dashboard");
       mobileReachable.push("Today");
       continue;
     }
-    const sheet = screen.getByRole("dialog", {
-      name: button.textContent,
+    const workspaceSlug = button.textContent.toLowerCase();
+    expect(window.location.hash).toBe(`#/${workspaceSlug}`);
+    expect(
+      screen.queryByRole("dialog", { name: button.textContent }),
+    ).toBeNull();
+    await waitFor(() => {
+      expect(
+        within(nav).getByRole("link", { name: "Overview" }),
+      ).toHaveAttribute("href", `#/${workspaceSlug}`);
     });
     mobileReachable.push(
-      ...within(sheet)
+      ...within(nav)
         .getAllByRole("link")
         .filter((link) => link.classList.contains("navigation-link"))
         .map((link) => link.textContent),
     );
-    await user.click(within(sheet).getByRole("button", { name: "Close" }));
   }
   expect(mobileReachable).toEqual(panelLinks);
   const routes = [

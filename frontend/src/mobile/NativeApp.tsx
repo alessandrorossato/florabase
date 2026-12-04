@@ -18,6 +18,7 @@ import {
   type NativeImageViewerRequest,
 } from "./fileActions";
 import type { HttpGetFn } from "./healthProbe";
+import { clearPendingShare } from "./incomingShare";
 import { NativeImageViewer } from "./NativeImageViewer";
 import { NativeServerOnboarding } from "./NativeServerOnboarding";
 import { NativeUpdateBanner } from "./NativeUpdateBanner";
@@ -177,7 +178,10 @@ export function NativeApp({
   }, [resolvedReminderCoordinator]);
 
   const handleChangeServer = useCallback((currentUrl: string) => {
-    void clearNativeBearerToken().finally(() => {
+    void Promise.allSettled([
+      clearNativeBearerToken(),
+      clearPendingShare(),
+    ]).finally(() => {
       setViewerRequest(null);
       resetMapRuntimeConfig();
       resetAuthTransport();
@@ -197,6 +201,7 @@ export function NativeApp({
       ) {
         await resolvedTokenStore.clear();
         await resolvedReminderCoordinator.clearOnTrustLoss();
+        await clearPendingShare().catch(() => undefined);
       }
       activeServerUrlRef.current = serverUrl;
       const storedToken = await resolvedTokenStore.get();
@@ -210,7 +215,10 @@ export function NativeApp({
         onChangeServer: () => {
           handleChangeServer(serverUrl);
         },
-        onTrustLost: () => resolvedReminderCoordinator.clearOnTrustLoss(),
+        onTrustLost: async () => {
+          await resolvedReminderCoordinator.clearOnTrustLoss();
+          await clearPendingShare().catch(() => undefined);
+        },
       });
       setShellState((previous) => ({
         status: "ready",
@@ -328,6 +336,7 @@ export function NativeApp({
         }}
         onForgetServer={() => {
           void resolvedReminderCoordinator.clearOnTrustLoss();
+          void clearPendingShare().catch(() => undefined);
         }}
       />
     );

@@ -318,11 +318,12 @@ test("mobile workspace and account sheets navigate, theme and sign out", async (
   });
   expect(
     within(mobile).getByRole("button", { name: "Sourcing" }),
-  ).toHaveAttribute("aria-current", "true");
+  ).toHaveAttribute("aria-current", "page");
+  expect(
+    within(mobile).getByRole("button", { name: "Collection" }),
+  ).not.toHaveAttribute("aria-haspopup");
   await user.click(within(mobile).getByRole("button", { name: "Collection" }));
-  const sheet = screen.getByRole("dialog", { name: "Collection" });
-  await user.click(within(sheet).getByRole("link", { name: "Harvests" }));
-  expect(onNavigate).toHaveBeenCalledWith("#/harvests");
+  expect(onNavigate).toHaveBeenCalledWith("#/collection");
   expect(screen.queryByRole("dialog", { name: "Collection" })).toBeNull();
 
   await user.click(
@@ -778,3 +779,148 @@ test("the mobile Today button opens Today directly instead of a one-link sheet",
   expect(onNavigate).toHaveBeenCalledWith("#/dashboard");
   expect(screen.queryByRole("dialog", { name: "Today" })).toBeNull();
 });
+
+test.each([
+  [
+    "Collection",
+    "plants",
+    "#/plants/0190d2a8-0000-7000-8000-000000000002",
+    "#/collection",
+  ],
+  ["Activity", "schedule", "#/schedule?view=calendar", "#/activity"],
+  ["Explore", "geography", "#/map", "#/explore"],
+  ["Sourcing", "orders", "#/orders", "#/sourcing"],
+] as const)(
+  "tapping %s in the mobile bottom bar from a deep route navigates straight to its overview",
+  async (workspaceLabel, section, hash, expectedOverview) => {
+    const user = userEvent.setup();
+    const { onNavigate } = renderShell({ section, hash });
+    const mobile = screen.getByRole("navigation", {
+      name: "Mobile primary navigation",
+    });
+    const button = within(mobile).getByRole("button", { name: workspaceLabel });
+    expect(button).toHaveAttribute("aria-current", "page");
+    expect(button).not.toHaveAttribute("aria-haspopup");
+    await user.click(button);
+    expect(onNavigate).toHaveBeenCalledWith(expectedOverview);
+  },
+);
+
+test("bottom-bar CSS removes Android tap-highlight flash while keeping keyboard focus-visible", () => {
+  const css = readFileSync("src/shell/workbench.css", "utf8");
+  expect(css).toContain("-webkit-tap-highlight-color: transparent");
+  expect(css).toContain("touch-action: manipulation");
+  expect(css).toContain(".wb-shell .wb-bottombar button:focus-visible");
+  expect(css).toContain('button[aria-current="page"]');
+});
+
+test.each([
+  [
+    "Today",
+    "dashboard",
+    "#/dashboard",
+    "global_search",
+    "Saved global search",
+    { q: "salvia" },
+  ],
+  [
+    "Collection",
+    "collection",
+    "#/collection",
+    "seed_lots",
+    "Basil seed lots",
+    { q: "basil" },
+  ],
+  [
+    "Activity",
+    "activity",
+    "#/activity",
+    "events",
+    "Spring watering",
+    { q: "water" },
+  ],
+  [
+    "Explore",
+    "explore",
+    "#/explore",
+    "botanical_identities",
+    "Lamiaceae list",
+    { q: "Lamiaceae" },
+  ],
+  [
+    "Sourcing",
+    "sourcing",
+    "#/sourcing",
+    "orders",
+    "Autumn orders",
+    { q: "autumn" },
+  ],
+] as const)(
+  "at 390px, %s saved views are reachable in <=2 taps and can be opened or removed",
+  async (workspaceLabel, section, hash, surface, viewName, state) => {
+    const viewId = "0190d2a8-0000-7000-8000-0000000000f1";
+    let views = [view(viewId, viewName, surface, state)];
+    const fetch = vi.fn((path: string, init?: RequestInit) => {
+      if (init?.method === "DELETE") {
+        views = [];
+        return Promise.resolve(new Response(null, { status: 204 }));
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify(path.startsWith("/api/v1/saved-views") ? views : []),
+          { headers: { "Content-Type": "application/json" } },
+        ),
+      );
+    });
+    vi.stubGlobal("fetch", fetch);
+    layout(
+      { innerWidth: 390, clientWidth: 390, clientHeight: 844 },
+      { right: 390, width: 390, bottom: 116, height: 116 },
+      { top: 780, bottom: 844, height: 64, right: 390 },
+    );
+    try {
+      const user = userEvent.setup();
+      const { onNavigate } = renderShell({ section, hash });
+      // Tap 1: open Saved views sheet from the phone header section strip.
+      const trigger = await screen.findByRole("button", {
+        name: "Saved views",
+      });
+      await user.click(trigger);
+      const sheet = screen.getByRole("dialog", {
+        name: `${workspaceLabel} saved views`,
+      });
+      // Tap 2: open the saved view link.
+      const link = within(sheet).getByRole("link", { name: viewName });
+      await user.click(link);
+      expect(onNavigate).toHaveBeenCalledTimes(1);
+      expect(
+        screen.queryByRole("dialog", { name: `${workspaceLabel} saved views` }),
+      ).toBeNull();
+
+      // Reopen and remove the saved view through confirmation.
+      await user.click(screen.getByRole("button", { name: "Saved views" }));
+      const reopened = screen.getByRole("dialog", {
+        name: `${workspaceLabel} saved views`,
+      });
+      await user.click(
+        within(reopened).getByRole("button", {
+          name: `Remove saved view ${viewName}`,
+        }),
+      );
+      const confirm = screen.getByRole("dialog", {
+        name: "Remove saved view",
+      });
+      await user.click(
+        within(confirm).getByRole("button", { name: "Remove saved view" }),
+      );
+      await waitFor(() => {
+        expect(fetch).toHaveBeenCalledWith(
+          `/api/v1/saved-views/${viewId}`,
+          expect.objectContaining({ method: "DELETE" }),
+        );
+      });
+    } finally {
+      vi.restoreAllMocks();
+    }
+  },
+);

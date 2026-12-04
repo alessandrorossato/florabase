@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug launcher shortcut targeting the co-installable .debug applicationId. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher_round"
+        android:shortcutId="scan_label"
+        android:shortcutLongLabel="@string/shortcut_scan_label_long"
+        android:shortcutShortLabel="@string/shortcut_scan_label_short">
+        <intent
+            android:action="io.github.alessandrorossato.florabase.SCAN_LABEL"
+            android:targetClass="io.github.alessandrorossato.florabase.MainActivity"
+            android:targetPackage="io.github.alessandrorossato.florabase.debug" />
+    </shortcut>
+</shortcuts>

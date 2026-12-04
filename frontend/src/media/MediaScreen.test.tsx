@@ -1610,3 +1610,34 @@ test("Sort by asks the server for the chosen order and returns to the first page
   expect(window.location.hash).toContain("sort=name");
   expect(window.location.hash).not.toContain("offset=");
 });
+
+test("MediaEditor provides Take photo environment capture input and refuses unsupported types", async () => {
+  vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+    const url = requestUrl(input);
+    if (url.startsWith("/api/v1/media-defaults"))
+      return Promise.resolve(json({}));
+    return Promise.resolve(json(page([])));
+  });
+
+  const user = userEvent.setup();
+  mount(<MediaScreen />);
+  await user.click(
+    await screen.findByRole("button", { name: "Add new media" }),
+  );
+  const editor = screen.getByRole("dialog", { name: "Add new media" });
+  expect(
+    within(editor).getByRole("button", { name: "Take photo" }),
+  ).toBeVisible();
+  const captureInput = editor.querySelector<HTMLInputElement>(
+    'input[type="file"][capture]',
+  );
+  if (!captureInput) throw new Error("Expected capture input");
+  expect(captureInput).toHaveAttribute("accept", "image/*");
+  expect(captureInput).toHaveAttribute("capture", "environment");
+
+  const gif = new File(["GIF89a"], "anim.gif", { type: "image/gif" });
+  await user.upload(captureInput, gif);
+  expect(within(editor).getByRole("alert")).toHaveTextContent(
+    /JPEG, PNG, and WebP/i,
+  );
+});
