@@ -6,6 +6,8 @@ Authoritative contract for Florabase UI. Dashboard and Activity establish the re
 GLOBAL-VISUAL-001 extends it to the frozen v0.1 directories and task surfaces. Implementation: `frontend/src/styles/tokens.css` (single token source),
 `foundation.css` (base/shell/primitives), `normalization.css` (shared screen grammar), `ReferenceUI.tsx` and `WorkspaceUI.tsx`.
 
+> User-visible text comes from the message catalogs: see [Frontend strings and i18n](i18n.md).
+
 > New Florabase UI must consume semantic design tokens and shared primitives.
 > Feature implementations must not invent local colors, typography scales,
 > spacing systems, interaction surfaces or page-header patterns without an

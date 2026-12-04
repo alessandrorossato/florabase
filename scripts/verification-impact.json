@@ -106,7 +106,8 @@
     "frontend/src/workspaces/",
     "frontend/src/timeline/",
     "frontend/src/settings/",
-    "frontend/src/focusModality.ts"
+    "frontend/src/focusModality.ts",
+    "frontend/src/i18n/"
   ],
   "product_backend_tests": [
     "backend/tests/integration/test_application_settings.py",
