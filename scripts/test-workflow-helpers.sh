@@ -38,6 +38,38 @@ assert_attachment_configuration() {
   grep -Fq 'FLORABASE_ATTACHMENT_STORAGE_ROOT: /tmp/florabase-attachments' "${integration}" ||
     fail "integration attachment storage override is missing"
   grep -Fq 'client_max_body_size 32m;' "${nginx}" || fail "proxy upload ceiling is missing"
+  python3 - "${nginx}" <<'PY' || fail "nginx request-id or safe log_format contract failed"
+import re, sys
+from pathlib import Path
+
+text = Path(sys.argv[1]).read_text(encoding="utf-8")
+assert "map $http_x_request_id $florabase_request_id" in text
+assert '"~^[A-Za-z0-9._-]{8,64}$" $http_x_request_id;' in text
+assert "default $request_id;" in text
+assert "add_header_inherit merge;" in text
+assert "proxy_hide_header X-Request-ID;" in text
+assert "add_header X-Request-ID $florabase_request_id always;" in text
+assert text.count("proxy_set_header X-Request-ID $florabase_request_id;") == 2
+assert "access_log /dev/stdout florabase_access;" in text
+assert "access_log /dev/stdout florabase_auth;" in text
+assert text.count("gzip on;") == 1
+
+formats = re.findall(r"log_format\s+\S+\s+'([^']+)';", text)
+assert len(formats) == 2
+forbidden = (
+    r"\$request(?![A-Za-z0-9_])",
+    r"\$request_uri(?![A-Za-z0-9_])",
+    r"\$args(?![A-Za-z0-9_])",
+    r"\$http_referer(?![A-Za-z0-9_])",
+    r"\$http_cookie(?![A-Za-z0-9_])",
+    r"\$http_authorization(?![A-Za-z0-9_])",
+)
+for fmt in formats:
+    assert "$uri" in fmt
+    assert "request_id=$florabase_request_id" in fmt
+    for pat in forbidden:
+        assert re.search(pat, fmt) is None, f"Forbidden variable {pat} in {fmt}"
+PY
   grep -Fq -- '--owner=10001 --group=10001 --mode=0700' "${dockerfile}" ||
     fail "attachment directory is not created for the runtime user"
   grep -Fq 'USER florabase' "${dockerfile}" || fail "backend runtime is not non-root"

@@ -330,6 +330,21 @@
       "status": "implemented"
     },
     {
+      "id": "ENG-04",
+      "category": "infrastructure",
+      "description": "Attach a request identifier to every HTTP response, structured logs, and unhandled-error diagnostics",
+      "acceptance_criteria": [
+        "Every HTTP response carries a validated or generated X-Request-ID header",
+        "An unhandled server error writes one structured ERROR log entry containing that identifier and no credential, and returns the identifier in the 500 JSON response",
+        "The frontend error view displays the request identifier with a copy action for 5xx failures"
+      ],
+      "dependencies": [
+        "SECURITY-002"
+      ],
+      "priority": "P3",
+      "status": "implemented"
+    },
+    {
       "id": "DOMAIN-001",
       "category": "domain",
       "description": "Define the first BotanicalIdentity aggregate contract",

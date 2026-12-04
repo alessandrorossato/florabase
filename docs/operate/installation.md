@@ -478,6 +478,22 @@ Read the `db` or `backend` log: every refusal says why, and nothing was changed.
 | `database revision ... is neither image head ... nor the previous release head` | The database comes from a newer, older or unknown release. Deploy the matching release or restore. |
 | `differs from image head` (`release_schema serve`) | The schema does not match the backend image; the guarded deploy step did not complete. Read the `backend` log. |
 
+### Finding a server error by request ID
+
+Every HTTP response carries an `X-Request-ID` header, and the bundled nginx (`frontend`) and
+FastAPI (`backend`) share the same identifier for every proxied request. When an unexpected server
+error occurs, the interface displays the error reference and the backend writes one structured
+`ERROR` log entry containing that identifier and no credentials.
+
+Search both container logs for the reference ID:
+
+```bash
+docker compose logs frontend backend | grep <request-id>
+```
+
+The matching `frontend` line shows the nginx proxy status and timing, and the matching `backend`
+lines show the access record and the structured error entry with the exception type and traceback.
+
 ## Uninstalling without losing data
 
 Stop or remove the stack; containers and networks hold no data. The data folder and the backup

@@ -18,7 +18,11 @@ NATIVE_APP_ALLOW_HEADERS: tuple[str, ...] = ("Authorization", "Content-Type", "X
 NATIVE_APP_ALLOW_HEADERS_LOWER: frozenset[str] = frozenset(
     header.lower() for header in NATIVE_APP_ALLOW_HEADERS
 )
-NATIVE_APP_EXPOSE_HEADERS: tuple[str, ...] = ("Content-Disposition", "Retry-After")
+NATIVE_APP_EXPOSE_HEADERS: tuple[str, ...] = (
+    "Content-Disposition",
+    "Retry-After",
+    "X-Request-ID",
+)
 
 
 class NativeAppCorsMiddleware:
