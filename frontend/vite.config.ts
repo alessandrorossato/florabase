@@ -2,7 +2,10 @@ import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { parse as parseMessage } from "@formatjs/icu-messageformat-parser";
+import {
+  parse as parseMessage,
+  TYPE,
+} from "@formatjs/icu-messageformat-parser";
 
 import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite";
@@ -130,7 +133,11 @@ function i18nCatalogs(): Plugin {
         if (typeof message !== "string")
           throw new Error(`${file}: message "${key}" must be a string`);
         try {
-          compiled[key] = parseMessage(message);
+          const ast = parseMessage(message);
+          // Plain text ships as a string; only messages with arguments ship an AST.
+          const [only] = ast;
+          compiled[key] =
+            ast.length === 1 && only.type === TYPE.literal ? only.value : ast;
         } catch (error) {
           throw new Error(`${file}: message "${key}" is not valid ICU`, {
             cause: error,

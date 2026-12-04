@@ -5,7 +5,6 @@ import {
   type MessageFormatElement,
   type PrimitiveType,
 } from "react-intl";
-import { isLiteralElement } from "@formatjs/icu-messageformat-parser";
 import type { ReactNode } from "react";
 
 import { activeLocale } from "./locale";
@@ -18,7 +17,10 @@ export type CatalogSource = Readonly<Record<string, string>>;
 
 export interface Catalog<Keys extends string> {
   readonly namespace: string;
-  readonly messages: Readonly<Record<Keys, readonly MessageFormatElement[]>>;
+  /** Plain text as a string; messages with arguments or tags as a precompiled ICU AST. */
+  readonly messages: Readonly<
+    Record<Keys, string | readonly MessageFormatElement[]>
+  >;
 }
 
 export type MessageValues = Readonly<Record<string, PrimitiveType>>;
@@ -64,42 +66,28 @@ export function defineCatalog<Source extends CatalogSource>(
 ): Catalog<Extract<keyof Source, string>> {
   return {
     namespace,
-    messages: source as unknown as Catalog<
-      Extract<keyof Source, string>
-    >["messages"],
+    messages: source,
   };
-}
-
-function literalText(
-  message: readonly MessageFormatElement[],
-): string | undefined {
-  // A message made of one literal needs no formatter.
-  const [only] = message;
-  return message.length === 1 && isLiteralElement(only)
-    ? only.value
-    : undefined;
 }
 
 /** Returns the translate function for one catalog. Safe at module scope and outside React. */
 export function getT<Keys extends string>(
   catalog: Catalog<Keys>,
 ): Translate<Keys> {
-  const descriptor = (key: Keys) => ({
-    id: `${catalog.namespace}.${key}`,
-    defaultMessage: catalog.messages[key] as MessageFormatElement[],
-  });
-  const translate = ((key: Keys, values?: MessageValues): string => {
+  const format = (key: Keys, values?: Readonly<Record<string, unknown>>) => {
     const message = catalog.messages[key];
-    if (values === undefined) {
-      const text = literalText(message);
-      if (text !== undefined) return text;
-    }
-    return appIntl().formatMessage(descriptor(key), values);
-  }) as Translate<Keys>;
-  translate.rich = (key, values) =>
-    appIntl().formatMessage(
-      descriptor(key),
-      values as Record<string, PrimitiveType | ReactNode>,
+    // Plain text needs no formatter (and never takes values).
+    if (typeof message === "string") return message;
+    return appIntl().formatMessage(
+      {
+        id: `${catalog.namespace}.${key}`,
+        defaultMessage: message as MessageFormatElement[],
+      },
+      values as Record<string, PrimitiveType | ReactNode> | undefined,
     );
+  };
+  const translate = ((key: Keys, values?: MessageValues): string =>
+    format(key, values) as string) as Translate<Keys>;
+  translate.rich = (key, values) => format(key, values);
   return translate;
 }
