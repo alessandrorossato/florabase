@@ -163,7 +163,7 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
         }
         tools={
           <DirectoryTools
-            name="Acquisitions"
+            name={t("acquisitionsScreen.acquisitions")}
             search={
               <DirectorySearch
                 id="acquisition-search"
@@ -471,7 +471,7 @@ function AcquisitionPage({ id }: { id: string }) {
                         );
                       }}
                     >
-                      {t("acquisitionsScreen.unlink2")}
+                      {t("acquisitionsScreen.unlinkPlain")}
                     </button>
                   </li>
                 ))}
@@ -763,7 +763,7 @@ function LinkMaterialDialog({
           )
           .map((row) => ({
             id: row.id,
-            label: `${row.label ?? "Unlabelled plant"} · ${row.botanical_identity.display_label}`,
+            label: `${row.label ?? t("acquisitionsScreen.unlabelledPlant")} · ${row.botanical_identity.display_label}`,
           }));
       }
       if (value === "plant_group") {
@@ -776,7 +776,7 @@ function LinkMaterialDialog({
           )
           .map((row) => ({
             id: row.id,
-            label: `${row.label ?? "Unlabelled plant group"} · ${row.botanical_identity.display_label}`,
+            label: `${row.label ?? t("acquisitionsScreen.unlabelledPlantGroup")} · ${row.botanical_identity.display_label}`,
           }));
       }
       if (value === "seed_lot") {
@@ -787,7 +787,7 @@ function LinkMaterialDialog({
           )
           .map((row) => ({
             id: row.id,
-            label: `${row.label ?? "Unlabelled seed lot"} · ${row.botanical_identity.display_label}`,
+            label: `${row.label ?? t("acquisitionsScreen.unlabelledSeedLot")} · ${row.botanical_identity.display_label}`,
           }));
       }
       const rows = await requestJson<LotRow[]>(
@@ -821,13 +821,13 @@ function LinkMaterialDialog({
 
   return (
     <TaskDialog
-      title={t("acquisitionsScreen.linkMaterial2")}
+      title={t("acquisitionsScreen.linkMaterialPlain")}
       dismissOnBackdrop
       onClose={() => {
         if (!busy) onCancel();
       }}
     >
-      <h2>{t("acquisitionsScreen.linkMaterial2")}</h2>
+      <h2>{t("acquisitionsScreen.linkMaterialPlain")}</h2>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -881,7 +881,7 @@ function LinkMaterialDialog({
             value={recordId}
             onChange={setRecordId}
             choices={choices}
-            help="Records raised from another record are not listed: they show their parent's acquisition."
+            help={t("acquisitionsScreen.recordsRaisedFromAnotherRecord")}
           />
         ) : (
           !error && (
@@ -943,13 +943,13 @@ function NumberingDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <TaskDialog
-      title={t("acquisitionsScreen.accessionNumbering2")}
+      title={t("acquisitionsScreen.accessionNumberingPlain")}
       dismissOnBackdrop
       onClose={() => {
         if (!busy) onClose();
       }}
     >
-      <h2>{t("acquisitionsScreen.accessionNumbering2")}</h2>
+      <h2>{t("acquisitionsScreen.accessionNumberingPlain")}</h2>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -978,7 +978,7 @@ function NumberingDialog({ onClose }: { onClose: () => void }) {
               else
                 setError(
                   failure instanceof ApiError && failure.status === 422
-                    ? "Use one {seq} or {seq:04}, at most one {year}, and no other braces."
+                    ? t("acquisitionsScreen.numberTemplateRules")
                     : t("acquisitionsScreen.couldNotSaveRetry"),
                 );
             })

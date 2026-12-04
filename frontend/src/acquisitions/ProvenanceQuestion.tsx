@@ -151,7 +151,7 @@ export function ProvenanceQuestion({
               onAnswer("other");
             }}
           >
-            {t("provenanceQuestion.somethingElse2")}
+            {t("provenanceQuestion.somethingElseEllipsis")}
           </button>
         )}
       </fieldset>
