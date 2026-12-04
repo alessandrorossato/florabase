@@ -174,7 +174,7 @@ export function activityAge(item: Activity, today: string): string | null {
   if (days === 0) return t("state.dueToday");
   if (days < 0)
     return `${String(-days)} ${days === -1 ? "day" : "days"} overdue`;
-  return `in ${String(days)} ${days === 1 ? "day" : "days"}`;
+  return t("state.inDays", { count: days });
 }
 
 /** Planning state for styling: overdue, today, upcoming, completed or cancelled. */

@@ -865,7 +865,9 @@ function Detail({
                     sowingsForLot
                       ? [
                           {
-                            label: `${String(sowingsForLot.length)} ${sowingsForLot.length === 1 ? "sowing" : "sowings"}`,
+                            label: t("seedLotScreen.sowings2", {
+                              count: sowingsForLot.length,
+                            }),
                             href: `#/seeds/${lot.id}?tab=sowings`,
                             onClick: () => {
                               setTab("sowings");
@@ -911,8 +913,9 @@ function Detail({
                     <>
                       {t.rich("seedLotScreen.startedFromThisLotOpen", {
                         length: String(sowingsForLot.length),
-                        value:
-                          sowingsForLot.length === 1 ? "sowing" : "sowings",
+                        value: t("seedLotScreen.sowings3", {
+                          count: sowingsForLot.length,
+                        }),
                         a: (chunks) => (
                           <a
                             href={`#/seeds/${lot.id}?tab=sowings`}

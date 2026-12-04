@@ -76,7 +76,7 @@ export function IdentityCardContext({
   const synonymText = matchedSynonym
     ? t("identitySummary.synonym", { matchedSynonym })
     : synonyms.length > 0
-      ? `${String(synonyms.length)} ${synonyms.length === 1 ? "synonym" : "synonyms"}`
+      ? t("identitySummary.synonyms", { count: synonyms.length })
       : null;
 
   if (!counts && !synonymText) return null;

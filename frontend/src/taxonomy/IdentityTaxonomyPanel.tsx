@@ -330,7 +330,7 @@ export function IdentityTaxonomyPanel({
                 version: data.source.version,
               })}{" "}
               <a href={data.source.license} target="_blank" rel="noreferrer">
-                {t("identityTaxonomyPanel.cc0")}
+                {"CC0"}
               </a>{" "}
               ·{" "}
               <a

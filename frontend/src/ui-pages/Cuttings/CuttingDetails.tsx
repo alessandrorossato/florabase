@@ -485,10 +485,9 @@ function LotRecord({
             value: countLabel(lot.quantity),
           },
           {
-            label:
-              lot.attempts.length === 1
-                ? "rooting attempt"
-                : "rooting attempts",
+            label: t("cuttingDetails.rootingAttempts2", {
+              count: lot.attempts.length,
+            }),
             value: String(lot.attempts.length),
           },
         ]}
@@ -659,7 +658,9 @@ function LotRecord({
                   headingId="cutting-lot-descendants"
                   items={[
                     {
-                      label: `${String(lot.attempts.length)} ${lot.attempts.length === 1 ? "rooting attempt" : "rooting attempts"}`,
+                      label: t("cuttingDetails.rootingAttempts3", {
+                        count: lot.attempts.length,
+                      }),
                       href: `#/cuttings/lots/${id}?tab=attempts`,
                       onClick: (event) => {
                         event.preventDefault();
@@ -683,7 +684,9 @@ function LotRecord({
                 recordedElsewhere={
                   <>
                     {lot.attempts.length > 0
-                      ? `${String(lot.attempts.length)} ${lot.attempts.length === 1 ? "rooting attempt" : "rooting attempts"} recorded. `
+                      ? t("cuttingDetails.rootingAttemptsRecorded", {
+                          count: lot.attempts.length,
+                        })
                       : t("cuttingDetails.noRootingAttemptsRecordedYet")}
                     <a
                       href={`#/cuttings/lots/${id}?tab=attempts`}
@@ -1849,10 +1852,9 @@ export function AttemptPage({ id, token }: { id: string; token: string }) {
                         {attempt.observations.length > 0
                           ? t("cuttingDetails.rootingRecorded", {
                               length: String(attempt.observations.length),
-                              value:
-                                attempt.observations.length === 1
-                                  ? "observation"
-                                  : "observations",
+                              value: t("cuttingDetails.observations2", {
+                                count: attempt.observations.length,
+                              }),
                             })
                           : t(
                               "cuttingDetails.noRootingObservationsRecordedYet",

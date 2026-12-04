@@ -110,28 +110,28 @@ export class ApiError extends Error {
 export class AuthRequestLockedError extends Error {
   constructor(message = t("authProvider.protectedApiRequestBlockedWhile")) {
     super(message);
-    this.name = t("authProvider.authrequestlockederror");
+    this.name = "AuthRequestLockedError";
   }
 }
 
 export class StaleAuthEpochError extends Error {
   constructor() {
     super(t("authProvider.protectedApiResponseDiscardedAfter"));
-    this.name = t("authProvider.staleauthepocherror");
+    this.name = "StaleAuthEpochError";
   }
 }
 
 export class ProtectedTabBlockedError extends Error {
   constructor() {
     super(t("authProvider.popUpBlockedByBrowser"));
-    this.name = t("authProvider.protectedtabblockederror");
+    this.name = "ProtectedTabBlockedError";
   }
 }
 
 export class NativeFileActionUnavailableError extends Error {
   constructor(message = t("authProvider.openingOrDownloadingFilesIs")) {
     super(message);
-    this.name = t("authProvider.nativefileactionunavailableerror");
+    this.name = "NativeFileActionUnavailableError";
   }
 }
 

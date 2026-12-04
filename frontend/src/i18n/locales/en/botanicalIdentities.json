@@ -201,6 +201,7 @@
   "identityMaps.compareThreeDistinctEvidenceTypes": "Compare three distinct evidence types. Select one to inspect its map.",
   "identityMaps.directMaterialProvenanceStorageLocations": "Direct material provenance. Storage Locations and Suppliers do not establish botanical origin.",
   "identityMaps.editNativeRange": "Edit native range",
+  "identityMaps.entries": "{count, plural, one {entry} other {entries}}",
   "identityMaps.geographicEvidence": "Geographic evidence",
   "identityMaps.inspect": "Inspect",
   "identityMaps.loadingAvailability": "Loading availability…",
@@ -221,6 +222,7 @@
   "identityMaps.recordedNativeAreaAssertionsSeparate": "Recorded native-area assertions, separate from distribution prose and observations.",
   "identityMaps.recordedOriginsCouldNotLoad": "Recorded origins could not load",
   "identityMaps.retryGeographicSummary": "Retry geographic summary",
+  "identityMaps.sites": "{count, plural, one {site} other {sites}}",
   "identityMaps.someGeographicAvailabilityInformationIs": "Some geographic availability information is unavailable.",
   "identityMaps.structuredRecorded": "{length} structured {value} recorded",
   "identityMedia.aboutCollectionRecordPhotos": "About collection record photos",
@@ -405,5 +407,6 @@
   "identitySummary.plants": "Plants",
   "identitySummary.seedLots": "Seed lots",
   "identitySummary.sowings": "Sowings",
-  "identitySummary.synonym": "Synonym: {matchedSynonym}"
+  "identitySummary.synonym": "Synonym: {matchedSynonym}",
+  "identitySummary.synonyms": "{count, plural, one {{count} synonym} other {{count} synonyms}}"
 }

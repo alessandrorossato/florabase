@@ -62,10 +62,6 @@ function dayLabel(day: string) {
   }).format(new Date(year, month - 1, date));
 }
 
-function plural(count: number, one: string, many: string) {
-  return `${String(count)} ${count === 1 ? one : many}`;
-}
-
 /** Calendar-day distance from the dashboard's own day, capitalised for a row badge. */
 function relativeAge(item: Activity, today: string) {
   const age = activityAge(item, today) ?? "";
@@ -85,7 +81,7 @@ function summary(value: DashboardResponse) {
           .filter(Boolean)
           .join(" and ") + t("dashboardScreen.inTheSchedule");
   const { counts } = value;
-  return `${work}. You hold ${plural(counts.active_plants, "active Plant", "active Plants")}, ${plural(counts.active_plant_groups, "Plant group", "Plant groups")}, ${plural(counts.active_seed_lots, "seed lot", "seed lots")} and ${plural(counts.active_sowings, "active sowing", "active sowings")}.`;
+  return `${work}. You hold ${t("dashboardScreen.activePlants", { count: counts.active_plants })}, ${t("dashboardScreen.plantGroups2", { count: counts.active_plant_groups })}, ${t("dashboardScreen.seedLots2", { count: counts.active_seed_lots })} and ${t("dashboardScreen.activeSowings", { count: counts.active_sowings })}.`;
 }
 
 export function DashboardOverview() {

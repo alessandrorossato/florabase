@@ -39,10 +39,6 @@ function todayPartialDate(): PartialDate {
   return { precision: "day", year, month, day };
 }
 
-function plural(count: number, singular: string, pluralWord: string): string {
-  return `${String(count)} ${count === 1 ? singular : pluralWord}`;
-}
-
 function extractApiError(failure: unknown): {
   code?: string;
   message: string;
@@ -103,7 +99,7 @@ export function BulkCareDialog({
   const title =
     targets.mode === "location"
       ? t("bulkCare.logCareIn", { locationLabel: targets.locationLabel })
-      : `Log care for ${plural(targets.records.length, "selected record", "selected records")}`;
+      : `Log care for ${t("bulkCare.selectedRecords", { count: targets.records.length })}`;
 
   function buildRequest(): BulkCarePreviewRequest {
     return {
@@ -321,11 +317,7 @@ export function BulkCareDialog({
             {skippedRows && skippedRows.length > 0 && (
               <details>
                 <summary>
-                  {plural(
-                    skippedRows.length,
-                    t("bulkCare.skippedRecord"),
-                    t("bulkCare.skippedRecords"),
-                  )}
+                  {t("bulkCare.skippedRecords2", { count: skippedRows.length })}
                 </summary>
                 <ul>
                   {skippedRows.map((row) => (
@@ -435,7 +427,7 @@ export function BulkCareSuccessNotice({
           <p>
             {t("bulkCare.loggedFor", {
               value: bulkCareKindLabels[result.kind],
-              plural: plural(result.logged_count, "record", "records"),
+              plural: t("bulkCare.records", { count: result.logged_count }),
             })}
             {result.skipped_count > 0
               ? t("bulkCare.skipped2", {
@@ -468,11 +460,15 @@ export function BulkCareSuccessNotice({
         <>
           <p>
             {t("bulkCare.undoneRemoved", {
-              plural: plural(undoResult.deleted_count, "entry", "entries"),
+              plural: t("bulkCare.entries", {
+                count: undoResult.deleted_count,
+              }),
             })}
             {undoResult.kept_count > 0
               ? t("bulkCare.kept", {
-                  plural: plural(undoResult.kept_count, "entry", "entries"),
+                  plural: t("bulkCare.entries", {
+                    count: undoResult.kept_count,
+                  }),
                 })
               : ""}
             .

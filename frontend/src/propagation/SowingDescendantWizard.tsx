@@ -353,7 +353,7 @@ export function SowingDescendantWizard({
         aria-label={t("sowingDescendantWizard.creatingFrom")}
       >
         <div>
-          <dt>{t("sowingDescendantWizard.seedlot")}</dt>
+          <dt>{"SeedLot"}</dt>
           <dd>
             <a href={`#/seeds/${sowing.seed_lot.id}`}>
               {recordName(

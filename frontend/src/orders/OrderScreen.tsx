@@ -305,7 +305,7 @@ function OrderForm({
                 name="currency"
                 maxLength={3}
                 pattern="[A-Z]{3}"
-                placeholder={t("orderScreen.eur")}
+                placeholder={"EUR"}
                 disabled={pending}
                 value={values.currency}
                 onChange={(event) => {
@@ -438,7 +438,7 @@ function OrderDetailView({
           <span className="order-count">
             {t("orderScreen.physicalSeed", {
               seed_lots_total: String(order.seed_lots_total),
-              value: order.seed_lots_total === 1 ? "lot" : "lots",
+              value: t("orderScreen.lots", { count: order.seed_lots_total }),
             })}
           </span>
         }
@@ -514,9 +514,9 @@ function OrderDetailView({
             </h4>
             <p>
               {hasLinkedLots
-                ? `${String(order.seed_lots_total)} distinct ${
-                    order.seed_lots_total === 1 ? "lot remains" : "lots remain"
-                  } independent, each with its own acquisition context.`
+                ? t("orderScreen.distinctLotsRemainIndependentEach", {
+                    count: order.seed_lots_total,
+                  })
                 : t("orderScreen.noPhysicalSeedLotsAre")}
             </p>
             {hasLinkedLots && (
@@ -592,7 +592,7 @@ function OrderDetailView({
                   {order.seed_lots.map((lot) => (
                     <CollectionCard
                       key={lot.id}
-                      eyebrow={t("orderScreen.seedlot")}
+                      eyebrow={"SeedLot"}
                       title={seedLotTitle(lot)}
                       href={`#/seeds/${lot.id}`}
                     >
@@ -1592,10 +1592,9 @@ export function OrderScreen({
                                       seed_lot_count: String(
                                         order.seed_lot_count,
                                       ),
-                                      value:
-                                        order.seed_lot_count === 1
-                                          ? "lot"
-                                          : "lots",
+                                      value: t("orderScreen.lots", {
+                                        count: order.seed_lot_count,
+                                      }),
                                     })}
                                   </small>
                                 </>

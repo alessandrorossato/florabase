@@ -132,7 +132,7 @@ export function LineageStrip({
           <span className="lineage-strip__toggle-label">
             {t("lineageStrip.recordedLineage", {
               length: String(nodes.length),
-              value: nodes.length === 1 ? "step" : "steps",
+              value: t("lineageStrip.steps", { count: nodes.length }),
             })}
           </span>
           <span className="lineage-strip__toggle-summary">

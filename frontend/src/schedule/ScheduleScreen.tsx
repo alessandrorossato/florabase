@@ -1047,8 +1047,9 @@ export function ScheduleScreen() {
                     <div className="schedule-group__header">
                       <h3>{heading}</h3>
                       <span className="schedule-group__count">
-                        {items.length}{" "}
-                        {items.length === 1 ? "activity" : "activities"}
+                        {t("scheduleScreen.activities2", {
+                          count: items.length,
+                        })}
                       </span>
                       {heading === "Overdue" && (
                         <span className="schedule-group__note">

@@ -184,8 +184,9 @@ export function TerritoryInspector({
                     )}
                   </span>
                   <strong>
-                    {unit.identity_count}{" "}
-                    {unit.identity_count === 1 ? "identity" : "identities"}
+                    {t("territoryInspector.identities", {
+                      count: unit.identity_count,
+                    })}
                   </strong>
                 </button>
               </li>

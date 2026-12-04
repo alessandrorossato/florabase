@@ -58,7 +58,7 @@ async function defaultHttpGet(url: string): Promise<HttpGetResponse> {
     const response = await capacitor.nativePromise<{
       status: number;
       data: unknown;
-    }>(t("healthProbe.capacitorhttp"), "get", {
+    }>("CapacitorHttp", "get", {
       url,
       headers,
       connectTimeout: REQUEST_TIMEOUT_MS,

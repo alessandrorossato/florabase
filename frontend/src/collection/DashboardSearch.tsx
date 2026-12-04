@@ -641,7 +641,9 @@ export function useDashboardSearch() {
                 <p role="status">
                   {t("dashboardSearch.matching", {
                     total: String(response.total),
-                    value: response.total === 1 ? "record" : "records",
+                    value: t("dashboardSearch.records", {
+                      count: response.total,
+                    }),
                   })}
                 </p>
               )}
@@ -742,7 +744,9 @@ export function useDashboardSearch() {
                             <span>
                               ·{" "}
                               {group.items.length === group.total
-                                ? `${String(group.total)} ${group.total === 1 ? "result" : "results"}`
+                                ? t("dashboardSearch.results", {
+                                    count: group.total,
+                                  })
                                 : t("dashboardSearch.showingOf", {
                                     length: String(group.items.length),
                                     total: String(group.total),

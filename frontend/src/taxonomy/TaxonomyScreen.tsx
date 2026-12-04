@@ -117,7 +117,9 @@ function Branch({
             {node.counts.represented}
             <span className="sr-only">
               {" "}
-              {node.counts.represented === 1 ? "identity" : "identities"}
+              {t("taxonomyScreen.identities", {
+                count: node.counts.represented,
+              })}
             </span>
           </span>
           {selected === id && (
@@ -202,7 +204,9 @@ function IdentityReview({
             value: commonName ? `${commonName} · ` : "",
             value2: representation[identity.representation],
             retained_records: String(identity.retained_records),
-            value3: identity.retained_records === 1 ? "record" : "records",
+            value3: t("taxonomyScreen.records", {
+              count: identity.retained_records,
+            }),
           })}
         </p>
       </header>
@@ -1085,7 +1089,7 @@ export function TaxonomyScreen() {
                 </a>{" "}
                 ·{" "}
                 <a href={data.source.license} target="_blank" rel="noreferrer">
-                  {t("taxonomyScreen.cc0")}
+                  {"CC0"}
                 </a>
               </details>
             )}

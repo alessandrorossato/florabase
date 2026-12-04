@@ -109,7 +109,7 @@ function useRecordSearch(query: string) {
   return {
     hits: current.hits,
     message: current.hits.length
-      ? `${String(current.hits.length)} matching ${current.hits.length === 1 ? "record" : "records"}`
+      ? t("recordSheet.matchingRecords2", { count: current.hits.length })
       : t("recordSheet.noPlantPlantGroupOr", { trimmed }),
   };
 }

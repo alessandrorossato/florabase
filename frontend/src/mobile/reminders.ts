@@ -809,7 +809,7 @@ export function subscribeNotificationTap(
     });
   } else if (typeof capacitor?.addListener === "function") {
     handle = capacitor.addListener(
-      t("reminders.localnotifications"),
+      "LocalNotifications",
       "localNotificationActionPerformed",
       (event) => {
         callback(event as CapacitorLocalNotificationActionPerformed);

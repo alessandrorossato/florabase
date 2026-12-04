@@ -214,7 +214,7 @@ export async function printNativePage(
     return;
   }
   if (typeof capacitor?.nativePromise === "function") {
-    await capacitor.nativePromise(t("fileActions.webprint"), "print", {
+    await capacitor.nativePromise("WebPrint", "print", {
       jobName,
     });
     return;

@@ -5,7 +5,7 @@ const t = getT(componentsCatalog);
 export class WorkspaceChunkLoadError extends Error {
   constructor(cause: unknown) {
     super(t("workspaceChunk.aWorkspaceModuleFailedTo"), { cause });
-    this.name = t("workspaceChunk.workspacechunkloaderror");
+    this.name = "WorkspaceChunkLoadError";
   }
 }
 

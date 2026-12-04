@@ -22,14 +22,19 @@ export type RecordVisualKind =
   | "order";
 const placeholderPaths: Record<RecordVisualKind, string> = {
   order: "M6 3h12v18l-3-2-3 2-3-2-3 2V3Zm3 5h6M9 12h6M9 16h4",
-  supplier: t("recordVisual.m310h18m510v11h14v10m310l27h14l2"),
-  harvest: t("recordVisual.m410h16l210h6l410zm8"),
-  seed: t("recordVisual.m175c54413"),
-  cutting: t("recordVisual.m1221v5m1211v3m129c5"),
-  sowing: t("recordVisual.m418h16m618v5h12v5m1213v5m12"),
-  plant: t("recordVisual.m1221v4m1211c5123"),
-  group: t("recordVisual.m821v7m813c3142"),
-  identity: t("recordVisual.m621c1216127"),
+  supplier: "M3 10h18M5 10v11h14V10M3 10l2-7h14l2 7M9 21v-7h6v7",
+  harvest: "M4 10h16l-2 10H6L4 10ZM8 10l4-7 4 7M9 14v3M15 14v3",
+  seed: "M17 5C5 4 4 13 8 17s13 3 9-12ZM9 15l7-8",
+  cutting:
+    "M12 21v-5M12 11V3M12 9c5 0 7-2 7-6-5 0-7 3-7 6ZM5 15l3-2 2 2 3-2 2 2 4-2",
+  sowing:
+    "M4 18h16M6 18v-5h12v5M12 13V5M12 9C6 10 5 6 6 4c4 0 6 2 6 5ZM12 11c5 0 7-3 6-6-4 0-6 3-6 6Z",
+  plant:
+    "M12 21V4M12 11C5 12 3 8 4 4c5 0 8 3 8 7ZM12 16c6 1 9-3 8-7-5-1-8 2-8 7Z",
+  group:
+    "M8 21V7M8 13C3 14 2 10 3 7c4 0 5 2 5 6ZM8 17c4 0 6-3 5-6-3 0-5 3-5 6ZM17 21V3M17 9c-4 0-5-3-4-6 3 0 4 3 4 6ZM17 14c4 0 6-3 5-6-3 0-5 3-5 6Z",
+  identity:
+    "M6 21C12 16 12 7 17 3M11 14C5 15 3 10 4 7c5 0 8 3 7 7ZM14 9c5 1 8-3 8-6-4-1-7 2-8 6Z",
 };
 export function RecordVisual({
   photo,

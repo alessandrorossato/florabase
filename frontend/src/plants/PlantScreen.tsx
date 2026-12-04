@@ -396,7 +396,7 @@ function quantityLabel(record: PlantRecord): string | null {
   if (record.kind === "plant") return null;
   const quantity = record.value.quantity;
   if (!quantity) return t("plantScreen.quantityUnknown");
-  return `${quantity.is_approximate ? "About " : ""}${String(quantity.value)} ${quantity.value === 1 ? "plant" : "plants"}`;
+  return `${quantity.is_approximate ? "About " : ""}${String(quantity.value)} ${t("plantScreen.plants3", { count: quantity.value })}`;
 }
 
 function extractionQuantityExplanation(group: PlantGroupResponse): string {
@@ -1068,7 +1068,9 @@ function Detail({
                       ...(record.kind === "group"
                         ? [
                             {
-                              label: `${String(extractedPlants.length)} ${extractedPlants.length === 1 ? "extracted plant" : "extracted plants"}`,
+                              label: t("plantScreen.extractedPlants2", {
+                                count: extractedPlants.length,
+                              }),
                               href: `#/${route}/${value.id}?tab=lineage`,
                               onClick: () => {
                                 setTab("lineage");
@@ -1113,7 +1115,9 @@ function Detail({
                       ...(counts
                         ? [
                             {
-                              label: `${String(counts.harvests)} ${counts.harvests === 1 ? "harvest" : "harvests"}`,
+                              label: t("plantScreen.harvests2", {
+                                count: counts.harvests,
+                              }),
                               // No filtered Harvest list exists: one harvest opens directly,
                               // several open the identity's Harvests, none is plain text.
                               href: harvestsHref(

@@ -213,7 +213,9 @@ export function NativeRemindersSettings({
                 ? t("nativeRemindersSettings.noUpcomingActivitiesInThe")
                 : t("nativeRemindersSettings.upcomingScheduledNext14Days", {
                     scheduledDayCount: String(scheduledDayCount),
-                    value: scheduledDayCount === 1 ? "day" : "days",
+                    value: t("nativeRemindersSettings.days", {
+                      count: scheduledDayCount,
+                    }),
                   })}
         </p>
       )}

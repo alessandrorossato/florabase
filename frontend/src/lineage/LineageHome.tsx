@@ -36,32 +36,19 @@ const materialTotal = (c: Counts) =>
   c.plant_groups +
   c.vegetative_lots +
   c.propagation_attempts;
-const plural = (n: number, one: string, many: string) =>
-  `${String(n)} ${n === 1 ? one : many}`;
 
 /** Material counts of one identity in collection order, e.g. "3 seed lots · 2 sowings · 1 plant". */
 function chain(c: Counts) {
   return (
     [
-      c.seed_lots &&
-        plural(
-          c.seed_lots,
-          t("lineageHome.seedLot"),
-          t("lineageHome.seedLots"),
-        ),
-      c.sowings && plural(c.sowings, "sowing", "sowings"),
+      c.seed_lots && t("lineageHome.seedLots3", { count: c.seed_lots }),
+      c.sowings && t("lineageHome.sowings2", { count: c.sowings }),
       c.plants + c.plant_groups &&
-        plural(
-          c.plants + c.plant_groups,
-          t("lineageHome.plantOrGroup"),
-          t("lineageHome.plantsAndGroups"),
-        ),
+        t("lineageHome.plantsAndGroups3", { count: c.plants + c.plant_groups }),
       c.vegetative_lots + c.propagation_attempts &&
-        plural(
-          c.vegetative_lots + c.propagation_attempts,
-          t("lineageHome.cuttingRecord"),
-          t("lineageHome.cuttingRecords"),
-        ),
+        t("lineageHome.cuttingRecords3", {
+          count: c.vegetative_lots + c.propagation_attempts,
+        }),
     ]
       .filter(Boolean)
       // Counts only: a shared identity never implies recorded lineage, so no arrows here.

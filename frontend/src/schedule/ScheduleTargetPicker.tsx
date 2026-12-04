@@ -119,7 +119,7 @@ export function ScheduleTargetPicker({
             <span>
               {t("scheduleTargetPicker.matching", {
                 total: String(page.total),
-                value: page.total === 1 ? "record" : "records",
+                value: t("scheduleTargetPicker.records", { count: page.total }),
               })}
             </span>
             {page.total > 50 && (

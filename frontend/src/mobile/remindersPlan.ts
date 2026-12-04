@@ -297,10 +297,6 @@ export function resolveWallClockInstant(
   return new Date(loMin * 60_000);
 }
 
-function pluralize(count: number, singular: string, plural: string): string {
-  return `${String(count)} ${count === 1 ? singular : plural}`;
-}
-
 function formatDigestBody({
   dueCount,
   overdueCount,
@@ -312,7 +308,7 @@ function formatDigestBody({
 }): string {
   if (isTruncated && dueCount > 0) {
     const base = t("remindersPlan.atLeastDueToday", {
-      pluralize: pluralize(dueCount, "activity", "activities"),
+      pluralize: t("remindersPlan.activities", { count: dueCount }),
     });
     return overdueCount > 0
       ? t("remindersPlan.overdue", { base, overdueCount: String(overdueCount) })
@@ -320,20 +316,16 @@ function formatDigestBody({
   }
   if (dueCount > 0 && overdueCount > 0) {
     return t("remindersPlan.dueTodayOverdue", {
-      pluralize: pluralize(dueCount, "activity", "activities"),
+      pluralize: t("remindersPlan.activities", { count: dueCount }),
       overdueCount: String(overdueCount),
     });
   }
   if (dueCount > 0) {
     return t("remindersPlan.dueToday", {
-      pluralize: pluralize(dueCount, "activity", "activities"),
+      pluralize: t("remindersPlan.activities", { count: dueCount }),
     });
   }
-  return pluralize(
-    overdueCount,
-    t("remindersPlan.overdueActivity"),
-    t("remindersPlan.overdueActivities"),
-  );
+  return t("remindersPlan.overdueActivities2", { count: overdueCount });
 }
 
 export function buildReminderPlan(

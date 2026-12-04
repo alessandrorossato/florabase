@@ -172,7 +172,7 @@ export function ProvenanceMapScreen() {
               ...(!view.state.seed_lots
                 ? [
                     {
-                      label: t("provenanceMapScreen.seedlots"),
+                      label: "SeedLots",
                       value: "Excluded",
                       onRemove: () => {
                         view.update("seed_lots", true);

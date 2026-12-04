@@ -173,7 +173,7 @@ function PaperPreview({
         {t("labelSheet.sheetEmptyCells", {
           value: String(page + 1),
           length: String(records.length),
-          value2: records.length === 1 ? "label" : "labels",
+          value2: t("labelSheet.labels", { count: records.length }),
           value3: String(labelsPerPage - records.length),
         })}
       </figcaption>
@@ -181,7 +181,7 @@ function PaperPreview({
         <p className="label-overflow-warning" role="status">
           {t("labelSheet.textExceedsTheLabelArea", {
             clipped: String(clipped),
-            value: clipped === 1 ? "source" : "sources",
+            value: t("labelSheet.sources", { count: clipped }),
           })}
         </p>
       )}

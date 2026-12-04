@@ -205,7 +205,7 @@ export function LabelsScreen({
       t("labelsScreen.addedInTheBatch", {
         value: labelTypeNames[kind],
         value2: String(total + 1),
-        value3: total + 1 === 1 ? "label" : "labels",
+        value3: t("labelsScreen.labels2", { count: total + 1 }),
       }),
     );
   }
@@ -470,9 +470,7 @@ export function LabelsScreen({
           </p>
           <div className="label-batch-heading">
             <h3>{t("labelsScreen.selectedMaterial")}</h3>
-            <span>
-              {entries.length} {entries.length === 1 ? "record" : "records"}
-            </span>
+            <span>{t("labelsScreen.records", { count: entries.length })}</span>
           </div>
           {!entries.length ? (
             <EmptyState>
@@ -587,11 +585,11 @@ export function LabelsScreen({
           <p className="label-totals" aria-live="polite">
             {t("labelsScreen.a4", {
               length: String(entries.length),
-              value: entries.length === 1 ? "record" : "records",
+              value: t("labelsScreen.records2", { count: entries.length }),
               total: String(total),
-              value2: total === 1 ? "label" : "labels",
+              value2: t("labelsScreen.labels2", { count: total }),
               length2: String(pages.length),
-              value3: pages.length === 1 ? "sheet" : "sheets",
+              value3: t("labelsScreen.sheets", { count: pages.length }),
             })}
           </p>
           {total > 0 && (

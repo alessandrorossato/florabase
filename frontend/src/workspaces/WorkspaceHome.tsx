@@ -41,9 +41,6 @@ interface Tile {
   action?: TileLink;
 }
 
-const plural = (count: number, one: string, many: string) =>
-  `${String(count)} ${count === 1 ? one : many}`;
-
 const tiles: Partial<Record<Section, Tile>> = {
   seeds: {
     count: (value) => ({
@@ -52,7 +49,7 @@ const tiles: Partial<Record<Section, Tile>> = {
     }),
     detail: (value) =>
       value.overview.purchase_packets_without_order
-        ? `${plural(value.overview.purchase_packets_without_order, "purchased lot", "purchased lots")} without an Order link`
+        ? `${t("workspaceHome.purchasedLots", { count: value.overview.purchase_packets_without_order })} without an Order link`
         : null,
     action: {
       label: t("workspaceHome.newSeedLot"),
@@ -67,11 +64,9 @@ const tiles: Partial<Record<Section, Tile>> = {
     detail: (value) =>
       value.overview.sowings_unknown_germination
         ? t("workspaceHome.withoutAGerminationCount", {
-            plural: plural(
-              value.overview.sowings_unknown_germination,
-              "sowing",
-              "sowings",
-            ),
+            plural: t("workspaceHome.sowings", {
+              count: value.overview.sowings_unknown_germination,
+            }),
           })
         : null,
     action: {
@@ -86,11 +81,9 @@ const tiles: Partial<Record<Section, Tile>> = {
       unit: "active Plants",
     }),
     detail: (value) =>
-      plural(
-        value.counts.active_plant_groups,
-        t("workspaceHome.plantGroup"),
-        t("workspaceHome.plantGroups"),
-      ),
+      t("workspaceHome.plantGroups2", {
+        count: value.counts.active_plant_groups,
+      }),
     links: [
       { label: t("workspaceHome.plantGroups"), href: "#/plants?type=group" },
     ],

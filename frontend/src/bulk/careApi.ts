@@ -52,30 +52,26 @@ export const bulkCareKindLabels: Record<BulkCareEventKind, string> = {
   other: t("careApi.other"),
 };
 
-function plural(count: number, singular: string, pluralWord: string): string {
-  return `${String(count)} ${count === 1 ? singular : pluralWord}`;
-}
-
 export function formatBulkCareSummary(
   preview: BulkCarePreviewResponse,
 ): string {
   const kindLabel = bulkCareKindLabels[preview.kind];
   const breakdown: string[] = [];
   if (preview.plant_count > 0) {
-    breakdown.push(plural(preview.plant_count, "plant", "plants"));
+    breakdown.push(t("careApi.plants", { count: preview.plant_count }));
   }
   if (preview.plant_group_count > 0) {
-    breakdown.push(plural(preview.plant_group_count, "group", "groups"));
+    breakdown.push(t("careApi.groups", { count: preview.plant_group_count }));
   }
   const detail = breakdown.length ? ` (${breakdown.join(", ")})` : "";
   const locationPart = preview.location_label
     ? ` in ${preview.location_label}${
         preview.sublocation_count > 0
-          ? ` and ${plural(preview.sublocation_count, "sub-location", "sub-locations")}`
+          ? ` and ${t("careApi.subLocations", { count: preview.sublocation_count })}`
           : ""
       }`
     : "";
-  return `${kindLabel} on ${plural(preview.log_count, "record", "records")}${detail}${locationPart}`;
+  return `${kindLabel} on ${t("careApi.records", { count: preview.log_count })}${detail}${locationPart}`;
 }
 
 export function previewBulkCare(

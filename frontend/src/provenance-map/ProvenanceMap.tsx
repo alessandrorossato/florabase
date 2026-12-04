@@ -53,7 +53,7 @@ function tooltipContent(site: MapPoint): HTMLElement {
     document.createElement("br"),
     document.createTextNode(
       site.usage?.total != null
-        ? `${String(site.usage.total)} linked ${site.usage.total === 1 ? "record" : "records"}`
+        ? t("provenanceMap.linkedRecords", { count: site.usage.total })
         : t("provenanceMap.storedProvenanceSite"),
     ),
   );

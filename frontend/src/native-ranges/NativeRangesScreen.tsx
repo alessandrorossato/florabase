@@ -270,7 +270,9 @@ function IdentityBrowser({
                       <Representation identity={identity} compact />
                       <small>
                         {identity.native_range_count
-                          ? `${String(identity.native_range_count)} recorded native-range ${identity.native_range_count === 1 ? "place" : "places"}`
+                          ? t("nativeRangesScreen.recordedNativeRangePlaces", {
+                              count: identity.native_range_count,
+                            })
                           : t(
                               "nativeRangesScreen.noStructuredNativeRangeRecorded",
                             )}
@@ -324,8 +326,9 @@ function RangeList({
               <strong>{place.name}</strong>
               {overview && "identity_count" in place && (
                 <span>
-                  {place.identity_count}{" "}
-                  {place.identity_count === 1 ? "identity" : "identities"}
+                  {t("nativeRangesScreen.identities", {
+                    count: place.identity_count,
+                  })}
                 </span>
               )}
             </div>
@@ -491,7 +494,7 @@ function RecordedEvidence({
         {id
           ? t("nativeRangesScreen.recordedNativeRange")
           : t("nativeRangesScreen.exactRecordedPlaces")}{" "}
-        · {total} {id ? (total === 1 ? "place" : "places") : ""}
+        · {total} {id ? t("nativeRangesScreen.places", { count: total }) : ""}
       </h4>
       <p className="field-help">
         {t("nativeRangesScreen.explicitBroadPreciseAndCustom")}

@@ -88,7 +88,7 @@ const fieldLabels: Record<string, string> = {
   supplier_id: t("api.supplier"),
   order_id: t("api.purchaseOrder"),
   material_provenance_place_id: t("api.materialProvenance"),
-  provenance_site_id: t("api.provenancesite"),
+  provenance_site_id: "ProvenanceSite",
   location_id: t("api.storageLocation"),
   notes: t("api.notes"),
   quantity: t("api.quantity"),

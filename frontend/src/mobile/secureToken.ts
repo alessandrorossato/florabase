@@ -18,7 +18,7 @@ export interface SecureTokenStore {
   getDeviceLabel(): Promise<string>;
 }
 
-const PLUGIN_NAME = t("secureToken.securetoken");
+const PLUGIN_NAME = "SecureToken";
 
 async function invokeSecureToken<T>(
   method: string,

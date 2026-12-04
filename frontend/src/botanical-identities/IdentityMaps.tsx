@@ -105,7 +105,7 @@ export function IdentityMaps({
           range.status === "fulfilled"
             ? t("identityMaps.structuredRecorded", {
                 length: String(range.value.length),
-                value: range.value.length === 1 ? "entry" : "entries",
+                value: t("identityMaps.entries", { count: range.value.length }),
               })
             : t("identityMaps.nativeRangeAvailabilityCouldNot"),
         occurrences:
@@ -123,7 +123,7 @@ export function IdentityMaps({
                 );
                 return t("identityMaps.mappedDirectRecordLinks", {
                   length: String(sites.length),
-                  value: sites.length === 1 ? "site" : "sites",
+                  value: t("identityMaps.sites", { count: sites.length }),
                   reduce: String(
                     sites.reduce((n, site) => n + site.records.length, 0),
                   ),

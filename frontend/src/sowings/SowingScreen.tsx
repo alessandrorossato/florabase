@@ -784,10 +784,14 @@ function Detail({
                     summary.status === "ready"
                       ? [
                           {
-                            label: `${String(summary.value.plants.length)} ${summary.value.plants.length === 1 ? "plant" : "plants"}`,
+                            label: t("sowingScreen.plants", {
+                              count: summary.value.plants.length,
+                            }),
                           },
                           {
-                            label: `${String(summary.value.plant_groups.length)} ${summary.value.plant_groups.length === 1 ? "plant group" : "plant groups"}`,
+                            label: t("sowingScreen.plantGroups", {
+                              count: summary.value.plant_groups.length,
+                            }),
                           },
                         ]
                       : []
@@ -1563,7 +1567,7 @@ export function SowingScreen({
               source: (
                 <ReferencePicker
                   id="sowing-seed-lot"
-                  label={t("sowingScreen.seedlot")}
+                  label={"SeedLot"}
                   required
                   help="One source SeedLot; historical lots remain available."
                   placeholder={t("sowingScreen.chooseASeedlot2")}

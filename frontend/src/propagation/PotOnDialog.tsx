@@ -655,7 +655,10 @@ export function PotOnDialog({
         setResult({
           kind: "plants",
           plants: response.plants,
-          summary: `Created ${String(response.plants.length)} ${response.plants.length === 1 ? "Plant" : "Plants"}; Sowing is now ${lifecycleDisplay}.`,
+          summary: t("potOnDialog.createdPlantsSowingIsNow", {
+            count: response.plants.length,
+            lifecycleDisplay,
+          }),
         });
         setStep("success");
         window.setTimeout(() => successRef.current?.focus(), 0);
@@ -726,7 +729,10 @@ export function PotOnDialog({
         setResult({
           kind: "plants",
           plants: response.plants,
-          summary: `Split ${String(response.plants.length)} ${response.plants.length === 1 ? "Plant" : "Plants"} from group. ${qtySummary}`,
+          summary: t("potOnDialog.splitPlantsFromGroup", {
+            count: response.plants.length,
+            qtySummary,
+          }),
         });
         setStep("success");
         window.setTimeout(() => successRef.current?.focus(), 0);
@@ -765,8 +771,7 @@ export function PotOnDialog({
   }
 
   const previewSentence = useMemo(() => {
-    const noun =
-      parsedCount === 1 ? t("potOnDialog.plant") : t("potOnDialog.plants");
+    const noun = t("potOnDialog.plants2", { count: parsedCount });
     const locationPart = selectedLocation
       ? ` in ${selectedLocation.display_path}`
       : "";

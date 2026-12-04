@@ -9,9 +9,9 @@ export function recordKey(record: ProvenanceMapRecord): string {
 export function recordTypeLabel(record: ProvenanceMapRecord): string {
   if (record.record_type === "vegetative_lot") return t("model.vegetativeLot");
   return record.record_type === "seed_lot"
-    ? t("model.seedlot")
+    ? "SeedLot"
     : record.record_type === "plant_group"
-      ? t("model.plantgroup")
+      ? "PlantGroup"
       : t("model.plant");
 }
 export function recordHref(record: ProvenanceMapRecord): string {

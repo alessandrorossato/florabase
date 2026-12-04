@@ -112,6 +112,7 @@
   "recordSheet.journalEntry": "Journal entry",
   "recordSheet.labelLink": "Label link",
   "recordSheet.matchingRecords": "Matching records",
+  "recordSheet.matchingRecords2": "{count, plural, one {{count} matching record} other {{count} matching records}}",
   "recordSheet.noPlantPlantGroupOr": "No Plant, Plant group or Sowing matches “{trimmed}”.",
   "recordSheet.notAFlorabaseLabelLink": "Not a Florabase label link. Labels open a Seed lot, Plant, Plant group or stored material.",
   "recordSheet.open": "Open",

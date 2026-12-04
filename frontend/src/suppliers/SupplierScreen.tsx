@@ -574,7 +574,7 @@ function SupplierDetail({
                       key={`${record.record_type}:${record.id}`}
                       eyebrow={
                         record.record_type === "seed_lot"
-                          ? t("supplierScreen.seedlot")
+                          ? "SeedLot"
                           : record.record_type === "plant"
                             ? t("supplierScreen.plant")
                             : t("supplierScreen.plantGroup")
@@ -651,7 +651,7 @@ function SupplierDetail({
                 {supplier.seed_lots.map((record) => (
                   <CollectionCard
                     key={record.id}
-                    eyebrow={t("supplierScreen.seedlot")}
+                    eyebrow={"SeedLot"}
                     title={recordTitle(record)}
                     href={`#/seeds/${record.id}`}
                   >

@@ -11,9 +11,6 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { controlOverlayHost, registerControlLayer } from "./controlLayers";
-import { getT } from "../i18n";
-import { componentsCatalog } from "../i18n/catalogs/components";
-const t = getT(componentsCatalog);
 
 type TriggerProps = HTMLAttributes<HTMLElement> & {
   ref?: Ref<HTMLElement>;
@@ -160,9 +157,7 @@ export function Tooltip({
           }
         }
       }
-      tooltip.style.maxWidth = t("tooltip.min18remPx", {
-        max: String(Math.max(16, rightEdge - leftEdge)),
-      });
+      tooltip.style.maxWidth = `min(18rem, ${String(Math.max(16, rightEdge - leftEdge))}px)`;
       const box = tooltip.getBoundingClientRect();
       let left = rect.left + (rect.width - box.width) / 2;
       let top = rect.top - box.height - 8;

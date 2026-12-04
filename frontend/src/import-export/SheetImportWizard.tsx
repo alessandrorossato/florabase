@@ -448,7 +448,9 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
               <p role="status">
                 {t("sheetImportWizard.dataColumns", {
                   row_count: String(inspect.row_count),
-                  value: inspect.row_count === 1 ? "row" : "rows",
+                  value: t("sheetImportWizard.rows2", {
+                    count: inspect.row_count,
+                  }),
                   length: String(inspect.columns.length),
                   join: inspect.columns
                     .map((column) => column.header)
@@ -843,8 +845,10 @@ function ReviewGroups({
             <div key={group.key} className="sheet-import__group">
               <p>
                 <i className="scientific-name">{group.scientific_name}</i>
-                {group.cultivar_name ? ` ‘${group.cultivar_name}’` : ""} ·{" "}
-                {group.row_count} {group.row_count === 1 ? "row" : "rows"} ·{" "}
+                {t("sheetImportWizard.rows3", {
+                  count: group.row_count,
+                  value: group.cultivar_name ? ` ‘${group.cultivar_name}’` : "",
+                })}{" "}
                 {group.status === "matched"
                   ? `uses ${group.matched_label ?? "existing identity"}`
                   : group.status === "new"
@@ -930,13 +934,15 @@ function ReviewGroups({
             return (
               <div key={group.key} className="sheet-import__group">
                 <p>
-                  <strong>{group.raw_value}</strong> · {group.row_count}{" "}
-                  {group.row_count === 1 ? "row" : "rows"}
-                  {group.matched_label
-                    ? t("sheetImportWizard.uses", {
-                        matched_label: group.matched_label,
-                      })
-                    : ""}
+                  <strong>{group.raw_value}</strong>{" "}
+                  {t("sheetImportWizard.rows4", {
+                    count: group.row_count,
+                    value: group.matched_label
+                      ? t("sheetImportWizard.uses", {
+                          matched_label: group.matched_label,
+                        })
+                      : "",
+                  })}
                 </p>
                 {(group.messages ?? []).map((message) => (
                   <p key={message} className="import-preview__messages">
@@ -1036,13 +1042,15 @@ function ReviewGroups({
             return (
               <div key={group.key} className="sheet-import__group">
                 <p>
-                  <strong>{group.raw_value}</strong> · {group.row_count}{" "}
-                  {group.row_count === 1 ? "row" : "rows"}
-                  {group.matched_label
-                    ? t("sheetImportWizard.uses", {
-                        matched_label: group.matched_label,
-                      })
-                    : ""}
+                  <strong>{group.raw_value}</strong>{" "}
+                  {t("sheetImportWizard.rows4", {
+                    count: group.row_count,
+                    value: group.matched_label
+                      ? t("sheetImportWizard.uses", {
+                          matched_label: group.matched_label,
+                        })
+                      : "",
+                  })}
                 </p>
                 {(group.messages ?? []).map((message) => (
                   <p key={message} className="import-preview__messages">

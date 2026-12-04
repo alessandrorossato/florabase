@@ -394,7 +394,7 @@ export function HarvestScreen({
     (!harvestInventories.some((inv) => inv.has_dispositions) ||
       conversionsState?.key === conversionKey);
   const harvestDescendantsSummary = activeConversions.length
-    ? `${String(activeConversions.length)} ${activeConversions.length === 1 ? "seed lot" : "seed lots"}`
+    ? t("harvestScreen.seedLots", { count: activeConversions.length })
     : null;
   const activeInventories =
     harvestInventories?.filter((inv) => inv.state === "active") ?? null;
@@ -756,17 +756,15 @@ export function HarvestScreen({
                           : `${String(activeInventories.length)} materials`,
                 },
                 {
-                  label:
-                    detail.items.length === 1
-                      ? "material collected"
-                      : "materials collected",
+                  label: t("harvestScreen.materialsCollected", {
+                    count: detail.items.length,
+                  }),
                   value: String(detail.items.length),
                 },
                 {
-                  label:
-                    activeConversions.length === 1
-                      ? "seed lot converted"
-                      : "seed lots converted",
+                  label: t("harvestScreen.seedLotsConverted", {
+                    count: activeConversions.length,
+                  }),
                   value: conversionsReady
                     ? String(activeConversions.length)
                     : "…",
@@ -904,7 +902,9 @@ export function HarvestScreen({
                         headingId="harvest-descendants-title"
                         items={[
                           {
-                            label: `${String(activeConversions.length)} ${activeConversions.length === 1 ? "seed lot" : "seed lots"}`,
+                            label: t("harvestScreen.seedLots", {
+                              count: activeConversions.length,
+                            }),
                             href: `#/harvests/${detail.id}?tab=lineage`,
                             onClick: (event) => {
                               event.preventDefault();

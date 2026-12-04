@@ -32,7 +32,7 @@ async function invoke<T>(method: Method): Promise<T> {
     return (await plugin.consumeLaunchAction()) as T;
   }
   if (typeof capacitor?.nativePromise === "function") {
-    return capacitor.nativePromise<T>(t("qrScanner.qrscanner"), method);
+    return capacitor.nativePromise<T>("QrScanner", method);
   }
   throw new Error(t("qrScanner.theLabelScannerIsNot"));
 }
@@ -96,11 +96,7 @@ export function subscribeLaunchScan(onScan: () => void): () => void {
     handle =
       typeof plugin?.addListener === "function"
         ? plugin.addListener("launchAction", consume)
-        : capacitor?.addListener?.(
-            t("qrScanner.qrscanner"),
-            "launchAction",
-            consume,
-          );
+        : capacitor?.addListener?.("QrScanner", "launchAction", consume);
   } catch {
     handle = undefined;
   }

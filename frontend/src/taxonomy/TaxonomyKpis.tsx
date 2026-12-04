@@ -45,8 +45,7 @@ export function TaxonomyKpis({
               popoverClassName="taxonomy-kpi-popover"
             >
               <h4>
-                {label} · {rows.length}{" "}
-                {rows.length === 1 ? "identity" : "identities"}
+                {t("taxonomyKpis.identities", { count: rows.length, label })}
               </h4>
               <p className="field-help">
                 {t("taxonomyKpis.distinctIdentitiesUnderThisTaxon")}

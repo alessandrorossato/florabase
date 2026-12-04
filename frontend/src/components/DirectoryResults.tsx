@@ -34,7 +34,7 @@ export function DirectoryResults({
       {pagination
         ? t("directoryResults.matchingTotalShown", {
             count: String(count),
-            value: count === 1 ? "record" : "records",
+            value: t("directoryResults.records", { count: count }),
             value2: String(total ?? count),
             from: String(pagination.from),
             to: String(pagination.to),
@@ -46,7 +46,7 @@ export function DirectoryResults({
             })
           : loadedOnly
             ? `${String(count)} shown`
-            : `${String(count)} ${count === 1 ? "record" : "records"}`}
+            : t("directoryResults.records2", { count: count })}
     </p>
   );
   if (pagination)
@@ -60,7 +60,7 @@ export function DirectoryResults({
             from: String(pagination.from),
             to: String(pagination.to),
             count: String(count),
-            value: count === 1 ? "record" : "records",
+            value: t("directoryResults.records", { count: count }),
             strong: (chunks) => <strong>{chunks}</strong>,
           })}
           <span className="directory-pagination-total">

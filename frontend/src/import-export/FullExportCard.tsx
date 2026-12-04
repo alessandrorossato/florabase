@@ -126,7 +126,9 @@ export function FullExportCard() {
                 ? t("fullExportCard.noPhotosStoredYet")
                 : t("fullExportCard.aboutInTotal", {
                     attachments: String(summary.attachments),
-                    value: summary.attachments === 1 ? "file" : "files",
+                    value: t("fullExportCard.files", {
+                      count: summary.attachments,
+                    }),
                     bytes: formatBytes(summary.attachment_bytes),
                   })}
             </p>

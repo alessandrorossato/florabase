@@ -171,7 +171,10 @@ export function NativeCoverageMap({
       ? t("nativeCoverageMap.selectedSpeciesRecordedNativeRange")
       : t("nativeCoverageMap.collectionRecordedNativeRangeCoverage");
   function unitLabel(unit: Territory) {
-    return `${unit.name} · ${String(unit.identity_count)} ${unit.identity_count === 1 ? "identity" : "identities"}`;
+    return t("nativeCoverageMap.identities2", {
+      count: unit.identity_count,
+      name: unit.name,
+    });
   }
   return (
     <>
@@ -471,9 +474,9 @@ export function NativeCoverageMap({
                   {preview.identity_count}{" "}
                   {contributors
                     ? t("nativeCoverageMap.selectedSpecies")
-                    : preview.identity_count === 1
-                      ? t("nativeCoverageMap.representedIdentity")
-                      : t("nativeCoverageMap.representedIdentities")}
+                    : t("nativeCoverageMap.representedIdentities2", {
+                        count: preview.identity_count,
+                      })}
                 </span>
                 {contributors?.[preview.id] && (
                   <small>

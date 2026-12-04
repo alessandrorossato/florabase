@@ -82,7 +82,7 @@ function OriginIdentities({ records }: { records: ProvenanceMapRecord[] }) {
             <summary>
               {identity.display_label}
               <small>
-                {items.length} {items.length === 1 ? "record" : "records"}
+                {t("originInspector.records", { count: items.length })}
               </small>
             </summary>
             <a
@@ -198,9 +198,13 @@ export function OriginInspector({
             <p className="origins-site-counts">
               {t.rich("originInspector.directlyLinkedBotanical", {
                 total: String(selected.usage.total),
-                value: selected.usage.total === 1 ? "record" : "records",
+                value: t("originInspector.records2", {
+                  count: selected.usage.total,
+                }),
                 length: String(groups.length),
-                value2: groups.length === 1 ? "identity" : "identities",
+                value2: t("originInspector.identities", {
+                  count: groups.length,
+                }),
                 strong: (chunks) => <strong>{chunks}</strong>,
                 strong2: (chunks) => <strong>{chunks}</strong>,
               })}
@@ -274,7 +278,9 @@ export function OriginInspector({
                     <small>
                       {t("originInspector.linkedIdentities", {
                         total: String(site.usage.total),
-                        value: site.usage.total === 1 ? "record" : "records",
+                        value: t("originInspector.records2", {
+                          count: site.usage.total,
+                        }),
                         length: String(identityGroups(site.records).length),
                       })}
                     </small>
