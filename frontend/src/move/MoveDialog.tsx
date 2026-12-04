@@ -27,14 +27,17 @@ import {
   type MoveResult,
   type MoveTarget,
 } from "./api";
+import { getT } from "../i18n";
+import { moveCatalog } from "../i18n/catalogs/move";
+const t = getT(moveCatalog);
 
 const NOUN: Record<MoveTarget["kind"], string> = {
-  seed_lot: "seed lot",
-  sowing: "sowing",
-  plant: "plant",
-  plant_group: "plant group",
-  harvest_inventory: "stored material",
-  vegetative_lot: "cuttings lot",
+  seed_lot: t("moveDialog.seedLot"),
+  sowing: t("moveDialog.sowing"),
+  plant: t("moveDialog.plant"),
+  plant_group: t("moveDialog.plantGroup"),
+  harvest_inventory: t("moveDialog.storedMaterial"),
+  vegetative_lot: t("moveDialog.cuttingsLot"),
 };
 
 function todayDate(): PartialDate {
@@ -46,7 +49,7 @@ export function MoveDialog({
   targets,
   onDone,
   onCancel,
-  title = "Move to location",
+  title = t("moveDialog.moveToLocation"),
 }: {
   targets: MoveTarget[];
   /** Called after a successful move, once the person closes the result. */
@@ -88,7 +91,7 @@ export function MoveDialog({
         if (abort.signal.aborted || isExpectedAuthCancellation(failure)) return;
         if (failure instanceof ApiError && failure.status === 401)
           sessionExpired();
-        else setError("Could not load Locations. Retry.");
+        else setError(t("moveDialog.couldNotLoadLocationsRetry"));
       });
     return () => {
       abort.abort();
@@ -114,9 +117,7 @@ export function MoveDialog({
       return;
     }
     if (failure instanceof ApiError && failure.status === 403) {
-      setError(
-        "Session protection changed. No records moved. Reload the page before retrying.",
-      );
+      setError(t("moveDialog.sessionProtectionChangedNoRecords"));
       setConflicts([]);
       setPreview(null);
       return;
@@ -134,10 +135,7 @@ export function MoveDialog({
               | undefined
           )?.detail
         : undefined;
-    setError(
-      detail?.message ??
-        "Could not complete the move. Refresh the preview and retry.",
-    );
+    setError(detail?.message ?? t("moveDialog.couldNotCompleteTheMove"));
     setConflicts(
       detail?.rows?.map(
         (row) =>
@@ -157,11 +155,16 @@ export function MoveDialog({
         }}
       >
         <h2 className="bulk-move-title">{title}</h2>
-        <section className="bulk-preview" aria-label="Move result">
+        <section
+          className="bulk-preview"
+          aria-label={t("moveDialog.moveResult")}
+        >
           <p role="status">
-            {result.moved_count} moved
+            {t("moveDialog.moved", { moved_count: String(result.moved_count) })}
             {result.unchanged_count
-              ? ` · ${String(result.unchanged_count)} already there`
+              ? t("moveDialog.alreadyThere", {
+                  unchanged_count: String(result.unchanged_count),
+                })
               : ""}
           </p>
           <ul>
@@ -170,13 +173,14 @@ export function MoveDialog({
                 <strong>{row.label}</strong>
                 <small>{NOUN[row.kind]}</small>
                 <span>
-                  {row.from_location?.display_path ?? "Location not recorded"} →{" "}
-                  {row.to_location.display_path}
+                  {row.from_location?.display_path ??
+                    t("moveDialog.locationNotRecorded")}{" "}
+                  → {row.to_location.display_path}
                 </span>
                 <span>
                   {row.status === "moved"
-                    ? "Moved"
-                    : "Already at this Location"}
+                    ? t("moveDialog.moved2")
+                    : t("moveDialog.alreadyAtThisLocation")}
                 </span>
               </li>
             ))}
@@ -189,7 +193,7 @@ export function MoveDialog({
               onDone(result);
             }}
           >
-            Done
+            {t("moveDialog.done")}
           </button>
         </div>
       </TaskDialog>
@@ -208,11 +212,15 @@ export function MoveDialog({
       <h2 className="bulk-move-title">{title}</h2>
       <p>
         {single
-          ? `Move this ${NOUN[targets[0].kind]} and record it in its movement history.`
-          : `${String(targets.length)} selected · Review before applying. Each record keeps a dated entry in its movement history.`}
+          ? t("moveDialog.moveThisAndRecordIt", {
+              value: NOUN[targets[0].kind],
+            })
+          : t("moveDialog.selectedReviewBeforeApplyingEach", {
+              length: String(targets.length),
+            })}
       </p>
       <ReferencePicker
-        label="Target Location"
+        label={t("moveDialog.targetLocation")}
         value={target}
         choices={choices}
         disabled={Boolean(busy) || !locations}
@@ -240,21 +248,23 @@ export function MoveDialog({
           onChange={setOccurredOn}
         />
         <div className="field">
-          <FieldLabel htmlFor={reasonId}>Reason</FieldLabel>
+          <FieldLabel htmlFor={reasonId}>{t("moveDialog.reason")}</FieldLabel>
           <input
             id={reasonId}
             type="text"
             maxLength={2000}
             value={reason}
             disabled={busy === "apply"}
-            placeholder="Optional, e.g. Moved for winter"
+            placeholder={t("moveDialog.optionalEGMovedFor")}
             onChange={(event) => {
               setReason(event.currentTarget.value);
             }}
           />
         </div>
       </form>
-      {!locations && !error && <p role="status">Loading Locations…</p>}
+      {!locations && !error && (
+        <p role="status">{t("moveDialog.loadingLocations")}</p>
+      )}
       {!locations && error && (
         <button
           type="button"
@@ -263,13 +273,11 @@ export function MoveDialog({
             setAttempt((value) => value + 1);
           }}
         >
-          Retry Locations
+          {t("moveDialog.retryLocations")}
         </button>
       )}
       {locations && !choices.length && (
-        <p role="status">
-          No active Location supports every selected record kind.
-        </p>
+        <p role="status">{t("moveDialog.noActiveLocationSupportsEvery")}</p>
       )}
       {error && (
         <div role="alert" id={errorId} tabIndex={-1}>
@@ -284,13 +292,22 @@ export function MoveDialog({
         </div>
       )}
       {preview && (
-        <section className="bulk-preview" aria-label="Move preview">
+        <section
+          className="bulk-preview"
+          aria-label={t("moveDialog.movePreview")}
+        >
           <p role="status">
-            {preview.move_count} will move · {preview.unchanged_count} already
-            there · {preview.selected_count} selected
+            {t("moveDialog.willMoveAlreadyThereSelected", {
+              move_count: String(preview.move_count),
+              unchanged_count: String(preview.unchanged_count),
+              selected_count: String(preview.selected_count),
+            })}
           </p>
           <p>
-            Target: <strong>{preview.target_location}</strong>
+            {t.rich("moveDialog.target", {
+              target_location: preview.target_location,
+              strong: (chunks) => <strong>{chunks}</strong>,
+            })}
           </p>
           <ul>
             {preview.rows.map((row) => (
@@ -298,15 +315,15 @@ export function MoveDialog({
                 <strong>{row.label}</strong>
                 <small>{NOUN[row.kind]}</small>
                 <span>
-                  {row.current_location ?? "Location not recorded"} →{" "}
-                  {preview.target_location}
+                  {row.current_location ?? t("moveDialog.locationNotRecorded")}{" "}
+                  → {preview.target_location}
                 </span>
                 <span>
                   {row.status === "unchanged"
-                    ? "Already at this Location"
+                    ? t("moveDialog.alreadyAtThisLocation")
                     : row.status === "conflict"
                       ? row.message
-                      : "Will move"}
+                      : t("moveDialog.willMove")}
                 </span>
               </li>
             ))}
@@ -338,10 +355,10 @@ export function MoveDialog({
           }}
         >
           {busy === "preview"
-            ? "Previewing…"
+            ? t("moveDialog.previewing")
             : preview
-              ? "Refresh preview"
-              : "Preview move"}
+              ? t("moveDialog.refreshPreview")
+              : t("moveDialog.previewMove")}
         </button>
         <button
           type="button"
@@ -355,7 +372,7 @@ export function MoveDialog({
                 hasDateDraft(dateForm.current) ||
                 !occurredOn
               ) {
-                setError("Choose when the move happened before moving.");
+                setError(t("moveDialog.chooseWhenTheMoveHappened"));
                 setConflicts([]);
                 invalid[0]?.focus();
                 return;
@@ -373,8 +390,10 @@ export function MoveDialog({
           }}
         >
           {busy === "apply"
-            ? "Moving…"
-            : `Apply move${preview ? ` (${String(preview.move_count)})` : ""}`}
+            ? t("moveDialog.moving")
+            : t("moveDialog.applyMove", {
+                value: preview ? ` (${String(preview.move_count)})` : "",
+              })}
         </button>
         <button
           type="button"
@@ -382,7 +401,7 @@ export function MoveDialog({
           disabled={busy === "apply"}
           onClick={cancel}
         >
-          Cancel
+          {t("moveDialog.cancel")}
         </button>
       </div>
     </TaskDialog>

@@ -5,6 +5,9 @@ import { useAuth } from "../auth/context";
 import { formatPartialDate } from "../events/eventData";
 import { listMoves, type MoveHistory, type MoveKind } from "./api";
 import "./move.css";
+import { getT } from "../i18n";
+import { moveCatalog } from "../i18n/catalogs/move";
+const t = getT(moveCatalog);
 
 function sinceLabel(value: string): string {
   const date = new Date(value);
@@ -65,30 +68,32 @@ export function MoveHistoryCard({
   return (
     <section className="move-history" aria-labelledby={headingId}>
       <div className="move-history__header">
-        <h4 id={headingId}>Moves</h4>
+        <h4 id={headingId}>{t("moveHistoryCard.moves")}</h4>
         {onRequestMove && (
           <button
             type="button"
             className="button--secondary"
             onClick={onRequestMove}
           >
-            Move…
+            {t("moveHistoryCard.move")}
           </button>
         )}
       </div>
       {!current ? (
         <p className="field-help" role="status">
-          Loading moves…
+          {t("moveHistoryCard.loadingMoves")}
         </p>
       ) : current.failed ? (
         <p className="field-help" role="status">
-          Could not load moves.
+          {t("moveHistoryCard.couldNotLoadMoves")}
         </p>
       ) : items.length === 0 ? (
         <p className="field-help">
           {since
-            ? `No moves recorded since ${sinceLabel(since)}.`
-            : "No moves recorded."}
+            ? t("moveHistoryCard.noMovesRecordedSince", {
+                sinceLabel: sinceLabel(since),
+              })
+            : t("moveHistoryCard.noMovesRecorded")}
         </p>
       ) : (
         <>
@@ -98,11 +103,12 @@ export function MoveHistoryCard({
                 <span className="move-history__date">
                   {item.occurred_on
                     ? formatPartialDate(item.occurred_on)
-                    : "Date not recorded"}
+                    : t("moveHistoryCard.dateNotRecorded")}
                 </span>
                 <span>
-                  {item.from_location?.display_path ?? "Not recorded"} →{" "}
-                  <strong>{item.to_location.display_path}</strong>
+                  {item.from_location?.display_path ??
+                    t("moveHistoryCard.notRecorded")}{" "}
+                  → <strong>{item.to_location.display_path}</strong>
                 </span>
                 {item.reason && (
                   <span className="move-history__reason">{item.reason}</span>
@@ -112,7 +118,9 @@ export function MoveHistoryCard({
           </ol>
           {since && (
             <p className="field-help">
-              Moves before {sinceLabel(since)} were not recorded.
+              {t("moveHistoryCard.movesBeforeWereNotRecorded", {
+                sinceLabel: sinceLabel(since),
+              })}
             </p>
           )}
         </>
