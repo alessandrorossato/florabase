@@ -6,6 +6,9 @@ import type {
   ProtectedRequestCapability,
   SessionResponse,
 } from "./api";
+import { getT } from "../i18n";
+import { authCatalog } from "../i18n/catalogs/auth";
+const t = getT(authCatalog);
 
 export interface RetainedOwnerIdentity {
   user_id: string;
@@ -63,8 +66,7 @@ export function useOptionalAuth(): AuthContextValue | null {
 
 export function useAuth(): AuthContextValue {
   const context = useContext(AuthContext);
-  if (context === null)
-    throw new Error("useAuth must be used within AuthProvider");
+  if (context === null) throw new Error(t("context.useauthMustBeUsedWithin"));
   return context;
 }
 
