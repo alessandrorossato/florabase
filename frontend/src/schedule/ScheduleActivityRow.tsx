@@ -43,7 +43,10 @@ export function ScheduleActivityRow({
           <time dateTime={item.due_on}>{item.due_on}</time> ·{" "}
           {activityLabels[item.activity_kind]} ·{" "}
           <strong>
-            {activityState(item, today).replace("Planned · ", "")}
+            {activityState(item, today).replace(
+              t("scheduleActivityRow.planned"),
+              "",
+            )}
           </strong>
           {age && <span className="schedule-age">{age}</span>}
         </p>

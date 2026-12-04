@@ -287,7 +287,7 @@ export function ScheduleCalendar({
                           data-day={day}
                           aria-pressed={day === selected}
                           aria-current={day === today ? "date" : undefined}
-                          aria-label={`${dayLabel(day)}${day === today ? ", today" : ""}${page ? `, ${String(items.length)} ${state.status.length === 1 ? state.status[0] : "scheduled"} activities` : ""}`}
+                          aria-label={`${dayLabel(day)}${day === today ? t("scheduleCalendar.todaySuffix") : ""}${page ? t("scheduleCalendar.activities", { length: String(items.length), value: state.status.length === 1 ? state.status[0] : "scheduled" }) : ""}`}
                           onClick={() => {
                             select(day);
                           }}
@@ -314,7 +314,7 @@ export function ScheduleCalendar({
                                 type="button"
                                 className="schedule-cell-activity"
                                 data-tone={activityTone(item, today)}
-                                aria-label={`${item.title}, ${activityLabels[item.activity_kind]}, ${item.target?.label ?? "Whole collection"}, ${activityState(item, today)}`}
+                                aria-label={`${item.title}, ${activityLabels[item.activity_kind]}, ${item.target?.label ?? t("scheduleCalendar.wholeCollection")}, ${activityState(item, today)}`}
                                 onClick={() => {
                                   onAction("inspect", item);
                                 }}
@@ -367,7 +367,7 @@ export function ScheduleCalendar({
       {dayPanelOpen && (
         <section
           className="schedule-mobile-day"
-          aria-label={t("scheduleCalendar.scheduledWork2", {
+          aria-label={t("scheduleCalendar.scheduledWorkDayLabel", {
             dayLabel: dayLabel(selected),
           })}
           onKeyDown={(event) => {
@@ -379,7 +379,7 @@ export function ScheduleCalendar({
           <header className="schedule-mobile-day__header">
             <div>
               <p className="schedule-mobile-day__purpose">
-                {t("scheduleCalendar.scheduledWork3")}
+                {t("scheduleCalendar.scheduledWorkPlain")}
               </p>
               <h4 id="schedule-selected-day" ref={panelHeading} tabIndex={-1}>
                 {dayLabel(selected)}
@@ -398,7 +398,7 @@ export function ScheduleCalendar({
       )}
       {drawerOpen && (
         <TaskDialog
-          title={t("scheduleCalendar.scheduledWork4", {
+          title={t("scheduleCalendar.scheduledWorkForDay", {
             dayLabel: dayLabel(selected),
           })}
           className="schedule-day-drawer"

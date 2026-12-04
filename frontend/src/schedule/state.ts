@@ -7,37 +7,37 @@ const t = getT(scheduleCatalog);
 export { localDay } from "./calendar";
 
 export const activityLabels = {
-  repot: "Repot",
-  water: "Water",
-  fertilize: "Fertilize",
-  move: "Move / relocate",
-  check_germination: "Check germination",
-  check_rooting: "Check rooting",
-  inspect: "Inspect",
-  harvest: "Harvest",
-  follow_up: "General follow-up",
+  repot: t("state.repot"),
+  water: t("state.water"),
+  fertilize: t("state.fertilize"),
+  move: t("state.moveRelocate"),
+  check_germination: t("state.checkGermination"),
+  check_rooting: t("state.checkRooting"),
+  inspect: t("state.inspect"),
+  harvest: t("state.harvest"),
+  follow_up: t("state.generalFollowUp"),
 } as const;
 export const targetLabels = {
-  botanical_identity: "Botanical identity",
-  seed_lot: "Seed lot",
-  sowing: "Sowing",
-  plant: "Plant",
-  plant_group: "Plant group",
-  location: "Location",
-  vegetative_lot: "Vegetative lot",
-  propagation_attempt: "Rooting attempt",
+  botanical_identity: t("state.botanicalIdentity"),
+  seed_lot: t("state.seedLot"),
+  sowing: t("state.sowing"),
+  plant: t("state.plant"),
+  plant_group: t("state.plantGroup"),
+  location: t("state.location"),
+  vegetative_lot: t("state.vegetativeLot"),
+  propagation_attempt: t("state.rootingAttempt"),
 } as const;
 export const windowLabels = {
-  all: "All dates",
-  overdue: "Overdue",
-  today: "Today",
-  next_seven_days: "Next 7 days",
-  later: "Later",
+  all: t("state.allDates"),
+  overdue: t("state.overdue"),
+  today: t("state.today"),
+  next_seven_days: t("state.next7Days"),
+  later: t("state.later"),
 } as const;
 export const statusLabels = {
-  planned: "Planned / Active",
-  completed: "Completed",
-  cancelled: "Cancelled",
+  planned: t("state.plannedActive"),
+  completed: t("state.completed"),
+  cancelled: t("state.cancelled"),
 } as const;
 export type ScheduleStatus = keyof typeof statusLabels;
 export type ActivityKind = keyof typeof activityLabels;

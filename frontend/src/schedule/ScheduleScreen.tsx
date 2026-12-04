@@ -733,7 +733,10 @@ export function ScheduleScreen() {
     try {
       const saved = await work();
       setNotice(
-        `Activity ${saved.status === "planned" ? "saved" : saved.status}${saved.linked_event_id ? " with a linked Journal Event" : ""}.`,
+        t("scheduleScreen.activitySavedNotice", {
+          status: saved.status,
+          linked: saved.linked_event_id ? "yes" : "no",
+        }),
       );
       close();
       setOffset(0);
@@ -776,8 +779,8 @@ export function ScheduleScreen() {
     t("scheduleScreen.today"),
     t("scheduleScreen.next7Days"),
     t("scheduleScreen.later"),
-    t("scheduleScreen.completed2"),
-    t("scheduleScreen.cancelled2"),
+    t("scheduleScreen.completedPlain"),
+    t("scheduleScreen.cancelledPlain"),
   ];
   // One toggle naming the view it opens, like the directories' List/Gallery toggle.
   const nextView = state.view === "list" ? "calendar" : "list";
@@ -806,8 +809,8 @@ export function ScheduleScreen() {
   function group(item: Activity): string {
     if (item.status !== "planned")
       return item.status === "completed"
-        ? t("scheduleScreen.completed2")
-        : t("scheduleScreen.cancelled2");
+        ? t("scheduleScreen.completedPlain")
+        : t("scheduleScreen.cancelledPlain");
     if (item.due_on < projectionDay) return t("scheduleScreen.overdue");
     if (item.due_on === projectionDay) return t("scheduleScreen.today");
     const horizon = new Date(`${projectionDay}T12:00:00`);
@@ -854,7 +857,7 @@ export function ScheduleScreen() {
                   });
                 }}
               >
-                {t("scheduleScreen.scheduleActivity2")}
+                {t("scheduleScreen.scheduleActivityButton")}
               </button>
             )
           }
@@ -862,7 +865,7 @@ export function ScheduleScreen() {
             ...(state.status.length > 0 && state.status.length < 3
               ? [
                   {
-                    label: t("scheduleScreen.status2"),
+                    label: t("scheduleScreen.statusPlain"),
                     value: selectionLabel(state.status, statusLabels),
                     onRemove: () => {
                       update({ ...state, status: [] });
@@ -907,7 +910,7 @@ export function ScheduleScreen() {
               ? [
                   {
                     label: t("scheduleScreen.target"),
-                    value: "Selected record",
+                    value: t("scheduleScreen.selectedRecord"),
                     onRemove: () => {
                       update({ ...state, target_id: "" });
                     },
@@ -917,7 +920,7 @@ export function ScheduleScreen() {
           ]}
         >
           <ActivityChoices
-            title={t("scheduleScreen.status2")}
+            title={t("scheduleScreen.statusPlain")}
             labels={statusLabels}
             selected={state.status}
             onChange={(status) => {
@@ -1054,7 +1057,7 @@ export function ScheduleScreen() {
                     <div className="schedule-group__header">
                       <h3>{heading}</h3>
                       <span className="schedule-group__count">
-                        {t("scheduleScreen.activities2", {
+                        {t("scheduleScreen.countActivitiesCount", {
                           count: items.length,
                         })}
                       </span>
