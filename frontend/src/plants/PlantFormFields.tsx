@@ -43,7 +43,7 @@ export function PlantEssentialsFields({
     <ReferencePicker
       id="plant-location"
       label={t("plantFormFields.currentLocation")}
-      help="Current collection position; record movements in Journal to keep their history."
+      help={t("plantFormFields.currentCollectionPositionRecordMovements")}
       placeholder={t("plantFormFields.notRecorded")}
       disabled={pending}
       choices={locationsForScope(locations, "plants").map((location) => ({

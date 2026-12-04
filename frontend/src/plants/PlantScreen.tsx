@@ -396,7 +396,7 @@ function quantityLabel(record: PlantRecord): string | null {
   if (record.kind === "plant") return null;
   const quantity = record.value.quantity;
   if (!quantity) return t("plantScreen.quantityUnknown");
-  return `${quantity.is_approximate ? "About " : ""}${String(quantity.value)} ${t("plantScreen.plants3", { count: quantity.value })}`;
+  return `${quantity.is_approximate ? t("plantScreen.about") : ""}${String(quantity.value)} ${t("plantScreen.plantsCount", { count: quantity.value })}`;
 }
 
 function extractionQuantityExplanation(group: PlantGroupResponse): string {
@@ -759,8 +759,8 @@ function Detail({
               label: recordName(
                 value,
                 record.kind === "plant"
-                  ? "Unlabelled plant"
-                  : "Unlabelled plant group",
+                  ? t("plantScreen.unlabelledPlant")
+                  : t("plantScreen.unlabelledPlantGroup"),
               ),
             },
           ]}
@@ -791,8 +791,9 @@ function Detail({
                 ]
               : [
                   {
-                    label: t("plantScreen.plants2"),
-                    value: quantityLabel(record) ?? "Quantity unknown",
+                    label: t("plantScreen.plantsLowercase"),
+                    value:
+                      quantityLabel(record) ?? t("plantScreen.quantityUnknown"),
                   },
                   {
                     label: t("plantScreen.extracted"),
@@ -833,14 +834,18 @@ function Detail({
           }
           label={
             <SpecimenLabel
-              kind={record.kind === "plant" ? "Plant" : "Plant group"}
+              kind={
+                record.kind === "plant"
+                  ? t("plantScreen.plantCapitalized")
+                  : t("plantScreen.plantGroupCapitalized")
+              }
               rows={specimenRows}
             />
           }
           eyebrow={
             record.kind === "plant"
-              ? t("plantScreen.plant2")
-              : t("plantScreen.plantGroup2")
+              ? t("plantScreen.plantCapitalized")
+              : t("plantScreen.plantGroupCapitalized")
           }
           title={recordName(
             value,
@@ -868,7 +873,9 @@ function Detail({
               kind={record.kind === "plant" ? "plants" : "plant-groups"}
               id={value.id}
               current={
-                record.kind === "plant" ? "This Plant" : "This Plant group"
+                record.kind === "plant"
+                  ? t("plantScreen.thisPlant")
+                  : t("plantScreen.thisPlantGroup")
               }
               fullHref={`#/${route}/${value.id}?tab=lineage`}
               onLineageTab={tab === "lineage"}
@@ -978,8 +985,8 @@ function Detail({
               label: recordName(
                 value,
                 record.kind === "plant"
-                  ? "Unlabelled plant"
-                  : "Unlabelled plant group",
+                  ? t("plantScreen.unlabelledPlant")
+                  : t("plantScreen.unlabelledPlantGroup"),
               ),
             }}
             onDone={() => {
@@ -1072,9 +1079,12 @@ function Detail({
                       ...(record.kind === "group"
                         ? [
                             {
-                              label: t("plantScreen.extractedPlants2", {
-                                count: extractedPlants.length,
-                              }),
+                              label: t(
+                                "plantScreen.countExtractedPlantsCount",
+                                {
+                                  count: extractedPlants.length,
+                                },
+                              ),
                               href: `#/${route}/${value.id}?tab=lineage`,
                               onClick: () => {
                                 setTab("lineage");
@@ -1119,7 +1129,7 @@ function Detail({
                       ...(counts
                         ? [
                             {
-                              label: t("plantScreen.harvests2", {
+                              label: t("plantScreen.countHarvestsCount", {
                                 count: counts.harvests,
                               }),
                               // No filtered Harvest list exists: one harvest opens directly,
@@ -1953,7 +1963,7 @@ export function PlantScreen({
     kind:
       record.kind === "plant" ? ("plant" as const) : ("plant_group" as const),
     id: record.value.id,
-    label: `${record.kind === "plant" ? "Plant" : "Plant group"} · ${recordName(record.value, record.value.botanical_identity.display_label)}`,
+    label: `${record.kind === "plant" ? t("plantScreen.plantCapitalized") : t("plantScreen.plantGroupCapitalized")} · ${recordName(record.value, record.value.botanical_identity.display_label)}`,
     eligible: record.value.lifecycle === "active",
   }));
   const bulk = useBulkSelection(
@@ -2537,7 +2547,12 @@ export function PlantScreen({
         setForm(nextForm);
         setSave({
           status: "success",
-          message: `${formKind === "plant" ? "Plant" : "Plant group"} was added to the collection. Add the next one.`,
+          message: t("plantScreen.wasAddedToTheCollection", {
+            value:
+              formKind === "plant"
+                ? t("plantScreen.plantCapitalized")
+                : t("plantScreen.plantGroupCapitalized"),
+          }),
         });
         window.setTimeout(focusCreation, 0);
         return;
@@ -2551,8 +2566,18 @@ export function PlantScreen({
       setSave({
         status: "success",
         message: wasCreating
-          ? `${formKind === "plant" ? "Plant" : "Plant group"} was added to the collection.`
-          : `${formKind === "plant" ? "Plant" : "Plant group"} changes were saved.`,
+          ? t("plantScreen.valueWasAddedToTheCollection", {
+              value:
+                formKind === "plant"
+                  ? t("plantScreen.plantCapitalized")
+                  : t("plantScreen.plantGroupCapitalized"),
+            })
+          : t("plantScreen.changesWereSaved", {
+              value:
+                formKind === "plant"
+                  ? t("plantScreen.plantCapitalized")
+                  : t("plantScreen.plantGroupCapitalized"),
+            }),
       });
       if (!edit.modal)
         setRecordRoute(
@@ -2648,7 +2673,7 @@ export function PlantScreen({
               key={`new-${formKind ?? ""}-sowing`}
               label={t("plantScreen.originatingSowing")}
               placeholder={t("plantScreen.notRecorded")}
-              help="Optional. Choose the Sowing this came from to keep its lineage."
+              help={t("plantScreen.optionalChooseTheSowingThis")}
               disabled={pending}
               value={form.sowingId}
               onChange={(value) => {
@@ -2691,7 +2716,7 @@ export function PlantScreen({
           <ReferencePicker
             id="plant-supplier"
             label={t("plantScreen.supplier")}
-            help="Supplier does not establish biological origin."
+            help={t("plantScreen.supplierDoesNotEstablishBiological")}
             placeholder={t("plantScreen.notRecorded")}
             disabled={pending}
             choices={references.suppliers.map((supplier) => ({
@@ -2710,7 +2735,7 @@ export function PlantScreen({
             <ReferencePicker
               id="plant-provenance"
               label={t("plantScreen.materialProvenance")}
-              help="Where the material originated or was collected."
+              help={t("plantScreen.whereTheMaterialOriginatedOr")}
               placeholder={t("plantScreen.notRecorded")}
               disabled={pending}
               choices={references.places.map((place) => ({
@@ -2785,7 +2810,7 @@ export function PlantScreen({
                 chooseCreationKind("plant");
               }}
             >
-              <strong>{t("plantScreen.plant2")}</strong>
+              <strong>{t("plantScreen.plantCapitalized")}</strong>
               <span>{t("plantScreen.oneIndividuallyTrackedSpecimen")}</span>
             </button>
             <button
@@ -2794,7 +2819,7 @@ export function PlantScreen({
                 chooseCreationKind("group");
               }}
             >
-              <strong>{t("plantScreen.plantGroup2")}</strong>
+              <strong>{t("plantScreen.plantGroupCapitalized")}</strong>
               <span>{t("plantScreen.multipleIndividualsManagedAsOne")}</span>
             </button>
           </div>
@@ -2826,25 +2851,28 @@ export function PlantScreen({
               ...(extractionSource
                 ? [
                     {
-                      label: recordName(extractionSource, "Source Plant group"),
+                      label: recordName(
+                        extractionSource,
+                        t("plantScreen.sourcePlantGroup"),
+                      ),
                       href: `#/plant-groups/${extractionSource.id}`,
                     },
                   ]
                 : []),
               {
                 label: extractionSource
-                  ? "Extract plant"
+                  ? t("plantScreen.extractPlant")
                   : selected
-                    ? "Edit record"
-                    : "New record",
+                    ? t("plantScreen.editRecord")
+                    : t("plantScreen.newRecord"),
               },
             ]}
           />
           <DetailHeader
             eyebrow={
               formKind === "plant"
-                ? t("plantScreen.plant2")
-                : t("plantScreen.plantGroup2")
+                ? t("plantScreen.plantCapitalized")
+                : t("plantScreen.plantGroupCapitalized")
             }
             title={
               extractionSource
@@ -2864,7 +2892,10 @@ export function PlantScreen({
                   items={[
                     {
                       label: t("plantScreen.record"),
-                      value: recordName(selected.value, "Unlabelled record"),
+                      value: recordName(
+                        selected.value,
+                        t("plantScreen.unlabelledRecord"),
+                      ),
                     },
                     {
                       label: t("plantScreen.botanicalIdentity"),
@@ -2889,7 +2920,7 @@ export function PlantScreen({
                   <a href={`#/plant-groups/${extractionSource.id}`}>
                     {recordName(
                       extractionSource,
-                      t("plantScreen.unlabelledPlantGroup2"),
+                      t("plantScreen.unlabelledPlantGroupCapitalized"),
                     )}
                   </a>
                 </dd>
@@ -2974,7 +3005,7 @@ export function PlantScreen({
                         <ReferencePicker
                           key={`${selectedKey ?? "new"}-${formKind}-identity`}
                           label={t("plantScreen.botanicalIdentity")}
-                          help="A shared botanical identity keeps the botanical name consistent across records; it does not establish lineage."
+                          help={t("plantScreen.aSharedBotanicalIdentityKeeps")}
                           required
                           disabled={pending}
                           value={form.botanicalIdentityId}
@@ -3201,7 +3232,9 @@ export function PlantScreen({
                             <ReferencePicker
                               id="plant-supplier"
                               label={t("plantScreen.supplier")}
-                              help="Supplier does not establish biological origin."
+                              help={t(
+                                "plantScreen.supplierDoesNotEstablishBiological",
+                              )}
                               placeholder={t("plantScreen.notRecorded")}
                               disabled={pending}
                               choices={references.suppliers.map((supplier) => ({
@@ -3217,7 +3250,9 @@ export function PlantScreen({
                             <ReferencePicker
                               id="plant-provenance"
                               label={t("plantScreen.materialProvenance")}
-                              help="Where the material originated or was collected."
+                              help={t(
+                                "plantScreen.whereTheMaterialOriginatedOr",
+                              )}
                               placeholder={t("plantScreen.notRecorded")}
                               disabled={pending}
                               choices={references.places.map((place) => ({
@@ -3490,7 +3525,7 @@ export function PlantScreen({
                         type: "all",
                       });
                     }}
-                    name="Plants"
+                    name={t("plantScreen.plants")}
                     search={
                       <DirectorySearch
                         hideLabel
@@ -3592,8 +3627,8 @@ export function PlantScreen({
                               label: t("plantScreen.lifecycle"),
                               value:
                                 lifecycleFilter === "active"
-                                  ? "Active"
-                                  : "History",
+                                  ? t("plantScreen.active")
+                                  : t("plantScreen.history"),
                               onRemove: () => {
                                 setLifecycleFilter("all");
                               },
@@ -3605,7 +3640,9 @@ export function PlantScreen({
                             {
                               label: t("plantScreen.recordType"),
                               value:
-                                typeFilter === "plant" ? "Plants" : "Groups",
+                                typeFilter === "plant"
+                                  ? t("plantScreen.plants")
+                                  : t("plantScreen.groups"),
                               onRemove: () => {
                                 setTypeFilter("all");
                               },
@@ -3640,7 +3677,7 @@ export function PlantScreen({
               <div role="alert">
                 <p>{extractionRouteError}</p>
                 <ActionLink icon="back" href="#/plants">
-                  {t("plantScreen.backToPlants2")}
+                  {t("plantScreen.backToPlantsPlain")}
                 </ActionLink>
               </div>
             )}
@@ -3800,7 +3837,7 @@ export function PlantScreen({
                                 summary={
                                   <>
                                     {record.kind === "plant"
-                                      ? t("plantScreen.plant2")
+                                      ? t("plantScreen.plantCapitalized")
                                       : t("plantScreen.group")}
                                     {record.kind === "group" && (
                                       <strong

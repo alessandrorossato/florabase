@@ -203,7 +203,7 @@ const fieldLabels: Record<string, string> = {
   direct_origin_detail: t("api.otherOriginDetail"),
   supplier_id: t("api.supplier"),
   material_provenance_place_id: t("api.materialProvenance"),
-  provenance_site_id: "ProvenanceSite",
+  provenance_site_id: t("api.provenancesite"),
   location_id: t("api.currentLocation"),
   collection_entry_date: t("api.collectionEntryDate"),
   lifecycle: t("api.lifecycle"),
@@ -233,7 +233,9 @@ export function plantValidationMessages(error: ApiError): string[] {
           return t("api.checkQuantityAndLifecycleExact");
         if (lower.includes("origin")) return t("api.chooseEitherAKnownSowing");
         if (lower.includes("not found"))
-          return `${label ?? "A selected reference"} no longer exists. Refresh the choices and select it again.`;
+          return t("api.noLongerExistsRefreshThe", {
+            value: label ?? t("api.aSelectedReference"),
+          });
         return label
           ? t("api.checkAndTryAgain", {
               localeLowerCase: label.toLocaleLowerCase(),
