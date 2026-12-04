@@ -12,6 +12,7 @@ from florabase.bulk.api import router as bulk_router
 from florabase.bulk.care_api import router as bulk_care_router
 from florabase.collection_photos.api import router as collection_photos_router
 from florabase.collection_views.api import router as collection_views_router
+from florabase.core.request_id import InternalErrorResponse
 from florabase.crosses.api import external_router as external_parents_router
 from florabase.crosses.api import pedigree_routers
 from florabase.crosses.api import router as crosses_router
@@ -50,7 +51,10 @@ from florabase.sowings.api import router as sowings_router
 from florabase.suppliers.api import router as suppliers_router
 from florabase.taxonomy.api import router as taxonomy_router
 
-api_router = APIRouter(prefix="/api/v1")
+api_router = APIRouter(
+    prefix="/api/v1",
+    responses={500: {"model": InternalErrorResponse}},
+)
 api_router.include_router(health_router)
 api_router.include_router(system_router)
 api_router.include_router(auth_router)

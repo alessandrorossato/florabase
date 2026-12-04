@@ -13,6 +13,8 @@ from starlette.requests import ClientDisconnect
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from florabase.core.request_id import get_request_id
+
 logger = logging.getLogger(__name__)
 
 AUTH_MUTATIONS = frozenset(
@@ -26,9 +28,12 @@ STRICT_JSON_PATHS = frozenset({PASSWORD_PATH, DEVICE_SESSIONS_PATH})
 
 
 def auth_error(status_code: int, detail: str | dict[str, str]) -> JSONResponse:
-    return JSONResponse(
-        {"detail": detail}, status_code=status_code, headers={"Cache-Control": "no-store"}
-    )
+    body: dict[str, Any] = {"detail": detail}
+    if status_code >= 500:
+        request_id = get_request_id()
+        if request_id is not None:
+            body["request_id"] = request_id
+    return JSONResponse(body, status_code=status_code, headers={"Cache-Control": "no-store"})
 
 
 def password_error(code: str, message: str) -> dict[str, str]:
@@ -157,7 +162,9 @@ class AuthSafetyMiddleware:
         except ClientDisconnect:
             return
         except Exception:
-            logger.error("auth_%s failed", path.rsplit("/", 1)[1])
+            request_id = get_request_id()
+            extra = {"request_id": request_id} if request_id is not None else None
+            logger.error("auth_%s failed", path.rsplit("/", 1)[1], extra=extra)
             if not started:
                 await auth_error(500, "Authentication operation failed")(scope, receive, send)
             else:

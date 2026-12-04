@@ -2,6 +2,46 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-04 — Request identifier correlation and unhandled-error logging (`ENG-04`, backend + nginx)
+
+- On `feat/eng-04-request-id` from `origin/main` `4e673ce0` (writer `neon-eng-04`; no migration;
+  `ENG-04` registered right after `ENG-03` in `docs/features.json` as `in_progress` pending the
+  post-`I18N-001` frontend error-reference view, and in `docs/release/scope-v1.json` as
+  `best-effort`).
+- Backend (`backend/src/florabase/core/request_id.py`, `core/logging.py`, `core/cors.py`,
+  `auth/http_safety.py`, `auth/api.py`, `api/router.py`, `main.py`):
+  - Added pure-ASGI `RequestIdMiddleware` (outermost) accepting incoming `X-Request-ID` matching
+    `^[A-Za-z0-9._-]{8,64}$` or generating a `uuid7()`, binding `request_id_var` (`ContextVar`,
+    reset in `finally`), echoing `X-Request-ID` on every HTTP response, and exposing it on both
+    `CORSMiddleware` and `NativeAppCorsMiddleware`.
+  - Added pure-ASGI `UnhandledErrorMiddleware` (inside CORS/request-id, outside
+    `AuthSafetyMiddleware`) logging one structured `ERROR` entry (`request_id`, `method`, `route`
+    template or query-free path, `exception_type`, traceback; zero headers/cookies/query/body) and
+    returning `500` `{"detail": "Internal server error", "request_id": ...}` without re-raising
+    when response headers have not started (if already streaming, logs once and re-raises).
+    `AuthSafetyMiddleware` `500` responses also include `request_id` in their body and safe log.
+  - Added `RequestIdLogFilter`, extended `JsonFormatter` and text log format, and re-parented
+    `uvicorn`/`uvicorn.error`/`uvicorn.access` onto root in `configure_logging()` while preserving
+    `AuthAccessFilter` and `HealthProbeAccessFilter`.
+  - Added `InternalErrorResponse` (`responses={500: ...}` on `api_router`) and optional
+    `request_id` on `AuthErrorResponse`; regenerated `backend/openapi.json` and
+    `frontend/src/api/schema.d.ts`.
+- Nginx (`frontend/nginx.conf`): mapped valid incoming `X-Request-ID` or `$request_id` into
+  `$florabase_request_id`, forwarded via `proxy_set_header`, emitted once via
+  `proxy_hide_header` + server-level `add_header ... always` with `add_header_inherit merge`, and
+  added query-free `florabase_access` / `florabase_auth` log formats carrying
+  `request_id=$florabase_request_id`.
+- Docs & tests: added `backend/tests/test_request_id.py` (registered in
+  `scripts/verification-impact.json`), nginx contract assertions in
+  `scripts/test-workflow-helpers.sh`, and request-ID lookup instructions in
+  `docs/operate/installation.md`.
+- Checks: `ruff check .`, `ruff format --check .`, `mypy` (467 files), full backend unit suite
+  (1,602 passed, 90.50% coverage), `make api-check`, `scripts/check-features.py`, `make doc-links`,
+  `make test-verification-impact`, `make test-workflow-helpers`, and live `nginx/nginx-unprivileged:1.30.7`
+  smoke (`/` / `/index.html` / `/sw.js` / `/release.json` / `/api/` 200 & 502 / `/api/v1/auth/`).
+- Open: merge `origin/main` after `I18N-001` lands, add the frontend error-reference view + Vitest
+  test, flip `ENG-04` to `implemented`, and run final checks + canonical FULL.
+
 ## 2026-12-04 — BETA-SECURITY-001 Alpine OpenSSL + BusyBox refresh (PostgreSQL `.7`)
 
 - On `fix/alpine-openssl-busybox` from `origin/main` `6022c4d` (writer `neon-alpine-openssl-busybox`):
