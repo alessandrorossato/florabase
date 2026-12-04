@@ -211,7 +211,7 @@ export function SavedViews({
       className="saved-views__panel"
     >
       <h3>
-        {t("savedViews.savedViews2")}
+        {t("savedViews.savedViewsPlain")}
         {allSurfaces
           ? t("savedViews.acrossFlorabase")
           : ` · ${surfaceLabels[surface]}`}
@@ -293,7 +293,7 @@ export function SavedViews({
                       open(view);
                     }}
                   >
-                    {t("savedViews.open2")}
+                    {t("savedViews.openPlain")}
                   </button>
                   <button
                     type="button"
@@ -303,7 +303,7 @@ export function SavedViews({
                       begin({ kind: "rename", view });
                     }}
                   >
-                    {t("savedViews.rename2")}
+                    {t("savedViews.renamePlain")}
                   </button>
                   {view.surface === surface && meaningful && (
                     <button
@@ -316,7 +316,7 @@ export function SavedViews({
                         begin({ kind: "update", view });
                       }}
                     >
-                      {t("savedViews.updateWithCurrentView2")}
+                      {t("savedViews.updateWithCurrentViewPlain")}
                     </button>
                   )}
                   <button
@@ -327,7 +327,7 @@ export function SavedViews({
                       begin({ kind: "delete", view });
                     }}
                   >
-                    {t("savedViews.delete2")}
+                    {t("savedViews.deletePlain")}
                   </button>
                 </div>
               </li>
@@ -388,7 +388,7 @@ export function SavedViews({
             setExpanded((value) => !value);
           }}
         >
-          {t("savedViews.savedViews2")}
+          {t("savedViews.savedViewsPlain")}
           {allSurfaces && presentation === "inline"
             ? t("savedViews.allSurfaces")
             : ""}
@@ -403,7 +403,7 @@ export function SavedViews({
       {expanded &&
         (presentation === "dialog" ? (
           <TaskDialog
-            title={t("savedViews.savedViews2")}
+            title={t("savedViews.savedViewsPlain")}
             className="saved-views-dialog"
             dismissOnBackdrop
             onClose={() => {
@@ -423,7 +423,7 @@ export function SavedViews({
               : action.kind === "rename"
                 ? t("savedViews.renameSavedView")
                 : action.kind === "update"
-                  ? t("savedViews.updateWithCurrentView2")
+                  ? t("savedViews.updateWithCurrentViewPlain")
                   : t("savedViews.deleteSavedView")
           }
           onClose={() => {
@@ -441,7 +441,7 @@ export function SavedViews({
                 : action.kind === "rename"
                   ? t("savedViews.renameSavedView")
                   : action.kind === "update"
-                    ? t("savedViews.updateWithCurrentView2")
+                    ? t("savedViews.updateWithCurrentViewPlain")
                     : t("savedViews.deleteSavedView")}
             </h3>
             <p>
