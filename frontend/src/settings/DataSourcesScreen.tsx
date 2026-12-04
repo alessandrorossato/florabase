@@ -16,20 +16,20 @@ const t = getT(settingsCatalog);
 
 const sources = [
   {
-    name: "World Flora Online (WFO)",
-    use: "Taxonomy: accepted names and classification",
-    access:
-      "Local reviewed snapshot; provisioned automatically in the background when enabled, or mounted manually",
+    name: t("dataSourcesScreen.worldFloraOnlineWfo"),
+    use: t("dataSourcesScreen.taxonomyAcceptedNamesAndClassification"),
+    access: t(
+      "dataSourcesScreen.localReviewedSnapshotProvisionedAutomatically",
+    ),
     licence: "CC0",
     where: "#/taxonomy",
     website: "https://www.worldfloraonline.org/",
     dataset: "https://doi.org/10.5281/zenodo.20782718",
   },
   {
-    name: "Kew WCVP",
-    use: "Reviewable native-range proposals",
-    access:
-      "Local sealed index; provisioned automatically in the background when enabled, or mounted manually",
+    name: t("dataSourcesScreen.kewWcvp"),
+    use: t("dataSourcesScreen.reviewableNativeRangeProposals"),
+    access: t("dataSourcesScreen.localSealedIndexProvisionedAutomatically"),
     licence: "CC BY 3.0",
     where: "#/native-ranges",
     website: "https://powo.science.kew.org/about-wcvp",
@@ -37,38 +37,37 @@ const sources = [
   },
   {
     name: "GBIF",
-    use: "Reference links on botanical identities and occurrence evidence for one identity at a time",
-    access:
-      "Online, only when you search, confirm or refresh a GBIF link, or press Load on a confirmed link",
-    licence: "Per dataset",
+    use: t("dataSourcesScreen.referenceLinksOnBotanicalIdentities"),
+    access: t("dataSourcesScreen.onlineOnlyWhenYouSearch"),
+    licence: t("dataSourcesScreen.perDataset"),
     where: "#/species-distribution",
     website: "https://www.gbif.org/",
     dataset: "https://techdocs.gbif.org/en/openapi/",
   },
   {
-    name: "Natural Earth",
-    use: "Map boundaries for overview maps",
-    access: "Bundled with Florabase, works offline",
-    licence: "Public domain",
+    name: t("dataSourcesScreen.naturalEarth"),
+    use: t("dataSourcesScreen.mapBoundariesForOverviewMaps"),
+    access: t("dataSourcesScreen.bundledWithFlorabaseWorksOffline"),
+    licence: t("dataSourcesScreen.publicDomain"),
     where: "#/map",
     website: "https://www.naturalearthdata.com/",
     dataset:
       "https://www.naturalearthdata.com/downloads/110m-cultural-vectors/110m-admin-0-details/",
   },
   {
-    name: "OpenStreetMap tiles",
-    use: "Optional street-level basemap",
-    access: "Off unless the operator enables it in runtime-config.js",
-    licence: "ODbL, provider policy applies",
+    name: t("dataSourcesScreen.openstreetmapTiles"),
+    use: t("dataSourcesScreen.optionalStreetLevelBasemap"),
+    access: t("dataSourcesScreen.offUnlessTheOperatorEnables"),
+    licence: t("dataSourcesScreen.odblProviderPolicyApplies"),
     where: "#/map",
     website: "https://www.openstreetmap.org/copyright",
     dataset: "https://operations.osmfoundation.org/policies/tiles/",
   },
   {
-    name: "Your own data (CSV)",
-    use: "Bulk import and export of collection records",
-    access: "Guided import with preview; nothing is written before you confirm",
-    licence: "Yours",
+    name: t("dataSourcesScreen.yourOwnDataCsv"),
+    use: t("dataSourcesScreen.bulkImportAndExportOf"),
+    access: t("dataSourcesScreen.guidedImportWithPreviewNothing"),
+    licence: t("dataSourcesScreen.yours"),
     where: "#/import-export",
   },
 ] as const;
@@ -143,7 +142,7 @@ export function DataSourcesScreen() {
                 </p>
                 <dl className="reference-status-list">
                   <div className="reference-status-row">
-                    <dt>{t("dataSourcesScreen.worldFloraOnlineWfo2026")}</dt>
+                    <dt>{t("dataSourcesScreen.worldFloraOnlineWfoRelease")}</dt>
                     <dd>
                       <span
                         className={`reference-status-badge reference-status-badge--${statusTone(references.wfo)}`}
@@ -199,7 +198,7 @@ export function DataSourcesScreen() {
                             name: source.name,
                           })}
                         >
-                          {t("dataSourcesScreen.website2")}
+                          {t("dataSourcesScreen.websitePlain")}
                         </a>
                       )}
                       {"dataset" in source && (
@@ -213,7 +212,7 @@ export function DataSourcesScreen() {
                               name: source.name,
                             })}
                           >
-                            {t("dataSourcesScreen.dataSource2")}
+                            {t("dataSourcesScreen.dataSourcePlain")}
                           </a>
                         </>
                       )}

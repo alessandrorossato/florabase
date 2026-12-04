@@ -409,14 +409,19 @@ export function AccountScreen({
                     [
                       [
                         "current",
-                        "Current password",
+                        t("accountScreen.currentPassword"),
                         currentInput,
                         "current-password",
                       ],
-                      ["new", "New password", newInput, "new-password"],
+                      [
+                        "new",
+                        t("accountScreen.newPassword"),
+                        newInput,
+                        "new-password",
+                      ],
                       [
                         "confirm",
-                        "Confirm new password",
+                        t("accountScreen.confirmNewPassword"),
                         confirmInput,
                         "new-password",
                       ],
@@ -557,7 +562,7 @@ export function AccountScreen({
                     >
                       {revokingId === item.id
                         ? t("accountScreen.revoking")
-                        : t("accountScreen.revoke2")}
+                        : t("accountScreen.revokePlain")}
                     </button>
                   </li>
                 ))}
