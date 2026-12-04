@@ -26,7 +26,7 @@
   "botanicalIdentityCover.licenceUrl": "Licence URL",
   "botanicalIdentityCover.loadingIdentityCover": "Loading identity cover…",
   "botanicalIdentityCover.localMediaDeletionIsPending": "Local media deletion is pending; replace this cover.",
-  "botanicalIdentityCover.localMediaDeletionIsPending2": "Local media deletion is pending. Its protected content is not displayed. Remove or replace this cover reference; asset cleanup is a separate action in Media.",
+  "botanicalIdentityCover.localMediaDeletionIsPendingIts": "Local media deletion is pending. Its protected content is not displayed. Remove or replace this cover reference; asset cleanup is a separate action in Media.",
   "botanicalIdentityCover.locallyManagedCover": "Locally managed cover",
   "botanicalIdentityCover.manageCover": "Manage cover",
   "botanicalIdentityCover.moreInformationAboutImageCredit": "More information about image credit and licence",

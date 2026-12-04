@@ -748,7 +748,7 @@ export function BotanicalIdentityCover({
           <div ref={mediaTarget} className="identity-cover__image-frame">
             {cover.kind === "local" && cover.deletion_pending ? (
               <div className="notice notice--error">
-                {t("botanicalIdentityCover.localMediaDeletionIsPending2")}
+                {t("botanicalIdentityCover.localMediaDeletionIsPendingIts")}
               </div>
             ) : broken || media.failed ? (
               <div className="notice notice--error" role="alert">
