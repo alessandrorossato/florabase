@@ -4,6 +4,9 @@ import {
   requestJson,
   type ProtectedRequestCapability,
 } from "../auth/api";
+import { getT } from "../i18n";
+import { locationsCatalog } from "../i18n/catalogs/locations";
+const t = getT(locationsCatalog);
 
 export type LocationCreate = components["schemas"]["LocationCreate"];
 export type LocationUpdate = components["schemas"]["LocationUpdate"];
@@ -17,22 +20,22 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export function locationValidationMessages(error: ApiError): string[] {
   if (!isRecord(error.body) || !Array.isArray(error.body.detail))
-    return ["Check the location details and try again."];
+    return [t("api.checkTheLocationDetailsAnd")];
   const detail = error.body as HTTPValidationError;
   return Array.from(
     new Set(
       (detail.detail ?? []).map((item) => {
         const field = item.loc.at(-1);
         if (field === "name" && item.msg.toLowerCase().includes("blank"))
-          return "Name cannot be blank.";
+          return t("api.nameCannotBeBlank");
         if (
           field === "name" &&
           item.msg.toLowerCase().includes("control character")
         )
-          return "Name contains an unsupported character.";
+          return t("api.nameContainsAnUnsupportedCharacter");
         if (field === "name" && item.type === "string_too_long")
-          return "Name is too long.";
-        return "Check the location details and try again.";
+          return t("api.nameIsTooLong");
+        return t("api.checkTheLocationDetailsAnd");
       }),
     ),
   );
@@ -41,22 +44,20 @@ export function locationValidationMessages(error: ApiError): string[] {
 export function locationConflictMessage(error: ApiError): string | null {
   if (!isRecord(error.body) || !isRecord(error.body.detail)) return null;
   const code = error.body.detail.code;
-  if (code === "location_cycle")
-    return "That parent would create a hierarchy cycle. Choose another location.";
+  if (code === "location_cycle") return t("api.thatParentWouldCreateA");
   if (code === "location_active_descendants")
-    return "Retire active descendants before retiring this location.";
+    return t("api.retireActiveDescendantsBeforeRetiring");
   if (code === "location_retired_ancestor")
-    return "Reactivate retired ancestors before making this location active.";
+    return t("api.reactivateRetiredAncestorsBeforeMaking");
   if (code === "location_parent_not_found")
-    return "The selected parent no longer exists. Refresh the directory and choose again.";
+    return t("api.theSelectedParentNoLonger");
   if (code === "location_scope_in_use")
     return typeof error.body.detail.message === "string"
       ? error.body.detail.message
-      : "That scope is still used by collection records.";
+      : t("api.thatScopeIsStillUsed");
   if (code === "location_has_children")
-    return "Move or delete child Locations before deleting this Location.";
-  if (code === "location_in_use")
-    return "This Location is retained by collection or Event history and cannot be deleted.";
+    return t("api.moveOrDeleteChildLocations");
+  if (code === "location_in_use") return t("api.thisLocationIsRetainedBy");
   return null;
 }
 

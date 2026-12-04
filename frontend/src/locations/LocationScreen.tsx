@@ -59,6 +59,9 @@ import {
   type LocationUpdate,
   type LocationUsageScope,
 } from "./api";
+import { getT } from "../i18n";
+import { locationsCatalog } from "../i18n/catalogs/locations";
+const t = getT(locationsCatalog);
 
 type DirectoryState =
   | { status: "loading" }
@@ -94,12 +97,12 @@ function payloadFrom(form: HTMLFormElement): LocationCreate {
 }
 
 const scopeLabels: Record<LocationUsageScope, string> = {
-  plants: "Plants",
-  sowings: "Sowings",
-  seed_lots: "Seed lots",
-  harvest_inventory: "Stored material",
-  vegetative_lots: "Vegetative lots",
-  propagation_attempts: "Rooting attempts",
+  plants: t("locationScreen.plants"),
+  sowings: t("locationScreen.sowings"),
+  seed_lots: t("locationScreen.seedLots"),
+  harvest_inventory: t("locationScreen.storedMaterial"),
+  vegetative_lots: t("locationScreen.vegetativeLots"),
+  propagation_attempts: t("locationScreen.rootingAttempts"),
 };
 
 const allScopes: LocationUsageScope[] = [
@@ -121,13 +124,13 @@ const recordKinds = [
   "propagation_attempts",
 ] as const;
 const recordLabels = {
-  plants: "Plants",
-  plant_groups: "Plant groups",
-  sowings: "Sowings",
-  seed_lots: "Seed lots",
-  harvest_inventory: "Stored material",
-  vegetative_lots: "Vegetative lots",
-  propagation_attempts: "Rooting attempts",
+  plants: t("locationScreen.plants"),
+  plant_groups: t("locationScreen.plantGroups"),
+  sowings: t("locationScreen.sowings"),
+  seed_lots: t("locationScreen.seedLots"),
+  harvest_inventory: t("locationScreen.storedMaterial"),
+  vegetative_lots: t("locationScreen.vegetativeLots"),
+  propagation_attempts: t("locationScreen.rootingAttempts"),
 };
 
 function CompactUsage({
@@ -143,7 +146,7 @@ function CompactUsage({
   return (
     <span className="location-compact-usage">
       {occupied.length === 0 ? (
-        <small>No collection records</small>
+        <small>{t("locationScreen.noCollectionRecords")}</small>
       ) : (
         occupied.map((kind) => {
           const direct = location.direct_usage[kind]?.total ?? 0;
@@ -152,11 +155,23 @@ function CompactUsage({
           return (
             <span
               key={kind}
-              aria-label={`${recordLabels[kind]}: ${String(inclusive)} including sublocations, ${String(direct)} directly here`}
+              aria-label={t(
+                "locationScreen.includingSublocationsDirectlyHere",
+                {
+                  value: recordLabels[kind],
+                  inclusive: String(inclusive),
+                  direct: String(direct),
+                },
+              )}
             >
               {recordLabels[kind]} <strong>{inclusive}</strong>
               {inclusive !== direct && " incl."}
-              {comparison && <small> · {direct} directly here</small>}
+              {comparison && (
+                <small>
+                  {" "}
+                  {t("locationScreen.directlyHere", { direct: String(direct) })}
+                </small>
+              )}
             </span>
           );
         })
@@ -168,17 +183,16 @@ function CompactUsage({
 function CollectionUsage({ location }: { location: LocationResponse }) {
   return (
     <section className="record-section" aria-labelledby="location-usage-title">
-      <h4 id="location-usage-title">Collection usage</h4>
+      <h4 id="location-usage-title">{t("locationScreen.collectionUsage")}</h4>
       <p className="field-help">
-        Record counts. Totals include retained historical records; active counts
-        are shown in parentheses.
+        {t("locationScreen.recordCountsTotalsIncludeRetained")}
       </p>
       <table className="location-usage-table">
         <thead>
           <tr>
-            <th scope="col">Record type</th>
-            <th scope="col">Directly here</th>
-            <th scope="col">Including sublocations</th>
+            <th scope="col">{t("locationScreen.recordType")}</th>
+            <th scope="col">{t("locationScreen.directlyHere2")}</th>
+            <th scope="col">{t("locationScreen.includingSublocations")}</th>
           </tr>
         </thead>
         <tbody>
@@ -190,8 +204,10 @@ function CollectionUsage({ location }: { location: LocationResponse }) {
                 location.usage_including_descendants,
               ].map((usage, index) => (
                 <td key={index}>
-                  {usage[kind]?.total ?? 0} total ({usage[kind]?.active ?? 0}{" "}
-                  active)
+                  {t("locationScreen.totalActive", {
+                    value: String(usage[kind]?.total ?? 0),
+                    value2: String(usage[kind]?.active ?? 0),
+                  })}
                 </td>
               ))}
             </tr>
@@ -199,14 +215,15 @@ function CollectionUsage({ location }: { location: LocationResponse }) {
         </tbody>
       </table>
       <p className="field-help">
-        Including sublocations counts this location and every location beneath
-        it.
+        {t("locationScreen.includingSublocationsCountsThisLocation")}
       </p>
       <div className="actions">
-        <a href="#/plants">Browse plants and groups</a>
-        <a href="#/sowings">Browse sowings</a>
-        <a href="#/seeds">Browse seed lots</a>
-        <a href="#/harvests?tab=stored-material">Browse stored material</a>
+        <a href="#/plants">{t("locationScreen.browsePlantsAndGroups")}</a>
+        <a href="#/sowings">{t("locationScreen.browseSowings")}</a>
+        <a href="#/seeds">{t("locationScreen.browseSeedLots")}</a>
+        <a href="#/harvests?tab=stored-material">
+          {t("locationScreen.browseStoredMaterial")}
+        </a>
       </div>
     </section>
   );
@@ -232,10 +249,10 @@ function ScopeFields({
       aria-describedby={helpId}
     >
       <FieldLabel as="legend" required>
-        Used for
+        {t("locationScreen.usedFor")}
       </FieldLabel>
       <p className="field-help" id={helpId}>
-        Choose at least one. Scopes are explicit and do not inherit.
+        {t("locationScreen.chooseAtLeastOneScopes")}
       </p>
       {allScopes.map((scope) => (
         <label key={scope}>
@@ -305,9 +322,9 @@ function ParentField({
         />
         <input type="hidden" name="parent_choice" value={parentValue} />
         <ReferencePicker
-          label="Parent location"
+          label={t("locationScreen.parentLocation")}
           choices={[
-            { id: "root", label: "No parent (root location)" },
+            { id: "root", label: t("locationScreen.noParentRootLocation") },
             ...candidates.map((location) => ({
               id: location.id,
               label: `${location.display_path}${location.retired_at ? " (retired)" : ""}`,
@@ -324,9 +341,9 @@ function ParentField({
     <ReferencePicker
       id={id}
       name="parent_id"
-      label="Parent location"
+      label={t("locationScreen.parentLocation")}
       openOnFocus={false}
-      placeholder="No parent (root location)"
+      placeholder={t("locationScreen.noParentRootLocation")}
       choices={candidates.map((location) => ({
         id: location.id,
         label: location.display_path,
@@ -362,7 +379,7 @@ function LocationTree({
   return (
     <ul
       tabIndex={parentId ? undefined : 0}
-      aria-label={parentId ? undefined : "Location hierarchy"}
+      aria-label={parentId ? undefined : t("locationScreen.locationHierarchy")}
       className={
         !parentId
           ? "location-tree"
@@ -415,7 +432,7 @@ function LocationTree({
                       className="location-path"
                       title={location.display_path}
                     >
-                      Within{" "}
+                      {t("locationScreen.within")}{" "}
                       {
                         locations.find((item) => item.id === location.parent_id)
                           ?.name
@@ -428,20 +445,26 @@ function LocationTree({
                   <ActionLink
                     className="ui-directory-quick-action"
                     icon="document"
-                    title="Open details"
-                    aria-label={`Open details ${location.name}`}
+                    title={t("locationScreen.openDetails")}
+                    aria-label={t("locationScreen.openDetails2", {
+                      name: location.name,
+                    })}
                     href={`#/locations/${location.id}`}
                   >
-                    <span className="sr-only">Open details</span>
+                    <span className="sr-only">
+                      {t("locationScreen.openDetails")}
+                    </span>
                   </ActionLink>
                   <ActionLink
                     className="ui-directory-quick-action"
                     icon="edit"
-                    title="Edit"
-                    aria-label={`Edit ${location.name}`}
+                    title={t("locationScreen.edit")}
+                    aria-label={t("locationScreen.edit2", {
+                      name: location.name,
+                    })}
                     href={`#/locations/${location.id}?tab=edit`}
                   >
-                    <span className="sr-only">Edit</span>
+                    <span className="sr-only">{t("locationScreen.edit")}</span>
                   </ActionLink>
                 </div>
               </HierarchyRow>
@@ -574,7 +597,7 @@ export function LocationScreen({
       createForm.current &&
       JSON.stringify(payloadFrom(createForm.current)) !==
         createBaseline.current &&
-      !window.confirm("Discard unsaved Location changes?")
+      !window.confirm(t("locationScreen.discardUnsavedLocationChanges"))
     )
       return;
     setCreateNameValue("");
@@ -687,19 +710,17 @@ export function LocationScreen({
           status: "error",
           message:
             locationConflictMessage(error) ??
-            "Florabase could not apply that hierarchy change.",
+            t("locationScreen.florabaseCouldNotApplyThat"),
         });
       else if (error instanceof ApiError && error.status === 403)
         setSave({
           status: "error",
-          message:
-            "Florabase could not authorize this change. Refresh the page and try again.",
+          message: t("locationScreen.florabaseCouldNotAuthorizeThis"),
         });
       else
         setSave({
           status: "error",
-          message:
-            "Florabase could not save or refresh this location. Check the connection and try again.",
+          message: t("locationScreen.florabaseCouldNotSaveOr"),
         });
     }
   }
@@ -707,7 +728,11 @@ export function LocationScreen({
   async function removeSelected() {
     if (!selected || pending || !csrfToken) return;
     if (
-      !window.confirm(`Delete ${selected.display_path}? This cannot be undone.`)
+      !window.confirm(
+        t("locationScreen.deleteThisCannotBeUndone", {
+          display_path: selected.display_path,
+        }),
+      )
     )
       return;
     setSave({ status: "saving" });
@@ -719,7 +744,9 @@ export function LocationScreen({
       setEditing(false);
       setSave({
         status: "success",
-        message: `${selected.display_path} was deleted.`,
+        message: t("locationScreen.wasDeleted", {
+          display_path: selected.display_path,
+        }),
       });
     } catch (error: unknown) {
       if (isExpectedAuthCancellation(error)) {
@@ -732,12 +759,12 @@ export function LocationScreen({
           status: "error",
           message:
             locationConflictMessage(error) ??
-            "This Location cannot be deleted safely.",
+            t("locationScreen.thisLocationCannotBeDeleted"),
         });
       else
         setSave({
           status: "error",
-          message: "Florabase could not delete this Location.",
+          message: t("locationScreen.florabaseCouldNotDeleteThis"),
         });
     }
   }
@@ -753,7 +780,9 @@ export function LocationScreen({
         setCreateParentId("");
         closeCreation({ returnFocus: false });
         window.location.hash = `#/locations/${location.id}`;
-        return `${location.display_path} was created and selected.`;
+        return t("locationScreen.wasCreatedAndSelected", {
+          display_path: location.display_path,
+        });
       },
     );
   }
@@ -767,7 +796,11 @@ export function LocationScreen({
         (payload.parent_id ?? "") !== (selected.parent_id ?? "") ||
         [...(payload.usage_scopes ?? [])].sort().join(",") !==
           [...selected.usage_scopes].sort().join(",");
-      if (dirty && !window.confirm("Discard unsaved Location changes?")) return;
+      if (
+        dirty &&
+        !window.confirm(t("locationScreen.discardUnsavedLocationChanges"))
+      )
+        return;
     }
     setEditing(false);
   }
@@ -778,14 +811,15 @@ export function LocationScreen({
     if (!new FormData(event.currentTarget).get("parent_choice")) {
       setSave({
         status: "validation",
-        messages: ["Choose a Parent location or No parent (root location)."],
+        messages: [t("locationScreen.chooseAParentLocationOr")],
       });
       return;
     }
     const payload: LocationUpdate = payloadFrom(event.currentTarget);
     void apply(
       () => updateLocation(selected.id, payload, csrfToken, capability),
-      (location) => `${location.display_path} was updated.`,
+      (location) =>
+        t("locationScreen.wasUpdated", { display_path: location.display_path }),
     );
   }
 
@@ -796,11 +830,11 @@ export function LocationScreen({
     >
       {!initialId && (
         <PageHeader
-          title="Locations"
+          title={t("locationScreen.locations")}
           titleId="locations-title"
-          eyebrow="Collection"
+          eyebrow={t("locationScreen.collection")}
           directory
-          description="Where your collection lives."
+          description={t("locationScreen.whereYourCollectionLives")}
           tools={
             <DirectoryTools
               onReset={() => {
@@ -811,8 +845,8 @@ export function LocationScreen({
                 <DirectorySearch
                   hideLabel
                   id="location-search"
-                  label="Search locations"
-                  placeholder="Name or path"
+                  label={t("locationScreen.searchLocations")}
+                  placeholder={t("locationScreen.nameOrPath")}
                   value={query}
                   onChange={setQuery}
                 />
@@ -827,7 +861,9 @@ export function LocationScreen({
               filters={
                 <>
                   <div className="field">
-                    <label htmlFor="location-state">State</label>
+                    <label htmlFor="location-state">
+                      {t("locationScreen.state")}
+                    </label>
                     <select
                       id="location-state"
                       value={stateFilter}
@@ -838,13 +874,19 @@ export function LocationScreen({
                         );
                       }}
                     >
-                      <option value="active">Active</option>
-                      <option value="retired">Retired</option>
-                      <option value="all">All</option>
+                      <option value="active">
+                        {t("locationScreen.active")}
+                      </option>
+                      <option value="retired">
+                        {t("locationScreen.retired")}
+                      </option>
+                      <option value="all">{t("locationScreen.all")}</option>
                     </select>
                   </div>
                   <div className="field location-scope-filter">
-                    <label htmlFor="location-scope">Usage scope</label>
+                    <label htmlFor="location-scope">
+                      {t("locationScreen.usageScope")}
+                    </label>
                     <select
                       id="location-scope"
                       value={scopeFilter}
@@ -854,14 +896,26 @@ export function LocationScreen({
                         );
                       }}
                     >
-                      <option value="all">All locations</option>
-                      <option value="seed_lots">Seeds</option>
-                      <option value="sowings">Sowings</option>
-                      <option value="plants">Plants</option>
-                      <option value="harvest_inventory">Stored material</option>
-                      <option value="vegetative_lots">Vegetative lots</option>
+                      <option value="all">
+                        {t("locationScreen.allLocations")}
+                      </option>
+                      <option value="seed_lots">
+                        {t("locationScreen.seeds")}
+                      </option>
+                      <option value="sowings">
+                        {t("locationScreen.sowings")}
+                      </option>
+                      <option value="plants">
+                        {t("locationScreen.plants")}
+                      </option>
+                      <option value="harvest_inventory">
+                        {t("locationScreen.storedMaterial")}
+                      </option>
+                      <option value="vegetative_lots">
+                        {t("locationScreen.vegetativeLots")}
+                      </option>
                       <option value="propagation_attempts">
-                        Rooting attempts
+                        {t("locationScreen.rootingAttempts")}
                       </option>
                     </select>
                   </div>
@@ -871,7 +925,7 @@ export function LocationScreen({
                 ...(stateFilter !== "all"
                   ? [
                       {
-                        label: "State",
+                        label: t("locationScreen.state"),
                         value: stateFilter === "active" ? "Active" : "Retired",
                         onRemove: () => {
                           view.update("state", "all");
@@ -882,7 +936,7 @@ export function LocationScreen({
                 ...(scopeFilter !== "all"
                   ? [
                       {
-                        label: "Usage scope",
+                        label: t("locationScreen.usageScope"),
                         value: {
                           seed_lots: "Seeds",
                           sowings: "Sowings",
@@ -911,7 +965,7 @@ export function LocationScreen({
                     openCreation();
                   }}
                 >
-                  New location
+                  {t("locationScreen.newLocation")}
                 </ActionButton>
               }
             />
@@ -926,7 +980,7 @@ export function LocationScreen({
               className="identity-directory"
             >
               <h3 className="sr-only" id="location-directory-title">
-                Location directory
+                {t("locationScreen.locationDirectory")}
               </h3>
 
               {directory.status === "ready" && (
@@ -934,12 +988,12 @@ export function LocationScreen({
               )}
               {directory.status === "loading" && (
                 <p aria-live="polite" className="notice">
-                  Loading locations…
+                  {t("locationScreen.loadingLocations")}
                 </p>
               )}
               {directory.status === "error" && (
                 <div className="notice notice--error" role="alert">
-                  <p>Florabase could not load the location directory.</p>
+                  <p>{t("locationScreen.florabaseCouldNotLoadThe")}</p>
                   <button
                     type="button"
                     onClick={() => {
@@ -947,18 +1001,18 @@ export function LocationScreen({
                       setAttempt((value) => value + 1);
                     }}
                   >
-                    Retry directory
+                    {t("locationScreen.retryDirectory")}
                   </button>
                 </div>
               )}
               {directory.status === "ready" && locations.length === 0 && (
                 <div className="empty-state">
-                  <p>No locations yet.</p>
+                  <p>{t("locationScreen.noLocationsYet")}</p>
                 </div>
               )}
               {locations.length > 0 && matching.length === 0 && (
                 <p role="status" className="empty-state">
-                  No locations match this search and scope.
+                  {t("locationScreen.noLocationsMatchThisSearch")}
                 </p>
               )}
               {locations.length > 0 && matching.length > 0 && (
@@ -1003,12 +1057,15 @@ export function LocationScreen({
           <div className="record-detail-container" aria-live="polite">
             {selected ? (
               <DetailPage
-                aria-label="Location detail"
+                aria-label={t("locationScreen.locationDetail")}
                 className="location-detail"
               >
                 <Breadcrumbs
                   items={[
-                    { label: "Locations", href: "#/locations" },
+                    {
+                      label: t("locationScreen.locations"),
+                      href: "#/locations",
+                    },
                     { label: selected.name },
                   ]}
                 />
@@ -1019,11 +1076,11 @@ export function LocationScreen({
                       name="Location overview"
                       rows={[
                         {
-                          label: "State",
+                          label: t("locationScreen.state"),
                           value: selected.retired_at ? "Retired" : "Active",
                         },
                         {
-                          label: "Parent",
+                          label: t("locationScreen.parent"),
                           value: selected.parent_id ? (
                             <a href={`#/locations/${selected.parent_id}`}>
                               {
@@ -1038,7 +1095,7 @@ export function LocationScreen({
                           ),
                         },
                         {
-                          label: "Children",
+                          label: t("locationScreen.children"),
                           value: locations.filter(
                             (location) => location.parent_id === selected.id,
                           ).length,
@@ -1046,21 +1103,21 @@ export function LocationScreen({
                       ]}
                     />
                   }
-                  eyebrow="Location"
+                  eyebrow={t("locationScreen.location")}
                   keyFacts={[
                     {
-                      label: "active plant records here",
+                      label: t("locationScreen.activePlantRecordsHere"),
                       value: String(
                         (selected.direct_usage.plants?.active ?? 0) +
                           (selected.direct_usage.plant_groups?.active ?? 0),
                       ),
                     },
                     {
-                      label: "active sowings here",
+                      label: t("locationScreen.activeSowingsHere"),
                       value: String(selected.direct_usage.sowings?.active ?? 0),
                     },
                     {
-                      label: "child locations",
+                      label: t("locationScreen.childLocations"),
                       value: String(
                         locations.filter(
                           (location) => location.parent_id === selected.id,
@@ -1095,7 +1152,7 @@ export function LocationScreen({
                           else openCreation();
                         }}
                       >
-                        Create child
+                        {t("locationScreen.createChild")}
                       </button>
                     ) : undefined
                   }
@@ -1110,16 +1167,18 @@ export function LocationScreen({
                           setCareDialogForId(selected.id);
                         }}
                       >
-                        Log care for everything here…
+                        {t("locationScreen.logCareForEverythingHere")}
                       </button>
                     ) : undefined
                   }
-                  editLabel="Edit location"
+                  editLabel={t("locationScreen.editLocation")}
                   onEdit={() => {
                     setEditing(true);
                   }}
                   overflow={
-                    <OverflowMenu ariaLabel="More location actions">
+                    <OverflowMenu
+                      ariaLabel={t("locationScreen.moreLocationActions")}
+                    >
                       <div className="overflow-actions">
                         <button
                           className="button--secondary"
@@ -1136,8 +1195,12 @@ export function LocationScreen({
                                 ),
                               (location) =>
                                 location.retired_at
-                                  ? `${location.display_path} was retired.`
-                                  : `${location.display_path} was reactivated.`,
+                                  ? t("locationScreen.wasRetired", {
+                                      display_path: location.display_path,
+                                    })
+                                  : t("locationScreen.wasReactivated", {
+                                      display_path: location.display_path,
+                                    }),
                             )
                           }
                         >
@@ -1151,7 +1214,7 @@ export function LocationScreen({
                           disabled={pending}
                           onClick={() => void removeSelected()}
                         >
-                          Delete location
+                          {t("locationScreen.deleteLocation")}
                         </button>
                       </div>
                     </OverflowMenu>
@@ -1159,7 +1222,7 @@ export function LocationScreen({
                 />
                 {selected.retired_at && (
                   <p className="record-empty">
-                    Retired location remains available for historical records.
+                    {t("locationScreen.retiredLocationRemainsAvailableFor")}
                   </p>
                 )}
                 {careResult?.locationId === selected.id && (
@@ -1172,10 +1235,10 @@ export function LocationScreen({
                 )}
                 <DetailTabs
                   tabs={[
-                    { id: "overview", label: "Overview" },
+                    { id: "overview", label: t("locationScreen.overview") },
                     {
                       id: "contents",
-                      label: "Contents",
+                      label: t("locationScreen.contents"),
                       count: recordKinds.reduce(
                         (sum, kind) =>
                           sum + (selected.direct_usage[kind]?.total ?? 0),
@@ -1207,10 +1270,12 @@ export function LocationScreen({
                             className="record-section"
                             aria-labelledby="location-hierarchy-title"
                           >
-                            <h4 id="location-hierarchy-title">Hierarchy</h4>
+                            <h4 id="location-hierarchy-title">
+                              {t("locationScreen.hierarchy")}
+                            </h4>
                             <dl className="record-facts">
                               <div>
-                                <dt>Parent</dt>
+                                <dt>{t("locationScreen.parent")}</dt>
                                 <dd>
                                   {selected.parent_id ? (
                                     <a
@@ -1227,19 +1292,19 @@ export function LocationScreen({
                                 </dd>
                               </div>
                               <div>
-                                <dt>Full path</dt>
+                                <dt>{t("locationScreen.fullPath")}</dt>
                                 <dd>{selected.display_path}</dd>
                               </div>
                             </dl>
                             <h5>
-                              Child locations (
-                              {
-                                locations.filter(
-                                  (location) =>
-                                    location.parent_id === selected.id,
-                                ).length
-                              }
-                              )
+                              {t("locationScreen.childLocations2", {
+                                length: String(
+                                  locations.filter(
+                                    (location) =>
+                                      location.parent_id === selected.id,
+                                  ).length,
+                                ),
+                              })}
                             </h5>
                             {locations.some(
                               (location) => location.parent_id === selected.id,
@@ -1259,27 +1324,30 @@ export function LocationScreen({
                                         {child.usage_scopes
                                           .map((scope) => scopeLabels[scope])
                                           .join(" · ")}
-                                        {child.retired_at ? " · Retired" : ""}
+                                        {child.retired_at
+                                          ? t("locationScreen.retired2")
+                                          : ""}
                                       </span>
                                     </li>
                                   ))}
                               </ul>
                             ) : (
                               <p className="record-empty">
-                                No child locations.
+                                {t("locationScreen.noChildLocations")}
                               </p>
                             )}
                           </section>
                           <section className="record-section location-enabled-scopes">
-                            <h4>Enabled scopes</h4>
+                            <h4>{t("locationScreen.enabledScopes")}</h4>
                             <p>
                               {selected.usage_scopes
                                 .map((scope) => scopeLabels[scope])
                                 .join(" · ")}
                             </p>
                             <p className="field-help">
-                              Explicit assignment scopes. Scopes do not inherit
-                              from parent locations.
+                              {t(
+                                "locationScreen.explicitAssignmentScopesScopesDo",
+                              )}
                             </p>
                           </section>
                         </>
@@ -1291,22 +1359,27 @@ export function LocationScreen({
                           current={!selected.retired_at}
                           recordedElsewhere={
                             <>
-                              Collection records placed here are listed under{" "}
-                              <a
-                                href={`#/locations/${selected.id}?tab=contents`}
-                                onClick={(event) => {
-                                  event.preventDefault();
-                                  setDetailTab("contents");
-                                  window.history.replaceState(
-                                    null,
-                                    "",
-                                    `#/locations/${selected.id}?tab=contents`,
-                                  );
-                                }}
-                              >
-                                Contents
-                              </a>
-                              .
+                              {t.rich(
+                                "locationScreen.collectionRecordsPlacedHereAre",
+                                {
+                                  a: (chunks) => (
+                                    <a
+                                      href={`#/locations/${selected.id}?tab=contents`}
+                                      onClick={(event) => {
+                                        event.preventDefault();
+                                        setDetailTab("contents");
+                                        window.history.replaceState(
+                                          null,
+                                          "",
+                                          `#/locations/${selected.id}?tab=contents`,
+                                        );
+                                      }}
+                                    >
+                                      {chunks}
+                                    </a>
+                                  ),
+                                },
+                              )}
                             </>
                           }
                         />
@@ -1327,9 +1400,11 @@ export function LocationScreen({
               </DetailPage>
             ) : directory.status === "loading" ? (
               <DetailLoading
-                eyebrow="Location"
-                label="Loading Location detail…"
-                parents={[{ label: "Locations", href: "#/locations" }]}
+                eyebrow={t("locationScreen.location")}
+                label={t("locationScreen.loadingLocationDetail")}
+                parents={[
+                  { label: t("locationScreen.locations"), href: "#/locations" },
+                ]}
                 className="location-detail"
                 visual={false}
               />
@@ -1337,7 +1412,7 @@ export function LocationScreen({
               <div className="empty-state">
                 {directory.status === "error" ? (
                   <div role="alert">
-                    <h3>Could not load Location</h3>
+                    <h3>{t("locationScreen.couldNotLoadLocation")}</h3>
                     <button
                       type="button"
                       onClick={() => {
@@ -1345,13 +1420,15 @@ export function LocationScreen({
                         setAttempt((value) => value + 1);
                       }}
                     >
-                      Retry Location
+                      {t("locationScreen.retryLocation")}
                     </button>
                   </div>
                 ) : (
-                  <h3>Location not found</h3>
+                  <h3>{t("locationScreen.locationNotFound")}</h3>
                 )}
-                <a href="#/locations">Return to Locations</a>
+                <a href="#/locations">
+                  {t("locationScreen.returnToLocations")}
+                </a>
               </div>
             )}
           </div>
@@ -1375,7 +1452,7 @@ export function LocationScreen({
       )}
       {editing && selected && (
         <TaskDialog
-          title="Edit location"
+          title={t("locationScreen.editLocation")}
           dismissOnBackdrop
           onClose={() => {
             dismissEdit();
@@ -1387,10 +1464,10 @@ export function LocationScreen({
             key={`${selected.id}-${selected.updated_at}`}
             onSubmit={submitUpdate}
           >
-            <h4>Edit location</h4>
+            <h4>{t("locationScreen.editLocation")}</h4>
             <div className="field">
               <FieldLabel required htmlFor="edit-location-name">
-                Name
+                {t("locationScreen.name")}
               </FieldLabel>
               <input
                 id="edit-location-name"
@@ -1415,7 +1492,7 @@ export function LocationScreen({
                 ref={feedback}
                 tabIndex={-1}
               >
-                <h4>Check the location</h4>
+                <h4>{t("locationScreen.checkTheLocation")}</h4>
                 <ul>
                   {save.messages.map((message) => (
                     <li key={message}>{message}</li>
@@ -1435,7 +1512,7 @@ export function LocationScreen({
             )}
             <div className="actions">
               <button type="submit" disabled={pending}>
-                Save location
+                {t("locationScreen.saveLocation")}
               </button>
               <button
                 className="button--secondary"
@@ -1445,7 +1522,7 @@ export function LocationScreen({
                   dismissEdit();
                 }}
               >
-                Cancel
+                {t("locationScreen.cancel")}
               </button>
             </div>
           </form>
@@ -1453,7 +1530,11 @@ export function LocationScreen({
       )}
       {creationExpanded && (
         <TaskDialog
-          title={createParentId ? "New child location" : "New location"}
+          title={
+            createParentId
+              ? t("locationScreen.newChildLocation")
+              : t("locationScreen.newLocation")
+          }
           onClose={dismissCreate}
         >
           <div ref={creationPanelRef}>
@@ -1463,10 +1544,10 @@ export function LocationScreen({
               aria-busy={pending}
               onSubmit={submitCreate}
             >
-              <h3>Create a location</h3>
+              <h3>{t("locationScreen.createALocation")}</h3>
               <div className="field">
                 <FieldLabel required htmlFor="new-location-name">
-                  Name
+                  {t("locationScreen.name")}
                 </FieldLabel>
                 <input
                   id="new-location-name"
@@ -1496,7 +1577,7 @@ export function LocationScreen({
                   ref={feedback}
                   tabIndex={-1}
                 >
-                  <h4>Check the location</h4>
+                  <h4>{t("locationScreen.checkTheLocation")}</h4>
                   <ul>
                     {save.messages.map((message) => (
                       <li key={message}>{message}</li>
@@ -1516,7 +1597,9 @@ export function LocationScreen({
               )}
               <div className="actions">
                 <button type="submit" disabled={pending}>
-                  {pending ? "Saving location…" : "Create location"}
+                  {pending
+                    ? t("locationScreen.savingLocation")
+                    : t("locationScreen.createLocation")}
                 </button>
                 <button
                   type="button"
@@ -1524,7 +1607,7 @@ export function LocationScreen({
                   disabled={pending}
                   onClick={dismissCreate}
                 >
-                  Cancel
+                  {t("locationScreen.cancel")}
                 </button>
               </div>
             </form>
@@ -1533,7 +1616,7 @@ export function LocationScreen({
       )}
       <div aria-live="polite">
         {save.status === "saving" && (
-          <p className="notice">Saving the location…</p>
+          <p className="notice">{t("locationScreen.savingTheLocation")}</p>
         )}
         {save.status === "success" && (
           <p className="notice notice--success">{save.message}</p>
@@ -1545,7 +1628,7 @@ export function LocationScreen({
             ref={feedback}
             tabIndex={-1}
           >
-            <h3>Check the location</h3>
+            <h3>{t("locationScreen.checkTheLocation")}</h3>
             <ul>
               {save.messages.map((message) => (
                 <li key={message}>{message}</li>
