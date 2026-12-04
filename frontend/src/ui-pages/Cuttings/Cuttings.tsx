@@ -51,6 +51,9 @@ import {
   type AttemptListItem,
   type Lot,
 } from "./api";
+import { getT } from "../../i18n";
+import { cuttingsCatalog } from "../../i18n/catalogs/cuttings";
+const t = getT(cuttingsCatalog);
 
 type Filter =
   | "lifecycle"
@@ -59,11 +62,11 @@ type Filter =
   | "location_id"
   | "has_known_mother";
 const filters: Record<Filter, string> = {
-  lifecycle: "Status",
-  material_type: "Material",
-  source_kind: "Source",
-  location_id: "Location",
-  has_known_mother: "Known mother",
+  lifecycle: t("cuttings.status"),
+  material_type: t("cuttings.material"),
+  source_kind: t("cuttings.source"),
+  location_id: t("cuttings.location"),
+  has_known_mother: t("cuttings.knownMother"),
 };
 const pageSize = 50;
 const options = (labels: Record<string, string>) =>
@@ -157,7 +160,11 @@ function CuttingsDirectory({
   }
   function detail(item: Lot | AttemptListItem) {
     return isLot(item)
-      ? `${materialLabels[item.material_type]} · ${sourceLabels[item.source_kind]} · ${countLabel(item.quantity)} remaining`
+      ? t("cuttings.remaining", {
+          value: materialLabels[item.material_type],
+          value2: sourceLabels[item.source_kind],
+          countLabel: countLabel(item.quantity),
+        })
       : rootingLabel(item);
   }
   // MOVE-001: cuttings lots join the shared bulk Move selection (attempts are not material).
@@ -166,7 +173,7 @@ function CuttingsDirectory({
       ? rows.filter(isLot).map((item) => ({
           kind: "vegetative_lot" as const,
           id: item.id,
-          label: `Cuttings lot · ${label(item)}`,
+          label: t("cuttings.cuttingsLot", { label: label(item) }),
           eligible: item.lifecycle === "active",
         }))
       : [];
@@ -183,18 +190,18 @@ function CuttingsDirectory({
     lifecycle:
       surface === "lots"
         ? options({
-            active: "Active",
-            exhausted: "Exhausted",
-            discarded: "Discarded",
-            lost: "Lost",
-            reversed: "Reversed",
+            active: t("cuttings.active"),
+            exhausted: t("cuttings.exhausted"),
+            discarded: t("cuttings.discarded"),
+            lost: t("cuttings.lost"),
+            reversed: t("cuttings.reversed"),
           })
         : options({
-            active: "Active",
-            completed: "Completed",
-            failed: "Failed",
-            abandoned: "Abandoned",
-            reversed: "Reversed",
+            active: t("cuttings.active"),
+            completed: t("cuttings.completed"),
+            failed: t("cuttings.failed"),
+            abandoned: t("cuttings.abandoned"),
+            reversed: t("cuttings.reversed"),
           }),
     material_type: options(materialLabels),
     source_kind: options(sourceLabels),
@@ -205,7 +212,10 @@ function CuttingsDirectory({
             label: item.display_path,
           }))
         : [],
-    has_known_mother: options({ true: "Known", false: "Unknown" }),
+    has_known_mother: options({
+      true: t("cuttings.known"),
+      false: t("cuttings.unknown"),
+    }),
   };
   const shownFilters = (Object.keys(filters) as Filter[]).filter(
     (name) =>
@@ -218,13 +228,13 @@ function CuttingsDirectory({
       header={
         <PageHeader
           titleId="cuttings-title"
-          title="Cuttings"
-          eyebrow="Collection"
+          title={t("cuttings.cuttings")}
+          eyebrow={t("cuttings.collection")}
           directory
           description={
             sourceId
-              ? "Material and rooting attempts from the selected mother."
-              : "Manage vegetative material and track rooting attempts."
+              ? t("cuttings.materialAndRootingAttemptsFrom")
+              : t("cuttings.manageVegetativeMaterialAndTrack")
           }
           tools={
             <DirectoryTools
@@ -232,9 +242,9 @@ function CuttingsDirectory({
               search={
                 <DirectorySearch
                   id="cutting-search"
-                  label="Search cuttings"
+                  label={t("cuttings.searchCuttings")}
                   hideLabel
-                  placeholder="Search cuttings…"
+                  placeholder={t("cuttings.searchCuttings2")}
                   value={q}
                   maxLength={200}
                   onChange={(value) => {
@@ -250,7 +260,7 @@ function CuttingsDirectory({
                 <div
                   className="directory-surfaces"
                   role="group"
-                  aria-label="Cuttings record type"
+                  aria-label={t("cuttings.cuttingsRecordType")}
                 >
                   {(["lots", "attempts"] as const).map((item) => (
                     <button
@@ -269,7 +279,9 @@ function CuttingsDirectory({
                         setOffset(0);
                       }}
                     >
-                      {item === "lots" ? "Material lots" : "Rooting attempts"}
+                      {item === "lots"
+                        ? t("cuttings.materialLots")
+                        : t("cuttings.rootingAttempts")}
                     </button>
                   ))}
                 </div>
@@ -278,7 +290,9 @@ function CuttingsDirectory({
                 <DirectorySortSelect
                   value={sort}
                   dateLabel={
-                    surface === "lots" ? "taken or acquired date" : "start date"
+                    surface === "lots"
+                      ? t("cuttings.takenOrAcquiredDate")
+                      : t("cuttings.startDate")
                   }
                   onChange={(value: DirectorySort) => {
                     directory.update("sort", value);
@@ -304,7 +318,7 @@ function CuttingsDirectory({
                       : "#/cuttings/new"
                   }
                 >
-                  Take or add cuttings
+                  {t("cuttings.takeOrAddCuttings")}
                 </a>
               }
               filters={shownFilters.map((name) => (
@@ -312,7 +326,10 @@ function CuttingsDirectory({
                   key={name}
                   label={filters[name]}
                   value={selectedFilters[name]}
-                  options={[{ value: "", label: "All" }, ...choices[name]]}
+                  options={[
+                    { value: "", label: t("cuttings.all") },
+                    ...choices[name],
+                  ]}
                   onChange={(value) => {
                     setFilter(name, value);
                   }}
@@ -326,7 +343,7 @@ function CuttingsDirectory({
                         value:
                           choices[name].find(
                             (choice) => choice.value === selectedFilters[name],
-                          )?.label ?? "Selected",
+                          )?.label ?? t("cuttings.selected"),
                         onRemove: () => {
                           setFilter(name, "");
                         },
@@ -350,10 +367,12 @@ function CuttingsDirectory({
       content={
         <>
           {data.state === "loading" && (
-            <LoadingState>Loading cuttings…</LoadingState>
+            <LoadingState>{t("cuttings.loadingCuttings")}</LoadingState>
           )}
           {data.state === "error" && (
-            <ErrorState onRetry={retry}>Could not load cuttings.</ErrorState>
+            <ErrorState onRetry={retry}>
+              {t("cuttings.couldNotLoadCuttings")}
+            </ErrorState>
           )}
           {data.state === "ready" &&
             (rows.length === 0 ? (
@@ -383,7 +402,9 @@ function CuttingsDirectory({
                 <DirectoryRecords
                   view={view}
                   label={
-                    surface === "lots" ? "Material lots" : "Rooting attempts"
+                    surface === "lots"
+                      ? t("cuttings.materialLots")
+                      : t("cuttings.rootingAttempts")
                   }
                 >
                   {rows.map((item) => {
@@ -452,7 +473,7 @@ function CuttingsDirectory({
                 setOffset(offset - pageSize);
               }}
             >
-              Previous page
+              {t("cuttings.previousPage")}
             </button>
             <button
               type="button"
@@ -462,7 +483,7 @@ function CuttingsDirectory({
                 setOffset(offset + pageSize);
               }}
             >
-              Next page
+              {t("cuttings.nextPage")}
             </button>
           </div>
         )

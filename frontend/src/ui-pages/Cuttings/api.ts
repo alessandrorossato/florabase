@@ -6,6 +6,9 @@ import {
 } from "../../auth/api";
 import { useAuth } from "../../auth/context";
 import { useEffect, useState } from "react";
+import { getT } from "../../i18n";
+import { cuttingsCatalog } from "../../i18n/catalogs/cuttings";
+const t = getT(cuttingsCatalog);
 
 type Schema = components["schemas"];
 export type Lot = Schema["VegetativeLotResponse"];
@@ -99,10 +102,9 @@ export function cuttingError(error: unknown): string {
       const messages = detail.map((item) => item.msg).filter(Boolean);
       if (messages.length) return messages.join(" ");
     } else if (detail?.message) return detail.message;
-    if (error.status === 404)
-      return "The requested cutting record could not be found.";
+    if (error.status === 404) return t("api.theRequestedCuttingRecordCould");
   }
-  return "Florabase could not complete the request. Please try again.";
+  return t("api.florabaseCouldNotCompleteThe");
 }
 
 export const materialLabels = {
@@ -123,16 +125,16 @@ export const sourceLabels = {
 export function countLabel(count?: CuttingQuantity | null) {
   return count
     ? `${count.is_approximate ? "About " : ""}${String(count.value)}`
-    : "Unknown";
+    : t("api.unknown");
 }
 
 export function rootingLabel(attempt: Attempt) {
   if (attempt.rooted_count == null)
     return attempt.lifecycle === "active"
-      ? "Rooting pending"
-      : "Rooted count unrecorded";
+      ? t("api.rootingPending")
+      : t("api.rootedCountUnrecorded");
   const count = `${String(attempt.rooted_count)} rooted`;
-  if (!attempt.quantity) return `${count} · starting count unknown`;
+  if (!attempt.quantity) return t("api.startingCountUnknown", { count });
   return `${count} of ${countLabel(attempt.quantity).toLowerCase()}${
     attempt.rooting_rate_percent == null
       ? ""
