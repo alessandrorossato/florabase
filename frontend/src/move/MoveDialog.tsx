@@ -139,7 +139,7 @@ export function MoveDialog({
     setConflicts(
       detail?.rows?.map(
         (row) =>
-          `${row.label}${row.message ? `: ${row.message}` : " — changed since preview"}`,
+          `${row.label}${row.message ? `: ${row.message}` : t("moveDialog.changedSincePreview")}`,
       ) ?? [],
     );
     setPreview(null);
@@ -179,7 +179,7 @@ export function MoveDialog({
                 </span>
                 <span>
                   {row.status === "moved"
-                    ? t("moveDialog.moved2")
+                    ? t("moveDialog.movedPlain")
                     : t("moveDialog.alreadyAtThisLocation")}
                 </span>
               </li>
@@ -244,7 +244,7 @@ export function MoveDialog({
           value={occurredOn}
           disabled={busy === "apply"}
           initialChoice="today"
-          unknownUnavailable="A move is always dated; choose an approximate month or year if unsure."
+          unknownUnavailable={t("moveDialog.aMoveIsAlwaysDated")}
           onChange={setOccurredOn}
         />
         <div className="field">
