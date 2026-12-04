@@ -25,6 +25,8 @@ Build/diagnostic logs remain in /tmp with hashes in verification-evidence.json; 
   reproduced pinned identity and hashed before/after scan summary.
 - [PostgreSQL libxml2 2.13.9-r5 rebuild, `.6` (2026-11-26)](postgres-libxml2-2.13.9-r5/README.md):
   `r3` withdrawn from Alpine 3.24; reproduced pinned identity.
+- [Alpine OpenSSL 3.5.10-r0 and BusyBox 1.37.0-r32 refresh, PostgreSQL `.7` (2026-12-04)](alpine-openssl-busybox-2026-12/README.md):
+  reproduced pinned PostgreSQL identity and hashed before/after scan summary for all three images.
 - [Compatibility probe](compatibility-probe.py), [test-tool wheel hashes](compatibility-test-inputs.json),
   [verification results and local diagnostic log hashes](verification-evidence.json).
 
