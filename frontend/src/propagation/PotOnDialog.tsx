@@ -54,6 +54,9 @@ import {
   previewLabelSample,
   propagationErrorDetail,
 } from "./api";
+import { getT } from "../i18n";
+import { propagationCatalog } from "../i18n/catalogs/propagation";
+const t = getT(propagationCatalog);
 
 export type PotOnSource =
   | { kind: "sowing"; sowing: SowingResponse }
@@ -68,10 +71,26 @@ const sowingLifecycleOptions: {
   label: string;
   display: string;
 }[] = [
-  { value: "active", label: "Keep active", display: "Active" },
-  { value: "completed", label: "Complete Sowing", display: "Completed" },
-  { value: "failed", label: "Mark failed", display: "Failed" },
-  { value: "abandoned", label: "Abandon Sowing", display: "Abandoned" },
+  {
+    value: "active",
+    label: t("potOnDialog.keepActive"),
+    display: t("potOnDialog.active"),
+  },
+  {
+    value: "completed",
+    label: t("potOnDialog.completeSowing"),
+    display: t("potOnDialog.completed"),
+  },
+  {
+    value: "failed",
+    label: t("potOnDialog.markFailed"),
+    display: t("potOnDialog.failed"),
+  },
+  {
+    value: "abandoned",
+    label: t("potOnDialog.abandonSowing"),
+    display: t("potOnDialog.abandoned"),
+  },
 ];
 
 function todayPartialDate(): PartialDate {
@@ -116,7 +135,7 @@ function defaultPatternFor(source: PotOnSource): string {
 }
 
 function formatPartialDate(value: PartialDate | null): string {
-  if (!value) return "Not recorded";
+  if (!value) return t("potOnDialog.notRecorded");
   if (value.precision === "year") return String(value.year);
   if (value.precision === "month") {
     return `${String(value.year)}-${String(value.month ?? 1).padStart(2, "0")}`;
@@ -134,48 +153,44 @@ function conflictMessage(
       stale: true,
       message:
         sourceKind === "sowing"
-          ? "This Sowing changed before confirmation. Refresh the Sowing to review current details."
-          : "This Plant group changed before confirmation. Refresh the Plant group to review current details.",
+          ? t("potOnDialog.thisSowingChangedBeforeConfirmation")
+          : t("potOnDialog.thisPlantGroupChangedBefore"),
     };
   }
   if (code === "sowing_not_active") {
     return {
       stale: true,
-      message:
-        "This Sowing is no longer active and cannot be potted on in a batch.",
+      message: t("potOnDialog.thisSowingIsNoLonger"),
     };
   }
   if (code === "reversed_sowing_is_historical") {
     return {
       stale: true,
-      message: "This Sowing has been reversed and cannot create descendants.",
+      message: t("potOnDialog.thisSowingHasBeenReversed"),
     };
   }
   if (code === "plant_group_not_active") {
     return {
       stale: true,
-      message:
-        "This Plant group is no longer active and cannot be split into plants.",
+      message: t("potOnDialog.thisPlantGroupIsNo"),
     };
   }
   if (code === "plant_group_quantity_exceeded") {
     return {
       stale: true,
-      message:
-        "The requested count exceeds the exact quantity available in this Plant group.",
+      message: t("potOnDialog.theRequestedCountExceedsThe"),
     };
   }
   if (code === "location_scope_not_supported") {
     return {
       stale: false,
-      message:
-        "The selected Location does not support Plants. Choose a plant-compatible Location.",
+      message: t("potOnDialog.theSelectedLocationDoesNot"),
     };
   }
   if (code === "propagation_concurrency_conflict") {
     return {
       stale: true,
-      message: "Concurrent changes conflicted. Refresh and try again.",
+      message: t("potOnDialog.concurrentChangesConflictedRefreshAnd"),
     };
   }
   return {
@@ -183,8 +198,8 @@ function conflictMessage(
     message:
       fallback ??
       (sourceKind === "sowing"
-        ? "This Sowing changed before confirmation. Review its current state and try again."
-        : "This Plant group changed before confirmation. Review its current state and try again."),
+        ? t("potOnDialog.thisSowingChangedBeforeConfirmation2")
+        : t("potOnDialog.thisPlantGroupChangedBefore2")),
   };
 }
 
@@ -482,16 +497,18 @@ export function PotOnDialog({
     ) {
       if (exactGroupQuantity !== null && parsedCount > exactGroupQuantity) {
         nextErrors.push(
-          `Count cannot exceed the exact group quantity of ${String(exactGroupQuantity)}.`,
+          t("potOnDialog.countCannotExceedTheExact", {
+            exactGroupQuantity: String(exactGroupQuantity),
+          }),
         );
       } else {
         nextErrors.push(
-          `Count must be a whole number between 1 and ${String(maxCount)}.`,
+          t("potOnDialog.countMustBeAWhole", { maxCount: String(maxCount) }),
         );
       }
     }
     if (!identityId) {
-      nextErrors.push("Choose a Botanical identity.");
+      nextErrors.push(t("potOnDialog.chooseABotanicalIdentity"));
     }
     if (source.kind === "sowing" && mode === "group") {
       const normalized = normalizeSingleLineLabel(groupLabel);
@@ -502,14 +519,14 @@ export function PotOnDialog({
         normalized.normalized.length > MAX_LABEL_LENGTH
       ) {
         nextErrors.push(
-          `Label must not exceed ${String(MAX_LABEL_LENGTH)} characters.`,
+          t("potOnDialog.labelMustNotExceedCharacters", {
+            MAX_LABEL_LENGTH: String(MAX_LABEL_LENGTH),
+          }),
         );
       }
     } else {
       if (!Number.isInteger(parsedStart) || parsedStart < 0) {
-        nextErrors.push(
-          "Counter start must be zero or a positive whole number.",
-        );
+        nextErrors.push(t("potOnDialog.counterStartMustBeZero"));
       }
       if (
         parsedPadding !== null &&
@@ -517,9 +534,7 @@ export function PotOnDialog({
           parsedPadding < 0 ||
           parsedPadding > MAX_LABEL_LENGTH)
       ) {
-        nextErrors.push(
-          "Counter padding must be a whole number between 0 and 255.",
-        );
+        nextErrors.push(t("potOnDialog.counterPaddingMustBeA"));
       }
       if (
         nextErrors.length === 0 &&
@@ -569,7 +584,9 @@ export function PotOnDialog({
         setErrors(
           fresh.lifecycle !== "active"
             ? [
-                `Sowing is now ${fresh.lifecycle} and cannot be potted on in a batch.`,
+                t("potOnDialog.sowingIsNowAndCannot", {
+                  lifecycle: fresh.lifecycle,
+                }),
               ]
             : [],
         );
@@ -582,7 +599,9 @@ export function PotOnDialog({
         setErrors(
           fresh.lifecycle !== "active"
             ? [
-                `Plant group is now ${fresh.lifecycle} and cannot be split into plants.`,
+                t("potOnDialog.plantGroupIsNowAnd", {
+                  lifecycle: fresh.lifecycle,
+                }),
               ]
             : [],
         );
@@ -593,7 +612,7 @@ export function PotOnDialog({
       if (error instanceof ApiError && error.status === 401) {
         sessionExpired();
       } else {
-        setErrors(["Florabase could not refresh the record. Try again."]);
+        setErrors([t("potOnDialog.florabaseCouldNotRefreshThe")]);
       }
     } finally {
       setRefreshing(false);
@@ -667,7 +686,10 @@ export function PotOnDialog({
         setResult({
           kind: "group",
           group: response.plant_group,
-          summary: `Created 1 Plant group of ${String(parsedCount)}; Sowing is now ${lifecycleDisplay}.`,
+          summary: t("potOnDialog.created1PlantGroupOf", {
+            parsedCount: String(parsedCount),
+            lifecycleDisplay,
+          }),
         });
         setStep("success");
         window.setTimeout(() => successRef.current?.focus(), 0);
@@ -692,11 +714,15 @@ export function PotOnDialog({
         onGroupUpdated?.(response.plant_group, response.plants);
         const qtySummary = response.plant_group.quantity
           ? response.plant_group.quantity.is_approximate
-            ? `Group remains ~${String(response.plant_group.quantity.value)}.`
+            ? t("potOnDialog.groupRemains", {
+                value: String(response.plant_group.quantity.value),
+              })
             : response.plant_group.lifecycle === "completed"
-              ? "Group is now Completed (0 remaining)."
-              : `Group quantity is now ${String(response.plant_group.quantity.value)}.`
-          : "Group quantity remains unknown.";
+              ? t("potOnDialog.groupIsNowCompleted0")
+              : t("potOnDialog.groupQuantityIsNow", {
+                  value: String(response.plant_group.quantity.value),
+                })
+          : t("potOnDialog.groupQuantityRemainsUnknown");
         setResult({
           kind: "plants",
           plants: response.plants,
@@ -722,15 +748,13 @@ export function PotOnDialog({
         setErrors([mapped.message]);
         setStaleConflict(mapped.stale);
       } else if (error instanceof ApiError && error.status === 422) {
-        setErrors([
-          "Check the batch details (count, labels, or date) and try again.",
-        ]);
+        setErrors([t("potOnDialog.checkTheBatchDetailsCount")]);
         setStaleConflict(false);
       } else {
         setErrors([
           source.kind === "sowing"
-            ? "Florabase could not pot on these seedlings. No records were created."
-            : "Florabase could not split plants from this group. No records were created.",
+            ? t("potOnDialog.florabaseCouldNotPotOn")
+            : t("potOnDialog.florabaseCouldNotSplitPlants"),
         ]);
         setStaleConflict(false);
       }
@@ -741,7 +765,8 @@ export function PotOnDialog({
   }
 
   const previewSentence = useMemo(() => {
-    const noun = parsedCount === 1 ? "Plant" : "Plants";
+    const noun =
+      parsedCount === 1 ? t("potOnDialog.plant") : t("potOnDialog.plants");
     const locationPart = selectedLocation
       ? ` in ${selectedLocation.display_path}`
       : "";
@@ -749,11 +774,16 @@ export function PotOnDialog({
       const lifecycleDisplay =
         sowingLifecycleOptions.find((item) => item.value === resultingLifecycle)
           ?.display ?? resultingLifecycle;
-      const sowingClause = `sowing becomes ${lifecycleDisplay}`;
+      const sowingClause = t("potOnDialog.sowingBecomes", { lifecycleDisplay });
       if (mode === "group") {
         const normalized = normalizeSingleLineLabel(groupLabel).normalized;
         const labelPart = normalized ? ` ${normalized}` : "";
-        return `Will create 1 Plant group of ${String(parsedCount)}${labelPart}${locationPart}; ${sowingClause}.`;
+        return t("potOnDialog.willCreate1PlantGroup", {
+          parsedCount: String(parsedCount),
+          labelPart,
+          locationPart,
+          sowingClause,
+        });
       }
       const labelPart =
         labelSample.first && labelSample.last
@@ -761,7 +791,13 @@ export function PotOnDialog({
             ? ` ${labelSample.first}`
             : ` ${labelSample.first} … ${labelSample.last}`
           : " (unlabelled)";
-      return `Will create ${String(parsedCount)} ${noun}${labelPart}${locationPart}; ${sowingClause}.`;
+      return t("potOnDialog.willCreate", {
+        parsedCount: String(parsedCount),
+        noun,
+        labelPart,
+        locationPart,
+        sowingClause,
+      });
     }
     const labelPart =
       labelSample.first && labelSample.last
@@ -772,12 +808,22 @@ export function PotOnDialog({
     const groupClause =
       exactGroupQuantity !== null
         ? exactGroupQuantity - parsedCount === 0
-          ? "group becomes Completed"
-          : `group quantity becomes ${String(exactGroupQuantity - parsedCount)}`
+          ? t("potOnDialog.groupBecomesCompleted")
+          : t("potOnDialog.groupQuantityBecomes", {
+              value: String(exactGroupQuantity - parsedCount),
+            })
         : approximateGroupQuantity !== null
-          ? `approximate group quantity (~${String(approximateGroupQuantity)}) remains unchanged`
-          : "unknown group quantity remains unchanged";
-    return `Will create ${String(parsedCount)} ${noun}${labelPart}${locationPart}; ${groupClause}.`;
+          ? t("potOnDialog.approximateGroupQuantityRemainsUnchanged", {
+              approximateGroupQuantity: String(approximateGroupQuantity),
+            })
+          : t("potOnDialog.unknownGroupQuantityRemainsUnchanged");
+    return t("potOnDialog.willCreate2", {
+      parsedCount: String(parsedCount),
+      noun,
+      labelPart,
+      locationPart,
+      groupClause,
+    });
   }, [
     approximateGroupQuantity,
     exactGroupQuantity,
@@ -792,11 +838,13 @@ export function PotOnDialog({
   ]);
 
   const dialogTitle =
-    source.kind === "sowing" ? "Pot on seedlings" : "Split into plants";
+    source.kind === "sowing"
+      ? t("potOnDialog.potOnSeedlings")
+      : t("potOnDialog.splitIntoPlants");
   const sourceDisplayName =
     source.kind === "sowing"
-      ? recordName(source.sowing, "Unlabelled sowing")
-      : recordName(source.group, "Unlabelled plant group");
+      ? recordName(source.sowing, t("potOnDialog.unlabelledSowing"))
+      : recordName(source.group, t("potOnDialog.unlabelledPlantGroup"));
 
   return (
     <TaskDialog
@@ -810,26 +858,29 @@ export function PotOnDialog({
     >
       <h3 id={titleId}>{dialogTitle}</h3>
       <p className="field-help">
-        From <strong>{sourceDisplayName}</strong>
+        {t.rich("potOnDialog.from", {
+          sourceDisplayName,
+          strong: (chunks) => <strong>{chunks}</strong>,
+        })}
       </p>
 
       {references.status === "loading" ? (
         <div role="status">
-          <p>Loading botanical identities and locations…</p>
+          <p>{t("potOnDialog.loadingBotanicalIdentitiesAndLocations")}</p>
           <div className="actions">
             <button
               type="button"
               className="button--secondary"
               onClick={onClose}
             >
-              Cancel
+              {t("potOnDialog.cancel")}
             </button>
           </div>
         </div>
       ) : references.status === "error" ? (
         <div>
           <div className="notice notice--error" role="alert">
-            Florabase could not load botanical identities and locations.
+            {t("potOnDialog.florabaseCouldNotLoadBotanical")}
           </div>
           <div className="actions">
             <button
@@ -837,7 +888,7 @@ export function PotOnDialog({
               className="button--secondary"
               onClick={onClose}
             >
-              Close
+              {t("potOnDialog.close")}
             </button>
             <button
               type="button"
@@ -846,7 +897,7 @@ export function PotOnDialog({
                 setRefAttempt((value) => value + 1);
               }}
             >
-              Retry
+              {t("potOnDialog.retry")}
             </button>
           </div>
         </div>
@@ -862,7 +913,7 @@ export function PotOnDialog({
           </div>
           {result.kind === "plants" ? (
             <div style={{ marginBlock: "0.75rem" }}>
-              <p className="field-help">Created Plants:</p>
+              <p className="field-help">{t("potOnDialog.createdPlants")}</p>
               <ul
                 style={{
                   maxHeight: "14rem",
@@ -883,15 +934,17 @@ export function PotOnDialog({
           ) : (
             <p style={{ marginBlock: "0.75rem" }}>
               <a href={`#/plant-groups/${result.group.id}`} onClick={onClose}>
-                Open{" "}
-                {result.group.label ??
-                  result.group.botanical_identity.display_label}
+                {t("potOnDialog.open", {
+                  value:
+                    result.group.label ??
+                    result.group.botanical_identity.display_label,
+                })}
               </a>
             </p>
           )}
           <div className="actions">
             <button type="button" onClick={onClose}>
-              Done
+              {t("potOnDialog.done")}
             </button>
           </div>
         </div>
@@ -920,25 +973,37 @@ export function PotOnDialog({
             style={{ display: "grid", gap: "0.5rem", marginBlock: "0.75rem" }}
           >
             <div>
-              <dt>Botanical identity</dt>
-              <dd>{selectedIdentity?.display_label ?? "Selected identity"}</dd>
+              <dt>{t("potOnDialog.botanicalIdentity")}</dt>
+              <dd>
+                {selectedIdentity?.display_label ??
+                  t("potOnDialog.selectedIdentity")}
+              </dd>
             </div>
             <div>
-              <dt>Location</dt>
-              <dd>{selectedLocation?.display_path ?? "Not recorded"}</dd>
+              <dt>{t("potOnDialog.location")}</dt>
+              <dd>
+                {selectedLocation?.display_path ?? t("potOnDialog.notRecorded")}
+              </dd>
             </div>
             <div>
-              <dt>Collection-entry date</dt>
+              <dt>{t("potOnDialog.collectionEntryDate")}</dt>
               <dd>{formatPartialDate(entryDate)}</dd>
             </div>
             {(source.kind === "group" || mode === "plants") &&
               labelSample.head.length > 0 && (
                 <div>
-                  <dt>Labels ({String(parsedCount)})</dt>
+                  <dt>
+                    {t("potOnDialog.labels", {
+                      parsedCount: String(parsedCount),
+                    })}
+                  </dt>
                   <dd>
                     {labelSample.head.join(", ")}
                     {labelSample.omitted > 0 && labelSample.tail
-                      ? `, … (${String(labelSample.omitted)} more), ${labelSample.tail}`
+                      ? t("potOnDialog.more", {
+                          omitted: String(labelSample.omitted),
+                          tail: labelSample.tail,
+                        })
                       : labelSample.tail
                         ? `, ${labelSample.tail}`
                         : ""}
@@ -957,7 +1022,7 @@ export function PotOnDialog({
                 setStep("form");
               }}
             >
-              Back to edit
+              {t("potOnDialog.backToEdit")}
             </button>
             {staleConflict ? (
               <button
@@ -968,10 +1033,10 @@ export function PotOnDialog({
                 }}
               >
                 {refreshing
-                  ? "Refreshing…"
+                  ? t("potOnDialog.refreshing")
                   : source.kind === "sowing"
-                    ? "Refresh Sowing"
-                    : "Refresh Plant group"}
+                    ? t("potOnDialog.refreshSowing")
+                    : t("potOnDialog.refreshPlantGroup")}
               </button>
             ) : (
               <button
@@ -982,10 +1047,10 @@ export function PotOnDialog({
                 }}
               >
                 {pending
-                  ? "Creating…"
+                  ? t("potOnDialog.creating")
                   : source.kind === "sowing"
-                    ? "Confirm pot-on"
-                    : "Confirm split"}
+                    ? t("potOnDialog.confirmPotOn")
+                    : t("potOnDialog.confirmSplit")}
               </button>
             )}
           </div>
@@ -1009,7 +1074,7 @@ export function PotOnDialog({
 
           {source.kind === "sowing" && (
             <fieldset className="sowing-state-options">
-              <legend>Create as</legend>
+              <legend>{t("potOnDialog.createAs")}</legend>
               <label>
                 <input
                   type="radio"
@@ -1020,7 +1085,7 @@ export function PotOnDialog({
                     setMode("plants");
                   }}
                 />
-                N individual Plants
+                {t("potOnDialog.nIndividualPlants")}
               </label>
               <label>
                 <input
@@ -1032,7 +1097,7 @@ export function PotOnDialog({
                     setMode("group");
                   }}
                 />
-                One Plant group of N
+                {t("potOnDialog.onePlantGroupOfN")}
               </label>
             </fieldset>
           )}
@@ -1040,8 +1105,8 @@ export function PotOnDialog({
           <div className="field">
             <FieldLabel htmlFor={countId} required>
               {source.kind === "sowing"
-                ? "Number of seedlings"
-                : "Number of plants to split"}
+                ? t("potOnDialog.numberOfSeedlings")
+                : t("potOnDialog.numberOfPlantsToSplit")}
             </FieldLabel>
             <input
               id={countId}
@@ -1060,27 +1125,44 @@ export function PotOnDialog({
             <FieldHelp id={countHelpId}>
               {source.kind === "sowing"
                 ? source.sowing.germinated_count !== null
-                  ? `Germinated count: ${String(source.sowing.germinated_count)} (hint only, not enforced; 1–${String(MAX_BATCH_COUNT)}).`
-                  : `No germinated count recorded (1–${String(MAX_BATCH_COUNT)}).`
+                  ? t("potOnDialog.germinatedCountHintOnlyNot", {
+                      germinated_count: String(source.sowing.germinated_count),
+                      MAX_BATCH_COUNT: String(MAX_BATCH_COUNT),
+                    })
+                  : t("potOnDialog.noGerminatedCountRecorded1", {
+                      MAX_BATCH_COUNT: String(MAX_BATCH_COUNT),
+                    })
                 : exactGroupQuantity !== null
-                  ? `Exact group quantity: ${String(exactGroupQuantity)} (split up to ${String(maxCount)}).`
+                  ? t("potOnDialog.exactGroupQuantitySplitUp", {
+                      exactGroupQuantity: String(exactGroupQuantity),
+                      maxCount: String(maxCount),
+                    })
                   : approximateGroupQuantity !== null
-                    ? `Approximate group quantity: ~${String(approximateGroupQuantity)} (up to ${String(MAX_BATCH_COUNT)}).`
-                    : `Group quantity is unknown and will remain unknown (1–${String(MAX_BATCH_COUNT)}).`}
+                    ? t("potOnDialog.approximateGroupQuantityUpTo", {
+                        approximateGroupQuantity: String(
+                          approximateGroupQuantity,
+                        ),
+                        MAX_BATCH_COUNT: String(MAX_BATCH_COUNT),
+                      })
+                    : t("potOnDialog.groupQuantityIsUnknownAnd", {
+                        MAX_BATCH_COUNT: String(MAX_BATCH_COUNT),
+                      })}
             </FieldHelp>
           </div>
 
           {approximateGroupQuantity !== null && (
             <div className="notice notice--duplicate" role="status">
-              This group has an approximate quantity (~
-              {String(approximateGroupQuantity)}). Splitting plants will leave
-              the approximate group quantity unchanged.
+              {t("potOnDialog.thisGroupHasAnApproximate", {
+                approximateGroupQuantity: String(approximateGroupQuantity),
+              })}
             </div>
           )}
 
           {source.kind === "sowing" && mode === "group" ? (
             <div className="field">
-              <label htmlFor={groupLabelId}>Plant group label</label>
+              <label htmlFor={groupLabelId}>
+                {t("potOnDialog.plantGroupLabel")}
+              </label>
               <input
                 id={groupLabelId}
                 value={groupLabel}
@@ -1094,7 +1176,9 @@ export function PotOnDialog({
           ) : (
             <>
               <div className="field">
-                <label htmlFor={patternId}>Label pattern</label>
+                <label htmlFor={patternId}>
+                  {t("potOnDialog.labelPattern")}
+                </label>
                 <input
                   id={patternId}
                   placeholder="HOY-24-07-{n}"
@@ -1107,14 +1191,16 @@ export function PotOnDialog({
                   }}
                 />
                 <FieldHelp id={patternHelpId}>
-                  Use <code>{"{n}"}</code> for the counter, or leave blank for
-                  unlabelled plants.
+                  {t("potOnDialog.use")} <code>{"{n}"}</code>{" "}
+                  {t("potOnDialog.forTheCounterOrLeave")}
                 </FieldHelp>
               </div>
 
               <div className="form-grid">
                 <div className="field">
-                  <label htmlFor={startId}>Counter start</label>
+                  <label htmlFor={startId}>
+                    {t("potOnDialog.counterStart")}
+                  </label>
                   <input
                     id={startId}
                     type="number"
@@ -1128,14 +1214,18 @@ export function PotOnDialog({
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor={paddingId}>Counter padding</label>
+                  <label htmlFor={paddingId}>
+                    {t("potOnDialog.counterPadding")}
+                  </label>
                   <input
                     id={paddingId}
                     type="number"
                     inputMode="numeric"
                     min={0}
                     max={MAX_LABEL_LENGTH}
-                    placeholder={`Auto (${String(autoPadding)})`}
+                    placeholder={t("potOnDialog.auto", {
+                      autoPadding: String(autoPadding),
+                    })}
                     value={counterPaddingInput}
                     disabled={pending}
                     onChange={(event) => {
@@ -1153,23 +1243,26 @@ export function PotOnDialog({
 
               {labelExpansion.duplicateWarning && (
                 <div className="notice notice--duplicate" role="status">
-                  Pattern does not include <code>{"{n}"}</code> — all{" "}
-                  {String(parsedCount)} plants will receive the same label.
+                  {t("potOnDialog.patternDoesNotInclude")} <code>{"{n}"}</code>{" "}
+                  {t("potOnDialog.allPlantsWillReceiveThe", {
+                    parsedCount: String(parsedCount),
+                  })}
                 </div>
               )}
 
               {!labelExpansion.error && labelSample.head.length > 0 && (
                 <div className="field" aria-live="polite">
                   <span className="field-help">
-                    Label preview:{" "}
-                    <strong>
-                      {labelSample.head.join(", ")}
-                      {labelSample.omitted > 0 && labelSample.tail
-                        ? `, …, ${labelSample.tail}`
-                        : labelSample.tail
-                          ? `, ${labelSample.tail}`
-                          : ""}
-                    </strong>
+                    {t.rich("potOnDialog.labelPreview", {
+                      join: labelSample.head.join(", "),
+                      value:
+                        labelSample.omitted > 0 && labelSample.tail
+                          ? `, …, ${labelSample.tail}`
+                          : labelSample.tail
+                            ? `, ${labelSample.tail}`
+                            : "",
+                      strong: (chunks) => <strong>{chunks}</strong>,
+                    })}
                   </span>
                 </div>
               )}
@@ -1177,7 +1270,7 @@ export function PotOnDialog({
           )}
 
           <ReferencePicker
-            label="Botanical identity"
+            label={t("potOnDialog.botanicalIdentity")}
             required
             openOnFocus={false}
             disabled={pending}
@@ -1191,7 +1284,7 @@ export function PotOnDialog({
             onCreate={(query) => {
               setIdentityDraft(query);
             }}
-            createLabel="Create identity"
+            createLabel={t("potOnDialog.createIdentity")}
           />
           {identityDraft !== null && (
             <IdentityCreateDialog
@@ -1211,8 +1304,8 @@ export function PotOnDialog({
           )}
 
           <ReferencePicker
-            label="Current location"
-            placeholder="Not recorded"
+            label={t("potOnDialog.currentLocation")}
+            placeholder={t("potOnDialog.notRecorded")}
             openOnFocus={false}
             disabled={pending}
             choices={plantLocations.map((location) => ({
@@ -1226,7 +1319,7 @@ export function PotOnDialog({
 
           <PartialDateField
             id="pot-on-entry-date"
-            label="Collection-entry date"
+            label={t("potOnDialog.collectionEntryDate")}
             hidePrecisionLabel
             value={entryDate}
             disabled={pending}
@@ -1234,7 +1327,7 @@ export function PotOnDialog({
           />
 
           <div className="field">
-            <label htmlFor={notesId}>Notes</label>
+            <label htmlFor={notesId}>{t("potOnDialog.notes")}</label>
             <textarea
               id={notesId}
               rows={2}
@@ -1251,7 +1344,7 @@ export function PotOnDialog({
               className="sowing-state-options"
               aria-describedby={lifecycleHelpId}
             >
-              <legend>Sowing afterwards</legend>
+              <legend>{t("potOnDialog.sowingAfterwards")}</legend>
               {sowingLifecycleOptions.map((option) => (
                 <label key={option.value}>
                   <input
@@ -1268,8 +1361,7 @@ export function PotOnDialog({
                 </label>
               ))}
               <FieldHelp id={lifecycleHelpId}>
-                Defaults to Completed when the count meets or exceeds the
-                germinated count.
+                {t("potOnDialog.defaultsToCompletedWhenThe")}
               </FieldHelp>
             </fieldset>
           )}
@@ -1281,10 +1373,10 @@ export function PotOnDialog({
               disabled={pending}
               onClick={onClose}
             >
-              Cancel
+              {t("potOnDialog.cancel")}
             </button>
             <button type="submit" disabled={pending}>
-              Review &amp; confirm
+              {t("potOnDialog.reviewConfirm")}
             </button>
           </div>
         </form>
@@ -1316,7 +1408,9 @@ export function PotOnLauncher({
       : source.group.lifecycle === "active";
   if (!isActive && !open) return null;
   const label =
-    source.kind === "sowing" ? "Pot on seedlings…" : "Split into plants…";
+    source.kind === "sowing"
+      ? t("potOnDialog.potOnSeedlings2")
+      : t("potOnDialog.splitIntoPlants2");
   return (
     <>
       {isActive && (

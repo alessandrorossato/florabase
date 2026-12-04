@@ -1,4 +1,8 @@
 import "./material-lineage.css";
+import { getT } from "../i18n";
+import { propagationCatalog } from "../i18n/catalogs/propagation";
+const t = getT(propagationCatalog);
+
 export interface PropagationPathNode {
   type: string;
   label: string;
@@ -8,7 +12,7 @@ export interface PropagationPathNode {
 }
 
 export function PropagationPath({
-  title = "Propagation path",
+  title = t("propagationPath.propagationPath"),
   stages,
   listLabel,
 }: {
@@ -37,7 +41,9 @@ export function PropagationPath({
                   <strong>{node.label}</strong>
                   {node.state && (
                     <small>
-                      {node.state === "reversed" ? "Reversed" : node.state}
+                      {node.state === "reversed"
+                        ? t("propagationPath.reversed")
+                        : node.state}
                     </small>
                   )}
                 </a>

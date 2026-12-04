@@ -44,6 +44,9 @@ import {
   type SowingLifecycle,
   type SowingResponse,
 } from "../sowings/api";
+import { getT } from "../i18n";
+import { propagationCatalog } from "../i18n/catalogs/propagation";
+const t = getT(propagationCatalog);
 
 type Kind = "plant" | "group";
 
@@ -51,10 +54,10 @@ const sowingLifecycleLabels: Record<
   Exclude<SowingLifecycle, "reversed">,
   string
 > = {
-  active: "Keep active",
-  completed: "Complete Sowing",
-  failed: "Mark failed",
-  abandoned: "Abandon Sowing",
+  active: t("sowingDescendantWizard.keepActive"),
+  completed: t("sowingDescendantWizard.completeSowing"),
+  failed: t("sowingDescendantWizard.markFailed"),
+  abandoned: t("sowingDescendantWizard.abandonSowing"),
 };
 
 export function SowingDescendantWizard({
@@ -147,14 +150,16 @@ export function SowingDescendantWizard({
   if (data.status === "loading")
     return (
       <section className="workspace">
-        <p role="status">Loading propagation workflow…</p>
+        <p role="status">
+          {t("sowingDescendantWizard.loadingPropagationWorkflow")}
+        </p>
       </section>
     );
   if (data.status === "error")
     return (
       <section className="workspace">
         <div className="notice notice--error" role="alert">
-          Florabase could not load the source Sowing.
+          {t("sowingDescendantWizard.florabaseCouldNotLoadThe")}
         </div>
       </section>
     );
@@ -163,9 +168,11 @@ export function SowingDescendantWizard({
     return (
       <section className="workspace">
         <p role="alert">
-          This Sowing is Reversed and cannot create new descendants.
+          {t("sowingDescendantWizard.thisSowingIsReversedAnd")}
         </p>
-        <a href={`#/sowings/${sowing.id}`}>View historical Sowing</a>
+        <a href={`#/sowings/${sowing.id}`}>
+          {t("sowingDescendantWizard.viewHistoricalSowing")}
+        </a>
       </section>
     );
 
@@ -180,39 +187,38 @@ export function SowingDescendantWizard({
       const notGerminated = Number(quantity.value) - sowing.germinated_count;
       return (
         <div className="completion-outcome" aria-live="polite">
-          <h4>Final Sowing outcome</h4>
+          <h4>{t("sowingDescendantWizard.finalSowingOutcome")}</h4>
           <dl>
             <div>
-              <dt>Sown</dt>
+              <dt>{t("sowingDescendantWizard.sown")}</dt>
               <dd>{quantity.value}</dd>
             </div>
             <div>
-              <dt>Germinated</dt>
+              <dt>{t("sowingDescendantWizard.germinated")}</dt>
               <dd>{sowing.germinated_count}</dd>
             </div>
             <div>
-              <dt>Not germinated</dt>
+              <dt>{t("sowingDescendantWizard.notGerminated")}</dt>
               <dd>{String(Math.max(0, notGerminated))}</dd>
             </div>
           </dl>
           <p className="field-help">
-            Review or correct the final germinated count from the Sowing editor
-            before completing if needed.
+            {t("sowingDescendantWizard.reviewOrCorrectTheFinal")}
           </p>
         </div>
       );
     }
     return (
       <div className="completion-outcome">
-        <h4>Final Sowing outcome</h4>
+        <h4>{t("sowingDescendantWizard.finalSowingOutcome")}</h4>
         <p>
-          The exact non-germinated remainder cannot be derived from the recorded{" "}
+          {t("sowingDescendantWizard.theExactNonGerminatedRemainder")}{" "}
           {quantity?.kind === "weight"
             ? "weight"
             : quantity?.is_approximate
-              ? "approximate quantity"
-              : "unknown quantity"}
-          . You may still complete the Sowing.
+              ? t("sowingDescendantWizard.approximateQuantity")
+              : t("sowingDescendantWizard.unknownQuantity")}
+          {t("sowingDescendantWizard.youMayStillCompleteThe")}
         </p>
       </div>
     );
@@ -223,11 +229,12 @@ export function SowingDescendantWizard({
     if (pending) return;
     setValidationField(undefined);
     const errors: string[] = [];
-    if (!identityId) errors.push("Choose a Botanical identity.");
+    if (!identityId)
+      errors.push(t("sowingDescendantWizard.chooseABotanicalIdentity"));
     if (kind === "group" && quantityKind !== "unknown") {
       const value = Number(quantityValue);
       if (!quantityValue || !Number.isInteger(value) || value <= 0)
-        errors.push("Plant group quantity must be a positive whole number.");
+        errors.push(t("sowingDescendantWizard.plantGroupQuantityMustBe"));
     }
     errors.push(
       ...invalidDateControls(event.currentTarget).map(
@@ -293,9 +300,7 @@ export function SowingDescendantWizard({
       if (error instanceof ApiError && error.status === 401)
         auth.sessionExpired();
       else if (error instanceof ApiError && error.status === 409)
-        setMessages([
-          "The source Sowing changed before submission. Review its current lifecycle and try again.",
-        ]);
+        setMessages([t("sowingDescendantWizard.theSourceSowingChangedBefore")]);
       else
         setMessages([
           `Florabase could not create the ${kind === "plant" ? "Plant" : "Plant group"}. Your details are still here.`,
@@ -325,21 +330,30 @@ export function SowingDescendantWizard({
       />
       <div className="workspace-intro">
         <div>
-          <p className="eyebrow">Sowing</p>
+          <p className="eyebrow">{t("sowingDescendantWizard.sowing")}</p>
           <h2 id="descendant-title">
-            Create {kind === "plant" ? "Plant" : "Plant group"}
+            {t("sowingDescendantWizard.create")}{" "}
+            {kind === "plant"
+              ? t("sowingDescendantWizard.plant")
+              : t("sowingDescendantWizard.plantGroup")}
           </h2>
           <p>
-            From <strong>{recordName(sowing, "Unlabelled Sowing")}</strong>
+            {t("sowingDescendantWizard.from")}{" "}
+            <strong>
+              {recordName(sowing, t("sowingDescendantWizard.unlabelledSowing"))}
+            </strong>
           </p>
           <p className="scientific-name">
             {sowing.seed_lot.botanical_identity_display_label}
           </p>
         </div>
       </div>
-      <dl className="operation-source-summary" aria-label="Creating from">
+      <dl
+        className="operation-source-summary"
+        aria-label={t("sowingDescendantWizard.creatingFrom")}
+      >
         <div>
-          <dt>SeedLot</dt>
+          <dt>{t("sowingDescendantWizard.seedlot")}</dt>
           <dd>
             <a href={`#/seeds/${sowing.seed_lot.id}`}>
               {recordName(
@@ -349,16 +363,16 @@ export function SowingDescendantWizard({
                   botanical_identity_display_label:
                     sowing.seed_lot.botanical_identity_display_label,
                 },
-                "Unlabelled SeedLot",
+                t("sowingDescendantWizard.unlabelledSeedlot"),
               )}
             </a>
           </dd>
         </div>
         <div>
-          <dt>Sowing</dt>
+          <dt>{t("sowingDescendantWizard.sowing")}</dt>
           <dd>
             <a href={`#/sowings/${sowing.id}`}>
-              {recordName(sowing, "Unlabelled Sowing")}
+              {recordName(sowing, t("sowingDescendantWizard.unlabelledSowing"))}
             </a>
           </dd>
         </div>
@@ -388,12 +402,12 @@ export function SowingDescendantWizard({
           panels={[
             {
               id: "essentials",
-              label: "Essentials",
+              label: t("sowingDescendantWizard.essentials"),
               content: (
                 <>
                   <ReferencePicker
                     id="descendant-identity"
-                    label="Botanical identity"
+                    label={t("sowingDescendantWizard.botanicalIdentity")}
                     required
                     help="Preselected from the Sowing; another valid identity may be chosen."
                     choices={identities.map((identity) => ({
@@ -406,7 +420,7 @@ export function SowingDescendantWizard({
                     onCreate={(query) => {
                       setIdentityDraft(query);
                     }}
-                    createLabel="Create identity"
+                    createLabel={t("sowingDescendantWizard.createIdentity")}
                   />
                   {identityDraft !== null && (
                     <IdentityCreateDialog
@@ -445,7 +459,7 @@ export function SowingDescendantWizard({
             },
             {
               id: "origin",
-              label: "Origin",
+              label: t("sowingDescendantWizard.origin"),
               content: (
                 <>
                   <p className="field--full recorded-origin">
@@ -463,7 +477,7 @@ export function SowingDescendantWizard({
             },
             {
               id: "lifecycle",
-              label: "Lifecycle & notes",
+              label: t("sowingDescendantWizard.lifecycleNotes"),
               content: (
                 <>
                   <PlantNotesField
@@ -476,7 +490,7 @@ export function SowingDescendantWizard({
             },
             {
               id: "outcome",
-              label: "Sowing after creation",
+              label: t("sowingDescendantWizard.sowingAfterCreation"),
               content: (
                 <div className="field--full">
                   <fieldset
@@ -484,7 +498,7 @@ export function SowingDescendantWizard({
                     aria-describedby="descendant-state-help"
                   >
                     <legend className="sr-only">
-                      Resulting Sowing lifecycle
+                      {t("sowingDescendantWizard.resultingSowingLifecycle")}
                     </legend>
                     {(
                       Object.keys(sowingLifecycleLabels) as Exclude<
@@ -543,7 +557,7 @@ export function SowingDescendantWizard({
                 closeCollectionPage(`#/sowings/${sowing.id}`);
               }}
             >
-              Cancel
+              {t("sowingDescendantWizard.cancel")}
             </a>
           }
         />

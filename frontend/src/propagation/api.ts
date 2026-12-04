@@ -4,6 +4,9 @@ import {
   requestJson,
   type ProtectedRequestCapability,
 } from "../auth/api";
+import { getT } from "../i18n";
+import { propagationCatalog } from "../i18n/catalogs/propagation";
+const t = getT(propagationCatalog);
 
 export type SowingPotOnCreate = components["schemas"]["SowingPotOnCreate"];
 export type SowingPotOnResponse = components["schemas"]["SowingPotOnResponse"];
@@ -46,7 +49,7 @@ export function normalizeSingleLineLabel(value: string): {
   if (CONTROL_CHAR_PATTERN.test(normalized)) {
     return {
       normalized: null,
-      error: "Label pattern must not contain control characters.",
+      error: t("api.labelPatternMustNotContain"),
     };
   }
   return { normalized };
@@ -61,14 +64,16 @@ export function expandLabelPattern(
   if (!Number.isInteger(count) || count < 1 || count > MAX_BATCH_COUNT) {
     return {
       labels: [],
-      error: `Count must be a whole number between 1 and ${String(MAX_BATCH_COUNT)}.`,
+      error: t("api.countMustBeAWhole", {
+        MAX_BATCH_COUNT: String(MAX_BATCH_COUNT),
+      }),
       duplicateWarning: false,
     };
   }
   if (!Number.isInteger(counterStart) || counterStart < 0) {
     return {
       labels: [],
-      error: "Counter start must be zero or a positive whole number.",
+      error: t("api.counterStartMustBeZero"),
       duplicateWarning: false,
     };
   }
@@ -80,7 +85,7 @@ export function expandLabelPattern(
   ) {
     return {
       labels: [],
-      error: "Counter padding must be a whole number between 0 and 255.",
+      error: t("api.counterPaddingMustBeA"),
       duplicateWarning: false,
     };
   }
@@ -103,7 +108,10 @@ export function expandLabelPattern(
     if (expanded.length > MAX_LABEL_LENGTH) {
       return {
         labels: [],
-        error: `Expanded label "${expanded.slice(0, 32)}…" exceeds ${String(MAX_LABEL_LENGTH)} characters.`,
+        error: t("api.expandedLabelExceedsCharacters", {
+          slice: expanded.slice(0, 32),
+          MAX_LABEL_LENGTH: String(MAX_LABEL_LENGTH),
+        }),
         duplicateWarning: false,
       };
     }
