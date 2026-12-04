@@ -135,7 +135,7 @@ function classifyNetworkError(
     kind: "unreachable",
     message: allowDebugHttp
       ? t("healthProbe.couldNotReachTheServer")
-      : t("healthProbe.couldNotReachTheServer2"),
+      : t("healthProbe.couldNotReachTheServerCheck"),
   };
 }
 
@@ -211,8 +211,7 @@ export async function probeFlorabaseHealth(
     return {
       ok: false,
       kind: "non-florabase",
-      message:
-        'Server responded, but /api/v1/health did not return a Florabase JSON payload (expected {"status": "ok"}).',
+      message: t("healthProbe.notAFlorabasePayload"),
     };
   }
 

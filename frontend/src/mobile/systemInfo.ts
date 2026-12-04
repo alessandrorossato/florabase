@@ -227,7 +227,7 @@ export async function checkServerCompatibility(
     return {
       ok: false,
       kind: "incompatible-server",
-      message: t("systemInfo.thisFlorabaseServerDoesNot2"),
+      message: t("systemInfo.thisFlorabaseServerDoesNotAdvertise"),
     };
   }
 

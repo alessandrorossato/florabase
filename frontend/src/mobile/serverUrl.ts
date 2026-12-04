@@ -65,7 +65,7 @@ export function validateServerUrl(
       ok: false,
       error: allowDebugHttp
         ? t("serverUrl.enterAFullUrlStarting")
-        : t("serverUrl.enterAFullUrlStarting2"),
+        : t("serverUrl.enterAFullUrlStartingWith"),
     };
   }
 

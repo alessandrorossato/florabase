@@ -6,7 +6,8 @@
   "fileActions.printingIsNotAvailableIn": "Printing is not available in this app build. Open Florabase in a browser to print labels.",
   "healthProbe.cleartextHttpTrafficIsBlocked": "Cleartext HTTP traffic is blocked by Android network security policy. Use an https:// server URL.",
   "healthProbe.couldNotReachTheServer": "Could not reach the server. Check the address, port, and network connection (use http://10.0.2.2:5173 to reach a local dev server from the Android emulator).",
-  "healthProbe.couldNotReachTheServer2": "Could not reach the server. Check the address, port, and network connection.",
+  "healthProbe.couldNotReachTheServerCheck": "Could not reach the server. Check the address, port, and network connection.",
+  "healthProbe.notAFlorabasePayload": "Server responded, but /api/v1/health did not return a Florabase JSON payload (expected '{\"status\": \"ok\"}').",
   "healthProbe.serverRespondedButApiV1": "Server responded, but /api/v1/health did not report status \"ok\". Check that this URL points to Florabase.",
   "healthProbe.serverRespondedWithHttp404": "Server responded with HTTP 404 at /api/v1/health. This does not appear to be a Florabase server.",
   "healthProbe.serverRespondedWithHttpAt": "Server responded with HTTP {status} at /api/v1/health.",
@@ -96,7 +97,7 @@
   "secureToken.securetokenNativePluginIsUnavailable": "SecureToken native plugin is unavailable.",
   "serverUrl.doNotIncludeAUsername": "Do not include a username or password in the server URL.",
   "serverUrl.enterAFullUrlStarting": "Enter a full URL starting with https:// (or http://10.0.2.2:5173 in debug builds).",
-  "serverUrl.enterAFullUrlStarting2": "Enter a full URL starting with https:// (for example, https://florabase.example.com).",
+  "serverUrl.enterAFullUrlStartingWith": "Enter a full URL starting with https:// (for example, https://florabase.example.com).",
   "serverUrl.enterAValidServerHostname": "Enter a valid server hostname.",
   "serverUrl.enterTheServerRootUrl": "Enter the server root URL without a path (for example, https://florabase.example.com).",
   "serverUrl.enterYourFlorabaseServerUrl": "Enter your Florabase server URL.",
@@ -119,6 +120,6 @@
   "systemInfo.serverUpdateRequired": "Server update required",
   "systemInfo.thisFlorabaseAppIsOlder": "This Florabase app ({appVersion}) is older than the minimum version required by your server ({minClientVersion}). Update the app from Obtainium or GitHub Releases before signing in.",
   "systemInfo.thisFlorabaseServerDoesNot": "This Florabase server does not support mobile device sign-in yet. Update your server to a version that provides /api/v1/system/info.",
-  "systemInfo.thisFlorabaseServerDoesNot2": "This Florabase server does not advertise mobile device sign-in (device-auth). Update your server before signing in.",
+  "systemInfo.thisFlorabaseServerDoesNotAdvertise": "This Florabase server does not advertise mobile device sign-in (device-auth). Update your server before signing in.",
   "systemInfo.thisServerUsesApiVersion": "This server uses API version {apiVersion}, which is not supported by this Florabase app (supports API version {SUPPORTED_API_VERSION})."
 }
