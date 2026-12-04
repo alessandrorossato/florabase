@@ -262,7 +262,7 @@ export function LocationField({
       onChange={(next) => {
         onChange(next || null);
       }}
-      help="Choose a location with the matching usage scope."
+      help={t("cuttingForm.chooseALocationWithThe")}
     />
   );
 }
@@ -692,7 +692,10 @@ export function LotFields({
               label={t("cuttingForm.source")}
               items={choices(
                 wild
-                  ? { ...sourceLabels, self_collected: "Collected in the wild" }
+                  ? {
+                      ...sourceLabels,
+                      self_collected: t("cuttingForm.collectedInTheWild"),
+                    }
                   : sourceLabels,
               )}
               value={lot.source_kind}
@@ -768,7 +771,7 @@ export function LotFields({
             }}
             help={
               knownMother && !lot.botanical_identity_id
-                ? "Defaults to the mother specimen’s identity."
+                ? t("cuttingForm.defaultsToTheMotherSpecimen")
                 : undefined
             }
           />

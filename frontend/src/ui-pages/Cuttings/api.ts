@@ -109,23 +109,23 @@ export function cuttingError(error: unknown): string {
 }
 
 export const materialLabels = {
-  stem_cutting: "Stem cutting",
-  leaf_cutting: "Leaf cutting",
-  root_cutting: "Root cutting",
+  stem_cutting: t("api.stemCutting"),
+  leaf_cutting: t("api.leafCutting"),
+  root_cutting: t("api.rootCutting"),
 } as const;
 
 export const sourceLabels = {
-  collection_produced: "From the collection",
-  purchased: "Purchased",
-  gift_exchange: "Gift or exchange",
+  collection_produced: t("api.fromTheCollection"),
+  purchased: t("api.purchased"),
+  gift_exchange: t("api.giftOrExchange"),
   self_collected: "Self-collected",
-  other: "Other",
-  unknown: "Unknown",
+  other: t("api.other"),
+  unknown: t("api.unknown"),
 } as const;
 
 export function countLabel(count?: CuttingQuantity | null) {
   return count
-    ? `${count.is_approximate ? "About " : ""}${String(count.value)}`
+    ? `${count.is_approximate ? t("api.about") : ""}${String(count.value)}`
     : t("api.unknown");
 }
 

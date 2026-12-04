@@ -238,13 +238,13 @@ function CuttingsDirectory({
           }
           tools={
             <DirectoryTools
-              name="Cuttings"
+              name={t("cuttings.cuttings")}
               search={
                 <DirectorySearch
                   id="cutting-search"
                   label={t("cuttings.searchCuttings")}
                   hideLabel
-                  placeholder={t("cuttings.searchCuttings2")}
+                  placeholder={t("cuttings.searchCuttingsEllipsis")}
                   value={q}
                   maxLength={200}
                   onChange={(value) => {

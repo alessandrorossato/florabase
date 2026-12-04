@@ -485,7 +485,7 @@ function LotRecord({
             value: countLabel(lot.quantity),
           },
           {
-            label: t("cuttingDetails.rootingAttempts2", {
+            label: t("cuttingDetails.rootingAttemptsCount", {
               count: lot.attempts.length,
             }),
             value: String(lot.attempts.length),
@@ -504,11 +504,11 @@ function LotRecord({
         }
         label={
           <SpecimenLabel
-            kind="Cuttings"
-            name="Current material"
+            kind={t("cuttingDetails.cuttings")}
+            name={t("cuttingDetails.currentMaterial")}
             rows={[
               {
-                label: t("cuttingDetails.remaining2"),
+                label: t("cuttingDetails.remainingCapitalized"),
                 value: countLabel(lot.quantity),
                 emphasis: true,
               },
@@ -528,7 +528,7 @@ function LotRecord({
                     {t("cuttingDetails.openHoldingLocation")}
                   </a>
                 ) : (
-                  "Not recorded"
+                  t("cuttingDetails.notRecorded")
                 ),
               },
             ]}
@@ -550,7 +550,7 @@ function LotRecord({
             key={lot.updated_at}
             kind="vegetative-lots"
             id={id}
-            current="This Vegetative lot"
+            current={t("cuttingDetails.thisVegetativeLot")}
             currentKind="vegetative_lot"
             fullHref={`#/cuttings/lots/${id}?tab=lineage`}
             onLineageTab={tab === "lineage"}
@@ -658,7 +658,7 @@ function LotRecord({
                   headingId="cutting-lot-descendants"
                   items={[
                     {
-                      label: t("cuttingDetails.rootingAttempts3", {
+                      label: t("cuttingDetails.countRootingAttemptsCount", {
                         count: lot.attempts.length,
                       }),
                       href: `#/cuttings/lots/${id}?tab=attempts`,
@@ -1486,10 +1486,10 @@ function AttemptRecord({
             value: countLabel(attempt.quantity),
           },
           {
-            label: t("cuttingDetails.rooted2"),
+            label: t("cuttingDetails.rootedLowercase"),
             value:
               attempt.rooted_count == null
-                ? "Not recorded"
+                ? t("cuttingDetails.notRecorded")
                 : String(attempt.rooted_count),
           },
           {
@@ -1510,8 +1510,8 @@ function AttemptRecord({
         }
         label={
           <SpecimenLabel
-            kind="Rooting attempt"
-            name="Current rooting state"
+            kind={t("cuttingDetails.rootingAttempt")}
+            name={t("cuttingDetails.currentRootingState")}
             rows={[
               {
                 label: t("cuttingDetails.rooting"),
@@ -1554,7 +1554,7 @@ function AttemptRecord({
             key={attempt.updated_at}
             kind="propagation-attempts"
             id={id}
-            current="This Rooting attempt"
+            current={t("cuttingDetails.thisRootingAttempt")}
             currentKind="propagation_attempt"
             fullHref={`#/cuttings/attempts/${id}?tab=lineage`}
             onLineageTab={tab === "lineage"}
@@ -1852,7 +1852,7 @@ export function AttemptPage({ id, token }: { id: string; token: string }) {
                         {attempt.observations.length > 0
                           ? t("cuttingDetails.rootingRecorded", {
                               length: String(attempt.observations.length),
-                              value: t("cuttingDetails.observations2", {
+                              value: t("cuttingDetails.observationsCount", {
                                 count: attempt.observations.length,
                               }),
                             })
@@ -1894,7 +1894,7 @@ export function AttemptPage({ id, token }: { id: string; token: string }) {
                         {" · "}
                         {formatPartialDate(item.observed_on ?? null)}
                         {item.rooted_count != null &&
-                          t("cuttingDetails.rooted3", {
+                          t("cuttingDetails.rootedCountRooted", {
                             rooted_count: String(item.rooted_count),
                           })}
                         {item.notes && <p>{item.notes}</p>}
@@ -1929,7 +1929,7 @@ export function AttemptPage({ id, token }: { id: string; token: string }) {
             >
               <section aria-labelledby="rooting-offspring">
                 <h3 id="rooting-offspring">
-                  {t("cuttingDetails.establishedOffspring2")}
+                  {t("cuttingDetails.establishedOffspringPlain")}
                 </h3>
                 {summary.state === "loading" && (
                   <LoadingState>
@@ -1947,7 +1947,11 @@ export function AttemptPage({ id, token }: { id: string; token: string }) {
                       {summary.value.offspring.map((item) => (
                         <RecordChildCard
                           key={item.id}
-                          kind={item.kind === "plant" ? "Plant" : "Plant group"}
+                          kind={
+                            item.kind === "plant"
+                              ? t("cuttingDetails.plant")
+                              : t("cuttingDetails.plantGroup")
+                          }
                           href={`#/${item.kind === "plant" ? "plants" : "plant-groups"}/${item.id}`}
                           title={
                             item.label ??
