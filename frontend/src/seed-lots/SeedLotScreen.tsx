@@ -31,6 +31,7 @@ import {
 import { EditWorkspace } from "../components/EditWorkspace";
 import { FieldLabel } from "../components/FieldLabel";
 import { FormSections } from "../components/FormSections";
+import { OverflowMenu } from "../components/ReferenceUI";
 import { TaskDialog } from "../components/TaskDialog";
 import { LifecycleStatus, StatusBadge } from "../components/WorkspaceUI";
 import "../components/collection-directory.css";
@@ -638,20 +639,22 @@ function Detail({
           ) : undefined
         }
         secondaryActions={
-          <>
-            {onMove && lot.lifecycle === "active" && (
-              <ActionButton
-                type="button"
-                className="button--secondary"
-                onClick={onMove}
-              >
-                {t("seedLotScreen.move")}
-              </ActionButton>
-            )}
+          onMove && lot.lifecycle === "active" ? (
+            <ActionButton
+              type="button"
+              className="button--secondary"
+              onClick={onMove}
+            >
+              {t("seedLotScreen.move")}
+            </ActionButton>
+          ) : undefined
+        }
+        overflow={
+          <OverflowMenu ariaLabel={t("seedLotScreen.moreSeedLotActions")}>
             {onReidentify && (
               <ActionButton
                 type="button"
-                className="button--secondary"
+                className="button--quiet"
                 onClick={onReidentify}
               >
                 {t("seedLotScreen.reIdentify")}
@@ -659,12 +662,12 @@ function Detail({
             )}
             <ActionLink
               icon="print"
-              className="button-link button--secondary"
+              variant="quiet"
               href={labelComposerHref("seed-lot", lot.id)}
             >
               {t("seedLotScreen.printLabel")}
             </ActionLink>
-          </>
+          </OverflowMenu>
         }
         editLabel={t("seedLotScreen.editSeedLot")}
         onEdit={onEdit}

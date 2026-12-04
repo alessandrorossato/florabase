@@ -333,6 +333,15 @@ export function MoveDialog({
       <div className="form-actions">
         <button
           type="button"
+          className="button--secondary"
+          disabled={busy === "apply"}
+          onClick={cancel}
+        >
+          {t("moveDialog.cancel")}
+        </button>
+        <button
+          type="button"
+          className={preview ? "button--secondary" : undefined}
           disabled={!target || Boolean(busy)}
           aria-describedby={error ? errorId : undefined}
           onClick={() => {
@@ -394,14 +403,6 @@ export function MoveDialog({
             : t("moveDialog.applyMove", {
                 value: preview ? ` (${String(preview.move_count)})` : "",
               })}
-        </button>
-        <button
-          type="button"
-          className="button--secondary"
-          disabled={busy === "apply"}
-          onClick={cancel}
-        >
-          {t("moveDialog.cancel")}
         </button>
       </div>
     </TaskDialog>

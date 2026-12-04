@@ -840,7 +840,7 @@ export function WorkbenchShell({
               hash={hash}
               follow={follow}
               savedViews={savedViews}
-              onRemoveView={requestRemoval}
+              onRemoveView={demoReadOnly ? undefined : requestRemoval}
             />
           </nav>
         </TaskDialog>

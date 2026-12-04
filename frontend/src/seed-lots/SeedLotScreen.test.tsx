@@ -639,14 +639,20 @@ test("selection shows complete details without internal identifiers and opens co
 });
 
 test("authenticated SeedLot deep link opens existing detail with its label action", async () => {
+  const user = userEvent.setup();
   const record = lot();
   window.location.hash = `#/seeds/${record.id}`;
   mockApi(directoryHandler([record]));
   render(<App />);
   expect(
+    await screen.findByRole("button", { name: "Edit seed lot" }),
+  ).toBeVisible();
+  await user.click(
+    screen.getByRole("button", { name: "More seed lot actions" }),
+  );
+  expect(
     await screen.findByRole("link", { name: "Print label" }),
   ).toHaveAttribute("href", `#/labels?kind=seed-lot&record=${record.id}`);
-  expect(screen.getByRole("button", { name: "Edit seed lot" })).toBeVisible();
 });
 
 test("guided sowing distinguishes no adjustment, exact partial use and use-all", async () => {

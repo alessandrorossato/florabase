@@ -113,7 +113,11 @@ export function QrDestinationDialog({
               >
                 {t("qrDestinationDialog.continueEditing")}
               </button>
-              <button type="button" onClick={onClose}>
+              <button
+                type="button"
+                className="button--danger"
+                onClick={onClose}
+              >
                 {t("qrDestinationDialog.discardChanges")}
               </button>
             </div>

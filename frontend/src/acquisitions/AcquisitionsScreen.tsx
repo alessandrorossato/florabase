@@ -19,6 +19,7 @@ import {
   requestJson,
 } from "../auth/api";
 import { useAuth } from "../auth/context";
+import { ActionButton } from "../components/Action";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import type { DeleteRefusalBlocker } from "../components/deleteRefusal";
 import {
@@ -37,6 +38,7 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  Page,
 } from "../components/WorkspaceUI";
 import { listPlantGroups, listPlants } from "../plants/api";
 import { listSeedLots } from "../seed-lots/api";
@@ -141,34 +143,13 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
   }, [attempt, capability, query, sessionExpired, type]);
 
   return (
-    <section className="acquisitions-page" aria-labelledby="acquisitions-title">
+    <Page titleId="acquisitions-title" className="acquisitions-page">
       <PageHeader
         title={t("acquisitionsScreen.acquisitions")}
         titleId="acquisitions-title"
         eyebrow={t("acquisitionsScreen.sourcing")}
         description={t("acquisitionsScreen.accessionNumbersItf2ProvenanceAnd")}
         directory
-        actions={
-          <>
-            <button
-              type="button"
-              className="button--secondary"
-              onClick={() => {
-                setNumbering(true);
-              }}
-            >
-              {t("acquisitionsScreen.accessionNumbering")}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setCreating(true);
-              }}
-            >
-              {t("acquisitionsScreen.newAcquisition")}
-            </button>
-          </>
-        }
         tools={
           <DirectoryTools
             name={t("acquisitionsScreen.acquisitions")}
@@ -182,6 +163,22 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
                 maxLength={200}
               />
             }
+            activeFilters={
+              type
+                ? [
+                    {
+                      label: t("acquisitionsScreen.itf2Provenance"),
+                      value: provenanceTypeLabels[type],
+                      onRemove: () => {
+                        setType("");
+                      },
+                    },
+                  ]
+                : []
+            }
+            onReset={() => {
+              setType("");
+            }}
             filters={
               <DirectoryFilterSelect
                 label={t("acquisitionsScreen.itf2Provenance")}
@@ -195,6 +192,27 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
                 ]}
                 onChange={setType}
               />
+            }
+            actions={
+              <>
+                <button
+                  type="button"
+                  className="button--secondary"
+                  onClick={() => {
+                    setNumbering(true);
+                  }}
+                >
+                  {t("acquisitionsScreen.accessionNumbering")}
+                </button>
+                <ActionButton
+                  icon="add"
+                  onClick={() => {
+                    setCreating(true);
+                  }}
+                >
+                  {t("acquisitionsScreen.newAcquisition")}
+                </ActionButton>
+              </>
             }
           />
         }
@@ -265,7 +283,7 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
           }}
         />
       )}
-    </section>
+    </Page>
   );
 }
 
@@ -447,7 +465,7 @@ function AcquisitionPage({ id }: { id: string }) {
                     </span>{" "}
                     <button
                       type="button"
-                      className="button--link"
+                      className="button--quiet"
                       disabled={busy}
                       aria-label={t("acquisitionsScreen.unlink", {
                         value: item.label ?? item.botanical_identity_label,
@@ -746,11 +764,6 @@ function AcquisitionFormDialog({
         </div>
         {error && <p role="alert">{error}</p>}
         <div className="form-actions">
-          <button type="submit" disabled={busy}>
-            {busy
-              ? t("acquisitionsScreen.saving")
-              : t("acquisitionsScreen.save")}
-          </button>
           <button
             type="button"
             className="button--secondary"
@@ -758,6 +771,11 @@ function AcquisitionFormDialog({
             onClick={onCancel}
           >
             {t("acquisitionsScreen.cancel")}
+          </button>
+          <button type="submit" disabled={busy}>
+            {busy
+              ? t("acquisitionsScreen.saving")
+              : t("acquisitionsScreen.save")}
           </button>
         </div>
       </form>
@@ -947,11 +965,6 @@ function LinkMaterialDialog({
         )}
         {error && <p role="alert">{error}</p>}
         <div className="form-actions">
-          <button type="submit" disabled={busy || !recordId}>
-            {busy
-              ? t("acquisitionsScreen.linking")
-              : t("acquisitionsScreen.link")}
-          </button>
           <button
             type="button"
             className="button--secondary"
@@ -959,6 +972,11 @@ function LinkMaterialDialog({
             onClick={onCancel}
           >
             {t("acquisitionsScreen.cancel")}
+          </button>
+          <button type="submit" disabled={busy || !recordId}>
+            {busy
+              ? t("acquisitionsScreen.linking")
+              : t("acquisitionsScreen.link")}
           </button>
         </div>
       </form>
@@ -1071,11 +1089,6 @@ function NumberingDialog({ onClose }: { onClose: () => void }) {
         {message && <p role="status">{message}</p>}
         {error && <p role="alert">{error}</p>}
         <div className="form-actions">
-          <button type="submit" disabled={busy || template === null}>
-            {busy
-              ? t("acquisitionsScreen.saving")
-              : t("acquisitionsScreen.saveNumbering")}
-          </button>
           <button
             type="button"
             className="button--secondary"
@@ -1083,6 +1096,11 @@ function NumberingDialog({ onClose }: { onClose: () => void }) {
             onClick={onClose}
           >
             {t("acquisitionsScreen.close")}
+          </button>
+          <button type="submit" disabled={busy || template === null}>
+            {busy
+              ? t("acquisitionsScreen.saving")
+              : t("acquisitionsScreen.saveNumbering")}
           </button>
         </div>
       </form>

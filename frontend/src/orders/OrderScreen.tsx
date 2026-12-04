@@ -444,21 +444,17 @@ function OrderDetailView({
           </span>
         }
         primaryActions={
-          <>
-            <a
-              className="button-link"
-              href={`#/seeds?action=create&order=${order.id}`}
-            >
-              {t("orderScreen.addSeedLot")}
-            </a>
-            <button
-              className="button--secondary"
-              type="button"
-              onClick={onLink}
-            >
-              {t("orderScreen.linkExistingSeedLot")}
-            </button>
-          </>
+          <a
+            className="button-link"
+            href={`#/seeds?action=create&order=${order.id}`}
+          >
+            {t("orderScreen.addSeedLot")}
+          </a>
+        }
+        secondaryActions={
+          <button className="button--secondary" type="button" onClick={onLink}>
+            {t("orderScreen.linkExistingSeedLot")}
+          </button>
         }
         editLabel={t("orderScreen.editOrder")}
         onEdit={onEdit}
@@ -548,7 +544,7 @@ function OrderDetailView({
                 : t("orderScreen.thisRemovesThePurchaseTransaction")}
             </p>
             <button
-              className="button--secondary order-danger__button"
+              className="button--danger order-danger__button"
               type="button"
               disabled={hasLinkedLots}
               aria-describedby="order-delete-help"

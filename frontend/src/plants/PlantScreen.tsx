@@ -469,7 +469,7 @@ function Detail({
   potOnAction,
   extractedPlants,
   initialTab,
-  reversalAction,
+  renderOverflow,
   moreActions,
   moreTrigger,
   onMove,
@@ -489,7 +489,7 @@ function Detail({
   potOnAction?: ReactNode;
   extractedPlants: PlantResponse[];
   initialTab?: string;
-  reversalAction?: ReactNode;
+  renderOverflow?: (extraActions: ReactNode) => ReactNode;
   moreActions?: ReactNode;
   moreTrigger: RefObject<HTMLButtonElement | null>;
 }) {
@@ -913,48 +913,14 @@ function Detail({
                   {t("plantScreen.move")}
                 </button>
               )}
-              {crossable && (
-                <button
-                  type="button"
-                  className="button--secondary"
-                  onClick={() => {
-                    setCrossing(true);
-                  }}
+              {record.kind === "group" && (
+                <a
+                  className="button-link button--secondary"
+                  data-collection-return="harvest"
+                  href={`#/harvests?action=create&sourceType=plant_group&source=${value.id}`}
                 >
-                  {t("plantScreen.recordACross")}
-                </button>
-              )}
-              {canWrite && value.lifecycle !== "reversed" && (
-                <button
-                  type="button"
-                  className="button--secondary"
-                  onClick={(event) => {
-                    onReidentify(event.currentTarget);
-                  }}
-                >
-                  {t("plantScreen.reIdentify")}
-                </button>
-              )}
-              {record.kind === "plant" ? (
-                value.lifecycle === "active" ? (
-                  <a
-                    className="button-link button--secondary"
-                    href={`#/cuttings/new?sourceType=plant&source=${value.id}&identity=${value.botanical_identity_id}`}
-                  >
-                    {t("plantScreen.takeCuttings")}
-                  </a>
-                ) : null
-              ) : (
-                <>
-                  {value.lifecycle === "active" && potOnAction}
-                  <a
-                    className="button-link button--secondary"
-                    data-collection-return="harvest"
-                    href={`#/harvests?action=create&sourceType=plant_group&source=${value.id}`}
-                  >
-                    {t("plantScreen.recordHarvest")}
-                  </a>
-                </>
+                  {t("plantScreen.recordHarvest")}
+                </a>
               )}
             </>
           }
@@ -967,12 +933,81 @@ function Detail({
             onEdit(event.currentTarget);
           }}
           overflow={
-            reversalAction ?? (
+            renderOverflow ? (
+              renderOverflow(
+                <>
+                  {crossable && (
+                    <button
+                      type="button"
+                      className="button--quiet"
+                      onClick={() => {
+                        setCrossing(true);
+                      }}
+                    >
+                      {t("plantScreen.recordACross")}
+                    </button>
+                  )}
+                  {canWrite && value.lifecycle !== "reversed" && (
+                    <button
+                      type="button"
+                      className="button--quiet"
+                      onClick={(event) => {
+                        onReidentify(event.currentTarget);
+                      }}
+                    >
+                      {t("plantScreen.reIdentify")}
+                    </button>
+                  )}
+                  {record.kind === "plant"
+                    ? value.lifecycle === "active" && (
+                        <a
+                          className="button-link button--quiet"
+                          href={`#/cuttings/new?sourceType=plant&source=${value.id}&identity=${value.botanical_identity_id}`}
+                        >
+                          {t("plantScreen.takeCuttings")}
+                        </a>
+                      )
+                    : value.lifecycle === "active" && potOnAction}
+                </>,
+              )
+            ) : (
               <OverflowMenu
                 ariaLabel={t("plantScreen.moreRecordActions")}
                 triggerRef={moreTrigger}
               >
                 {moreActions}
+                {crossable && (
+                  <button
+                    type="button"
+                    className="button--quiet"
+                    onClick={() => {
+                      setCrossing(true);
+                    }}
+                  >
+                    {t("plantScreen.recordACross")}
+                  </button>
+                )}
+                {canWrite && value.lifecycle !== "reversed" && (
+                  <button
+                    type="button"
+                    className="button--quiet"
+                    onClick={(event) => {
+                      onReidentify(event.currentTarget);
+                    }}
+                  >
+                    {t("plantScreen.reIdentify")}
+                  </button>
+                )}
+                {record.kind === "plant"
+                  ? value.lifecycle === "active" && (
+                      <a
+                        className="button-link button--quiet"
+                        href={`#/cuttings/new?sourceType=plant&source=${value.id}&identity=${value.botanical_identity_id}`}
+                      >
+                        {t("plantScreen.takeCuttings")}
+                      </a>
+                    )
+                  : value.lifecycle === "active" && potOnAction}
               </OverflowMenu>
             )
           }
@@ -4099,64 +4134,74 @@ export function PlantScreen({
                           }
                           moreActions={maintenanceActions}
                           moreTrigger={recordMoreTrigger}
-                          reversalAction={
-                            selected.value.originating_sowing_id && (
-                              <CreationReversal
-                                inMoreMenu
-                                moreActions={maintenanceActions}
-                                triggerRef={recordMoreTrigger}
-                                key={`reversal:${recordKey(selected)}`}
-                                kind={
-                                  selected.kind === "plant"
-                                    ? "plant"
-                                    : "plant_group"
-                                }
-                                id={selected.value.id}
-                                lifecycle={selected.value.lifecycle}
-                                revision={`${selected.value.updated_at}:${String(reversalRevision)}`}
-                                onReversed={(result) => {
-                                  if ("seed_lot" in result) return;
-                                  const authoritative: PlantRecord =
-                                    "plant" in result
-                                      ? { kind: "plant", value: result.plant }
-                                      : {
-                                          kind: "group",
-                                          value: result.plant_group,
-                                        };
-                                  setDetail({
-                                    status: "ready",
-                                    record: authoritative,
-                                  });
-                                  setCollection((current) =>
-                                    current.status === "ready"
-                                      ? {
-                                          ...current,
-                                          records: current.records.map(
-                                            (record) =>
-                                              recordKey(record) ===
-                                              recordKey(authoritative)
-                                                ? authoritative
-                                                : record,
-                                          ),
-                                        }
-                                      : current,
-                                  );
-                                  setReferences((current) =>
-                                    current
-                                      ? {
-                                          ...current,
-                                          sowings: current.sowings.map(
-                                            (sowing) =>
-                                              sowing.id === result.sowing.id
-                                                ? result.sowing
-                                                : sowing,
-                                          ),
-                                        }
-                                      : current,
-                                  );
-                                }}
-                              />
-                            )
+                          renderOverflow={
+                            selected.value.originating_sowing_id
+                              ? (extraActions) => (
+                                  <CreationReversal
+                                    inMoreMenu
+                                    moreActions={
+                                      <>
+                                        {maintenanceActions}
+                                        {extraActions}
+                                      </>
+                                    }
+                                    triggerRef={recordMoreTrigger}
+                                    key={`reversal:${recordKey(selected)}`}
+                                    kind={
+                                      selected.kind === "plant"
+                                        ? "plant"
+                                        : "plant_group"
+                                    }
+                                    id={selected.value.id}
+                                    lifecycle={selected.value.lifecycle}
+                                    revision={`${selected.value.updated_at}:${String(reversalRevision)}`}
+                                    onReversed={(result) => {
+                                      if ("seed_lot" in result) return;
+                                      const authoritative: PlantRecord =
+                                        "plant" in result
+                                          ? {
+                                              kind: "plant",
+                                              value: result.plant,
+                                            }
+                                          : {
+                                              kind: "group",
+                                              value: result.plant_group,
+                                            };
+                                      setDetail({
+                                        status: "ready",
+                                        record: authoritative,
+                                      });
+                                      setCollection((current) =>
+                                        current.status === "ready"
+                                          ? {
+                                              ...current,
+                                              records: current.records.map(
+                                                (record) =>
+                                                  recordKey(record) ===
+                                                  recordKey(authoritative)
+                                                    ? authoritative
+                                                    : record,
+                                              ),
+                                            }
+                                          : current,
+                                      );
+                                      setReferences((current) =>
+                                        current
+                                          ? {
+                                              ...current,
+                                              sowings: current.sowings.map(
+                                                (sowing) =>
+                                                  sowing.id === result.sowing.id
+                                                    ? result.sowing
+                                                    : sowing,
+                                              ),
+                                            }
+                                          : current,
+                                      );
+                                    }}
+                                  />
+                                )
+                              : undefined
                           }
                           initialTab={initialTab}
                         />

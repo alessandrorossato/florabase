@@ -442,6 +442,7 @@ function IdentityDetails({
           </IdentityTaskLink>
           <button
             type="button"
+            className="button--quiet"
             onClick={() => {
               setSourceAction("sowing");
             }}
@@ -460,6 +461,7 @@ function IdentityDetails({
           </IdentityTaskLink>
           <button
             type="button"
+            className="button--quiet"
             onClick={() => {
               setSourceAction("harvest");
             }}
@@ -1200,7 +1202,7 @@ function IdentityDetails({
                     </div>
                     <button
                       type="button"
-                      className="button--secondary button--danger"
+                      className="button--danger"
                       onClick={() => {
                         setMutationError(null);
                         setDeleteError(null);

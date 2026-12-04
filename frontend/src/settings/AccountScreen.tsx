@@ -553,7 +553,7 @@ export function AccountScreen({
                     </div>
                     <button
                       type="button"
-                      className="button--secondary"
+                      className="button--danger"
                       disabled={revokingAll || revokingId !== null}
                       aria-label={t("accountScreen.revoke", {
                         device_label: item.device_label,

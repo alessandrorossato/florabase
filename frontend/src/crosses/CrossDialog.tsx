@@ -271,6 +271,7 @@ export function CrossDialog({
               {t("crossDialog.couldNotLoadPlants")}{" "}
               <button
                 type="button"
+                className="button--secondary"
                 onClick={() => {
                   setAttempt((value) => value + 1);
                 }}
@@ -351,9 +352,6 @@ export function CrossDialog({
         </div>
         {error && <p role="alert">{error}</p>}
         <div className="form-actions">
-          <button type="submit" disabled={busy || !pollenReady}>
-            {busy ? t("crossDialog.recording") : t("crossDialog.recordCross")}
-          </button>
           <button
             type="button"
             className="button--secondary"
@@ -361,6 +359,9 @@ export function CrossDialog({
             onClick={onCancel}
           >
             {t("crossDialog.cancel")}
+          </button>
+          <button type="submit" disabled={busy || !pollenReady}>
+            {busy ? t("crossDialog.recording") : t("crossDialog.recordCross")}
           </button>
         </div>
       </form>

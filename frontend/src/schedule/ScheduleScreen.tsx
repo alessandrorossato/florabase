@@ -505,7 +505,7 @@ export function ActivityDialog({
             >
               {t("scheduleScreen.continueEditing")}
             </button>
-            <button type="button" onClick={onClose}>
+            <button type="button" className="button--danger" onClick={onClose}>
               {t("scheduleScreen.discardChanges")}
             </button>
           </FormActions>

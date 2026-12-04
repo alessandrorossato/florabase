@@ -153,7 +153,7 @@ export function ErrorState({
     <div className="ui-state ui-state--error" role="alert">
       <p>{children}</p>
       {requestId && <ErrorReference requestId={requestId} />}
-      <button type="button" onClick={onRetry}>
+      <button type="button" className="button--secondary" onClick={onRetry}>
         {t("workspaceUI.retry")}
       </button>
     </div>

@@ -501,7 +501,7 @@ export function DashboardScreen() {
         eyebrow={dayLabel(localDay())}
         description={t("dashboardScreen.plannedWorkRecordedActivityAnd")}
         actions={
-          <ActionLink icon="add" href="#/quick-add">
+          <ActionLink icon="add" variant="primary" href="#/quick-add">
             {t("dashboardScreen.quickAddPlant")}
           </ActionLink>
         }

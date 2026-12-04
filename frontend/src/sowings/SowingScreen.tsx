@@ -334,7 +334,6 @@ function Detail({
   onReturnToList,
   initialTab,
   reversalAction,
-  potOnAction,
   onMove,
 }: {
   sowing: SowingResponse;
@@ -344,7 +343,6 @@ function Detail({
   onReturnToList?: () => void;
   initialTab?: string;
   reversalAction?: ReactNode;
-  potOnAction?: ReactNode;
 }) {
   const recordName = useRecordName();
   const auth = useAuth();
@@ -599,27 +597,15 @@ function Detail({
         }
         secondaryActions={
           sowing.lifecycle !== "reversed" ? (
-            <>
-              <a
-                className="button-link button--secondary"
-                href={`#/sowings/${sowing.id}?tab=germination`}
-                onClick={() => {
-                  setTab("germination");
-                }}
-              >
-                {t("sowingScreen.recordGermination")}
-              </a>
-              {onMove && sowing.lifecycle === "active" && (
-                <button
-                  type="button"
-                  className="button--secondary"
-                  onClick={onMove}
-                >
-                  {t("sowingScreen.move")}
-                </button>
-              )}
-              {potOnAction}
-            </>
+            <a
+              className="button-link button--secondary"
+              href={`#/sowings/${sowing.id}?tab=germination`}
+              onClick={() => {
+                setTab("germination");
+              }}
+            >
+              {t("sowingScreen.recordGermination")}
+            </a>
           ) : undefined
         }
         overflow={reversalAction}
@@ -2186,37 +2172,54 @@ export function SowingScreen({
                       sowing={selected}
                       headingRef={detailHeading}
                       onReturnToList={returnToList}
-                      potOnAction={
-                        <PotOnLauncher
-                          source={{ kind: "sowing", sowing: selected }}
-                          locations={references.locations}
-                          fallbackFocusTo={detailHeading}
-                          onSowingUpdated={(updated) => {
-                            setDetail({ status: "ready", sowing: updated });
-                            setCollection((current) =>
-                              current.status === "ready"
-                                ? {
-                                    ...current,
-                                    sowings: current.sowings.map((value) =>
-                                      value.id === updated.id ? updated : value,
-                                    ),
-                                  }
-                                : current,
-                            );
-                          }}
-                        />
-                      }
                       reversalAction={
                         <CreationReversal
                           inMoreMenu
                           moreActions={
                             selected.lifecycle !== "reversed" ? (
-                              <a
-                                className="button-link button--secondary"
-                                href={`#/plants?action=from-sowing&sowing=${selected.id}&kind=group`}
-                              >
-                                {t("sowingScreen.createPlantGroup")}
-                              </a>
+                              <>
+                                <a
+                                  className="button-link button--quiet"
+                                  href={`#/plants?action=from-sowing&sowing=${selected.id}&kind=group`}
+                                >
+                                  {t("sowingScreen.createPlantGroup")}
+                                </a>
+                                {selected.lifecycle === "active" && (
+                                  <button
+                                    type="button"
+                                    className="button--quiet"
+                                    onClick={() => {
+                                      setMoveOpen(true);
+                                    }}
+                                  >
+                                    {t("sowingScreen.move")}
+                                  </button>
+                                )}
+                                <PotOnLauncher
+                                  source={{ kind: "sowing", sowing: selected }}
+                                  locations={references.locations}
+                                  fallbackFocusTo={detailHeading}
+                                  onSowingUpdated={(updated) => {
+                                    setDetail({
+                                      status: "ready",
+                                      sowing: updated,
+                                    });
+                                    setCollection((current) =>
+                                      current.status === "ready"
+                                        ? {
+                                            ...current,
+                                            sowings: current.sowings.map(
+                                              (value) =>
+                                                value.id === updated.id
+                                                  ? updated
+                                                  : value,
+                                            ),
+                                          }
+                                        : current,
+                                    );
+                                  }}
+                                />
+                              </>
                             ) : undefined
                           }
                           key={`reversal:${selected.id}`}

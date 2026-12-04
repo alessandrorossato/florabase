@@ -1194,13 +1194,6 @@ export function EventJournal({
               </div>
             )}
             <div className="actions">
-              <button type="submit" disabled={pending}>
-                {pending
-                  ? t("eventJournal.saving")
-                  : editor === "create"
-                    ? t("eventJournal.addEntry")
-                    : t("eventJournal.saveChanges")}
-              </button>
               <button
                 type="button"
                 className="button--secondary"
@@ -1210,6 +1203,13 @@ export function EventJournal({
                 }}
               >
                 {t("eventJournal.cancel")}
+              </button>
+              <button type="submit" disabled={pending}>
+                {pending
+                  ? t("eventJournal.saving")
+                  : editor === "create"
+                    ? t("eventJournal.addEntry")
+                    : t("eventJournal.saveChanges")}
               </button>
             </div>
           </form>

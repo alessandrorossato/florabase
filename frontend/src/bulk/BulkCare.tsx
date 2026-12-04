@@ -334,6 +334,14 @@ export function BulkCareDialog({
         )}
 
         <div className="form-actions">
+          <button
+            type="button"
+            className="button--secondary"
+            disabled={busy !== null}
+            onClick={onClose}
+          >
+            {t("bulkCare.cancel")}
+          </button>
           {!preview ? (
             <button type="submit" disabled={busy !== null || !token}>
               {busy === "preview"
@@ -342,18 +350,6 @@ export function BulkCareDialog({
             </button>
           ) : (
             <>
-              <button
-                type="submit"
-                disabled={
-                  busy !== null || !preview.can_apply || stale || !token
-                }
-              >
-                {busy === "apply"
-                  ? t("bulkCare.logging")
-                  : t("bulkCare.logFor", {
-                      log_count: String(preview.log_count),
-                    })}
-              </button>
               <button
                 type="button"
                 className="button--secondary"
@@ -366,16 +362,20 @@ export function BulkCareDialog({
               >
                 {t("bulkCare.editDetails")}
               </button>
+              <button
+                type="submit"
+                disabled={
+                  busy !== null || !preview.can_apply || stale || !token
+                }
+              >
+                {busy === "apply"
+                  ? t("bulkCare.logging")
+                  : t("bulkCare.logFor", {
+                      log_count: String(preview.log_count),
+                    })}
+              </button>
             </>
           )}
-          <button
-            type="button"
-            className="button--secondary"
-            disabled={busy !== null}
-            onClick={onClose}
-          >
-            {t("bulkCare.cancel")}
-          </button>
         </div>
       </form>
     </TaskDialog>

@@ -1041,6 +1041,7 @@ export function ReferenceCatalogScreen() {
 
             <div className="actions">
               <ActionButton
+                variant="secondary"
                 onClick={() => {
                   setBulkResult(null);
                 }}

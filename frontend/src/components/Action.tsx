@@ -29,12 +29,28 @@ export function ActionButton({
 }
 export function ActionLink({
   icon,
+  variant,
   children,
   className = "",
   ...props
-}: ComponentPropsWithRef<"a"> & { icon?: IconName }) {
+}: ComponentPropsWithRef<"a"> & {
+  icon?: IconName;
+  variant?: "primary" | "secondary" | "quiet" | "danger";
+}) {
+  const needsButtonLink =
+    Boolean(variant) || /\bbutton--(secondary|quiet|danger)\b/.test(className);
+  const variantClass =
+    variant && variant !== "primary" ? `button--${variant}` : "";
+  const classes = [
+    "control-action",
+    needsButtonLink && !/\bbutton-link\b/.test(className) ? "button-link" : "",
+    variantClass,
+    className,
+  ]
+    .filter(Boolean)
+    .join(" ");
   return (
-    <a {...props} className={`control-action ${className}`.trim()}>
+    <a {...props} className={classes}>
       {icon && <Icon name={icon} />}
       <span>{children}</span>
     </a>
