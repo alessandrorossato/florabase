@@ -24,6 +24,10 @@ tester.run("no-literal-ui-string", rule, {
     "const a = <p>{value} cm</p>;",
     "const a = <code>GET /api/v1/plants</code>;",
     'const a = <input aria-label={t("search")} type="search" />;',
+    'const a = <Row aria-label={`${open ? t("collapse") : t("expand")} ${name}`} />;',
+    'const a = <Picker help={t("plants.help")} />;',
+    'const crumbs = [{ label: t("plants.edit"), to: "/plants" }];',
+    'const option = { value: "active", label: t("active") };',
   ],
   invalid: [
     { code: "const a = <p>Hello</p>;", errors: [{ messageId: "literal" }] },
@@ -42,6 +46,22 @@ tester.run("no-literal-ui-string", rule, {
     {
       code: 'const a = <img alt="Plant photo" />;',
       errors: [{ messageId: "literal" }],
+    },
+    {
+      code: 'const a = <Row aria-label={`${open ? "Collapse" : "Expand"} ${name}`} />;',
+      errors: [{ messageId: "literal" }, { messageId: "literal" }],
+    },
+    {
+      code: 'const a = <Picker help="Optional. Choose the sowing." />;',
+      errors: [{ messageId: "literal" }],
+    },
+    {
+      code: 'const crumbs = [{ label: "Edit seed lot", to: "/seed-lots" }];',
+      errors: [{ messageId: "literal" }],
+    },
+    {
+      code: 'const facts = [{ "title": length === 1 ? "sowing" : "sowings" }];',
+      errors: [{ messageId: "literal" }, { messageId: "literal" }],
     },
   ],
 });

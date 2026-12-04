@@ -1,7 +1,8 @@
 /**
  * I18N-001 guard: user-visible text in JSX must come from a message catalog (see
  * docs/develop/i18n.md). Reports JSX text and string literals with letters in JSX children and in
- * user-visible props. Strings without letters (punctuation, symbols, `{" "}`) and the allowlist
+ * user-visible props, including expressions inside template literals and object literal properties
+ * with UI keys (`label`, `title`, `help`, …). Strings without letters (punctuation, symbols, `{" "}`) and the allowlist
  * below (units, botanical rank markers, product and data-source names) stay literal.
  */
 
@@ -73,7 +74,7 @@ const LITERAL_ELEMENTS = new Set([
 ]);
 
 const UI_PROP =
-  /^(aria-(label|description|placeholder|roledescription|valuetext)|title|alt|placeholder|label|description|hint|heading|caption|summary|tooltip|message|legend|text|[a-z][A-Za-z]*(Label|Title|Text|Message|Description|Placeholder|Hint|Heading|Caption|Summary|Tooltip))$/;
+  /^(aria-(label|description|placeholder|roledescription|valuetext)|title|alt|placeholder|label|description|help|hint|heading|caption|summary|tooltip|message|legend|text|[a-z][A-Za-z]*(Label|Title|Text|Message|Description|Placeholder|Hint|Heading|Caption|Summary|Tooltip))$/;
 
 function isCopy(value) {
   const text = value.trim();
@@ -121,6 +122,7 @@ export default {
         case "TemplateLiteral":
           if (node.quasis.some((quasi) => isCopy(quasi.value.cooked ?? "")))
             context.report({ node, messageId: "literal" });
+          else node.expressions.forEach(checkExpression);
           break;
         case "ConditionalExpression":
           checkExpression(node.consequent);
@@ -160,6 +162,17 @@ export default {
         if (node.value.type === "Literal") checkExpression(node.value);
         else if (node.value.type === "JSXExpressionContainer")
           checkExpression(node.value.expression);
+      },
+      // Object literals that describe UI (`{ label: "…" }`, breadcrumbs, key facts, options).
+      Property(node) {
+        if (node.kind !== "init" || node.computed) return;
+        const key =
+          node.key.type === "Identifier"
+            ? node.key.name
+            : typeof node.key.value === "string"
+              ? node.key.value
+              : "";
+        if (UI_PROP.test(key)) checkExpression(node.value);
       },
     };
   },
