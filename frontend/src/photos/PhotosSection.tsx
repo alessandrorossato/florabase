@@ -26,6 +26,11 @@ import { MediaPicker } from "../media/MediaPicker";
 import { useAuth } from "../auth/context";
 import { useProtectedImage } from "./useProtectedImage";
 import {
+  cleanupCapturedPhotoIfNative,
+  validateImageFile,
+  type ImageValidationError,
+} from "./imageValidation";
+import {
   clearPrimaryPhoto,
   createExternalImage,
   getPrimaryPhoto,
@@ -126,6 +131,13 @@ function messageFor(error: unknown): string {
   if (error instanceof ApiError && error.status === 409)
     return t("photosSection.thePhotoChangedOrIs");
   return t("photosSection.florabaseCouldNotSaveThis");
+}
+
+function validationMessage(reason: ImageValidationError): string {
+  if (reason === "too_large") return t("photosSection.photoTooLarge");
+  if (reason === "unsupported_type")
+    return t("photosSection.photoUnsupportedType");
+  return t("photosSection.chooseAJpegPngOr");
 }
 
 function ProtectedSectionImage({
@@ -298,6 +310,8 @@ export function PhotosSection({
     auth.state.status === "authenticated" && capability.isAuthorized();
   const headingId = useId();
   const fileInput = useRef<HTMLInputElement>(null);
+  const cameraInput = useRef<HTMLInputElement>(null);
+  const [capturedFile, setCapturedFile] = useState<File | null>(null);
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [editor, setEditor] = useState<Editor>(null);
@@ -391,6 +405,12 @@ export function PhotosSection({
     }
   }
 
+  function closeEditor() {
+    cleanupCapturedPhotoIfNative(capturedFile);
+    setCapturedFile(null);
+    setEditor(null);
+  }
+
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!editor || pending || !csrfToken) return;
@@ -405,9 +425,14 @@ export function PhotosSection({
     setError(null);
     try {
       if (editor === "local") {
-        const file = fileInput.current?.files?.[0];
+        const file = capturedFile ?? fileInput.current?.files?.[0];
         if (!file) {
           setError(t("photosSection.chooseAJpegPngOr"));
+          return;
+        }
+        const check = validateImageFile(file);
+        if (!check.ok) {
+          setError(validationMessage(check.reason));
           return;
         }
         await uploadPhoto(
@@ -423,6 +448,8 @@ export function PhotosSection({
           csrfToken,
           capability,
         );
+        cleanupCapturedPhotoIfNative(capturedFile);
+        setCapturedFile(null);
       } else if (editor === "external") {
         const reference = await createExternalImage(
           target,
@@ -1007,23 +1034,90 @@ export function PhotosSection({
                 : t("photosSection.editPhotoDetails")
           }
           onClose={() => {
-            if (!pending) setEditor(null);
+            if (!pending) closeEditor();
           }}
         >
           <form onSubmit={(event) => void submit(event)}>
             {editor === "local" && (
-              <label>
-                <FieldLabel as="span" required>
-                  {t("photosSection.imageFile")}
-                </FieldLabel>
-                <input
-                  ref={fileInput}
-                  name="file"
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  required
-                />
-              </label>
+              <>
+                <label>
+                  <FieldLabel as="span" required>
+                    {t("photosSection.imageFile")}
+                  </FieldLabel>
+                  <input
+                    ref={fileInput}
+                    name="file"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    required={!capturedFile}
+                    disabled={pending}
+                    onChange={(event) => {
+                      const picked = event.currentTarget.files?.[0];
+                      if (capturedFile) {
+                        cleanupCapturedPhotoIfNative(capturedFile);
+                        setCapturedFile(null);
+                      }
+                      if (!picked) return;
+                      const check = validateImageFile(picked);
+                      if (!check.ok) {
+                        setError(validationMessage(check.reason));
+                        event.currentTarget.value = "";
+                      } else {
+                        setError(null);
+                      }
+                    }}
+                  />
+                </label>
+                <div className="actions">
+                  <button
+                    type="button"
+                    className="button--secondary"
+                    disabled={pending}
+                    onClick={() => {
+                      cameraInput.current?.click();
+                    }}
+                  >
+                    {t("photosSection.takePhoto")}
+                  </button>
+                  <input
+                    ref={cameraInput}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    className="sr-only"
+                    tabIndex={-1}
+                    aria-label={t("photosSection.takePhoto")}
+                    disabled={pending}
+                    onChange={(event) => {
+                      const captured = event.currentTarget.files?.[0];
+                      if (!captured) return;
+                      const check = validateImageFile(captured);
+                      if (!check.ok) {
+                        cleanupCapturedPhotoIfNative(captured);
+                        setCapturedFile(null);
+                        setError(validationMessage(check.reason));
+                        event.currentTarget.value = "";
+                        return;
+                      }
+                      if (capturedFile) {
+                        cleanupCapturedPhotoIfNative(capturedFile);
+                      }
+                      if (fileInput.current) {
+                        fileInput.current.value = "";
+                      }
+                      setCapturedFile(captured);
+                      setError(null);
+                    }}
+                  />
+                </div>
+                {capturedFile && (
+                  <p className="field-help">
+                    {t("photosSection.photoSelected", {
+                      filename: capturedFile.name,
+                    })}
+                  </p>
+                )}
+              </>
             )}
             {externalEditor && (
               <>
@@ -1145,7 +1239,7 @@ export function PhotosSection({
                 disabled={pending}
                 type="button"
                 onClick={() => {
-                  setEditor(null);
+                  closeEditor();
                 }}
               >
                 {t("photosSection.cancel")}

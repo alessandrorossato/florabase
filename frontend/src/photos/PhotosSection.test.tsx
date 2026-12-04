@@ -792,3 +792,104 @@ test("empty Photos uses compact detail content and keeps all three media actions
     screen.getByRole("button", { name: "Add external image" }),
   ).toBeVisible();
 });
+
+test("Take photo uses environment capture input and refuses unsupported types and >25 MiB files", async () => {
+  const urlOf = (input: RequestInfo | URL): string =>
+    typeof input === "string"
+      ? input
+      : input instanceof URL
+        ? input.toString()
+        : input.url;
+  const fetchMock = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation((input) => {
+      const url = urlOf(input);
+      if (url.endsWith("/photos")) {
+        return Promise.resolve(
+          new Response("[]", {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.startsWith("/api/v1/media-defaults")) {
+        return Promise.resolve(
+          new Response("{}", {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.endsWith("/photos/local")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              id: "photo-cap-1",
+              kind: "local",
+              caption: null,
+              attribution: null,
+              display_order: 0,
+              deletion_pending: false,
+              media_asset_id: "asset-cap-1",
+            }),
+            { status: 201, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      return Promise.resolve(new Response("{}", { status: 404 }));
+    });
+
+  const user = userEvent.setup();
+  render(
+    <AuthContext.Provider value={auth}>
+      <PhotosSection
+        target="plant"
+        targetId="0190d2a8-0000-7000-8000-000000000010"
+        targetLabel="Test plant"
+      />
+    </AuthContext.Provider>,
+  );
+
+  await user.click(
+    await screen.findByRole("button", { name: "Add new media" }),
+  );
+  const dialog = screen.getByRole("dialog", { name: "Add new media" });
+  expect(
+    within(dialog).getByRole("button", { name: "Take photo" }),
+  ).toBeVisible();
+
+  const captureInput = dialog.querySelector<HTMLInputElement>(
+    'input[type="file"][capture]',
+  );
+  if (!captureInput) throw new Error("Expected capture input");
+  expect(captureInput).toHaveAttribute("accept", "image/*");
+  expect(captureInput).toHaveAttribute("capture", "environment");
+
+  const heic = new File(["heic-data"], "IMG_1.heic", { type: "image/heic" });
+  await user.upload(captureInput, heic);
+  expect(within(dialog).getByRole("alert")).toHaveTextContent(
+    /JPEG, PNG, and WebP/i,
+  );
+
+  const oversized = new File(["x"], "huge.jpg", { type: "image/jpeg" });
+  Object.defineProperty(oversized, "size", { value: 25 * 1024 * 1024 + 1 });
+  await user.upload(captureInput, oversized);
+  expect(within(dialog).getByRole("alert")).toHaveTextContent(/25 MiB/i);
+  expect(
+    fetchMock.mock.calls.some(([u]) => urlOf(u).endsWith("/photos/local")),
+  ).toBe(false);
+
+  const validPhoto = new File(["jpeg-bytes"], "JPEG_20261204_120000_1.jpg", {
+    type: "image/jpeg",
+  });
+  await user.upload(captureInput, validPhoto);
+  expect(
+    within(dialog).getByText(/Selected photo: JPEG_20261204_120000_1\.jpg/),
+  ).toBeVisible();
+  await user.click(within(dialog).getByRole("button", { name: "Save" }));
+  await waitFor(() => {
+    expect(
+      fetchMock.mock.calls.some(([u]) => urlOf(u).endsWith("/photos/local")),
+    ).toBe(true);
+  });
+});

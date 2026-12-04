@@ -25,10 +25,13 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         // Delete any previously exported/shared files in cache/shared/ on app start.
         deleteRecursively(new File(getCacheDir(), "shared"));
+        // MOBILE-006: age-based cleanup for WebView camera captures (>1h) and shared-in (>24h).
+        IncomingSharePlugin.sweepStaleFiles(this);
 
         registerPlugin(SecureTokenPlugin.class);
         registerPlugin(WebPrintPlugin.class);
         registerPlugin(QrScannerPlugin.class);
+        registerPlugin(IncomingSharePlugin.class);
         super.onCreate(savedInstanceState);
 
         // Debug builds only: permit mixed-content fetch() from the bundled https://localhost
@@ -41,5 +44,11 @@ public class MainActivity extends BridgeActivity {
                 .getSettings()
                 .setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         }
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        IncomingSharePlugin.sweepStaleFiles(this);
     }
 }

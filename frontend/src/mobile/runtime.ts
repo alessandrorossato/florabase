@@ -74,6 +74,24 @@ export interface CapacitorQrScannerBridge {
   ): Promise<CapacitorPluginListenerHandle> | CapacitorPluginListenerHandle;
 }
 
+/** MOBILE-006 in-repo plugin (IncomingSharePlugin.java): stages one shared image in cache/shared-in/. */
+export interface CapacitorIncomingShareBridge {
+  consumePendingShare(): Promise<{
+    id?: unknown;
+    filePath?: unknown;
+    filename?: unknown;
+    mimeType?: unknown;
+    sizeBytes?: unknown;
+    rejected?: unknown;
+  }>;
+  clearPendingShare(options?: { id?: string }): Promise<void>;
+  deleteCapturedTempFile(options: { filename: string }): Promise<void>;
+  addListener?(
+    eventName: "incomingShare",
+    listenerFunc: () => void,
+  ): Promise<CapacitorPluginListenerHandle> | CapacitorPluginListenerHandle;
+}
+
 export interface CapacitorPluginListenerHandle {
   remove(): Promise<void>;
 }
@@ -150,6 +168,7 @@ export interface CapacitorLocalNotificationsBridge {
 export interface CapacitorGlobal {
   isNativePlatform?: () => boolean;
   getPlatform?: () => string;
+  convertFileSrc?: (filePath: string) => string;
   Plugins?: {
     App?: CapacitorAppBridge;
     Preferences?: CapacitorPreferencesBridge;
@@ -159,6 +178,7 @@ export interface CapacitorGlobal {
     Share?: CapacitorShareBridge;
     WebPrint?: CapacitorWebPrintBridge;
     QrScanner?: CapacitorQrScannerBridge;
+    IncomingShare?: CapacitorIncomingShareBridge;
   };
   nativePromise?: <T = unknown>(
     pluginName: string,

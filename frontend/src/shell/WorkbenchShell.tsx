@@ -42,6 +42,12 @@ const NativeScanLayer = lazy(() =>
     default: module.NativeScanLayer,
   })),
 );
+// MOBILE-006: "Add shared photo" sheet for Android ACTION_SEND (Android app only, lazily loaded).
+const NativeShareLayer = lazy(() =>
+  import("../mobile/NativeShareSheet").then((module) => ({
+    default: module.NativeShareLayer,
+  })),
+);
 
 const panelPreferenceKey = "florabase.workbench.panel-collapsed.v1";
 
@@ -110,6 +116,7 @@ function WorkspaceLinks({
   follow,
   savedViews = [],
   onRemoveView,
+  onOpenMobileSavedViews,
 }: {
   workspace: Workspace;
   section: Section;
@@ -118,6 +125,8 @@ function WorkspaceLinks({
   /** Saved views appear as sub-items of the section that owns them. */
   savedViews?: SavedViewLink[];
   onRemoveView?: (view: SavedViewLink, trigger: HTMLButtonElement) => void;
+  /** Phone-only pill in the section strip when this workspace has saved views. */
+  onOpenMobileSavedViews?: () => void;
 }) {
   const [expanded, setExpanded] = useState<string | null>(null);
   return (
@@ -228,6 +237,19 @@ function WorkspaceLinks({
           </li>
         );
       })}
+      {onOpenMobileSavedViews && (
+        <li className="wb-mobile-saved-item">
+          <button
+            type="button"
+            className="wb-link wb-mobile-saved-trigger"
+            aria-haspopup="dialog"
+            onClick={onOpenMobileSavedViews}
+          >
+            <Icon name="saved-views" shell />
+            <span>{t("workbenchShell.savedViewsTrigger")}</span>
+          </button>
+        </li>
+      )}
     </ul>
   );
 }
@@ -379,7 +401,7 @@ export function WorkbenchShell({
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [recordOpen, setRecordOpen] = useState(false);
   const recordReturn = useRef<HTMLElement | null>(null);
-  const [sheet, setSheet] = useState<WorkspaceId | "account" | null>(null);
+  const [sheet, setSheet] = useState<"account" | "saved-views" | null>(null);
   const searchTrigger = useRef<HTMLButtonElement>(null);
   const railSearch = useRef<HTMLButtonElement>(null);
   const mobileSearch = useRef<HTMLButtonElement>(null);
@@ -530,10 +552,6 @@ export function WorkbenchShell({
     tabs.current[next.id]?.focus();
   }
 
-  const sheetWorkspace =
-    sheet && sheet !== "account"
-      ? workspaces.find((item) => item.id === sheet)
-      : undefined;
   const rawSettingsWorkspace = workspaces.find(
     (item) => item.id === "settings",
   );
@@ -541,6 +559,9 @@ export function WorkbenchShell({
     ? filterWorkspaceForDemo(rawSettingsWorkspace, demoReadOnly)
     : undefined;
   const visiblePanel = filterWorkspaceForDemo(panel, demoReadOnly);
+  const workspaceSavedViews = savedViews.filter(
+    (view) => view.workspace === visiblePanel.id,
+  );
   const accountLabel = demoReadOnly
     ? `${signedInAs} (read-only)`
     : t("workbenchShell.signedInAs", { signedInAs });
@@ -730,6 +751,13 @@ export function WorkbenchShell({
               follow={follow}
               savedViews={savedViews}
               onRemoveView={demoReadOnly ? undefined : requestRemoval}
+              onOpenMobileSavedViews={
+                workspaceSavedViews.length > 0
+                  ? () => {
+                      setSheet("saved-views");
+                    }
+                  : undefined
+              }
             />
           </nav>
           <LinkGroup
@@ -788,28 +816,32 @@ export function WorkbenchShell({
             {t("workbenchShell.record")}
           </button>
         )}
-        {primaryWorkspaces.map((workspace) => (
-          <button
-            key={workspace.id}
-            type="button"
-            aria-haspopup="dialog"
-            aria-current={
-              workspace.id === routeWorkspace.id ? "true" : undefined
-            }
-            onClick={() => {
-              if (workspace.id === "today") onNavigate("#/dashboard");
-              else setSheet(workspace.id);
-            }}
-          >
-            <Icon name={workspace.icon} shell />
-            {workspace.label}
-          </button>
-        ))}
+        {primaryWorkspaces.map((workspace) => {
+          const targetHref =
+            workspace.id === "today" ? "#/dashboard" : `#/${workspace.id}`;
+          return (
+            <button
+              key={workspace.id}
+              type="button"
+              aria-current={
+                workspace.id === routeWorkspace.id ? "page" : undefined
+              }
+              onClick={() => {
+                setSheet(null);
+                setPanelChoice(null);
+                onNavigate(targetHref);
+              }}
+            >
+              <Icon name={workspace.icon} shell />
+              {workspace.label}
+            </button>
+          );
+        })}
       </nav>
 
-      {sheetWorkspace && (
+      {sheet === "saved-views" && workspaceSavedViews.length > 0 && (
         <TaskDialog
-          title={sheetWorkspace.label}
+          title={t("workbenchShell.savedViews", { label: visiblePanel.label })}
           className="wb-sheet"
           onClose={() => {
             setSheet(null);
@@ -817,7 +849,9 @@ export function WorkbenchShell({
           dismissOnBackdrop
         >
           <div className="wb-sheet__header">
-            <h2>{sheetWorkspace.label}</h2>
+            <h2>
+              {t("workbenchShell.savedViews", { label: visiblePanel.label })}
+            </h2>
             <button
               type="button"
               className="button--secondary"
@@ -828,21 +862,43 @@ export function WorkbenchShell({
               {t("workbenchShell.close")}
             </button>
           </div>
-          <p className="wb-panel__summary">{sheetWorkspace.summary}</p>
-          <nav
-            aria-label={t("workbenchShell.sections", {
-              label: sheetWorkspace.label,
+          <ul
+            className="wb-sublinks wb-saved"
+            aria-label={t("workbenchShell.savedViews", {
+              label: visiblePanel.label,
             })}
           >
-            <WorkspaceLinks
-              workspace={sheetWorkspace}
-              section={section}
-              hash={hash}
-              follow={follow}
-              savedViews={savedViews}
-              onRemoveView={requestRemoval}
-            />
-          </nav>
+            {workspaceSavedViews.map((view) => (
+              <li key={view.id} className="wb-saved__item">
+                <a
+                  href={view.href}
+                  className="wb-sublink"
+                  data-current={hash === view.href || undefined}
+                  onClick={(event) => {
+                    follow(event, view.href);
+                  }}
+                >
+                  <Icon name="saved-views" />
+                  <span className="wb-saved__name">{view.name}</span>
+                </a>
+                {!demoReadOnly && (
+                  <button
+                    type="button"
+                    className="button--quiet wb-saved__remove"
+                    aria-label={t("workbenchShell.removeSavedView", {
+                      name: view.name,
+                    })}
+                    title={t("workbenchShell.removeSavedViewPlain")}
+                    onClick={(event) => {
+                      requestRemoval(view, event.currentTarget);
+                    }}
+                  >
+                    <Icon name="close" />
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
         </TaskDialog>
       )}
 
@@ -908,6 +964,7 @@ export function WorkbenchShell({
       {isNativeShell() && (
         <Suspense fallback={null}>
           <NativeScanLayer hash={hash} onNavigate={onNavigate} />
+          <NativeShareLayer onNavigate={onNavigate} />
         </Suspense>
       )}
 

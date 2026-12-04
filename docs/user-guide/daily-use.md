@@ -116,15 +116,27 @@ header and directory card):
 
 1. Open the record (for example, your **Plant** or **Plant group**) and select the **Photos** tab.
 2. If you want to upload another image directly to the record, click **Add media** (or **Add new
-   media**), choose an **Image file** (JPEG, PNG, or WebP), add an optional **Caption**, and click
-   **Save**. (You can also click **Link existing** / **Link existing media** to attach an image that
-   is already in your Florabase media library.)
+   media**), choose an **Image file** (JPEG, PNG, or WebP, up to 25 MiB) — or tap **Take photo** on
+   a phone or in the Android app to open your camera directly — add an optional **Caption**, and
+   click **Save**. (You can also click **Link existing** / **Link existing media** to attach an
+   image that is already in your Florabase media library.)
 3. To make a photo the record's main image, open the `⋯` (`Actions for` photo) menu on that
    photo card (or find the action buttons on the card) and click **Set as primary**.
 
 The photo card displays a **Primary** badge, and the image immediately appears at the top of the
 record's detail page. You can switch the primary photo to another image at any time by clicking
 **Set as primary** on the other photo, or clear it with **Remove primary**.
+
+#### Share a photo from Android Gallery (Android app)
+
+In the Florabase Android app, you can also start from your phone's Gallery or Photos app:
+
+1. Open a JPEG, PNG, or WebP photo in Android Gallery, tap **Share**, and choose **Florabase**.
+   (If you are signed out, Florabase holds the photo until you sign in.)
+2. In the **Add shared photo** sheet, find the record by searching or tapping **Scan label** to
+   scan its Florabase QR label.
+3. Add an optional **Caption** and tap **Save photo**. Florabase never uploads a shared photo until
+   you confirm.
 
 <!-- TODO(DOC-04 screenshot): Plant Photos tab with uploaded photos, highlight Primary badge and Set as primary action in the photo card menu -->
 

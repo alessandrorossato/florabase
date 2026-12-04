@@ -3916,6 +3916,24 @@
       ],
       "priority": "P2",
       "status": "implemented"
+    },
+    {
+      "id": "MOBILE-006",
+      "category": "mobile",
+      "description": "Direct camera photo capture (PWA and Android app), Android Share to Florabase intent (in-repo IncomingSharePlugin with content:// validation, magic-byte/25 MiB checks, private cache/shared-in staging and age-based cleanup, and lazy Add shared photo sheet with record search and MOBILE-005 label scan), and mobile bottom-bar direct-overview navigation and tap-highlight fixes with zero DB migration or backend changes",
+      "acceptance_criteria": [
+        "PWA unchanged except for explicit additions: existing photo, media and non-bottom-bar shell tests pass unmodified, zero @capacitor/* in frontend/package.json, native share sheet stays in a lazily imported native chunk (web-isolation test) and the web bundle delta is reported",
+        "PhotosSection and MediaEditor offer Take photo (<input type=file accept=image/* capture=environment>) with client-side JPEG/PNG/WebP and 25 MiB refusal without canvas re-encoding; AndroidManifest declares IMAGE_CAPTURE <queries> and file_paths.xml scopes only cache/shared/ and external-files Pictures/",
+        "IncomingSharePlugin accepts only single-image ACTION_SEND content:// URIs, verifies JPEG/PNG/WebP magic bytes and 25 MiB cap, stages in private cache/shared-in/ without echoing source URIs, runs age-based cleanup (1h Pictures/JPEG_*.jpg, 24h shared-in excluding pending) on start/resume, holds shares across sign-out and clears on sign-out/server-change/trust-loss",
+        "Add shared photo sheet searches only photo-uploadable targets derived from uploadCollectionPhoto OpenAPI enum, supports MOBILE-005 label scan, never auto-uploads, leaves a hidden FIELD-CAPTURE-001 hook, and deletes staged cache files on save or cancel",
+        "Bottom bar navigates directly to workspace overview from deep routes with aria-current=page, removes tap-highlight shadow flash while preserving :focus-visible, and keeps all subsections reachable in <=2 taps; MobileReleaseContract enforces manifest, FileProvider and zero GMS/MLKit/Firebase"
+      ],
+      "dependencies": [
+        "MOBILE-005",
+        "MOBILE-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
     }
   ]
 }
