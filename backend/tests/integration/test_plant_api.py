@@ -188,7 +188,17 @@ def test_minimal_direct_origins_full_summaries_dates_and_lifecycles(
         {"botanical_identity_id": plant_references["plant_identity"]},
     )
     assert status_code == 200
-    assert moved["location"] is None
+    # MOVE-001: an omitted location_id keeps the current Location; only null clears it.
+    assert moved["location"]["display_path"] == "Old bench"
+    assert moved["supplier"] is None
+    status_code, _, cleared = mutate(
+        authenticated_browser,
+        "PUT",
+        f"/api/v1/{route}/{full['id']}",
+        {"botanical_identity_id": plant_references["plant_identity"], "location_id": None},
+    )
+    assert status_code == 200
+    assert cleared["location"] is None
     assert request("DELETE", f"/api/v1/{route}/{full['id']}", headers={"cookie": cookie})[0] == 405
 
 
@@ -864,16 +874,19 @@ def test_concurrent_exact_extraction_serializes_without_overdraw(
     identity_id = uuid7()
     group_id = uuid7()
     with Session(database_engine) as database:
+        from support.identifications import attach_initial_identification
+
         database.add(BotanicalIdentity(id=identity_id, scientific_name=f"Concurrent {identity_id}"))
-        database.add(
-            PlantGroup(
-                id=group_id,
-                botanical_identity_id=identity_id,
-                direct_origin_kind="unknown",
-                quantity_value=starting,
-                quantity_is_approximate=False,
-            )
+        initial_group = PlantGroup(
+            id=group_id,
+            botanical_identity_id=identity_id,
+            direct_origin_kind="unknown",
+            quantity_value=starting,
+            quantity_is_approximate=False,
         )
+        database.add(initial_group)
+        database.flush()
+        attach_initial_identification(database, initial_group)
         database.commit()
     barrier = Barrier(2)
 
@@ -926,10 +939,15 @@ def test_concurrent_exact_extraction_serializes_without_overdraw(
             )
     finally:
         with Session(database_engine) as database:
+            from florabase.identifications.model import Identification
+
             database.execute(
                 delete(OperationReceipt).where(OperationReceipt.plant_group_id == group_id)
             )
             database.execute(delete(Event).where(Event.plant_group_id == group_id))
+            database.execute(
+                delete(Identification).where(Identification.botanical_identity_id == identity_id)
+            )
             database.execute(delete(Plant).where(Plant.originating_plant_group_id == group_id))
             database.execute(delete(PlantGroup).where(PlantGroup.id == group_id))
             database.execute(delete(BotanicalIdentity).where(BotanicalIdentity.id == identity_id))
@@ -1185,7 +1203,11 @@ def test_concurrent_reintegration_applies_once(database_engine: Engine) -> None:
             quantity_value=2,
             quantity_is_approximate=False,
         )
+        from support.identifications import attach_initial_identification
+
         database.add(group)
+        database.flush()
+        attach_initial_identification(database, group)
         database.flush()
         plant, _, _ = extract_plant(database, group_id, PlantExtractionCreate())
         plant_id = plant.id
@@ -1227,6 +1249,8 @@ def test_concurrent_reintegration_applies_once(database_engine: Engine) -> None:
             )
     finally:
         with Session(database_engine) as database:
+            from florabase.identifications.model import Identification
+
             database.execute(
                 delete(Event).where(
                     Event.kind == "reintegration", Event.resulting_plant_id == plant_id
@@ -1234,6 +1258,9 @@ def test_concurrent_reintegration_applies_once(database_engine: Engine) -> None:
             )
             database.execute(delete(OperationReceipt).where(OperationReceipt.plant_id == plant_id))
             database.execute(delete(Event).where(Event.resulting_plant_id == plant_id))
+            database.execute(
+                delete(Identification).where(Identification.botanical_identity_id == identity_id)
+            )
             database.execute(delete(Plant).where(Plant.id == plant_id))
             database.execute(delete(PlantGroup).where(PlantGroup.id == group_id))
             database.execute(delete(BotanicalIdentity).where(BotanicalIdentity.id == identity_id))
@@ -1245,18 +1272,21 @@ def test_reintegration_rollback_leaves_authoritative_state_unchanged(
 ) -> None:
     identity_id, group_id = uuid7(), uuid7()
     with Session(database_engine) as database:
+        from support.identifications import attach_initial_identification
+
         database.add(
             BotanicalIdentity(id=identity_id, scientific_name=f"Rollback {identity_id.hex}")
         )
-        database.add(
-            PlantGroup(
-                id=group_id,
-                botanical_identity_id=identity_id,
-                direct_origin_kind="unknown",
-                quantity_value=3,
-                quantity_is_approximate=False,
-            )
+        group = PlantGroup(
+            id=group_id,
+            botanical_identity_id=identity_id,
+            direct_origin_kind="unknown",
+            quantity_value=3,
+            quantity_is_approximate=False,
         )
+        database.add(group)
+        database.flush()
+        attach_initial_identification(database, group)
         database.flush()
         plant, _plant_group, extraction_event = extract_plant(
             database, group_id, PlantExtractionCreate()
@@ -1303,8 +1333,13 @@ def test_reintegration_rollback_leaves_authoritative_state_unchanged(
             )
     finally:
         with Session(database_engine) as database:
+            from florabase.identifications.model import Identification
+
             database.execute(delete(OperationReceipt).where(OperationReceipt.id == receipt_id))
             database.execute(delete(Event).where(Event.id == extraction_event_id))
+            database.execute(
+                delete(Identification).where(Identification.botanical_identity_id == identity_id)
+            )
             database.execute(delete(Plant).where(Plant.id == plant_id))
             database.execute(delete(PlantGroup).where(PlantGroup.id == group_id))
             database.execute(delete(BotanicalIdentity).where(BotanicalIdentity.id == identity_id))

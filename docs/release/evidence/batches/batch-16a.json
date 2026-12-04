@@ -1,0 +1,83 @@
+{
+  "base": "524da27641adb9b7d9223f5117b645125033fd60",
+  "bootstrap": "524da27641adb9b7d9223f5117b645125033fd60",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-16a",
+  "reconciliation": {
+    "docs/progress.md": "Retain all source milestones in merge order (DATA-EXPORT-001, IDENTIFICATION-001, MOBILE-005) and prepend the Batch 16a integration milestone listing the three sources and migration 0051.",
+    "docs/release/evidence/wf-04-batch-16a.md": "Record Batch 16a source provenance (IDENTIFICATION-001 containing DATA-EXPORT-001 plus the identifications export registration), the features.json tail conflict fixed source-side, migration 0051, shared-file notes and pre-review checks."
+  },
+  "sources": [
+    {
+      "base": "524da27641adb9b7d9223f5117b645125033fd60",
+      "branch": "feat/data-export-001",
+      "claim": "0c65dd6d7230",
+      "commits": [
+        "2bf811a03d79aa446f136ac1b1a493db34d66a79",
+        "5956731454d8ee012a7bb6bcbbe46f209190bbc1",
+        "feab383446bb183a6bdb43af75e603949ecde719",
+        "b216ed570a0b75eb4809033e7633a5b47ea53859",
+        "5e8ebd9eaa61e985c05be6950526e69b73b355c1"
+      ],
+      "evidence": [
+        "docs/archive/DATA-EXPORT-001/design.md"
+      ],
+      "id": "DATA-EXPORT-001",
+      "merge": "653640b768edbe70a3c693bcdc376c44b36a3c51",
+      "resolutions": [],
+      "reviewer": "claude-data-export-001-review",
+      "tip": "5e8ebd9eaa61e985c05be6950526e69b73b355c1",
+      "writer": "claude-data-export-001"
+    },
+    {
+      "base": "524da27641adb9b7d9223f5117b645125033fd60",
+      "branch": "feat/identification-001",
+      "claim": "b9dff870b00c",
+      "commits": [
+        "3108bc7c4597a4df8799d977cc560d602b2272d4",
+        "78ebbdc65dad4cd39840be447c056c1f48176043",
+        "2bf811a03d79aa446f136ac1b1a493db34d66a79",
+        "5956731454d8ee012a7bb6bcbbe46f209190bbc1",
+        "feab383446bb183a6bdb43af75e603949ecde719",
+        "b216ed570a0b75eb4809033e7633a5b47ea53859",
+        "5e8ebd9eaa61e985c05be6950526e69b73b355c1",
+        "36dc1bbd9cd45df5cd442cd958a1a97d2988c660",
+        "393af222dbb65f4027c13b784a69c5333563c397",
+        "f6c1f7237ca55bbaea85a7840a6d0affbe5f733d"
+      ],
+      "evidence": [
+        "docs/archive/IDENTIFICATION-001/handoff.md"
+      ],
+      "id": "IDENTIFICATION-001",
+      "merge": "be6630216ff02052ce757ec471ffb4164d5e8ae5",
+      "resolutions": [],
+      "reviewer": "claude-identification-001-review",
+      "tip": "f6c1f7237ca55bbaea85a7840a6d0affbe5f733d",
+      "writer": "neon-identification-001"
+    },
+    {
+      "base": "524da27641adb9b7d9223f5117b645125033fd60",
+      "branch": "feat/mobile-005-qr-scanner",
+      "claim": "f8255e893e2d",
+      "commits": [
+        "02e4b981f854ab5a9261ae68c3fff93017e082d9",
+        "fbf984170ee0583ec4e53079be9f026c9a00cda1",
+        "64fd81b981a463f0a48949ec06ea49c0ef5e76f4",
+        "43583dbd0f77986dd210a0f3e2558abfdc859daa"
+      ],
+      "evidence": [
+        "docs/operate/mobile.md"
+      ],
+      "id": "MOBILE-005",
+      "merge": "a58791e103f311a044cbbd9a85c84a8630350110",
+      "resolutions": [
+        "docs/progress.md"
+      ],
+      "reviewer": "claude-mobile-005-review",
+      "tip": "43583dbd0f77986dd210a0f3e2558abfdc859daa",
+      "writer": "claude-mobile-005"
+    }
+  ],
+  "summary": "Full data export, identification history, native QR scanner",
+  "version": 1
+}

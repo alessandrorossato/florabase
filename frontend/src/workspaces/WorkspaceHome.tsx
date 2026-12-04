@@ -19,6 +19,9 @@ import { listSuppliers } from "../suppliers/api";
 import { listOrders } from "../orders/api";
 import { glanceKpis, type GlanceExtras } from "./glance";
 import "./workspace-home.css";
+import { getT } from "../i18n";
+import { workspacesCatalog } from "../i18n/catalogs/workspaces";
+const t = getT(workspacesCatalog);
 
 type Counts =
   | { status: "loading" }
@@ -38,9 +41,6 @@ interface Tile {
   action?: TileLink;
 }
 
-const plural = (count: number, one: string, many: string) =>
-  `${String(count)} ${count === 1 ? one : many}`;
-
 const tiles: Partial<Record<Section, Tile>> = {
   seeds: {
     count: (value) => ({
@@ -49,9 +49,16 @@ const tiles: Partial<Record<Section, Tile>> = {
     }),
     detail: (value) =>
       value.overview.purchase_packets_without_order
-        ? `${plural(value.overview.purchase_packets_without_order, "purchased lot", "purchased lots")} without an Order link`
+        ? t("workspaceHome.withoutAnOrderLink", {
+            t: t("workspaceHome.purchasedLots", {
+              count: value.overview.purchase_packets_without_order,
+            }),
+          })
         : null,
-    action: { label: "New seed lot", href: "#/seeds?action=create" },
+    action: {
+      label: t("workspaceHome.newSeedLot"),
+      href: "#/seeds?action=create",
+    },
   },
   sowings: {
     count: (value) => ({
@@ -60,9 +67,16 @@ const tiles: Partial<Record<Section, Tile>> = {
     }),
     detail: (value) =>
       value.overview.sowings_unknown_germination
-        ? `${plural(value.overview.sowings_unknown_germination, "sowing", "sowings")} without a germination count`
+        ? t("workspaceHome.withoutAGerminationCount", {
+            plural: t("workspaceHome.sowings", {
+              count: value.overview.sowings_unknown_germination,
+            }),
+          })
         : null,
-    action: { label: "New sowing", href: "#/sowings?action=create" },
+    action: {
+      label: t("workspaceHome.newSowing"),
+      href: "#/sowings?action=create",
+    },
   },
   cuttings: {},
   plants: {
@@ -71,18 +85,34 @@ const tiles: Partial<Record<Section, Tile>> = {
       unit: "active Plants",
     }),
     detail: (value) =>
-      plural(value.counts.active_plant_groups, "Plant group", "Plant groups"),
-    links: [{ label: "Plant groups", href: "#/plants?type=group" }],
-    action: { label: "New plant", href: "#/plants?action=create&kind=plant" },
+      t("workspaceHome.countPlantGroupsCount", {
+        count: value.counts.active_plant_groups,
+      }),
+    links: [
+      { label: t("workspaceHome.plantGroups"), href: "#/plants?type=group" },
+    ],
+    action: {
+      label: t("workspaceHome.newPlant"),
+      href: "#/plants?action=create&kind=plant",
+    },
   },
   harvests: {
     links: [
-      { label: "Stored material", href: "#/harvests?tab=stored-material" },
+      {
+        label: t("workspaceHome.storedMaterial"),
+        href: "#/harvests?tab=stored-material",
+      },
     ],
-    action: { label: "Record harvest", href: "#/harvests?action=create" },
+    action: {
+      label: t("workspaceHome.recordHarvest"),
+      href: "#/harvests?action=create",
+    },
   },
   locations: {
-    action: { label: "New location", href: "#/locations?action=create" },
+    action: {
+      label: t("workspaceHome.newLocation"),
+      href: "#/locations?action=create",
+    },
   },
   events: {
     count: (value) => ({ value: value.counts.events, unit: "recorded events" }),
@@ -94,9 +124,17 @@ const tiles: Partial<Record<Section, Tile>> = {
       unit: "due today",
     }),
     detail: (value) =>
-      `${String(value.overview.overdue)} overdue · ${String(value.overview.next_seven_days)} in the next 7 days`,
-    links: [{ label: "Calendar", href: "#/schedule?view=calendar" }],
-    action: { label: "Plan work", href: "#/schedule?action=create" },
+      t("workspaceHome.overdueInTheNext7", {
+        overdue: String(value.overview.overdue),
+        next_seven_days: String(value.overview.next_seven_days),
+      }),
+    links: [
+      { label: t("workspaceHome.calendar"), href: "#/schedule?view=calendar" },
+    ],
+    action: {
+      label: t("workspaceHome.planWork"),
+      href: "#/schedule?action=create",
+    },
   },
   identities: {
     count: (value) => ({
@@ -104,9 +142,11 @@ const tiles: Partial<Record<Section, Tile>> = {
       unit: "in current material",
     }),
     detail: (value) =>
-      `${String(value.overview.identities_with_wfo)} with a confirmed WFO link`,
+      t("workspaceHome.withAConfirmedWfoLink", {
+        identities_with_wfo: String(value.overview.identities_with_wfo),
+      }),
     action: {
-      label: "New botanical identity",
+      label: t("workspaceHome.newBotanicalIdentity"),
       href: "#/identities?action=create",
     },
   },
@@ -115,16 +155,25 @@ const tiles: Partial<Record<Section, Tile>> = {
   media: {},
   geography: {
     links: [
-      { label: "Collection origins", href: "#/map" },
-      { label: "Species distribution", href: "#/species-distribution" },
-      { label: "Native ranges", href: "#/native-ranges" },
+      { label: t("workspaceHome.collectionOrigins"), href: "#/map" },
+      {
+        label: t("workspaceHome.speciesDistribution"),
+        href: "#/species-distribution",
+      },
+      { label: t("workspaceHome.nativeRanges"), href: "#/native-ranges" },
     ],
   },
   suppliers: {
-    action: { label: "New supplier", href: "#/suppliers?action=create" },
+    action: {
+      label: t("workspaceHome.newSupplier"),
+      href: "#/suppliers?action=create",
+    },
   },
   orders: {
-    action: { label: "New order", href: "#/orders?action=create" },
+    action: {
+      label: t("workspaceHome.newOrder"),
+      href: "#/orders?action=create",
+    },
   },
 };
 
@@ -237,20 +286,22 @@ export function WorkspaceHome({ id }: { id: WorkspaceHomeId }) {
       <PageHeader
         title={workspace.label}
         titleId={titleId}
-        eyebrow="Overview"
+        eyebrow={t("workspaceHome.overview")}
         description={workspace.summary}
       />
       {counts.status === "error" && (
         <p className="notice workspace-home__notice" role="status">
-          Counts could not be loaded; every section is still available.{" "}
+          {t("workspaceHome.countsCouldNotBeLoaded")}{" "}
           <button type="button" className="button--quiet" onClick={retry}>
-            Retry counts
+            {t("workspaceHome.retryCounts")}
           </button>
         </p>
       )}
       {kpis.length > 0 && (
         <section className="workspace-home__glance" aria-labelledby={glanceId}>
-          <h3 id={glanceId}>Across {workspace.label}</h3>
+          <h3 id={glanceId}>
+            {t("workspaceHome.across", { label: workspace.label })}
+          </h3>
           <dl>
             {kpis.map((kpi) => (
               <div key={kpi.label}>
@@ -268,7 +319,7 @@ export function WorkspaceHome({ id }: { id: WorkspaceHomeId }) {
       )}
       <ul
         className="workspace-home__tiles"
-        aria-label={`${workspace.label} sections`}
+        aria-label={t("workspaceHome.sections", { label: workspace.label })}
       >
         {sections.map((item) => {
           const tile = tiles[item.section] ?? {};
@@ -291,11 +342,11 @@ export function WorkspaceHome({ id }: { id: WorkspaceHomeId }) {
                     </>
                   ) : counts.status === "loading" ? (
                     <span className="workspace-home__placeholder">
-                      Loading count…
+                      {t("workspaceHome.loadingCount")}
                     </span>
                   ) : (
                     <span className="workspace-home__placeholder">
-                      Count unavailable
+                      {t("workspaceHome.countUnavailable")}
                     </span>
                   )}
                 </p>

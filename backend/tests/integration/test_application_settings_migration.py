@@ -57,6 +57,7 @@ def test_application_settings_upgrade_downgrade_reupgrade_and_metadata(
             assert checks == {
                 "ck_application_settings_singleton",
                 "ck_application_settings_label_preset",
+                "ck_application_settings_accession_template",
             }
         command.downgrade(config, "20261009_0041")
         with database_engine.connect() as conn:

@@ -2,6 +2,9 @@ import { useState } from "react";
 
 import { ActionButton } from "../components/Action";
 import { compareSemver } from "./semver";
+import { getT } from "../i18n";
+import { mobileCatalog } from "../i18n/catalogs/mobile";
+const t = getT(mobileCatalog);
 
 const GITHUB_RELEASES_URL =
   "https://github.com/alessandrorossato/florabase/releases";
@@ -25,7 +28,10 @@ export function NativeUpdateBanner({
   const serverIsNewer = compareSemver(serverVersion, appVersion) === 1;
   const visible = serverIsNewer && !dismissed;
 
-  const message = `Your server is running Florabase ${serverVersion}, which is newer than this app (${appVersion}). Update the app from Obtainium or GitHub Releases.`;
+  const message = t("nativeUpdateBanner.yourServerIsRunningFlorabase", {
+    serverVersion,
+    appVersion,
+  });
 
   return (
     <>
@@ -35,7 +41,7 @@ export function NativeUpdateBanner({
       {visible && (
         <aside
           className="native-update-notice"
-          aria-label="Florabase app update"
+          aria-label={t("nativeUpdateBanner.florabaseAppUpdate")}
         >
           <p>{message}</p>
           <div className="native-update-notice__actions">
@@ -45,7 +51,7 @@ export function NativeUpdateBanner({
               target="_blank"
               rel="noopener noreferrer"
             >
-              GitHub Releases
+              {t("nativeUpdateBanner.githubReleases")}
             </a>
             <ActionButton
               type="button"
@@ -54,7 +60,7 @@ export function NativeUpdateBanner({
                 setDismissed(true);
               }}
             >
-              Later
+              {t("nativeUpdateBanner.later")}
             </ActionButton>
           </div>
         </aside>

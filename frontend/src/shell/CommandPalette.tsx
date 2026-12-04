@@ -19,6 +19,9 @@ import { TaskDialog } from "../components/TaskDialog";
 import { allDestinations, createActions } from "./navigation";
 import { recordContext } from "./recordContext";
 import type { SavedViewLink } from "./useSavedViewLinks";
+import { getT } from "../i18n";
+import { shellCatalog } from "../i18n/catalogs/shell";
+const t = getT(shellCatalog);
 
 type SearchHit = SearchResponse["groups"][number]["items"][number];
 type RecordState =
@@ -157,7 +160,7 @@ export function CommandPalette({
       .map(([label, href, icon]) => ({
         key: `new:${href}`,
         label,
-        detail: "Create",
+        detail: t("commandPalette.create"),
         href,
         icon,
       }));
@@ -167,11 +170,13 @@ export function CommandPalette({
       .map(({ label, href, icon }) => ({
         key: `here:${href}`,
         label,
-        detail: `This ${context?.noun ?? "record"}`,
+        detail: t("commandPalette.this", { value: context?.noun ?? "record" }),
         href,
         icon,
       }));
-    const hereLabel = `This ${context?.noun ?? "record"}`;
+    const hereLabel = t("commandPalette.this", {
+      value: context?.noun ?? "record",
+    });
     const views = savedViews
       .filter(
         (view) =>
@@ -182,7 +187,7 @@ export function CommandPalette({
       .map((view) => ({
         key: `view:${view.id}`,
         label: view.name,
-        detail: `Saved view · ${view.surface}`,
+        detail: t("commandPalette.savedView", { surface: view.surface }),
         href: view.href,
         icon: savedViewIcon,
       }));
@@ -207,19 +212,19 @@ export function CommandPalette({
     const all: Group[] = trimmed
       ? [
           { label: hereLabel, options: here },
-          { label: "Records", options: found },
-          { label: "Saved views", options: views },
-          { label: "Go to", options: destinations },
-          { label: "Create", options: actions },
+          { label: t("commandPalette.records"), options: found },
+          { label: t("commandPalette.savedViews"), options: views },
+          { label: t("commandPalette.goTo"), options: destinations },
+          { label: t("commandPalette.create"), options: actions },
           {
-            label: "Search",
+            label: t("commandPalette.search"),
             options:
               trimmed.length >= 2
                 ? [
                     {
                       key: "search:all",
-                      label: `All results for “${trimmed}”`,
-                      detail: "Collection search with filters",
+                      label: t("commandPalette.allResultsFor", { trimmed }),
+                      detail: t("commandPalette.collectionSearchWithFilters"),
                       href: `#/dashboard?${new URLSearchParams({ q: trimmed }).toString()}`,
                       icon: "search",
                     },
@@ -229,9 +234,9 @@ export function CommandPalette({
         ]
       : [
           { label: hereLabel, options: here },
-          { label: "Saved views", options: views },
-          { label: "Create", options: actions },
-          { label: "Go to", options: destinations },
+          { label: t("commandPalette.savedViews"), options: views },
+          { label: t("commandPalette.create"), options: actions },
+          { label: t("commandPalette.goTo"), options: destinations },
         ];
     return all.filter((group) => group.options.length);
   }, [trimmed, records, savedViews, hash]);
@@ -265,21 +270,26 @@ export function CommandPalette({
 
   const status =
     records.status === "loading"
-      ? "Searching records…"
+      ? t("commandPalette.searchingRecords")
       : records.status === "error"
-        ? "Record search is unavailable right now. Sections and actions still work."
+        ? t("commandPalette.recordSearchIsUnavailableRight")
         : records.status === "ready"
           ? records.total
-            ? `${String(records.total)} matching ${records.total === 1 ? "record" : "records"}${records.total > RECORD_LIMIT ? `, showing ${String(Math.min(RECORD_LIMIT, records.hits.length))}` : ""}.`
-            : `No records match “${trimmed}”.`
+            ? records.total > RECORD_LIMIT
+              ? t("commandPalette.matchingRecordsShowing", {
+                  count: records.total,
+                  shown: String(Math.min(RECORD_LIMIT, records.hits.length)),
+                })
+              : t("commandPalette.matchingRecords", { count: records.total })
+            : t("commandPalette.noRecordsMatch", { trimmed })
           : trimmed
-            ? "Type at least two characters to search records."
-            : "Jump to any section or start a new record.";
+            ? t("commandPalette.typeAtLeastTwoCharacters")
+            : t("commandPalette.jumpToAnySectionOr");
 
   let index = -1;
   return (
     <TaskDialog
-      title="Search and commands"
+      title={t("commandPalette.searchAndCommands")}
       className="wb-palette"
       onClose={onClose}
       dismissOnBackdrop
@@ -289,14 +299,14 @@ export function CommandPalette({
         <Icon name="search" />
         <input
           role="combobox"
-          aria-label="Search records, sections and actions"
+          aria-label={t("commandPalette.searchRecordsSectionsAndActions")}
           aria-expanded={options.length > 0}
           aria-controls={`${id}-list`}
           aria-autocomplete="list"
           aria-activedescendant={options.length ? optionId(current) : undefined}
           autoComplete="off"
           spellCheck={false}
-          placeholder="Search records, sections and actions"
+          placeholder={t("commandPalette.searchRecordsSectionsAndActions")}
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
@@ -313,7 +323,7 @@ export function CommandPalette({
         className="wb-palette__results"
         id={`${id}-list`}
         role="listbox"
-        aria-label="Results"
+        aria-label={t("commandPalette.results")}
       >
         {groups.map((group, groupIndex) => (
           <div

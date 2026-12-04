@@ -1228,6 +1228,7 @@ def apply_sheet(
     *,
     filename: str | None = None,
     expected_preview_digest: str | None = None,
+    actor_user_id: UUID | None = None,
 ) -> SheetImportApplyResponse:
     plan = build_preview_plan(database, data, options, filename=filename)
     if expected_preview_digest is not None and not hmac.compare_digest(
@@ -1304,11 +1305,17 @@ def apply_sheet(
         assert row.payload is not None
         created_obj: Any
         if plan.record_type == "plants":
-            created_obj = create_plant(database, PlantCreate.model_validate(row.payload))
+            created_obj = create_plant(
+                database, PlantCreate.model_validate(row.payload), actor_user_id=actor_user_id
+            )
         elif plan.record_type == "plant-groups":
-            created_obj = create_plant_group(database, PlantGroupCreate.model_validate(row.payload))
+            created_obj = create_plant_group(
+                database, PlantGroupCreate.model_validate(row.payload), actor_user_id=actor_user_id
+            )
         else:
-            created_obj = create_seed_lot(database, SeedLotCreate.model_validate(row.payload))
+            created_obj = create_seed_lot(
+                database, SeedLotCreate.model_validate(row.payload), actor_user_id=actor_user_id
+            )
         identity_obj = fresh_refs.ids["identity"][str(created_obj.botanical_identity_id)]
         id_label = identity_label(identity_obj)
         created_records.append(

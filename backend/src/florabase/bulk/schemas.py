@@ -6,7 +6,9 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validato
 
 from florabase.seed_lots.schemas import PartialDate
 
-BulkKind = Literal["seed_lot", "sowing", "plant", "plant_group", "harvest_inventory"]
+BulkKind = Literal[
+    "seed_lot", "sowing", "plant", "plant_group", "harvest_inventory", "vegetative_lot"
+]
 
 
 class BulkReference(BaseModel):

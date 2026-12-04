@@ -1,9 +1,14 @@
+import type { ReactNode } from "react";
 import { FieldLabel } from "../components/FieldLabel";
 import { ReferencePicker } from "../seed-lots/ReferencePicker";
 import { FieldHelp } from "../components/ContextualHelp";
 import { locationsForScope, type LocationResponse } from "../locations/api";
 import { PartialDateField } from "../seed-lots/PartialDateField";
 import type { PartialDate } from "./api";
+import { getT } from "../i18n";
+import { plantsCatalog } from "../i18n/catalogs/plants";
+const t = getT(plantsCatalog);
+
 export interface PlantFieldsState {
   label: string;
   locationId: string;
@@ -27,11 +32,35 @@ export function PlantEssentialsFields({
   updateForm,
   locations,
   kind,
-}: FieldProps & { locations: LocationResponse[]; kind: "plant" | "group" }) {
+  locationField,
+}: FieldProps & {
+  locations: LocationResponse[];
+  kind: "plant" | "group";
+  /** Edit mode (MOVE-001): wraps the picker in the read-only Move… field. */
+  locationField?: (picker: ReactNode) => ReactNode;
+}) {
+  const picker = (
+    <ReferencePicker
+      id="plant-location"
+      label={t("plantFormFields.currentLocation")}
+      help={t("plantFormFields.currentCollectionPositionRecordMovements")}
+      placeholder={t("plantFormFields.notRecorded")}
+      disabled={pending}
+      choices={locationsForScope(locations, "plants").map((location) => ({
+        id: location.id,
+        label: location.display_path,
+        retired: Boolean(location.retired_at),
+      }))}
+      value={form.locationId}
+      onChange={(id) => {
+        updateForm("locationId", id);
+      }}
+    />
+  );
   return (
     <>
       <div className="field">
-        <label htmlFor="plant-label">Label</label>
+        <label htmlFor="plant-label">{t("plantFormFields.label")}</label>
         <input
           id="plant-label"
           value={form.label}
@@ -46,10 +75,10 @@ export function PlantEssentialsFields({
           aria-describedby="plant-group-quantity-help"
           className="quantity-field"
         >
-          <legend>Quantity</legend>
+          <legend>{t("plantFormFields.quantity")}</legend>
           <div className="field">
             <label className="sr-only" htmlFor="plant-quantity-kind">
-              Quantity kind
+              {t("plantFormFields.quantityKind")}
             </label>
             <select
               id="plant-quantity-kind"
@@ -61,15 +90,17 @@ export function PlantEssentialsFields({
                 if (quantityKind === "unknown") updateForm("quantityValue", "");
               }}
             >
-              <option value="unknown">Unknown</option>
-              <option value="exact">Exact count</option>
-              <option value="approximate">Approximate count</option>
+              <option value="unknown">{t("plantFormFields.unknown")}</option>
+              <option value="exact">{t("plantFormFields.exactCount")}</option>
+              <option value="approximate">
+                {t("plantFormFields.approximateCount")}
+              </option>
             </select>
           </div>
           {form.quantityKind !== "unknown" && (
             <div className="field">
               <FieldLabel htmlFor="plant-quantity-value" required>
-                Count
+                {t("plantFormFields.count")}
               </FieldLabel>
               <input
                 id="plant-quantity-value"
@@ -84,27 +115,11 @@ export function PlantEssentialsFields({
             </div>
           )}
           <FieldHelp id="plant-group-quantity-help">
-            Choose Exact only for a known count, Approximate for an estimate, or
-            Unknown rather than guessing.
+            {t("plantFormFields.chooseExactOnlyForA")}
           </FieldHelp>
         </fieldset>
       )}
-      <ReferencePicker
-        id="plant-location"
-        label="Current location"
-        help="Current collection position; record movements in Journal to keep their history."
-        placeholder="Not recorded"
-        disabled={pending}
-        choices={locationsForScope(locations, "plants").map((location) => ({
-          id: location.id,
-          label: location.display_path,
-          retired: Boolean(location.retired_at),
-        }))}
-        value={form.locationId}
-        onChange={(id) => {
-          updateForm("locationId", id);
-        }}
-      />
+      {locationField ? locationField(picker) : picker}
     </>
   );
 }
@@ -112,7 +127,7 @@ export function PlantEntryDateField({ form, pending, updateForm }: FieldProps) {
   return (
     <PartialDateField
       id="plant-entry-date"
-      label="Collection-entry date"
+      label={t("plantFormFields.collectionEntryDate")}
       hidePrecisionLabel
       value={form.collectionEntryDate}
       disabled={pending}
@@ -125,7 +140,7 @@ export function PlantEntryDateField({ form, pending, updateForm }: FieldProps) {
 export function PlantNotesField({ form, pending, updateForm }: FieldProps) {
   return (
     <div className="field field--full">
-      <label htmlFor="plant-notes">Notes</label>
+      <label htmlFor="plant-notes">{t("plantFormFields.notes")}</label>
       <textarea
         id="plant-notes"
         value={form.notes}

@@ -13,6 +13,7 @@ from florabase.harvests.conversion_schemas import (
     ConversionResponse,
 )
 from florabase.harvests.inventory_api import error
+from florabase.identifications.service import resolve_actor_user_id
 from florabase.lineage.service import LineageCycleError
 from florabase.locations.service import LocationIntegrityError, LocationNotFoundError
 from florabase.seed_lots.service import SeedLotDomainConflictError, SeedLotReferenceNotFoundError
@@ -45,7 +46,9 @@ def create(
 ) -> ConversionResponse:
     require_owner(actor)
     try:
-        result = service.create(database, inventory_id, payload)
+        result = service.create(
+            database, inventory_id, payload, actor_user_id=resolve_actor_user_id(actor)
+        )
         database.commit()
         return next(
             row

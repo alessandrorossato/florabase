@@ -29,6 +29,16 @@ Date unknown. Apply sends it as optional `occurred_on` (a partial date, same con
 Events); `null` or an omitted field keeps the Events undated, and execution timestamps never invent
 an occurrence date. SeedLots, Sowings and Stored material record no Movement Event, so they take no date. No-op records create no Event and do not advance `updated_at`.
 
+**MOVE-001 update.** Bulk location now delegates to the unified Move service
+(`florabase.moves.service`) and its dialog is the shared `frontend/src/move/MoveDialog.tsx`, which
+calls `POST /api/v1/moves/preview` and `POST /api/v1/moves` (same preview rows, same stale
+refusals). Every move is dated (Today by default, never undated) and may carry a reason; SeedLots,
+Sowings, Stored material and cuttings lots (VegetativeLot, new bulk kind `vegetative_lot` selectable
+in Cuttings → Material lots) record a `material_movements` history row, Plants and PlantGroups a
+Movement Event. After Apply the dialog shows the per-record result and closes on Done. The legacy
+`/bulk/location/*` endpoints keep their contract and write the same history. See
+[collection concepts](../../architecture/domain-model/collection-concepts.md#moves-and-movement-history-move-001).
+
 ## Explicit transient selection
 
 Seeds, Sowings, unified Plants/PlantGroups and Harvests → Stored material expose **Select**. Historical

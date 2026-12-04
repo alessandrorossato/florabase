@@ -224,10 +224,11 @@ Use **Schedule** (`Activity` → **Schedule**) to plan upcoming care tasks and r
 
 <!-- TODO(DOC-04 screenshot): Complete activity dialog showing Complete without a Journal Event and Record what happened in Journal options -->
 
-## Locations and moving records in bulk
+## Locations and moving records
 
-When you rearrange shelves, move seedlings out to a cold frame, or reorganize seed packets, you can
-move up to 100 active records to a target **Location** in one step.
+When you rearrange shelves, move seedlings out to a cold frame, or reorganize seed packets, you
+record a **Move**: one record from its own page, or up to 100 active records in one step. Every move
+is dated and kept in the record's **Moves** history.
 
 ### Create a Location (if you do not have one yet)
 
@@ -241,10 +242,31 @@ move up to 100 active records to a target **Location** in one step.
      `Rooting attempts`). By default, all six are ticked for a new location.
    - Click **Create location**.
 
+### Move one record
+
+1. Open the record (a Plant, Plant group, Seed lot, Sowing, Stored material or Cuttings lot) and
+   click **Move…** in its actions (for Stored material, open the row's **⋯** menu).
+2. In **Move to location**, choose the **Target Location**. **When did it happen?** starts on
+   **Today**; choose **Another date** for an earlier move (a month or a year is enough if you are
+   unsure). A move cannot be left undated.
+3. Optionally type a **Reason**, for example `Moved for winter`.
+4. Click **Preview move**, then **Apply move (1)**, check the result and click **Done**.
+
+The record's **Overview** lists its **Moves**: the date, from → to and the reason. For Plants and
+Plant groups this is every `Movement` entry in the Journal. For other records, moves made before
+your server was updated to this version are not in the list; it says from which day moves are
+recorded.
+
+In a record's **Edit** form the location is shown read-only with a **Move…** button. If the
+location was simply entered wrong, open **Correct location without history**: the location is
+overwritten and no move is recorded. Changing it any other way records a move dated today with the
+reason `Edited`.
+
 ### Move records in bulk
 
 Bulk move is available in **Collection** → **Seeds**, **Sowings**, **Plants** (covering both
-individual plants and plant groups), and **Harvests** → **Stored material**.
+individual plants and plant groups), **Cuttings** → **Material lots**, and **Harvests** → **Stored
+material**.
 
 1. Open the directory for the records you want to move — for example, **Collection** → **Plants**
    (or **Collection** → **Seeds**).
@@ -255,17 +277,18 @@ individual plants and plant groups), and **Harvests** → **Stored material**.
 5. In the **Move to location** dialog:
    - Under **Target Location**, choose the destination location (only active locations that have the
      matching **Used for** scope enabled are offered).
-   - When the selection includes Plants or Plant groups, **When did it happen?** starts on
-     **Today**; choose **Another date** for an earlier move or **Date unknown** to leave it undated.
+   - **When did it happen?** starts on **Today**; choose **Another date** for an earlier move.
+   - Optionally type a **Reason**.
    - Click **Preview move**.
 6. Review the preview table:
    - Florabase shows how many records **Will move** and whether any are **Already at this
      Location**.
-7. Click **Apply move** to confirm. <!-- TODO(DOC-04 verify): BulkLocation builds the confirm button label dynamically as `Apply move (${String(willMove)})` (`frontend/src/bulk/BulkLocation.tsx:314`). -->
+7. Click **Apply move (N)** to confirm (N is the number of records that will move), check the
+   per-record result and click **Done**.
 
-Every moved record now shows the new **Location** on its overview and directory card. When you move
-**Plants** or **Plant groups**, Florabase also records a `Movement` entry, on the date you chose, in
-each moved specimen's **Journal**.
+Every moved record now shows the new **Location** on its overview and directory card, and the move
+appears in its **Moves** history with the date and reason you chose. For **Plants** and **Plant
+groups** the move is also a `Movement` entry in the **Journal**.
 
 <!-- TODO(DOC-04 screenshot): Move to location dialog at Preview move step, highlight Target Location, Will move summary, and Apply move button -->
 

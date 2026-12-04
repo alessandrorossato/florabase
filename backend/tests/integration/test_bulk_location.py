@@ -20,6 +20,7 @@ from florabase.events.service import EventDomainConflictError, create_event
 from florabase.harvests.inventory_model import HarvestMaterialInventory as Inventory
 from florabase.harvests.inventory_service import list_inventory
 from florabase.locations.model import Location
+from florabase.moves import service as moves_service
 from florabase.plants.model import Plant, PlantGroup
 from florabase.seed_lots.model import SeedLot
 from florabase.sowings.model import Sowing
@@ -255,7 +256,7 @@ def test_rollback_includes_previously_created_movement_event(
             raise EventDomainConflictError("test_domain_conflict", "A domain conflict occurred")
         return create(*args, **kwargs)
 
-    with patch.object(service, "create_event", side_effect=conflict):
+    with patch.object(moves_service, "create_event", side_effect=conflict):
         applied = request(
             "POST",
             "/api/v1/bulk/location/apply",
@@ -271,7 +272,8 @@ def test_rollback_includes_previously_created_movement_event(
     )
 
 
-@pytest.mark.parametrize("kind", list(service.MODELS))
+# Cuttings lots joined bulk with MOVE-001; tests/integration/test_moves.py covers them.
+@pytest.mark.parametrize("kind", [kind for kind in service.MODELS if kind != "vegetative_lot"])
 def test_each_supported_domain_multiple_locations_and_noop(db: Session, kind: str) -> None:
     rows, _source, target = setup(db)
     row = next(

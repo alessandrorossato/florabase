@@ -25,6 +25,8 @@ ReversalReasonCode = Literal[
     "active_downstream_operation",
     "downstream_lineage",
     "produced_seed_lot_exists",
+    "pollen_parent_of_seed_lot",
+    "cross_recorded",
     "produced_vegetative_lot_exists",
     "linked_media_exists",
     "scheduled_work_exists",

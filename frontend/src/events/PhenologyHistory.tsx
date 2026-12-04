@@ -1,19 +1,22 @@
 import type { EventResponse } from "./api";
 import { phenologyStage, phenophaseLabels, type Phenophase } from "./eventData";
+import { getT } from "../i18n";
+import { eventsCatalog } from "../i18n/catalogs/events";
+const t = getT(eventsCatalog);
 
 const MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
+  t("phenologyHistory.jan"),
+  t("phenologyHistory.feb"),
+  t("phenologyHistory.mar"),
+  t("phenologyHistory.apr"),
+  t("phenologyHistory.may"),
+  t("phenologyHistory.jun"),
+  t("phenologyHistory.jul"),
+  t("phenologyHistory.aug"),
+  t("phenologyHistory.sep"),
+  t("phenologyHistory.oct"),
+  t("phenologyHistory.nov"),
+  t("phenologyHistory.dec"),
 ];
 // Seasonal reading order; stage-less flowering/fruiting entries follow their family.
 const ORDER: string[] = [
@@ -39,10 +42,10 @@ const family = (event: EventResponse) =>
 /** Date inside its year group: a month or year is never narrowed to a day. */
 function withinYear(event: EventResponse): string {
   const date = event.occurred_on;
-  if (!date) return "date not recorded";
+  if (!date) return t("phenologyHistory.dateNotRecorded");
   const about = event.phenology?.date_is_approximate ? "about " : "";
   if (date.precision === "year")
-    return `month not recorded${about ? " (approximate year)" : ""}`;
+    return `month not recorded${about ? t("phenologyHistory.approximateYear") : ""}`;
   const month = MONTHS[(date.month ?? 1) - 1];
   return date.precision === "month"
     ? `${about}${month}`
@@ -90,35 +93,36 @@ export function PhenologyHistory({
   return (
     <section className="phenology" aria-labelledby={`phenology-${targetId}`}>
       <div className="event-heading">
-        <h5 id={`phenology-${targetId}`}>Phenology</h5>
+        <h5 id={`phenology-${targetId}`}>{t("phenologyHistory.phenology")}</h5>
         <button type="button" className="button--secondary" onClick={onRecord}>
-          Record phenology
+          {t("phenologyHistory.recordPhenology")}
         </button>
       </div>
       {entries.length === 0 ? (
         <p className="field-help">
-          No phenology observations recorded yet. Record bud break, flowering,
-          fruiting, leaf change or dormancy as you see it.
+          {t("phenologyHistory.noPhenologyObservationsRecordedYet")}
         </p>
       ) : (
         <>
           <p className="field-help">
-            Recorded observations only, by year. A missing stage means nothing
-            was recorded, not that it did not happen.
+            {t("phenologyHistory.recordedObservationsOnlyByYear")}
           </p>
           <div className="phenology-legend" aria-hidden="true">
-            <span className="phenology-mark phenology-mark--growth" /> Leaves
-            and growth
+            <span className="phenology-mark phenology-mark--growth" />{" "}
+            {t("phenologyHistory.leavesAndGrowth")}
             <span className="phenology-mark phenology-mark--flowering" />{" "}
-            Flowering
+            {t("phenologyHistory.flowering")}
             <span className="phenology-mark phenology-mark--fruiting" />{" "}
-            Fruiting
+            {t("phenologyHistory.fruiting")}
             <span className="phenology-mark phenology-mark--approximate" />{" "}
-            Approximate date
+            {t("phenologyHistory.approximateDate")}
           </div>
           {ordered.map((year) => {
             const recorded = [...(years.get(year) ?? [])].sort(chronological);
-            const heading = year === null ? "Date not recorded" : String(year);
+            const heading =
+              year === null
+                ? t("phenologyHistory.dateNotRecordedCapitalized")
+                : String(year);
             const groups = ORDER.map((key) => ({
               key,
               items: recorded.filter((event) => stageKey(event) === key),
@@ -176,7 +180,11 @@ export function PhenologyHistory({
                           {index > 0 && ", "}
                           <button
                             type="button"
-                            aria-label={`${phenologyStage(event) ?? ""}, ${withinYear(event)}${year === null ? "" : ` ${heading}`}: show Journal entry`}
+                            aria-label={t("phenologyHistory.showJournalEntry", {
+                              value: phenologyStage(event) ?? "",
+                              withinYear: withinYear(event),
+                              value2: year === null ? "" : ` ${heading}`,
+                            })}
                             onClick={() => {
                               onShow(event);
                             }}
@@ -189,7 +197,9 @@ export function PhenologyHistory({
                   ))}
                   {missing.map((phase) => (
                     <li key={phase} className="phenology-missing">
-                      No “{phenophaseLabels[phase]}” observation recorded
+                      {t("phenologyHistory.noObservationRecorded", {
+                        value: phenophaseLabels[phase],
+                      })}
                     </li>
                   ))}
                 </ul>

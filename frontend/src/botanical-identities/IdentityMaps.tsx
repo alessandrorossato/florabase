@@ -19,6 +19,10 @@ import {
 } from "../provenance-map/api";
 import { identityOriginSites } from "./identityGeography";
 import { getCachedOccurrenceEvidence } from "../occurrence-map/api";
+import { getT } from "../i18n";
+import { botanicalIdentitiesCatalog } from "../i18n/catalogs/botanicalIdentities";
+import { formatNumber } from "../i18n/format";
+const t = getT(botanicalIdentitiesCatalog);
 
 type Evidence = "native-range" | "occurrences" | "origins";
 
@@ -100,14 +104,17 @@ export function IdentityMaps({
       setStatus({
         range:
           range.status === "fulfilled"
-            ? `${String(range.value.length)} structured ${range.value.length === 1 ? "entry" : "entries"} recorded`
-            : "Native-range availability could not load",
+            ? t("identityMaps.structuredRecorded", {
+                length: String(range.value.length),
+                value: t("identityMaps.entries", { count: range.value.length }),
+              })
+            : t("identityMaps.nativeRangeAvailabilityCouldNot"),
         occurrences:
           source.status === "fulfilled"
             ? source.value.link
-              ? `${source.value.link.provider_display_name}: ${source.value.link.scientific_name}${source.value.link.stale ? " · link needs review" : " · confirmed reference"}`
-              : "No confirmed GBIF reference"
-            : "Occurrence reference could not load",
+              ? `${source.value.link.provider_display_name}: ${source.value.link.scientific_name}${source.value.link.stale ? t("identityMaps.linkNeedsReview") : t("identityMaps.confirmedReference")}`
+              : t("identityMaps.noConfirmedGbifReference")
+            : t("identityMaps.occurrenceReferenceCouldNotLoad"),
         origins:
           origins.status === "fulfilled"
             ? (() => {
@@ -115,9 +122,15 @@ export function IdentityMaps({
                   origins.value.sites,
                   identity.id,
                 );
-                return `${String(sites.length)} mapped ${sites.length === 1 ? "site" : "sites"} · ${String(sites.reduce((n, site) => n + site.records.length, 0))} direct record links`;
+                return t("identityMaps.mappedDirectRecordLinks", {
+                  length: String(sites.length),
+                  value: t("identityMaps.sites", { count: sites.length }),
+                  reduce: String(
+                    sites.reduce((n, site) => n + site.records.length, 0),
+                  ),
+                });
               })()
-            : "Recorded origins could not load",
+            : t("identityMaps.recordedOriginsCouldNotLoad"),
         sites:
           origins.status === "fulfilled"
             ? identityOriginSites(origins.value.sites, identity.id)
@@ -125,9 +138,16 @@ export function IdentityMaps({
         cache:
           source.status === "fulfilled" && source.value.link
             ? source.value.cache?.summary
-              ? `${source.value.cache.summary.eligible_mapped_records.toLocaleString()} eligible mapped observations · ${source.value.cache.stale ? "cache needs review" : "saved evidence"}`
-              : "No saved occurrence evidence"
-            : "A confirmed reference is required",
+              ? t("identityMaps.cacheSummary", {
+                  count: formatNumber(
+                    source.value.cache.summary.eligible_mapped_records,
+                    undefined,
+                    "device",
+                  ),
+                  state: source.value.cache.stale ? "stale" : "fresh",
+                })
+              : t("identityMaps.noSavedOccurrenceEvidence")
+            : t("identityMaps.aConfirmedReferenceIsRequired"),
         failed:
           range.status === "rejected" ||
           source.status === "rejected" ||
@@ -141,46 +161,40 @@ export function IdentityMaps({
   const evidence = [
     {
       key: "native-range" as const,
-      title: "Native range",
+      title: t("identityMaps.nativeRange"),
       status: status?.range,
-      description:
-        "Recorded native-area assertions, separate from distribution prose and observations.",
+      description: t("identityMaps.recordedNativeAreaAssertionsSeparate"),
       href: `#/native-ranges?mode=species&identity=${identity.id}`,
-      link: "Open native ranges for this identity",
+      link: t("identityMaps.openNativeRangesForThis"),
     },
     {
       key: "occurrences" as const,
-      title: "Occurrence evidence",
+      title: t("identityMaps.occurrenceEvidence"),
       status: status?.occurrences,
-      description:
-        "Observed occurrences are not native distribution. Provider loading remains opt-in.",
+      description: t("identityMaps.observedOccurrencesAreNotNative"),
       href: `#/species-distribution?identity=${identity.id}`,
-      link: "Open occurrence evidence for this identity",
+      link: t("identityMaps.openOccurrenceEvidenceForThis"),
     },
     {
       key: "origins" as const,
-      title: "Collection origins",
+      title: t("identityMaps.collectionOrigins"),
       status: status?.origins,
-      description:
-        "Direct material provenance. Storage Locations and Suppliers do not establish botanical origin.",
+      description: t("identityMaps.directMaterialProvenanceStorageLocations"),
       href: "#/map",
-      link: "Open collection origins · all identities",
+      link: t("identityMaps.openCollectionOriginsAllIdentities"),
     },
   ];
   return (
     <div className="identity-geography">
       <header className="identity-section-heading">
         <div>
-          <h3>Geographic evidence</h3>
-          <p>
-            Compare three distinct evidence types. Select one to inspect its
-            map.
-          </p>
+          <h3>{t("identityMaps.geographicEvidence")}</h3>
+          <p>{t("identityMaps.compareThreeDistinctEvidenceTypes")}</p>
         </div>
       </header>
       {status?.failed && (
         <div role="alert">
-          <p>Some geographic availability information is unavailable.</p>
+          <p>{t("identityMaps.someGeographicAvailabilityInformationIs")}</p>
           <button
             className="button--secondary"
             type="button"
@@ -188,7 +202,7 @@ export function IdentityMaps({
               setAttempt((n) => n + 1);
             }}
           >
-            Retry geographic summary
+            {t("identityMaps.retryGeographicSummary")}
           </button>
         </div>
       )}
@@ -203,7 +217,7 @@ export function IdentityMaps({
             <header>
               <h4>{item.title}</h4>
               <p className="identity-evidence-status">
-                {item.status ?? "Loading availability…"}
+                {item.status ?? t("identityMaps.loadingAvailability")}
               </p>
             </header>
             <p>{item.description}</p>
@@ -212,8 +226,7 @@ export function IdentityMaps({
             )}
             {item.key === "origins" && (
               <p className="field-help">
-                Mapped sites retain recorded accuracy; unlocated origins are
-                omitted.
+                {t("identityMaps.mappedSitesRetainRecordedAccuracy")}
               </p>
             )}
             <div className="actions">
@@ -229,7 +242,9 @@ export function IdentityMaps({
                   setOpen(open === item.key ? null : item.key);
                 }}
               >
-                {open === item.key ? "Close" : "Inspect"}{" "}
+                {open === item.key
+                  ? t("identityMaps.close")
+                  : t("identityMaps.inspect")}{" "}
                 {item.title.toLowerCase()}
               </button>
               <a href={item.href}>{item.link}</a>
@@ -239,14 +254,13 @@ export function IdentityMaps({
                   className="button--secondary"
                   onClick={onEditRange}
                 >
-                  Edit native range
+                  {t("identityMaps.editNativeRange")}
                 </button>
               )}
             </div>
             {item.key === "origins" && (
               <p className="field-help">
-                Preview: exact identity. Dedicated workspace: all identities; no
-                exact filter is supported.
+                {t("identityMaps.previewExactIdentityDedicatedWorkspace")}
               </p>
             )}
           </section>
@@ -256,7 +270,11 @@ export function IdentityMaps({
         <section
           id="identity-geographic-inspection"
           className="identity-map-preview"
-          aria-label={`${evidence.find((item) => item.key === open)?.title ?? "Geographic"} inspection`}
+          aria-label={t("identityMaps.inspection", {
+            title:
+              evidence.find((item) => item.key === open)?.title ??
+              t("identityMaps.geographic"),
+          })}
         >
           <div className="identity-inspection-heading">
             <h3 ref={inspectionHeading} tabIndex={-1}>
@@ -270,10 +288,14 @@ export function IdentityMaps({
                 triggers.current[open]?.focus();
               }}
             >
-              Close inspection
+              {t("identityMaps.closeInspection")}
             </button>
           </div>
-          <Suspense fallback={<p role="status">Loading geographic view…</p>}>
+          <Suspense
+            fallback={
+              <p role="status">{t("identityMaps.loadingGeographicView")}</p>
+            }
+          >
             {open === "native-range" ? (
               <NativeRange id={identity.id} />
             ) : open === "occurrences" ? (

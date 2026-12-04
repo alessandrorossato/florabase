@@ -1,0 +1,158 @@
+/* ACQUISITION-001: acquisitions page, provenance question and linked acquisition row.
+   Every rule is scoped to these components. */
+.acquisitions-page {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.acquisition-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.acquisition-list > li > a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+}
+.acquisition-list > li > a:hover,
+.acquisition-list > li > a:focus-visible {
+  border-color: var(--border-strong);
+}
+.acquisition-list strong {
+  font: 400 1.12rem/1.3 var(--font-editorial);
+  overflow-wrap: anywhere;
+}
+.acquisition-list__meta {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.acquisition-list__type {
+  align-self: start;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.acquisition-facts {
+  display: grid;
+  grid-template-columns: minmax(9rem, max-content) minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+}
+.acquisition-facts dt {
+  color: var(--text-muted);
+}
+.acquisition-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.acquisition-facts__notes {
+  white-space: pre-wrap;
+}
+
+.acquisition-materials__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.acquisition-material-group ul {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.acquisition-material-group li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.acquisition-form,
+.acquisition-link-kinds {
+  display: grid;
+  gap: var(--space-3);
+}
+.acquisition-link-kinds {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.provenance-question {
+  display: grid;
+  gap: var(--space-3);
+}
+.provenance-question__answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.provenance-question__answers legend {
+  margin-bottom: var(--space-2);
+  font-weight: 600;
+}
+.provenance-question__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-3) var(--space-4);
+}
+.provenance-question__fields:empty {
+  display: none;
+}
+.provenance-question__wild {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-3) var(--space-4);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+}
+.provenance-question__accession {
+  display: grid;
+  gap: var(--space-3);
+}
+.provenance-question__accession summary {
+  cursor: pointer;
+  color: var(--text-muted);
+}
+.provenance-question__accession[open] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+.provenance-question__accession[open] summary {
+  grid-column: 1 / -1;
+}
+
+.linked-acquisition {
+  display: grid;
+  gap: var(--space-1);
+}
+.linked-acquisition p {
+  margin: 0;
+}
+.linked-acquisition__label {
+  font-weight: 600;
+}
+.linked-acquisition__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

@@ -111,9 +111,12 @@ def test_seed_lot_service_create_update_query_and_response(
     assert payload.quantity is not None
     assert created.quantity_value == payload.quantity.value
     assert created.acquisition_date_precision == "year"
-    database.add.assert_called_once_with(created)
+    assert database.add.call_count == 2
+    assert database.add.call_args_list[0].args == (created,)
 
-    update = SeedLotUpdate.model_validate(payload.model_dump())
+    update = SeedLotUpdate.model_validate(
+        payload.model_dump(exclude={"acquisition_id", "acquisition"})
+    )
     updated = service.update_seed_lot(database, created, update)
     assert updated.updated_at.tzinfo is UTC
 
@@ -192,16 +195,23 @@ def test_seed_lot_api_success_and_errors(monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.setattr(api, "responses", lambda _database, _items: [response_model])
     assert api.list_all(actor, database)[0].id == lot.id
 
-    monkeypatch.setattr(api, "create_seed_lot", lambda _database, _payload: lot)
+    monkeypatch.setattr(api, "create_seed_lot", lambda _database, _payload, **_kw: lot)
     monkeypatch.setattr(api, "get_seed_lot", lambda _database, _id: projection)
     response = Response()
     assert api.create(payload, response, actor, database).id == lot.id
     assert response.headers["location"].endswith(str(lot.id))
     assert api.read(lot.id, actor, database).id == lot.id
 
-    monkeypatch.setattr(api, "update_seed_lot", lambda _database, item, _payload: item)
+    monkeypatch.setattr(api, "update_seed_lot", lambda _database, item, _payload, **_kw: item)
     assert (
-        api.update(lot.id, SeedLotUpdate.model_validate(payload.model_dump()), actor, database).id
+        api.update(
+            lot.id,
+            SeedLotUpdate.model_validate(
+                payload.model_dump(exclude={"acquisition_id", "acquisition"})
+            ),
+            actor,
+            database,
+        ).id
         == lot.id
     )
 
@@ -214,7 +224,7 @@ def test_seed_lot_api_success_and_errors(monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.setattr(
         api,
         "create_seed_lot",
-        lambda _database, _payload: (_ for _ in ()).throw(reference_error),
+        lambda _database, _payload, **_kw: (_ for _ in ()).throw(reference_error),
     )
     with pytest.raises(HTTPException) as invalid_reference:
         api.create(payload, Response(), actor, database)

@@ -8,6 +8,8 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session, aliased
 
+from florabase.acquisitions import service as acquisitions
+from florabase.acquisitions.http import acquisition_errors
 from florabase.auth.dependencies import (
     AuthenticatedActor,
     require_authenticated_actor,
@@ -49,6 +51,11 @@ from florabase.cuttings.schemas import (
 )
 from florabase.db.ordering import DirectorySort, directory_order
 from florabase.db.session import get_database_session
+from florabase.identifications.model import IdentificationQualifier
+from florabase.identifications.service import (
+    current_qualifier_for_target,
+    current_qualifiers_for_targets,
+)
 from florabase.lineage.schemas import LineageResponse
 from florabase.lineage.service import LineageCycleError, lineage
 from florabase.locations.service import LocationIntegrityError, LocationNotFoundError
@@ -70,11 +77,12 @@ Limit = Annotated[int, Query(ge=1, le=100)]
 Search = Annotated[str | None, Query(max_length=200)]
 
 
-def _owner(actor: Annotated[AuthenticatedActor, Depends(require_csrf)]) -> None:
+def _owner(actor: Annotated[AuthenticatedActor, Depends(require_csrf)]) -> AuthenticatedActor:
     require_owner(actor)
+    return actor
 
 
-Writer = Annotated[None, Depends(_owner)]
+Writer = Annotated[AuthenticatedActor | None, Depends(_owner)]
 
 
 @contextmanager
@@ -175,9 +183,8 @@ def list_lots(
                 )
             )
         )
-    return [
-        service.lot_response(row)
-        for row in database.scalars(
+    lots = list(
+        database.scalars(
             statement.order_by(
                 *directory_order(
                     sort,
@@ -201,7 +208,22 @@ def list_lots(
             .offset(offset)
             .limit(limit)
         )
-    ]
+    )
+    qualifiers = current_qualifiers_for_targets(
+        database, "vegetative_lot", [row.id for row in lots]
+    )
+    return list(
+        acquisitions.decorate(
+            database,
+            "vegetative_lot",
+            [
+                service.lot_response(
+                    row, qualifier=qualifiers.get(row.id, IdentificationQualifier.NONE)
+                )
+                for row in lots
+            ],
+        )
+    )
 
 
 @router.get("/propagation-attempts", operation_id="listPropagationAttempts")
@@ -288,36 +310,62 @@ def list_attempts(
 
 @router.post("/vegetative-lots", status_code=201, operation_id="createVegetativeLot")
 def create_lot(
-    payload: VegetativeLotCreate, _actor: Writer, database: Database
+    payload: VegetativeLotCreate, actor: Writer, database: Database
 ) -> VegetativeLotResponse:
-    with _domain_errors():
-        return service.lot_response(service.create_lot(database, payload))
+    actor_user_id = actor.user_id if actor is not None else None
+    with _domain_errors(), acquisition_errors():
+        lot = service.create_lot(database, payload, actor_user_id=actor_user_id)
+        acquisitions.attach_on_create(
+            database,
+            "vegetative_lot",
+            lot,
+            acquisition_id=payload.acquisition_id,
+            acquisition=payload.acquisition,
+            actor_user_id=actor_user_id,
+        )
+        qualifier = current_qualifier_for_target(database, "vegetative_lot", lot.id)
+        return acquisitions.decorate(
+            database, "vegetative_lot", [service.lot_response(lot, qualifier=qualifier)]
+        )[0]
 
 
 @router.get("/vegetative-lots/{lot_id}", operation_id="getVegetativeLot")
 def get_lot(lot_id: UUID, _actor: Reader, database: Database) -> VegetativeLotDetail:
     with _domain_errors():
         lot = service.require_record(database, VegetativeLot, lot_id)
+        qualifier = current_qualifier_for_target(database, "vegetative_lot", lot.id)
         attempts = database.scalars(
             select(PropagationAttempt)
             .where(PropagationAttempt.vegetative_lot_id == lot_id)
             .order_by(PropagationAttempt.id.desc())
         )
-        return VegetativeLotDetail(
-            **service.lot_response(lot).model_dump(),
+        detail = VegetativeLotDetail(
+            **service.lot_response(lot, qualifier=qualifier).model_dump(),
             attempts=[service.attempt_response(attempt) for attempt in attempts],
         )
+        return acquisitions.decorate(database, "vegetative_lot", [detail])[0]
 
 
 @router.put("/vegetative-lots/{lot_id}", operation_id="updateVegetativeLot")
 def update_lot(
     lot_id: UUID,
     payload: VegetativeLotUpdate,
-    _actor: Writer,
+    actor: Writer,
     database: Database,
 ) -> VegetativeLotResponse:
-    with _domain_errors():
-        return service.lot_response(service.update_lot(database, lot_id, payload))
+    with _domain_errors(), acquisition_errors():
+        current = service.require_record(database, VegetativeLot, lot_id)
+        acquisitions.refuse_derived_while_linked(
+            current.acquisition_id,
+            payload.mother_plant_id is not None or payload.mother_plant_group_id is not None,
+        )
+        lot = service.update_lot(
+            database, lot_id, payload, actor_user_id=actor.user_id if actor is not None else None
+        )
+        qualifier = current_qualifier_for_target(database, "vegetative_lot", lot.id)
+        return acquisitions.decorate(
+            database, "vegetative_lot", [service.lot_response(lot, qualifier=qualifier)]
+        )[0]
 
 
 @router.delete("/vegetative-lots/{lot_id}", status_code=204, operation_id="deleteVegetativeLot")
@@ -328,11 +376,13 @@ def delete_lot(lot_id: UUID, _actor: Writer, database: Database) -> Response:
 
 
 def _transition(
+    database: Session,
     result: tuple[VegetativeLot, PropagationAttempt, OperationReceipt],
 ) -> AttemptTransitionResponse:
     lot, attempt, receipt = result
+    qualifier = current_qualifier_for_target(database, "vegetative_lot", lot.id)
     return AttemptTransitionResponse(
-        vegetative_lot=service.lot_response(lot),
+        vegetative_lot=service.lot_response(lot, qualifier=qualifier),
         propagation_attempt=service.attempt_response(attempt),
         operation_receipt_id=receipt.id,
     )
@@ -342,10 +392,21 @@ def _transition(
     "/propagation-attempts/fast-create", status_code=201, operation_id="fastCreateCuttings"
 )
 def fast_create(
-    payload: FastCreate, _actor: Writer, database: Database
+    payload: FastCreate, actor: Writer, database: Database
 ) -> AttemptTransitionResponse:
-    with _domain_errors():
-        return _transition(service.fast_create(database, payload))
+    actor_user_id = actor.user_id if actor is not None else None
+    with _domain_errors(), acquisition_errors():
+        result = service.fast_create(database, payload, actor_user_id=actor_user_id)
+        # ACQUISITION-001: the inline acquisition applies here as on the plain lot create.
+        acquisitions.attach_on_create(
+            database,
+            "vegetative_lot",
+            result[0],
+            acquisition_id=payload.vegetative_lot.acquisition_id,
+            acquisition=payload.vegetative_lot.acquisition,
+            actor_user_id=actor_user_id,
+        )
+        return _transition(database, result)
 
 
 @router.post(
@@ -360,7 +421,7 @@ def start_attempt(
     database: Database,
 ) -> AttemptTransitionResponse:
     with _domain_errors():
-        return _transition(service.start_attempt(database, lot_id, payload))
+        return _transition(database, service.start_attempt(database, lot_id, payload))
 
 
 @router.get("/propagation-attempts/{attempt_id}", operation_id="getPropagationAttempt")
@@ -473,10 +534,16 @@ def attempt_lineage(attempt_id: UUID, _actor: Reader, database: Database) -> Lin
 
 
 def _establish(
-    database: Session, attempt_id: UUID, payload: EstablishPlant
+    database: Session,
+    attempt_id: UUID,
+    payload: EstablishPlant,
+    *,
+    actor_user_id: UUID | None = None,
 ) -> EstablishmentResponse:
     with _domain_errors():
-        result, receipt = service.establish(database, attempt_id, payload)
+        result, receipt = service.establish(
+            database, attempt_id, payload, actor_user_id=actor_user_id
+        )
         return EstablishmentResponse(
             id=result.id,
             kind="plant" if isinstance(result, Plant) else "plant_group",
@@ -492,10 +559,12 @@ def _establish(
 def establish_plant(
     attempt_id: UUID,
     payload: EstablishPlant,
-    _actor: Writer,
+    actor: Writer,
     database: Database,
 ) -> EstablishmentResponse:
-    return _establish(database, attempt_id, payload)
+    return _establish(
+        database, attempt_id, payload, actor_user_id=actor.user_id if actor is not None else None
+    )
 
 
 @router.post(
@@ -506,10 +575,12 @@ def establish_plant(
 def establish_group(
     attempt_id: UUID,
     payload: EstablishPlantGroup,
-    _actor: Writer,
+    actor: Writer,
     database: Database,
 ) -> EstablishmentResponse:
-    return _establish(database, attempt_id, payload)
+    return _establish(
+        database, attempt_id, payload, actor_user_id=actor.user_id if actor is not None else None
+    )
 
 
 def _cutting_result(database: Session, receipt_id: UUID) -> tuple[ResultType, UUID]:

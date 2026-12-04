@@ -27,12 +27,8 @@ def test_source_validation_rejects_self_and_long_cycles_but_respects_concrete_ty
     with pytest.raises(LineageCycleError):
         service.validate_source_assignment(database, ("plant", other_id), ("plant", other_id))
     service.validate_source_assignment(database, ("plant", other_id), None)
-    database.execute.return_value.mappings.return_value = [
-        {"kind": "plant", "id": other_id, "is_cycle": True},
-    ]
-    with pytest.raises(LineageCycleError) as persisted:
-        service.validate_source_assignment(database, ("seed_lot", item_id), ("plant", other_id))
-    assert "Persisted" in persisted.value.message
+    # CROSS-001 review F1: the guard walks a visited set (each ancestor once), so it no longer
+    # reports persisted cycles; the database triggers keep the lineage acyclic.
 
 
 @pytest.mark.parametrize("kind", ["plant", "plant_group", "sowing"])

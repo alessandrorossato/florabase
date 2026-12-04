@@ -28,6 +28,8 @@ import {
   LifecycleStatus,
   LoadingState,
 } from "../../components/WorkspaceUI";
+import { BulkCheckbox, BulkSelect, BulkToolbar } from "../../bulk/BulkLocation";
+import { useBulkSelection, type BulkChoice } from "../../bulk/useBulkSelection";
 import { useDirectoryPresentation } from "../../components/directoryPresentation";
 import { useCollectionPageReturnFocus } from "../../components/useCollectionPageReturnFocus";
 import { useRecordName } from "../../components/recordPresentation";
@@ -49,6 +51,9 @@ import {
   type AttemptListItem,
   type Lot,
 } from "./api";
+import { getT } from "../../i18n";
+import { cuttingsCatalog } from "../../i18n/catalogs/cuttings";
+const t = getT(cuttingsCatalog);
 
 type Filter =
   | "lifecycle"
@@ -57,11 +62,11 @@ type Filter =
   | "location_id"
   | "has_known_mother";
 const filters: Record<Filter, string> = {
-  lifecycle: "Status",
-  material_type: "Material",
-  source_kind: "Source",
-  location_id: "Location",
-  has_known_mother: "Known mother",
+  lifecycle: t("cuttings.status"),
+  material_type: t("cuttings.material"),
+  source_kind: t("cuttings.source"),
+  location_id: t("cuttings.location"),
+  has_known_mother: t("cuttings.knownMother"),
 };
 const pageSize = 50;
 const options = (labels: Record<string, string>) =>
@@ -155,9 +160,28 @@ function CuttingsDirectory({
   }
   function detail(item: Lot | AttemptListItem) {
     return isLot(item)
-      ? `${materialLabels[item.material_type]} · ${sourceLabels[item.source_kind]} · ${countLabel(item.quantity)} remaining`
+      ? t("cuttings.remaining", {
+          value: materialLabels[item.material_type],
+          value2: sourceLabels[item.source_kind],
+          countLabel: countLabel(item.quantity),
+        })
       : rootingLabel(item);
   }
+  // MOVE-001: cuttings lots join the shared bulk Move selection (attempts are not material).
+  const bulkChoices: BulkChoice[] =
+    surface === "lots"
+      ? rows.filter(isLot).map((item) => ({
+          kind: "vegetative_lot" as const,
+          id: item.id,
+          label: t("cuttings.cuttingsLot", { label: label(item) }),
+          eligible: item.lifecycle === "active",
+        }))
+      : [];
+  const bulk = useBulkSelection(
+    JSON.stringify(selectedFilters) + String(offset) + String(sourceId),
+    bulkChoices,
+    true,
+  );
   function setFilter(name: Filter, value: string) {
     directory.update(name, value);
     setOffset(0);
@@ -166,18 +190,18 @@ function CuttingsDirectory({
     lifecycle:
       surface === "lots"
         ? options({
-            active: "Active",
-            exhausted: "Exhausted",
-            discarded: "Discarded",
-            lost: "Lost",
-            reversed: "Reversed",
+            active: t("cuttings.active"),
+            exhausted: t("cuttings.exhausted"),
+            discarded: t("cuttings.discarded"),
+            lost: t("cuttings.lost"),
+            reversed: t("cuttings.reversed"),
           })
         : options({
-            active: "Active",
-            completed: "Completed",
-            failed: "Failed",
-            abandoned: "Abandoned",
-            reversed: "Reversed",
+            active: t("cuttings.active"),
+            completed: t("cuttings.completed"),
+            failed: t("cuttings.failed"),
+            abandoned: t("cuttings.abandoned"),
+            reversed: t("cuttings.reversed"),
           }),
     material_type: options(materialLabels),
     source_kind: options(sourceLabels),
@@ -188,7 +212,10 @@ function CuttingsDirectory({
             label: item.display_path,
           }))
         : [],
-    has_known_mother: options({ true: "Known", false: "Unknown" }),
+    has_known_mother: options({
+      true: t("cuttings.known"),
+      false: t("cuttings.unknown"),
+    }),
   };
   const shownFilters = (Object.keys(filters) as Filter[]).filter(
     (name) =>
@@ -201,23 +228,23 @@ function CuttingsDirectory({
       header={
         <PageHeader
           titleId="cuttings-title"
-          title="Cuttings"
-          eyebrow="Collection"
+          title={t("cuttings.cuttings")}
+          eyebrow={t("cuttings.collection")}
           directory
           description={
             sourceId
-              ? "Material and rooting attempts from the selected mother."
-              : "Manage vegetative material and track rooting attempts."
+              ? t("cuttings.materialAndRootingAttemptsFrom")
+              : t("cuttings.manageVegetativeMaterialAndTrack")
           }
           tools={
             <DirectoryTools
-              name="Cuttings"
+              name={t("cuttings.cuttings")}
               search={
                 <DirectorySearch
                   id="cutting-search"
-                  label="Search cuttings"
+                  label={t("cuttings.searchCuttings")}
                   hideLabel
-                  placeholder="Search cuttings…"
+                  placeholder={t("cuttings.searchCuttingsEllipsis")}
                   value={q}
                   maxLength={200}
                   onChange={(value) => {
@@ -233,7 +260,7 @@ function CuttingsDirectory({
                 <div
                   className="directory-surfaces"
                   role="group"
-                  aria-label="Cuttings record type"
+                  aria-label={t("cuttings.cuttingsRecordType")}
                 >
                   {(["lots", "attempts"] as const).map((item) => (
                     <button
@@ -252,7 +279,9 @@ function CuttingsDirectory({
                         setOffset(0);
                       }}
                     >
-                      {item === "lots" ? "Material lots" : "Rooting attempts"}
+                      {item === "lots"
+                        ? t("cuttings.materialLots")
+                        : t("cuttings.rootingAttempts")}
                     </button>
                   ))}
                 </div>
@@ -261,7 +290,9 @@ function CuttingsDirectory({
                 <DirectorySortSelect
                   value={sort}
                   dateLabel={
-                    surface === "lots" ? "taken or acquired date" : "start date"
+                    surface === "lots"
+                      ? t("cuttings.takenOrAcquiredDate")
+                      : t("cuttings.startDate")
                   }
                   onChange={(value: DirectorySort) => {
                     directory.update("sort", value);
@@ -287,7 +318,7 @@ function CuttingsDirectory({
                       : "#/cuttings/new"
                   }
                 >
-                  Take or add cuttings
+                  {t("cuttings.takeOrAddCuttings")}
                 </a>
               }
               filters={shownFilters.map((name) => (
@@ -295,7 +326,10 @@ function CuttingsDirectory({
                   key={name}
                   label={filters[name]}
                   value={selectedFilters[name]}
-                  options={[{ value: "", label: "All" }, ...choices[name]]}
+                  options={[
+                    { value: "", label: t("cuttings.all") },
+                    ...choices[name],
+                  ]}
                   onChange={(value) => {
                     setFilter(name, value);
                   }}
@@ -309,7 +343,7 @@ function CuttingsDirectory({
                         value:
                           choices[name].find(
                             (choice) => choice.value === selectedFilters[name],
-                          )?.label ?? "Selected",
+                          )?.label ?? t("cuttings.selected"),
                         onRemove: () => {
                           setFilter(name, "");
                         },
@@ -333,37 +367,70 @@ function CuttingsDirectory({
       content={
         <>
           {data.state === "loading" && (
-            <LoadingState>Loading cuttings…</LoadingState>
+            <LoadingState>{t("cuttings.loadingCuttings")}</LoadingState>
           )}
           {data.state === "error" && (
-            <ErrorState onRetry={retry}>Could not load cuttings.</ErrorState>
+            <ErrorState onRetry={retry}>
+              {t("cuttings.couldNotLoadCuttings")}
+            </ErrorState>
           )}
           {data.state === "ready" &&
             (rows.length === 0 ? (
               <EmptyState>
                 {hasFilters
-                  ? "No cutting records match these filters."
+                  ? t("cuttings.noCuttingRecordsMatchThese")
                   : surface === "lots"
-                    ? "No material lots yet. Take or add cuttings to get started."
-                    : "No rooting attempts yet. Start one from a material lot."}
+                    ? t("cuttings.noMaterialLotsYetTake")
+                    : t("cuttings.noRootingAttemptsYetStart")}
               </EmptyState>
             ) : (
               <>
                 <DirectoryResults
                   count={rows.length}
                   loadedOnly={offset > 0 || rows.length === pageSize}
+                  actions={
+                    surface === "lots" ? (
+                      <BulkSelect selection={bulk} visible={bulkChoices} />
+                    ) : undefined
+                  }
+                />
+                <BulkToolbar
+                  selection={bulk}
+                  visible={bulkChoices}
+                  onSuccess={retry}
                 />
                 <DirectoryRecords
                   view={view}
                   label={
-                    surface === "lots" ? "Material lots" : "Rooting attempts"
+                    surface === "lots"
+                      ? t("cuttings.materialLots")
+                      : t("cuttings.rootingAttempts")
                   }
                 >
-                  {rows.map((item) =>
-                    view === "list" ? (
-                      <DirectoryRow key={item.id}>
+                  {rows.map((item) => {
+                    const Item = view === "list" ? DirectoryRow : DirectoryCard;
+                    const choice = bulkChoices.find(
+                      (candidate) => candidate.id === item.id,
+                    );
+                    return (
+                      <Item
+                        key={item.id}
+                        selected={
+                          choice && bulk.active
+                            ? bulk.checked(choice)
+                            : undefined
+                        }
+                        onClick={(event) => {
+                          if (choice) bulk.recordClick(event, choice);
+                        }}
+                      >
+                        {choice && (
+                          <BulkCheckbox selection={bulk} choice={choice} />
+                        )}
                         <DirectoryTrigger
-                          onClick={() => {
+                          onClick={(event) => {
+                            if (choice && bulk.recordClick(event, choice))
+                              return;
                             setRecordRoute(`#/cuttings/${surface}/${item.id}`);
                           }}
                         >
@@ -387,37 +454,9 @@ function CuttingsDirectory({
                             );
                           }}
                         />
-                      </DirectoryRow>
-                    ) : (
-                      <DirectoryCard key={item.id}>
-                        <DirectoryTrigger
-                          onClick={() => {
-                            setRecordRoute(`#/cuttings/${surface}/${item.id}`);
-                          }}
-                        >
-                          <DirectoryRecordContent
-                            visual={<Icon name="cutting" />}
-                            name={label(item)}
-                            secondary={detail(item)}
-                            status={<LifecycleStatus state={item.lifecycle} />}
-                          />
-                        </DirectoryTrigger>
-                        <DirectoryRecordActions
-                          label={label(item)}
-                          onDetails={() => {
-                            window.location.assign(
-                              `#/cuttings/${surface}/${item.id}`,
-                            );
-                          }}
-                          onEdit={() => {
-                            window.location.assign(
-                              `#/cuttings/${surface}/${item.id}?action=edit`,
-                            );
-                          }}
-                        />
-                      </DirectoryCard>
-                    ),
-                  )}
+                      </Item>
+                    );
+                  })}
                 </DirectoryRecords>
               </>
             ))}
@@ -434,7 +473,7 @@ function CuttingsDirectory({
                 setOffset(offset - pageSize);
               }}
             >
-              Previous page
+              {t("cuttings.previousPage")}
             </button>
             <button
               type="button"
@@ -444,7 +483,7 @@ function CuttingsDirectory({
                 setOffset(offset + pageSize);
               }}
             >
-              Next page
+              {t("cuttings.nextPage")}
             </button>
           </div>
         )

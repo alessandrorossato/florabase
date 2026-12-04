@@ -25,3 +25,8 @@ Third-party Python (PyPI) and JavaScript/TypeScript (npm) software dependencies 
 compatible with `AGPL-3.0-or-later`. Frontend production builds collect npm dependency notices via
 `frontend/build-notices.mjs`, and `make license-check` audits installed PyPI and npm dependency
 licences locally.
+
+The frontend message catalogs (`I18N-001`, [ADR 0015](docs/decisions/0015-frontend-i18n.md)) use
+FormatJS **react-intl** and **intl-messageformat** (`BSD-3-Clause`, AGPL-compatible) and the MIT
+**@formatjs/icu-messageformat-parser**; their notices ship in `THIRD_PARTY_NOTICES.txt` with the
+other npm dependencies.

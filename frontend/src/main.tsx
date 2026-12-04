@@ -1,8 +1,8 @@
-import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { App } from "./App.tsx";
 import { trackInputModality } from "./focusModality";
+import { AppRoot } from "./i18n/AppRoot";
 import { isNativeShell } from "./mobile/runtime";
 import { registerServiceWorker } from "./pwa/registerServiceWorker";
 import { UpdateNotice } from "./pwa/UpdateNotice";
@@ -24,11 +24,14 @@ import "./styles/normalization.css";
 import "./styles/controls.css";
 // Workbench shell after global sheets, before lazily loaded page CSS.
 import "./shell/workbench.css";
+import { getT } from "./i18n";
+import { shellCatalog } from "./i18n/catalogs/shell";
+const t = getT(shellCatalog);
 
 const root = document.getElementById("root");
 
 if (root === null) {
-  throw new Error("Application root element is missing");
+  throw new Error(t("main.applicationRootElementIsMissing"));
 }
 
 trackInputModality();
@@ -37,28 +40,26 @@ if (isNativeShell()) {
   void import("./mobile/NativeApp")
     .then(({ NativeApp }) => {
       reactRoot.render(
-        <StrictMode>
+        <AppRoot>
           <NativeApp />
-        </StrictMode>,
+        </AppRoot>,
       );
     })
     .catch(() => {
+      // The static fallback stays outside AppRoot: it must render even if i18n setup failed.
       reactRoot.render(
         <main className="card" role="alert">
-          <h1>Florabase failed to start</h1>
-          <p>
-            Close and reopen the app. If the problem persists, reinstall the
-            latest Florabase APK.
-          </p>
+          <h1>{t("main.florabaseFailedToStart")}</h1>
+          <p>{t("main.closeAndReopenTheApp")}</p>
         </main>,
       );
     });
 } else {
   void registerServiceWorker();
   createRoot(root).render(
-    <StrictMode>
+    <AppRoot>
       <App />
       <UpdateNotice />
-    </StrictMode>,
+    </AppRoot>,
   );
 }

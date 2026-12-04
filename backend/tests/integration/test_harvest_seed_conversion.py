@@ -442,6 +442,14 @@ def test_real_conversion_races(database_engine: Engine, race: str) -> None:
             )
             conn.execute(
                 text(
+                    "DELETE FROM identifications WHERE seed_lot_id IN ("
+                    "SELECT id FROM seed_lots WHERE producer_plant_id="
+                    "(SELECT plant_id FROM harvests WHERE id=:id))"
+                ),
+                {"id": harvest_id},
+            )
+            conn.execute(
+                text(
                     "DELETE FROM seed_lots WHERE producer_plant_id="
                     "(SELECT plant_id FROM harvests WHERE id=:id)"
                 ),
@@ -451,6 +459,10 @@ def test_real_conversion_races(database_engine: Engine, race: str) -> None:
             from florabase.harvests.service import delete_harvest
 
             delete_harvest(db, harvest_id)
+            db.execute(
+                text("DELETE FROM identifications WHERE botanical_identity_id=:id"),
+                {"id": identity_id},
+            )
             db.execute(
                 text("DELETE FROM plants WHERE botanical_identity_id=:id"), {"id": identity_id}
             )

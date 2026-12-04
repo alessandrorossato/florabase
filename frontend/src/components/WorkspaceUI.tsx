@@ -1,5 +1,9 @@
 import "./status.css";
 import { useId, type ReactNode } from "react";
+import { getT } from "../i18n";
+import { componentsCatalog } from "../i18n/catalogs/components";
+import { ErrorReference } from "../shell/ServerErrorNotice";
+const t = getT(componentsCatalog);
 
 /** UI Foundation v0.1. PageHeader remains in ReferenceUI for existing consumers. */
 export function Page({
@@ -76,8 +80,8 @@ export function StatusBadge({
     typeof children === "string"
       ? children
       : compactState === "active"
-        ? "Active"
-        : "Inactive";
+        ? t("workspaceUI.active")
+        : t("workspaceUI.inactive");
   if (compactState)
     return (
       <LifecycleStatus state={compactState}>{statusLabel}</LifecycleStatus>
@@ -139,15 +143,18 @@ export function LoadingState({ children }: { children: ReactNode }) {
 export function ErrorState({
   children,
   onRetry,
+  requestId,
 }: {
   children: ReactNode;
   onRetry: () => void;
+  requestId?: string | null;
 }) {
   return (
     <div className="ui-state ui-state--error" role="alert">
       <p>{children}</p>
+      {requestId && <ErrorReference requestId={requestId} />}
       <button type="button" onClick={onRetry}>
-        Retry
+        {t("workspaceUI.retry")}
       </button>
     </div>
   );

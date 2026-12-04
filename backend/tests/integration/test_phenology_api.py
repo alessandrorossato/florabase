@@ -443,6 +443,9 @@ def test_phenology_migration_round_trip_refuses_downgrade_with_stages(
             command.downgrade(config, "20261109_0045")
         with database_engine.begin() as connection:
             connection.execute(text("DELETE FROM events WHERE plant_id = :id"), {"id": plant_id})
+            connection.execute(
+                text("DELETE FROM identifications WHERE plant_id = :id"), {"id": plant_id}
+            )
             identity_id = connection.scalar(
                 text("DELETE FROM plants WHERE id = :id RETURNING botanical_identity_id"),
                 {"id": plant_id},

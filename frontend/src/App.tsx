@@ -43,8 +43,12 @@ import { WorkspaceBoundary } from "./components/WorkspaceBoundary";
 import { loadWorkspaceChunk } from "./components/workspaceChunk";
 import { isFreshDirectoryNavigation } from "./components/recordNavigation";
 import { WorkbenchShell } from "./shell/WorkbenchShell";
+import { ServerErrorNotice } from "./shell/ServerErrorNotice";
 import type { Section } from "./shell/navigation";
 import { isWorkspaceHome, workspaceHomes } from "./shell/navigation";
+import { getT } from "./i18n";
+import { shellCatalog } from "./i18n/catalogs/shell";
+const t = getT(shellCatalog);
 
 const DemoExperience = lazy(() =>
   loadWorkspaceChunk(async () => {
@@ -255,6 +259,12 @@ const SupplierScreen = lazy(() =>
   }),
 );
 
+const AcquisitionsScreen = lazy(() =>
+  loadWorkspaceChunk(async () => {
+    const module = await import("./acquisitions/AcquisitionsScreen");
+    return { default: module.AcquisitionsScreen };
+  }),
+);
 const OrderScreen = lazy(() =>
   loadWorkspaceChunk(async () => {
     const module = await import("./orders/OrderScreen");
@@ -405,6 +415,7 @@ function currentRoute(): Route {
     "identities",
     "suppliers",
     "orders",
+    "acquisitions",
     "locations",
     "geography",
     "import-export",
@@ -437,7 +448,7 @@ function WorkspaceLoading() {
     <div className="workspace-route-loading" role="status">
       <span aria-hidden="true" className="workspace-route-loading__eyebrow" />
       <span aria-hidden="true" className="workspace-route-loading__title" />
-      <p>Loading workspace…</p>
+      <p>{t("app.loadingWorkspace")}</p>
     </div>
   );
 }
@@ -500,9 +511,7 @@ function ApplicationShell({
       formDeparture.current?.() ??
       (!formChanged.current ||
         !document.querySelector(".app-content form:not([role='search'])") ||
-        window.confirm(
-          "Discard unsaved form changes and return to the workspace?",
-        ))
+        window.confirm(t("app.discardUnsavedFormChangesAnd")))
     );
   }
 
@@ -539,7 +548,7 @@ function ApplicationShell({
       ),
     )
       .then(async (response) => {
-        if (!response.ok) throw new Error("Health request failed");
+        if (!response.ok) throw new Error(t("app.healthRequestFailed"));
         const payload = (await response.json()) as HealthResponse;
         setHealth({ status: "ready", response: payload });
       })
@@ -565,7 +574,7 @@ function ApplicationShell({
     ownerIdentity.display_name ??
     (ownerIdentity.login_name !== ""
       ? ownerIdentity.login_name
-      : "Demo visitor");
+      : t("app.demoVisitor"));
 
   return (
     <WorkbenchShell
@@ -585,7 +594,7 @@ function ApplicationShell({
     >
       <section
         ref={appContentRef}
-        aria-label="Workspace content"
+        aria-label={t("app.workspaceContent")}
         className="app-content"
         onFocusCapture={(event) => {
           if (event.target instanceof HTMLElement) {
@@ -642,6 +651,7 @@ function ApplicationShell({
             <DemoExperience onNavigate={navigateTo} />
           </Suspense>
         )}
+        <ServerErrorNotice />
         <RecordPresentationProvider
           key={route.section}
           fetchIdentities={
@@ -702,6 +712,11 @@ function ApplicationShell({
                   initialId={route.recordId}
                   initialTab={route.action === "edit" ? "edit" : route.tab}
                   startCreating={route.action === "create"}
+                />
+              ) : route.section === "acquisitions" ? (
+                <AcquisitionsScreen
+                  key={route.recordId ?? "directory"}
+                  initialId={route.recordId}
                 />
               ) : route.section === "media" ? (
                 <MediaScreen
@@ -818,7 +833,7 @@ function ApplicationShell({
                   void auth.logOut();
                 }}
               >
-                Retry sign out
+                {t("app.retrySignOut")}
               </button>
               <button
                 className="button--secondary"
@@ -827,14 +842,14 @@ function ApplicationShell({
                   auth.cancelLogout();
                 }}
               >
-                Stay signed in
+                {t("app.staySignedIn")}
               </button>
             </div>
           </div>
         )}
         {health.status === "error" && (
           <div aria-live="polite" className="notice notice--warning">
-            <p>Florabase cannot currently reach its application service.</p>
+            <p>{t("app.florabaseCannotCurrentlyReachIts")}</p>
           </div>
         )}
       </section>
@@ -902,7 +917,7 @@ function ReauthenticationDialog({
   return (
     <TaskDialog
       id="reauth-dialog"
-      title="Session expired — sign in again"
+      title={t("app.sessionExpiredSignInAgain")}
       onClose={() => {
         // Explicit reauthentication or discard is required; Escape must not dismiss or discard.
       }}
@@ -912,15 +927,13 @@ function ReauthenticationDialog({
       modal
     >
       <div className="dialog-body">
-        <p className="eyebrow">Reauthentication required</p>
-        <h3>Session expired — sign in again</h3>
+        <p className="eyebrow">{t("app.reauthenticationRequired")}</p>
+        <h3>{t("app.sessionExpiredSignInAgain")}</h3>
         <p className="intro">
-          Signed in previously as{" "}
-          <strong>
-            {retainedIdentity.display_name ?? retainedIdentity.login_name}
-          </strong>
-          . Your unsaved edits stay preserved while you sign in again or discard
-          them.
+          {t.rich("app.signedInPreviouslyAsYour", {
+            value: retainedIdentity.display_name ?? retainedIdentity.login_name,
+            strong: (chunks) => <strong>{chunks}</strong>,
+          })}
         </p>
         <form
           key={retainedIdentity.user_id}
@@ -931,7 +944,7 @@ function ReauthenticationDialog({
         >
           <div className="field">
             <FieldLabel required htmlFor="reauth-login-name">
-              Login name
+              {t("app.loginName")}
             </FieldLabel>
             <input
               id="reauth-login-name"
@@ -944,7 +957,7 @@ function ReauthenticationDialog({
           </div>
           <div className="field">
             <FieldLabel required htmlFor="reauth-password">
-              Password
+              {t("app.password")}
             </FieldLabel>
             <input
               id="reauth-password"
@@ -971,7 +984,7 @@ function ReauthenticationDialog({
           )}
           <div className="actions">
             <button type="submit" disabled={submitting}>
-              {submitting ? "Signing in…" : "Sign in"}
+              {submitting ? t("app.signingIn") : t("app.signIn")}
             </button>
             <button
               type="button"
@@ -981,7 +994,7 @@ function ReauthenticationDialog({
                 void auth.discardRetainedSession?.();
               }}
             >
-              Discard unsaved changes and sign out
+              {t("app.discardUnsavedChangesAndSign")}
             </button>
           </div>
         </form>
@@ -1008,10 +1021,10 @@ function AuthenticatedApplication() {
   if (state.status === "restoring") {
     return (
       <section aria-labelledby="page-title" className="card">
-        <p className="eyebrow">Self-hosted botanical records</p>
+        <p className="eyebrow">{t("app.selfHostedBotanicalRecords")}</p>
         <h1 id="page-title">Florabase</h1>
         <p aria-live="polite" className="notice">
-          Restoring your session…
+          {t("app.restoringYourSession")}
         </p>
       </section>
     );
@@ -1020,7 +1033,7 @@ function AuthenticatedApplication() {
   if (state.status === "recovery-failed") {
     return (
       <section aria-labelledby="page-title" className="card">
-        <p className="eyebrow">Self-hosted botanical records</p>
+        <p className="eyebrow">{t("app.selfHostedBotanicalRecords")}</p>
         <h1 id="page-title">Florabase</h1>
         <div className="notice notice--error" role="alert">
           <p>{state.message}</p>
@@ -1031,7 +1044,7 @@ function AuthenticatedApplication() {
                 auth.retryRestoration();
               }}
             >
-              Retry session restoration
+              {t("app.retrySessionRestoration")}
             </button>
             {canChangeServer() && (
               <button
@@ -1041,7 +1054,7 @@ function AuthenticatedApplication() {
                   triggerChangeServer();
                 }}
               >
-                Change server
+                {t("app.changeServer")}
               </button>
             )}
           </div>
@@ -1057,9 +1070,9 @@ function AuthenticatedApplication() {
   ) {
     return (
       <section aria-labelledby="page-title" className="card">
-        <p className="eyebrow">Self-hosted botanical records</p>
+        <p className="eyebrow">{t("app.selfHostedBotanicalRecords")}</p>
         <h1 id="page-title">Florabase</h1>
-        <p className="intro">Sign in with the local owner account.</p>
+        <p className="intro">{t("app.signInWithTheLocal")}</p>
         <LoginForm />
       </section>
     );

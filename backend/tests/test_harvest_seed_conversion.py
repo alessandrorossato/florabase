@@ -124,7 +124,7 @@ def test_create_uses_exact_harvest_source_and_records_use_all(
         disposition_payloads.append(payload)
         return disposition
 
-    def create_lot(_db: object, payload: SeedLotCreate) -> object:
+    def create_lot(_db: object, payload: SeedLotCreate, **_kwargs: object) -> object:
         created_payloads.append(payload)
         return lot
 
@@ -279,7 +279,7 @@ def test_reverse_restores_snapshots_and_rejects_blocked_results(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     inventory = SimpleNamespace(state="depleted")
-    lot = SimpleNamespace(lifecycle="active")
+    lot = SimpleNamespace(lifecycle="active", cross_id=None)
     conversion = SimpleNamespace(status="applied", reversed_at=None)
     disposition = SimpleNamespace(
         before_state="active",
@@ -345,7 +345,7 @@ def test_conversion_api_success_paths(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         service,
         "create",
-        lambda _db, _id, _payload: SimpleNamespace(id=conversion_id, seed_lot_id=lot_id),
+        lambda _db, _id, _payload, **_kw: SimpleNamespace(id=conversion_id, seed_lot_id=lot_id),
     )
     monkeypatch.setattr(
         service,

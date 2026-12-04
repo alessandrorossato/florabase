@@ -4,6 +4,8 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
+from florabase.acquisitions import service as acquisitions
+from florabase.acquisitions.http import acquisition_errors
 from florabase.auth.dependencies import (
     AuthenticatedActor,
     require_authenticated_actor,
@@ -11,6 +13,7 @@ from florabase.auth.dependencies import (
     require_owner,
 )
 from florabase.db.session import get_database_session
+from florabase.identifications.service import resolve_actor_user_id
 from florabase.lineage.schemas import LineageResponse
 from florabase.lineage.service import LineageCycleError, lineage
 from florabase.propagation.schemas import (
@@ -114,8 +117,18 @@ def create(
     database: Annotated[Session, Depends(get_database_session, scope="function")],
 ) -> SeedLotResponse:
     require_owner(actor)
+    actor_user_id = resolve_actor_user_id(actor)
     try:
-        seed_lot = create_seed_lot(database, payload)
+        seed_lot = create_seed_lot(database, payload, actor_user_id=actor_user_id)
+        with acquisition_errors():
+            acquisitions.attach_on_create(
+                database,
+                "seed_lot",
+                seed_lot,
+                acquisition_id=payload.acquisition_id,
+                acquisition=payload.acquisition,
+                actor_user_id=actor_user_id,
+            )
     except SeedLotDomainConflictError as error:
         raise _domain_conflict(error) from error
     except SeedLotReferenceNotFoundError as error:
@@ -201,8 +214,15 @@ def update(
 ) -> SeedLotResponse:
     require_owner(actor)
     projection = _require_seed_lot(database, seed_lot_id)
+    with acquisition_errors():
+        acquisitions.refuse_derived_while_linked(
+            projection.seed_lot.acquisition_id,
+            payload.producer_plant_id is not None or payload.producer_plant_group_id is not None,
+        )
     try:
-        update_seed_lot(database, projection.seed_lot, payload)
+        update_seed_lot(
+            database, projection.seed_lot, payload, actor_user_id=resolve_actor_user_id(actor)
+        )
     except SeedLotDomainConflictError as error:
         raise _domain_conflict(error) from error
     except SeedLotReferenceNotFoundError as error:

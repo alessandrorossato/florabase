@@ -548,6 +548,7 @@ class MobileReleaseContract(unittest.TestCase):
         self.assertIn("MIXED_CONTENT_ALWAYS_ALLOW", main_activity)
         self.assertIn("registerPlugin(SecureTokenPlugin.class)", main_activity)
         self.assertIn("registerPlugin(WebPrintPlugin.class)", main_activity)
+        self.assertIn("registerPlugin(QrScannerPlugin.class)", main_activity)
         self.assertIn('new File(getCacheDir(), "shared")', main_activity)
 
         web_print = (
@@ -618,7 +619,9 @@ class MobileReleaseContract(unittest.TestCase):
             else:
                 active_permissions.add(name)
 
-        self.assertEqual(active_permissions, {"android.permission.INTERNET"})
+        self.assertEqual(
+            active_permissions, {"android.permission.INTERNET", "android.permission.CAMERA"}
+        )
         self.assertIn("android.permission.SCHEDULE_EXACT_ALARM", removed_permissions)
         self.assertNotIn("android.permission.USE_EXACT_ALARM", active_permissions)
 
@@ -673,6 +676,7 @@ class MobileReleaseContract(unittest.TestCase):
         )
         allowed_merged_permissions = {
             "android.permission.INTERNET",
+            "android.permission.CAMERA",
             "android.permission.POST_NOTIFICATIONS",
             "android.permission.RECEIVE_BOOT_COMPLETED",
             "android.permission.WAKE_LOCK",
@@ -692,6 +696,58 @@ class MobileReleaseContract(unittest.TestCase):
             )
             self.assertNotIn("android.permission.SCHEDULE_EXACT_ALARM", merged_perms)
             self.assertNotIn("android.permission.USE_EXACT_ALARM", merged_perms)
+
+    def test_mobile_qr_scanner_contract(self) -> None:
+        """MOBILE-005: native QR scanner is F-Droid clean, camera optional, scanner not exported."""
+        android_ns = "{http://schemas.android.com/apk/res/android}"
+        root = ET.parse(ROOT / "mobile/android/app/src/main/AndroidManifest.xml").getroot()
+        features = {
+            elem.attrib.get(f"{android_ns}name"): elem.attrib.get(f"{android_ns}required")
+            for elem in root.findall("uses-feature")
+        }
+        self.assertEqual(features, {"android.hardware.camera": "false"})
+        app_elem = root.find("application")
+        assert app_elem is not None
+        activities = {
+            elem.attrib.get(f"{android_ns}name"): elem for elem in app_elem.findall("activity")
+        }
+        self.assertEqual(set(activities), {".MainActivity", ".QrScanActivity"})
+        scanner = activities[".QrScanActivity"]
+        self.assertEqual(scanner.attrib.get(f"{android_ns}exported"), "false")
+        self.assertEqual(scanner.findall("intent-filter"), [])
+        main_meta = [
+            elem.attrib.get(f"{android_ns}resource")
+            for elem in activities[".MainActivity"].findall("meta-data")
+        ]
+        self.assertEqual(main_meta, ["@xml/shortcuts"])
+
+        # The launcher shortcut carries only a fixed action: no data URI, no extras.
+        shortcuts = ET.parse(ROOT / "mobile/android/app/src/main/res/xml/shortcuts.xml").getroot()
+        intents = shortcuts.findall("shortcut/intent")
+        self.assertEqual(len(intents), 1)
+        self.assertEqual(
+            intents[0].attrib.get(f"{android_ns}action"),
+            "io.github.alessandrorossato.florabase.SCAN_LABEL",
+        )
+        self.assertIsNone(intents[0].attrib.get(f"{android_ns}data"))
+        self.assertEqual(list(intents[0]), [])
+
+        java_dir = ROOT / "mobile/android/app/src/main/java/io/github/alessandrorossato/florabase"
+        plugin = (java_dir / "QrScannerPlugin.java").read_text()
+        activity = (java_dir / "QrScanActivity.java").read_text()
+        self.assertIn('name = "QrScanner"', plugin)
+        self.assertIn("Manifest.permission.CAMERA", plugin)
+        self.assertIn('"PERMISSION_DENIED"', plugin)
+        self.assertIn("BarcodeFormat.QR_CODE", activity)
+        for source in (plugin, activity):
+            for forbidden in ("com.google.android.gms", "mlkit", "firebase", "FileOutputStream"):
+                self.assertNotIn(forbidden, source)
+
+        gradle = (ROOT / "mobile/android/app/build.gradle").read_text()
+        self.assertIn('"com.google.zxing:core:$zxingCoreVersion"', gradle)
+        self.assertIn('"androidx.camera:camera-camera2:$cameraxVersion"', gradle)
+        self.assertNotIn("zxing-android-embedded", gradle)
+        self.assertNotIn("barcode-scanning", gradle)
 
     def test_release_signing_gradle_has_no_hardcoded_secrets_and_uses_version_helper(self) -> None:
         gradle = (ROOT / "mobile/android/app/build.gradle").read_text()

@@ -6,7 +6,9 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from florabase.acquisitions.schemas import AcquisitionOnCreate, MaterialAcquisition
 from florabase.collection_photos.schemas import PrimaryPhotoResponse
+from florabase.identifications.model import IdentificationQualifier
 from florabase.plants.model import DirectOriginKind, PlantGroupLifecycle, PlantLifecycle
 from florabase.propagation.labels import MAX_BATCH_COUNT, expand_label_pattern
 from florabase.provenance_sites.schemas import ProvenanceSiteSummary
@@ -100,7 +102,7 @@ class PlantWrite(PlantCommonWrite):
     lifecycle: PlantLifecycle = PlantLifecycle.ACTIVE
 
 
-class PlantCreate(PlantWrite):
+class PlantCreate(PlantWrite, AcquisitionOnCreate):
     @model_validator(mode="after")
     def default_direct_origin(self) -> Self:
         if self.lifecycle in {PlantLifecycle.REINTEGRATED, PlantLifecycle.REVERSED}:
@@ -111,7 +113,9 @@ class PlantCreate(PlantWrite):
 
 
 class PlantUpdate(PlantWrite):
-    pass
+    # MOVE-001: a location change through PUT is recorded as a dated move ("Edited") unless
+    # this explicit correction flag asks for a plain overwrite without history.
+    location_correction: bool = False
 
 
 class PlantExtractionCreate(BaseModel):
@@ -172,7 +176,7 @@ class PlantGroupWrite(PlantCommonWrite):
         return self
 
 
-class PlantGroupCreate(PlantGroupWrite):
+class PlantGroupCreate(PlantGroupWrite, AcquisitionOnCreate):
     @model_validator(mode="after")
     def default_direct_origin(self) -> Self:
         if self.originating_sowing_id is None and self.direct_origin_kind is None:
@@ -187,7 +191,9 @@ class PlantGroupCreate(PlantGroupWrite):
 
 
 class PlantGroupUpdate(PlantGroupWrite):
-    pass
+    # MOVE-001: a location change through PUT is recorded as a dated move ("Edited") unless
+    # this explicit correction flag asks for a plain overwrite without history.
+    location_correction: bool = False
 
 
 class BotanicalIdentitySummary(BaseModel):
@@ -224,6 +230,7 @@ class PlantCommonResponse(BaseModel):
     primary_photo: PrimaryPhotoResponse | None = None
     botanical_identity_id: UUID
     botanical_identity: BotanicalIdentitySummary
+    identification_qualifier: IdentificationQualifier = IdentificationQualifier.NONE
     originating_sowing_id: UUID | None
     originating_propagation_attempt_id: UUID | None = None
     originating_sowing: OriginatingSowingSummary | None
@@ -242,6 +249,8 @@ class PlantCommonResponse(BaseModel):
     notes: str | None
     created_at: datetime
     updated_at: datetime
+    # ACQUISITION-001: own acquisition, or the nearest ancestor's with inherited = true.
+    acquisition: MaterialAcquisition | None = None
 
 
 class OriginatingPlantGroupSummary(BaseModel):

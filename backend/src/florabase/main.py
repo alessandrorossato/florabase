@@ -17,6 +17,7 @@ from florabase.auth.http_safety import AuthSafetyMiddleware
 from florabase.core.config import Environment, get_settings
 from florabase.core.cors import NativeAppCorsMiddleware
 from florabase.core.logging import configure_logging
+from florabase.core.request_id import RequestIdMiddleware, UnhandledErrorMiddleware
 from florabase.reference_setup.runner import ReferenceSetupCoordinator
 
 logger = logging.getLogger(__name__)
@@ -52,17 +53,20 @@ def create_app() -> FastAPI:
         redoc_url="/redoc" if expose_docs else None,
     )
     application.add_middleware(AuthSafetyMiddleware)
+    application.add_middleware(UnhandledErrorMiddleware)
     if settings.cors_origins:
         application.add_middleware(
             CORSMiddleware,
             allow_origins=settings.cors_origins,
             allow_credentials=True,
             allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-            allow_headers=["Content-Type", "X-CSRF-Token"],
+            allow_headers=["Content-Type", "X-CSRF-Token", "X-Request-ID"],
+            expose_headers=["X-Request-ID"],
         )
     application.add_middleware(NativeAppCorsMiddleware)
     if settings.demo_readonly:
         application.add_middleware(DemoReadOnlyMiddleware)
+    application.add_middleware(RequestIdMiddleware)
     application.include_router(api_router)
     return application
 

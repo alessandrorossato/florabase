@@ -16,11 +16,20 @@ import { openDirectoryRoute } from "../components/recordNavigation";
 import { localDay } from "../schedule/calendar";
 import { listLocations, type LocationResponse } from "../locations/api";
 import { BulkCheckbox, BulkSelect, BulkToolbar } from "./BulkLocation";
-import { applyLocation, previewLocation, type BulkPreview } from "./api";
+import {
+  createMove as applyLocation,
+  previewMove as previewLocation,
+  type MovePreview as BulkPreview,
+  type MoveResult,
+} from "../move/api";
 import { useBulkSelection, type BulkChoice } from "./useBulkSelection";
 
 vi.mock("../locations/api", () => ({ listLocations: vi.fn() }));
-vi.mock("./api", () => ({ applyLocation: vi.fn(), previewLocation: vi.fn() }));
+vi.mock("../move/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../move/api")>()),
+  createMove: vi.fn(),
+  previewMove: vi.fn(),
+}));
 let auth: AuthContextValue;
 beforeEach(async () => {
   auth = (await acquireTestAuth({ csrfToken: "csrf" })).auth;
@@ -54,6 +63,31 @@ const preview: BulkPreview = {
     code: null,
     message: null,
   })),
+};
+const moved: MoveResult = {
+  batch_id: "batch",
+  moved_count: 1,
+  unchanged_count: 1,
+  results: [
+    {
+      kind: "plant",
+      id: "plant",
+      label: "Plant · Basil",
+      status: "moved",
+      from_location: { id: "terrace", display_path: "Terrace" },
+      to_location: { id: "target", display_path: "Greenhouse → Bench" },
+      updated_at: "2026-10-07T00:00:00Z",
+    },
+    {
+      kind: "plant_group",
+      id: "group",
+      label: "Group · Basil tray",
+      status: "unchanged",
+      from_location: { id: "target", display_path: "Greenhouse → Bench" },
+      to_location: { id: "target", display_path: "Greenhouse → Bench" },
+      updated_at: "2026-10-07T00:00:00Z",
+    },
+  ],
 };
 const success = vi.fn();
 function Harness({
@@ -111,10 +145,7 @@ beforeEach(() => {
     } as LocationResponse,
   ]);
   vi.mocked(previewLocation).mockResolvedValue(preview);
-  vi.mocked(applyLocation).mockResolvedValue({
-    moved_count: 1,
-    unchanged_count: 1,
-  });
+  vi.mocked(applyLocation).mockResolvedValue(moved);
 });
 afterEach(() => {
   cleanup();
@@ -226,31 +257,40 @@ test("typed mixed references survive preview, explicit apply clears selection an
   await user.click(
     within(dialog).getByRole("button", { name: "Apply move (1)" }),
   );
-  await waitFor(() => {
-    expect(success).toHaveBeenCalledWith({
-      moved_count: 1,
-      unchanged_count: 1,
-    });
-  });
   const [year, month, day] = localDay().split("-").map(Number);
-  expect(applyLocation).toHaveBeenCalledWith(preview, "csrf", auth.capability, {
-    precision: "day",
-    year,
-    month,
-    day,
+  expect(applyLocation).toHaveBeenCalledWith(
+    preview,
+    { precision: "day", year, month, day },
+    "",
+    "csrf",
+    auth.capability,
+  );
+  const result = await within(dialog).findByRole("region", {
+    name: "Move result",
   });
+  expect(result).toHaveTextContent("1 moved · 1 already there");
+  expect(result).toHaveTextContent("Terrace → Greenhouse → Bench");
+  expect(success).not.toHaveBeenCalled();
+  await user.click(within(dialog).getByRole("button", { name: "Done" }));
+  expect(success).toHaveBeenCalledWith(moved);
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   expect(screen.getByText("1 moved · 1 already there.")).toBeVisible();
 });
 
-test("plant moves default to today and can be recorded as Date unknown", async () => {
+test("moves default to today, cannot be undated and carry an optional reason", async () => {
   render(<Harness />);
   const { user, dialog } = await openMove();
   expect(
     within(dialog).getByRole("radio", { name: `Today, ${localDay()}` }),
   ).toBeChecked();
-  await user.click(within(dialog).getByRole("radio", { name: "Date unknown" }));
+  expect(
+    within(dialog).getByRole("radio", { name: "Date unknown" }),
+  ).toBeDisabled();
+  await user.type(
+    within(dialog).getByRole("textbox", { name: "Reason" }),
+    "  Moved for winter ",
+  );
   await user.click(
     within(dialog).getByRole("button", { name: "Preview move" }),
   );
@@ -260,9 +300,10 @@ test("plant moves default to today and can be recorded as Date unknown", async (
   await waitFor(() => {
     expect(applyLocation).toHaveBeenCalledWith(
       preview,
+      expect.objectContaining({ precision: "day" }),
+      "  Moved for winter ",
       "csrf",
       auth.capability,
-      null,
     );
   });
 });
@@ -278,12 +319,14 @@ test("an unfinished Another date blocks apply without calling the server", async
     await within(dialog).findByRole("button", { name: "Apply move (1)" }),
   );
   expect(
-    await within(dialog).findByText("Finish or clear the date before moving."),
+    await within(dialog).findByText(
+      "Choose when the move happened before moving.",
+    ),
   ).toBeVisible();
   expect(applyLocation).not.toHaveBeenCalled();
 });
 
-test("seed-only moves ask no date and send none", async () => {
+test("seed-only moves are dated like every other move", async () => {
   const seeds: BulkChoice[] = [
     { kind: "seed_lot", id: "seed", label: "Seed lot · Basil", eligible: true },
   ];
@@ -291,8 +334,8 @@ test("seed-only moves ask no date and send none", async () => {
   render(<Harness scope="seed-lots" rows={seeds} />);
   const { user, dialog } = await openMove();
   expect(
-    within(dialog).queryByRole("group", { name: /When did it happen/ }),
-  ).not.toBeInTheDocument();
+    within(dialog).getByRole("group", { name: /When did it happen/ }),
+  ).toBeVisible();
   await user.click(
     within(dialog).getByRole("button", { name: "Preview move" }),
   );
@@ -302,9 +345,10 @@ test("seed-only moves ask no date and send none", async () => {
   await waitFor(() => {
     expect(applyLocation).toHaveBeenCalledWith(
       preview,
+      expect.objectContaining({ precision: "day" }),
+      "",
       "csrf",
       auth.capability,
-      null,
     );
   });
 });
@@ -517,7 +561,7 @@ test("backdrop, Escape and Cancel cannot dismiss an Apply in flight", async () =
     () =>
       new Promise((resolve) => {
         finish = () => {
-          resolve({ moved_count: 1, unchanged_count: 1 });
+          resolve(moved);
         };
       }),
   );
@@ -538,6 +582,7 @@ test("backdrop, Escape and Cancel cannot dismiss an Apply in flight", async () =
   act(() => {
     finish?.();
   });
+  await user.click(await within(dialog).findByRole("button", { name: "Done" }));
   await waitFor(() => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });

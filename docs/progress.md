@@ -2,6 +2,260 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-04 — Request identifier correlation and unhandled-error logging (`ENG-04`)
+
+- On `feat/eng-04-request-id` from `origin/main` `4e673ce0`, merged `origin/main` `0ab9a463`
+  (`I18N-001`) before the frontend step (writer `neon-eng-04`; no migration; `ENG-04` registered
+  right after `ENG-03` in `docs/features.json` as `implemented` and in
+  `docs/release/scope-v1.json` as `best-effort`).
+- Backend (`backend/src/florabase/core/request_id.py`, `core/logging.py`, `core/cors.py`,
+  `auth/http_safety.py`, `auth/api.py`, `api/router.py`, `main.py`):
+  - Added pure-ASGI `RequestIdMiddleware` (outermost) accepting incoming `X-Request-ID` matching
+    `^[A-Za-z0-9._-]{8,64}$` or generating a `uuid7()`, binding `request_id_var` (`ContextVar`,
+    reset in `finally`), echoing `X-Request-ID` on every HTTP response, and exposing it on both
+    `CORSMiddleware` and `NativeAppCorsMiddleware`.
+  - Added pure-ASGI `UnhandledErrorMiddleware` (inside CORS/request-id, outside
+    `AuthSafetyMiddleware`) logging one structured `ERROR` entry (`request_id`, `method`, `route`
+    template or query-free path, `exception_type`, traceback; zero headers/cookies/query/body) and
+    returning `500` `{"detail": "Internal server error", "request_id": ...}` without re-raising
+    when response headers have not started (if already streaming, logs once and re-raises).
+    `AuthSafetyMiddleware` `500` responses also include `request_id` in their body and safe log.
+  - Added `RequestIdLogFilter`, extended `JsonFormatter` and text log format, and re-parented
+    `uvicorn`/`uvicorn.error`/`uvicorn.access` onto root in `configure_logging()` while preserving
+    `AuthAccessFilter` and `HealthProbeAccessFilter`.
+  - Added `InternalErrorResponse` (`responses={500: ...}` on `api_router`) and optional
+    `request_id` on `AuthErrorResponse`; regenerated `backend/openapi.json` and
+    `frontend/src/api/schema.d.ts`.
+- Nginx (`frontend/nginx.conf`): mapped valid incoming `X-Request-ID` or `$request_id` into
+  `$florabase_request_id`, forwarded via `proxy_set_header`, emitted once via
+  `proxy_hide_header` + server-level `add_header ... always` with `add_header_inherit merge`, and
+  added query-free `florabase_access` / `florabase_auth` log formats carrying
+  `request_id=$florabase_request_id`.
+- Frontend (`frontend/src/auth/AuthProvider.tsx`, `frontend/src/shell/serverErrorNotice.ts`,
+  `frontend/src/shell/ServerErrorNotice.tsx`, `frontend/src/shell/server-error.css`,
+  `frontend/src/components/WorkspaceUI.tsx`, `frontend/src/App.tsx`,
+  `frontend/src/i18n/locales/en/shell.json`):
+  - `ApiError` captures `requestId` from `X-Request-ID` (fallback `body.request_id`); 5xx responses
+    notify the shell-level `ServerErrorNotice` alert (`Error reference: <id>` with Copy and Dismiss
+    buttons, using `shell.errors.*` i18n keys); `ErrorState` also accepts optional `requestId`.
+- Docs & tests: added `backend/tests/test_request_id.py` (registered in
+  `scripts/verification-impact.json`), `frontend/src/shell/ServerErrorNotice.test.tsx`, nginx
+  contract assertions in `scripts/test-workflow-helpers.sh`, and request-ID lookup instructions in
+  `docs/operate/installation.md`.
+- Checks: `ruff check .`, `ruff format --check .`, `mypy` (467 files), full backend unit suite
+  (1,602 passed, 90.50% coverage), `tsc -b`, `eslint . --max-warnings 0`, `prettier --check .`,
+  full frontend Vitest suite (177 files, 1,701 passed, including `src/i18n/catalogs.test.ts` and
+  `src/shell/ServerErrorNotice.test.tsx`), `make api-check`, `scripts/check-features.py`,
+  `make doc-links`, `make test-verification-impact`, `make test-workflow-helpers`, and live
+  `nginx/nginx-unprivileged:1.30.7` smoke. Pending: independent review and canonical FULL on the
+  operator machine.
+
+## 2026-12-04 — Frontend message catalogs and i18n guard (`I18N-001`, batch 16d)
+
+- Branch `feat/i18n-001` (writer `claude-i18n-001`), built on `feat/acquisition-001` at `4123c5e`
+  until batch 16c is on `main`. `I18N-001` is registered after `UX-TODAY-001` (`implemented`,
+  `best-effort` in `docs/release/scope-v1.json`; [ADR 0015](decisions/0015-frontend-i18n.md),
+  [developer guide](develop/i18n.md), [handoff](archive/I18N-001/handoff.md)). No migration, no
+  backend change.
+- `frontend/src/i18n/`: react-intl 12.2.3 behind `getT(catalog)` / `t.rich`, `AppRoot` +
+  `I18nProvider` around every production root (`<html lang>`), per-area English catalogs
+  precompiled by the `florabase-i18n-catalogs` Vite plugin (runtime parser aliased away), and
+  `format.ts` for dates, numbers, region names and partial dates with each call site's previous
+  locale (app `en-GB` or device).
+- About 5,700 messages in 45 area catalogs; count-dependent nouns are ICU plurals; SVG paths,
+  keyboard keys, plugin and error class names, API kind codes and CSS stay literal.
+- Guards: local ESLint rule `florabase/no-literal-ui-string` (with RuleTester test) and
+  `src/i18n/catalogs.test.ts` (missing, unused and non-literal keys).
+- Verification so far: `tsc -b`, `eslint .`, `prettier --check .`, whole frontend Vitest suite
+  green with no test rewritten to keys; entry bundle 92.04 → about 105 kB gzip. Pending on the
+  operator machine: merge of `main` after 16c, independent review, fresh canonical FULL, and
+  1440/390 px screenshots of Plant, Seed lot and Settings.
+
+## 2026-12-04 — BETA-SECURITY-001 Alpine OpenSSL + BusyBox refresh (PostgreSQL `.7`)
+
+- On `fix/alpine-openssl-busybox` from `origin/main` `6022c4d` (writer `neon-alpine-openssl-busybox`):
+  the PR #240 hosted rehearsal (run `47292443367`) blocked all PRs after a Trivy vulnerability DB
+  update reported seven HIGH findings in every image (`CVE-2026-107494` and `CVE-2026-124709` in
+  `libssl3`/`libcrypto3` `3.5.9-r0`, and `CVE-2026-140044` in `busybox`/`busybox-binsh`/`ssl_client`
+  `1.37.0-r31`). `apk info` confirmed all five packages are installed in all three base images.
+- Added exact Alpine 3.24 pins (`libssl3=3.5.10-r0`, `libcrypto3=3.5.10-r0`, `busybox=1.37.0-r32`,
+  `busybox-binsh=1.37.0-r32`, `ssl_client=1.37.0-r32`) to the existing `apk add` pin lines in
+  `postgres/Dockerfile` (bumped to `18.6-alpine-florabase.7`), `backend/Dockerfile` (`runtime`), and
+  `frontend/Dockerfile` (`runtime`). Pinned the reproduced PostgreSQL `.7` index
+  (`sha256:cf0e898f…3fc7`) and platform (`sha256:979631ed…e807`) digests in `release/inputs.json`;
+  upstream base digests and `source_date_epoch` are unchanged and GHCR is untouched.
+  [Evidence](security/beta-security-001/alpine-openssl-busybox-2026-12/README.md).
+- Checks: three independent `--no-cache` pinned-BuildKit `beta_release.py postgres-identity` builds
+  matched (`POSTGRES_IDENTITY_REPRODUCED`); local candidate build passed smoke and pinned Trivy
+  `0.69.3` scan with zero HIGH, CRITICAL, misconfiguration and secret findings across all three
+  images; `make doc-links`, `make test-beta-images`, `make test-beta-runtime` and `make workflow-check`
+  passed. Local release rehearsal (`make release-preflight-local`) runs on the clean commit.
+- Open: independent review, canonical FULL on the operator machine, hosted CI rehearsal, and
+  operator delivery.
+
+## 2026-12-03 — Acquisitions, ITF2 provenance and accession numbers (`ACQUISITION-001`, batch 16c)
+
+- Branch `feat/acquisition-001` delivers **`CROSS-001` (reviewed at `3db6d4a`) and
+  `ACQUISITION-001` together** in one PR and one FULL (writer `claude-acquisition-001`).
+  `ACQUISITION-001` is registered right after `CROSS-001` (`implemented`, `best-effort` in
+  `docs/release/scope-v1.json`; [ADR 0014](decisions/0014-acquisitions.md),
+  [design](archive/ACQUISITION-001/design.md), [handoff](archive/ACQUISITION-001/handoff.md)).
+- Migration `20261129_0054_acquisitions.py` (`down_revision = "20261129_0053"`) adds
+  `acquisitions` (case-insensitive unique accession, ITF2 `W/Z/G/U`, partial received date,
+  collector, collector number, permit text), `accession_sequences`, nullable `acquisition_id` on
+  plants, plant groups, seed lots and cuttings lots with a no-acquisition-on-derived-record CHECK,
+  and `application_settings.accession_template`.
+- Backend: `florabase/acquisitions/` (`/api/v1/acquisitions`, accession preview, per-kind link
+  routes, `acquisition_on_derived_record` refusals), gap-free `{year}-{seq}` allocation, inline
+  acquisition on material create (also Order purchase lots and cuttings fast-create), own or
+  inherited `acquisition` on every material list and detail response through one primary-lineage
+  CTE per page (pollen edge excluded), search kind and data export table.
+- Frontend: `frontend/src/acquisitions/` (`ProvenanceQuestion` "Where did it come from?" on the
+  plant, plant group, seed lot and cuttings create forms with payload-equality tests per answer,
+  `LinkedAcquisition` on edit forms, Overview facts, **Sourcing → Acquisitions** page with
+  numbering template), "Collected in the wild" for wild plants, and an `Accession:` label line.
+- Golden `smoke` and `comprehensive` pins refreshed for `20261129_0054` (new empty tables; new
+  column hashes on `plants`, `plant_groups`, `seed_lots`, `application_settings`). Pending on the
+  operator machine: PG18 integration suite, independent delta review over `3db6d4a`, fresh
+  canonical FULL, and 1440/390 px screenshots.
+
+## 2026-12-01 — Crosses (pollinations) and two-parent pedigree (`CROSS-001`, batch 16c)
+
+- Completed `CROSS-001` on `feat/cross-001` from `origin/main` `6022c4d` (registered after
+  `LINEAGE-004` as `implemented`, `best-effort` in `docs/release/scope-v1.json`;
+  [ADR 0013](decisions/0013-crosses-and-pedigree.md), [design](archive/CROSS-001/design.md),
+  [handoff](archive/CROSS-001/handoff.md)).
+- Migration `20261129_0053_crosses.py` (`down_revision = "20261129_0052"`) adds `external_parents`,
+  `crosses` (with explicit `IS NULL` / `<>` non-self check and pollen-kind CHECKs),
+  `seed_lots.cross_id` with composite FKs enforcing seed-parent/producer coherence, pollen edges in
+  `florabase_lineage_has_cycle`, and `seed_lots` / `crosses` lineage triggers (downgrade restores
+  exact `0047` function and triggers).
+- Backend: `florabase/crosses/` (`/api/v1/crosses`, `/api/v1/external-parents`),
+  `lineage/pedigree.py` (`GET /api/v1/{plants|plant-groups|seed-lots}/{id}/pedigree?generations=2..6`,
+  bounded to `<= 9` statements), lineage `role` (`seed` / `pollen` / `NULL`) on descendants,
+  identity graph and data export, harvest-conversion `cross_id` with R1 reversal status recompute
+  (`harvested` → `set` when no non-reversed seed lot remains), propagation-reversal and
+  plant-reintegration blockers, regenerated `openapi.json` and `schema.d.ts`.
+- Frontend: `frontend/src/crosses/` (`CrossDialog`, `CrossesCard`, `PedigreePanel`), wired into
+  `PlantScreen`, `ConversionDialog` (`From a cross?`), and `SeedLotScreen`.
+- Verification: whole-tree `ruff check .`, `ruff format --check .`, `mypy`, `tsc -b`, `eslint .`,
+  `prettier --check .`, `make api-check`, `make doc-links`, `check-features.py`,
+  `make test-verification-impact`; backend unit suite 1,555 passed (90.35% coverage, including new
+  `tests/test_crosses.py`); frontend Vitest 168 files / 1,636 tests passed (including new
+  `src/crosses/Crosses.test.tsx` and `Conversion.test.tsx` cross-select tests); golden dataset
+  `smoke` and `comprehensive` pins regenerated from PG18 (`20261129_0053`, `seed_lots` hashes and
+  `canonical_sha256` updated). Pending on operator machine: full PG18 integration suite,
+  independent review, fresh canonical FULL, `EXPLAIN ANALYZE` on pedigree query, and 1440/390 px
+  handoff screenshots.
+
+## 2026-11-29 — Unified dated Move and movement history (`MOVE-001`, batch 16b)
+
+- Implemented `MOVE-001` on `feat/move-001` from `origin/main` `97b0943` (writer `claude-move-001`;
+  registered after `BULK-002` as `implemented`, `best-effort` in `docs/release/scope-v1.json`).
+- Added migration `20261129_0052_material_movements.py` (append-only `material_movements` for
+  SeedLot, Sowing, Stored material and cuttings lots; `movement_history_started_at` in
+  `app_metadata`; no backfill; `events` unchanged).
+- Added `backend/src/florabase/moves/` (`POST /api/v1/moves/preview`, `POST /api/v1/moves`, six
+  `GET …/{id}/moves` history routes), bulk location delegation with the new `vegetative_lot` kind,
+  `Edited` moves on PUT location changes with an explicit `location_correction` escape, Location
+  delete guard and data-export registration.
+- Added `frontend/src/move/` (shared Move dialog, Moves history card, read-only location field with
+  warned correction) on all six record pages, every bulk selection (new Cuttings lots selection) and
+  the native QR scan sheet.
+- Updated golden pins, `scripts/verification-impact.json`, domain/user/operate docs and
+  [docs/archive/MOVE-001/handoff.md](archive/MOVE-001/handoff.md).
+
+## 2026-11-28 — Batch 16a integration (DATA-EXPORT-001, IDENTIFICATION-001, MOBILE-005)
+
+- `ci/batch-16a` from `origin/main` `524da27` (writer `claude-batch-16a`) merges, in order,
+  `feat/data-export-001` `5e8ebd9`, `feat/identification-001` `f6c1f72` (it already contains
+  `5e8ebd9`: IDENTIFICATION-001 registers its `identifications` table in the export registry at the
+  source, and moves the DATA-EXPORT-001 registry entry next to `TRANSFER-001` so the tail of
+  `docs/features.json` stays unchanged) and `feat/mobile-005-qr-scanner` `43583db`. Only
+  `docs/progress.md` conflicted and was resolved additively; the source milestones are put back in
+  merge order. One migration: `20261128_0051_identification_history` (IDENTIFICATION-001).
+  Evidence: [wf-04-batch-16a.md](release/evidence/wf-04-batch-16a.md).
+- Canonical FULL follows the recorded exact-head review.
+
+## 2026-11-28 — Full data export ZIP (`DATA-EXPORT-001`, batch 16a)
+
+- On `claude/project-thread-d7pp0a` (to be integrated as `feat/data-export-001`) from `origin/main`
+  `524da27`, writer Claude thread; no migration. Design:
+  [archive/DATA-EXPORT-001/design.md](archive/DATA-EXPORT-001/design.md).
+- New `backend/src/florabase/data_export/` (registry, streaming service, API) included from
+  `import_export/api.py`: `GET /api/v1/exports/full.zip?include_files=` and
+  `GET /api/v1/exports/full/summary`; regenerated `openapi.json` and `schema.d.ts`. New
+  `FullExportCard` in Tools → Import / Export. Docs: feature guide section, backup and user-guide
+  "not a backup" lines, `DATA-EXPORT-001` in `features.json` (`implemented`) and `scope-v1.json`
+  (`best-effort`), verification-impact scope.
+- Checks run in the cloud thread (PostgreSQL 16, Node 22): `tests/test_data_export.py` (7) and
+  `tests/integration/test_data_export.py` (8, golden smoke copy) pass; ruff, mypy, eslint, tsc,
+  prettier clean; `FullExportCard.test.tsx` (3) pass; LibreOffice opens `plants.csv` with readable
+  columns. The remaining backend (12) and frontend (60) failures are identical on unchanged `main`
+  in that environment. Canonical FULL not yet run.
+- Independent review (PASS WITH FIXES, `/mnt/project-files/data-export-001/review.md`) fixes:
+  at most 2 concurrent full exports (`429 export_in_progress`, slot taken before the snapshot); a
+  photo vanishing mid-export is counted missing instead of truncating the ZIP; failure and
+  client-abort log lines without content; Android app disables photos above 100 MB; contract test
+  that no exported column points at an excluded table unless dropped; synthetic table renamed.
+  Integration tests now 14, unit 8, frontend 4. The first FULL stopped on the unit coverage floor
+  (89.65% < 90%): `tests/test_data_export_stream.py` (9, fake read-only session) now covers the
+  service and API without PostgreSQL (data_export 99.7-100% in unit runs).
+- Integration note: IDENTIFICATION-001's `identifications` table must be added to
+  `data_export/registry.py` as `ExportTable("identifications", {"created_by_user_id": _OWNER})`, its
+  columns to `reviewed_columns.json`, and identification history to the README list; the contract
+  tests fail until it is.
+
+## 2026-11-28 — Identification history and provisional IDs (`IDENTIFICATION-001`, batch 16a)
+
+- Implemented `IDENTIFICATION-001` on `feat/identification-001` from `origin/main` `524da276`
+  (writer `neon-identification-001`; registered after `IDENTITY-001` in `docs/features.json` as
+  `implemented` and in `docs/release/scope-v1.json` as `best-effort`;
+  [ADR 0012](decisions/0012-identification-history.md) accepted).
+- Added migration `20261128_0051_identification_history.py` creating the append-only
+  `identifications` table for `Plant`, `PlantGroup`, `SeedLot`, and `VegetativeLot` with single-target
+  `CHECK`, four partial unique current-row indexes, `BEFORE` and deferred `CONSTRAINT TRIGGER`
+  cache-coherence guards keeping `botanical_identity_id` synchronized, honest backfill (no invented
+  dates; `received_as = true` only for externally received origins), and clean downgrade.
+- Added `backend/src/florabase/identifications/` (`GET`/`POST`/`PATCH`/`DELETE` under
+  `/api/v1/{kind}/{id}/identifications`), additive `identification_qualifier` on the four material
+  record APIs, and write-path hooks across direct creation, `PUT` edits, quick add, propagation,
+  extraction, cutting establishment/delete, harvest seed conversion, `IMPORT-001`, sheet wizard,
+  `TAXONOMY-001` duplicate merge repoint/evidence, `BotanicalIdentity` delete reference guard, and
+  propagation reversal guard. Regenerated `backend/openapi.json` and `frontend/src/api/schema.d.ts`
+  with zero drift.
+- Added `frontend/src/identifications/` (`IdentificationCard`, `ReidentifyDialog` reusing
+  `ReferencePicker` and `IdentityCreateDialog`, provisional formatting) wired into Plant,
+  PlantGroup, SeedLot, and VegetativeLot overviews, action bars, read-only edit forms with
+  `Re-identify…`, directories, `recordPresentation.ts`, and physical labels. Left secondary read
+  surfaces (`search/`, `events/`, `lineage/`, `collection_views/`) for follow-up
+  `IDENTIFICATION-002` and `DATA-EXPORT-001` table registration for batch 16a integration.
+- Updated golden baselines (`scripts/fixtures/golden/scenarios.json`: `smoke` 57 identifications,
+  `comprehensive` 780 identifications, zero diffs on existing tables), `scripts/verification-impact.json`,
+  domain/user docs, and [docs/archive/IDENTIFICATION-001/handoff.md](archive/IDENTIFICATION-001/handoff.md).
+- Checks: backend ruff/format/mypy/unit (1,516 passed, 90.40% coverage), frontend
+  format/lint/typecheck/Vitest (159 files, 1,581 passed), PostgreSQL integration & golden
+  `0050 -> 0051 -> 0050 -> 0051` round-trip, `make golden-dataset-check` (35 passed),
+  `make golden-dataset-comprehensive-check` (29 passed), `make uat-instance-seed` & `validate` on
+  `comprehensive` (`baseline-verified`, visual QA at 1440px and 390px, instance removed),
+  `make api-check`, `check-features.py`, `make doc-links`, `test-verification-impact.py`, and
+  canonical FULL gate (`env -u REUSE FRESH=1 make verify-full AGENT_ID=neon-identification-001`) on
+  frozen HEAD.
+
+## 2026-11-28 — Native QR label scanner in the Android app (`MOBILE-005`)
+
+- On `feat/mobile-005-qr-scanner` from `origin/main` `524da27` (Claude implementation thread,
+  batch 16b). In-repo `QrScannerPlugin` + `QrScanActivity` on AndroidX CameraX and ZXing core
+  (Apache-2.0, no Play Services/ML Kit/Firebase); `CAMERA` requested only on Scan, optional camera
+  feature, non-exported scanner activity, data-free `SCAN_LABEL` launcher shortcut.
+- Frontend: native-only **Scan label** in the Record sheet, **Label scanned** quick-action sheet
+  (`frontend/src/mobile/scanActions.ts`) and **Scan next label** bench bar, lazily imported from
+  `frontend/src/mobile/NativeLabelScan.tsx`; every scanned value goes through `labelRoute()`.
+  PWA scanner, `labelRoute`, RecordSheet and label tests unchanged; web initial load +0.1 KB gzip.
+- `MobileReleaseContract` extended (`test_mobile_qr_scanner_contract`). The Move quick action is
+  left to `MOVE-001`, which wires its `MoveDialog` into the scan sheet. No migration, no backend
+  change.
+
 ## 2026-11-28 — v0.1.0-beta.11 release preparation
 
 - On `docs/release-beta-11` from `origin/main` `46dbb72`, realigned on `af7a96c` after `DOCS-005`

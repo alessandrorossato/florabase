@@ -5,6 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
+from florabase.acquisitions.schemas import AcquisitionOnCreate, MaterialAcquisition
 from florabase.cuttings.model import (
     AttemptLifecycle,
     LotLifecycle,
@@ -12,6 +13,7 @@ from florabase.cuttings.model import (
     RootingStage,
     SourceKind,
 )
+from florabase.identifications.model import IdentificationQualifier
 from florabase.seed_lots.schemas import PartialDate, _notes, _single_line
 
 Line = Annotated[
@@ -90,12 +92,15 @@ class LotSource(CuttingWrite):
         return self
 
 
-class VegetativeLotCreate(LotSource):
+class VegetativeLotCreate(LotSource, AcquisitionOnCreate):
     initial_quantity: PositiveCuttingQuantity | None = None
 
 
 class VegetativeLotUpdate(LotSource):
     expected_updated_at: datetime
+    # MOVE-001: a location change through PUT is recorded as a dated move ("Edited") unless
+    # this explicit correction flag asks for a plain overwrite without history.
+    location_correction: bool = False
     lifecycle: Literal["active", "exhausted", "discarded", "lost"]
     quantity: CuttingQuantity | None
 
@@ -113,11 +118,14 @@ class VegetativeLotUpdate(LotSource):
 class VegetativeLotResponse(LotSource):
     id: UUID
     botanical_identity_id: UUID
+    identification_qualifier: IdentificationQualifier = IdentificationQualifier.NONE
     initial_quantity: PositiveCuttingQuantity | None
     quantity: CuttingQuantity | None
     lifecycle: LotLifecycle
     created_at: datetime
     updated_at: datetime
+    # ACQUISITION-001: own acquisition, or the nearest ancestor's with inherited = true.
+    acquisition: MaterialAcquisition | None = None
 
 
 class AttemptSetup(CuttingWrite):

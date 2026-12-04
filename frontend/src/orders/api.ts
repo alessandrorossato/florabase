@@ -4,6 +4,10 @@ import {
   requestJson,
   type ProtectedRequestCapability,
 } from "../auth/api";
+import { getT } from "../i18n";
+import { ordersCatalog } from "../i18n/catalogs/orders";
+const t = getT(ordersCatalog);
+
 export type Order = components["schemas"]["OrderResponse"];
 export type OrderDetail = components["schemas"]["OrderDetailResponse"];
 export type OrderPage = components["schemas"]["OrderPage"];
@@ -66,17 +70,17 @@ export function deleteOrder(
   });
 }
 export function orderTitle(order: Pick<Order, "order_reference">): string {
-  return order.order_reference ?? "Purchase order";
+  return order.order_reference ?? t("api.purchaseOrder");
 }
 export function orderPrice(
   order: Pick<Order, "total_price" | "currency">,
 ): string {
   return order.total_price !== null
     ? `${order.currency ?? ""} ${order.total_price ?? ""}`
-    : "Price unknown";
+    : t("api.priceUnknown");
 }
 export function orderDate(date: Order["ordered_on"]): string {
-  if (!date) return "Date unknown";
+  if (!date) return t("api.dateUnknown");
   const year = String(date.year).padStart(4, "0");
   if (date.precision === "year") return year;
   const month = String(date.month).padStart(2, "0");
@@ -93,8 +97,7 @@ export function orderError(error: unknown): string {
         .map((item) => item.msg.replace(/^Value error, /, ""))
         .join(". ");
     if (body?.detail?.message) return body.detail.message;
-    if (error.status === 403)
-      return "Florabase could not authorize this change. Refresh the page and try again.";
+    if (error.status === 403) return t("api.florabaseCouldNotAuthorizeThis");
   }
-  return "Florabase could not complete this request. Check the connection and try again.";
+  return t("api.florabaseCouldNotCompleteThis");
 }

@@ -31,9 +31,23 @@ from florabase.cuttings.schemas import (
     VegetativeLotUpdate,
 )
 from florabase.geographic_places.model import GeographicPlace
+from florabase.identifications.model import (
+    IdentificationBasis,
+    IdentificationQualifier,
+    IdentificationTargetKind,
+)
+from florabase.identifications.service import (
+    EXTERNAL_VEGETATIVE_LOT_ORIGINS,
+    append_identification_on_update,
+    create_initial_identification,
+    current_qualifier_for_target,
+    default_initial_basis_and_received,
+    delete_identifications_for_vegetative_lot,
+)
 from florabase.lineage.service import LineageKey, lock_lineage_writes, validate_source_assignment
 from florabase.locations.schemas import LocationUsageScope
 from florabase.locations.service import require_location_for_scope
+from florabase.moves.edits import record_edit_move
 from florabase.orders.model import Order
 from florabase.plants.model import Plant, PlantGroup
 from florabase.plants.schemas import PlantCreate, PlantGroupCreate
@@ -97,10 +111,15 @@ def _quantity(record: VegetativeLot | PropagationAttempt, prefix: str) -> Cuttin
     )
 
 
-def lot_response(lot: VegetativeLot) -> VegetativeLotResponse:
+def lot_response(
+    lot: VegetativeLot,
+    *,
+    qualifier: IdentificationQualifier = IdentificationQualifier.NONE,
+) -> VegetativeLotResponse:
     return VegetativeLotResponse.model_validate(
         {
             **vars(lot),
+            "identification_qualifier": qualifier,
             "taken_on": _date(lot, "taken_on"),
             "initial_quantity": _quantity(lot, "initial_quantity"),
             "quantity": _quantity(lot, "quantity"),
@@ -197,14 +216,54 @@ def _lot_values(
         )
     return {
         **payload.model_dump(
-            exclude={"initial_quantity", "quantity", "taken_on", "expected_updated_at"}
+            exclude={
+                "initial_quantity",
+                "quantity",
+                "taken_on",
+                "expected_updated_at",
+                "location_correction",
+                "acquisition_id",
+                "acquisition",
+            }
         ),
         "botanical_identity_id": identity_id,
         **date_values("taken_on", payload.taken_on),
     }
 
 
-def create_lot(database: Session, payload: VegetativeLotCreate) -> VegetativeLot:
+def _resolve_initial_lot_identification(
+    database: Session, lot: VegetativeLot
+) -> tuple[IdentificationBasis, IdentificationQualifier, bool]:
+    if lot.mother_plant_id is not None or lot.mother_plant_group_id is not None:
+        mother: Plant | PlantGroup | None
+        mother_kind: IdentificationTargetKind
+        if lot.mother_plant_id is not None:
+            mother = database.get(Plant, lot.mother_plant_id)
+            mother_kind = "plant"
+        else:
+            assert lot.mother_plant_group_id is not None
+            mother = database.get(PlantGroup, lot.mother_plant_group_id)
+            mother_kind = "plant_group"
+        if mother is not None and mother.botanical_identity_id == lot.botanical_identity_id:
+            return (
+                IdentificationBasis.LINEAGE_DEFAULT,
+                current_qualifier_for_target(database, mother_kind, mother.id),
+                False,
+            )
+        return IdentificationBasis.UNKNOWN, IdentificationQualifier.NONE, False
+    basis, received_as = default_initial_basis_and_received(
+        is_external_receipt=lot.source_kind in EXTERNAL_VEGETATIVE_LOT_ORIGINS,
+        is_lineage_derived=False,
+    )
+    return basis, IdentificationQualifier.NONE, received_as
+
+
+def create_lot(
+    database: Session,
+    payload: VegetativeLotCreate,
+    *,
+    actor_user_id: UUID | None = None,
+) -> VegetativeLot:
     lock_lineage_writes(database)
     lot_id = uuid7()
     lot = VegetativeLot(
@@ -215,6 +274,18 @@ def create_lot(database: Session, payload: VegetativeLotCreate) -> VegetativeLot
     )
     database.add(lot)
     database.flush()
+    basis, qualifier, received_as = _resolve_initial_lot_identification(database, lot)
+    create_initial_identification(
+        database,
+        target_kind="vegetative_lot",
+        target_id=lot.id,
+        botanical_identity_id=lot.botanical_identity_id,
+        basis=basis,
+        qualifier=qualifier,
+        received_as=received_as,
+        created_at=lot.created_at,
+        created_by_user_id=actor_user_id,
+    )
     return lot
 
 
@@ -226,24 +297,50 @@ def _check_revision(record: CuttingRecord, expected: datetime) -> None:
         )
 
 
-def update_lot(database: Session, lot_id: UUID, payload: VegetativeLotUpdate) -> VegetativeLot:
+def update_lot(
+    database: Session,
+    lot_id: UUID,
+    payload: VegetativeLotUpdate,
+    *,
+    actor_user_id: UUID | None = None,
+) -> VegetativeLot:
     lock_lineage_writes(database)
     lot = require_record(database, VegetativeLot, lot_id, lock=True)
     _check_revision(lot, payload.expected_updated_at)
     if lot.lifecycle == "reversed":
         raise PropagationConflictError("lot_reversed", "A reversed lot is historical")
+    previous_identity_id = lot.botanical_identity_id
+    previous_location_id = lot.location_id
     for key, value in {
         **_lot_values(database, payload, lot_id, lot),
         **_quantity_values("quantity", payload.quantity),
     }.items():
         setattr(lot, key, value)
     database.flush()
+    record_edit_move(
+        database,
+        kind="vegetative_lot",
+        record_id=lot.id,
+        from_location_id=previous_location_id,
+        to_location_id=lot.location_id,
+        correction=payload.location_correction,
+        actor_user_id=actor_user_id,
+    )
+    if lot.botanical_identity_id != previous_identity_id:
+        append_identification_on_update(
+            database,
+            target_kind="vegetative_lot",
+            target_id=lot.id,
+            botanical_identity_id=lot.botanical_identity_id,
+            created_by_user_id=actor_user_id,
+        )
     return lot
 
 
 def delete_lot(database: Session, lot_id: UUID) -> None:
     lock_lineage_writes(database)
     lot = require_record(database, VegetativeLot, lot_id, lock=True)
+    delete_identifications_for_vegetative_lot(database, lot.id)
     database.delete(lot)
     database.flush()
 
@@ -338,9 +435,12 @@ def start_attempt(
 
 
 def fast_create(
-    database: Session, payload: FastCreate
+    database: Session,
+    payload: FastCreate,
+    *,
+    actor_user_id: UUID | None = None,
 ) -> tuple[VegetativeLot, PropagationAttempt, OperationReceipt]:
-    lot = create_lot(database, payload.vegetative_lot)
+    lot = create_lot(database, payload.vegetative_lot, actor_user_id=actor_user_id)
     setup = payload.propagation_attempt
     if "started_on" not in setup.model_fields_set:
         setup = setup.model_copy(update={"started_on": payload.vegetative_lot.taken_on})
@@ -477,7 +577,11 @@ def _exact_established_count(database: Session, attempt_id: UUID) -> int:
 
 
 def establish(
-    database: Session, attempt_id: UUID, payload: EstablishPlant
+    database: Session,
+    attempt_id: UUID,
+    payload: EstablishPlant,
+    *,
+    actor_user_id: UUID | None = None,
 ) -> tuple[Plant | PlantGroup, OperationReceipt]:
     lock_lineage_writes(database)
     attempt = require_record(database, PropagationAttempt, attempt_id, lock=True)
@@ -509,6 +613,7 @@ def establish(
         **payload.model_dump(exclude={"resulting_attempt_lifecycle", "quantity"}),
         "botanical_identity_id": lot.botanical_identity_id,
     }
+    lot_qualifier = current_qualifier_for_target(database, "vegetative_lot", lot.id)
     result: Plant | PlantGroup
     if isinstance(payload, EstablishPlantGroup):
         result = create_plant_group(
@@ -517,10 +622,22 @@ def establish(
                 **values, quantity=payload.quantity.model_dump() if payload.quantity else None
             ),
             propagation_attempt_id=attempt.id,
+            initial_basis=IdentificationBasis.LINEAGE_DEFAULT,
+            initial_qualifier=lot_qualifier,
+            initial_received_as=False,
+            actor_user_id=actor_user_id,
         )
         kind = OperationKind.PROPAGATION_ATTEMPT_TO_PLANT_GROUP
     else:
-        result = create_plant(database, PlantCreate(**values), propagation_attempt_id=attempt.id)
+        result = create_plant(
+            database,
+            PlantCreate(**values),
+            propagation_attempt_id=attempt.id,
+            initial_basis=IdentificationBasis.LINEAGE_DEFAULT,
+            initial_qualifier=lot_qualifier,
+            initial_received_as=False,
+            actor_user_id=actor_user_id,
+        )
         kind = OperationKind.PROPAGATION_ATTEMPT_TO_PLANT
     attempt.lifecycle = payload.resulting_attempt_lifecycle
     database.flush()

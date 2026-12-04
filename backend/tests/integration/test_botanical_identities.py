@@ -105,6 +105,8 @@ def test_schema_uses_native_types_named_constraints_and_only_one_botanical_table
     assert "lower((cultivar_name)::text)" in index_definition
     assert "merged_into_id IS NULL" in index_definition
     assert tables == {
+        "accession_sequences",
+        "acquisitions",
         "alembic_version",
         "application_settings",
         "app_metadata",
@@ -117,8 +119,10 @@ def test_schema_uses_native_types_named_constraints_and_only_one_botanical_table
         "botanical_profiles",
         "botanical_profile_native_ranges",
         "collection_primary_photos",
+        "crosses",
         "event_measurement_corrections",
         "events",
+        "external_parents",
         "external_provider_cache",
         "media_assets",
         "native_range_applications",
@@ -128,11 +132,13 @@ def test_schema_uses_native_types_named_constraints_and_only_one_botanical_table
         "germination_observations",
         "geographic_places",
         "harvests",
+        "identifications",
         "harvest_items",
         "harvest_material_dispositions",
         "harvest_material_inventory",
         "harvest_seed_lot_conversions",
         "locations",
+        "material_movements",
         "record_media_links",
         "login_throttles",
         "operation_receipts",

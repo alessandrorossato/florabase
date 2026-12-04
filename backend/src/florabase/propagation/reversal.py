@@ -8,8 +8,10 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from florabase.collection_photos.model import RecordMediaLink
+from florabase.crosses.model import Cross
 from florabase.cuttings.model import PropagationAttempt, RootingObservation, VegetativeLot
 from florabase.events.model import Event
+from florabase.identifications.service import has_identification_after
 from florabase.lineage.service import lock_lineage_writes
 from florabase.plants.model import Plant, PlantGroup
 from florabase.propagation.reversal_schemas import (
@@ -170,7 +172,21 @@ def evaluate(
                 expected = result_snapshot(result)
             if result.lifecycle != receipt.result_lifecycle:
                 block("result_lifecycle_changed", "The result lifecycle changed after creation.")
-            if any(
+            newer_identification = isinstance(
+                result, (Plant, PlantGroup)
+            ) and has_identification_after(
+                database,
+                "plant" if isinstance(result, Plant) else "plant_group",
+                result.id,
+                receipt.created_at,
+            )
+            if newer_identification:
+                block(
+                    "result_structural_state_changed",
+                    "A newer identification was recorded after creation. Remove the newer "
+                    "identification first before reversing.",
+                )
+            elif any(
                 getattr(receipt, field) != value
                 for field, value in expected.items()
                 if field != "result_lifecycle"
@@ -375,6 +391,31 @@ def evaluate(
                     "This result produced a SeedLot and must remain a valid producer.",
                     "seed_lot",
                     lot_id,
+                )
+            pollen_column, seed_column = (
+                (Cross.pollen_plant_id, Cross.seed_plant_id)
+                if isinstance(result, Plant)
+                else (Cross.pollen_plant_group_id, Cross.seed_plant_group_id)
+            )
+            for lot_id in database.scalars(
+                select(SeedLot.id)
+                .join(Cross, Cross.id == SeedLot.cross_id)
+                .where(pollen_column == result.id)
+            ):
+                block(
+                    "pollen_parent_of_seed_lot",
+                    "This result is the pollen parent of a SeedLot and must remain one.",
+                    "seed_lot",
+                    lot_id,
+                )
+            if database.scalar(
+                select(Cross.id)
+                .where(or_(pollen_column == result.id, seed_column == result.id))
+                .limit(1)
+            ):
+                block(
+                    "cross_recorded",
+                    "This result is a parent of a recorded cross. Delete the cross first.",
                 )
             mother_column = (
                 VegetativeLot.mother_plant_id

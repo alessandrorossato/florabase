@@ -7,6 +7,9 @@ import type { EventTargetKind } from "../events/api";
 import type { TargetKind } from "../schedule/state";
 import { NextUp, RecordTimeline } from "./RecordTimeline";
 import "./record-timeline.css";
+import { getT } from "../i18n";
+import { timelineCatalog } from "../i18n/catalogs/timeline";
+const t = getT(timelineCatalog);
 
 type PartialDate = components["schemas"]["PartialDate"];
 
@@ -59,37 +62,38 @@ export function RecordAlmanac(props: RecordAlmanacProps) {
       className={`record-timeline ${props.className ?? ""}`.trim()}
       aria-labelledby={titleId}
     >
-      <h4 id={titleId}>Almanac</h4>
+      <h4 id={titleId}>{t("recordAlmanac.almanac")}</h4>
       <NextUp
         scheduleHref={props.sourceScheduleHref ?? "#/schedule"}
-        emptyText="Plans are kept on the source record"
-        scheduleLabel="Open in Schedule"
+        emptyText={t("recordAlmanac.plansAreKeptOnThe")}
+        scheduleLabel={t("recordAlmanac.openInSchedule")}
       />
       <div className="record-timeline__lanes">
         <section
           className="record-timeline__lane record-timeline__lane--planned"
-          aria-label="Planned"
+          aria-label={t("recordAlmanac.planned")}
         >
           <p className="record-timeline__lane-title" aria-hidden="true">
-            Planned <span>in Schedule, not yet done</span>
+            {t("recordAlmanac.planned")}{" "}
+            <span>{t("recordAlmanac.inScheduleNotYetDone")}</span>
           </p>
           <p className="record-timeline__note">
-            Harvests are completed events; schedule follow-up on the source
-            record.
+            {t("recordAlmanac.harvestsAreCompletedEventsSchedule")}
           </p>
           <p className="record-timeline__links">
             <a href={props.sourceScheduleHref ?? "#/schedule"}>
-              View source in Schedule
+              {t("recordAlmanac.viewSourceInSchedule")}
             </a>
           </p>
         </section>
 
         <section
           className="record-timeline__lane record-timeline__lane--recorded"
-          aria-label="Recorded"
+          aria-label={t("recordAlmanac.recorded")}
         >
           <p className="record-timeline__lane-title" aria-hidden="true">
-            Recorded <span>in source Journal</span>
+            {t("recordAlmanac.recorded")}{" "}
+            <span>{t("recordAlmanac.inSourceJournal")}</span>
           </p>
           <ol className="record-timeline__list">
             <li className="record-timeline__item">
@@ -97,15 +101,17 @@ export function RecordAlmanac(props: RecordAlmanacProps) {
                 <time>{formatPartialDate(props.occurredOn)}</time>
               ) : (
                 <span className="record-timeline__undated">
-                  Date not recorded
+                  {t("recordAlmanac.dateNotRecorded")}
                 </span>
               )}
               <div>
-                <strong>Harvest</strong>
+                <strong>{t("recordAlmanac.harvest")}</strong>
                 <p>
                   {props.sourceLabel
-                    ? `Recorded on ${props.sourceLabel}`
-                    : "Owned harvest event"}
+                    ? t("recordAlmanac.recordedOn", {
+                        sourceLabel: props.sourceLabel,
+                      })
+                    : t("recordAlmanac.ownedHarvestEvent")}
                 </p>
               </div>
             </li>
@@ -113,16 +119,17 @@ export function RecordAlmanac(props: RecordAlmanacProps) {
           <p className="record-timeline__links">
             {props.eventId && (
               <a href={`${props.sourceHref}?tab=events&event=${props.eventId}`}>
-                View owned harvest Event in source history
+                {t("recordAlmanac.viewOwnedHarvestEventIn")}
               </a>
             )}
-            <a href="#/events">Journal</a>
+            <a href="#/events">{t("recordAlmanac.journal")}</a>
           </p>
         </section>
       </div>
       <p className="record-timeline__footnote">
-        Edits and collection operations are kept in{" "}
-        <a href={history}>History</a>.
+        {t.rich("recordAlmanac.editsAndCollectionOperationsAre", {
+          a: (chunks) => <a href={history}>{chunks}</a>,
+        })}
       </p>
     </section>
   );

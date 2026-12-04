@@ -6,6 +6,9 @@ import {
   listBotanicalNativeRanges,
 } from "../botanical-profiles/api";
 import { getExternalTaxonLink } from "./api";
+import { getT } from "../i18n";
+import { botanicalIdentitiesCatalog } from "../i18n/catalogs/botanicalIdentities";
+const t = getT(botanicalIdentitiesCatalog);
 
 /** Local reference reads only; visiting the identity never requests provider data. */
 export function IdentityReferenceSummary({ id }: { id: string }) {
@@ -54,20 +57,20 @@ export function IdentityReferenceSummary({ id }: { id: string }) {
         description:
           profile.status === "fulfilled"
             ? (profile.value.description ??
-              "No botanical description recorded.")
+              t("identityReferenceSummary.noBotanicalDescriptionRecorded"))
             : unavailable(profile)
-              ? "Botanical description unavailable."
-              : "No botanical description recorded.",
+              ? t("identityReferenceSummary.botanicalDescriptionUnavailable")
+              : t("identityReferenceSummary.noBotanicalDescriptionRecorded"),
         range:
           ranges.status === "fulfilled"
             ? `${String(ranges.value.length)} structured native-range entries recorded`
-            : "Native-range status unavailable",
+            : t("identityReferenceSummary.nativeRangeStatusUnavailable"),
         source:
           source.status === "fulfilled" && source.value
             ? `${source.value.provider_display_name} reference: ${source.value.scientific_name}${source.value.stale ? " (stale)" : ""}`
             : unavailable(source)
-              ? "Botanical source status unavailable"
-              : "No confirmed GBIF reference",
+              ? t("identityReferenceSummary.botanicalSourceStatusUnavailable")
+              : t("identityReferenceSummary.noConfirmedGbifReference"),
         failed: [profile, ranges, source].some(unavailable),
       });
     });
@@ -76,8 +79,11 @@ export function IdentityReferenceSummary({ id }: { id: string }) {
     };
   }, [authorized, capability, id, attempt, sessionExpired]);
   return (
-    <section className="identity-hub-section" aria-label="Botanical summary">
-      <h3>Botanical summary</h3>
+    <section
+      className="identity-hub-section"
+      aria-label={t("identityReferenceSummary.botanicalSummary")}
+    >
+      <h3>{t("identityReferenceSummary.botanicalSummary")}</h3>
       {summary ? (
         <>
           <p>
@@ -96,21 +102,23 @@ export function IdentityReferenceSummary({ id }: { id: string }) {
                 setAttempt((n) => n + 1);
               }}
             >
-              Retry botanical summary
+              {t("identityReferenceSummary.retryBotanicalSummary")}
             </button>
           )}
           <a href={`#/identities/${id}?tab=reference`}>
-            Read botanical reference
+            {t("identityReferenceSummary.readBotanicalReference")}
           </a>
           <a
             className="identity-snapshot-map-link"
             href={`#/identities/${id}?tab=maps`}
           >
-            Explore geographic evidence
+            {t("identityReferenceSummary.exploreGeographicEvidence")}
           </a>
         </>
       ) : (
-        <p role="status">Loading botanical summary…</p>
+        <p role="status">
+          {t("identityReferenceSummary.loadingBotanicalSummary")}
+        </p>
       )}
     </section>
   );

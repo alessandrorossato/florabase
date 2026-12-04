@@ -45,6 +45,7 @@ import { useRecordDetailFocus } from "../components/useRecordDetailFocus";
 import { useCollectionPageReturnFocus } from "../components/useCollectionPageReturnFocus";
 import { useDirectoryPagination } from "../components/useDirectoryPagination";
 import { DirectorySortSelect } from "../components/DirectorySort";
+import type { DirectorySort } from "../components/directorySort";
 import { sortDirectory } from "../components/directorySort";
 import { useEditRoute } from "../components/useEditRoute";
 import { LifecycleStatus, StatusBadge } from "../components/WorkspaceUI";
@@ -87,6 +88,33 @@ import {
   type BotanicalIdentityResponse,
 } from "../botanical-identities/api";
 import { IdentityCreateDialog } from "../botanical-identities/IdentityCreateDialog";
+import {
+  IdentificationCard,
+  ReadOnlyIdentityField,
+} from "../identifications/IdentificationCard";
+import { formatQualifiedName } from "../identifications/format";
+import { ReidentifyDialog } from "../identifications/ReidentifyDialog";
+import { ReadOnlyLocationField } from "../move/LocationField";
+import { locationEdit } from "../move/api";
+import { MoveDialog } from "../move/MoveDialog";
+import { MoveHistoryCard } from "../move/MoveHistoryCard";
+import {
+  AcquisitionFact,
+  LinkedAcquisition,
+} from "../acquisitions/LinkedAcquisition";
+import { ProvenanceQuestion } from "../acquisitions/ProvenanceQuestion";
+import {
+  acquisitionPayload,
+  blankAccession,
+  isWildOther,
+  plantDirectOrigin,
+  revealedFields,
+  type AccessionDraft,
+  type ProvenanceAnswer,
+} from "../acquisitions/provenance";
+import { CrossDialog } from "../crosses/CrossDialog";
+import { CrossesCard } from "../crosses/CrossesCard";
+import { PedigreePanel } from "../crosses/PedigreePanel";
 import {
   Breadcrumbs,
   DetailContext,
@@ -159,6 +187,9 @@ import {
   type PlantReintegrationResponse,
   type PlantResponse,
 } from "./api";
+import { getT } from "../i18n";
+import { plantsCatalog } from "../i18n/catalogs/plants";
+const t = getT(plantsCatalog);
 
 type RecordKind = "plant" | "group";
 type PlantRecord =
@@ -219,32 +250,35 @@ interface FormState {
   quantityKind: QuantityKind;
   quantityValue: string;
   notes: string;
+  /** ACQUISITION-001: create forms only; edits keep the existing origin fields. */
+  provenanceAnswer: ProvenanceAnswer;
+  accession: AccessionDraft;
 }
 
 const plantLifecycleLabels: Record<PlantLifecycle, string> = {
-  active: "Active",
-  reversed: "Reversed",
-  reintegrated: "Reintegrated",
-  transferred: "Transferred",
-  dead: "Dead",
-  lost: "Lost",
-  discarded: "Discarded",
+  active: t("plantScreen.active"),
+  reversed: t("plantScreen.reversed"),
+  reintegrated: t("plantScreen.reintegrated"),
+  transferred: t("plantScreen.transferred"),
+  dead: t("plantScreen.dead"),
+  lost: t("plantScreen.lost"),
+  discarded: t("plantScreen.discarded"),
 };
 const groupLifecycleLabels: Record<PlantGroupLifecycle, string> = {
-  active: "Active",
-  reversed: "Reversed",
-  transferred: "Transferred",
-  completed: "Completed",
-  dead: "Dead",
-  lost: "Lost",
-  discarded: "Discarded",
+  active: t("plantScreen.active"),
+  reversed: t("plantScreen.reversed"),
+  transferred: t("plantScreen.transferred"),
+  completed: t("plantScreen.completed"),
+  dead: t("plantScreen.dead"),
+  lost: t("plantScreen.lost"),
+  discarded: t("plantScreen.discarded"),
 };
 const originLabels: Record<DirectOriginKind, string> = {
-  purchased: "Purchased",
-  gift_exchange: "Gift / exchange",
-  collection_produced: "Collection produced",
-  other: "Other",
-  unknown: "Unknown",
+  purchased: t("plantScreen.purchased"),
+  gift_exchange: t("plantScreen.giftExchange"),
+  collection_produced: t("plantScreen.collectionProduced"),
+  other: t("plantScreen.other"),
+  unknown: t("plantScreen.unknown"),
 };
 
 function recordKey(record: PlantRecord): string {
@@ -268,6 +302,8 @@ function blankForm(): FormState {
     quantityKind: "unknown",
     quantityValue: "",
     notes: "",
+    provenanceAnswer: "unknown",
+    accession: blankAccession(),
   };
 }
 
@@ -294,7 +330,16 @@ function formFrom(record: PlantRecord): FormState {
       : "unknown",
     quantityValue: quantity ? String(quantity.value) : "",
     notes: value.notes ?? "",
+    provenanceAnswer: "unknown",
+    accession: blankAccession(),
   };
+}
+
+/** The create payload plus the inline acquisition, only when the answer records one. */
+function withAcquisition<T extends object>(payload: T, form: FormState): T {
+  if (form.originMode === "sowing") return payload;
+  const acquisition = acquisitionPayload(form.provenanceAnswer, form.accession);
+  return acquisition ? { ...payload, acquisition } : payload;
 }
 
 function commonPayload(form: FormState) {
@@ -339,7 +384,7 @@ function groupPayload(form: FormState): PlantGroupCreate {
 }
 
 function dateLabel(date: PartialDate | null): string {
-  if (!date) return "Not recorded";
+  if (!date) return t("plantScreen.notRecorded");
   const year = String(date.year).padStart(4, "0");
   if (date.precision === "year") return year;
   const month = String(date.month).padStart(2, "0");
@@ -350,20 +395,20 @@ function dateLabel(date: PartialDate | null): string {
 function quantityLabel(record: PlantRecord): string | null {
   if (record.kind === "plant") return null;
   const quantity = record.value.quantity;
-  if (!quantity) return "Quantity unknown";
-  return `${quantity.is_approximate ? "About " : ""}${String(quantity.value)} ${quantity.value === 1 ? "plant" : "plants"}`;
+  if (!quantity) return t("plantScreen.quantityUnknown");
+  return `${quantity.is_approximate ? t("plantScreen.about") : ""}${String(quantity.value)} ${t("plantScreen.plantsCount", { count: quantity.value })}`;
 }
 
 function extractionQuantityExplanation(group: PlantGroupResponse): string {
-  if (group.lifecycle !== "active")
-    return "This group is no longer active. Extraction cannot continue.";
-  if (!group.quantity)
-    return "Group quantity is unknown and will remain unknown.";
+  if (group.lifecycle !== "active") return t("plantScreen.thisGroupIsNoLonger");
+  if (!group.quantity) return t("plantScreen.groupQuantityIsUnknownAnd");
   if (group.quantity.is_approximate)
-    return "Approximate group quantity will remain unchanged.";
-  if (group.quantity.value === 1)
-    return "This is the last exact member. The group will become Completed.";
-  return `Group count: ${String(group.quantity.value)} → ${String(group.quantity.value - 1)}`;
+    return t("plantScreen.approximateGroupQuantityWillRemain");
+  if (group.quantity.value === 1) return t("plantScreen.thisIsTheLastExact");
+  return t("plantScreen.groupCount", {
+    value: String(group.quantity.value),
+    value2: String(group.quantity.value - 1),
+  });
 }
 
 function lifecycleLabel(record: PlantRecord): string {
@@ -374,7 +419,9 @@ function lifecycleLabel(record: PlantRecord): string {
 
 function sowingChoice(sowing: SowingResponse): string {
   const label = sowing.label ? ` · ${sowing.label}` : "";
-  const lot = sowing.seed_lot.label ? ` · lot ${sowing.seed_lot.label}` : "";
+  const lot = sowing.seed_lot.label
+    ? t("plantScreen.lot", { label: sowing.seed_lot.label })
+    : "";
   return `${sowing.seed_lot.botanical_identity_display_label}${label}${lot} · ${sowing.lifecycle}`;
 }
 
@@ -396,10 +443,10 @@ function PlantDetailTabs({
   return (
     <DetailTabs
       tabs={[
-        { id: "overview", label: "Overview" },
-        { id: "events", label: "Journal", count: journalCount },
-        { id: "photos", label: "Photos", count: photoCount },
-        { id: "lineage", label: "Lineage" },
+        { id: "overview", label: t("plantScreen.overview") },
+        { id: "events", label: t("plantScreen.journal"), count: journalCount },
+        { id: "photos", label: t("plantScreen.photos"), count: photoCount },
+        { id: "lineage", label: t("plantScreen.lineage") },
       ]}
       selected={selected}
       onSelect={onSelect}
@@ -410,9 +457,12 @@ function PlantDetailTabs({
 function Detail({
   record,
   locations,
+  identities,
   headingRef,
   onEventTargetRefresh,
   onEdit,
+  onReidentify,
+  onIdentityCreated,
   onReturnToList,
   onPrimaryChanged,
   primaryActions,
@@ -422,12 +472,17 @@ function Detail({
   reversalAction,
   moreActions,
   moreTrigger,
+  onMove,
 }: {
+  onMove?: () => void;
   record: PlantRecord;
   locations: LocationResponse[];
+  identities: BotanicalIdentityResponse[];
   headingRef: RefObject<HTMLHeadingElement | null>;
   onEventTargetRefresh: () => Promise<void>;
   onEdit: (trigger: HTMLButtonElement) => void;
+  onReidentify: (trigger: HTMLButtonElement) => void;
+  onIdentityCreated: (identity: BotanicalIdentityResponse) => void;
   onReturnToList?: () => void;
   onPrimaryChanged?: (photo: PrimaryPhoto | null) => void;
   primaryActions?: ReactNode;
@@ -443,6 +498,7 @@ function Detail({
   const { capability, sessionExpired } = auth;
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
+  const canWrite = Boolean(activeCsrfToken(auth.state));
 
   const value = record.value;
   const [harvestCounts, setHarvestCounts] = useState<{
@@ -509,6 +565,9 @@ function Detail({
   const tabOf = (value?: string) =>
     value && allowedTabs.includes(value) ? value : "overview";
   const [tab, setTab] = useState(() => tabOf(initialTab));
+  const [crossing, setCrossing] = useState(false);
+  const [crossVersion, setCrossVersion] = useState(0);
+  const crossable = canWrite && value.lifecycle === "active";
   const photoCount = usePhotoCount(
     record.kind === "plant" ? "plant" : "plant_group",
     value.id,
@@ -528,13 +587,15 @@ function Detail({
   const specimenRows: SpecimenRow[] = [
     {
       label:
-        value.lifecycle === "active" ? "Location" : "Last recorded location",
+        value.lifecycle === "active"
+          ? t("plantScreen.location")
+          : t("plantScreen.lastRecordedLocation"),
       value: value.location ? (
         <a href={`#/locations/${value.location.id}`}>
           {value.location.display_path}
         </a>
       ) : (
-        "Not recorded"
+        t("plantScreen.notRecorded")
       ),
       unknown: !value.location,
     },
@@ -543,24 +604,30 @@ function Detail({
           {
             label:
               value.lifecycle === "active"
-                ? "Current quantity"
-                : "Recorded quantity",
+                ? t("plantScreen.currentQuantity")
+                : t("plantScreen.recordedQuantity"),
             value: quantityLabel(record),
           },
         ]
       : []),
     {
-      label: "Origin",
+      label: t("plantScreen.origin"),
       value: value.originating_propagation_attempt_id ? (
         <a
           href={`#/cuttings/attempts/${value.originating_propagation_attempt_id}`}
         >
-          Rooted from cuttings
+          {t("plantScreen.rootedFromCuttings")}
         </a>
       ) : originatingGroup ? (
-        "Extracted from group"
+        t("plantScreen.extractedFromGroup")
       ) : value.originating_sowing ? (
-        "From sowing"
+        t("plantScreen.fromSowing")
+      ) : isWildOther(
+          value.direct_origin_kind,
+          value.direct_origin_detail,
+          value.acquisition,
+        ) ? (
+        t("plantScreen.collectedInTheWild")
       ) : (
         originLabels[value.direct_origin_kind ?? "unknown"]
       ),
@@ -575,25 +642,31 @@ function Detail({
     ...(originatingGroup
       ? [
           {
-            label: "Source group",
+            label: t("plantScreen.sourceGroup"),
             value: (
               <a href={`#/plant-groups/${originatingGroup.id}`}>
-                {recordName(originatingGroup, "Unlabelled plant group")}
+                {recordName(
+                  originatingGroup,
+                  t("plantScreen.unlabelledPlantGroup"),
+                )}
               </a>
             ),
           },
           {
-            label: "Group identity",
+            label: t("plantScreen.groupIdentity"),
             value: originatingGroup.botanical_identity.display_label,
           },
         ]
       : value.originating_sowing
         ? [
             {
-              label: "Source sowing",
+              label: t("plantScreen.sourceSowing"),
               value: (
                 <a href={`#/sowings/${value.originating_sowing.id}`}>
-                  {recordName(value.originating_sowing, "Unlabelled Sowing")}
+                  {recordName(
+                    value.originating_sowing,
+                    t("plantScreen.unlabelledSowing"),
+                  )}
                 </a>
               ),
             },
@@ -603,12 +676,17 @@ function Detail({
     !value.originating_sowing &&
     value.direct_origin_kind === "other" &&
     value.direct_origin_detail
-      ? [{ label: "Origin detail", value: value.direct_origin_detail }]
+      ? [
+          {
+            label: t("plantScreen.originDetail"),
+            value: value.direct_origin_detail,
+          },
+        ]
       : []),
     ...(!originatingGroup && !value.originating_sowing && value.supplier
       ? [
           {
-            label: "Supplier",
+            label: t("plantScreen.supplier"),
             value: (
               <a href={`#/suppliers/${value.supplier.id}`}>
                 {value.supplier.name}
@@ -622,7 +700,7 @@ function Detail({
     value.material_provenance
       ? [
           {
-            label: "Material provenance",
+            label: t("plantScreen.materialProvenance"),
             value: value.material_provenance.display_path,
           },
         ]
@@ -630,7 +708,7 @@ function Detail({
     ...(!originatingGroup && !value.originating_sowing && value.provenance_site
       ? [
           {
-            label: "Provenance site",
+            label: t("plantScreen.provenanceSite"),
             value: (
               <a href={`#/geography/${value.provenance_site.id}`}>
                 {value.provenance_site.geographic_place_path
@@ -643,7 +721,12 @@ function Detail({
         ]
       : []),
     {
-      label: "Collection entry",
+      label: t("plantScreen.acquisition"),
+      value: <AcquisitionFact acquisition={value.acquisition} />,
+      unknown: !value.acquisition,
+    },
+    {
+      label: t("plantScreen.collectionEntry"),
       value: dateLabel(value.collection_entry_date),
       unknown: !value.collection_entry_date,
     },
@@ -653,9 +736,9 @@ function Detail({
       <DetailPage className="plant-detail">
         <Breadcrumbs
           items={[
-            { label: "Collection", href: "#/dashboard" },
+            { label: t("plantScreen.collection"), href: "#/dashboard" },
             {
-              label: "Plants",
+              label: t("plantScreen.plants"),
               href: "#/plants",
               onClick: onReturnToList
                 ? (event) => {
@@ -676,8 +759,8 @@ function Detail({
               label: recordName(
                 value,
                 record.kind === "plant"
-                  ? "Unlabelled plant"
-                  : "Unlabelled plant group",
+                  ? t("plantScreen.unlabelledPlant")
+                  : t("plantScreen.unlabelledPlantGroup"),
               ),
             },
           ]}
@@ -688,39 +771,40 @@ function Detail({
             record.kind === "plant"
               ? [
                   {
-                    label: "in collection",
+                    label: t("plantScreen.inCollection"),
                     value: (() => {
                       const days = daysSince(value.collection_entry_date);
                       if (days !== null) return daysLabel(days);
                       return value.collection_entry_date
                         ? `since ${dateLabel(value.collection_entry_date)}`
-                        : "Date not recorded";
+                        : t("plantScreen.dateNotRecorded");
                     })(),
                   },
                   {
-                    label: "journal entries",
+                    label: t("plantScreen.journalEntries"),
                     value: <JournalEntryCount target="plant" id={value.id} />,
                   },
                   {
-                    label: "harvests",
+                    label: t("plantScreen.harvests"),
                     value: counts ? String(counts.harvests) : "…",
                   },
                 ]
               : [
                   {
-                    label: "plants",
-                    value: quantityLabel(record) ?? "Quantity unknown",
+                    label: t("plantScreen.plantsLowercase"),
+                    value:
+                      quantityLabel(record) ?? t("plantScreen.quantityUnknown"),
                   },
                   {
-                    label: "extracted",
+                    label: t("plantScreen.extracted"),
                     value: String(extractedPlants.length),
                   },
                   {
-                    label: "journal entries",
+                    label: t("plantScreen.journalEntries"),
                     value: <JournalEntryCount target="group" id={value.id} />,
                   },
                   {
-                    label: "harvests",
+                    label: t("plantScreen.harvests"),
                     value: counts ? String(counts.harvests) : "…",
                   },
                 ]
@@ -739,7 +823,9 @@ function Detail({
                 showSource
                 label={
                   value.label ??
-                  (record.kind === "plant" ? "plant" : "plant group")
+                  (record.kind === "plant"
+                    ? t("plantScreen.plant")
+                    : t("plantScreen.plantGroup"))
                 }
                 identity={value.botanical_identity}
                 kind={record.kind}
@@ -748,20 +834,31 @@ function Detail({
           }
           label={
             <SpecimenLabel
-              kind={record.kind === "plant" ? "Plant" : "Plant group"}
+              kind={
+                record.kind === "plant"
+                  ? t("plantScreen.plantCapitalized")
+                  : t("plantScreen.plantGroupCapitalized")
+              }
               rows={specimenRows}
             />
           }
-          eyebrow={record.kind === "plant" ? "Plant" : "Plant group"}
+          eyebrow={
+            record.kind === "plant"
+              ? t("plantScreen.plantCapitalized")
+              : t("plantScreen.plantGroupCapitalized")
+          }
           title={recordName(
             value,
             record.kind === "plant"
-              ? "Unlabelled plant"
-              : "Unlabelled plant group",
+              ? t("plantScreen.unlabelledPlant")
+              : t("plantScreen.unlabelledPlantGroup"),
           )}
           secondary={
             <a href={`#/identities/${value.botanical_identity.id}`}>
-              {value.botanical_identity.display_label}
+              {formatQualifiedName(
+                value.botanical_identity.display_label,
+                value.identification_qualifier,
+              )}
             </a>
           }
           status={
@@ -776,7 +873,9 @@ function Detail({
               kind={record.kind === "plant" ? "plants" : "plant-groups"}
               id={value.id}
               current={
-                record.kind === "plant" ? "This Plant" : "This Plant group"
+                record.kind === "plant"
+                  ? t("plantScreen.thisPlant")
+                  : t("plantScreen.thisPlantGroup")
               }
               fullHref={`#/${route}/${value.id}?tab=lineage`}
               onLineageTab={tab === "lineage"}
@@ -797,43 +896,80 @@ function Detail({
                 data-collection-return="harvest"
                 href={`#/harvests?action=create&sourceType=plant&source=${value.id}`}
               >
-                Record harvest
+                {t("plantScreen.recordHarvest")}
               </a>
             ) : value.lifecycle === "active" ? (
               primaryActions
             ) : undefined
           }
           secondaryActions={
-            record.kind === "plant" ? (
-              value.lifecycle === "active" ? (
-                <a
-                  className="button-link button--secondary"
-                  href={`#/cuttings/new?sourceType=plant&source=${value.id}&identity=${value.botanical_identity_id}`}
+            <>
+              {canWrite && onMove && value.lifecycle === "active" && (
+                <button
+                  type="button"
+                  className="button--secondary"
+                  onClick={onMove}
                 >
-                  Take cuttings
-                </a>
-              ) : undefined
-            ) : (
-              <>
-                {value.lifecycle === "active" && potOnAction}
-                <a
-                  className="button-link button--secondary"
-                  data-collection-return="harvest"
-                  href={`#/harvests?action=create&sourceType=plant_group&source=${value.id}`}
+                  {t("plantScreen.move")}
+                </button>
+              )}
+              {crossable && (
+                <button
+                  type="button"
+                  className="button--secondary"
+                  onClick={() => {
+                    setCrossing(true);
+                  }}
                 >
-                  Record harvest
-                </a>
-              </>
-            )
+                  {t("plantScreen.recordACross")}
+                </button>
+              )}
+              {canWrite && value.lifecycle !== "reversed" && (
+                <button
+                  type="button"
+                  className="button--secondary"
+                  onClick={(event) => {
+                    onReidentify(event.currentTarget);
+                  }}
+                >
+                  {t("plantScreen.reIdentify")}
+                </button>
+              )}
+              {record.kind === "plant" ? (
+                value.lifecycle === "active" ? (
+                  <a
+                    className="button-link button--secondary"
+                    href={`#/cuttings/new?sourceType=plant&source=${value.id}&identity=${value.botanical_identity_id}`}
+                  >
+                    {t("plantScreen.takeCuttings")}
+                  </a>
+                ) : null
+              ) : (
+                <>
+                  {value.lifecycle === "active" && potOnAction}
+                  <a
+                    className="button-link button--secondary"
+                    data-collection-return="harvest"
+                    href={`#/harvests?action=create&sourceType=plant_group&source=${value.id}`}
+                  >
+                    {t("plantScreen.recordHarvest")}
+                  </a>
+                </>
+              )}
+            </>
           }
-          editLabel={`Edit ${record.kind === "plant" ? "Plant" : "Plant group"}`}
+          editLabel={
+            record.kind === "plant"
+              ? t("plantScreen.editPlant")
+              : t("plantScreen.editPlantGroup")
+          }
           onEdit={(event) => {
             onEdit(event.currentTarget);
           }}
           overflow={
             reversalAction ?? (
               <OverflowMenu
-                ariaLabel="More record actions"
+                ariaLabel={t("plantScreen.moreRecordActions")}
                 triggerRef={moreTrigger}
               >
                 {moreActions}
@@ -841,6 +977,27 @@ function Detail({
             )
           }
         />
+        {crossing && (
+          <CrossDialog
+            seedParent={{
+              kind: record.kind === "plant" ? "plant" : "plant_group",
+              id: value.id,
+              label: recordName(
+                value,
+                record.kind === "plant"
+                  ? t("plantScreen.unlabelledPlant")
+                  : t("plantScreen.unlabelledPlantGroup"),
+              ),
+            }}
+            onDone={() => {
+              setCrossing(false);
+              setCrossVersion((current) => current + 1);
+            }}
+            onCancel={() => {
+              setCrossing(false);
+            }}
+          />
+        )}
         <PlantDetailTabs
           target={record.kind}
           id={value.id}
@@ -865,6 +1022,51 @@ function Detail({
             <RecordOverview
               facts={
                 <>
+                  <IdentificationCard
+                    kind={record.kind === "plant" ? "plant" : "plant_group"}
+                    recordId={value.id}
+                    recordLabel={recordName(
+                      value,
+                      record.kind === "plant"
+                        ? t("plantScreen.unlabelledPlant")
+                        : t("plantScreen.unlabelledPlantGroup"),
+                    )}
+                    currentIdentityId={value.botanical_identity_id}
+                    identities={identities}
+                    refreshKey={value.updated_at}
+                    onChanged={() => {
+                      void onEventTargetRefresh();
+                    }}
+                    onRequestReidentify={() => {
+                      const fallback = document.activeElement;
+                      if (fallback instanceof HTMLButtonElement)
+                        onReidentify(fallback);
+                    }}
+                    onIdentityCreated={onIdentityCreated}
+                  />
+                  <MoveHistoryCard
+                    kind={record.kind === "plant" ? "plant" : "plant_group"}
+                    recordId={value.id}
+                    refreshKey={value.updated_at}
+                    onRequestMove={
+                      canWrite && value.lifecycle === "active"
+                        ? onMove
+                        : undefined
+                    }
+                  />
+                  <CrossesCard
+                    kind={record.kind === "plant" ? "plant" : "plant_group"}
+                    recordId={value.id}
+                    refreshKey={`${value.updated_at}:${String(crossVersion)}`}
+                    canWrite={canWrite}
+                    onRequestCross={
+                      crossable
+                        ? () => {
+                            setCrossing(true);
+                          }
+                        : undefined
+                    }
+                  />
                   <RecordDescendants
                     headingId="plant-descendants-title"
                     // A failed children read only drops those counts; the Lineage
@@ -877,7 +1079,12 @@ function Detail({
                       ...(record.kind === "group"
                         ? [
                             {
-                              label: `${String(extractedPlants.length)} ${extractedPlants.length === 1 ? "extracted plant" : "extracted plants"}`,
+                              label: t(
+                                "plantScreen.countExtractedPlantsCount",
+                                {
+                                  count: extractedPlants.length,
+                                },
+                              ),
                               href: `#/${route}/${value.id}?tab=lineage`,
                               onClick: () => {
                                 setTab("lineage");
@@ -889,7 +1096,9 @@ function Detail({
                       descendants.status === "ready"
                         ? [
                             {
-                              label: `${String(descendants.value.total)} recorded from this`,
+                              label: t("plantScreen.recordedFromThis", {
+                                total: String(descendants.value.total),
+                              }),
                               href: `#/${route}/${value.id}?tab=lineage`,
                               onClick: () => {
                                 setTab("lineage");
@@ -920,7 +1129,9 @@ function Detail({
                       ...(counts
                         ? [
                             {
-                              label: `${String(counts.harvests)} ${counts.harvests === 1 ? "harvest" : "harvests"}`,
+                              label: t("plantScreen.countHarvestsCount", {
+                                count: counts.harvests,
+                              }),
                               // No filtered Harvest list exists: one harvest opens directly,
                               // several open the identity's Harvests, none is plain text.
                               href: harvestsHref(
@@ -941,7 +1152,7 @@ function Detail({
                       className="plant-fact-group"
                       aria-labelledby="plant-notes-title"
                     >
-                      <h4 id="plant-notes-title">Notes</h4>
+                      <h4 id="plant-notes-title">{t("plantScreen.notes")}</h4>
                       <p className="preserve-lines">{value.notes}</p>
                     </section>
                   )}
@@ -978,8 +1189,8 @@ function Detail({
               targetLabel={recordName(
                 value,
                 record.kind === "plant"
-                  ? "Unlabelled plant"
-                  : "Unlabelled plant group",
+                  ? t("plantScreen.unlabelledPlant")
+                  : t("plantScreen.unlabelledPlantGroup"),
               )}
               locations={locations}
               onTargetRefresh={onEventTargetRefresh}
@@ -998,15 +1209,20 @@ function Detail({
               kind={record.kind === "plant" ? "plants" : "plant-groups"}
               id={value.id}
             />
+            <PedigreePanel
+              endpoint={record.kind === "plant" ? "plants" : "plant-groups"}
+              id={value.id}
+              refreshKey={`${value.updated_at}:${String(crossVersion)}`}
+            />
             {record.kind === "group" && (
-              <section aria-label="Extraction history">
-                <h4>Extracted Plants</h4>
+              <section aria-label={t("plantScreen.extractionHistory")}>
+                <h4>{t("plantScreen.extractedPlants")}</h4>
                 {extractedPlants.length ? (
                   <ul className="plant-related-list">
                     {extractedPlants.map((plant) => (
                       <li key={plant.id}>
                         <a href={`#/plants/${plant.id}?tab=lineage`}>
-                          {recordName(plant, "Unlabelled plant")}
+                          {recordName(plant, t("plantScreen.unlabelledPlant"))}
                         </a>
                         <span>{plant.botanical_identity.display_label}</span>
                         <span>{plantLifecycleLabels[plant.lifecycle]}</span>
@@ -1014,7 +1230,9 @@ function Detail({
                     ))}
                   </ul>
                 ) : (
-                  <DetailEmptyState>No extracted plants.</DetailEmptyState>
+                  <DetailEmptyState>
+                    {t("plantScreen.noExtractedPlants")}
+                  </DetailEmptyState>
                 )}
               </section>
             )}
@@ -1035,8 +1253,8 @@ function Detail({
               targetLabel={recordName(
                 value,
                 record.kind === "plant"
-                  ? "Unlabelled plant"
-                  : "Unlabelled plant group",
+                  ? t("plantScreen.unlabelledPlant")
+                  : t("plantScreen.unlabelledPlantGroup"),
               )}
               primaryPhoto={value.primary_photo}
               onPrimaryChanged={onPrimaryChanged}
@@ -1049,11 +1267,11 @@ function Detail({
 }
 
 const plantPage = {
-  eyebrow: "Collection",
-  title: "Plants",
+  eyebrow: t("plantScreen.collection"),
+  title: t("plantScreen.plants"),
   directory: true,
   titleId: "plants-title",
-  description: "Your plants and growing groups.",
+  description: t("plantScreen.yourPlantsAndGrowingGroups"),
 };
 
 interface BrowserNavigation extends EventTarget {
@@ -1126,6 +1344,8 @@ export function PlantScreen({
   });
   const [references, setReferences] = useState<References | null>(null);
   const [identityDraft, setIdentityDraft] = useState<string | null>(null);
+  const [reidentifying, setReidentifying] = useState<PlantRecord | null>(null);
+  const reidentifyTrigger = useRef<HTMLElement | null>(null);
   const scientificNames = useMemo(
     () =>
       new Map<string, string>(
@@ -1170,6 +1390,8 @@ export function PlantScreen({
   };
 
   const [editing, setEditing] = useState(false);
+  const [moving, setMoving] = useState<PlantRecord | null>(null);
+  const [locationCorrection, setLocationCorrection] = useState(false);
   const [creationKind, setCreationKind] = useState<RecordKind | null>(null);
   const [form, setForm] = useState<FormState>(blankForm);
   const formElement = useRef<HTMLFormElement>(null);
@@ -1210,7 +1432,7 @@ export function PlantScreen({
       save.status !== "saving" &&
       ((JSON.stringify(form) === editBaseline.current &&
         !hasDateDraft(formElement.current)) ||
-        window.confirm("Discard unsaved plant changes?")),
+        window.confirm(t("plantScreen.discardUnsavedPlantChanges"))),
     [form, save.status],
   );
   const edit = useEditRoute({
@@ -1334,9 +1556,9 @@ export function PlantScreen({
   const extractionRouteError =
     initialExtractionId && collection.status === "ready"
       ? extractionRouteSource?.kind !== "group"
-        ? "Florabase could not find the source Plant group."
+        ? t("plantScreen.florabaseCouldNotFindThe")
         : extractionRouteSource.value.lifecycle !== "active"
-          ? "Plants can only be extracted from an active group."
+          ? t("plantScreen.plantsCanOnlyBeExtracted")
           : ""
       : "";
   useEffect(() => {
@@ -1394,7 +1616,7 @@ export function PlantScreen({
       save.status !== "saving" &&
       ((JSON.stringify(form) === creationBaseline.current &&
         !hasDateDraft(formElement.current)) ||
-        window.confirm("Discard unsaved plant changes?")),
+        window.confirm(t("plantScreen.discardUnsavedPlantChanges"))),
     [form, save.status],
   );
 
@@ -1741,7 +1963,7 @@ export function PlantScreen({
     kind:
       record.kind === "plant" ? ("plant" as const) : ("plant_group" as const),
     id: record.value.id,
-    label: `${record.kind === "plant" ? "Plant" : "Plant group"} · ${recordName(record.value, record.value.botanical_identity.display_label)}`,
+    label: `${record.kind === "plant" ? t("plantScreen.plantCapitalized") : t("plantScreen.plantGroupCapitalized")} · ${recordName(record.value, record.value.botanical_identity.display_label)}`,
     eligible: record.value.lifecycle === "active",
   }));
   const bulk = useBulkSelection(
@@ -1796,22 +2018,22 @@ export function PlantScreen({
               className="button-link button--secondary plant-back"
               href="#/plants"
             >
-              ← Back to Plants
+              {t("plantScreen.backToPlants")}
             </a>
           </div>
         )}
         {initialId ? (
           <DetailLoading
-            eyebrow="Plants"
-            label="Loading Plants…"
+            eyebrow={t("plantScreen.plants")}
+            label={t("plantScreen.loadingPlants")}
             parents={[
-              { label: "Collection", href: "#/dashboard" },
-              { label: "Plants", href: "#/plants" },
+              { label: t("plantScreen.collection"), href: "#/dashboard" },
+              { label: t("plantScreen.plants"), href: "#/plants" },
             ]}
             className="plant-detail"
           />
         ) : (
-          <p role="status">Loading Plants…</p>
+          <p role="status">{t("plantScreen.loadingPlants")}</p>
         )}
       </section>
     );
@@ -1823,14 +2045,14 @@ export function PlantScreen({
       >
         <WorkspaceIntro {...plantPage} />
         <div className="notice notice--error" role="alert">
-          <p>Florabase could not load the Plant collection or its choices.</p>
+          <p>{t("plantScreen.florabaseCouldNotLoadThe")}</p>
           <button
             type="button"
             onClick={() => {
               setAttempt((value) => value + 1);
             }}
           >
-            Retry
+            {t("plantScreen.retry")}
           </button>
         </div>
       </section>
@@ -1898,6 +2120,7 @@ export function PlantScreen({
     const values = formFrom(record);
     editBaseline.current = JSON.stringify(values);
     setForm(values);
+    setLocationCorrection(false);
     setEditing(true);
 
     edit.open(
@@ -2034,8 +2257,8 @@ export function PlantScreen({
         status: "success",
         message:
           authoritative.kind === "plant"
-            ? "Plant was transferred and remains available in history."
-            : "The entire Plant group was transferred and remains available in history.",
+            ? t("plantScreen.plantWasTransferredAndRemains")
+            : t("plantScreen.theEntirePlantGroupWas"),
       });
     } catch (error: unknown) {
       if (isExpectedAuthCancellation(error)) {
@@ -2051,8 +2274,8 @@ export function PlantScreen({
         status: "error",
         message:
           error instanceof ApiError && error.status === 409
-            ? "This record is no longer active. Reload it before trying again."
-            : "Florabase could not transfer this record. Check the details and try again.",
+            ? t("plantScreen.thisRecordIsNoLonger")
+            : t("plantScreen.florabaseCouldNotTransferThis"),
       });
     }
   }
@@ -2074,8 +2297,7 @@ export function PlantScreen({
     setSelectedKey(recordKey(authoritative));
     setSave({
       status: "success",
-      message:
-        "Plant was reintegrated. Its record and observations remain in history, and the original group snapshot was restored.",
+      message: t("plantScreen.plantWasReintegratedItsRecord"),
     });
     window.location.hash = `/plants/${result.plant.id}`;
   }
@@ -2113,8 +2335,8 @@ export function PlantScreen({
         status: "error",
         message:
           error instanceof ApiError && error.status === 409
-            ? "Reintegration is no longer safe. Close this dialog and review the updated eligibility details."
-            : "Florabase could not reintegrate this Plant. Check the connection and try again.",
+            ? t("plantScreen.reintegrationIsNoLongerSafe")
+            : t("plantScreen.florabaseCouldNotReintegrateThis"),
       });
     }
   }
@@ -2145,17 +2367,28 @@ export function PlantScreen({
     });
   }
 
+  // "Collected in the wild" maps to Other with no detail; it needs no detail text.
+  const wildOrigin = selected
+    ? isWildOther(
+        selected.value.direct_origin_kind,
+        selected.value.direct_origin_detail,
+        selected.value.acquisition,
+      )
+    : form.provenanceAnswer === "wild";
+
   function validate(): string[] {
     const errors: string[] = [];
-    if (!form.botanicalIdentityId) errors.push("Choose a Botanical identity.");
+    if (!form.botanicalIdentityId)
+      errors.push(t("plantScreen.chooseABotanicalIdentity"));
     if (form.originMode === "sowing" && !form.sowingId)
-      errors.push("Choose an originating Sowing.");
+      errors.push(t("plantScreen.chooseAnOriginatingSowing"));
     if (
       form.directOriginKind === "other" &&
       form.originMode === "direct" &&
-      !form.directOriginDetail.trim()
+      !form.directOriginDetail.trim() &&
+      !wildOrigin
     )
-      errors.push("Describe the other direct origin.");
+      errors.push(t("plantScreen.describeTheOtherDirectOrigin"));
     if (formKind === "group" && form.quantityKind !== "unknown") {
       const quantity = Number(form.quantityValue);
       if (
@@ -2163,16 +2396,14 @@ export function PlantScreen({
         !Number.isInteger(quantity) ||
         quantity < 0
       )
-        errors.push("Group count must be zero or a positive whole number.");
+        errors.push(t("plantScreen.groupCountMustBeZero"));
       else if (form.quantityKind === "approximate" && quantity === 0)
-        errors.push("Approximate group count must be greater than zero.");
+        errors.push(t("plantScreen.approximateGroupCountMustBe"));
       else if (
         quantity === 0 &&
         !["completed", "dead", "discarded"].includes(form.lifecycle)
       )
-        errors.push(
-          "Exact zero is only valid for completed, dead, or discarded groups.",
-        );
+        errors.push(t("plantScreen.exactZeroIsOnlyValid"));
     }
     return errors;
   }
@@ -2245,7 +2476,7 @@ export function PlantScreen({
         setExtractionSource(null);
         setSave({
           status: "success",
-          message: "Plant was extracted from the group.",
+          message: t("plantScreen.plantWasExtractedFromThe"),
         });
         setRecordRoute(`#/plants/${authoritative.value.id}`, true);
         return;
@@ -2253,32 +2484,46 @@ export function PlantScreen({
         const value = selected
           ? await updatePlant(
               selected.value.id,
-              extractedEdit || cuttingEdit
-                ? {
-                    botanical_identity_id: form.botanicalIdentityId,
-                    label: form.label || null,
-                    collection_entry_date: form.collectionEntryDate,
-                    location_id: form.locationId || null,
-                    lifecycle: form.lifecycle as PlantLifecycle,
-                    notes: form.notes || null,
-                  }
-                : plantPayload(form),
+              locationEdit(
+                extractedEdit || cuttingEdit
+                  ? {
+                      botanical_identity_id: form.botanicalIdentityId,
+                      label: form.label || null,
+                      collection_entry_date: form.collectionEntryDate,
+                      location_id: form.locationId || null,
+                      lifecycle: form.lifecycle as PlantLifecycle,
+                      notes: form.notes || null,
+                    }
+                  : plantPayload(form),
+                locationCorrection,
+              ),
               csrfToken,
               capability,
             )
-          : await createPlant(plantPayload(form), csrfToken, capability);
+          : await createPlant(
+              withAcquisition(plantPayload(form), form),
+              csrfToken,
+              capability,
+            );
         authoritative = { kind: "plant", value };
       } else {
         const value = selected
           ? await updatePlantGroup(
               selected.value.id,
-              cuttingEdit
-                ? { ...groupPayload(form), direct_origin_kind: null }
-                : groupPayload(form),
+              locationEdit(
+                cuttingEdit
+                  ? { ...groupPayload(form), direct_origin_kind: null }
+                  : groupPayload(form),
+                locationCorrection,
+              ),
               csrfToken,
               capability,
             )
-          : await createPlantGroup(groupPayload(form), csrfToken, capability);
+          : await createPlantGroup(
+              withAcquisition(groupPayload(form), form),
+              csrfToken,
+              capability,
+            );
         authoritative = { kind: "group", value };
       }
       const [plants, groups] = await Promise.all([
@@ -2302,7 +2547,12 @@ export function PlantScreen({
         setForm(nextForm);
         setSave({
           status: "success",
-          message: `${formKind === "plant" ? "Plant" : "Plant group"} was added to the collection. Add the next one.`,
+          message: t("plantScreen.wasAddedToTheCollection", {
+            value:
+              formKind === "plant"
+                ? t("plantScreen.plantCapitalized")
+                : t("plantScreen.plantGroupCapitalized"),
+          }),
         });
         window.setTimeout(focusCreation, 0);
         return;
@@ -2316,8 +2566,18 @@ export function PlantScreen({
       setSave({
         status: "success",
         message: wasCreating
-          ? `${formKind === "plant" ? "Plant" : "Plant group"} was added to the collection.`
-          : `${formKind === "plant" ? "Plant" : "Plant group"} changes were saved.`,
+          ? t("plantScreen.valueWasAddedToTheCollection", {
+              value:
+                formKind === "plant"
+                  ? t("plantScreen.plantCapitalized")
+                  : t("plantScreen.plantGroupCapitalized"),
+            })
+          : t("plantScreen.changesWereSaved", {
+              value:
+                formKind === "plant"
+                  ? t("plantScreen.plantCapitalized")
+                  : t("plantScreen.plantGroupCapitalized"),
+            }),
       });
       if (!edit.modal)
         setRecordRoute(
@@ -2363,32 +2623,159 @@ export function PlantScreen({
         } finally {
           setSave({
             status: "error",
-            messages: [
-              "The Plant group changed before extraction. Its current state has been refreshed; review it and try again.",
-            ],
+            messages: [t("plantScreen.thePlantGroupChangedBefore")],
           });
         }
       } else if (error instanceof ApiError && error.status === 403)
         setSave({
           status: "error",
-          messages: [
-            "Florabase could not authorize this change. Refresh and try again.",
-          ],
+          messages: [t("plantScreen.florabaseCouldNotAuthorizeThis")],
         });
       else
         setSave({
           status: "error",
-          messages: [
-            "Florabase could not save or refresh this record. Check the connection and try again.",
-          ],
+          messages: [t("plantScreen.florabaseCouldNotSaveOr")],
         });
     }
   }
 
+  // ACQUISITION-001: create forms open with "Where did it come from?" and reveal only the
+  // origin fields the answer needs; the payload keeps the same origin columns as before.
+  function answerProvenance(answer: ProvenanceAnswer) {
+    const shown = revealedFields(answer);
+    setForm((current) => ({
+      ...current,
+      provenanceAnswer: answer,
+      originMode: "direct",
+      sowingId: "",
+      directOriginKind: plantDirectOrigin(answer),
+      directOriginDetail: answer === "other" ? current.directOriginDetail : "",
+      supplierId: shown.supplier ? current.supplierId : "",
+      provenanceId: shown.place ? current.provenanceId : "",
+      provenanceSiteId: shown.place ? current.provenanceSiteId : "",
+    }));
+  }
+
+  const createOrigin = (
+    <ProvenanceQuestion
+      answer={form.provenanceAnswer}
+      onAnswer={answerProvenance}
+      accession={form.accession}
+      onAccession={(accession) => {
+        updateForm("accession", accession);
+      }}
+      inherits={form.originMode === "sowing"}
+      disabled={pending}
+      slots={{
+        own: (
+          <div className="field--full">
+            <ReferencePicker
+              key={`new-${formKind ?? ""}-sowing`}
+              label={t("plantScreen.originatingSowing")}
+              placeholder={t("plantScreen.notRecorded")}
+              help={t("plantScreen.optionalChooseTheSowingThis")}
+              disabled={pending}
+              value={form.sowingId}
+              onChange={(value) => {
+                setForm((current) => ({
+                  ...current,
+                  sowingId: value,
+                  originMode: value ? "sowing" : "direct",
+                }));
+              }}
+              choices={references.sowings
+                .filter(
+                  (sowing) =>
+                    sowing.lifecycle !== "reversed" ||
+                    sowing.id === form.sowingId,
+                )
+                .map((sowing) => ({
+                  id: sowing.id,
+                  label: sowingChoice(sowing),
+                }))}
+            />
+          </div>
+        ),
+        detail: (
+          <div className="field">
+            <FieldLabel htmlFor="plant-origin-detail" required>
+              {t("plantScreen.otherOriginDetail")}
+            </FieldLabel>
+            <input
+              id="plant-origin-detail"
+              aria-required="true"
+              value={form.directOriginDetail}
+              disabled={pending}
+              onChange={(event) => {
+                updateForm("directOriginDetail", event.currentTarget.value);
+              }}
+            />
+          </div>
+        ),
+        supplier: (
+          <ReferencePicker
+            id="plant-supplier"
+            label={t("plantScreen.supplier")}
+            help={t("plantScreen.supplierDoesNotEstablishBiological")}
+            placeholder={t("plantScreen.notRecorded")}
+            disabled={pending}
+            choices={references.suppliers.map((supplier) => ({
+              id: supplier.id,
+              label: supplier.name,
+              retired: Boolean(supplier.retired_at),
+            }))}
+            value={form.supplierId}
+            onChange={(id) => {
+              updateForm("supplierId", id);
+            }}
+          />
+        ),
+        place: (
+          <>
+            <ReferencePicker
+              id="plant-provenance"
+              label={t("plantScreen.materialProvenance")}
+              help={t("plantScreen.whereTheMaterialOriginatedOr")}
+              placeholder={t("plantScreen.notRecorded")}
+              disabled={pending}
+              choices={references.places.map((place) => ({
+                id: place.id,
+                label: place.display_path,
+                retired: Boolean(place.retired_at),
+              }))}
+              value={form.provenanceId}
+              onChange={(id) => {
+                updateForm("provenanceId", id);
+              }}
+            />
+            <ReferencePicker
+              id="plant-provenance-site"
+              label={t("plantScreen.preciseProvenanceSite")}
+              placeholder={t("plantScreen.notRecorded")}
+              disabled={pending}
+              choices={references.sites.map((site) => ({
+                id: site.id,
+                label: `${site.geographic_place_path ? `${site.geographic_place_path} → ` : ""}${site.name}`,
+              }))}
+              value={form.provenanceSiteId}
+              onChange={(id) => {
+                updateForm("provenanceSiteId", id);
+              }}
+            />
+          </>
+        ),
+      }}
+    />
+  );
+
   const editor = editing ? (
     <EditWorkspace
       modal={edit.modal}
-      title={formKind === "group" ? "Edit Plant group" : "Edit Plant"}
+      title={
+        formKind === "group"
+          ? t("plantScreen.editPlantGroup")
+          : t("plantScreen.editPlant")
+      }
       returnFocusTo={editTrigger}
       onClose={() => {
         edit.close();
@@ -2398,8 +2785,8 @@ export function PlantScreen({
         <div className="plant-kind-choice">
           <div className="seed-form-heading">
             <div>
-              <p className="eyebrow">New collection record</p>
-              <h3>What are you tracking?</h3>
+              <p className="eyebrow">{t("plantScreen.newCollectionRecord")}</p>
+              <h3>{t("plantScreen.whatAreYouTracking")}</h3>
             </div>
             <button
               type="button"
@@ -2411,13 +2798,10 @@ export function PlantScreen({
                 closeCollectionPage("#/plants");
               }}
             >
-              Cancel
+              {t("plantScreen.cancel")}
             </button>
           </div>
-          <p>
-            Choose individual tracking for one specimen or group tracking for
-            multiple individuals managed together.
-          </p>
+          <p>{t("plantScreen.chooseIndividualTrackingForOne")}</p>
           <div className="plant-kind-actions">
             <button
               type="button"
@@ -2426,8 +2810,8 @@ export function PlantScreen({
                 chooseCreationKind("plant");
               }}
             >
-              <strong>Plant</strong>
-              <span>One individually tracked specimen</span>
+              <strong>{t("plantScreen.plantCapitalized")}</strong>
+              <span>{t("plantScreen.oneIndividuallyTrackedSpecimen")}</span>
             </button>
             <button
               type="button"
@@ -2435,8 +2819,8 @@ export function PlantScreen({
                 chooseCreationKind("group");
               }}
             >
-              <strong>Plant group</strong>
-              <span>Multiple individuals managed as one record</span>
+              <strong>{t("plantScreen.plantGroupCapitalized")}</strong>
+              <span>{t("plantScreen.multipleIndividualsManagedAsOne")}</span>
             </button>
           </div>
         </div>
@@ -2463,32 +2847,43 @@ export function PlantScreen({
         >
           <Breadcrumbs
             items={[
-              { label: "Plants", href: "#/plants" },
+              { label: t("plantScreen.plants"), href: "#/plants" },
               ...(extractionSource
                 ? [
                     {
-                      label: recordName(extractionSource, "Source Plant group"),
+                      label: recordName(
+                        extractionSource,
+                        t("plantScreen.sourcePlantGroup"),
+                      ),
                       href: `#/plant-groups/${extractionSource.id}`,
                     },
                   ]
                 : []),
               {
                 label: extractionSource
-                  ? "Extract plant"
+                  ? t("plantScreen.extractPlant")
                   : selected
-                    ? "Edit record"
-                    : "New record",
+                    ? t("plantScreen.editRecord")
+                    : t("plantScreen.newRecord"),
               },
             ]}
           />
           <DetailHeader
-            eyebrow={formKind === "plant" ? "Plant" : "Plant group"}
+            eyebrow={
+              formKind === "plant"
+                ? t("plantScreen.plantCapitalized")
+                : t("plantScreen.plantGroupCapitalized")
+            }
             title={
               extractionSource
-                ? "Extract plant"
+                ? t("plantScreen.extractPlant")
                 : selected
-                  ? `Edit ${formKind === "plant" ? "Plant" : "Plant group"}`
-                  : `Record ${formKind === "plant" ? "Plant" : "Plant group"}`
+                  ? formKind === "plant"
+                    ? t("plantScreen.editPlant")
+                    : t("plantScreen.editPlantGroup")
+                  : formKind === "plant"
+                    ? t("plantScreen.recordPlant")
+                    : t("plantScreen.recordPlantGroup")
             }
             headingRef={editorHeading}
             secondary={
@@ -2496,12 +2891,18 @@ export function PlantScreen({
                 <DetailContext
                   items={[
                     {
-                      label: "Record",
-                      value: recordName(selected.value, "Unlabelled record"),
+                      label: t("plantScreen.record"),
+                      value: recordName(
+                        selected.value,
+                        t("plantScreen.unlabelledRecord"),
+                      ),
                     },
                     {
-                      label: "Botanical identity",
-                      value: selected.value.botanical_identity.display_label,
+                      label: t("plantScreen.botanicalIdentity"),
+                      value: formatQualifiedName(
+                        selected.value.botanical_identity.display_label,
+                        selected.value.identification_qualifier,
+                      ),
                     },
                   ]}
                 />
@@ -2511,30 +2912,33 @@ export function PlantScreen({
           {extractionSource && (
             <dl
               className="extraction-source-summary"
-              aria-label="Extraction summary"
+              aria-label={t("plantScreen.extractionSummary")}
             >
               <div>
-                <dt>From</dt>
+                <dt>{t("plantScreen.from")}</dt>
                 <dd>
                   <a href={`#/plant-groups/${extractionSource.id}`}>
-                    {recordName(extractionSource, "Unlabelled Plant group")}
+                    {recordName(
+                      extractionSource,
+                      t("plantScreen.unlabelledPlantGroupCapitalized"),
+                    )}
                   </a>
                 </dd>
               </div>
               <div>
-                <dt>Result</dt>
-                <dd>Individual Plant</dd>
+                <dt>{t("plantScreen.result")}</dt>
+                <dd>{t("plantScreen.individualPlant")}</dd>
               </div>
               <div>
-                <dt>Group quantity</dt>
+                <dt>{t("plantScreen.groupQuantity")}</dt>
                 <dd>{extractionQuantityExplanation(extractionSource)}</dd>
               </div>
             </dl>
           )}
           <p className="field-help plant-task-hint">
             {formKind === "plant"
-              ? "One individually tracked specimen; no quantity is recorded."
-              : "Multiple individuals of one botanical identity managed together. Keep an uncertain count approximate or unknown."}
+              ? t("plantScreen.oneIndividuallyTrackedSpecimenNo")
+              : t("plantScreen.multipleIndividualsOfOneBotanical")}
           </p>
           <FormSections
             key={
@@ -2578,52 +2982,71 @@ export function PlantScreen({
             panels={[
               {
                 id: "essentials",
-                label: "Essentials",
+                label: t("plantScreen.essentials"),
                 content: (
                   <>
-                    <ReferencePicker
-                      key={`${selectedKey ?? "new"}-${formKind}-identity`}
-                      label="Botanical identity"
-                      help="A shared botanical identity keeps the botanical name consistent across records; it does not establish lineage."
-                      required
-                      disabled={pending}
-                      value={form.botanicalIdentityId}
-                      onChange={(value) => {
-                        updateForm("botanicalIdentityId", value);
-                      }}
-                      choices={references.identities.map((identity) => ({
-                        id: identity.id,
-                        label: identity.display_label,
-                        scientificName: identity.scientific_name,
-                      }))}
-                      onCreate={(query) => {
-                        setIdentityDraft(query);
-                      }}
-                      createLabel="Create identity"
-                    />
-                    {identityDraft !== null && (
-                      <IdentityCreateDialog
-                        initialName={identityDraft}
-                        onClose={() => {
-                          setIdentityDraft(null);
-                        }}
-                        onCreated={(identity) => {
-                          setReferences(
-                            (current) =>
-                              current && {
-                                ...current,
-                                identities: [
-                                  ...current.identities.filter(
-                                    (item) => item.id !== identity.id,
-                                  ),
-                                  identity,
-                                ],
-                              },
-                          );
-                          updateForm("botanicalIdentityId", identity.id);
-                          setIdentityDraft(null);
+                    {selected && !extractionSource ? (
+                      <ReadOnlyIdentityField
+                        displayLabel={formatQualifiedName(
+                          selected.value.botanical_identity.display_label,
+                          selected.value.identification_qualifier,
+                        )}
+                        disabled={
+                          pending || selected.value.lifecycle === "reversed"
+                        }
+                        onReidentify={() => {
+                          const target = selected;
+                          cancelEditor();
+                          setReidentifying(target);
                         }}
                       />
+                    ) : (
+                      <>
+                        <ReferencePicker
+                          key={`${selectedKey ?? "new"}-${formKind}-identity`}
+                          label={t("plantScreen.botanicalIdentity")}
+                          help={t("plantScreen.aSharedBotanicalIdentityKeeps")}
+                          required
+                          disabled={pending}
+                          value={form.botanicalIdentityId}
+                          onChange={(value) => {
+                            updateForm("botanicalIdentityId", value);
+                          }}
+                          choices={references.identities.map((identity) => ({
+                            id: identity.id,
+                            label: identity.display_label,
+                            scientificName: identity.scientific_name,
+                          }))}
+                          onCreate={(query) => {
+                            setIdentityDraft(query);
+                          }}
+                          createLabel={t("plantScreen.createIdentity")}
+                        />
+                        {identityDraft !== null && (
+                          <IdentityCreateDialog
+                            initialName={identityDraft}
+                            onClose={() => {
+                              setIdentityDraft(null);
+                            }}
+                            onCreated={(identity) => {
+                              setReferences(
+                                (current) =>
+                                  current && {
+                                    ...current,
+                                    identities: [
+                                      ...current.identities.filter(
+                                        (item) => item.id !== identity.id,
+                                      ),
+                                      identity,
+                                    ],
+                                  },
+                              );
+                              updateForm("botanicalIdentityId", identity.id);
+                              setIdentityDraft(null);
+                            }}
+                          />
+                        )}
+                      </>
                     )}
                     <PlantEssentialsFields
                       form={form}
@@ -2636,19 +3059,55 @@ export function PlantScreen({
                       pending={pending}
                       locations={references.locations}
                       kind={formKind}
+                      locationField={
+                        selected && !extractionSource
+                          ? (picker) => (
+                              <ReadOnlyLocationField
+                                label={t("plantScreen.currentLocation")}
+                                displayLabel={
+                                  selected.value.location?.display_path ?? null
+                                }
+                                disabled={pending}
+                                onMove={
+                                  selected.value.lifecycle === "active"
+                                    ? () => {
+                                        setMoving(selected);
+                                      }
+                                    : undefined
+                                }
+                                correcting={locationCorrection}
+                                onCorrectingChange={(open) => {
+                                  setLocationCorrection(open);
+                                  if (!open)
+                                    setForm((current) => ({
+                                      ...current,
+                                      locationId:
+                                        selected.value.location_id ?? "",
+                                    }));
+                                }}
+                              >
+                                {picker}
+                              </ReadOnlyLocationField>
+                            )
+                          : undefined
+                      }
                     />
                   </>
                 ),
               },
               {
                 id: "origin",
-                label: "Origin",
+                label: t("plantScreen.origin"),
                 content: (
                   <>
-                    {!cuttingEdit && !extractionSource && !extractedEdit ? (
+                    {!selected && !extractionSource ? (
+                      createOrigin
+                    ) : !cuttingEdit && !extractionSource && !extractedEdit ? (
                       <>
                         <fieldset className="origin-mode-field field--full">
-                          <legend className="sr-only">Origin</legend>
+                          <legend className="sr-only">
+                            {t("plantScreen.origin")}
+                          </legend>
                           <label className="checkbox-label">
                             <input
                               type="radio"
@@ -2663,7 +3122,7 @@ export function PlantScreen({
                                 }));
                               }}
                             />
-                            Direct / origin not tracked through a Sowing
+                            {t("plantScreen.directOriginNotTrackedThrough")}
                           </label>
                           <label className="checkbox-label">
                             <input
@@ -2682,14 +3141,14 @@ export function PlantScreen({
                                 }));
                               }}
                             />
-                            Known Sowing
+                            {t("plantScreen.knownSowing")}
                           </label>
                         </fieldset>
                         {form.originMode === "sowing" ? (
                           <div className="field--full">
                             <ReferencePicker
                               key={`${selectedKey ?? "new"}-${formKind}-sowing`}
-                              label="Originating Sowing"
+                              label={t("plantScreen.originatingSowing")}
                               required
                               disabled={pending}
                               value={form.sowingId}
@@ -2708,16 +3167,14 @@ export function PlantScreen({
                                 }))}
                             />
                             <small>
-                              Active and historical Sowings are available.
-                              Choosing one never changes this record's Botanical
-                              identity.
+                              {t("plantScreen.activeAndHistoricalSowingsAre")}
                             </small>
                           </div>
                         ) : (
                           <>
                             <div className="field">
                               <label htmlFor="plant-direct-origin">
-                                Direct origin
+                                {t("plantScreen.directOrigin")}
                               </label>
                               <select
                                 id="plant-direct-origin"
@@ -2742,38 +3199,43 @@ export function PlantScreen({
                                   ) as DirectOriginKind[]
                                 ).map((kind) => (
                                   <option key={kind} value={kind}>
-                                    {originLabels[kind]}
+                                    {kind === "other" && wildOrigin
+                                      ? t("plantScreen.collectedInTheWild")
+                                      : originLabels[kind]}
                                   </option>
                                 ))}
                               </select>
                             </div>
-                            {form.directOriginKind === "other" && (
-                              <div className="field">
-                                <FieldLabel
-                                  htmlFor="plant-origin-detail"
-                                  required
-                                >
-                                  Other origin detail
-                                </FieldLabel>
-                                <input
-                                  id="plant-origin-detail"
-                                  aria-required="true"
-                                  value={form.directOriginDetail}
-                                  disabled={pending}
-                                  onChange={(event) => {
-                                    updateForm(
-                                      "directOriginDetail",
-                                      event.currentTarget.value,
-                                    );
-                                  }}
-                                />
-                              </div>
-                            )}
+                            {form.directOriginKind === "other" &&
+                              !wildOrigin && (
+                                <div className="field">
+                                  <FieldLabel
+                                    htmlFor="plant-origin-detail"
+                                    required
+                                  >
+                                    {t("plantScreen.otherOriginDetail")}
+                                  </FieldLabel>
+                                  <input
+                                    id="plant-origin-detail"
+                                    aria-required="true"
+                                    value={form.directOriginDetail}
+                                    disabled={pending}
+                                    onChange={(event) => {
+                                      updateForm(
+                                        "directOriginDetail",
+                                        event.currentTarget.value,
+                                      );
+                                    }}
+                                  />
+                                </div>
+                              )}
                             <ReferencePicker
                               id="plant-supplier"
-                              label="Supplier"
-                              help="Supplier does not establish biological origin."
-                              placeholder="Not recorded"
+                              label={t("plantScreen.supplier")}
+                              help={t(
+                                "plantScreen.supplierDoesNotEstablishBiological",
+                              )}
+                              placeholder={t("plantScreen.notRecorded")}
                               disabled={pending}
                               choices={references.suppliers.map((supplier) => ({
                                 id: supplier.id,
@@ -2787,9 +3249,11 @@ export function PlantScreen({
                             />
                             <ReferencePicker
                               id="plant-provenance"
-                              label="Material provenance"
-                              help="Where the material originated or was collected."
-                              placeholder="Not recorded"
+                              label={t("plantScreen.materialProvenance")}
+                              help={t(
+                                "plantScreen.whereTheMaterialOriginatedOr",
+                              )}
+                              placeholder={t("plantScreen.notRecorded")}
                               disabled={pending}
                               choices={references.places.map((place) => ({
                                 id: place.id,
@@ -2803,8 +3267,8 @@ export function PlantScreen({
                             />
                             <ReferencePicker
                               id="plant-provenance-site"
-                              label="Precise provenance site"
-                              placeholder="Not recorded"
+                              label={t("plantScreen.preciseProvenanceSite")}
+                              placeholder={t("plantScreen.notRecorded")}
                               disabled={pending}
                               choices={references.sites.map((site) => ({
                                 id: site.id,
@@ -2820,13 +3284,42 @@ export function PlantScreen({
                       </>
                     ) : (
                       <div className="field--full inherited-origin">
-                        <strong>Origin is read-only.</strong>{" "}
+                        <strong>{t("plantScreen.originIsReadOnly")}</strong>{" "}
                         {cuttingEdit
-                          ? "This specimen was established from cuttings."
+                          ? t("plantScreen.thisSpecimenWasEstablishedFrom")
                           : extractionSource
-                            ? `Inherited from ${recordName(extractionSource, "Unlabelled plant group")}.`
-                            : `This Plant was extracted from ${selected?.kind === "plant" ? recordName(selected.value.originating_plant_group, "Unlabelled plant group") : "its Plant group"}.`}
+                            ? t("plantScreen.inheritedFrom", {
+                                name: recordName(
+                                  extractionSource,
+                                  t("plantScreen.unlabelledPlantGroup"),
+                                ),
+                              })
+                            : t("plantScreen.extractedFrom", {
+                                name:
+                                  selected?.kind === "plant"
+                                    ? recordName(
+                                        selected.value.originating_plant_group,
+                                        t("plantScreen.unlabelledPlantGroup"),
+                                      )
+                                    : t("plantScreen.itsPlantGroup"),
+                              })}
                       </div>
+                    )}
+                    {selected && !extractionSource && (
+                      <LinkedAcquisition
+                        kind={
+                          selected.kind === "plant" ? "plant" : "plant_group"
+                        }
+                        recordId={selected.value.id}
+                        acquisition={selected.value.acquisition}
+                        disabled={pending}
+                        onChanged={() => {
+                          void refreshEventTarget(
+                            selected.kind,
+                            selected.value.id,
+                          ).catch(() => undefined);
+                        }}
+                      />
                     )}
                     <PlantEntryDateField
                       form={form}
@@ -2843,12 +3336,14 @@ export function PlantScreen({
               },
               {
                 id: "lifecycle",
-                label: "Lifecycle & notes",
+                label: t("plantScreen.lifecycleNotes"),
                 content: (
                   <>
                     {!extractionSource && (
                       <div className="field">
-                        <label htmlFor="plant-lifecycle">Lifecycle</label>
+                        <label htmlFor="plant-lifecycle">
+                          {t("plantScreen.lifecycle")}
+                        </label>
                         <select
                           id="plant-lifecycle"
                           value={form.lifecycle}
@@ -2908,12 +3403,14 @@ export function PlantScreen({
                   }
                 >
                   {pending
-                    ? "Saving…"
+                    ? t("plantScreen.saving")
                     : extractionSource
-                      ? "Extract plant"
+                      ? t("plantScreen.extractPlant")
                       : selected
-                        ? "Save changes"
-                        : `Record ${formKind === "plant" ? "Plant" : "Plant group"}`}
+                        ? t("plantScreen.saveChanges")
+                        : formKind === "plant"
+                          ? t("plantScreen.recordPlant")
+                          : t("plantScreen.recordPlantGroup")}
                 </button>
                 {!selected && !extractionSource && (
                   <button
@@ -2924,7 +3421,7 @@ export function PlantScreen({
                       addAnother.current = true;
                     }}
                   >
-                    Save and add another
+                    {t("plantScreen.saveAndAddAnother")}
                   </button>
                 )}
               </>
@@ -2936,7 +3433,7 @@ export function PlantScreen({
                 disabled={pending}
                 onClick={cancelEditor}
               >
-                Cancel
+                {t("plantScreen.cancel")}
               </button>
             }
           />
@@ -2968,7 +3465,9 @@ export function PlantScreen({
             startTransfer(selected);
           }}
         >
-          {selected.kind === "plant" ? "Transfer" : "Transfer group"}
+          {selected.kind === "plant"
+            ? t("plantScreen.transfer")
+            : t("plantScreen.transferGroup")}
         </button>
       )}
       {selected.kind === "group" && selected.value.lifecycle === "active" && (
@@ -2976,7 +3475,7 @@ export function PlantScreen({
           className="button-link button--secondary"
           href={`#/cuttings/new?sourceType=plant_group&source=${selected.value.id}&identity=${selected.value.botanical_identity_id}`}
         >
-          Take cuttings
+          {t("plantScreen.takeCuttings")}
         </a>
       )}
       <ActionLink
@@ -2987,7 +3486,7 @@ export function PlantScreen({
           selected.value.id,
         )}
       >
-        Print label
+        {t("plantScreen.printLabel")}
       </ActionLink>
     </>
   );
@@ -3014,7 +3513,7 @@ export function PlantScreen({
                     context={
                       identityFilter ? (
                         <a href={`#/identities/${identityFilter}?tab=overview`}>
-                          Return to botanical identity
+                          {t("plantScreen.returnToBotanicalIdentity")}
                         </a>
                       ) : undefined
                     }
@@ -3026,13 +3525,15 @@ export function PlantScreen({
                         type: "all",
                       });
                     }}
-                    name="Plants"
+                    name={t("plantScreen.plants")}
                     search={
                       <DirectorySearch
                         hideLabel
                         id="plant-search"
-                        label="Search Plants"
-                        placeholder="Search records, identity or location"
+                        label={t("plantScreen.searchPlants")}
+                        placeholder={t(
+                          "plantScreen.searchRecordsIdentityOrLocation",
+                        )}
                         value={search}
                         onChange={setSearch}
                       />
@@ -3046,8 +3547,8 @@ export function PlantScreen({
                     sort={
                       <DirectorySortSelect
                         value={view.state.sort}
-                        dateLabel="collection-entry date"
-                        onChange={(value) => {
+                        dateLabel={t("plantScreen.collectionEntryDate")}
+                        onChange={(value: DirectorySort) => {
                           view.update("sort", value);
                         }}
                       />
@@ -3081,23 +3582,26 @@ export function PlantScreen({
                           }}
                         />
                         <DirectoryFilterSelect
-                          label="Lifecycle"
+                          label={t("plantScreen.lifecycle")}
                           value={lifecycleFilter}
                           onChange={setLifecycleFilter}
                           options={[
-                            { value: "active", label: "Active" },
-                            { value: "history", label: "History" },
-                            { value: "all", label: "All" },
+                            { value: "active", label: t("plantScreen.active") },
+                            {
+                              value: "history",
+                              label: t("plantScreen.history"),
+                            },
+                            { value: "all", label: t("plantScreen.all") },
                           ]}
                         />
                         <DirectoryFilterSelect
-                          label="Record type"
+                          label={t("plantScreen.recordType")}
                           value={typeFilter}
                           onChange={setTypeFilter}
                           options={[
-                            { value: "all", label: "All" },
-                            { value: "plant", label: "Plants" },
-                            { value: "group", label: "Groups" },
+                            { value: "all", label: t("plantScreen.all") },
+                            { value: "plant", label: t("plantScreen.plants") },
+                            { value: "group", label: t("plantScreen.groups") },
                           ]}
                         />
                       </>
@@ -3106,7 +3610,7 @@ export function PlantScreen({
                       ...(identityFilter
                         ? [
                             {
-                              label: "Botanical identity",
+                              label: t("plantScreen.botanicalIdentity"),
                               value:
                                 references.identities.find(
                                   ({ id }) => id === identityFilter,
@@ -3120,11 +3624,11 @@ export function PlantScreen({
                       ...(lifecycleFilter !== "all"
                         ? [
                             {
-                              label: "Lifecycle",
+                              label: t("plantScreen.lifecycle"),
                               value:
                                 lifecycleFilter === "active"
-                                  ? "Active"
-                                  : "History",
+                                  ? t("plantScreen.active")
+                                  : t("plantScreen.history"),
                               onRemove: () => {
                                 setLifecycleFilter("all");
                               },
@@ -3134,9 +3638,11 @@ export function PlantScreen({
                       ...(typeFilter !== "all"
                         ? [
                             {
-                              label: "Record type",
+                              label: t("plantScreen.recordType"),
                               value:
-                                typeFilter === "plant" ? "Plants" : "Groups",
+                                typeFilter === "plant"
+                                  ? t("plantScreen.plants")
+                                  : t("plantScreen.groups"),
                               onRemove: () => {
                                 setTypeFilter("all");
                               },
@@ -3159,7 +3665,7 @@ export function PlantScreen({
                             else startCreate();
                           }}
                         >
-                          New plant or group
+                          {t("plantScreen.newPlantOrGroup")}
                         </ActionButton>
                       </>
                     }
@@ -3171,17 +3677,16 @@ export function PlantScreen({
               <div role="alert">
                 <p>{extractionRouteError}</p>
                 <ActionLink icon="back" href="#/plants">
-                  Back to Plants
+                  {t("plantScreen.backToPlantsPlain")}
                 </ActionLink>
               </div>
             )}
             {references.identities.length === 0 && (
               <div className="notice" role="status">
                 <p>
-                  A Botanical identity is required before you can record a Plant
-                  or Plant group.{" "}
-                  <a href="#/identities">Open Botanical identities</a> to add
-                  one.
+                  {t.rich("plantScreen.aBotanicalIdentityIsRequired", {
+                    a: (chunks) => <a href="#/identities">{chunks}</a>,
+                  })}
                 </p>
               </div>
             )}
@@ -3219,7 +3724,7 @@ export function PlantScreen({
                 >
                   <div className="plant-directory-heading">
                     <h3 className="sr-only" id="plant-list-title">
-                      Plants collection
+                      {t("plantScreen.plantsCollection")}
                     </h3>
                   </div>
                   <BulkToolbar
@@ -3234,20 +3739,17 @@ export function PlantScreen({
                   />
                   {records.length === 0 ? (
                     <div className="profile-empty">
-                      <h4>No Plants recorded yet</h4>
+                      <h4>{t("plantScreen.noPlantsRecordedYet")}</h4>
                       {references.identities.length > 0 && (
-                        <p>
-                          Use New plant or group to record the first Plant or
-                          Plant group.
-                        </p>
+                        <p>{t("plantScreen.useNewPlantOrGroup")}</p>
                       )}
                     </div>
                   ) : visible.length === 0 ? (
-                    <p>No Plants match this search and filter view.</p>
+                    <p>{t("plantScreen.noPlantsMatchThisSearch")}</p>
                   ) : (
                     <DirectoryRecords
                       view={presentation.view}
-                      label="Plants collection"
+                      label={t("plantScreen.plantsCollection")}
                       photoTitles={presentation.view === "gallery"}
                       listRef={directoryList}
                     >
@@ -3279,7 +3781,9 @@ export function PlantScreen({
                             <DirectoryTrigger
                               type="button"
                               className="ui-directory-trigger"
-                              description={`${lifecycleLabel(record)} · Open details`}
+                              description={t("plantScreen.openDetails", {
+                                lifecycleLabel: lifecycleLabel(record),
+                              })}
                               aria-pressed={selectedKey === recordKey(record)}
                               onClick={(event) => {
                                 if (
@@ -3300,8 +3804,8 @@ export function PlantScreen({
                                     label={
                                       value.label ??
                                       (record.kind === "plant"
-                                        ? "plant"
-                                        : "plant group")
+                                        ? t("plantScreen.plant")
+                                        : t("plantScreen.plantGroup"))
                                     }
                                     compact
 
@@ -3320,9 +3824,10 @@ export function PlantScreen({
                                 secondary={
                                   <>
                                     <BotanicalName
-                                      label={
-                                        value.botanical_identity.display_label
-                                      }
+                                      label={formatQualifiedName(
+                                        value.botanical_identity.display_label,
+                                        value.identification_qualifier,
+                                      )}
                                       scientificName={scientificNames.get(
                                         value.botanical_identity_id,
                                       )}
@@ -3332,8 +3837,8 @@ export function PlantScreen({
                                 summary={
                                   <>
                                     {record.kind === "plant"
-                                      ? "Plant"
-                                      : "Group"}
+                                      ? t("plantScreen.plantCapitalized")
+                                      : t("plantScreen.group")}
                                     {record.kind === "group" && (
                                       <strong
                                         className={
@@ -3350,7 +3855,7 @@ export function PlantScreen({
                                 status={
                                   value.lifecycle === "active" ? (
                                     <StatusBadge compactState="active">
-                                      Active
+                                      {t("plantScreen.active")}
                                     </StatusBadge>
                                   ) : (
                                     <>
@@ -3374,12 +3879,20 @@ export function PlantScreen({
                                 <ActionLink
                                   className="ui-directory-quick-action"
                                   icon="harvest"
-                                  aria-label={`Record harvest from ${recordName(value, value.botanical_identity.display_label)}`}
-                                  title="Record harvest"
+                                  aria-label={t(
+                                    "plantScreen.recordHarvestFrom",
+                                    {
+                                      recordName: recordName(
+                                        value,
+                                        value.botanical_identity.display_label,
+                                      ),
+                                    },
+                                  )}
+                                  title={t("plantScreen.recordHarvest")}
                                   href={`#/harvests?action=create&sourceType=${record.kind === "plant" ? "plant" : "plant_group"}&source=${value.id}`}
                                 >
                                   <span className="sr-only">
-                                    Record harvest
+                                    {t("plantScreen.recordHarvest")}
                                   </span>
                                 </ActionLink>
                               }
@@ -3400,7 +3913,7 @@ export function PlantScreen({
                   id={creationExpanded ? "new-plant-panel" : undefined}
                   className={`seed-detail-pane plant-detail-pane${creationExpanded ? " seed-creation-panel" : ""}`}
                   ref={creationExpanded ? creationPanelRef : undefined}
-                  aria-label="Plant detail and editor"
+                  aria-label={t("plantScreen.plantDetailAndEditor")}
                 >
                   {save.status === "success" && (
                     <div className="notice notice--success" role="status">
@@ -3412,18 +3925,21 @@ export function PlantScreen({
                   ) : detail.status === "loading" &&
                     (mobileDetail || !selected) ? (
                     <DetailLoading
-                      eyebrow="Plants"
-                      label="Loading Plant detail…"
+                      eyebrow={t("plantScreen.plants")}
+                      label={t("plantScreen.loadingPlantDetail")}
                       parents={[
-                        { label: "Collection", href: "#/dashboard" },
-                        { label: "Plants", href: "#/plants" },
+                        {
+                          label: t("plantScreen.collection"),
+                          href: "#/dashboard",
+                        },
+                        { label: t("plantScreen.plants"), href: "#/plants" },
                       ]}
                       className="plant-detail"
                     />
                   ) : detail.status === "error" &&
                     (mobileDetail || !selected) ? (
                     <div className="notice notice--error" role="alert">
-                      <p>Florabase could not load this record.</p>
+                      <p>{t("plantScreen.florabaseCouldNotLoadThis")}</p>
                       <button
                         type="button"
                         onClick={() => {
@@ -3432,7 +3948,7 @@ export function PlantScreen({
                           setDetailAttempt((value) => value + 1);
                         }}
                       >
-                        Retry detail
+                        {t("plantScreen.retryDetail")}
                       </button>
                     </div>
                   ) : selected ? (
@@ -3484,6 +4000,7 @@ export function PlantScreen({
                             );
                           }}
                           locations={references.locations}
+                          identities={references.identities}
                           headingRef={detailHeading}
                           onEventTargetRefresh={async () => {
                             try {
@@ -3498,6 +4015,27 @@ export function PlantScreen({
                           onEdit={(trigger) => {
                             startEdit(selected, trigger);
                           }}
+                          onMove={() => {
+                            setMoving(selected);
+                          }}
+                          onReidentify={(trigger) => {
+                            reidentifyTrigger.current = trigger;
+                            setReidentifying(selected);
+                          }}
+                          onIdentityCreated={(identity) => {
+                            setReferences(
+                              (current) =>
+                                current && {
+                                  ...current,
+                                  identities: [
+                                    ...current.identities.filter(
+                                      (item) => item.id !== identity.id,
+                                    ),
+                                    identity,
+                                  ],
+                                },
+                            );
+                          }}
                           onReturnToList={returnToList}
                           primaryActions={
                             selected.kind === "group" &&
@@ -3510,7 +4048,7 @@ export function PlantScreen({
                                   startExtraction(selected.value);
                                 }}
                               >
-                                Extract plant
+                                {t("plantScreen.extractPlant")}
                               </button>
                             ) : undefined
                           }
@@ -3625,7 +4163,7 @@ export function PlantScreen({
                         {selected.kind === "group" &&
                           selected.value.lifecycle !== "active" && (
                             <p className="field-help">
-                              Plants can only be extracted from an active group.
+                              {t("plantScreen.plantsCanOnlyBeExtracted")}
                             </p>
                           )}
                         {selected.kind === "plant" &&
@@ -3635,7 +4173,7 @@ export function PlantScreen({
                               aria-labelledby="reintegration-action-title"
                             >
                               <h4 id="reintegration-action-title">
-                                Original Plant group
+                                {t("plantScreen.originalPlantGroup")}
                               </h4>
                               <p>
                                 <a
@@ -3643,23 +4181,27 @@ export function PlantScreen({
                                 >
                                   {recordName(
                                     selected.value.originating_plant_group,
-                                    "Unlabelled plant group",
+                                    t("plantScreen.unlabelledPlantGroup"),
                                   )}
                                 </a>
                               </p>
                               {selected.value.lifecycle === "reintegrated" ? (
                                 <p>
-                                  This Plant has been reintegrated and remains
-                                  available as historical extraction evidence.
+                                  {t(
+                                    "plantScreen.thisPlantHasBeenReintegrated",
+                                  )}
                                 </p>
                               ) : reintegration.status === "loading" ? (
                                 <p role="status">
-                                  Checking reintegration eligibility…
+                                  {t(
+                                    "plantScreen.checkingReintegrationEligibility",
+                                  )}
                                 </p>
                               ) : reintegration.status === "error" ? (
                                 <p role="alert">
-                                  Florabase could not check reintegration
-                                  eligibility.
+                                  {t(
+                                    "plantScreen.florabaseCouldNotCheckReintegration",
+                                  )}
                                 </p>
                               ) : reintegration.status === "ready" ? (
                                 <>
@@ -3678,12 +4220,15 @@ export function PlantScreen({
                                   {reintegration.eligibility.status ===
                                     "confirmation_required" && (
                                     <p>
-                                      {
-                                        reintegration.eligibility
-                                          .retained_observations.length
-                                      }{" "}
-                                      observation(s) will remain on this
-                                      historical Plant.
+                                      {t(
+                                        "plantScreen.observationSWillRemainOn",
+                                        {
+                                          length: String(
+                                            reintegration.eligibility
+                                              .retained_observations.length,
+                                          ),
+                                        },
+                                      )}
                                     </p>
                                   )}
                                   <button
@@ -3702,7 +4247,7 @@ export function PlantScreen({
                                       setReintegrationOpen(true);
                                     }}
                                   >
-                                    Reintegrate into group
+                                    {t("plantScreen.reintegrateIntoGroup")}
                                   </button>
                                 </>
                               ) : null}
@@ -3765,30 +4310,24 @@ export function PlantScreen({
                     }}
                   >
                     <h3 id="reintegration-title">
-                      Reintegrate into original group?
+                      {t("plantScreen.reintegrateIntoOriginalGroup")}
                     </h3>
+                    <p>{t("plantScreen.thisPlantWillStopBeing")}</p>
                     <p>
-                      This Plant will stop being an active individual. Its
-                      identity, lineage, notes, and recorded history will remain
-                      available.
-                    </p>
-                    <p>
-                      Florabase will restore the recorded pre-extraction state
-                      of{" "}
+                      {t("plantScreen.florabaseWillRestoreTheRecorded")}{" "}
                       <strong>
                         {recordName(
                           selected.value.originating_plant_group,
-                          "Unlabelled plant group",
+                          t("plantScreen.unlabelledPlantGroup"),
                         )}
                       </strong>{" "}
-                      and add one reintegration record to that group.
+                      {t("plantScreen.andAddOneReintegrationRecord")}
                     </p>
                     {reintegration.eligibility.status ===
                       "confirmation_required" && (
                       <div className="notice">
                         <p>
-                          Confirm that these observations should remain attached
-                          to the historical Plant:
+                          {t("plantScreen.confirmThatTheseObservationsShould")}
                         </p>
                         <ul>
                           {reintegration.eligibility.retained_observations.map(
@@ -3817,11 +4356,11 @@ export function PlantScreen({
                         onClick={() => void submitReintegration()}
                       >
                         {reintegrationMutation.status === "saving"
-                          ? "Reintegrating…"
+                          ? t("plantScreen.reintegrating")
                           : reintegration.eligibility.status ===
                               "confirmation_required"
-                            ? "Confirm and reintegrate"
-                            : "Reintegrate Plant"}
+                            ? t("plantScreen.confirmAndReintegrate")
+                            : t("plantScreen.reintegratePlant")}
                       </button>
                       <button
                         type="button"
@@ -3831,7 +4370,7 @@ export function PlantScreen({
                           setReintegrationOpen(false);
                         }}
                       >
-                        Cancel
+                        {t("plantScreen.cancel")}
                       </button>
                     </div>
                   </div>
@@ -3885,18 +4424,17 @@ export function PlantScreen({
                 >
                   <h3 id="transfer-title">
                     {transferTarget.kind === "plant"
-                      ? "Transfer"
-                      : "Transfer group"}
+                      ? t("plantScreen.transfer")
+                      : t("plantScreen.transferGroup")}
                   </h3>
                   <p>
                     {transferTarget.kind === "plant"
-                      ? "This Plant will leave the active collection but remain fully available in history."
-                      : "The entire Plant group will leave the active collection. Its quantity and historical record will be preserved."}
+                      ? t("plantScreen.thisPlantWillLeaveThe")
+                      : t("plantScreen.theEntirePlantGroupWill")}
                   </p>
                   {transferTarget.kind === "group" && (
                     <p className="notice">
-                      There is no partial group transfer. To transfer one
-                      individual, cancel and extract it as a Plant first.
+                      {t("plantScreen.thereIsNoPartialGroup")}
                     </p>
                   )}
                   <form
@@ -3905,13 +4443,15 @@ export function PlantScreen({
                   >
                     <PartialDateField
                       id="transfer-date"
-                      label="Transfer date"
+                      label={t("plantScreen.transferDate")}
                       value={transferDate}
                       disabled={transferState.status === "saving"}
                       onChange={setTransferDate}
                     />
                     <div className="field">
-                      <label htmlFor="transfer-recipient">Recipient</label>
+                      <label htmlFor="transfer-recipient">
+                        {t("plantScreen.recipient")}
+                      </label>
                       <input
                         id="transfer-recipient"
                         autoFocus
@@ -3924,7 +4464,9 @@ export function PlantScreen({
                       />
                     </div>
                     <div className="field">
-                      <label htmlFor="transfer-notes">Notes</label>
+                      <label htmlFor="transfer-notes">
+                        {t("plantScreen.notes")}
+                      </label>
                       <textarea
                         id="transfer-notes"
                         value={transferNotes}
@@ -3945,10 +4487,10 @@ export function PlantScreen({
                         disabled={transferState.status === "saving"}
                       >
                         {transferState.status === "saving"
-                          ? "Transferring…"
+                          ? t("plantScreen.transferring")
                           : transferTarget.kind === "plant"
-                            ? "Transfer Plant"
-                            : "Transfer entire group"}
+                            ? t("plantScreen.transferPlant")
+                            : t("plantScreen.transferEntireGroup")}
                       </button>
                       <button
                         type="button"
@@ -3958,7 +4500,7 @@ export function PlantScreen({
                           setTransferTarget(null);
                         }}
                       >
-                        Cancel
+                        {t("plantScreen.cancel")}
                       </button>
                     </div>
                   </form>
@@ -3967,6 +4509,73 @@ export function PlantScreen({
             )}
           </div>
           {edit.modal && editor}
+          {moving && (
+            <MoveDialog
+              targets={[
+                {
+                  kind: moving.kind === "plant" ? "plant" : "plant_group",
+                  id: moving.value.id,
+                },
+              ]}
+              onDone={(result) => {
+                const target = moving;
+                setMoving(null);
+                if (!result) return;
+                void refreshEventTarget(target.kind, target.value.id)
+                  .then(() => {
+                    const moved = result.results[0];
+                    setForm((current) => ({
+                      ...current,
+                      locationId: moved.to_location.id,
+                    }));
+                  })
+                  .finally(() => {
+                    setReversalRevision((value) => value + 1);
+                  });
+              }}
+            />
+          )}
+          {reidentifying && (
+            <ReidentifyDialog
+              kind={reidentifying.kind === "plant" ? "plant" : "plant_group"}
+              recordId={reidentifying.value.id}
+              recordLabel={recordName(
+                reidentifying.value,
+                reidentifying.kind === "plant"
+                  ? t("plantScreen.unlabelledPlant")
+                  : t("plantScreen.unlabelledPlantGroup"),
+              )}
+              currentIdentityId={reidentifying.value.botanical_identity_id}
+              identities={references.identities}
+              returnFocusTo={reidentifyTrigger}
+              onClose={() => {
+                setReidentifying(null);
+              }}
+              onSaved={() => {
+                const target = reidentifying;
+                setReidentifying(null);
+                void refreshEventTarget(target.kind, target.value.id).finally(
+                  () => {
+                    setReversalRevision((value) => value + 1);
+                  },
+                );
+              }}
+              onIdentityCreated={(identity) => {
+                setReferences(
+                  (current) =>
+                    current && {
+                      ...current,
+                      identities: [
+                        ...current.identities.filter(
+                          (item) => item.id !== identity.id,
+                        ),
+                        identity,
+                      ],
+                    },
+                );
+              }}
+            />
+          )}
         </>
       }
     />

@@ -1,5 +1,9 @@
 import type { components } from "../api/schema";
 import { requestJson, type ProtectedRequestCapability } from "../auth/api";
+import { getT } from "../i18n";
+import { settingsCatalog } from "../i18n/catalogs/settings";
+const t = getT(settingsCatalog);
+
 export type ApplicationSettings =
   components["schemas"]["ApplicationSettingsValue"];
 export type SystemReferences =
@@ -46,5 +50,4 @@ export async function savePublicQrBaseUrl(
     capability,
   );
 }
-export const publicQrValidationMessage =
-  "Use an HTTP(S) scheme and authority only, with no credentials, path, query or fragment (maximum 200 characters).";
+export const publicQrValidationMessage = t("api.useAnHttpSScheme");

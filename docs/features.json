@@ -330,6 +330,21 @@
       "status": "implemented"
     },
     {
+      "id": "ENG-04",
+      "category": "infrastructure",
+      "description": "Attach a request identifier to every HTTP response, structured logs, and unhandled-error diagnostics",
+      "acceptance_criteria": [
+        "Every HTTP response carries a validated or generated X-Request-ID header",
+        "An unhandled server error writes one structured ERROR log entry containing that identifier and no credential, and returns the identifier in the 500 JSON response",
+        "The frontend error view displays the request identifier with a copy action for 5xx failures"
+      ],
+      "dependencies": [
+        "SECURITY-002"
+      ],
+      "priority": "P3",
+      "status": "implemented"
+    },
+    {
       "id": "DOMAIN-001",
       "category": "domain",
       "description": "Define the first BotanicalIdentity aggregate contract",
@@ -422,6 +437,27 @@
       ],
       "priority": "P1",
       "status": "verified"
+    },
+    {
+      "id": "IDENTIFICATION-001",
+      "category": "collection",
+      "description": "Append-only botanical identification history, re-identification workflow, and provisional qualifiers (cf., aff., sp., provisional) for Plant, PlantGroup, SeedLot, and VegetativeLot",
+      "acceptance_criteria": [
+        "Migration 20261128_0051 creates the append-only identifications table with single-target CHECK, partial unique current-row indexes, deferred cache-coherence triggers keeping botanical_identity_id in sync, honest backfill without invented dates, and lossless golden 0050 -> 0051 -> 0050 -> 0051 round-trip",
+        "Protected /api/v1/{kind}/{id}/identifications endpoints support listing newest-first history, re-identifying (including same-taxon confirmation), correcting latest metadata, and deleting the latest non-backfilled determination to restore the prior identity; PUT identity edits append basis=unknown; all material creation, lineage, import, merge, and propagation-reversal paths keep identification history consistent",
+        "Record overviews show the Identification card with History (n), honest backfilled-row wording, and Re-identify... dialog reusing ReferencePicker and quick-create identity; record edit forms display identity read-only with a Re-identify... link; provisional qualifiers render next to taxon names across record directories, details, and labels without changing BotanicalIdentity",
+        "Backend unit, PostgreSQL integration, migration round-trip, golden dataset, frontend component, and UAT comprehensive seed checks pass alongside canonical FULL verification"
+      ],
+      "dependencies": [
+        "IDENTITY-001",
+        "PLANT-002",
+        "SEED-002",
+        "CUTTING-001",
+        "TAXONOMY-001",
+        "UX-ENTRY-002"
+      ],
+      "priority": "P2",
+      "status": "implemented"
     },
     {
       "id": "ATTACHMENT-001",
@@ -862,6 +898,25 @@
         "UX-DATE-001"
       ],
       "priority": "P3",
+      "status": "implemented"
+    },
+    {
+      "id": "MOVE-001",
+      "category": "bulk",
+      "description": "Unified dated Move for every material record (Plant, PlantGroup, SeedLot, Sowing, Stored material, cuttings lot) with a reason and a per-record movement history, from the record, a bulk selection or a QR scan",
+      "acceptance_criteria": [
+        "Migration 20261129_0052 creates material_movements (single-target CHECK, partial occurred_on, reason, batch id, actor) for SeedLot, Sowing, Stored material and cuttings lots and records movement_history_started_at; Plants and PlantGroups keep Movement Events; no backfill of earlier moves",
+        "POST /api/v1/moves/preview and POST /api/v1/moves apply one dated, optionally reasoned move atomically with the bulk preview contract and stale-version refusal; bulk location delegates to the same service and gains cuttings lots; GET /api/v1/{kind}/{id}/moves lists newest-first history with derived from-location for Plant Events and honest recorded-since wording",
+        "Edit forms show the Location read-only with Move...; ordinary PUT location changes are recorded as an Edited move (Plants through the Journal movement path), a collapsed warned Correct location without history sends location_correction and records nothing, and clearing a location records nothing",
+        "One shared Move dialog (date Today by default, never undated, optional reason, preview, result) serves record pages, every bulk selection including cuttings lots, and the native QR scan sheet; each record Overview shows its Moves history",
+        "Backend unit, PostgreSQL integration (all six kinds, scope, stale, Edited/correction, out-of-order partial dates, delete guards), migration round-trip, data-export contract and frontend component tests pass"
+      ],
+      "dependencies": [
+        "BULK-002",
+        "LOCATION-001",
+        "MOBILE-005"
+      ],
+      "priority": "P2",
       "status": "implemented"
     },
     {
@@ -1693,6 +1748,42 @@
       "status": "verified"
     },
     {
+      "id": "CROSS-001",
+      "category": "lineage",
+      "description": "Record crosses (pollinations) with seed and pollen parents (collection record, external parent, open, unknown or self), link harvested seed lots to a cross, extend lineage integrity to pollen edges and render a two-parent pedigree",
+      "acceptance_criteria": [
+        "Migration 20261129_0053 adds external_parents and crosses with CHECK constraints (single seed parent, pollen_kind/column consistency, explicit non-self ID check, partial occurred_on) and seed_lots.cross_id with composite FKs enforcing that the seed parent is the producer, plus pollen edges in florabase_lineage_has_cycle and triggers with exact 0047 downgrade restoration",
+        "Crosses API (/api/v1/crosses, /api/v1/external-parents) supports create, list, detail, optimistic-lock update, delete guards, harvest-conversion cross_id linkage and reversal status recomputation (reverts harvested to set when no non-reversed seed lot remains), plus propagation-reversal and plant-reintegration blockers",
+        "Lineage explorer keeps the linear upstream path on the seed line with a cross evidence block on seed-lot nodes, carries role on descendants, identity graph and data export, and GET /api/v1/{plants|plant-groups|seed-lots}/{id}/pedigree?generations=2..6 returns a bounded two-parent pedigree in at most 9 statements",
+        "Plant and PlantGroup screens offer Record a cross… and a Crosses card with manual status updates, Harvest conversion offers From a cross? when eligible crosses exist, SeedLot Overview shows its Cross facts, and Plant/PlantGroup/SeedLot Lineage tabs render the PedigreePanel with generations select, leaves, repeated-ancestor notes and truncation notice",
+        "Backend unit and PostgreSQL integration tests, data-export contract, golden dataset pins, ADR 0013 and frontend component tests pass"
+      ],
+      "dependencies": [
+        "LINEAGE-004",
+        "HARVEST-002"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
+      "id": "ACQUISITION-001",
+      "category": "lineage",
+      "description": "Record acquisitions with ITF2 provenance (W/Z/G/U), accession numbers with an optional {year}-{seq} template, collector, collector number and permit text, linked to plants, plant groups, seed lots and cuttings lots and inherited along primary lineage, with a question-first \"Where did it come from?\" create form",
+      "acceptance_criteria": [
+        "Migration 20261129_0054 adds acquisitions (case-insensitive unique accession number, ITF2 type CHECK, partial received date, house text CHECKs), accession_sequences, nullable acquisition_id with ON DELETE RESTRICT on the four material tables guarded by a no-acquisition-on-derived-record CHECK, and application_settings.accession_template with a template CHECK; downgrade drops them without touching origin columns",
+        "Acquisitions API (/api/v1/acquisitions) supports list with search and ITF2 filter, accession preview, create with template allocation that is gap-free under rollback and concurrent creates, detail with linked materials, update, delete refused while linked, and explicit per-kind link/unlink routes refusing derived records with acquisition_on_derived_record",
+        "Material create payloads (plain create, Order purchase lot, cuttings fast-create) accept acquisition_id or an inline acquisition; updates that would give a linked record a parent are refused; every material list and detail response carries its own or inherited acquisition resolved in one query per page along primary edges only (never the pollen edge)",
+        "Create forms for plants, plant groups, seed lots and cuttings open with Where did it come from? and send the same origin payload as before for each answer (wild plant = other with empty detail plus a W acquisition, shown as Collected in the wild); edit forms add Change/Unlink; Sourcing gains an Acquisitions page with numbering template; labels add one Accession line; search and data export include acquisitions",
+        "Backend unit and PostgreSQL integration tests (allocation, uniqueness, derived refusal, inheritance, concurrency, migration roundtrip, API acceptance), payload-equality frontend tests per answer, data-export contract, golden pins, ADR 0014 and user guide pass"
+      ],
+      "dependencies": [
+        "CROSS-001",
+        "LINEAGE-004"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "ENRICHMENT-001",
       "category": "enrichment",
       "description": "Add reviewable Kew WCVP source-backed structured native-range proposals with explicit selective Apply",
@@ -1888,6 +1979,27 @@
       ],
       "priority": "P3",
       "status": "planned"
+    },
+    {
+      "id": "DATA-EXPORT-001",
+      "category": "transfer",
+      "description": "Export the whole collection as one streamed ZIP of per-table CSV files with manifest and README, optionally with photo files; an exit/portability guarantee that is neither a backup nor a re-import format (re-import stays TRANSFER-001)",
+      "acceptance_criteria": [
+        "GET /api/v1/exports/full.zip (authenticated, same permission as the per-type CSV export) streams a zip64 ZIP from one read-only REPEATABLE READ snapshot with one UTF-8 BOM RFC 4180 CSV per exported table, lineage_edges.csv, manifest.json (version, Alembic revision, UTC time, per-file rows and SHA-256, include-files flag) and README.txt",
+        "data_export/registry.py lists every exported table, and contract tests fail when a model or database table is neither exported nor EXCLUDED with a reason, or when an exported table gains an unreviewed column",
+        "Users, sessions, login throttles, undo receipts, provider caches and native-range evidence are excluded; account ids become display names and no password hash, token digest or storage key appears in the archive",
+        "Rows are ordered by (created_at, id) and entries carry a fixed timestamp, so two exports of unchanged data differ only in manifest.json; partial dates keep ISO value plus precision; free text uses the IMPORT-001 formula-injection protection",
+        "Optional include_files adds files/<attachment uuid>.<ext> mapped by attachments.csv with matching SHA-256; demo mode allows the export but never includes files",
+        "Tools -> Import / Export shows an Export all data card above the per-type exports with the files checkbox, a size estimate and a this-is-not-a-backup link to the backup guide"
+      ],
+      "dependencies": [
+        "IMPORT-001",
+        "LINEAGE-002",
+        "ATTACHMENT-003",
+        "DEMO-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
     },
     {
       "id": "INTEGRATION-001",
@@ -3142,6 +3254,24 @@
       "status": "implemented"
     },
     {
+      "id": "I18N-001",
+      "category": "ux",
+      "description": "User-visible frontend copy comes from English ICU message catalogs through one react-intl API (documented exceptions: data-source attributions with links and a few lookup keys), with centralised date and number formatting, a lint rule against hard-coded JSX strings and a catalog check; no translations and no language picker, and the app reads exactly as before",
+      "acceptance_criteria": [
+        "Per-area English catalogs under frontend/src/i18n/locales/en are precompiled at build time, imported only by their area so they stay in lazy chunks, and typed so a misspelt key fails tsc",
+        "getT works at module scope and without a provider; production web and native roots always mount the i18n provider, which keeps html lang in step with the active locale",
+        "User-visible JSX text, user-visible props, frontend validation messages and helper copy come from catalogs; count-dependent nouns use ICU plurals and text with elements uses rich-text messages",
+        "Dates, numbers, region names and partial dates go through i18n/format.ts with the locale each call site used before (app en-GB or device)",
+        "ESLint fails on a new literal such as <p>Hello</p> in any screen, and the catalog test fails on a missing, unused or non-literal key",
+        "The existing frontend Vitest suite passes without any test rewritten to keys, and the entry bundle grows by less than 15 kB gzip"
+      ],
+      "dependencies": [
+        "FRONTEND-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "UI-POLISH-002",
       "category": "ux",
       "description": "Batch 14 UAT polish (26/11): Seed lot Lineage tab shows recorded descendants, Today without the photo strip, Plant groups and Stored material no longer pinned in the sidebar, Lineage without the dotted canvas and with elbow-connector trees, aligned GBIF search, a longer provenance-site list kept in step with the map, and licence links served by the development server",
@@ -3746,6 +3876,23 @@
       "dependencies": [
         "MOBILE-003",
         "MOBILE-002",
+        "MOBILE-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
+      "id": "MOBILE-005",
+      "category": "mobile",
+      "description": "Native QR label scanner in the Capacitor Android app (in-repo QrScannerPlugin on CameraX + ZXing core, F-Droid clean, zero DB migration or backend changes) with post-scan quick actions, Scan next and a Scan label launcher shortcut, while keeping the PWA scanner unchanged",
+      "acceptance_criteria": [
+        "PWA unchanged: labelRoute, RecordSheet and label tests pass without edits, zero @capacitor/* in frontend/package.json, native scanner code only in a lazily imported native chunk (web isolation test) and the web bundle delta is reported",
+        "Every scanned value goes through labelRoute() unchanged (hostile values, other paths, query strings, credentials, >400 chars and non-UUID ids rejected); CAMERA is requested only on Scan, denied/permanently denied/no camera/cancel give clear messages with an Android settings hint and no retry loop",
+        "After a scan the record opens with its quick actions (Journal entry, Print label; MOVE-001 adds Move) and Scan next label; unknown or foreign-instance labels say they do not match a record on the connected server; unrecognised codes use the web wording",
+        "MobileReleaseContract allowlists CAMERA, optional camera feature, non-exported QrScanActivity and a data-free SCAN_LABEL shortcut; resolved Gradle dependencies contain no com.google.android.gms, mlkit or firebase; emulator or device evidence is recorded"
+      ],
+      "dependencies": [
+        "MOBILE-004",
         "MOBILE-001"
       ],
       "priority": "P2",

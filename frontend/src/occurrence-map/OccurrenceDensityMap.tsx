@@ -14,6 +14,9 @@ import { mapRuntimeConfig } from "../provenance-map/config";
 import { loadGeometry } from "../native-ranges/geometry";
 import { occurrenceTileUrl } from "./api";
 import { EvidenceTiles, type TileStatus } from "./EvidenceTiles";
+import { getT } from "../i18n";
+import { occurrenceMapCatalog } from "../i18n/catalogs/occurrenceMap";
+const t = getT(occurrenceMapCatalog);
 
 export function OccurrenceDensityMap({
   identityId,
@@ -146,7 +149,7 @@ export function OccurrenceDensityMap({
     layer.on("tileerror", (event) => {
       update(event, true);
     });
-    layer.on("tileload tileunload", (event) => {
+    layer.on(t("occurrenceDensityMap.tileloadTileunload"), (event) => {
       update(event as TileEvent, false);
     });
     return () => {
@@ -166,21 +169,25 @@ export function OccurrenceDensityMap({
       <FullscreenButton
         active={fullscreenActive}
         toggle={toggleFullscreen}
-        label="occurrence density map"
+        label={t("occurrenceDensityMap.occurrenceDensityMap")}
       />
       <div className="occurrence-layer-status" aria-live="polite">
         {(status.failed > 0 || status.missing > 0) && (
           <div role="status" className="notice">
             <p>
               {status.failed > 0
-                ? `${String(status.failed)} GBIF tiles unavailable. `
+                ? t("occurrenceDensityMap.gbifTilesUnavailable", {
+                    failed: String(status.failed),
+                  })
                 : ""}
               {status.missing > 0
-                ? `${String(status.missing)} areas have no saved tile for this snapshot. `
+                ? t("occurrenceDensityMap.areasHaveNoSavedTile", {
+                    missing: String(status.missing),
+                  })
                 : ""}
-              Counts remain readable.
+              {t("occurrenceDensityMap.countsRemainReadable")}
               {localOnly
-                ? " Viewing local evidence only; use Refresh from GBIF to download missing areas."
+                ? t("occurrenceDensityMap.viewingLocalEvidenceOnlyUse")
                 : ""}
             </p>
             <button
@@ -190,16 +197,13 @@ export function OccurrenceDensityMap({
                 overlayRef.current?.retryFailed();
               }}
             >
-              Retry missing occurrence tiles
+              {t("occurrenceDensityMap.retryMissingOccurrenceTiles")}
             </button>
           </div>
         )}
         {basemapErrors > 0 && (
           <div className="notice" role="status">
-            <p>
-              Online basemap tiles are incomplete. Occurrence evidence is
-              separate.
-            </p>
+            <p>{t("occurrenceDensityMap.onlineBasemapTilesAreIncomplete")}</p>
             <button
               type="button"
               onClick={() => {
@@ -207,20 +211,21 @@ export function OccurrenceDensityMap({
                   tile.setAttribute("src", url);
               }}
             >
-              Retry online basemap tiles
+              {t("occurrenceDensityMap.retryOnlineBasemapTiles")}
             </button>
           </div>
         )}
         {localMapError && (
           <p role="status">
-            Local geographic context unavailable. Density and counts remain
-            accessible.
+            {t("occurrenceDensityMap.localGeographicContextUnavailableDensity")}
           </p>
         )}
       </div>
       <div
         ref={containerRef}
-        aria-label="Interactive GBIF occurrence-record density map"
+        aria-label={t(
+          "occurrenceDensityMap.interactiveGbifOccurrenceRecordDensity",
+        )}
         className="occurrence-density-map"
         role="region"
         tabIndex={0}
@@ -235,9 +240,9 @@ export function OccurrenceDensityMap({
               setOnline(event.target.checked);
             }}
           />{" "}
-          Online basemap{" "}
+          {t("occurrenceDensityMap.onlineBasemap")}{" "}
           <span className="field-help">
-            Optional · sends your IP and viewed area to the configured provider.
+            {t("occurrenceDensityMap.optionalSendsYourIpAnd")}
           </span>
         </label>
       )}

@@ -59,7 +59,7 @@ def apply(
 ) -> BulkLocationResult:
     require_owner(actor)
     try:
-        result = service.apply(database, payload)
+        result = service.apply(database, payload, actor_user_id=actor.user_id)
         database.commit()
         return result
     except (

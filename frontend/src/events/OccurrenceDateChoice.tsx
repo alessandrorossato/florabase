@@ -3,6 +3,9 @@ import { FieldLabel } from "../components/FieldLabel";
 import { localDay } from "../schedule/calendar";
 import { PartialDateField } from "../seed-lots/PartialDateField";
 import type { PartialDate } from "../seed-lots/api";
+import { getT } from "../i18n";
+import { eventsCatalog } from "../i18n/catalogs/events";
+const t = getT(eventsCatalog);
 
 export type DateChoice = "unset" | "today" | "other" | "unknown";
 
@@ -51,7 +54,11 @@ export function OccurrenceDateChoice({
   useEffect(() => {
     first.current?.setCustomValidity(
       choice === "unset"
-        ? `Choose when this happened: Today${unknownUnavailable ? " or Another date" : ", Another date or Date unknown"}.`
+        ? t("occurrenceDateChoice.chooseWhenThisHappenedToday", {
+            value: unknownUnavailable
+              ? t("occurrenceDateChoice.orAnotherDate")
+              : t("occurrenceDateChoice.anotherDateOrDateUnknown"),
+          })
         : "",
     );
   }, [choice, unknownUnavailable]);
@@ -90,12 +97,14 @@ export function OccurrenceDateChoice({
   return (
     <fieldset className="partial-date partial-date--stacked occurrence-date-choice">
       <FieldLabel as="legend" required>
-        When did it happen?
+        {t("occurrenceDateChoice.whenDidItHappen")}
       </FieldLabel>
       <div className="occurrence-date-choices">
-        {option("today", `Today, ${today}`, { ref: first })}
-        {option("other", "Another date")}
-        {option("unknown", "Date unknown", {
+        {option("today", t("occurrenceDateChoice.today", { today }), {
+          ref: first,
+        })}
+        {option("other", t("occurrenceDateChoice.anotherDate"))}
+        {option("unknown", t("occurrenceDateChoice.dateUnknown"), {
           reason: Boolean(unknownUnavailable),
         })}
       </div>
@@ -106,18 +115,18 @@ export function OccurrenceDateChoice({
       )}
       {choice === "unset" && (
         <p className="field-help">
-          Choose one. Florabase never fills in a date you did not give.
+          {t("occurrenceDateChoice.chooseOneFlorabaseNeverFills")}
         </p>
       )}
       {choice === "today" && (
         <p className="field-help">
-          Today is your device’s calendar day, recorded as a complete date.
+          {t("occurrenceDateChoice.todayIsYourDeviceS")}
         </p>
       )}
       {choice === "other" && (
         <PartialDateField
           id={id}
-          label="Occurrence date"
+          label={t("occurrenceDateChoice.occurrenceDate")}
           value={value}
           disabled={disabled}
           onChange={onChange}
@@ -126,8 +135,7 @@ export function OccurrenceDateChoice({
       )}
       {choice === "unknown" && (
         <p className="field-help">
-          Saved without an occurrence date. Recording time is kept separately
-          and is never shown as when it happened.
+          {t("occurrenceDateChoice.savedWithoutAnOccurrenceDate")}
         </p>
       )}
     </fieldset>

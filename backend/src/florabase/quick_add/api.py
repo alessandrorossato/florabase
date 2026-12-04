@@ -39,7 +39,7 @@ def quick_add_plant(
     """Add a Plant or PlantGroup, creating its identity and WFO link when needed, atomically."""
     require_owner(actor)
     try:
-        result = quick_add(database, payload, source)
+        result = quick_add(database, payload, source, actor_user_id=actor.user_id)
     except QuickAddError as error:
         raise HTTPException(error.status, {"code": error.code, "message": error.message}) from error
     except PlantReferenceNotFoundError as error:

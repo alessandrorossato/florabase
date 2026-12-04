@@ -3,6 +3,9 @@ import type { ProtectedRequestCapability } from "../auth/api";
 import type { BotanicalIdentityResponse } from "../botanical-identities/api";
 import { FieldLabel } from "../components/FieldLabel";
 import { searchNames, type Candidate } from "../taxonomy/api";
+import { getT } from "../i18n";
+import { quickAddCatalog } from "../i18n/catalogs/quickAdd";
+const t = getT(quickAddCatalog);
 
 /** What the typed name resolves to when the plant is added. */
 export type NameChoice =
@@ -135,19 +138,25 @@ export function QuickAddNameField({
 
   const status =
     choice.kind === "existing"
-      ? `Uses your identity ${choice.identity.display_label}.`
+      ? t("nameField.usesYourIdentity", {
+          display_label: choice.identity.display_label,
+        })
       : choice.kind === "wfo"
-        ? `Linked to WFO ${choice.candidate.taxon.scientific_name} ${choice.candidate.taxon.authorship} (${choice.candidate.taxon.taxonomic_status}). An identity you already have with this name is reused.`
+        ? t("nameField.linkedToWfoAnIdentity", {
+            scientific_name: choice.candidate.taxon.scientific_name,
+            authorship: choice.candidate.taxon.authorship,
+            taxonomic_status: choice.candidate.taxon.taxonomic_status,
+          })
         : prefix
           ? wfo?.unavailable
-            ? "WFO suggestions are unavailable. The name is saved as typed, without a WFO link."
-            : "New identity saved as typed, without a WFO link. Pick a suggestion to link it."
-          : "Type at least two letters for suggestions.";
+            ? t("nameField.wfoSuggestionsAreUnavailableThe")
+            : t("nameField.newIdentitySavedAsTyped")
+          : t("nameField.typeAtLeastTwoLetters");
 
   return (
     <div className="field quick-add-name">
       <FieldLabel required htmlFor={inputId}>
-        Scientific name
+        {t("nameField.scientificName")}
       </FieldLabel>
       <input
         id={inputId}
@@ -181,7 +190,7 @@ export function QuickAddNameField({
       <ul
         id={listId}
         role="listbox"
-        aria-label="Name suggestions"
+        aria-label={t("nameField.nameSuggestions")}
         className="quick-add-suggestions"
         hidden={!shown}
       >
@@ -202,7 +211,7 @@ export function QuickAddNameField({
               {option.kind === "existing" ? (
                 <>
                   <span>{option.identity.display_label}</span>
-                  <small>In your collection</small>
+                  <small>{t("nameField.inYourCollection")}</small>
                 </>
               ) : (
                 <>
@@ -211,10 +220,12 @@ export function QuickAddNameField({
                     {option.candidate.taxon.authorship}
                   </span>
                   <small>
-                    WFO ·{" "}
-                    {option.candidate.taxon.taxonomic_status === "accepted"
-                      ? "accepted"
-                      : option.candidate.taxon.taxonomic_status}
+                    {t("nameField.wfo", {
+                      value:
+                        option.candidate.taxon.taxonomic_status === "accepted"
+                          ? "accepted"
+                          : option.candidate.taxon.taxonomic_status,
+                    })}
                     {familyOf(option.candidate) &&
                       ` · ${familyOf(option.candidate) ?? ""}`}
                   </small>

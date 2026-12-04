@@ -14,6 +14,9 @@ import {
   type ApplicationSettings,
 } from "./api";
 import "./settings.css";
+import { getT } from "../i18n";
+import { settingsCatalog } from "../i18n/catalogs/settings";
+const t = getT(settingsCatalog);
 
 type Load =
   | { status: "loading" }
@@ -69,7 +72,7 @@ export function MediaSettingsScreen() {
         capability,
       );
       setLoad({ status: "ready", settings: saved });
-      setMessage("Media settings saved.");
+      setMessage(t("mediaSettingsScreen.mediaSettingsSaved"));
     } catch (failure) {
       if (isExpectedAuthCancellation(failure)) return;
       if (failure instanceof ApiError && failure.status === 401)
@@ -77,8 +80,8 @@ export function MediaSettingsScreen() {
       else
         setError(
           failure instanceof ApiError && failure.status === 422
-            ? "Check the defaults. The licence URL must be an absolute HTTPS URL."
-            : "Could not save media settings. Your changes are retained. Try again.",
+            ? t("mediaSettingsScreen.checkTheDefaultsTheLicence")
+            : t("mediaSettingsScreen.couldNotSaveMediaSettings"),
         );
     } finally {
       setSaving(false);
@@ -88,14 +91,16 @@ export function MediaSettingsScreen() {
   return (
     <Page className="settings-workspace" titleId="media-settings-heading">
       <PageHeader
-        title="Media"
+        title={t("mediaSettingsScreen.media")}
         titleId="media-settings-heading"
-        eyebrow="Settings"
-        description="Defaults for new photos and media, for everyone using this Florabase."
+        eyebrow={t("mediaSettingsScreen.settings")}
+        description={t("mediaSettingsScreen.defaultsForNewPhotosAnd")}
       />
       <div className="settings-content">
         {load.status === "loading" ? (
-          <LoadingState>Loading media settings…</LoadingState>
+          <LoadingState>
+            {t("mediaSettingsScreen.loadingMediaSettings")}
+          </LoadingState>
         ) : load.status === "error" ? (
           <ErrorState
             onRetry={() => {
@@ -103,7 +108,7 @@ export function MediaSettingsScreen() {
               setAttempt((value) => value + 1);
             }}
           >
-            Could not load media settings.
+            {t("mediaSettingsScreen.couldNotLoadMediaSettings")}
           </ErrorState>
         ) : (
           <form
@@ -117,7 +122,9 @@ export function MediaSettingsScreen() {
               className="settings-panel"
               aria-labelledby="media-settings-copy"
             >
-              <h3 id="media-settings-copy">External images</h3>
+              <h3 id="media-settings-copy">
+                {t("mediaSettingsScreen.externalImages")}
+              </h3>
               <label className="checkbox-label">
                 <input
                   type="checkbox"
@@ -125,26 +132,24 @@ export function MediaSettingsScreen() {
                   defaultChecked={load.settings.media_save_local_copy_default}
                   disabled={saving}
                 />
-                Pre-select “Save a local copy” for new external images
+                {t("mediaSettingsScreen.preSelectSaveALocal")}
               </label>
               <p className="field-help">
-                This only sets the initial choice in the form. Florabase
-                downloads an external image only when you save that image with
-                the option selected; it never fetches remote images on its own.
+                {t("mediaSettingsScreen.thisOnlySetsTheInitial")}
               </p>
             </section>
             <section
               className="settings-panel"
               aria-labelledby="media-settings-credit"
             >
-              <h3 id="media-settings-credit">Your uploads</h3>
+              <h3 id="media-settings-credit">
+                {t("mediaSettingsScreen.yourUploads")}
+              </h3>
               <p className="field-help">
-                Prefilled when you upload your own photos in Media or a record’s
-                Photos. You can change them for each upload. External images
-                keep their author’s attribution and are never prefilled.
+                {t("mediaSettingsScreen.prefilledWhenYouUploadYour")}
               </p>
               <label htmlFor="media-settings-attribution">
-                Default attribution
+                {t("mediaSettingsScreen.defaultAttribution")}
               </label>
               <textarea
                 id="media-settings-attribution"
@@ -154,7 +159,7 @@ export function MediaSettingsScreen() {
                 disabled={saving}
               />
               <label htmlFor="media-settings-licence">
-                Default licence label
+                {t("mediaSettingsScreen.defaultLicenceLabel")}
               </label>
               <input
                 id="media-settings-licence"
@@ -164,7 +169,7 @@ export function MediaSettingsScreen() {
                 disabled={saving}
               />
               <label htmlFor="media-settings-licence-url">
-                Default licence URL
+                {t("mediaSettingsScreen.defaultLicenceUrl")}
               </label>
               <input
                 id="media-settings-licence-url"
@@ -188,7 +193,9 @@ export function MediaSettingsScreen() {
             )}
             <div className="actions">
               <button type="submit" disabled={saving}>
-                {saving ? "Saving…" : "Save media settings"}
+                {saving
+                  ? t("mediaSettingsScreen.saving")
+                  : t("mediaSettingsScreen.saveMediaSettings")}
               </button>
             </div>
           </form>

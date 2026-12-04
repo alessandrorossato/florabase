@@ -1,39 +1,43 @@
 import type { Activity } from "./api";
 import { localDay, validDay, validMonth } from "./calendar";
+import { getT } from "../i18n";
+import { scheduleCatalog } from "../i18n/catalogs/schedule";
+const t = getT(scheduleCatalog);
+
 export { localDay } from "./calendar";
 
 export const activityLabels = {
-  repot: "Repot",
-  water: "Water",
-  fertilize: "Fertilize",
-  move: "Move / relocate",
-  check_germination: "Check germination",
-  check_rooting: "Check rooting",
-  inspect: "Inspect",
-  harvest: "Harvest",
-  follow_up: "General follow-up",
+  repot: t("state.repot"),
+  water: t("state.water"),
+  fertilize: t("state.fertilize"),
+  move: t("state.moveRelocate"),
+  check_germination: t("state.checkGermination"),
+  check_rooting: t("state.checkRooting"),
+  inspect: t("state.inspect"),
+  harvest: t("state.harvest"),
+  follow_up: t("state.generalFollowUp"),
 } as const;
 export const targetLabels = {
-  botanical_identity: "Botanical identity",
-  seed_lot: "Seed lot",
-  sowing: "Sowing",
-  plant: "Plant",
-  plant_group: "Plant group",
-  location: "Location",
-  vegetative_lot: "Vegetative lot",
-  propagation_attempt: "Rooting attempt",
+  botanical_identity: t("state.botanicalIdentity"),
+  seed_lot: t("state.seedLot"),
+  sowing: t("state.sowing"),
+  plant: t("state.plant"),
+  plant_group: t("state.plantGroup"),
+  location: t("state.location"),
+  vegetative_lot: t("state.vegetativeLot"),
+  propagation_attempt: t("state.rootingAttempt"),
 } as const;
 export const windowLabels = {
-  all: "All dates",
-  overdue: "Overdue",
-  today: "Today",
-  next_seven_days: "Next 7 days",
-  later: "Later",
+  all: t("state.allDates"),
+  overdue: t("state.overdue"),
+  today: t("state.today"),
+  next_seven_days: t("state.next7Days"),
+  later: t("state.later"),
 } as const;
 export const statusLabels = {
-  planned: "Planned / Active",
-  completed: "Completed",
-  cancelled: "Cancelled",
+  planned: t("state.plannedActive"),
+  completed: t("state.completed"),
+  cancelled: t("state.cancelled"),
 } as const;
 export type ScheduleStatus = keyof typeof statusLabels;
 export type ActivityKind = keyof typeof activityLabels;
@@ -146,11 +150,11 @@ export function targetHref(target: { kind: TargetKind; id: string }): string {
 }
 
 export function activityState(item: Activity, today: string): string {
-  if (item.status === "completed") return "Completed";
-  if (item.status === "cancelled") return "Cancelled";
-  if (item.due_on < today) return "Planned · Overdue";
-  if (item.due_on === today) return "Planned · Due today";
-  return "Planned";
+  if (item.status === "completed") return t("state.completed");
+  if (item.status === "cancelled") return t("state.cancelled");
+  if (item.due_on < today) return t("state.plannedOverdue");
+  if (item.due_on === today) return t("state.plannedDueToday");
+  return t("state.planned");
 }
 
 /** Whole calendar days from `from` to `to` (both YYYY-MM-DD), independent of time zone. */
@@ -167,10 +171,10 @@ function dayDistance(from: string, to: string): number {
 export function activityAge(item: Activity, today: string): string | null {
   if (item.status !== "planned") return null;
   const days = dayDistance(today, item.due_on);
-  if (days === 0) return "Due today";
+  if (days === 0) return t("state.dueToday");
   if (days < 0)
     return `${String(-days)} ${days === -1 ? "day" : "days"} overdue`;
-  return `in ${String(days)} ${days === 1 ? "day" : "days"}`;
+  return t("state.inDays", { count: days });
 }
 
 /** Planning state for styling: overdue, today, upcoming, completed or cancelled. */

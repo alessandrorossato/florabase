@@ -6,6 +6,7 @@ from sqlalchemy import Select, String, case, func, literal, or_, select
 from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.orm import Session, aliased
 
+from florabase.acquisitions.model import Acquisition
 from florabase.attachments.model import Attachment
 from florabase.botanical_identities.model import BotanicalIdentity, BotanicalIdentityName
 from florabase.botanical_profiles.model import BotanicalProfile
@@ -157,6 +158,7 @@ def _branch(
             SearchKind.LOCATION: f"#/locations/{record_id}",
             SearchKind.GEOGRAPHIC_PLACE: f"#/geography?place={record_id}",
             SearchKind.PROVENANCE_SITE: f"#/geography/{record_id}",
+            SearchKind.ACQUISITION: f"#/acquisitions/{record_id}",
         }[kind]
         items.append(
             SearchHit(
@@ -719,6 +721,31 @@ def search(
                 _matches(query, Order.order_reference, order_supplier.name, Order.notes)
             )
         add(SearchKind.ORDER, statement)
+
+        # ACQUISITION-001: accession numbers and wild-collection data open the acquisition.
+        statement = select(
+            Acquisition.id.label("id"),
+            func.coalesce(Acquisition.accession_number, "Acquisition").label("title"),
+            func.concat_ws(
+                " · ",
+                func.concat("ITF2 ", Acquisition.provenance_type),
+                Acquisition.collector,
+                Acquisition.collector_number,
+            ).label("context"),
+            Acquisition.id.label("route_id"),
+            literal("").label("route_kind"),
+        )
+        if query:
+            statement = statement.where(
+                _matches(
+                    query,
+                    Acquisition.accession_number,
+                    Acquisition.collector,
+                    Acquisition.collector_number,
+                    Acquisition.permit_reference,
+                )
+            )
+        add(SearchKind.ACQUISITION, statement)
 
     return SearchResponse(
         query=query,

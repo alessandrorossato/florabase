@@ -197,6 +197,7 @@ def test_create_plants_from_sowing_batch_applies_lifecycle_only_on_last(
         sowing_id: Any,
         plant_payload: Any,
         resulting_lifecycle: str,
+        **_kwargs: Any,
     ) -> tuple[Plant, Sowing]:
         assert sowing_id == sowing.id
         calls.append((plant_payload.label, resulting_lifecycle))
@@ -331,7 +332,9 @@ def test_extract_plants_batch_guards_and_location_inheritance(
     approx_db.scalar.return_value = approx_group
     seen_fields: list[set[str]] = []
 
-    def fake_extract(_db: Any, group_id: Any, item: Any) -> tuple[Plant, PlantGroup, Any]:
+    def fake_extract(
+        _db: Any, group_id: Any, item: Any, **_kwargs: Any
+    ) -> tuple[Plant, PlantGroup, Any]:
         assert group_id == approx_group.id
         seen_fields.append(set(item.model_fields_set))
         return (

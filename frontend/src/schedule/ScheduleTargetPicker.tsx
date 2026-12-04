@@ -4,6 +4,10 @@ import { ApiError, isExpectedAuthCancellation } from "../auth/api";
 import { useAuth } from "../auth/context";
 import { listTargets, type Target, type TargetPage } from "./api";
 import type { TargetKind } from "./state";
+import { getT } from "../i18n";
+import { scheduleCatalog } from "../i18n/catalogs/schedule";
+const t = getT(scheduleCatalog);
+
 export function ScheduleTargetPicker({
   kind,
   value,
@@ -65,10 +69,10 @@ export function ScheduleTargetPicker({
     <div
       className="schedule-target-picker"
       role="group"
-      aria-label="Target record"
+      aria-label={t("scheduleTargetPicker.targetRecord")}
     >
       <label className="field">
-        Find collection record
+        {t("scheduleTargetPicker.findCollectionRecord")}
         <input
           type="search"
           value={q}
@@ -81,20 +85,20 @@ export function ScheduleTargetPicker({
       </label>
       {error ? (
         <p role="alert">
-          Could not load collection records.{" "}
+          {t("scheduleTargetPicker.couldNotLoadCollectionRecords")}{" "}
           <button
             type="button"
             onClick={() => {
               setAttempt((a) => a + 1);
             }}
           >
-            Retry records
+            {t("scheduleTargetPicker.retryRecords")}
           </button>
         </p>
       ) : page ? (
         <>
           <ReferencePicker
-            label="Target record"
+            label={t("scheduleTargetPicker.targetRecord")}
             choices={all.map((c) => ({
               id: c.id,
               label: `${c.label}${allowInactive && c.lifecycle && c.lifecycle !== "active" ? ` (${c.lifecycle})` : ""}`,
@@ -113,17 +117,20 @@ export function ScheduleTargetPicker({
           />
           <div className="schedule-target-results">
             <span>
-              {page.total} matching {page.total === 1 ? "record" : "records"}
+              {t("scheduleTargetPicker.matching", {
+                total: String(page.total),
+                value: t("scheduleTargetPicker.records", { count: page.total }),
+              })}
             </span>
             {page.total > 50 && (
               <nav
                 className="schedule-compact-nav"
-                aria-label="Target record pages"
+                aria-label={t("scheduleTargetPicker.targetRecordPages")}
               >
                 <button
                   type="button"
                   className="button--secondary"
-                  aria-label="Previous records"
+                  aria-label={t("scheduleTargetPicker.previousRecords")}
                   disabled={!offset}
                   onClick={() => {
                     setOffset((o) => Math.max(0, o - 50));
@@ -131,11 +138,15 @@ export function ScheduleTargetPicker({
                 >
                   <span aria-hidden="true">‹</span>
                 </button>
-                <span>Page {Math.floor(offset / 50) + 1}</span>
+                <span>
+                  {t("scheduleTargetPicker.page", {
+                    value: String(Math.floor(offset / 50) + 1),
+                  })}
+                </span>
                 <button
                   type="button"
                   className="button--secondary"
-                  aria-label="Next records"
+                  aria-label={t("scheduleTargetPicker.nextRecords")}
                   disabled={offset + 50 >= page.total}
                   onClick={() => {
                     setOffset((o) => o + 50);
@@ -148,7 +159,9 @@ export function ScheduleTargetPicker({
           </div>
         </>
       ) : (
-        <p role="status">Loading collection records…</p>
+        <p role="status">
+          {t("scheduleTargetPicker.loadingCollectionRecords")}
+        </p>
       )}
     </div>
   );

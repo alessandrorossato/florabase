@@ -1,0 +1,326 @@
+{
+  "source_id": "BETA-SECURITY-001",
+  "measured": "2026-12-04",
+  "scanner": "aquasec/trivy:0.69.3@sha256:bcc376de8d77cfe086a917230e818dc9f8528e3c852f7b1aff648949b6258d1c",
+  "vulnerability_db": {
+    "version": 2,
+    "updated_at": "2026-12-04T07:08:40.772872489Z"
+  },
+  "trigger": "hosted rehearsal run 47292443367 on PR #240 blocked on 7 HIGH findings in all three images after Trivy DB update",
+  "before": {
+    "origin": "local scripts/build-beta-candidate.py --security-dir on unchanged main 6022c4d1d05217317cef14552b607bb11a9a1f72",
+    "images": {
+      "postgresql": {
+        "image": "18.6-alpine-florabase.6 Dockerfile",
+        "report_sha256": "9340a644d40cd3485c0da09e9306ada6791833baf862299abcc151a9b4419adf",
+        "report_created": "2026-12-04T08:01:19.546249983Z",
+        "os": {
+          "Family": "alpine",
+          "Name": "3.24.4"
+        },
+        "index_digest": "sha256:937c9d143536e5e78859750a5bdb9332309677c041ad62aa26b3088cf3f7ee48",
+        "platform_digest": "sha256:cfa8e37823162481fa4a61b67e6d8f9bd35913a5589e4a73f4d78627140ff819",
+        "configuration_digest": "sha256:049a1c7543b7ad52d94c5f9d97ffdb1872b738761bb073d4552704b0b3850899",
+        "packages": {
+          "busybox": "1.37.0-r31",
+          "busybox-binsh": "1.37.0-r31",
+          "krb5-libs": "1.22.3-r0",
+          "libcrypto3": "3.5.9-r0",
+          "libssl3": "3.5.9-r0",
+          "libxml2": "2.13.9-r5",
+          "libxslt": "1.1.43-r4",
+          "ssl_client": "1.37.0-r31",
+          "zlib": "1.4-r0"
+        },
+        "secrets": 0,
+        "findings": [
+          {
+            "id": "CVE-2026-140044",
+            "severity": "HIGH",
+            "package": "busybox",
+            "installed": "1.37.0-r31",
+            "fixed": "1.37.0-r32"
+          },
+          {
+            "id": "CVE-2026-140044",
+            "severity": "HIGH",
+            "package": "busybox-binsh",
+            "installed": "1.37.0-r31",
+            "fixed": "1.37.0-r32"
+          },
+          {
+            "id": "CVE-2026-107494",
+            "severity": "HIGH",
+            "package": "libcrypto3",
+            "installed": "3.5.9-r0",
+            "fixed": "3.5.10-r0"
+          },
+          {
+            "id": "CVE-2026-124709",
+            "severity": "HIGH",
+            "package": "libcrypto3",
+            "installed": "3.5.9-r0",
+            "fixed": "3.5.9-r2"
+          },
+          {
+            "id": "CVE-2026-107494",
+            "severity": "HIGH",
+            "package": "libssl3",
+            "installed": "3.5.9-r0",
+            "fixed": "3.5.10-r0"
+          },
+          {
+            "id": "CVE-2026-124709",
+            "severity": "HIGH",
+            "package": "libssl3",
+            "installed": "3.5.9-r0",
+            "fixed": "3.5.9-r2"
+          },
+          {
+            "id": "CVE-2026-140044",
+            "severity": "HIGH",
+            "package": "ssl_client",
+            "installed": "1.37.0-r31",
+            "fixed": "1.37.0-r32"
+          }
+        ]
+      },
+      "backend": {
+        "image": "backend runtime Dockerfile (unchanged main)",
+        "report_sha256": "f83fec956c5cc0076ce73541b5a0c9aa56cf766bccda0e81ebcdea6c62155b5f",
+        "report_created": "2026-12-04T08:01:16.104715253Z",
+        "os": {
+          "Family": "alpine",
+          "Name": "3.24.3"
+        },
+        "index_digest": "sha256:dc053185aedaac8e59bdf6678d209e34d7ff95e790ff60f77cdfa63990ba1c81",
+        "platform_digest": "sha256:aa6859c3154d2e021660b46173c6a10d1d3100d58eb85dca5b3cb38a01089080",
+        "configuration_digest": "sha256:6389583b16e48598c230a7a00a54d992c1411b278ef37209acbf9b8d8e2c5a75",
+        "packages": {
+          "busybox": "1.37.0-r31",
+          "busybox-binsh": "1.37.0-r31",
+          "libcrypto3": "3.5.9-r0",
+          "libssl3": "3.5.9-r0",
+          "postgresql18-client": "18.7-r0",
+          "ssl_client": "1.37.0-r31",
+          "zlib": "1.4-r0"
+        },
+        "secrets": 0,
+        "findings": [
+          {
+            "id": "CVE-2026-140044",
+            "severity": "HIGH",
+            "package": "busybox",
+            "installed": "1.37.0-r31",
+            "fixed": "1.37.0-r32"
+          },
+          {
+            "id": "CVE-2026-140044",
+            "severity": "HIGH",
+            "package": "busybox-binsh",
+            "installed": "1.37.0-r31",
+            "fixed": "1.37.0-r32"
+          },
+          {
+            "id": "CVE-2026-107494",
+            "severity": "HIGH",
+            "package": "libcrypto3",
+            "installed": "3.5.9-r0",
+            "fixed": "3.5.10-r0"
+          },
+          {
+            "id": "CVE-2026-124709",
+            "severity": "HIGH",
+            "package": "libcrypto3",
+            "installed": "3.5.9-r0",
+            "fixed": "3.5.9-r2"
+          },
+          {
+            "id": "CVE-2026-107494",
+            "severity": "HIGH",
+            "package": "libssl3",
+            "installed": "3.5.9-r0",
+            "fixed": "3.5.10-r0"
+          },
+          {
+            "id": "CVE-2026-124709",
+            "severity": "HIGH",
+            "package": "libssl3",
+            "installed": "3.5.9-r0",
+            "fixed": "3.5.9-r2"
+          },
+          {
+            "id": "CVE-2026-140044",
+            "severity": "HIGH",
+            "package": "ssl_client",
+            "installed": "1.37.0-r31",
+            "fixed": "1.37.0-r32"
+          }
+        ]
+      },
+      "frontend": {
+        "image": "frontend runtime Dockerfile (unchanged main)",
+        "report_sha256": "7e4d5805adfcf12eee348b0f4e36999ce47c6a1ee6f2bc5df9c7137828eb0c05",
+        "report_created": "2026-12-04T08:01:16.70367581Z",
+        "os": {
+          "Family": "alpine",
+          "Name": "3.24.4"
+        },
+        "index_digest": "sha256:e7e31b0fee4cedb07c5e94347d6ff2654cd18df252a9866f3fc70c1c55bc04a9",
+        "platform_digest": "sha256:cce34ba64c62d9bc0c1415c2e3954dd7f820f0c5300fec1ce528a14896f2262e",
+        "configuration_digest": "sha256:c171f56f55d98e1f7c7a2f193b18f58f7b5e20ef44fdc4e0c2289dd4e0d07527",
+        "packages": {
+          "busybox": "1.37.0-r31",
+          "busybox-binsh": "1.37.0-r31",
+          "libcrypto3": "3.5.9-r0",
+          "libssl3": "3.5.9-r0",
+          "musl": "1.2.6-r3",
+          "musl-utils": "1.2.6-r3",
+          "nginx": "1.30.7-r1",
+          "ssl_client": "1.37.0-r31",
+          "zlib": "1.4-r0"
+        },
+        "secrets": 0,
+        "findings": [
+          {
+            "id": "CVE-2026-140044",
+            "severity": "HIGH",
+            "package": "busybox",
+            "installed": "1.37.0-r31",
+            "fixed": "1.37.0-r32"
+          },
+          {
+            "id": "CVE-2026-140044",
+            "severity": "HIGH",
+            "package": "busybox-binsh",
+            "installed": "1.37.0-r31",
+            "fixed": "1.37.0-r32"
+          },
+          {
+            "id": "CVE-2026-107494",
+            "severity": "HIGH",
+            "package": "libcrypto3",
+            "installed": "3.5.9-r0",
+            "fixed": "3.5.10-r0"
+          },
+          {
+            "id": "CVE-2026-124709",
+            "severity": "HIGH",
+            "package": "libcrypto3",
+            "installed": "3.5.9-r0",
+            "fixed": "3.5.9-r2"
+          },
+          {
+            "id": "CVE-2026-107494",
+            "severity": "HIGH",
+            "package": "libssl3",
+            "installed": "3.5.9-r0",
+            "fixed": "3.5.10-r0"
+          },
+          {
+            "id": "CVE-2026-124709",
+            "severity": "HIGH",
+            "package": "libssl3",
+            "installed": "3.5.9-r0",
+            "fixed": "3.5.9-r2"
+          },
+          {
+            "id": "CVE-2026-140044",
+            "severity": "HIGH",
+            "package": "ssl_client",
+            "installed": "1.37.0-r31",
+            "fixed": "1.37.0-r32"
+          }
+        ]
+      }
+    }
+  },
+  "after": {
+    "origin": "local dirty-tree scripts/build-beta-candidate.py --security-dir on branch fix/alpine-openssl-busybox (base 6022c4d1d05217317cef14552b607bb11a9a1f72); local postgres build path yields a different index digest than the deterministic pinned identity",
+    "images": {
+      "postgresql": {
+        "image": "18.6-alpine-florabase.7 Dockerfile",
+        "report_sha256": "d296c14d5efeb03959f3db40ac79b477405e6c8f8d454a6929daaba87f708c8f",
+        "report_created": "2026-12-04T08:07:05.302720159Z",
+        "os": {
+          "Family": "alpine",
+          "Name": "3.24.4"
+        },
+        "index_digest": "sha256:42fb67699368229149e1265ba82ab136df6156db854465c7fedacce28f0c4051",
+        "platform_digest": "sha256:1b06f0a64f2a413d8aa80e980ec7169c6132aa6664fca45377e07418d7e52d11",
+        "configuration_digest": "sha256:cbd0626b72f1e262f039840499fbac355a38ef71c6977bfa679323a7157fa94d",
+        "packages": {
+          "busybox": "1.37.0-r32",
+          "busybox-binsh": "1.37.0-r32",
+          "krb5-libs": "1.22.3-r0",
+          "libcrypto3": "3.5.10-r0",
+          "libssl3": "3.5.10-r0",
+          "libxml2": "2.13.9-r5",
+          "libxslt": "1.1.43-r4",
+          "ssl_client": "1.37.0-r32",
+          "zlib": "1.4-r0"
+        },
+        "secrets": 0,
+        "misconfigurations": 0,
+        "findings": []
+      },
+      "backend": {
+        "image": "backend runtime Dockerfile (with OpenSSL + BusyBox pins)",
+        "report_sha256": "08acba7d783fa860a871822d6d5d3f105c87737f72e53793a2a49feac5e9f906",
+        "report_created": "2026-12-04T08:07:01.61857624Z",
+        "os": {
+          "Family": "alpine",
+          "Name": "3.24.3"
+        },
+        "index_digest": "sha256:3812ab6cf1d64df55e4df18ff1a9d63052314fc9c5599d85b33c4cdc38e1f515",
+        "platform_digest": "sha256:e1df8d28299643f65553d2e393a2d6856a4e93b47d550059639bbb10dbc7cf77",
+        "configuration_digest": "sha256:35fce3920919dd342f05fc4b881c505a420676b4665c28b0fb7bc0b333dc79a8",
+        "packages": {
+          "busybox": "1.37.0-r32",
+          "busybox-binsh": "1.37.0-r32",
+          "libcrypto3": "3.5.10-r0",
+          "libssl3": "3.5.10-r0",
+          "postgresql18-client": "18.7-r0",
+          "ssl_client": "1.37.0-r32",
+          "zlib": "1.4-r0"
+        },
+        "secrets": 0,
+        "misconfigurations": 0,
+        "findings": []
+      },
+      "frontend": {
+        "image": "frontend runtime Dockerfile (with OpenSSL + BusyBox pins)",
+        "report_sha256": "59b2eb7e8c36be4b3f356ff25eb04585c7763b2e7e441bec93bb375255cabe04",
+        "report_created": "2026-12-04T08:07:02.199147323Z",
+        "os": {
+          "Family": "alpine",
+          "Name": "3.24.4"
+        },
+        "index_digest": "sha256:b93ed6fdaefbf39e342e5d0e27a1ece891362ef6357223d7b2dc34089eee8457",
+        "platform_digest": "sha256:72bf96eb663ce64813ff55488a563dd021189c361f67c87447b8393dc5936b97",
+        "configuration_digest": "sha256:0d0548b31ccf9ae28dfae265b0ebe65fac354f1a4bb4d5a9e0c1b48e6111e038",
+        "packages": {
+          "busybox": "1.37.0-r32",
+          "busybox-binsh": "1.37.0-r32",
+          "libcrypto3": "3.5.10-r0",
+          "libssl3": "3.5.10-r0",
+          "musl": "1.2.6-r3",
+          "musl-utils": "1.2.6-r3",
+          "nginx": "1.30.7-r1",
+          "ssl_client": "1.37.0-r32",
+          "zlib": "1.4-r0"
+        },
+        "secrets": 0,
+        "misconfigurations": 0,
+        "findings": []
+      }
+    }
+  },
+  "pinned_identity": {
+    "version": "18.6-alpine-florabase.7",
+    "index_digest": "sha256:cf0e898fb54eac6aec0672007690605c81ad80556c1a04d535e88944e9cc3fc7",
+    "platform_digest": "sha256:979631ed79e6bbd69aaad7d976e588247b011ce0ed1eef498a22f6ee61e0e807",
+    "reproduced": "three independent beta_release.py postgres-identity builds with the pinned BuildKit (--no-cache); builds 2 and 3 ran with --check and printed POSTGRES_IDENTITY_REPRODUCED"
+  },
+  "raw_reports": "Not committed: Trivy package metadata contains maintainer e-mail addresses rejected by the disclosure gate. The authoritative after report is the hosted rehearsal on the exact fix commit."
+}

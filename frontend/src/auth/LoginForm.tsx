@@ -9,6 +9,9 @@ import {
   loadDefaultDeviceLabel,
   triggerChangeServer,
 } from "./transport";
+import { getT } from "../i18n";
+import { authCatalog } from "../i18n/catalogs/auth";
+const t = getT(authCatalog);
 
 export function LoginForm() {
   const auth = useAuth();
@@ -64,12 +67,15 @@ export function LoginForm() {
     >
       {nativeMode && serverUrl && (
         <p className="intro">
-          Server: <strong>{serverUrl}</strong>
+          {t.rich("loginForm.server", {
+            serverUrl,
+            strong: (chunks) => <strong>{chunks}</strong>,
+          })}
         </p>
       )}
       <div className="field">
         <FieldLabel required htmlFor="login-name">
-          Login name
+          {t("loginForm.loginName")}
         </FieldLabel>
         <input
           id="login-name"
@@ -81,7 +87,7 @@ export function LoginForm() {
       </div>
       <div className="field">
         <FieldLabel required htmlFor="password">
-          Password
+          {t("loginForm.password")}
         </FieldLabel>
         <input
           id="password"
@@ -99,7 +105,7 @@ export function LoginForm() {
       {nativeMode && (
         <div className="field">
           <FieldLabel required htmlFor="device-label">
-            Device name
+            {t("loginForm.deviceName")}
           </FieldLabel>
           <input
             id="device-label"
@@ -126,7 +132,7 @@ export function LoginForm() {
       )}
       <div className="actions">
         <button type="submit" disabled={submitting}>
-          {submitting ? "Signing in…" : "Sign in"}
+          {submitting ? t("loginForm.signingIn") : t("loginForm.signIn")}
         </button>
         {nativeMode && canChangeServer() && (
           <button
@@ -137,7 +143,7 @@ export function LoginForm() {
               triggerChangeServer();
             }}
           >
-            Change server
+            {t("loginForm.changeServer")}
           </button>
         )}
       </div>

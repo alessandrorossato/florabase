@@ -24,7 +24,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+
         </activity>
+
+        <!-- MOBILE-005: in-app QR label scanner, only started by QrScannerPlugin. -->
+        <activity
+            android:name=".QrScanActivity"
+            android:exported="false"
+            android:theme="@style/AppTheme.NoActionBar" />
 
         <receiver
             android:name="com.capacitorjs.plugins.localnotifications.LocalNotificationRestoreReceiver"
@@ -48,6 +58,11 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- MOBILE-005: requested only when the user taps Scan label. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
     <!-- Schedule reminders use inexact alarms; strip the plugin's exact-alarm permission. -->
     <uses-permission
         android:name="android.permission.SCHEDULE_EXACT_ALARM"

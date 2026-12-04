@@ -4,6 +4,9 @@ import {
   requestJson,
   type ProtectedRequestCapability,
 } from "../auth/api";
+import { getT } from "../i18n";
+import { botanicalIdentitiesCatalog } from "../i18n/catalogs/botanicalIdentities";
+const t = getT(botanicalIdentitiesCatalog);
 
 export type BotanicalIdentityCreate =
   components["schemas"]["BotanicalIdentityCreate"];
@@ -49,40 +52,42 @@ export function conflictExistingId(error: ApiError): string | null {
 
 function fieldLabel(location: (string | number)[]): string | null {
   const field = location.at(-1);
-  if (field === "scientific_name") return "Scientific name";
-  if (field === "cultivar_name") return "Cultivar";
-  if (field === "common_name") return "Common name";
-  if (field === "authorship") return "Authorship";
-  if (field === "source_citation") return "Source citation";
+  if (field === "scientific_name") return t("api.scientificName");
+  if (field === "cultivar_name") return t("api.cultivar");
+  if (field === "common_name") return t("api.commonName");
+  if (field === "authorship") return t("api.authorship");
+  if (field === "source_citation") return t("api.sourceCitation");
   return null;
 }
 
 export function validationMessages(error: ApiError): string[] {
   if (!isRecord(error.body) || !Array.isArray(error.body.detail)) {
-    return ["Check the botanical identity details and try again."];
+    return [t("api.checkTheBotanicalIdentityDetails")];
   }
   const detail = error.body as HTTPValidationError;
   const messages = (detail.detail ?? []).map((item) => {
     const label = fieldLabel(item.loc);
     if (item.type === "extra_forbidden") {
-      return "The form included a field Florabase does not accept.";
+      return t("api.theFormIncludedAField");
     }
     if (item.msg.toLowerCase().includes("not be blank")) {
-      return `${label ?? "This field"} cannot be blank.`;
+      return t("api.cannotBeBlank", { value: label ?? t("api.thisField") });
     }
     if (item.msg.toLowerCase().includes("control character")) {
-      return `${label ?? "This field"} contains an unsupported character.`;
+      return t("api.containsAnUnsupportedCharacter", {
+        value: label ?? t("api.thisField"),
+      });
     }
     if (item.type === "string_too_long") {
-      return `${label ?? "This field"} is too long.`;
+      return t("api.isTooLong", { value: label ?? t("api.thisField") });
     }
     return label
-      ? `Check ${label.toLowerCase()} and try again.`
-      : "Check the botanical identity details and try again.";
+      ? t("api.checkAndTryAgain", { lowerCase: label.toLowerCase() })
+      : t("api.checkTheBotanicalIdentityDetails");
   });
   return messages.length > 0
     ? Array.from(new Set(messages))
-    : ["Check the botanical identity details and try again."];
+    : [t("api.checkTheBotanicalIdentityDetails")];
 }
 
 export function createBotanicalIdentity(

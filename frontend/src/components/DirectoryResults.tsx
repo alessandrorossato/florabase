@@ -1,6 +1,9 @@
 import { IconButton } from "./Action";
 /** Quiet metadata for the current filtered list, using only already-known counts. */
 import type { ReactNode } from "react";
+import { getT } from "../i18n";
+import { componentsCatalog } from "../i18n/catalogs/components";
+const t = getT(componentsCatalog);
 
 export function DirectoryResults({
   count,
@@ -24,34 +27,52 @@ export function DirectoryResults({
   };
 }) {
   const summary = (
-    <p className="directory-results" aria-label="Directory results">
+    <p
+      className="directory-results"
+      aria-label={t("directoryResults.directoryResults")}
+    >
       {pagination
-        ? `${String(count)} ${count === 1 ? "record" : "records"} matching · ${String(total ?? count)} total · ${String(pagination.from)}–${String(pagination.to)} shown`
+        ? t("directoryResults.matchingTotalShown", {
+            count: String(count),
+            value: t("directoryResults.records", { count: count }),
+            value2: String(total ?? count),
+            from: String(pagination.from),
+            to: String(pagination.to),
+          })
         : total !== undefined && total !== count
-          ? `${String(count)} of ${String(total)} records`
+          ? t("directoryResults.ofRecords", {
+              count: String(count),
+              total: String(total),
+            })
           : loadedOnly
-            ? `${String(count)} shown`
-            : `${String(count)} ${count === 1 ? "record" : "records"}`}
+            ? t("directoryResults.shown", { count: String(count) })
+            : t("directoryResults.countRecordsCount", { count: count })}
     </p>
   );
   if (pagination)
     return (
       <div className="directory-pagination">
-        <p className="directory-results" aria-label="Directory results">
-          <strong>
-            {pagination.from}–{pagination.to}
-          </strong>{" "}
-          of {count} {count === 1 ? "record" : "records"}
+        <p
+          className="directory-results"
+          aria-label={t("directoryResults.directoryResults")}
+        >
+          {t.rich("directoryResults.of", {
+            from: String(pagination.from),
+            to: String(pagination.to),
+            count: String(count),
+            value: t("directoryResults.records", { count: count }),
+            strong: (chunks) => <strong>{chunks}</strong>,
+          })}
           <span className="directory-pagination-total">
             {" "}
-            · {total ?? count} total
+            {t("directoryResults.total", { value: String(total ?? count) })}
           </span>
         </p>
         <div className="directory-pagination-controls">
           <label className="directory-pagination-size">
-            <span>Per page</span>
+            <span>{t("directoryResults.perPage")}</span>
             <select
-              aria-label="Records per page"
+              aria-label={t("directoryResults.recordsPerPage")}
               value={pagination.size}
               onChange={(event) => {
                 pagination.setSize(event.target.value);
@@ -59,16 +80,19 @@ export function DirectoryResults({
             >
               {["20", "50", "100", "all"].map((size) => (
                 <option key={size} value={size}>
-                  {size === "all" ? "All" : size}
+                  {size === "all" ? t("directoryResults.all") : size}
                 </option>
               ))}
             </select>
           </label>
-          <nav aria-label="Pagination" className="directory-pagination-nav">
+          <nav
+            aria-label={t("directoryResults.pagination")}
+            className="directory-pagination-nav"
+          >
             <IconButton
               icon="chevron-down"
-              label="Previous page"
-              tooltip="Previous page"
+              label={t("directoryResults.previousPage")}
+              tooltip={t("directoryResults.previousPage")}
               className="directory-pagination-back"
               disabled={pagination.page === 0}
               onClick={() => {
@@ -77,17 +101,20 @@ export function DirectoryResults({
             />
             <span
               className="directory-pagination-position"
-              aria-label={`Page ${String(pagination.page + 1)} of ${String(pagination.pages)}`}
+              aria-label={t("directoryResults.pageOf", {
+                value: String(pagination.page + 1),
+                pages: String(pagination.pages),
+              })}
             >
               {pagination.page + 1}
               <span aria-hidden="true"> / </span>
-              <span className="sr-only"> of </span>
+              <span className="sr-only"> {t("directoryResults.ofPlain")} </span>
               {pagination.pages}
             </span>
             <IconButton
               icon="chevron-down"
-              label="Next page"
-              tooltip="Next page"
+              label={t("directoryResults.nextPage")}
+              tooltip={t("directoryResults.nextPage")}
               className="directory-pagination-forward"
               disabled={pagination.page + 1 >= pagination.pages}
               onClick={() => {

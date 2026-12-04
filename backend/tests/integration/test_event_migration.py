@@ -30,6 +30,16 @@ def _plant(connection: Connection) -> UUID:
         ),
         {"id": plant_id, "identity": identity_id, "now": now},
     )
+    if connection.execute(text("SELECT to_regclass('public.identifications')")).scalar_one():
+        connection.execute(
+            text(
+                "INSERT INTO identifications "
+                "(id, plant_id, botanical_identity_id, basis, qualifier, received_as, "
+                "is_backfilled, created_at, updated_at) "
+                "VALUES (:id, :plant, :identity, 'unknown', 'none', false, false, :now, :now)"
+            ),
+            {"id": uuid7(), "plant": plant_id, "identity": identity_id, "now": now},
+        )
     return plant_id
 
 

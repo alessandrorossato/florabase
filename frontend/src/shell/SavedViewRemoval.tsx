@@ -12,6 +12,9 @@ import { TaskDialog } from "../components/TaskDialog";
 import { deleteSavedView } from "../saved-views/api";
 import { savedViewsChanged } from "../saved-views/events";
 import type { SavedViewLink } from "./useSavedViewLinks";
+import { getT } from "../i18n";
+import { shellCatalog } from "../i18n/catalogs/shell";
+const t = getT(shellCatalog);
 
 /** Confirms removing a Saved View from the Workbench menu; records are never touched. */
 export function SavedViewRemoval({
@@ -40,9 +43,7 @@ export function SavedViewRemoval({
     const token = auth ? activeCsrfToken(auth.state) : "";
     if (pending) return;
     if (!capability || !token) {
-      setError(
-        "Your session expired. Sign in again to remove this saved view.",
-      );
+      setError(t("savedViewRemoval.yourSessionExpiredSignIn"));
       return;
     }
     setPending(true);
@@ -53,13 +54,13 @@ export function SavedViewRemoval({
       window.dispatchEvent(new Event(savedViewsChanged));
       setRemoved(true);
     } catch {
-      setError("Could not remove the saved view. Try again.");
+      setError(t("savedViewRemoval.couldNotRemoveTheSaved"));
       setPending(false);
     }
   };
   return (
     <TaskDialog
-      title="Remove saved view"
+      title={t("savedViewRemoval.removeSavedView")}
       returnFocusTo={returnFocusTo}
       onClose={() => {
         if (!pending) onClose();
@@ -70,8 +71,13 @@ export function SavedViewRemoval({
           void submit(event);
         }}
       >
-        <h3>Remove saved view</h3>
-        <p>{`Remove “${view.name}” from ${view.surface}? Collection and reference records are kept.`}</p>
+        <h3>{t("savedViewRemoval.removeSavedView")}</h3>
+        <p>
+          {t("savedViewRemoval.removeFromCollectionAndReference", {
+            name: view.name,
+            surface: view.surface,
+          })}
+        </p>
         {error && (
           <p role="alert" className="notice notice--error">
             {error}
@@ -79,7 +85,9 @@ export function SavedViewRemoval({
         )}
         <div className="actions">
           <ActionButton type="submit" variant="danger" disabled={pending}>
-            {pending ? "Removing…" : "Remove saved view"}
+            {pending
+              ? t("savedViewRemoval.removing")
+              : t("savedViewRemoval.removeSavedView")}
           </ActionButton>
           <button
             type="button"
@@ -87,7 +95,7 @@ export function SavedViewRemoval({
             disabled={pending}
             onClick={onClose}
           >
-            Cancel
+            {t("savedViewRemoval.cancel")}
           </button>
         </div>
       </form>

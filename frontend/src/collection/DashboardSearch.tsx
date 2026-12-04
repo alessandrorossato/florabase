@@ -27,33 +27,43 @@ import {
   type SearchResponse,
   type SearchState,
 } from "./searchApi";
+import { getT } from "../i18n";
+import { collectionCatalog } from "../i18n/catalogs/collection";
+const t = getT(collectionCatalog);
 
 const labels: Record<SearchKind, string> = {
-  seed_lot: "Seed lots",
-  sowing: "Sowings",
-  plant: "Plants",
-  plant_group: "Plant groups",
-  harvest: "Harvests",
-  media_asset: "Media",
-  event: "Events",
-  botanical_identity: "Botanical identities",
-  botanical_profile: "Reference knowledge",
-  supplier: "Suppliers",
-  order: "Orders",
-  location: "Locations",
-  geographic_place: "Geographic places",
-  provenance_site: "Provenance sites",
+  seed_lot: t("dashboardSearch.seedLots"),
+  sowing: t("dashboardSearch.sowings"),
+  plant: t("dashboardSearch.plants"),
+  plant_group: t("dashboardSearch.plantGroups"),
+  harvest: t("dashboardSearch.harvests"),
+  media_asset: t("dashboardSearch.media"),
+  event: t("dashboardSearch.events"),
+  botanical_identity: t("dashboardSearch.botanicalIdentities"),
+  botanical_profile: t("dashboardSearch.referenceKnowledge"),
+  supplier: t("dashboardSearch.suppliers"),
+  order: t("dashboardSearch.orders"),
+  acquisition: t("dashboardSearch.acquisitions"),
+  location: t("dashboardSearch.locations"),
+  geographic_place: t("dashboardSearch.geographicPlaces"),
+  provenance_site: t("dashboardSearch.provenanceSites"),
 };
 const categories: { title: string; kinds: SearchKind[] }[] = [
   {
-    title: "Collection",
+    title: t("dashboardSearch.collection"),
     kinds: ["seed_lot", "sowing", "plant", "plant_group", "harvest", "event"],
   },
-  { title: "Media", kinds: ["media_asset"] },
-  { title: "Botany", kinds: ["botanical_identity", "botanical_profile"] },
-  { title: "Sourcing", kinds: ["supplier", "order"] },
+  { title: t("dashboardSearch.media"), kinds: ["media_asset"] },
   {
-    title: "Reference",
+    title: t("dashboardSearch.botany"),
+    kinds: ["botanical_identity", "botanical_profile"],
+  },
+  {
+    title: t("dashboardSearch.sourcing"),
+    kinds: ["supplier", "order", "acquisition"],
+  },
+  {
+    title: t("dashboardSearch.reference"),
     kinds: ["location", "geographic_place", "provenance_site"],
   },
 ];
@@ -292,14 +302,14 @@ export function useDashboardSearch() {
       .filter((key) => Boolean(state[key]))
       .map((key) => {
         const name = {
-          identityId: "Identity",
-          lifecycle: "Lifecycle",
-          locationId: "Location",
-          supplierId: "Supplier",
-          provenancePlaceId: "Geographic place",
-          provenanceSiteId: "Provenance site",
-          eventKind: "Event kind",
-          year: "Year",
+          identityId: t("dashboardSearch.identity"),
+          lifecycle: t("dashboardSearch.lifecycle"),
+          locationId: t("dashboardSearch.location"),
+          supplierId: t("dashboardSearch.supplier"),
+          provenancePlaceId: t("dashboardSearch.geographicPlace"),
+          provenanceSiteId: t("dashboardSearch.provenanceSite"),
+          eventKind: t("dashboardSearch.eventKind"),
+          year: t("dashboardSearch.year"),
         }[key];
         const choices =
           references.status === "ready"
@@ -328,8 +338,8 @@ export function useDashboardSearch() {
       <div className="dashboard-search-controls">
         <DirectorySearch
           id="dashboard-search"
-          label="Search your collection"
-          placeholder="Search your collection…"
+          label={t("dashboardSearch.searchYourCollection")}
+          placeholder={t("dashboardSearch.searchYourCollectionEllipsis")}
           value={state.q}
           onChange={(q) => {
             apply({ ...state, q }, true);
@@ -349,7 +359,9 @@ export function useDashboardSearch() {
             setFiltersOpen((open) => !open);
           }}
         >
-          Filters{filterCount ? ` (${String(filterCount)})` : ""}
+          {t("dashboardSearch.filters", {
+            value: filterCount ? ` (${String(filterCount)})` : "",
+          })}
         </ActionButton>
       </div>
     ),
@@ -358,7 +370,7 @@ export function useDashboardSearch() {
         {filtersOpen && (
           <TaskDialog
             id="dashboard-search-filters"
-            title="Search filters"
+            title={t("dashboardSearch.searchFilters")}
             className="dashboard-filter-drawer"
             dismissOnBackdrop
             onClose={() => {
@@ -366,7 +378,7 @@ export function useDashboardSearch() {
             }}
           >
             <div className="section-heading">
-              <h3>Filters</h3>
+              <h3>{t("dashboardSearch.filtersPlain")}</h3>
               <ActionButton
                 icon="close"
                 type="button"
@@ -376,12 +388,12 @@ export function useDashboardSearch() {
                   filterButton.current?.focus();
                 }}
               >
-                Close
+                {t("dashboardSearch.close")}
               </ActionButton>
             </div>
             <div className="dashboard-drawer-fields">
               <fieldset className="dashboard-kind-filters">
-                <legend>Record type</legend>
+                <legend>{t("dashboardSearch.recordType")}</legend>
                 {categories.map((category) => (
                   <div key={category.title}>
                     <strong>{category.title}</strong>
@@ -410,15 +422,15 @@ export function useDashboardSearch() {
                 ))}
               </fieldset>
               <p className="dashboard-context">
-                Filters apply as you choose. Only recorded relationships match.
+                {t("dashboardSearch.filtersApplyAsYouChoose")}
               </p>
               {references.status === "idle" ||
               references.status === "loading" ? (
-                <p role="status">Loading filter choices…</p>
+                <p role="status">{t("dashboardSearch.loadingFilterChoices")}</p>
               ) : null}
               {references.status === "error" && (
                 <div className="notice notice--error" role="alert">
-                  <p>Could not load filter choices.</p>
+                  <p>{t("dashboardSearch.couldNotLoadFilterChoices")}</p>
                   <button
                     type="button"
                     onClick={() => {
@@ -426,16 +438,18 @@ export function useDashboardSearch() {
                       setReferenceAttempt((value) => value + 1);
                     }}
                   >
-                    Retry
+                    {t("dashboardSearch.retry")}
                   </button>
                 </div>
               )}
               {references.status === "ready" && (
                 <>
                   <fieldset className="dashboard-filter-group">
-                    <legend>Botanical identity & sourcing</legend>
+                    <legend>
+                      {t("dashboardSearch.botanicalIdentitySourcing")}
+                    </legend>
                     <ReferencePicker
-                      label="Botanical identity"
+                      label={t("dashboardSearch.botanicalIdentity")}
                       choices={references.value.identities}
                       value={state.identityId}
                       onChange={(id) => {
@@ -443,7 +457,7 @@ export function useDashboardSearch() {
                       }}
                     />
                     <ReferencePicker
-                      label="Supplier"
+                      label={t("dashboardSearch.supplier")}
                       choices={references.value.suppliers}
                       value={state.supplierId}
                       onChange={(id) => {
@@ -452,9 +466,9 @@ export function useDashboardSearch() {
                     />
                   </fieldset>
                   <fieldset className="dashboard-filter-group dashboard-filter-group--geography">
-                    <legend>Location & geography</legend>
+                    <legend>{t("dashboardSearch.locationGeography")}</legend>
                     <ReferencePicker
-                      label="Collection location"
+                      label={t("dashboardSearch.collectionLocation")}
                       choices={references.value.locations}
                       value={state.locationId}
                       onChange={(id) => {
@@ -462,7 +476,7 @@ export function useDashboardSearch() {
                       }}
                     />
                     <ReferencePicker
-                      label="Geographic provenance place"
+                      label={t("dashboardSearch.geographicProvenancePlace")}
                       choices={references.value.places}
                       value={state.provenancePlaceId}
                       onChange={(id) => {
@@ -470,7 +484,7 @@ export function useDashboardSearch() {
                       }}
                     />
                     <ReferencePicker
-                      label="Provenance site"
+                      label={t("dashboardSearch.provenanceSite")}
                       choices={references.value.sites}
                       value={state.provenanceSiteId}
                       onChange={(id) => {
@@ -478,8 +492,9 @@ export function useDashboardSearch() {
                       }}
                     />
                     <p className="dashboard-context">
-                      Collection location includes descendants. Provenance
-                      matches the exact recorded place or site.
+                      {t(
+                        "dashboardSearch.collectionLocationIncludesDescendantsProvenance",
+                      )}
                     </p>
                   </fieldset>
                 </>
@@ -488,7 +503,10 @@ export function useDashboardSearch() {
                 {lifecycleOptions && (
                   <div className="field">
                     <label htmlFor="search-lifecycle">
-                      {singleKind ? labels[singleKind] : "Record"} lifecycle
+                      {singleKind
+                        ? labels[singleKind]
+                        : t("dashboardSearch.record")}{" "}
+                      {t("dashboardSearch.lifecycleLowercase")}
                     </label>
                     <select
                       id="search-lifecycle"
@@ -497,7 +515,9 @@ export function useDashboardSearch() {
                         update("lifecycle", event.currentTarget.value);
                       }}
                     >
-                      <option value="">Any lifecycle</option>
+                      <option value="">
+                        {t("dashboardSearch.anyLifecycle")}
+                      </option>
                       {lifecycleOptions.map((value) => (
                         <option value={value} key={value}>
                           {value.replaceAll("_", " ")}
@@ -508,7 +528,9 @@ export function useDashboardSearch() {
                 )}
                 {singleKind === "event" && (
                   <div className="field">
-                    <label htmlFor="search-event-kind">Event kind</label>
+                    <label htmlFor="search-event-kind">
+                      {t("dashboardSearch.eventKind")}
+                    </label>
                     <select
                       id="search-event-kind"
                       value={state.eventKind}
@@ -516,7 +538,7 @@ export function useDashboardSearch() {
                         update("eventKind", event.currentTarget.value);
                       }}
                     >
-                      <option value="">Any kind</option>
+                      <option value="">{t("dashboardSearch.anyKind")}</option>
                       {eventKinds.map((value) => (
                         <option value={value} key={value}>
                           {value.replaceAll("_", " ")}
@@ -537,13 +559,13 @@ export function useDashboardSearch() {
                     <div className="field">
                       <label htmlFor="search-year">
                         {singleKind === "seed_lot"
-                          ? "Acquisition"
+                          ? t("dashboardSearch.acquisition")
                           : singleKind === "sowing"
-                            ? "Sowing"
+                            ? t("dashboardSearch.sowing")
                             : singleKind === "event" || singleKind === "harvest"
-                              ? "Occurred"
-                              : "Collection entry"}{" "}
-                        year
+                              ? t("dashboardSearch.occurred")
+                              : t("dashboardSearch.collectionEntry")}{" "}
+                        {t("dashboardSearch.yearLowercase")}
                       </label>
                       <input
                         id="search-year"
@@ -555,14 +577,15 @@ export function useDashboardSearch() {
                           update("year", event.currentTarget.value);
                         }}
                       />
-                      <small>Recorded year; unknown dates do not match.</small>
+                      <small>
+                        {t("dashboardSearch.recordedYearUnknownDatesDo")}
+                      </small>
                     </div>
                   )}
               </div>
             </div>
             <p className="dashboard-context">
-              Harvest filters use the exact source identity and occurrence year.
-              Media filters use direct metadata.
+              {t("dashboardSearch.harvestFiltersUseTheExact")}
             </p>
             <div className="dashboard-drawer-actions">
               <button
@@ -584,7 +607,7 @@ export function useDashboardSearch() {
                   });
                 }}
               >
-                Reset filters
+                {t("dashboardSearch.resetFilters")}
               </button>
               <ActionButton
                 variant="secondary"
@@ -593,7 +616,7 @@ export function useDashboardSearch() {
                   setFiltersOpen(false);
                 }}
               >
-                Done
+                {t("dashboardSearch.done")}
               </ActionButton>
             </div>
           </TaskDialog>
@@ -609,20 +632,26 @@ export function useDashboardSearch() {
                 className="dashboard-results-back"
                 onClick={clear}
               >
-                ← Back to Dashboard
+                {t("dashboardSearch.backToDashboard")}
               </button>
-              <h3 id="dashboard-search-results">Search results</h3>
+              <h3 id="dashboard-search-results">
+                {t("dashboardSearch.searchResults")}
+              </h3>
               {!error && response && response.total > 0 && (
                 <p role="status">
-                  {response.total} matching{" "}
-                  {response.total === 1 ? "record" : "records"}
+                  {t("dashboardSearch.matching", {
+                    total: String(response.total),
+                    value: t("dashboardSearch.records", {
+                      count: response.total,
+                    }),
+                  })}
                 </p>
               )}
             </div>
             {filterChips.length > 0 && (
               <div
                 className="dashboard-filter-chips"
-                aria-label="Active filters"
+                aria-label={t("dashboardSearch.activeFilters")}
               >
                 {filterChips.map((chip, index) => (
                   <button
@@ -640,7 +669,7 @@ export function useDashboardSearch() {
                       else apply({ ...state, [chip.key]: "" });
                     }}
                   >
-                    Remove {chip.label} ×
+                    {t("dashboardSearch.remove", { label: chip.label })}
                   </button>
                 ))}
                 <button
@@ -661,16 +690,18 @@ export function useDashboardSearch() {
                     });
                   }}
                 >
-                  Clear filters
+                  {t("dashboardSearch.clearFilters")}
                 </button>
               </div>
             )}
             {loading && !response && (
-              <p role="status">Searching your collection…</p>
+              <p role="status">
+                {t("dashboardSearch.searchingYourCollection")}
+              </p>
             )}
             {error && (
               <div className="notice notice--error" role="alert">
-                <p>Search could not be completed. Results may be incomplete.</p>
+                <p>{t("dashboardSearch.searchCouldNotBeCompleted")}</p>
                 <button
                   type="button"
                   onClick={() => {
@@ -679,13 +710,13 @@ export function useDashboardSearch() {
                     setAttempt((value) => value + 1);
                   }}
                 >
-                  Retry search
+                  {t("dashboardSearch.retrySearch")}
                 </button>
               </div>
             )}
             {!error && response?.total === 0 && (
               <div className="empty-state">
-                <p>No records match this search and its filters.</p>
+                <p>{t("dashboardSearch.noRecordsMatchThisSearch")}</p>
               </div>
             )}
             {!error && response && response.total > 0 && (
@@ -713,8 +744,13 @@ export function useDashboardSearch() {
                             <span>
                               ·{" "}
                               {group.items.length === group.total
-                                ? `${String(group.total)} ${group.total === 1 ? "result" : "results"}`
-                                : `showing ${String(group.items.length)} of ${String(group.total)}`}
+                                ? t("dashboardSearch.results", {
+                                    count: group.total,
+                                  })
+                                : t("dashboardSearch.showingOf", {
+                                    length: String(group.items.length),
+                                    total: String(group.total),
+                                  })}
                             </span>
                           </h5>
                           <ul>
@@ -732,7 +768,7 @@ export function useDashboardSearch() {
                                 showContext
                                   ? context
                                   : item.kind === "botanical_profile"
-                                    ? "Botanical profile"
+                                    ? t("dashboardSearch.botanicalProfile")
                                     : `${searchKindLabels[item.kind]}${showContext ? ` · ${context}` : ""}`;
                               return (
                                 <li key={item.id}>
@@ -764,7 +800,9 @@ export function useDashboardSearch() {
                       setLoading(true);
                     }}
                   >
-                    {loading ? "Loading more…" : "Show more results"}
+                    {loading
+                      ? t("dashboardSearch.loadingMore")
+                      : t("dashboardSearch.showMoreResults")}
                   </button>
                 )}
               </>

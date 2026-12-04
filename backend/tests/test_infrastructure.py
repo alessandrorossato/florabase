@@ -439,9 +439,13 @@ def test_engine_uses_central_settings() -> None:
 def test_app_applies_cors_and_lifespan_logging() -> None:
     with patch("florabase.main.get_settings", return_value=settings()):
         application = create_app()
-    assert (
-        getattr(application.user_middleware[0].cls, "__name__", None) == "NativeAppCorsMiddleware"
-    )
+    assert [getattr(m.cls, "__name__", None) for m in application.user_middleware] == [
+        "RequestIdMiddleware",
+        "NativeAppCorsMiddleware",
+        "CORSMiddleware",
+        "UnhandledErrorMiddleware",
+        "AuthSafetyMiddleware",
+    ]
     cors_middlewares = [
         m
         for m in application.user_middleware

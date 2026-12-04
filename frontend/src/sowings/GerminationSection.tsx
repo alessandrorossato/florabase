@@ -18,6 +18,9 @@ import {
   type GerminationObservationResponse,
   type SowingGerminationDetail,
 } from "./api";
+import { getT } from "../i18n";
+import { sowingsCatalog } from "../i18n/catalogs/sowings";
+const t = getT(sowingsCatalog);
 
 type Editor =
   | { kind: "add" }
@@ -58,8 +61,8 @@ function errorMessage(error: unknown): string {
       return detail.message;
   }
   if (error instanceof ApiError && error.status === 422)
-    return "Enter an exact date and a non-negative whole number.";
-  return "Florabase could not save the observation. Check the connection and try again.";
+    return t("germinationSection.enterAnExactDateAnd");
+  return t("germinationSection.florabaseCouldNotSaveThe");
 }
 
 export function GerminationSection({ sowingId }: { sowingId: string }) {
@@ -139,7 +142,7 @@ export function GerminationSection({ sowingId }: { sowingId: string }) {
     event.preventDefault();
     if (!editor || editor.kind === "delete" || saving) return;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^(0|[1-9]\d*)$/.test(count)) {
-      setFeedback("Enter an exact date and a non-negative whole number.");
+      setFeedback(t("germinationSection.enterAnExactDateAnd"));
       return;
     }
     const csrfToken = activeCsrfToken(auth.state);
@@ -188,11 +191,16 @@ export function GerminationSection({ sowingId }: { sowingId: string }) {
     }
   }
 
-  if (loading) return <p role="status">Loading germination observations…</p>;
+  if (loading)
+    return (
+      <p role="status">
+        {t("germinationSection.loadingGerminationObservations")}
+      </p>
+    );
   if (loadError || !detail)
     return (
       <div className="notice notice--error" role="alert">
-        Could not load germination observations.{" "}
+        {t("germinationSection.couldNotLoadGerminationObservations")}{" "}
         <button
           type="button"
           onClick={() => {
@@ -201,7 +209,7 @@ export function GerminationSection({ sowingId }: { sowingId: string }) {
             setRetry((value) => value + 1);
           }}
         >
-          Retry
+          {t("germinationSection.retry")}
         </button>
       </div>
     );
@@ -221,10 +229,9 @@ export function GerminationSection({ sowingId }: { sowingId: string }) {
     >
       <div className="germination-heading">
         <div>
-          <h3 id="germination-title">Germination</h3>
+          <h3 id="germination-title">{t("germinationSection.germination")}</h3>
           <p className="field-help">
-            The simple total is maintained separately from dated observations.
-            They can differ.
+            {t("germinationSection.theSimpleTotalIsMaintained")}
           </p>
         </div>
         {canEdit && (
@@ -235,58 +242,72 @@ export function GerminationSection({ sowingId }: { sowingId: string }) {
               open({ kind: "add" }, event.currentTarget);
             }}
           >
-            Add observation
+            {t("germinationSection.addObservation")}
           </button>
         )}
       </div>
       <dl className="germination-metrics">
         <div>
-          <dt>Simple germinated total</dt>
-          <dd>{metric(detail.simple_germinated_count, "Not recorded")}</dd>
+          <dt>{t("germinationSection.simpleGerminatedTotal")}</dt>
+          <dd>
+            {metric(
+              detail.simple_germinated_count,
+              t("germinationSection.notRecorded"),
+            )}
+          </dd>
         </div>
         <div>
-          <dt>Observed germinations</dt>
+          <dt>{t("germinationSection.observedGerminations")}</dt>
           <dd>{summary.observed_cumulative_count}</dd>
         </div>
         {positiveExactCount && summary.germination_percentage !== null && (
           <div>
-            <dt>Observed germination</dt>
+            <dt>{t("germinationSection.observedGermination")}</dt>
             <dd>{decimal(summary.germination_percentage)}%</dd>
           </div>
         )}
         {summary.first_germination_on && (
           <div>
-            <dt>First germination</dt>
+            <dt>{t("germinationSection.firstGermination")}</dt>
             <dd>{summary.first_germination_on}</dd>
           </div>
         )}
         {summary.days_to_first_germination !== null && (
           <div>
-            <dt>Days to first</dt>
-            <dd>{String(summary.days_to_first_germination)} days</dd>
+            <dt>{t("germinationSection.daysToFirst")}</dt>
+            <dd>
+              {t("germinationSection.days", {
+                days_to_first_germination: String(
+                  summary.days_to_first_germination,
+                ),
+              })}
+            </dd>
           </div>
         )}
         {positiveExactCount && summary.t50_days !== null && (
           <div>
-            <dt>Time to 50% (T50)</dt>
-            <dd>Estimated {decimal(summary.t50_days)} days</dd>
+            <dt>{t("germinationSection.timeTo50T50")}</dt>
+            <dd>
+              {t("germinationSection.estimatedDays", {
+                decimal: decimal(summary.t50_days),
+              })}
+            </dd>
           </div>
         )}
       </dl>
       {summary.observed_cumulative_count === 0 && (
         <p className="field-help">
-          Add dated observations to see observed germination and timing.
+          {t("germinationSection.addDatedObservationsToSee")}
         </p>
       )}
       {!positiveExactCount && (
         <p className="field-help">
-          A positive exact seed count is needed for an observed percentage and
-          time to 50%.
+          {t("germinationSection.aPositiveExactSeedCount")}
         </p>
       )}
       {!exactDate && (
         <p className="field-help">
-          An exact sowing date is needed for timing in days.
+          {t("germinationSection.anExactSowingDateIs")}
         </p>
       )}
       {positiveExactCount &&
@@ -294,26 +315,32 @@ export function GerminationSection({ sowingId }: { sowingId: string }) {
         summary.observed_cumulative_count > 0 &&
         summary.t50_days === null && (
           <p className="field-help">
-            The observed series has not reached 50% of the exact seeds sown.
+            {t("germinationSection.theObservedSeriesHasNot")}
           </p>
         )}
       <div className="germination-heading">
-        <h4>Observation history</h4>
+        <h4>{t("germinationSection.observationHistory")}</h4>
         {summary.last_observation_on && (
-          <small>Last checked {summary.last_observation_on}</small>
+          <small>
+            {t("germinationSection.lastChecked", {
+              last_observation_on: summary.last_observation_on,
+            })}
+          </small>
         )}
       </div>
       {detail.observations.length === 0 ? (
-        <DetailEmptyState>No observations yet.</DetailEmptyState>
+        <DetailEmptyState>
+          {t("germinationSection.noObservationsYet")}
+        </DetailEmptyState>
       ) : (
         <table className="germination-history">
           <thead>
             <tr>
-              <th scope="col">Date</th>
-              <th scope="col">New</th>
-              <th scope="col">Cumulative</th>
-              <th scope="col">Days since sowing</th>
-              <th scope="col">Actions</th>
+              <th scope="col">{t("germinationSection.date")}</th>
+              <th scope="col">{t("germinationSection.new")}</th>
+              <th scope="col">{t("germinationSection.cumulative")}</th>
+              <th scope="col">{t("germinationSection.daysSinceSowing")}</th>
+              <th scope="col">{t("germinationSection.actions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -329,7 +356,10 @@ export function GerminationSection({ sowingId }: { sowingId: string }) {
                     {point.cumulative_germinated_count}
                   </td>
                   <td data-label="Days since sowing">
-                    {metric(point.days_since_sowing, "Not available")}
+                    {metric(
+                      point.days_since_sowing,
+                      t("germinationSection.notAvailable"),
+                    )}
                   </td>
                   <td data-label="Actions" className="germination-actions">
                     {canEdit && (
@@ -345,7 +375,7 @@ export function GerminationSection({ sowingId }: { sowingId: string }) {
                             );
                           }}
                         >
-                          Edit
+                          {t("germinationSection.edit")}
                         </ActionButton>
                         <button
                           type="button"
@@ -357,7 +387,7 @@ export function GerminationSection({ sowingId }: { sowingId: string }) {
                             );
                           }}
                         >
-                          Delete
+                          {t("germinationSection.delete")}
                         </button>
                       </>
                     )}
@@ -404,17 +434,17 @@ export function GerminationSection({ sowingId }: { sowingId: string }) {
           >
             <h3 id="germination-dialog-title">
               {editor.kind === "add"
-                ? "Add germination observation"
+                ? t("germinationSection.addGerminationObservation")
                 : editor.kind === "edit"
-                  ? "Edit germination observation"
-                  : "Delete germination observation"}
+                  ? t("germinationSection.editGerminationObservation")
+                  : t("germinationSection.deleteGerminationObservation")}
             </h3>
             {editor.kind === "delete" ? (
               <>
                 <p>
-                  Remove the observation from {editor.observation.observed_on}?
-                  Derived statistics will be recalculated. The simple germinated
-                  total will not change.
+                  {t("germinationSection.removeTheObservationFromDerived", {
+                    observed_on: editor.observation.observed_on,
+                  })}
                 </p>
                 <div className="actions">
                   <button
@@ -423,14 +453,16 @@ export function GerminationSection({ sowingId }: { sowingId: string }) {
                     disabled={saving}
                     onClick={close}
                   >
-                    Cancel
+                    {t("germinationSection.cancel")}
                   </button>
                   <button
                     type="button"
                     disabled={saving}
                     onClick={() => void remove()}
                   >
-                    {saving ? "Deleting…" : "Delete observation"}
+                    {saving
+                      ? t("germinationSection.deleting")
+                      : t("germinationSection.deleteObservation")}
                   </button>
                 </div>
               </>
@@ -438,7 +470,7 @@ export function GerminationSection({ sowingId }: { sowingId: string }) {
               <form onSubmit={(event) => void submit(event)}>
                 <div className="field">
                   <FieldLabel required htmlFor="germination-observed-on">
-                    Date
+                    {t("germinationSection.date")}
                   </FieldLabel>
                   <input
                     id="germination-observed-on"
@@ -453,7 +485,7 @@ export function GerminationSection({ sowingId }: { sowingId: string }) {
                 </div>
                 <div className="field">
                   <FieldLabel required htmlFor="germination-new-count">
-                    Newly germinated
+                    {t("germinationSection.newlyGerminated")}
                   </FieldLabel>
                   <input
                     id="germination-new-count"
@@ -469,9 +501,7 @@ export function GerminationSection({ sowingId }: { sowingId: string }) {
                     }}
                   />
                   <FieldHelp id="germination-new-count-help">
-                    Count new germinations since the previous recorded
-                    observation. Zero means you checked and saw none. Cumulative
-                    totals are calculated automatically.
+                    {t("germinationSection.countNewGerminationsSinceThe")}
                   </FieldHelp>
                 </div>
                 <div className="actions">
@@ -481,10 +511,12 @@ export function GerminationSection({ sowingId }: { sowingId: string }) {
                     disabled={saving}
                     onClick={close}
                   >
-                    Cancel
+                    {t("germinationSection.cancel")}
                   </button>
                   <button type="submit" disabled={saving}>
-                    {saving ? "Saving…" : "Save observation"}
+                    {saving
+                      ? t("germinationSection.saving")
+                      : t("germinationSection.saveObservation")}
                   </button>
                 </div>
               </form>

@@ -8,6 +8,9 @@ import {
   type ReactNode,
 } from "react";
 import { flushSync } from "react-dom";
+import { getT } from "../i18n";
+import { componentsCatalog } from "../i18n/catalogs/components";
+const t = getT(componentsCatalog);
 
 export interface FormPanel {
   id: string;
@@ -23,7 +26,7 @@ export function FormSections({
   disabled = false,
   error,
   errorFields = [],
-  label = "Form sections",
+  label = t("formSections.formSections"),
   mode = "create",
   initialPanelId,
 }: {
@@ -175,7 +178,7 @@ export function FormSections({
                 navigate(index - 1, true);
               }}
             >
-              Back
+              {t("formSections.back")}
             </ActionButton>
           )}
           {cancel}
@@ -193,7 +196,7 @@ export function FormSections({
               navigate(index + 1, true);
             }}
           >
-            Next
+            {t("formSections.next")}
           </button>
         )}
       </div>

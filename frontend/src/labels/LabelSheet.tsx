@@ -8,6 +8,9 @@ import {
 } from "./labelData";
 
 import { LabelQr } from "./LabelQr";
+import { getT } from "../i18n";
+import { labelsCatalog } from "../i18n/catalogs/labels";
+const t = getT(labelsCatalog);
 
 function ScientificName({ name }: { name: string }) {
   return (
@@ -98,7 +101,9 @@ function Sheet({
             {baseUrl ? (
               <LabelQr record={record} baseUrl={baseUrl} preset={preset} />
             ) : (
-              <div className="label-qr-unconfigured">QR not configured</div>
+              <div className="label-qr-unconfigured">
+                {t("labelSheet.qrNotConfigured")}
+              </div>
             )}
           </article>
         ) : (
@@ -165,15 +170,19 @@ function PaperPreview({
   return (
     <figure className="label-sheet-preview">
       <figcaption>
-        Sheet {page + 1} · {records.length}{" "}
-        {records.length === 1 ? "label" : "labels"} ·{" "}
-        {labelsPerPage - records.length} empty cells
+        {t("labelSheet.sheetEmptyCells", {
+          value: String(page + 1),
+          length: String(records.length),
+          value2: t("labelSheet.labels", { count: records.length }),
+          value3: String(labelsPerPage - records.length),
+        })}
       </figcaption>
       {clipped > 0 && (
         <p className="label-overflow-warning" role="status">
-          Text exceeds the label area for {clipped}{" "}
-          {clipped === 1 ? "source" : "sources"}. Check the preview and full
-          Label content before printing.
+          {t("labelSheet.textExceedsTheLabelArea", {
+            clipped: String(clipped),
+            value: t("labelSheet.sources", { count: clipped }),
+          })}
         </p>
       )}
       <div

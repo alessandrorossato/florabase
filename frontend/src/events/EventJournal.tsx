@@ -48,6 +48,9 @@ import {
 import { clearEntryRequest, hasEntryRequest } from "./entryRequest";
 import { useJournalReader } from "./journalReader";
 import { precisionGroups } from "../timeline/almanac";
+import { getT } from "../i18n";
+import { eventsCatalog } from "../i18n/catalogs/events";
+const t = getT(eventsCatalog);
 
 type TimelineState =
   | { status: "loading" }
@@ -86,24 +89,24 @@ const kindOfPhase = (phase: Phenophase) =>
   ) ?? "observation";
 
 const eventKindLabels: Record<EventKind, string> = {
-  observation: "Observation",
-  watering: "Watering",
-  feeding: "Feeding",
-  movement: "Movement",
-  repotting: "Repotting",
-  flowering: "Flowering",
-  fruiting: "Fruiting",
-  pruning: "Pruning",
-  treatment: "Treatment",
-  harvest: "Harvest",
-  extraction: "Extraction",
-  reintegration: "Reintegration",
-  transfer: "Transfer",
-  death: "Death",
-  loss: "Loss",
-  discarded: "Discarded",
-  measurement: "Measurement",
-  other: "Other",
+  observation: t("eventJournal.observation"),
+  watering: t("eventJournal.watering"),
+  feeding: t("eventJournal.feeding"),
+  movement: t("eventJournal.movement"),
+  repotting: t("eventJournal.repotting"),
+  flowering: t("eventJournal.flowering"),
+  fruiting: t("eventJournal.fruiting"),
+  pruning: t("eventJournal.pruning"),
+  treatment: t("eventJournal.treatment"),
+  harvest: t("eventJournal.harvest"),
+  extraction: t("eventJournal.extraction"),
+  reintegration: t("eventJournal.reintegration"),
+  transfer: t("eventJournal.transfer"),
+  death: t("eventJournal.death"),
+  loss: t("eventJournal.loss"),
+  discarded: t("eventJournal.discarded"),
+  measurement: t("eventJournal.measurement"),
+  other: t("eventJournal.other"),
 };
 
 const filterKinds: Record<Exclude<EventFilter, "all">, EventKind[]> = {
@@ -163,7 +166,7 @@ function formFrom(event: EventResponse): EventFormState {
 }
 
 function partialDateLabel(value: PartialDate | null): string {
-  if (!value) return "Date unknown";
+  if (!value) return t("eventJournal.dateUnknown");
   const year = String(value.year).padStart(4, "0");
   if (value.precision === "year") return year;
   const month = String(value.month).padStart(2, "0");
@@ -329,7 +332,7 @@ export function EventJournal({
     if (form.kind === "movement" && !form.destinationLocationId) {
       setMutation({
         status: "error",
-        message: "Choose the destination Location for this movement.",
+        message: t("eventJournal.chooseTheDestinationLocationFor"),
       });
       return;
     }
@@ -338,15 +341,14 @@ export function EventJournal({
     if (phenologyEntry && !staged) {
       setMutation({
         status: "error",
-        message: "Choose the phenological stage you observed.",
+        message: t("eventJournal.chooseThePhenologicalStageYou"),
       });
       return;
     }
     if (staged && form.phenologyApproximate && !form.occurredOn) {
       setMutation({
         status: "error",
-        message:
-          "Enter the estimated date before marking it approximate, or clear Approximate date.",
+        message: t("eventJournal.enterTheEstimatedDateBefore"),
       });
       return;
     }
@@ -361,8 +363,7 @@ export function EventJournal({
     if (measuring && !form.occurredOn) {
       setMutation({
         status: "error",
-        message:
-          "Enter when this height was measured. Year or month precision is fine.",
+        message: t("eventJournal.enterWhenThisHeightWas"),
       });
       return;
     }
@@ -373,8 +374,7 @@ export function EventJournal({
     ) {
       setMutation({
         status: "error",
-        message:
-          "Enter the height as a positive number with up to 3 decimal places, using a point for decimals (for example 12.5).",
+        message: t("eventJournal.enterTheHeightAsA"),
       });
       return;
     }
@@ -429,15 +429,15 @@ export function EventJournal({
               tone: "error",
               message: historyRefreshFailed
                 ? creating
-                  ? "The entry was added, but Florabase could not refresh its history. Retry the Journal entries and reload the record before making another change."
-                  : "The entry changes were saved, but Florabase could not refresh the history. Retry the Journal entries before making another change."
-                : "The entry was added and its history refreshed, but Florabase could not refresh the current record. Reload the record before making another change.",
+                  ? t("eventJournal.theEntryWasAddedBut")
+                  : t("eventJournal.theEntryChangesWereSaved")
+                : t("eventJournal.theEntryWasAddedAnd"),
             }
           : {
               tone: "success",
               message: creating
-                ? "Journal entry was recorded."
-                : "Journal entry changes were saved.",
+                ? t("eventJournal.journalEntryWasRecorded")
+                : t("eventJournal.journalEntryChangesWereSaved"),
             },
       );
     } catch (error: unknown) {
@@ -450,8 +450,8 @@ export function EventJournal({
         status: "error",
         message:
           error instanceof ApiError && error.status === 422
-            ? "Check the entry details and try again."
-            : "Florabase could not save or refresh this entry. Check the connection and try again.",
+            ? t("eventJournal.checkTheEntryDetailsAnd")
+            : t("eventJournal.florabaseCouldNotSaveOr"),
       });
     }
   }
@@ -481,12 +481,12 @@ export function EventJournal({
           ? {
               tone: "error",
               message: historyRefreshFailed
-                ? "The entry was deleted, but Florabase could not refresh the history. Retry the Journal entries before making another change."
-                : "The entry was deleted and its history refreshed, but Florabase could not refresh the current record. Reload the record before making another change.",
+                ? t("eventJournal.theEntryWasDeletedBut")
+                : t("eventJournal.theEntryWasDeletedAnd"),
             }
           : {
               tone: "success",
-              message: "Journal entry was deleted.",
+              message: t("eventJournal.journalEntryWasDeleted"),
             },
       );
     } catch (error: unknown) {
@@ -499,8 +499,8 @@ export function EventJournal({
         status: "error",
         message:
           error instanceof ApiError && error.status === 409
-            ? "This entry cannot be deleted while it has photo references or belongs to an authoritative operation. Remove its photos or use the operation's undo flow first."
-            : "Florabase could not delete this entry. Check the connection and try again.",
+            ? t("eventJournal.thisEntryCannotBeDeleted")
+            : t("eventJournal.florabaseCouldNotDeleteThis"),
       });
     }
   }
@@ -509,8 +509,8 @@ export function EventJournal({
     <section className="event-journal" aria-labelledby={`events-${targetId}`}>
       <div className="event-heading">
         <div>
-          <p className="eyebrow">Journal</p>
-          <h4 id={`events-${targetId}`}>Journal entries</h4>
+          <p className="eyebrow">{t("eventJournal.journal")}</p>
+          <h4 id={`events-${targetId}`}>{t("eventJournal.journalEntries")}</h4>
         </div>
         <button
           type="button"
@@ -518,13 +518,15 @@ export function EventJournal({
             openCreate();
           }}
         >
-          Add entry
+          {t("eventJournal.addEntry")}
         </button>
       </div>
       <p className="field-help">
-        Record observations, notes and actions for {targetLabel}. Read-only
-        facts across the collection are in <a href="#/history">History</a>;
-        intended work is in <a href="#/schedule">Schedule</a>.
+        {t.rich("eventJournal.recordObservationsNotesAndActions", {
+          targetLabel,
+          a: (chunks) => <a href="#/history">{chunks}</a>,
+          a2: (chunks) => <a href="#/schedule">{chunks}</a>,
+        })}
       </p>
       {notice && (
         <div
@@ -535,10 +537,10 @@ export function EventJournal({
         </div>
       )}
       {timeline.status === "loading" ? (
-        <p role="status">Loading Journal entries…</p>
+        <p role="status">{t("eventJournal.loadingJournalEntries")}</p>
       ) : timeline.status === "error" ? (
         <div className="notice notice--error" role="alert">
-          <p>Florabase could not load these Journal entries.</p>
+          <p>{t("eventJournal.florabaseCouldNotLoadThese")}</p>
           <button
             type="button"
             onClick={() => {
@@ -547,23 +549,20 @@ export function EventJournal({
               setAttempt((value) => value + 1);
             }}
           >
-            Retry Journal
+            {t("eventJournal.retryJournal")}
           </button>
         </div>
       ) : timeline.events.length === 0 ? (
         <div className="event-empty">
-          <h5>No Journal entries yet</h5>
-          <p>
-            Entries record observations, cultivation work, movement, and status
-            changes.
-          </p>
+          <h5>{t("eventJournal.noJournalEntriesYet")}</h5>
+          <p>{t("eventJournal.entriesRecordObservationsCultivationWork")}</p>
           <button
             type="button"
             onClick={() => {
               openCreate();
             }}
           >
-            Add the first entry
+            {t("eventJournal.addTheFirstEntry")}
           </button>
           <button
             type="button"
@@ -572,13 +571,13 @@ export function EventJournal({
               openCreate(true);
             }}
           >
-            Record phenology
+            {t("eventJournal.recordPhenology")}
           </button>
         </div>
       ) : (
         <>
           <fieldset className="lifecycle-filter event-filters">
-            <legend>Filter Journal entries</legend>
+            <legend>{t("eventJournal.filterJournalEntries")}</legend>
             {(
               ["all", "care", "observations", "cultivation", "status"] as const
             ).map((item) => (
@@ -591,14 +590,14 @@ export function EventJournal({
                 }}
               >
                 {item === "all"
-                  ? "All"
+                  ? t("eventJournal.all")
                   : item === "care"
-                    ? "Care"
+                    ? t("eventJournal.care")
                     : item === "observations"
-                      ? "Observations"
+                      ? t("eventJournal.observations")
                       : item === "cultivation"
-                        ? "Cultivation"
-                        : "Status"}
+                        ? t("eventJournal.cultivation")
+                        : t("eventJournal.status")}
               </button>
             ))}
           </fieldset>
@@ -620,9 +619,12 @@ export function EventJournal({
             />
           )}
           {visible.length === 0 ? (
-            <p>No Journal entries match this filter.</p>
+            <p>{t("eventJournal.noJournalEntriesMatchThis")}</p>
           ) : (
-            <ol className="event-timeline" aria-label="Journal entries">
+            <ol
+              className="event-timeline"
+              aria-label={t("eventJournal.journalEntries")}
+            >
               {visible.map((item) => (
                 <li
                   className={`event-item event-item--${item.kind}${periodStarts.has(item.id) ? " event-item--period" : ""}`}
@@ -666,7 +668,9 @@ export function EventJournal({
                       </div>
                       <div
                         className="event-actions"
-                        aria-label={`${eventKindLabels[item.kind]} actions`}
+                        aria-label={t("eventJournal.actions", {
+                          value: eventKindLabels[item.kind],
+                        })}
                       >
                         <button
                           type="button"
@@ -675,7 +679,7 @@ export function EventJournal({
                             setPhotoEvent(item);
                           }}
                         >
-                          Photos
+                          {t("eventJournal.photos")}
                         </button>
                         {!item.harvest_id &&
                           !["extraction", "reintegration"].includes(
@@ -689,7 +693,7 @@ export function EventJournal({
                                 openEdit(item);
                               }}
                             >
-                              Edit
+                              {t("eventJournal.edit")}
                             </ActionButton>
                           )}
                         {item.harvest_id ? (
@@ -697,7 +701,7 @@ export function EventJournal({
                             className="button-link button--secondary"
                             href={`#/harvests/${item.harvest_id}`}
                           >
-                            Open structured harvest
+                            {t("eventJournal.openStructuredHarvest")}
                           </a>
                         ) : item.operation_kind ? (
                           item.kind === "extraction" &&
@@ -707,14 +711,14 @@ export function EventJournal({
                               className="button--secondary"
                               href={`#/plants/${item.resulting_plant.id}`}
                             >
-                              Reintegrate Plant
+                              {t("eventJournal.reintegratePlant")}
                             </a>
                           ) : (
                             <span className="record-state">
                               {item.kind === "extraction" &&
                               item.operation_status === "reversed"
-                                ? "Reversed by reintegration"
-                                : "Authoritative operation"}
+                                ? t("eventJournal.reversedByReintegration")
+                                : t("eventJournal.authoritativeOperation")}
                             </span>
                           )
                         ) : (
@@ -727,7 +731,7 @@ export function EventJournal({
                               setDeleting(item);
                             }}
                           >
-                            Delete
+                            {t("eventJournal.delete")}
                           </button>
                         )}
                       </div>
@@ -735,7 +739,7 @@ export function EventJournal({
                     {item.harvest_id && <p>{item.harvest_title}</p>}
                     {item.destination_location && (
                       <p className="event-destination">
-                        <strong>Destination:</strong>{" "}
+                        <strong>{t("eventJournal.destination")}</strong>{" "}
                         {item.destination_location.display_path}
                       </p>
                     )}
@@ -747,20 +751,24 @@ export function EventJournal({
                     {item.phenology && (
                       <p className="event-destination">
                         <strong>
-                          Stage: {phenophaseLabels[item.phenology.phase]}
+                          {t("eventJournal.stage", {
+                            value: phenophaseLabels[item.phenology.phase],
+                          })}
                         </strong>
                         {item.phenology.date_is_approximate &&
-                          " (approximate date)"}
+                          t("eventJournal.approximateDate")}
                       </p>
                     )}
                     {item.measurement_corrections.length > 0 && (
                       // Earlier values stay traceable; chart and table use only the current one.
                       <details className="event-corrections">
                         <summary>
-                          Corrected {item.measurement_corrections.length}{" "}
-                          {item.measurement_corrections.length === 1
-                            ? "time"
-                            : "times"}
+                          {t("eventJournal.corrected", {
+                            length: String(item.measurement_corrections.length),
+                            value: t("eventJournal.times", {
+                              count: item.measurement_corrections.length,
+                            }),
+                          })}
                         </summary>
                         <ol>
                           {item.measurement_corrections.map(
@@ -768,13 +776,23 @@ export function EventJournal({
                               <li
                                 key={`${correction.replaced_at}-${String(index)}`}
                               >
-                                {index === 0 ? "Originally" : "Then"}{" "}
-                                {measurementText(correction.measurement)} on{" "}
-                                {formatPartialDate(correction.occurred_on)};
-                                replaced{" "}
-                                <time dateTime={correction.replaced_at}>
-                                  {correction.replaced_at.slice(0, 10)}
-                                </time>
+                                {index === 0
+                                  ? t("eventJournal.originally")
+                                  : t("eventJournal.then")}{" "}
+                                {t.rich("eventJournal.onReplaced", {
+                                  measurementText: measurementText(
+                                    correction.measurement,
+                                  ),
+                                  partialDate: formatPartialDate(
+                                    correction.occurred_on,
+                                  ),
+                                  slice: correction.replaced_at.slice(0, 10),
+                                  time: (chunks) => (
+                                    <time dateTime={correction.replaced_at}>
+                                      {chunks}
+                                    </time>
+                                  ),
+                                })}
                               </li>
                             ),
                           )}
@@ -783,12 +801,15 @@ export function EventJournal({
                     )}
                     {item.recipient && (
                       <p className="event-destination">
-                        <strong>Recipient:</strong> {item.recipient}
+                        <strong>{t("eventJournal.recipient")}</strong>{" "}
+                        {item.recipient}
                       </p>
                     )}
                     {item.kind === "extraction" && item.resulting_plant && (
                       <p className="event-destination">
-                        <strong>1 individual extracted</strong>
+                        <strong>
+                          {t("eventJournal.n1IndividualExtracted")}
+                        </strong>
                         {" → "}
                         <a href={`#/plants/${item.resulting_plant.id}`}>
                           {item.resulting_plant.label ??
@@ -799,7 +820,9 @@ export function EventJournal({
                     )}
                     {item.kind === "reintegration" && item.resulting_plant && (
                       <p className="event-destination">
-                        <strong>Plant returned to this group</strong>
+                        <strong>
+                          {t("eventJournal.plantReturnedToThisGroup")}
+                        </strong>
                         {" → "}
                         <a href={`#/plants/${item.resulting_plant.id}`}>
                           {item.resulting_plant.label ??
@@ -818,7 +841,9 @@ export function EventJournal({
       )}
       {photoEvent && (
         <EventDialog
-          title={`${eventKindLabels[photoEvent.kind]} photos`}
+          title={t("eventJournal.valuePhotos", {
+            value: eventKindLabels[photoEvent.kind],
+          })}
           onClose={() => {
             setPhotoEvent(null);
           }}
@@ -826,7 +851,10 @@ export function EventJournal({
           <PhotosSection
             target="event"
             targetId={photoEvent.id}
-            targetLabel={`${eventKindLabels[photoEvent.kind]} for ${targetLabel}`}
+            targetLabel={t("eventJournal.for", {
+              value: eventKindLabels[photoEvent.kind],
+              targetLabel,
+            })}
           />
           <div className="actions">
             <ActionButton
@@ -837,7 +865,7 @@ export function EventJournal({
                 setPhotoEvent(null);
               }}
             >
-              Close
+              {t("eventJournal.close")}
             </ActionButton>
           </div>
         </EventDialog>
@@ -847,9 +875,9 @@ export function EventJournal({
           title={
             editor === "create"
               ? phenologyEntry
-                ? "Record phenology"
-                : "Add entry"
-              : "Edit entry"
+                ? t("eventJournal.recordPhenology")
+                : t("eventJournal.addEntry")
+              : t("eventJournal.editEntry")
           }
           onClose={dismissEditor}
         >
@@ -862,7 +890,7 @@ export function EventJournal({
             {!phenologyEntry && (
               <div className="field">
                 <FieldLabel htmlFor={`event-kind-${targetId}`} required>
-                  Entry type
+                  {t("eventJournal.entryType")}
                 </FieldLabel>
                 <select
                   aria-describedby={`event-kind-help-${targetId}`}
@@ -903,10 +931,7 @@ export function EventJournal({
                     ))}
                 </select>
                 <FieldHelp id={`event-kind-help-${targetId}`}>
-                  Choose Observation or Other for a note, or Measurement for a
-                  dated Plant height. Movement and lifecycle entries also change
-                  current state when created. Use the owning Harvest or
-                  operation workflow for structured records.
+                  {t("eventJournal.chooseObservationOrOtherFor")}
                 </FieldHelp>
               </div>
             )}
@@ -916,7 +941,7 @@ export function EventJournal({
                   htmlFor={`event-stage-${targetId}`}
                   required={phenologyEntry}
                 >
-                  Phenological stage
+                  {t("eventJournal.phenologicalStage")}
                 </FieldLabel>
                 <select
                   id={`event-stage-${targetId}`}
@@ -939,7 +964,9 @@ export function EventJournal({
                   }}
                 >
                   <option value="">
-                    {phenologyEntry ? "Choose a stage" : "No stage (note only)"}
+                    {phenologyEntry
+                      ? t("eventJournal.chooseAStage")
+                      : t("eventJournal.noStageNoteOnly")}
                   </option>
                   {(Object.keys(phenophaseKinds) as StagedKind[])
                     .filter((kind) => phenologyEntry || kind === form.kind)
@@ -948,7 +975,7 @@ export function EventJournal({
                         key={kind}
                         label={
                           kind === "observation"
-                            ? "Leaves, growth and dormancy"
+                            ? t("eventJournal.leavesGrowthAndDormancy")
                             : eventKindLabels[kind]
                         }
                       >
@@ -961,9 +988,7 @@ export function EventJournal({
                     ))}
                 </select>
                 <FieldHelp id={`event-stage-help-${targetId}`}>
-                  Record what you saw. Florabase never infers a stage you did
-                  not record. On a plant group the stage was seen in the group,
-                  not necessarily in every plant.
+                  {t("eventJournal.recordWhatYouSawFlorabase")}
                 </FieldHelp>
               </div>
             )}
@@ -977,7 +1002,7 @@ export function EventJournal({
               }
               unknownUnavailable={
                 form.kind === "measurement"
-                  ? "A height needs a date: Date unknown is not available. Year or month precision is fine when the day is not known."
+                  ? t("eventJournal.aHeightNeedsADate")
                   : undefined
               }
               onChange={(value) => {
@@ -1000,15 +1025,15 @@ export function EventJournal({
                     }));
                   }}
                 />
-                Approximate date (estimated or recalled later)
+                {t("eventJournal.approximateDateEstimatedOrRecalled")}
               </label>
             )}
             {form.kind === "movement" && (
               <ReferencePicker
                 id={`event-destination-${targetId}`}
-                label="Destination Location"
+                label={t("eventJournal.destinationLocation")}
                 required
-                placeholder="Choose a Location"
+                placeholder={t("eventJournal.chooseALocation")}
                 disabled={pending}
                 choices={locationsForScope(locations, "plants").map(
                   (location) => ({
@@ -1029,11 +1054,11 @@ export function EventJournal({
             )}
             {form.kind === "measurement" && (
               <fieldset className="field">
-                <legend>Height</legend>
+                <legend>{t("eventJournal.height")}</legend>
                 <div className="sowing-fast-fields">
                   <div className="field">
                     <FieldLabel required htmlFor={`event-height-${targetId}`}>
-                      Value
+                      {t("eventJournal.value")}
                     </FieldLabel>
                     <input
                       id={`event-height-${targetId}`}
@@ -1052,7 +1077,7 @@ export function EventJournal({
                   </div>
                   <div className="field">
                     <label htmlFor={`event-height-unit-${targetId}`}>
-                      Unit
+                      {t("eventJournal.unit")}
                     </label>
                     <select
                       id={`event-height-unit-${targetId}`}
@@ -1084,17 +1109,18 @@ export function EventJournal({
                       }));
                     }}
                   />
-                  Approximate (estimated, not measured)
+                  {t("eventJournal.approximateEstimatedNotMeasured")}
                 </label>
                 <p className="field-help">
-                  Ground or potting-mix surface to the highest living tip. The
-                  value keeps the decimal places and unit you enter.
+                  {t("eventJournal.groundOrPottingMixSurface")}
                 </p>
               </fieldset>
             )}
             {form.kind === "transfer" && (
               <div className="field">
-                <label htmlFor={`event-recipient-${targetId}`}>Recipient</label>
+                <label htmlFor={`event-recipient-${targetId}`}>
+                  {t("eventJournal.recipientPlain")}
+                </label>
                 <input
                   id={`event-recipient-${targetId}`}
                   value={form.recipient}
@@ -1108,7 +1134,9 @@ export function EventJournal({
               </div>
             )}
             <div className="field">
-              <label htmlFor={`event-notes-${targetId}`}>Notes</label>
+              <label htmlFor={`event-notes-${targetId}`}>
+                {t("eventJournal.notes")}
+              </label>
               <textarea
                 id={`event-notes-${targetId}`}
                 maxLength={20000}
@@ -1122,20 +1150,20 @@ export function EventJournal({
             </div>
             {editor === "create" && form.kind === "movement" && (
               <p className="notice event-effect">
-                Creating this entry also changes the current Location of this
-                record.
+                {t("eventJournal.creatingThisEntryAlsoChanges")}
               </p>
             )}
             {editor === "create" && lifecycleKinds.has(form.kind) && (
               <p className="notice event-effect">
-                Creating this entry also changes the current lifecycle of this
-                record to {eventKindLabels[form.kind].toLocaleLowerCase()}.
+                {t("eventJournal.creatingThisEntryAlsoChangesThe", {
+                  localeLowerCase:
+                    eventKindLabels[form.kind].toLocaleLowerCase(),
+                })}
               </p>
             )}
             {editor !== "create" && (
               <p className="notice event-effect">
-                Editing changes history only. It does not move the record again,
-                change its current lifecycle, or undo an earlier state change.
+                {t("eventJournal.editingChangesHistoryOnlyIt")}
               </p>
             )}
             {mutation.status === "error" && (
@@ -1146,10 +1174,10 @@ export function EventJournal({
             <div className="actions">
               <button type="submit" disabled={pending}>
                 {pending
-                  ? "Saving…"
+                  ? t("eventJournal.saving")
                   : editor === "create"
-                    ? "Add entry"
-                    : "Save changes"}
+                    ? t("eventJournal.addEntry")
+                    : t("eventJournal.saveChanges")}
               </button>
               <button
                 type="button"
@@ -1159,7 +1187,7 @@ export function EventJournal({
                   dismissEditor();
                 }}
               >
-                Cancel
+                {t("eventJournal.cancel")}
               </button>
             </div>
           </form>
@@ -1167,14 +1195,14 @@ export function EventJournal({
       )}
       {confirmDiscard && (
         <TaskDialog
-          title="Discard unsaved Journal changes?"
+          title={t("eventJournal.discardUnsavedJournalChanges")}
           dismissOnBackdrop
           onClose={() => {
             setConfirmDiscard(false);
           }}
         >
-          <h3>Discard unsaved Journal changes?</h3>
-          <p>Your unsaved entry will be lost.</p>
+          <h3>{t("eventJournal.discardUnsavedJournalChanges")}</h3>
+          <p>{t("eventJournal.yourUnsavedEntryWillBe")}</p>
           <div className="actions">
             <button
               type="button"
@@ -1183,7 +1211,7 @@ export function EventJournal({
                 setConfirmDiscard(false);
               }}
             >
-              Continue editing
+              {t("eventJournal.continueEditing")}
             </button>
             <button
               type="button"
@@ -1192,23 +1220,21 @@ export function EventJournal({
                 setEditor(null);
               }}
             >
-              Discard changes
+              {t("eventJournal.discardChanges")}
             </button>
           </div>
         </TaskDialog>
       )}
       {deleting && (
         <EventDialog
-          title={`Delete ${eventKindLabels[deleting.kind]} entry?`}
+          title={t("eventJournal.deleteEntry", {
+            value: eventKindLabels[deleting.kind],
+          })}
           onClose={() => {
             if (!pending) setDeleting(null);
           }}
         >
-          <p>
-            Deleting this entry removes it from the history. It does not undo
-            changes previously made to the record’s current Location or
-            lifecycle.
-          </p>
+          <p>{t("eventJournal.deletingThisEntryRemovesIt")}</p>
           {mutation.status === "error" && (
             <div className="notice notice--error" role="alert">
               {mutation.message}
@@ -1220,7 +1246,9 @@ export function EventJournal({
               disabled={pending}
               onClick={() => void confirmDelete()}
             >
-              {pending ? "Deleting…" : "Delete entry"}
+              {pending
+                ? t("eventJournal.deleting")
+                : t("eventJournal.deleteEntryPlain")}
             </button>
             <button
               type="button"
@@ -1230,7 +1258,7 @@ export function EventJournal({
                 setDeleting(null);
               }}
             >
-              Cancel
+              {t("eventJournal.cancel")}
             </button>
           </div>
         </EventDialog>

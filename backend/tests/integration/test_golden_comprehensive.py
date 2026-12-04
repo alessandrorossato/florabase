@@ -206,9 +206,9 @@ def test_record_count_is_within_the_reviewed_target(first: str) -> None:
     )
     assert counts["geographic_places"] == 7
     assert tables["geographic_places"]["rows"] == 294
-    assert sum(counts.values()) == 4004
-    assert sum(item["rows"] for item in tables.values()) == 4291
-    assert domain == 3995
+    assert sum(counts.values()) == 4790
+    assert sum(item["rows"] for item in tables.values()) == 5077
+    assert domain == 4781
     # Volume must not come from one table: each of these is a separately reviewed domain area.
     for table, least in {
         "botanical_identities": 100,

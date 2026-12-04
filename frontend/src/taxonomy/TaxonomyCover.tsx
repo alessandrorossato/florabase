@@ -2,6 +2,9 @@ import { useState } from "react";
 import { Icon } from "../components/Icon";
 import { useProtectedImage } from "../photos/useProtectedImage";
 import type { Identity } from "./api";
+import { getT } from "../i18n";
+import { taxonomyCatalog } from "../i18n/catalogs/taxonomy";
+const t = getT(taxonomyCatalog);
 
 export function TaxonomyCover({
   identity,
@@ -26,8 +29,8 @@ export function TaxonomyCover({
       className="taxon-cover"
       title={
         identity
-          ? `${representative ? "Representative descendant cover: " : "Identity cover: "}${identity.display_label}${cover?.attribution ? ` · ${cover.attribution}` : ""}`
-          : "No eligible identity cover"
+          ? `${representative ? t("taxonomyCover.representativeDescendantCover") : t("taxonomyCover.identityCover")}${identity.display_label}${cover?.attribution ? ` · ${cover.attribution}` : ""}`
+          : t("taxonomyCover.noEligibleIdentityCover")
       }
     >
       {load &&
@@ -37,7 +40,13 @@ export function TaxonomyCover({
       media.src ? (
         <img
           src={media.src}
-          alt={`Cover of ${identity.display_label}${representative ? "; representative descendant, not an official taxon image" : ""}`}
+          alt={
+            representative
+              ? t("taxonomyCover.coverOfRepresentative", {
+                  label: identity.display_label,
+                })
+              : t("taxonomyCover.coverOf", { label: identity.display_label })
+          }
           loading="lazy"
           decoding="async"
           referrerPolicy={media.referrerPolicy}

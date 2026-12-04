@@ -57,6 +57,7 @@ Florabase uses a workspace layout called the **Workbench**:
   - **Sourcing** — where acquired material came from:
     - **Suppliers**
     - **Orders**
+    - **Acquisitions** (accession numbers and ITF2 provenance)
   - **Settings** — personal and collection tools (in the left rail on desktop, or via the
     **Account and settings** button at the top right on mobile):
     - **Account** (change your password)
@@ -103,13 +104,16 @@ order. After that, you can jump to whichever task you need.
 5. **[Cuttings and vegetative propagation](cuttings.md)** — Recording cuttings material lots,
    running rooting attempts, logging rooting checks, establishing rooted plants or groups, and
    recording failed or unknown-count attempts.
-6. **[Finding things and printing labels](finding-things-and-labels.md)** — Using global search,
+6. **[Where material came from: acquisitions](acquisitions.md)** — Answering "Where did it come
+   from?" when you add material, recording wild collections with collector and permit, accession
+   numbers and their template, and how derived records show their parent's accession.
+7. **[Finding things and printing labels](finding-things-and-labels.md)** — Using global search,
    filters, and **Saved views**, printing QR labels in **Small**, **Medium**, or **Large** format,
    and looking up a record from a label link or camera scan.
-7. **[Your data: CSV import and export](your-data.md)** — Exporting your records to CSV, previewing
+8. **[Your data: CSV import and export](your-data.md)** — Exporting your records to CSV, previewing
    and confirming a CSV import, and where to find backup, restore, and upgrade instructions.
-8. **[Optional reference data](reference-data.md)** — What optional botanical reference snapshots
+9. **[Optional reference data](reference-data.md)** — What optional botanical reference snapshots
    (taxonomy, native ranges, species distribution) add, and what works out of the box without them.
-9. **[Troubleshooting](troubleshooting.md)** — What to do if your session expires while editing,
+10. **[Troubleshooting](troubleshooting.md)** — What to do if your session expires while editing,
    if a save fails, if you forget your password, if a list looks empty, or if you use Florabase on
    a phone.

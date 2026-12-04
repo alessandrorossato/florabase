@@ -1,5 +1,8 @@
 import type { IconName } from "../components/Icon";
 import { navigationIcons } from "../components/navigationIcons";
+import { getT } from "../i18n";
+import { shellCatalog } from "../i18n/catalogs/shell";
+const t = getT(shellCatalog);
 
 /** Every routable section. Hash routes are unchanged from UI Foundation. */
 export type Section =
@@ -18,6 +21,7 @@ export type Section =
   | "identities"
   | "suppliers"
   | "orders"
+  | "acquisitions"
   | "locations"
   | "geography"
   | "import-export"
@@ -80,7 +84,7 @@ function param(hash: string, name: string) {
 /** A workspace's own home page; every home shares the overview pictogram. */
 const overview = (section: WorkspaceHomeId): Destination => ({
   section,
-  label: "Overview",
+  label: t("navigation.overview"),
   icon: "overview",
 });
 
@@ -103,40 +107,40 @@ const destination = (
 export const workspaces: Workspace[] = [
   {
     id: "today",
-    label: "Today",
+    label: t("navigation.today"),
     icon: "sun",
-    summary: "Current holdings, due work and recent activity.",
-    destinations: [destination("dashboard", "Today")],
+    summary: t("navigation.currentHoldingsDueWorkAnd"),
+    destinations: [destination("dashboard", t("navigation.today"))],
   },
   {
     id: "collection",
-    label: "Collection",
+    label: t("navigation.collection"),
     icon: "plant",
-    summary: "Physical material you hold, and where it is kept.",
+    summary: t("navigation.physicalMaterialYouHoldAnd"),
     destinations: [
       overview("collection"),
-      destination("seeds", "Seeds"),
-      destination("sowings", "Sowings"),
-      destination("cuttings", "Cuttings"),
+      destination("seeds", t("navigation.seeds")),
+      destination("sowings", t("navigation.sowings")),
+      destination("cuttings", t("navigation.cuttings")),
       // Plant groups and Stored material are views of these pages (type filter, peer tab),
       // not separate destinations; the menu lists only the pages themselves.
-      destination("plants", "Plants"),
-      destination("harvests", "Harvests"),
-      destination("locations", "Locations"),
+      destination("plants", t("navigation.plants")),
+      destination("harvests", t("navigation.harvests")),
+      destination("locations", t("navigation.locations")),
     ],
   },
   {
     id: "activity",
-    label: "Activity",
+    label: t("navigation.activity"),
     icon: "journal",
-    summary: "What was recorded, what happened and what is planned.",
+    summary: t("navigation.whatWasRecordedWhatHappened"),
     destinations: [
       overview("activity"),
-      destination("events", "Journal"),
-      destination("history", "History"),
-      destination("schedule", "Schedule", [
+      destination("events", t("navigation.journal")),
+      destination("history", t("navigation.history")),
+      destination("schedule", t("navigation.schedule"), [
         {
-          label: "Calendar",
+          label: t("navigation.calendar"),
           href: "#/schedule?view=calendar",
           matches: (hash) =>
             pathOf(hash) === "/schedule" && param(hash, "view") === "calendar",
@@ -146,24 +150,24 @@ export const workspaces: Workspace[] = [
   },
   {
     id: "explore",
-    label: "Explore",
+    label: t("navigation.explore"),
     icon: "globe",
-    summary: "Species, classification, lineage, media and geography.",
+    summary: t("navigation.speciesClassificationLineageMediaAnd"),
     destinations: [
       overview("explore"),
-      destination("identities", "Botanical identities"),
-      destination("taxonomy", "Taxonomy"),
-      destination("lineage", "Lineage"),
-      destination("media", "Media"),
-      destination("geography", "Geography", [
+      destination("identities", t("navigation.botanicalIdentities")),
+      destination("taxonomy", t("navigation.taxonomy")),
+      destination("lineage", t("navigation.lineage")),
+      destination("media", t("navigation.media")),
+      destination("geography", t("navigation.geography"), [
         {
-          label: "Collection origins",
+          label: t("navigation.collectionOrigins"),
           href: "#/map",
           matches: (hash) =>
             ["/map", "/geography/origins"].includes(pathOf(hash)),
         },
         {
-          label: "Species distribution",
+          label: t("navigation.speciesDistribution"),
           href: "#/species-distribution",
           matches: (hash) =>
             [
@@ -172,7 +176,7 @@ export const workspaces: Workspace[] = [
             ].includes(pathOf(hash)),
         },
         {
-          label: "Native ranges",
+          label: t("navigation.nativeRanges"),
           href: "#/native-ranges",
           matches: (hash) =>
             ["/native-ranges", "/geography/native-ranges"].includes(
@@ -184,30 +188,30 @@ export const workspaces: Workspace[] = [
   },
   {
     id: "sourcing",
-    label: "Sourcing",
+    label: t("navigation.sourcing"),
     icon: "store",
-    summary: "Suppliers and the orders material arrived through.",
+    summary: t("navigation.suppliersAndTheOrdersMaterial"),
     destinations: [
       overview("sourcing"),
-      destination("suppliers", "Suppliers"),
-      destination("orders", "Orders"),
+      destination("suppliers", t("navigation.suppliers")),
+      destination("orders", t("navigation.orders")),
+      destination("acquisitions", t("navigation.acquisitions")),
     ],
   },
   {
     id: "settings",
-    label: "Settings",
+    label: t("navigation.settings"),
     icon: "gear",
-    summary:
-      "Theme, media defaults, printed labels, data transfer, data sources, help and release information.",
+    summary: t("navigation.themeMediaDefaultsPrintedLabels"),
     destinations: [
-      destination("account", "Account"),
-      destination("settings", "Theme"),
-      destination("media-settings", "Media"),
-      destination("labels", "Labels"),
-      destination("import-export", "Import / Export"),
-      destination("data-sources", "Data sources"),
-      destination("help", "Help"),
-      destination("about", "About"),
+      destination("account", t("navigation.account")),
+      destination("settings", t("navigation.theme")),
+      destination("media-settings", t("navigation.media")),
+      destination("labels", t("navigation.labels")),
+      destination("import-export", t("navigation.importExport")),
+      destination("data-sources", t("navigation.dataSources")),
+      destination("help", t("navigation.help")),
+      destination("about", t("navigation.about")),
     ],
   },
 ];
@@ -226,16 +230,24 @@ export function workspaceOf(section: Section): Workspace {
 
 /** The single list of creation entry points; each is an existing create route. */
 export const createActions = [
-  ["New seed lot", "#/seeds?action=create", "seed"],
-  ["New sowing", "#/sowings?action=create", "sprout"],
-  ["New plant", "#/plants?action=create&kind=plant", "plant"],
-  ["New plant group", "#/plants?action=create&kind=group", "layers"],
-  ["Record harvest", "#/harvests?action=create", "harvest"],
-  ["New botanical identity", "#/identities?action=create", "flower"],
-  ["New supplier", "#/suppliers?action=create", "store"],
-  ["New location", "#/locations?action=create", "pin"],
-  ["New local place", "#/geography?action=create", "globe"],
-  ["Quick add plant", "#/quick-add", "add"],
+  [t("navigation.newSeedLot"), "#/seeds?action=create", "seed"],
+  [t("navigation.newSowing"), "#/sowings?action=create", "sprout"],
+  [t("navigation.newPlant"), "#/plants?action=create&kind=plant", "plant"],
+  [
+    t("navigation.newPlantGroup"),
+    "#/plants?action=create&kind=group",
+    "layers",
+  ],
+  [t("navigation.recordHarvest"), "#/harvests?action=create", "harvest"],
+  [
+    t("navigation.newBotanicalIdentity"),
+    "#/identities?action=create",
+    "flower",
+  ],
+  [t("navigation.newSupplier"), "#/suppliers?action=create", "store"],
+  [t("navigation.newLocation"), "#/locations?action=create", "pin"],
+  [t("navigation.newLocalPlace"), "#/geography?action=create", "globe"],
+  [t("navigation.quickAddPlant"), "#/quick-add", "add"],
 ] as const satisfies readonly (readonly [string, string, IconName])[];
 
 /** Flattened destinations, used by the command palette. */

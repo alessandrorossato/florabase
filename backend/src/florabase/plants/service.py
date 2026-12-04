@@ -4,19 +4,30 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import case, desc, func, select
+from sqlalchemy import case, desc, func, or_, select
 from sqlalchemy.orm import Session, aliased
 from sqlalchemy.sql import Select
 
+from florabase.acquisitions.service import decorate as decorate_acquisitions
 from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.botanical_identities.schemas import BotanicalIdentityResponse
 from florabase.botanical_identities.service import get_active_botanical_identity
 from florabase.collection_photos.primary import primary_summaries
+from florabase.crosses.model import Cross
 from florabase.cuttings.model import VegetativeLot
 from florabase.events.model import Event, EventKind
 from florabase.geographic_places.model import GeographicPlace
 from florabase.geographic_places.service import display_path as geographic_display_path
 from florabase.geographic_places.service import list_geographic_places
+from florabase.identifications.model import IdentificationBasis, IdentificationQualifier
+from florabase.identifications.service import (
+    EXTERNAL_PLANT_ORIGINS,
+    append_identification_on_update,
+    create_initial_identification,
+    current_qualifier_for_target,
+    current_qualifiers_for_targets,
+    default_initial_basis_and_received,
+)
 from florabase.lineage.service import (
     LineageCycleError,
     lock_lineage_writes,
@@ -33,6 +44,7 @@ from florabase.locations.service import (
 from florabase.locations.service import (
     display_path as location_display_path,
 )
+from florabase.moves.edits import keep_omitted_location, record_plant_edit_move
 from florabase.plants.model import Plant, PlantGroup
 from florabase.plants.schemas import (
     BotanicalIdentitySummary,
@@ -186,8 +198,48 @@ def _common_write_values(payload: PlantCommonWrite) -> dict[str, object]:
     return values
 
 
+def _resolve_initial_plant_identification(
+    database: Session,
+    *,
+    botanical_identity_id: UUID,
+    originating_sowing_id: UUID | None,
+    direct_origin_kind: object,
+    initial_basis: IdentificationBasis | None,
+    initial_qualifier: IdentificationQualifier | None,
+    initial_received_as: bool | None,
+) -> tuple[IdentificationBasis, IdentificationQualifier, bool]:
+    if initial_basis is not None:
+        return (
+            initial_basis,
+            initial_qualifier or IdentificationQualifier.NONE,
+            bool(initial_received_as) if initial_received_as is not None else False,
+        )
+    if originating_sowing_id is not None:
+        sowing = database.get(Sowing, originating_sowing_id)
+        seed_lot = database.get(SeedLot, sowing.seed_lot_id) if sowing is not None else None
+        if seed_lot is not None and seed_lot.botanical_identity_id == botanical_identity_id:
+            return (
+                IdentificationBasis.LINEAGE_DEFAULT,
+                current_qualifier_for_target(database, "seed_lot", seed_lot.id),
+                False,
+            )
+        return IdentificationBasis.UNKNOWN, IdentificationQualifier.NONE, False
+    basis, received_as = default_initial_basis_and_received(
+        is_external_receipt=direct_origin_kind in EXTERNAL_PLANT_ORIGINS,
+        is_lineage_derived=False,
+    )
+    return basis, IdentificationQualifier.NONE, received_as
+
+
 def create_plant(
-    database: Session, payload: PlantCreate, *, propagation_attempt_id: UUID | None = None
+    database: Session,
+    payload: PlantCreate,
+    *,
+    propagation_attempt_id: UUID | None = None,
+    initial_basis: IdentificationBasis | None = None,
+    initial_qualifier: IdentificationQualifier | None = None,
+    initial_received_as: bool | None = None,
+    actor_user_id: UUID | None = None,
 ) -> Plant:
     lock_lineage_writes(database)
     _lock_forward_sowing(database, payload.originating_sowing_id)
@@ -199,10 +251,36 @@ def create_plant(
     plant = Plant(**values, lifecycle=payload.lifecycle.value)
     database.add(plant)
     database.flush()
+    basis, qualifier, received_as = _resolve_initial_plant_identification(
+        database,
+        botanical_identity_id=plant.botanical_identity_id,
+        originating_sowing_id=plant.originating_sowing_id,
+        direct_origin_kind=values.get("direct_origin_kind"),
+        initial_basis=initial_basis,
+        initial_qualifier=initial_qualifier,
+        initial_received_as=initial_received_as,
+    )
+    create_initial_identification(
+        database,
+        target_kind="plant",
+        target_id=plant.id,
+        botanical_identity_id=plant.botanical_identity_id,
+        basis=basis,
+        qualifier=qualifier,
+        received_as=received_as,
+        created_at=plant.created_at,
+        created_by_user_id=actor_user_id,
+    )
     return plant
 
 
-def update_plant(database: Session, plant: Plant, payload: PlantUpdate) -> Plant:
+def update_plant(
+    database: Session,
+    plant: Plant,
+    payload: PlantUpdate,
+    *,
+    actor_user_id: UUID | None = None,
+) -> Plant:
     lock_lineage_writes(database)
     # Read the persisted edge before source-first row locking: route projections may be stale.
     current_origin = database.scalar(
@@ -211,6 +289,9 @@ def update_plant(database: Session, plant: Plant, payload: PlantUpdate) -> Plant
     if payload.originating_sowing_id != current_origin:
         _lock_forward_sowing(database, payload.originating_sowing_id)
     database.refresh(plant, with_for_update=True)
+    previous_identity_id = plant.botanical_identity_id
+    previous_location_id = plant.location_id
+    payload = keep_omitted_location(payload, previous_location_id)
     if (plant.lifecycle == "reversed") != (payload.lifecycle.value == "reversed"):
         raise PlantDomainConflictError(
             "reversed_lifecycle_immutable",
@@ -280,11 +361,29 @@ def update_plant(database: Session, plant: Plant, payload: PlantUpdate) -> Plant
         setattr(plant, field, value)
     plant.updated_at = datetime.now(UTC)
     database.flush()
+    if plant.botanical_identity_id != previous_identity_id:
+        append_identification_on_update(
+            database,
+            target_kind="plant",
+            target_id=plant.id,
+            botanical_identity_id=plant.botanical_identity_id,
+            created_by_user_id=actor_user_id,
+        )
+    record_plant_edit_move(
+        database,
+        plant,
+        previous_location_id=previous_location_id,
+        correction=payload.location_correction,
+    )
     return plant
 
 
 def extract_plant(
-    database: Session, plant_group_id: UUID, payload: PlantExtractionCreate
+    database: Session,
+    plant_group_id: UUID,
+    payload: PlantExtractionCreate,
+    *,
+    actor_user_id: UUID | None = None,
 ) -> tuple[Plant, PlantGroup, Event]:
     lock_lineage_writes(database)
     plant_group = database.scalar(
@@ -345,6 +444,23 @@ def extract_plant(
             plant_group.lifecycle = "completed"
         plant_group.updated_at = datetime.now(UTC)
     database.flush()
+    if identity_id == plant_group.botanical_identity_id:
+        extract_basis = IdentificationBasis.LINEAGE_DEFAULT
+        extract_qualifier = current_qualifier_for_target(database, "plant_group", plant_group.id)
+    else:
+        extract_basis = IdentificationBasis.UNKNOWN
+        extract_qualifier = IdentificationQualifier.NONE
+    create_initial_identification(
+        database,
+        target_kind="plant",
+        target_id=plant.id,
+        botanical_identity_id=plant.botanical_identity_id,
+        basis=extract_basis,
+        qualifier=extract_qualifier,
+        received_as=False,
+        created_at=plant.created_at,
+        created_by_user_id=actor_user_id,
+    )
     event = Event(
         plant_group_id=plant_group.id,
         kind=EventKind.EXTRACTION.value,
@@ -525,6 +641,31 @@ def evaluate_reintegration(
         )
 
     if database.scalar(
+        select(func.count())
+        .select_from(SeedLot)
+        .join(Cross, Cross.id == SeedLot.cross_id)
+        .where(Cross.pollen_plant_id == plant.id)
+    ):
+        reasons.append(
+            _reason(
+                "pollen_parent_of_seed_lot",
+                "This Plant is the pollen parent of one or more SeedLots, so its extraction "
+                "cannot be reintegrated.",
+            )
+        )
+    if database.scalar(
+        select(Cross.id)
+        .where(or_(Cross.seed_plant_id == plant.id, Cross.pollen_plant_id == plant.id))
+        .limit(1)
+    ):
+        reasons.append(
+            _reason(
+                "cross_recorded",
+                "This Plant is a parent of a recorded cross, so its extraction cannot be "
+                "reintegrated.",
+            )
+        )
+    if database.scalar(
         select(VegetativeLot.id).where(VegetativeLot.mother_plant_id == plant.id).limit(1)
     ):
         reasons.append(
@@ -662,7 +803,14 @@ def reintegrate_plant(
 
 
 def create_plant_group(
-    database: Session, payload: PlantGroupCreate, *, propagation_attempt_id: UUID | None = None
+    database: Session,
+    payload: PlantGroupCreate,
+    *,
+    propagation_attempt_id: UUID | None = None,
+    initial_basis: IdentificationBasis | None = None,
+    initial_qualifier: IdentificationQualifier | None = None,
+    initial_received_as: bool | None = None,
+    actor_user_id: UUID | None = None,
 ) -> PlantGroup:
     lock_lineage_writes(database)
     _lock_forward_sowing(database, payload.originating_sowing_id)
@@ -681,11 +829,35 @@ def create_plant_group(
     plant_group = PlantGroup(**values)
     database.add(plant_group)
     database.flush()
+    basis, qualifier, received_as = _resolve_initial_plant_identification(
+        database,
+        botanical_identity_id=plant_group.botanical_identity_id,
+        originating_sowing_id=plant_group.originating_sowing_id,
+        direct_origin_kind=values.get("direct_origin_kind"),
+        initial_basis=initial_basis,
+        initial_qualifier=initial_qualifier,
+        initial_received_as=initial_received_as,
+    )
+    create_initial_identification(
+        database,
+        target_kind="plant_group",
+        target_id=plant_group.id,
+        botanical_identity_id=plant_group.botanical_identity_id,
+        basis=basis,
+        qualifier=qualifier,
+        received_as=received_as,
+        created_at=plant_group.created_at,
+        created_by_user_id=actor_user_id,
+    )
     return plant_group
 
 
 def update_plant_group(
-    database: Session, plant_group: PlantGroup, payload: PlantGroupUpdate
+    database: Session,
+    plant_group: PlantGroup,
+    payload: PlantGroupUpdate,
+    *,
+    actor_user_id: UUID | None = None,
 ) -> PlantGroup:
     lock_lineage_writes(database)
     current_origin = database.scalar(
@@ -694,6 +866,9 @@ def update_plant_group(
     if payload.originating_sowing_id != current_origin:
         _lock_forward_sowing(database, payload.originating_sowing_id)
     database.refresh(plant_group, with_for_update=True)
+    previous_identity_id = plant_group.botanical_identity_id
+    previous_location_id = plant_group.location_id
+    payload = keep_omitted_location(payload, previous_location_id)
     if (plant_group.lifecycle == "reversed") != (payload.lifecycle.value == "reversed"):
         raise PlantDomainConflictError(
             "reversed_lifecycle_immutable",
@@ -742,6 +917,20 @@ def update_plant_group(
         setattr(plant_group, field, value)
     plant_group.updated_at = datetime.now(UTC)
     database.flush()
+    if plant_group.botanical_identity_id != previous_identity_id:
+        append_identification_on_update(
+            database,
+            target_kind="plant_group",
+            target_id=plant_group.id,
+            botanical_identity_id=plant_group.botanical_identity_id,
+            created_by_user_id=actor_user_id,
+        )
+    record_plant_edit_move(
+        database,
+        plant_group,
+        previous_location_id=previous_location_id,
+        correction=payload.location_correction,
+    )
     return plant_group
 
 
@@ -984,7 +1173,9 @@ def _common_response_values(
 
 
 def plant_responses(database: Session, projections: list[PlantProjection]) -> list[PlantResponse]:
-    primary_by_id = primary_summaries(database, "plant", [item.plant.id for item in projections])
+    plant_ids = [item.plant.id for item in projections]
+    primary_by_id = primary_summaries(database, "plant", plant_ids)
+    qualifiers_by_id = current_qualifiers_for_targets(database, "plant", plant_ids)
     places = (
         list_geographic_places(database)
         if any(item.material_provenance for item in projections)
@@ -1007,9 +1198,12 @@ def plant_responses(database: Session, projections: list[PlantProjection]) -> li
         if site_models
         else {}
     )
-    return [
+    responses = [
         PlantResponse(
             primary_photo=primary_by_id.get(item.plant.id),
+            identification_qualifier=qualifiers_by_id.get(
+                item.plant.id, IdentificationQualifier.NONE
+            ),
             **_common_response_values(
                 item.plant,
                 item.botanical_identity,
@@ -1053,14 +1247,15 @@ def plant_responses(database: Session, projections: list[PlantProjection]) -> li
         )
         for item in projections
     ]
+    return list(decorate_acquisitions(database, "plant", responses))
 
 
 def plant_group_responses(
     database: Session, projections: list[PlantGroupProjection]
 ) -> list[PlantGroupResponse]:
-    primary_by_id = primary_summaries(
-        database, "plant_group", [item.plant_group.id for item in projections]
-    )
+    group_ids = [item.plant_group.id for item in projections]
+    primary_by_id = primary_summaries(database, "plant_group", group_ids)
+    qualifiers_by_id = current_qualifiers_for_targets(database, "plant_group", group_ids)
     places = (
         list_geographic_places(database)
         if any(item.material_provenance for item in projections)
@@ -1097,6 +1292,9 @@ def plant_group_responses(
         result.append(
             PlantGroupResponse(
                 primary_photo=primary_by_id.get(item.plant_group.id),
+                identification_qualifier=qualifiers_by_id.get(
+                    item.plant_group.id, IdentificationQualifier.NONE
+                ),
                 **_common_response_values(
                     item.plant_group,
                     item.botanical_identity,
@@ -1115,7 +1313,7 @@ def plant_group_responses(
                 lifecycle=item.plant_group.lifecycle,
             )
         )
-    return result
+    return list(decorate_acquisitions(database, "plant_group", result))
 
 
 def _lock_forward_sowing(database: Session, sowing_id: UUID | None) -> None:
@@ -1145,6 +1343,8 @@ def extract_plants_batch(
     database: Session,
     plant_group_id: UUID,
     payload: PlantGroupExtractBatchCreate,
+    *,
+    actor_user_id: UUID | None = None,
 ) -> tuple[list[Plant], PlantGroup, list[Event]]:
     lock_lineage_writes(database)
     plant_group = database.scalar(
@@ -1203,6 +1403,7 @@ def extract_plants_batch(
                 database,
                 plant_group.id,
                 PlantExtractionCreate.model_validate(item_data),
+                actor_user_id=actor_user_id,
             )
             last_receipt_tick = datetime.now(UTC)
             plants.append(plant)

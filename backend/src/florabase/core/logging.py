@@ -5,6 +5,19 @@ from typing import Any
 from urllib.parse import unquote
 
 from florabase.core.config import LogFormat, Settings
+from florabase.core.request_id import get_request_id
+
+_STRUCTURED_EXTRA_FIELDS = ("method", "route", "exception_type")
+
+
+class RequestIdLogFilter(logging.Filter):
+    """Attach the active request identifier (or '-' outside a request) to every log record."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        existing = getattr(record, "request_id", None)
+        if not isinstance(existing, str) or not existing:
+            record.request_id = get_request_id() or "-"
+        return True
 
 
 class JsonFormatter(logging.Formatter):
@@ -15,6 +28,13 @@ class JsonFormatter(logging.Formatter):
             "logger": record.name,
             "message": record.getMessage(),
         }
+        request_id = getattr(record, "request_id", None)
+        if isinstance(request_id, str) and request_id and request_id != "-":
+            payload["request_id"] = request_id
+        for field in _STRUCTURED_EXTRA_FIELDS:
+            value = getattr(record, field, None)
+            if isinstance(value, str) and value:
+                payload[field] = value
         if record.exc_info:
             payload["exception"] = self.formatException(record.exc_info)
         return json.dumps(payload, default=str)
@@ -70,15 +90,26 @@ class HealthProbeAccessFilter(logging.Filter):
 
 def configure_logging(settings: Settings) -> None:
     handler = logging.StreamHandler()
+    handler.addFilter(RequestIdLogFilter())
     if settings.log_format is LogFormat.JSON:
         handler.setFormatter(JsonFormatter())
     else:
-        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
+        handler.setFormatter(
+            logging.Formatter(
+                "%(asctime)s %(levelname)s %(name)s request_id=%(request_id)s %(message)s"
+            )
+        )
 
     root = logging.getLogger()
     root.handlers.clear()
     root.addHandler(handler)
     root.setLevel(settings.log_level.upper())
+
+    for logger_name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
+        uvicorn_logger = logging.getLogger(logger_name)
+        uvicorn_logger.handlers.clear()
+        uvicorn_logger.propagate = True
+
     access = logging.getLogger("uvicorn.access")
     if not any(isinstance(item, AuthAccessFilter) for item in access.filters):
         access.addFilter(AuthAccessFilter())

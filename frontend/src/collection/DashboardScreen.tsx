@@ -28,6 +28,10 @@ import { getDashboard, type DashboardResponse } from "./api";
 import { useDashboardSearch } from "./DashboardSearch";
 import "./dashboard.css";
 import "./today.css";
+import { getT } from "../i18n";
+import { collectionCatalog } from "../i18n/catalogs/collection";
+import { dateTimeFormat } from "../i18n/format";
+const t = getT(collectionCatalog);
 
 type State =
   | { status: "loading" }
@@ -51,16 +55,12 @@ function isDashboardResponse(value: unknown): value is DashboardResponse {
 /** The operator's local calendar day, written out; it is never a stored fact. */
 function dayLabel(day: string) {
   const [year, month, date] = day.split("-").map(Number);
-  return new Intl.DateTimeFormat("en-GB", {
+  return dateTimeFormat({
     weekday: "long",
     day: "numeric",
     month: "long",
     year: "numeric",
   }).format(new Date(year, month - 1, date));
-}
-
-function plural(count: number, one: string, many: string) {
-  return `${String(count)} ${count === 1 ? one : many}`;
 }
 
 /** Calendar-day distance from the dashboard's own day, capitalised for a row badge. */
@@ -74,15 +74,25 @@ function summary(value: DashboardResponse) {
   const { overdue, due_today: today } = value.overview;
   const work =
     overdue + today === 0
-      ? "Nothing is overdue or due today in the Schedule"
+      ? t("dashboardScreen.nothingIsOverdueOrDue")
       : [
           overdue ? `${String(overdue)} overdue` : "",
-          today ? `${String(today)} due today` : "",
+          today ? t("dashboardScreen.dueToday", { today: String(today) }) : "",
         ]
           .filter(Boolean)
-          .join(" and ") + " in the Schedule";
+          .join(" and ") + t("dashboardScreen.inTheSchedule");
   const { counts } = value;
-  return `${work}. You hold ${plural(counts.active_plants, "active Plant", "active Plants")}, ${plural(counts.active_plant_groups, "Plant group", "Plant groups")}, ${plural(counts.active_seed_lots, "seed lot", "seed lots")} and ${plural(counts.active_sowings, "active sowing", "active sowings")}.`;
+  return t("dashboardScreen.youHoldAnd", {
+    work,
+    t: t("dashboardScreen.activePlants", { count: counts.active_plants }),
+    t2: t("dashboardScreen.countPlantGroupsCount", {
+      count: counts.active_plant_groups,
+    }),
+    t3: t("dashboardScreen.countSeedLotsCount", {
+      count: counts.active_seed_lots,
+    }),
+    t4: t("dashboardScreen.activeSowings", { count: counts.active_sowings }),
+  });
 }
 
 export function DashboardOverview() {
@@ -108,7 +118,7 @@ export function DashboardOverview() {
     void getDashboard(capability, controller.signal, day)
       .then((value: unknown) => {
         if (!isDashboardResponse(value))
-          throw new Error("Invalid Dashboard response");
+          throw new Error(t("dashboardScreen.invalidDashboardResponse"));
         if (!controller.signal.aborted)
           setState((current) => ({
             status: "ready",
@@ -132,7 +142,11 @@ export function DashboardOverview() {
     };
   }, [attempt, authorized, capability, day, sessionExpired]);
   if (state.status === "loading")
-    return <LoadingState>Loading collection overview…</LoadingState>;
+    return (
+      <LoadingState>
+        {t("dashboardScreen.loadingCollectionOverview")}
+      </LoadingState>
+    );
   if (state.status === "error")
     return (
       <ErrorState
@@ -141,26 +155,26 @@ export function DashboardOverview() {
           setAttempt((n) => n + 1);
         }}
       >
-        Florabase could not load Today.
+        {t("dashboardScreen.florabaseCouldNotLoadToday")}
       </ErrorState>
     );
   const { counts, overview: data } = state.value;
   const windows = [
     {
       key: "overdue",
-      label: "Overdue",
+      label: t("dashboardScreen.overdue"),
       total: data.overdue,
       items: data.overdue_items,
     },
     {
       key: "today",
-      label: "Due today",
+      label: t("dashboardScreen.dueTodayPlain"),
       total: data.due_today,
       items: data.due_today_items,
     },
     {
       key: "next_seven_days",
-      label: "Next 7 days",
+      label: t("dashboardScreen.next7Days"),
       total: data.next_seven_days,
       items: data.next_seven_days_items,
     },
@@ -178,10 +192,12 @@ export function DashboardOverview() {
           aria-labelledby="attention-title"
         >
           <header className="today-panel__header">
-            <h3 id="attention-title">Next work</h3>
-            <a href="#/schedule">Open Schedule</a>
+            <h3 id="attention-title">{t("dashboardScreen.nextWork")}</h3>
+            <a href="#/schedule">{t("dashboardScreen.openSchedule")}</a>
           </header>
-          <p className="today-provenance">Planned in Schedule</p>
+          <p className="today-provenance">
+            {t("dashboardScreen.plannedInSchedule")}
+          </p>
           <div className="today-windows">
             {windows.map(({ key, label, total }) => (
               <a
@@ -212,16 +228,24 @@ export function DashboardOverview() {
                         {label}{" "}
                         <span>
                           {items.length < total
-                            ? `${String(items.length)} earliest of ${String(total)}`
+                            ? t("dashboardScreen.earliestOf", {
+                                length: String(items.length),
+                                total: String(total),
+                              })
                             : total}
                         </span>
                       </h4>
                       {items.length < total && (
                         <a
                           href={`#/schedule?window=${key}`}
-                          aria-label={`${label}: all ${String(total)} in Schedule`}
+                          aria-label={t("dashboardScreen.allInSchedule", {
+                            label,
+                            total: String(total),
+                          })}
                         >
-                          All {total} in Schedule
+                          {t("dashboardScreen.allTotalInSchedule", {
+                            total: String(total),
+                          })}
                         </a>
                       )}
                     </header>
@@ -252,7 +276,7 @@ export function DashboardOverview() {
                                     )}
                                 </>
                               ) : (
-                                "Collection-wide · not tied to a record"
+                                t("dashboardScreen.collectionWideNotTiedTo")
                               )}
                             </p>
                           </div>
@@ -270,14 +294,12 @@ export function DashboardOverview() {
           ) : (
             <EmptyState>
               {data.upcoming.length
-                ? "Nothing is overdue, due today or due in the next 7 days. Later planned work is in Schedule."
-                : "No planned activities. Schedule work when your collection needs it."}
+                ? t("dashboardScreen.nothingIsOverdueDueToday")
+                : t("dashboardScreen.noPlannedActivitiesScheduleWork")}
             </EmptyState>
           )}
           <p className="today-footnote">
-            Overdue is derived from the due date; it does not mean the work
-            happened or did not. Next 7 days starts tomorrow. Each list shows
-            the earliest planned items.
+            {t("dashboardScreen.overdueIsDerivedFromThe")}
           </p>
         </section>
 
@@ -286,14 +308,16 @@ export function DashboardOverview() {
           aria-labelledby="recent-activity-title"
         >
           <header className="today-panel__header">
-            <h3 id="recent-activity-title">Recent activity</h3>
+            <h3 id="recent-activity-title">
+              {t("dashboardScreen.recentActivity")}
+            </h3>
             <span className="today-links">
-              <a href="#/events">Open Journal</a>
-              <a href="#/history">Open History</a>
+              <a href="#/events">{t("dashboardScreen.openJournal")}</a>
+              <a href="#/history">{t("dashboardScreen.openHistory")}</a>
             </span>
           </header>
           <p className="today-provenance">
-            Recorded in the Journal and derived History, latest first
+            {t("dashboardScreen.recordedInTheJournalAnd")}
           </p>
           {data.recent_activity.length ? (
             <ol className="today-activity">
@@ -307,7 +331,9 @@ export function DashboardOverview() {
                           {historyOrigin(entry).surface}
                         </StatusBadge>
                         {entry.status === "reversed" && (
-                          <StatusBadge>Reversed</StatusBadge>
+                          <StatusBadge>
+                            {t("dashboardScreen.reversed")}
+                          </StatusBadge>
                         )}
                       </span>
                       <a href={historyHref(entry.primary, entry.source_kind)}>
@@ -324,8 +350,7 @@ export function DashboardOverview() {
             </ol>
           ) : (
             <EmptyState>
-              No recent activity. Journal observations and recorded operations
-              will appear here.
+              {t("dashboardScreen.noRecentActivityJournalObservations")}
             </EmptyState>
           )}
         </section>
@@ -337,12 +362,17 @@ export function DashboardOverview() {
           aria-labelledby="record-title"
         >
           <header className="today-panel__header">
-            <h3 id="record-title">Record</h3>
+            <h3 id="record-title">{t("dashboardScreen.record")}</h3>
           </header>
-          <p className="today-provenance">Existing workflows</p>
-          <nav className="today-record__links" aria-label="Record choices">
+          <p className="today-provenance">
+            {t("dashboardScreen.existingWorkflows")}
+          </p>
+          <nav
+            className="today-record__links"
+            aria-label={t("dashboardScreen.recordChoices")}
+          >
             <a className="button-link" href="#/events">
-              Add Journal entry
+              {t("dashboardScreen.addJournalEntry")}
             </a>
             {recordWorkflows.map(({ label, href }) => (
               <a
@@ -357,7 +387,7 @@ export function DashboardOverview() {
               className="button-link button--secondary"
               href="#/schedule?action=create"
             >
-              Schedule activity
+              {t("dashboardScreen.scheduleActivity")}
             </a>
           </nav>
         </section>
@@ -367,38 +397,42 @@ export function DashboardOverview() {
           aria-labelledby="collection-snapshot-title"
         >
           <header className="today-panel__header">
-            <h3 id="collection-snapshot-title">Collection snapshot</h3>
+            <h3 id="collection-snapshot-title">
+              {t("dashboardScreen.collectionSnapshot")}
+            </h3>
           </header>
-          <p className="today-provenance">Active records</p>
+          <p className="today-provenance">
+            {t("dashboardScreen.activeRecords")}
+          </p>
           <div className="today-metrics">
             <Metric
-              label="Individual Plants"
+              label={t("dashboardScreen.individualPlants")}
               value={counts.active_plants}
-              context="Active individual records"
+              context={t("dashboardScreen.activeIndividualRecords")}
               href="#/plants?type=plant"
             />
             <Metric
-              label="Plant groups"
+              label={t("dashboardScreen.plantGroups")}
               value={counts.active_plant_groups}
-              context="Active groups, not plant totals"
+              context={t("dashboardScreen.activeGroupsNotPlantTotals")}
               href="#/plants?type=group"
             />
             <Metric
-              label="Seed lots"
+              label={t("dashboardScreen.seedLots")}
               value={counts.active_seed_lots}
-              context="Active; quantity may be unknown"
+              context={t("dashboardScreen.activeQuantityMayBeUnknown")}
               href="#/seeds"
             />
             <Metric
-              label="Sowings"
+              label={t("dashboardScreen.sowings")}
               value={counts.active_sowings}
-              context="Active propagation records"
+              context={t("dashboardScreen.activePropagationRecords")}
               href="#/sowings"
             />
             <Metric
-              label="Botanical identities"
+              label={t("dashboardScreen.botanicalIdentities")}
               value={data.current_identities}
-              context="In current material, including stored harvests"
+              context={t("dashboardScreen.inCurrentMaterialIncludingStored")}
               href="#/species-distribution?scope=current"
             />
           </div>
@@ -409,42 +443,47 @@ export function DashboardOverview() {
           aria-labelledby="data-quality-title"
         >
           <header className="today-panel__header">
-            <h3 id="data-quality-title">To review</h3>
+            <h3 id="data-quality-title">{t("dashboardScreen.toReview")}</h3>
           </header>
           <p className="today-provenance">
-            Derived counts of current records. Prompts to review, not tasks or
-            conclusions.
+            {t("dashboardScreen.derivedCountsOfCurrentRecords")}
           </p>
           <dl className="today-ledger">
             <div>
-              <dt>Active sowings without a germination count</dt>
+              <dt>{t("dashboardScreen.activeSowingsWithoutAGermination")}</dt>
               <dd>{data.sowings_unknown_germination}</dd>
             </div>
             <div>
-              <dt>Active sowings with zero germinated recorded</dt>
+              <dt>{t("dashboardScreen.activeSowingsWithZeroGerminated")}</dt>
               <dd>{data.sowings_zero_germination}</dd>
             </div>
             <div>
-              <dt>Active sowings with germination recorded</dt>
+              <dt>
+                {t("dashboardScreen.activeSowingsWithGerminationRecorded")}
+              </dt>
               <dd>{data.sowings_with_germination}</dd>
             </div>
             <div>
-              <dt>Purchased seed lots without an Order link</dt>
+              <dt>{t("dashboardScreen.purchasedSeedLotsWithoutAn")}</dt>
               <dd>{data.purchase_packets_without_order}</dd>
             </div>
             <div>
-              <dt>Current identities with reference knowledge</dt>
+              <dt>
+                {t("dashboardScreen.currentIdentitiesWithReferenceKnowledge")}
+              </dt>
               <dd>{coverage(data.identities_with_profile)}</dd>
             </div>
             <div>
-              <dt>Current identities with a confirmed WFO link</dt>
+              <dt>{t("dashboardScreen.currentIdentitiesWithAConfirmed")}</dt>
               <dd>{coverage(data.identities_with_wfo)}</dd>
             </div>
           </dl>
           <p className="today-footnote">
-            A zero count is recorded, not a failure. Review in{" "}
-            <a href="#/sowings">Sowings</a>, <a href="#/seeds">Seeds</a> or{" "}
-            <a href="#/identities">Botanical identities</a>.
+            {t.rich("dashboardScreen.aZeroCountIsRecorded", {
+              a: (chunks) => <a href="#/sowings">{chunks}</a>,
+              a2: (chunks) => <a href="#/seeds">{chunks}</a>,
+              a3: (chunks) => <a href="#/identities">{chunks}</a>,
+            })}
           </p>
         </section>
       </div>
@@ -457,20 +496,20 @@ export function DashboardScreen() {
   return (
     <Page titleId="dashboard-title" className="workspace--dashboard">
       <PageHeader
-        title="Today"
+        title={t("dashboardScreen.today")}
         titleId="dashboard-title"
         eyebrow={dayLabel(localDay())}
-        description="Planned work, recorded activity and what you hold."
+        description={t("dashboardScreen.plannedWorkRecordedActivityAnd")}
         actions={
           <ActionLink icon="add" href="#/quick-add">
-            Quick add plant
+            {t("dashboardScreen.quickAddPlant")}
           </ActionLink>
         }
         tools={
           <div
             className="dashboard-toolbar"
             role="group"
-            aria-label="Collection search"
+            aria-label={t("dashboardScreen.collectionSearch")}
           >
             {search.header}
             <SavedViews

@@ -5,8 +5,17 @@ import {
   DirectorySearch,
   type ActiveDirectoryFilter,
 } from "../components/DirectoryTools";
+import { getT } from "../i18n";
+import { eventsCatalog } from "../i18n/catalogs/events";
+const t = getT(eventsCatalog);
 
 /** Activity owns its filter semantics; the shared directory controls own the surface. */
+const pageTitles = {
+  Journal: t("activityPageHeader.journal"),
+  History: t("activityPageHeader.history"),
+  Schedule: t("activityPageHeader.schedule"),
+};
+
 export function ActivityPageHeader({
   name,
   titleId,
@@ -33,18 +42,20 @@ export function ActivityPageHeader({
   const id = useId();
   return (
     <PageHeader
-      eyebrow="Activity"
-      title={name}
+      eyebrow={t("activityPageHeader.activity")}
+      title={pageTitles[name]}
       titleId={titleId}
       description={subtitle}
       tools={
         <DirectoryTools
-          name={name}
+          name={pageTitles[name]}
           search={
             <DirectorySearch
               id={`${id}-search`}
-              label={`Search ${name}`}
-              placeholder={`Search ${name.toLowerCase()}…`}
+              label={t("activityPageHeader.search", { name })}
+              placeholder={t("activityPageHeader.searchLowerCase", {
+                lowerCase: name.toLowerCase(),
+              })}
               value={query}
               onChange={onSearch}
               maxLength={200}
@@ -58,7 +69,7 @@ export function ActivityPageHeader({
                 className="button--quiet"
                 onClick={resetFilters}
               >
-                Clear filters
+                {t("activityPageHeader.clearFilters")}
               </button>
             )
           }

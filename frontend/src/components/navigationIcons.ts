@@ -19,6 +19,7 @@ export const navigationIcons = {
   geography: "globe",
   suppliers: "store",
   orders: "parcel",
+  acquisitions: "list",
   labels: "tag",
   "import-export": "exchange",
   account: "person",

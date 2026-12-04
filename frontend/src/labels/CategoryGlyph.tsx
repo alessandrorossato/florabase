@@ -1,4 +1,5 @@
 import type { LabelKind } from "./labelData";
+
 const paths: Record<LabelKind, string> = {
   "seed-lot": "M17 4C7 3 3 10 5 17c2 5 9 5 12-1 2-4 3-8 0-12ZM7 18 16 6",
   plant:

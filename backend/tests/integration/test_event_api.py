@@ -521,6 +521,8 @@ def test_concurrent_state_changing_creation_serializes_and_retains_both_events(
     plant_id = uuid7()
     location_ids = (uuid7(), uuid7())
     with Session(database_engine) as database:
+        from support.identifications import attach_initial_identification
+
         database.add(
             BotanicalIdentity(id=identity_id, scientific_name=f"Concurrent {identity_id.hex}")
         )
@@ -530,9 +532,12 @@ def test_concurrent_state_changing_creation_serializes_and_retains_both_events(
                 Location(id=location_ids[1], name="Concurrent B"),
             ]
         )
-        database.add(
-            Plant(id=plant_id, botanical_identity_id=identity_id, direct_origin_kind="unknown")
+        initial_plant = Plant(
+            id=plant_id, botanical_identity_id=identity_id, direct_origin_kind="unknown"
         )
+        database.add(initial_plant)
+        database.flush()
+        attach_initial_identification(database, initial_plant)
         database.commit()
     barrier = Barrier(2)
 
@@ -562,7 +567,10 @@ def test_concurrent_state_changing_creation_serializes_and_retains_both_events(
             )
     finally:
         with Session(database_engine) as database:
+            from florabase.identifications.model import Identification
+
             database.execute(delete(Event).where(Event.plant_id == plant_id))
+            database.execute(delete(Identification).where(Identification.plant_id == plant_id))
             database.execute(delete(Plant).where(Plant.id == plant_id))
             database.execute(delete(Location).where(Location.id.in_(location_ids)))
             database.execute(delete(BotanicalIdentity).where(BotanicalIdentity.id == identity_id))

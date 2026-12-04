@@ -29,7 +29,7 @@ and defines three non-root services. No container runs as root:
 
 | Service | Container | Role |
 | --- | --- | --- |
-| `db` | `florabase-db` (`70:70`) | PostgreSQL 18 (`florabase-postgres:latest`, currently `18.6-alpine-florabase.6`). Refuses the `change-me` placeholder password, validates folder owners, modes, empty-folder rules, marker and cluster identity before PostgreSQL starts; pins session `timezone` to `UTC`. |
+| `db` | `florabase-db` (`70:70`) | PostgreSQL 18 (`florabase-postgres:latest`, currently `18.6-alpine-florabase.7`). Refuses the `change-me` placeholder password, validates folder owners, modes, empty-folder rules, marker and cluster identity before PostgreSQL starts; pins session `timezone` to `UTC`. |
 | `backend` | `florabase-backend` (`10001:10001`) | Runs `florabase-start`: refuses `change-me`, waits for `db`, runs the guarded deploy step (mount separation via `stat` and `/proc/self/mountinfo`, backup checks, advisory lock, init/keep/verified pre-upgrade dump and upgrade, atomic marker, one-time first owner), scrubs owner variables, then `exec`s the exact-head API server (`release_schema serve`). |
 | `frontend` | `florabase-frontend` (`101:101`) | The web app and the only published port, bound to `127.0.0.1:8080`. |
 
@@ -477,6 +477,22 @@ Read the `db` or `backend` log: every refusal says why, and nothing was changed.
 | `previous upgrade from ... to ... failed ... remove state/upgrade-failed.env before redeploying` | A prior upgrade failed after writing a verified pre-upgrade dump. Inspect the earlier log, resolve the database issue or restore, remove `state/upgrade-failed.env` inside your data folder (the left side of the `/var/lib/florabase/data` mount), and deploy again. |
 | `database revision ... is neither image head ... nor the previous release head` | The database comes from a newer, older or unknown release. Deploy the matching release or restore. |
 | `differs from image head` (`release_schema serve`) | The schema does not match the backend image; the guarded deploy step did not complete. Read the `backend` log. |
+
+### Finding a server error by request ID
+
+Every HTTP response carries an `X-Request-ID` header, and the bundled nginx (`frontend`) and
+FastAPI (`backend`) share the same identifier for every proxied request. When an unexpected server
+error occurs, the interface displays the error reference and the backend writes one structured
+`ERROR` log entry containing that identifier and no credentials.
+
+Search both container logs for the reference ID:
+
+```bash
+docker compose logs frontend backend | grep <request-id>
+```
+
+The matching `frontend` line shows the nginx proxy status and timing, and the matching `backend`
+lines show the access record and the structured error entry with the exception type and traceback.
 
 ## Uninstalling without losing data
 

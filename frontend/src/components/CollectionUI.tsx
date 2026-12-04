@@ -12,6 +12,9 @@ import { PageHeader } from "./ReferenceUI";
 import { LifecycleStatus } from "./WorkspaceUI";
 import "./detail-page.css";
 import "./specimen.css";
+import { getT } from "../i18n";
+import { componentsCatalog } from "../i18n/catalogs/components";
+const t = getT(componentsCatalog);
 
 /** One fact on a record's specimen label. Unknown facts say so in words, never "—" or 0. */
 export interface SpecimenRow {
@@ -27,16 +30,16 @@ export interface SpecimenRow {
 
 // Values the domains already use for missing facts; the label sets them as "unknown".
 const unknownWords = new Set([
-  "Not recorded",
-  "Unknown",
-  "Quantity unknown",
-  "Unknown quantity",
-  "Not applicable",
-  "None recorded",
-  "Germination not recorded",
-  "Not linked",
-  "No observations",
-  "Location not recorded",
+  t("collectionUI.notRecorded"),
+  t("collectionUI.unknown"),
+  t("collectionUI.quantityUnknown"),
+  t("collectionUI.unknownQuantity"),
+  t("collectionUI.notApplicable"),
+  t("collectionUI.noneRecorded"),
+  t("collectionUI.germinationNotRecorded"),
+  t("collectionUI.notLinked"),
+  t("collectionUI.noObservations"),
+  t("collectionUI.locationNotRecorded"),
 ]);
 
 const DATA_VALUE_PATTERN =
@@ -71,9 +74,12 @@ export function SpecimenLabel({
   );
   if (!shown.length) return null;
   return (
-    <section className="specimen-label" aria-label={`${kind} facts`}>
+    <section
+      className="specimen-label"
+      aria-label={t("collectionUI.facts", { kind })}
+    >
       <p className="specimen-label__title" aria-hidden="true">
-        Florabase · {kind}
+        {t("collectionUI.florabase", { kind })}
       </p>
       <dl aria-label={name}>
         {shown.map((row) => {
@@ -147,7 +153,7 @@ export function SpecimenPlate({
             });
           }}
         >
-          Add photo
+          {t("collectionUI.addPhoto")}
         </a>
       )}
     </figure>
@@ -166,7 +172,7 @@ export interface KeyFact {
 export function KeyFacts({ facts }: { facts: KeyFact[] }) {
   if (!facts.length) return null;
   return (
-    <dl className="detail-key-facts" aria-label="Key facts">
+    <dl className="detail-key-facts" aria-label={t("collectionUI.keyFacts")}>
       {facts.map((fact) => {
         const unknown =
           typeof fact.value === "string" &&
@@ -265,7 +271,7 @@ export function DetailHeader({
   primaryActions,
   secondaryActions,
   onEdit,
-  editLabel = "Edit",
+  editLabel = t("collectionUI.edit"),
   overflow,
   keyFacts,
   headingRef,
@@ -321,7 +327,7 @@ export function DetailHeader({
         <div
           className="actions detail-actions"
           role="group"
-          aria-label="Record actions"
+          aria-label={t("collectionUI.recordActions")}
         >
           {primaryActions}
           {secondaryActions}
@@ -370,7 +376,7 @@ export function DetailLoading({
 }) {
   return (
     <DetailPage as="div" className={`detail-loading ${className}`}>
-      <Breadcrumbs items={[...parents, { label: "Loading" }]} />
+      <Breadcrumbs items={[...parents, { label: t("collectionUI.loading") }]} />
       <div aria-hidden="true" className="detail-header">
         <div className="detail-identity">
           {visual && (
@@ -403,7 +409,7 @@ export function DetailSummary({
   id,
   label,
   metrics,
-  title = "At a glance",
+  title = t("collectionUI.atAGlance"),
   titleRef,
   note,
 }: {
@@ -470,7 +476,7 @@ export function DetailTabs<TabId extends string>({
   tabs,
   selected,
   onSelect,
-  label = "Record sections",
+  label = t("collectionUI.recordSections"),
 }: {
   label?: string;
   tabs: TabItem<TabId>[];
@@ -581,7 +587,7 @@ export interface DescendantLinkItem {
  * in LineagePanel.
  */
 export function RecordDescendants({
-  title = "Descendants",
+  title = t("collectionUI.descendants"),
   headingId,
   items,
   lineageHref,
@@ -606,11 +612,11 @@ export function RecordDescendants({
       <h4 id={headingId}>{title}</h4>
       {loading ? (
         <p className="record-descendants__line" role="status">
-          Loading descendants…
+          {t("collectionUI.loadingDescendants")}
         </p>
       ) : error ? (
         <p className="record-descendants__line">
-          Could not load descendants summary.
+          {t("collectionUI.couldNotLoadDescendantsSummary")}
         </p>
       ) : (
         <p className="record-descendants__line">
@@ -638,7 +644,7 @@ export function RecordDescendants({
                 </span>
               )}
               <a href={lineageHref} onClick={onOpenLineage}>
-                View lineage
+                {t("collectionUI.viewLineage")}
               </a>
             </>
           )}

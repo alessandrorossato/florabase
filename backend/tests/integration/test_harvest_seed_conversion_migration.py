@@ -72,12 +72,20 @@ def test_empty_cycle_no_backfill_and_populated_guard(database_engine: Engine) ->
             conn.execute(
                 text("DELETE FROM harvest_material_inventory WHERE id=:id"), {"id": inventory_id}
             )
+            conn.execute(
+                text("DELETE FROM identifications WHERE seed_lot_id IN (:a, :b)"),
+                {"a": lot_id, "b": legacy_id},
+            )
             conn.execute(text("DELETE FROM seed_lots WHERE id=:id"), {"id": lot_id})
             conn.execute(text("DELETE FROM seed_lots WHERE id=:id"), {"id": legacy_id})
         from florabase.harvests.service import delete_harvest
 
         with Session(database_engine) as db:
             delete_harvest(db, harvest_id)
+            db.execute(
+                text("DELETE FROM identifications WHERE botanical_identity_id=:id"),
+                {"id": identity_id},
+            )
             db.execute(
                 text("DELETE FROM plants WHERE botanical_identity_id=:id"), {"id": identity_id}
             )

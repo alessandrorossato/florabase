@@ -3,6 +3,9 @@ import type { Identity } from "./api";
 import type { TaxonomyState } from "./state";
 import { identitySubset } from "./facets";
 import { IdentityList } from "./IdentityList";
+import { getT } from "../i18n";
+import { taxonomyCatalog } from "../i18n/catalogs/taxonomy";
+const t = getT(taxonomyCatalog);
 
 export function TaxonomyKpis({
   identities,
@@ -14,16 +17,16 @@ export function TaxonomyKpis({
   return (
     <section
       className="taxonomy-coverage"
-      aria-label="Collection representation counts"
+      aria-label={t("taxonomyKpis.collectionRepresentationCounts")}
     >
-      <h4>Collection representation</h4>
+      <h4>{t("taxonomyKpis.collectionRepresentation")}</h4>
       <div className="taxonomy-kpis">
         {(
           [
-            ["represented", "Identities"],
-            ["living", "Living"],
-            ["current", "Current"],
-            ["historical", "Historical"],
+            ["represented", t("taxonomyKpis.identitiesPlain")],
+            ["living", t("taxonomyKpis.living")],
+            ["current", t("taxonomyKpis.current")],
+            ["historical", t("taxonomyKpis.historical")],
           ] as const
         ).map(([key, label]) => {
           const rows = identitySubset(identities, key);
@@ -42,12 +45,10 @@ export function TaxonomyKpis({
               popoverClassName="taxonomy-kpi-popover"
             >
               <h4>
-                {label} · {rows.length}{" "}
-                {rows.length === 1 ? "identity" : "identities"}
+                {t("taxonomyKpis.identities", { count: rows.length, label })}
               </h4>
               <p className="field-help">
-                Distinct identities under this taxon and the active filters.
-                This does not change collection filters.
+                {t("taxonomyKpis.distinctIdentitiesUnderThisTaxon")}
               </p>
               {rows.length ? (
                 <IdentityList
@@ -57,8 +58,9 @@ export function TaxonomyKpis({
                 />
               ) : (
                 <p>
-                  No {label.toLowerCase()} identities under this taxon and the
-                  active filters.
+                  {t("taxonomyKpis.noIdentitiesUnderThisTaxon", {
+                    lowerCase: label.toLowerCase(),
+                  })}
                 </p>
               )}
             </OverflowMenu>
@@ -66,8 +68,7 @@ export function TaxonomyKpis({
         })}
       </div>
       <p className="taxonomy-meta">
-        Living is included in Current. Historical excludes Current. Counts are
-        distinct identities.
+        {t("taxonomyKpis.livingIsIncludedInCurrent")}
       </p>
     </section>
   );

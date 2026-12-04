@@ -12,7 +12,19 @@ import {
   setRecordRoute,
 } from "../../components/recordNavigation";
 import type { GeographicPlaceResponse } from "../../geographic-places/api";
+import type { IdentificationQualifier } from "../../identifications/api";
+import { ReadOnlyIdentityField } from "../../identifications/IdentificationCard";
+import { formatQualifiedName } from "../../identifications/format";
 import type { LocationResponse, LocationUsageScope } from "../../locations/api";
+import { ProvenanceQuestion } from "../../acquisitions/ProvenanceQuestion";
+import {
+  acquisitionPayload,
+  blankAccession,
+  cuttingSource,
+  revealedFields,
+  type AccessionDraft,
+  type ProvenanceAnswer,
+} from "../../acquisitions/provenance";
 import { OrderPicker } from "../../orders/OrderPicker";
 import type { PlantGroupResponse, PlantResponse } from "../../plants/api";
 import type { ProvenanceSiteResponse } from "../../provenance-sites/api";
@@ -30,6 +42,9 @@ import {
   type CuttingQuantity,
   type LotWrite,
 } from "./api";
+import { getT } from "../../i18n";
+import { cuttingsCatalog } from "../../i18n/catalogs/cuttings";
+const t = getT(cuttingsCatalog);
 
 type Schema = components["schemas"];
 type Setup = Schema["AttemptSetup"];
@@ -111,7 +126,7 @@ export function NotesField({
   const id = useId();
   return (
     <div className="field field--full">
-      <label htmlFor={id}>Notes</label>
+      <label htmlFor={id}>{t("cuttingForm.notes")}</label>
       <textarea
         id={id}
         maxLength={20_000}
@@ -176,12 +191,12 @@ export function QuantityField({
       <legend>{label}</legend>
       <div className="form-grid">
         <Choice
-          label={`${label} precision`}
+          label={t("cuttingForm.precision", { label })}
           value={mode}
           items={[
-            { id: "unknown", label: "Unknown" },
-            { id: "exact", label: "Exact count" },
-            { id: "approximate", label: "Approximate count" },
+            { id: "unknown", label: t("cuttingForm.unknown") },
+            { id: "exact", label: t("cuttingForm.exactCount") },
+            { id: "approximate", label: t("cuttingForm.approximateCount") },
           ]}
           onChange={(next: QtyMode) => {
             onChange(
@@ -196,7 +211,7 @@ export function QuantityField({
         />
         {value && (
           <CountField
-            label={`${label} count`}
+            label={t("cuttingForm.count", { label })}
             minimum={minimum}
             value={value.value}
             onChange={(next) => {
@@ -223,10 +238,14 @@ export function LocationField({
   const [locations, retry] =
     useCuttingData<LocationResponse[]>("/api/v1/locations");
   if (locations.state === "error")
-    return <ErrorState onRetry={retry}>Could not load locations.</ErrorState>;
+    return (
+      <ErrorState onRetry={retry}>
+        {t("cuttingForm.couldNotLoadLocations")}
+      </ErrorState>
+    );
   return (
     <ReferencePicker
-      label="Location"
+      label={t("cuttingForm.location")}
       value={value ?? ""}
       disabled={disabled || locations.state === "loading"}
       choices={
@@ -243,7 +262,7 @@ export function LocationField({
       onChange={(next) => {
         onChange(next || null);
       }}
-      help="Choose a location with the matching usage scope."
+      help={t("cuttingForm.chooseALocationWithThe")}
     />
   );
 }
@@ -265,7 +284,7 @@ export function AttemptSetupFields({
   return (
     <>
       <TextField
-        label="Attempt label"
+        label={t("cuttingForm.attemptLabel")}
         value={setup.label}
         onChange={(label) => {
           onChange({ ...setup, label });
@@ -274,7 +293,7 @@ export function AttemptSetupFields({
       {!sameDate && (
         <PartialDateField
           id={`${id}-started`}
-          label="Started on"
+          label={t("cuttingForm.startedOn")}
           value={setup.started_on ?? null}
           disabled={disabled}
           onChange={(started_on) => {
@@ -284,7 +303,7 @@ export function AttemptSetupFields({
       )}
       {showQuantity && (
         <QuantityField
-          label="Starting quantity"
+          label={t("cuttingForm.startingQuantity")}
           value={setup.quantity}
           onChange={(quantity) => {
             onChange({ ...setup, quantity });
@@ -300,7 +319,7 @@ export function AttemptSetupFields({
         }}
       />
       <TextField
-        label="Substrate"
+        label={t("cuttingForm.substrate")}
         maxLength={500}
         value={setup.substrate}
         onChange={(substrate) => {
@@ -308,7 +327,7 @@ export function AttemptSetupFields({
         }}
       />
       <TextField
-        label="Hormone treatment"
+        label={t("cuttingForm.hormoneTreatment")}
         maxLength={500}
         value={setup.hormone_treatment}
         onChange={(hormone_treatment) => {
@@ -316,7 +335,7 @@ export function AttemptSetupFields({
         }}
       />
       <TextField
-        label="Container"
+        label={t("cuttingForm.container")}
         maxLength={500}
         value={setup.container}
         onChange={(container) => {
@@ -324,7 +343,7 @@ export function AttemptSetupFields({
         }}
       />
       <TextField
-        label="Environment"
+        label={t("cuttingForm.environment")}
         maxLength={500}
         value={setup.environment}
         onChange={(environment) => {
@@ -334,8 +353,10 @@ export function AttemptSetupFields({
       {(["temperature_min_c", "temperature_max_c"] as const).map((key) => (
         <div key={key} className="field">
           <label htmlFor={`${id}-${key}`}>
-            {key === "temperature_min_c" ? "Minimum" : "Maximum"} temperature
-            (°C)
+            {key === "temperature_min_c"
+              ? t("cuttingForm.minimum")
+              : t("cuttingForm.maximum")}{" "}
+            {t("cuttingForm.temperatureC")}
           </label>
           <input
             id={`${id}-${key}`}
@@ -361,10 +382,12 @@ function MotherPicker({
   lot,
   change,
   disabled,
+  preserveIdentity = false,
 }: {
   lot: LotWrite;
   change: (lot: LotWrite) => void;
   disabled: boolean;
+  preserveIdentity?: boolean;
 }) {
   const [kind, setKind] = useState<"plant" | "plant_group">(
     lot.mother_plant_group_id ? "plant_group" : "plant",
@@ -375,11 +398,11 @@ function MotherPicker({
   return (
     <>
       <Choice
-        label="Mother record type"
+        label={t("cuttingForm.motherRecordType")}
         value={kind}
         items={[
-          { id: "plant", label: "Plant" },
-          { id: "plant_group", label: "Plant group" },
+          { id: "plant", label: t("cuttingForm.plant") },
+          { id: "plant_group", label: t("cuttingForm.plantGroup") },
         ]}
         disabled={disabled}
         onChange={(next: "plant" | "plant_group") => {
@@ -393,11 +416,11 @@ function MotherPicker({
       />
       {data.state === "error" && (
         <ErrorState onRetry={retry}>
-          Could not load mother specimens.
+          {t("cuttingForm.couldNotLoadMotherSpecimens")}
         </ErrorState>
       )}
       <ReferencePicker
-        label="Mother specimen"
+        label={t("cuttingForm.motherSpecimen")}
         disabled={disabled || data.state !== "ready"}
         value={
           (kind === "plant"
@@ -426,8 +449,9 @@ function MotherPicker({
             ...lot,
             mother_plant_id: kind === "plant" ? id || null : null,
             mother_plant_group_id: kind === "plant_group" ? id || null : null,
-            botanical_identity_id:
-              mother?.botanical_identity_id ?? lot.botanical_identity_id,
+            botanical_identity_id: preserveIdentity
+              ? lot.botanical_identity_id
+              : (mother?.botanical_identity_id ?? lot.botanical_identity_id),
           });
         }}
       />
@@ -439,10 +463,15 @@ function ExternalOriginFields({
   lot,
   change,
   disabled,
+  showSupplier = true,
+  showPlace = true,
 }: {
   lot: LotWrite;
   change: (lot: LotWrite) => void;
   disabled: boolean;
+  /** ACQUISITION-001: the create question reveals only the fields its answer needs. */
+  showSupplier?: boolean;
+  showPlace?: boolean;
 }) {
   const [suppliers, retrySuppliers] =
     useCuttingData<SupplierListResponse[]>("/api/v1/suppliers");
@@ -471,19 +500,20 @@ function ExternalOriginFields({
   }
   return (
     <>
-      {suppliers.state === "error" && (
+      {showSupplier && suppliers.state === "error" && (
         <ErrorState onRetry={retrySuppliers}>
-          Could not load suppliers.
+          {t("cuttingForm.couldNotLoadSuppliers")}
         </ErrorState>
       )}
-      {picker(
-        "Supplier",
-        suppliers.state === "ready"
-          ? suppliers.value.map((item) => ({ id: item.id, label: item.name }))
-          : [],
-        "supplier_id",
-      )}
-      {lot.source_kind === "purchased" && (
+      {showSupplier &&
+        picker(
+          t("cuttingForm.supplier"),
+          suppliers.state === "ready"
+            ? suppliers.value.map((item) => ({ id: item.id, label: item.name }))
+            : [],
+          "supplier_id",
+        )}
+      {showSupplier && lot.source_kind === "purchased" && (
         <OrderPicker
           value={lot.order_id ?? ""}
           disabled={disabled}
@@ -493,134 +523,261 @@ function ExternalOriginFields({
           }}
           independentFields={
             <p className="field-help">
-              Link the purchase transaction for this lot.
+              {t("cuttingForm.linkThePurchaseTransactionFor")}
             </p>
           }
         />
       )}
-      {places.state === "error" && (
+      {showPlace && places.state === "error" && (
         <ErrorState onRetry={retryPlaces}>
-          Could not load geographic places.
+          {t("cuttingForm.couldNotLoadGeographicPlaces")}
         </ErrorState>
       )}
-      {picker(
-        "Geographic place",
-        places.state === "ready"
-          ? places.value.map((item) => ({
-              id: item.id,
-              label: item.display_path,
-            }))
-          : [],
-        "material_provenance_place_id",
-      )}
-      {sites.state === "error" && (
+      {showPlace &&
+        picker(
+          t("cuttingForm.geographicPlace"),
+          places.state === "ready"
+            ? places.value.map((item) => ({
+                id: item.id,
+                label: item.display_path,
+              }))
+            : [],
+          "material_provenance_place_id",
+        )}
+      {showPlace && sites.state === "error" && (
         <ErrorState onRetry={retrySites}>
-          Could not load provenance sites.
+          {t("cuttingForm.couldNotLoadProvenanceSites")}
         </ErrorState>
       )}
-      {picker(
-        "Provenance site",
-        sites.state === "ready"
-          ? sites.value.map((item) => ({ id: item.id, label: item.name }))
-          : [],
-        "provenance_site_id",
-      )}
+      {showPlace &&
+        picker(
+          t("cuttingForm.provenanceSite"),
+          sites.state === "ready"
+            ? sites.value.map((item) => ({ id: item.id, label: item.name }))
+            : [],
+          "provenance_site_id",
+        )}
     </>
   );
+}
+
+/** ACQUISITION-001: the create form's answer to "Where did it come from?". */
+export interface LotProvenance {
+  answer: ProvenanceAnswer;
+  accession: AccessionDraft;
+  onChange: (answer: ProvenanceAnswer, accession: AccessionDraft) => void;
 }
 
 export function LotFields({
   lot,
   change,
   disabled,
+  identityReadOnly,
   children,
+  locationField,
+  provenance,
+  wild = false,
 }: {
   lot: LotWrite;
   change: (lot: LotWrite) => void;
   disabled: boolean;
+  /** Create only: replaces the Source choice with the provenance question. */
+  provenance?: LotProvenance;
+  /** Edit only: the lot has its own W acquisition, so "Self-collected" reads as wild. */
+  wild?: boolean;
+  /** Edit mode (MOVE-001): wraps the picker in the read-only Move… field. */
+  locationField?: (picker: ReactNode) => ReactNode;
+  identityReadOnly?: {
+    qualifier?: IdentificationQualifier;
+    onReidentify?: () => void;
+  };
   children: ReactNode;
 }) {
   const [identities, retryIdentities] = useCuttingData<
     BotanicalIdentityResponse[]
   >("/api/v1/botanical-identities");
   const knownMother = Boolean(lot.mother_plant_id ?? lot.mother_plant_group_id);
+  const currentIdentity =
+    identities.state === "ready"
+      ? identities.value.find((item) => item.id === lot.botanical_identity_id)
+      : undefined;
 
   return (
     <>
       {identities.state === "loading" && (
-        <LoadingState>Loading botanical identities…</LoadingState>
+        <LoadingState>
+          {t("cuttingForm.loadingBotanicalIdentities")}
+        </LoadingState>
       )}
       {identities.state === "error" && (
         <ErrorState onRetry={retryIdentities}>
-          Could not load botanical identities.
+          {t("cuttingForm.couldNotLoadBotanicalIdentities")}
         </ErrorState>
       )}
-      <FormSection title="Source and material">
+      <FormSection title={t("cuttingForm.sourceAndMaterial")}>
         <Choice
-          label="Material type"
+          label={t("cuttingForm.materialType")}
           items={choices(materialLabels)}
           value={lot.material_type}
           onChange={(material_type) => {
             change({ ...lot, material_type });
           }}
         />
-        <Choice
-          label="Source"
-          items={choices(sourceLabels)}
-          value={lot.source_kind}
-          onChange={(source_kind) => {
-            change({
-              ...lot,
-              source_kind,
-              source_detail: null,
-              mother_plant_id: null,
-              mother_plant_group_id: null,
-              supplier_id: null,
-              order_id: null,
-              material_provenance_place_id: null,
-              provenance_site_id: null,
-            });
-          }}
-        />
-        {lot.source_kind === "collection_produced" ? (
-          <MotherPicker lot={lot} change={change} disabled={disabled} />
-        ) : (
-          <ExternalOriginFields lot={lot} change={change} disabled={disabled} />
-        )}
-        {lot.source_kind === "other" && (
-          <TextField
-            label="Source detail"
-            value={lot.source_detail}
-            onChange={(source_detail) => {
-              change({ ...lot, source_detail });
+        {provenance ? (
+          <ProvenanceQuestion
+            answer={provenance.answer}
+            onAnswer={(answer) => {
+              const shown = revealedFields(answer);
+              provenance.onChange(answer, provenance.accession);
+              change({
+                ...lot,
+                source_kind: cuttingSource(answer),
+                source_detail: answer === "other" ? lot.source_detail : null,
+                mother_plant_id: null,
+                mother_plant_group_id: null,
+                supplier_id: shown.supplier ? lot.supplier_id : null,
+                order_id: shown.order ? lot.order_id : null,
+                material_provenance_place_id: shown.place
+                  ? lot.material_provenance_place_id
+                  : null,
+                provenance_site_id: shown.place ? lot.provenance_site_id : null,
+              });
+            }}
+            accession={provenance.accession}
+            onAccession={(accession) => {
+              provenance.onChange(provenance.answer, accession);
+            }}
+            inherits={knownMother}
+            disabled={disabled}
+            slots={{
+              own: (
+                <MotherPicker
+                  lot={lot}
+                  change={change}
+                  disabled={disabled}
+                  preserveIdentity={Boolean(identityReadOnly)}
+                />
+              ),
+              detail: (
+                <TextField
+                  label={t("cuttingForm.sourceDetail")}
+                  value={lot.source_detail}
+                  onChange={(source_detail) => {
+                    change({ ...lot, source_detail });
+                  }}
+                />
+              ),
+              supplier: (
+                <ExternalOriginFields
+                  lot={lot}
+                  change={change}
+                  disabled={disabled}
+                  showSupplier
+                  showPlace={revealedFields(provenance.answer).place}
+                />
+              ),
+              place: revealedFields(provenance.answer).supplier ? undefined : (
+                <ExternalOriginFields
+                  lot={lot}
+                  change={change}
+                  disabled={disabled}
+                  showSupplier={false}
+                />
+              ),
             }}
           />
+        ) : (
+          <>
+            <Choice
+              label={t("cuttingForm.source")}
+              items={choices(
+                wild
+                  ? {
+                      ...sourceLabels,
+                      self_collected: t("cuttingForm.collectedInTheWild"),
+                    }
+                  : sourceLabels,
+              )}
+              value={lot.source_kind}
+              onChange={(source_kind) => {
+                change({
+                  ...lot,
+                  source_kind,
+                  source_detail: null,
+                  mother_plant_id: null,
+                  mother_plant_group_id: null,
+                  supplier_id: null,
+                  order_id: null,
+                  material_provenance_place_id: null,
+                  provenance_site_id: null,
+                });
+              }}
+            />
+            {lot.source_kind === "collection_produced" ? (
+              <MotherPicker
+                lot={lot}
+                change={change}
+                disabled={disabled}
+                preserveIdentity={Boolean(identityReadOnly)}
+              />
+            ) : (
+              <ExternalOriginFields
+                lot={lot}
+                change={change}
+                disabled={disabled}
+              />
+            )}
+            {lot.source_kind === "other" && (
+              <TextField
+                label={t("cuttingForm.sourceDetail")}
+                value={lot.source_detail}
+                onChange={(source_detail) => {
+                  change({ ...lot, source_detail });
+                }}
+              />
+            )}
+          </>
         )}
-        <ReferencePicker
-          label="Botanical identity"
-          required={!knownMother}
-          value={lot.botanical_identity_id ?? ""}
-          disabled={disabled || identities.state !== "ready"}
-          choices={
-            identities.state === "ready"
-              ? identities.value.map((item) => ({
-                  id: item.id,
-                  label: item.display_label,
-                  scientificName: item.scientific_name,
-                }))
-              : []
-          }
-          onChange={(value) => {
-            change({ ...lot, botanical_identity_id: value || null });
-          }}
-          help={
-            knownMother && !lot.botanical_identity_id
-              ? "Defaults to the mother specimen’s identity."
-              : undefined
-          }
-        />
+        {identityReadOnly ? (
+          <ReadOnlyIdentityField
+            displayLabel={
+              currentIdentity
+                ? formatQualifiedName(
+                    currentIdentity.display_label,
+                    identityReadOnly.qualifier,
+                  )
+                : t("cuttingForm.loadingBotanicalIdentity")
+            }
+            disabled={disabled}
+            onReidentify={identityReadOnly.onReidentify}
+          />
+        ) : (
+          <ReferencePicker
+            label={t("cuttingForm.botanicalIdentity")}
+            required={!knownMother}
+            value={lot.botanical_identity_id ?? ""}
+            disabled={disabled || identities.state !== "ready"}
+            choices={
+              identities.state === "ready"
+                ? identities.value.map((item) => ({
+                    id: item.id,
+                    label: item.display_label,
+                    scientificName: item.scientific_name,
+                  }))
+                : []
+            }
+            onChange={(value) => {
+              change({ ...lot, botanical_identity_id: value || null });
+            }}
+            help={
+              knownMother && !lot.botanical_identity_id
+                ? t("cuttingForm.defaultsToTheMotherSpecimen")
+                : undefined
+            }
+          />
+        )}
         <TextField
-          label="Material lot label"
+          label={t("cuttingForm.materialLotLabel")}
           value={lot.label}
           onChange={(label) => {
             change({ ...lot, label });
@@ -628,7 +785,7 @@ export function LotFields({
         />
         <PartialDateField
           id="cuttings-taken"
-          label="Taken or acquired on"
+          label={t("cuttingForm.takenOrAcquiredOn")}
           value={lot.taken_on ?? null}
           disabled={disabled}
           onChange={(taken_on) => {
@@ -636,14 +793,19 @@ export function LotFields({
           }}
         />
         {children}
-        <LocationField
-          scope="vegetative_lots"
-          value={lot.location_id}
-          disabled={disabled}
-          onChange={(location_id) => {
-            change({ ...lot, location_id });
-          }}
-        />
+        {(() => {
+          const picker = (
+            <LocationField
+              scope="vegetative_lots"
+              value={lot.location_id}
+              disabled={disabled}
+              onChange={(location_id) => {
+                change({ ...lot, location_id });
+              }}
+            />
+          );
+          return locationField ? locationField(picker) : picker;
+        })()}
         <NotesField
           value={lot.notes}
           onChange={(notes) => {
@@ -673,6 +835,10 @@ export function CuttingForm({
     mother_plant_id: sourceType === "plant" ? sourceId : undefined,
     mother_plant_group_id: sourceType === "plant_group" ? sourceId : undefined,
   });
+  const [provenance, setProvenance] = useState<{
+    answer: ProvenanceAnswer;
+    accession: AccessionDraft;
+  }>({ answer: sourceId ? "own" : "unknown", accession: blankAccession() });
   const [immediate, setImmediate] = useState(Boolean(sourceId));
   const [sameDate, setSameDate] = useState(true);
   const [useAll, setUseAll] = useState(true);
@@ -689,17 +855,22 @@ export function CuttingForm({
     event.preventDefault();
     if (pending) return;
     if (!lot.botanical_identity_id && !knownMother) {
-      setError("Select a botanical identity or a mother specimen.");
+      setError(t("cuttingForm.selectABotanicalIdentityOr"));
       return;
     }
     setPending(true);
     setError("");
+    // ACQUISITION-001: the inline acquisition, only when the answer records one.
+    const acquisition = knownMother
+      ? null
+      : acquisitionPayload(provenance.answer, provenance.accession);
+    const lotPayload: LotWrite = acquisition ? { ...lot, acquisition } : lot;
     try {
       if (immediate) {
         const result = await saveCutting<Schema["AttemptTransitionResponse"]>(
           `${attempts}/fast-create`,
           {
-            vegetative_lot: lot,
+            vegetative_lot: lotPayload,
             source_adjustment: useAll
               ? { mode: "use_all" }
               : { mode: "partial", resulting_quantity: remainder },
@@ -721,7 +892,7 @@ export function CuttingForm({
       } else {
         const result = await saveCutting<Schema["VegetativeLotResponse"]>(
           lots,
-          lot,
+          lotPayload,
         );
         setRecordRoute(`#/cuttings/lots/${result.id}`, true);
       }
@@ -735,8 +906,12 @@ export function CuttingForm({
     <Page titleId="cuttings-create-title">
       <PageHeader
         titleId="cuttings-create-title"
-        title={sourceId ? "Take cuttings" : "Take or add cuttings"}
-        eyebrow="Cuttings"
+        title={
+          sourceId
+            ? t("cuttingForm.takeCuttings")
+            : t("cuttingForm.takeOrAddCuttings")
+        }
+        eyebrow={t("cuttingForm.cuttings")}
       />
       <form
         onSubmit={(event) => {
@@ -744,16 +919,26 @@ export function CuttingForm({
         }}
       >
         <fieldset disabled={pending} className="form-section">
-          <LotFields lot={lot} change={setLot} disabled={pending}>
+          <LotFields
+            lot={lot}
+            change={setLot}
+            disabled={pending}
+            provenance={{
+              ...provenance,
+              onChange: (answer, accession) => {
+                setProvenance({ answer, accession });
+              },
+            }}
+          >
             <QuantityField
-              label="Initial lot quantity"
+              label={t("cuttingForm.initialLotQuantity")}
               value={lot.initial_quantity}
               onChange={(initial_quantity) => {
                 setLot({ ...lot, initial_quantity });
               }}
             />
           </LotFields>
-          <FormSection title="Rooting setup">
+          <FormSection title={t("cuttingForm.rootingSetup")}>
             <label>
               <input
                 type="checkbox"
@@ -762,7 +947,7 @@ export function CuttingForm({
                   setImmediate(event.currentTarget.checked);
                 }}
               />{" "}
-              Start rooting attempt immediately
+              {t("cuttingForm.startRootingAttemptImmediately")}
             </label>
             {immediate && (
               <>
@@ -774,7 +959,7 @@ export function CuttingForm({
                       setUseAll(event.currentTarget.checked);
                     }}
                   />{" "}
-                  Use all cuttings in this attempt
+                  {t("cuttingForm.useAllCuttingsInThis")}
                 </label>
                 <label>
                   <input
@@ -784,11 +969,11 @@ export function CuttingForm({
                       setSameDate(event.currentTarget.checked);
                     }}
                   />{" "}
-                  Use the taken or acquired date
+                  {t("cuttingForm.useTheTakenOrAcquired")}
                 </label>
                 {!useAll && lot.initial_quantity?.is_approximate && (
                   <QuantityField
-                    label="Confirmed remaining quantity"
+                    label={t("cuttingForm.confirmedRemainingQuantity")}
                     value={remainder}
                     onChange={setRemainder}
                   />
@@ -815,16 +1000,14 @@ export function CuttingForm({
             type="button"
             disabled={pending}
             onClick={() => {
-              if (
-                window.confirm("Leave this form and discard unsaved changes?")
-              )
+              if (window.confirm(t("cuttingForm.leaveThisFormAndDiscard")))
                 closeCollectionPage("#/cuttings");
             }}
           >
-            Cancel
+            {t("cuttingForm.cancel")}
           </button>
           <button type="submit" disabled={pending}>
-            {pending ? "Saving…" : "Save cuttings"}
+            {pending ? t("cuttingForm.saving") : t("cuttingForm.saveCuttings")}
           </button>
         </FormActions>
       </form>

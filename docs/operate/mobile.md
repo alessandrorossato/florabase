@@ -191,6 +191,46 @@ When your Florabase server is upgraded to a version newer than the installed APK
 - **Original photos:** Tapping **Open original image** in Media opens a full-screen in-app viewer (revoking the blob URL on close, auth invalidation, and unmount) with a **Share / Save** button that reuses the already-fetched bytes without re-downloading.
 - **Label printing:** Tapping **Print** on the Labels screen invokes Android's built-in `PrintManager` (`WebPrintPlugin.java`) to open Android's Print / Save-as-PDF preview using Florabase's print stylesheet.
 
+## Label scanner (QR codes)
+
+The Android app reads Florabase QR labels with its own camera scanner (`MOBILE-005`). The web/PWA
+keeps its existing Record sheet behaviour (browser `BarcodeDetector` where available, typed or
+pasted label links, USB scanners).
+
+- **Library:** an in-repo Capacitor plugin (`QrScannerPlugin.java` + `QrScanActivity.java`) built on
+  AndroidX **CameraX** and **ZXing core** (`com.google.zxing:core`), both Apache-2.0 with no Google
+  Play Services, ML Kit or Firebase, so the APK stays F-Droid compatible. Chromium's
+  `BarcodeDetector` on Android depends on Play Services and is not used by the app.
+- **What it returns:** the raw QR text only. The web layer passes every value through the same
+  `labelRoute()` allowlist as the PWA, so a code can only open a Plant, Plant group, Seed lot or
+  stored material route on the connected server; it cannot open another site or start an action.
+  Values over 400 characters are rejected.
+- **What never leaves the device:** camera frames are decoded in memory (luminance plane only) and
+  dropped. No image is written to storage, shared or uploaded; only the record route is used.
+- **Permission:** `android.permission.CAMERA`, requested only when the user taps **Scan label**
+  (never at startup). The camera is optional (`uses-feature android.hardware.camera
+  required="false"`). Denied once: a message asks to tap Scan again. Permanently denied: the app
+  shows **Open Android settings** (app details page) and does not re-prompt in a loop. No camera:
+  the user is pointed to typing or pasting the label link.
+- **Entry points:** **Record → Open a label → Scan label**, and the static launcher shortcut
+  **Scan label** (long press on the icon, `res/xml/shortcuts.xml`). The shortcut carries only the
+  fixed action `io.github.alessandrorossato.florabase.SCAN_LABEL`, never a URL or record id; it only
+  opens the scanner. `QrScanActivity` is `exported="false"`. If the app is signed out, the scanner
+  opens right after sign-in. Because `MainActivity` is the exported launcher activity, another app
+  could send the same action and make Florabase show its scanner; the user sees the full-screen
+  camera, and a result can only navigate in-app through `labelRoute()`.
+- **Known limit:** for a stored-material label the sheet checks that the Harvest exists, not the
+  inventory row; a deleted inventory row under an existing Harvest is reported by the record page.
+- **After a scan:** the record opens with a **Label scanned** sheet (quick actions from the Record
+  sheet's per-record list, without lineage, plus **Move…** for Plants, Plant groups, Seed lots and
+  Stored material, which opens the shared MOVE-001 dated Move dialog) and a **Scan next label** bar
+  for bench work. The sheet
+  reads the record once with the same API as the record page to show its name, and reports a label
+  from another instance or a deleted record as *"This label does not match a record on <host>"*.
+- **Not included:** deep links that open the app from the phone's camera app or browser. Labels
+  encode `https` URLs on self-hosted hosts that cannot be verified with `assetlinks.json`, so the app
+  registers no intent filters for arbitrary hosts and no custom URL scheme.
+
 ## Reminders (local Schedule notifications)
 
 The Android app can schedule **local** daily digest reminders for planned Schedule activities using `@capacitor/local-notifications` with zero server push, zero Firebase/FCM, and zero Google Play Services (fully F-Droid-compatible). The web/PWA experience is completely unchanged (no permission prompts and no Reminders panel).
@@ -210,7 +250,7 @@ The Android app can schedule **local** daily digest reminders for planned Schedu
 
 ### Permissions and revocation
 
-- **Merged permissions:** `INTERNET`, `POST_NOTIFICATIONS` (Android 13+ runtime permission), `RECEIVE_BOOT_COMPLETED`, and `WAKE_LOCK` (no `SCHEDULE_EXACT_ALARM` or `USE_EXACT_ALARM`).
+- **Merged permissions:** `INTERNET`, `CAMERA` (label scanner, see above), `POST_NOTIFICATIONS` (Android 13+ runtime permission), `RECEIVE_BOOT_COMPLETED`, and `WAKE_LOCK` (no `SCHEDULE_EXACT_ALARM` or `USE_EXACT_ALARM`).
 - **When asked:** `POST_NOTIFICATIONS` is requested **only** when you toggle Reminders on — never at startup or during background recomputes.
 - **If denied or revoked later:** If you deny the prompt or later disable notifications in Android Settings, the Reminders panel displays the disabled state with step-by-step instructions (**Android Settings → Apps → Florabase → Notifications**), clears pending reminders, and stops attempting to schedule until you re-enable notifications.
 

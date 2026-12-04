@@ -7,6 +7,9 @@ import {
   getCollectionProvenanceMap,
   type ProvenanceMapRecord,
 } from "../provenance-map/api";
+import { getT } from "../i18n";
+import { geographyCatalog } from "../i18n/catalogs/geography";
+const t = getT(geographyCatalog);
 
 export function SiteSourceRecords({
   siteId,
@@ -43,17 +46,16 @@ export function SiteSourceRecords({
     };
   }, [authorized, capability, siteId, hasCoordinates, sessionExpired, attempt]);
   return (
-    <section className="record-section" aria-label="Linked source records">
-      <h4>Linked source records</h4>
+    <section
+      className="record-section"
+      aria-label={t("siteSourceRecords.linkedSourceRecords")}
+    >
+      <h4>{t("siteSourceRecords.linkedSourceRecords")}</h4>
       {!hasCoordinates ? (
-        <p>
-          Exact record links are currently available only for sites with
-          coordinates through Collection origins. Usage totals above still
-          include records without coordinates.
-        </p>
+        <p>{t("siteSourceRecords.exactRecordLinksAreCurrently")}</p>
       ) : failed ? (
         <div role="alert">
-          <p>Could not load source records.</p>
+          <p>{t("siteSourceRecords.couldNotLoadSourceRecords")}</p>
           <button
             type="button"
             className="button--secondary"
@@ -62,17 +64,17 @@ export function SiteSourceRecords({
               setAttempt(attempt + 1);
             }}
           >
-            Retry source records
+            {t("siteSourceRecords.retrySourceRecords")}
           </button>
         </div>
       ) : records === null ? (
-        <p role="status">Loading source records…</p>
+        <p role="status">{t("siteSourceRecords.loadingSourceRecords")}</p>
       ) : records.length ? (
         <OriginRecords records={records} />
       ) : (
-        <p>No directly linked source records in Collection origins.</p>
+        <p>{t("siteSourceRecords.noDirectlyLinkedSourceRecords")}</p>
       )}
-      <a href="#/map">Explore collection origins</a>
+      <a href="#/map">{t("siteSourceRecords.exploreCollectionOrigins")}</a>
     </section>
   );
 }

@@ -4,6 +4,9 @@ import type { BotanicalIdentityResponse } from "../botanical-identities/api";
 import { RecordIdentities } from "../components/recordPresentation";
 import type { PrimaryPhoto } from "./api";
 import { useProtectedImage } from "./useProtectedImage";
+import { getT } from "../i18n";
+import { photosCatalog } from "../i18n/catalogs/photos";
+const t = getT(photosCatalog);
 
 type Identity = Pick<BotanicalIdentityResponse, "id" | "display_label"> &
   Partial<BotanicalIdentityResponse>;
@@ -99,13 +102,13 @@ export function RecordVisual({
   const primary = source === direct;
   const sourceLabel = source
     ? primary
-      ? "Record primary photo"
+      ? t("recordVisual.recordPrimaryPhoto")
       : inherited.includes(source)
-        ? "Source primary photo"
-        : "Botanical identity cover · reference"
+        ? t("recordVisual.sourcePrimaryPhoto")
+        : t("recordVisual.botanicalIdentityCoverReference")
     : broken.size
-      ? "Image unavailable"
-      : "No image";
+      ? t("recordVisual.imageUnavailable")
+      : t("recordVisual.noImage");
   return (
     <span
       ref={mediaTarget}
@@ -116,7 +119,13 @@ export function RecordVisual({
       {source && media.src ? (
         <img
           src={media.src}
-          alt={`${primary ? "Primary photo" : inherited.includes(source) ? "Source primary photo" : "Botanical identity cover"} for ${label}`}
+          alt={
+            primary
+              ? t("recordVisual.primaryPhotoFor", { label })
+              : inherited.includes(source)
+                ? t("recordVisual.sourcePrimaryPhotoFor", { label })
+                : t("recordVisual.botanicalIdentityCoverFor", { label })
+          }
           loading="lazy"
           decoding="async"
           referrerPolicy={media.referrerPolicy}
@@ -151,11 +160,11 @@ export function RecordVisual({
           <span className="sr-only">
             {kind === "identity"
               ? source === undefined && (direct || cover)
-                ? "Cover unavailable"
+                ? t("recordVisual.coverUnavailable")
                 : identity?.compact_cover_kind === "external"
-                  ? "External image"
-                  : "No cover image"
-              : `${kind === "group" ? "Plant group" : kind[0].toUpperCase() + kind.slice(1)} image placeholder`}
+                  ? t("recordVisual.externalImage")
+                  : t("recordVisual.noCoverImage")
+              : t("recordVisual.imagePlaceholder", { kind })}
           </span>
         </>
       )}

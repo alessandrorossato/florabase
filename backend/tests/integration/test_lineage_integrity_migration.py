@@ -17,6 +17,7 @@ from alembic import command
 from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.events.schemas import TransferCreate
 from florabase.events.service import transfer_target
+from florabase.identifications.model import Identification
 from florabase.plants.model import Plant
 from florabase.plants.schemas import PlantExtractionCreate
 from florabase.plants.service import extract_plant
@@ -110,6 +111,11 @@ def test_cached_origin_cannot_reattach_result_to_concurrently_reversed_sowing(
             with database_engine.begin() as conn:
                 conn.execute(
                     delete(OperationReceipt).where(OperationReceipt.sowing_id == ids["sowing"])
+                )
+                conn.execute(
+                    delete(Identification).where(
+                        Identification.botanical_identity_id == ids["identity"]
+                    )
                 )
                 conn.execute(delete(model).where(model.id == ids["result"]))
                 conn.execute(delete(Sowing).where(Sowing.id.in_([ids["sowing"], ids["other"]])))
@@ -292,6 +298,8 @@ def test_lineage_migration_preserves_records_and_refuses_existing_cycles(
                 conn.execute(
                     delete(OperationReceipt).where(OperationReceipt.sowing_id == ids["sowing"])
                 )
+                conn.execute(delete(Identification).where(Identification.plant_id == ids["plant"]))
+                conn.execute(delete(Identification).where(Identification.seed_lot_id == ids["lot"]))
                 conn.execute(delete(Plant).where(Plant.id == ids["plant"]))
                 conn.execute(delete(Sowing).where(Sowing.id == ids["sowing"]))
                 conn.execute(delete(SeedLot).where(SeedLot.id == ids["lot"]))
@@ -383,6 +391,8 @@ def test_competing_producer_assignments_serialize_before_cycle_check(
                     conn.execute(
                         delete(OperationReceipt).where(OperationReceipt.sowing_id == sowing_id)
                     )
+                    conn.execute(delete(Identification).where(Identification.plant_id == plant_id))
+                    conn.execute(delete(Identification).where(Identification.seed_lot_id == lot_id))
                     conn.execute(delete(Plant).where(Plant.id == plant_id))
                     conn.execute(delete(Sowing).where(Sowing.id == sowing_id))
                     conn.execute(delete(SeedLot).where(SeedLot.id == lot_id))
@@ -492,6 +502,11 @@ def test_locked_operations_refresh_records_loaded_before_a_competing_commit(
                     delete(OperationReceipt).where(OperationReceipt.plant_group_id == ids["group"])
                 )
                 conn.execute(delete(Event).where(Event.plant_group_id == ids["group"]))
+                conn.execute(
+                    delete(Identification).where(
+                        Identification.botanical_identity_id == ids["identity"]
+                    )
+                )
                 conn.execute(delete(Plant).where(Plant.originating_plant_group_id == ids["group"]))
                 conn.execute(delete(PlantGroup).where(PlantGroup.id == ids["group"]))
                 conn.execute(delete(Sowing).where(Sowing.id == ids["sowing"]))

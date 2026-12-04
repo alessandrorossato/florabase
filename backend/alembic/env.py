@@ -3,6 +3,7 @@ from logging.config import fileConfig
 from sqlalchemy import Connection, engine_from_config, pool
 
 from alembic import context
+from florabase.acquisitions.model import AccessionSequence, Acquisition
 from florabase.application_settings.model import ApplicationSettings
 from florabase.attachments.model import Attachment
 from florabase.auth.model import AuthSession, LoginThrottle, User
@@ -20,6 +21,7 @@ from florabase.collection_photos.model import (
     RecordMediaLink,
 )
 from florabase.core.config import get_settings
+from florabase.crosses.model import Cross, ExternalParent
 from florabase.cuttings.model import PropagationAttempt, RootingObservation, VegetativeLot
 from florabase.db.base import Base
 from florabase.db.session import database_connect_args
@@ -29,7 +31,9 @@ from florabase.geographic_places.model import GeographicPlace
 from florabase.harvests.conversion_model import HarvestSeedLotConversion
 from florabase.harvests.inventory_model import HarvestMaterialDisposition, HarvestMaterialInventory
 from florabase.harvests.model import Harvest, HarvestItem
+from florabase.identifications.model import Identification
 from florabase.locations.model import Location
+from florabase.moves.model import MaterialMovement
 from florabase.native_range_enrichment.model import (
     NativeRangeApplication,
     NativeRangeProposal,
@@ -76,6 +80,11 @@ assert all(
     for model in (WcvpLink, NativeRangeRevision, NativeRangeProposal, NativeRangeApplication)
 )
 assert WfoLink.__table__.metadata is target_metadata
+assert MaterialMovement.__table__.metadata is target_metadata
+assert Acquisition.__table__.metadata is target_metadata
+assert AccessionSequence.__table__.metadata is target_metadata
+assert Cross.__table__.metadata is target_metadata
+assert ExternalParent.__table__.metadata is target_metadata
 assert ExternalTaxonLink.__table__.metadata is target_metadata
 assert ExternalProviderCache.__table__.metadata is target_metadata
 assert Order.__table__.metadata is target_metadata
@@ -92,6 +101,7 @@ assert Sowing.__table__.metadata is target_metadata
 assert GerminationObservation.__table__.metadata is target_metadata
 assert Plant.__table__.metadata is target_metadata
 assert PlantGroup.__table__.metadata is target_metadata
+assert Identification.__table__.metadata is target_metadata
 assert Event.__table__.metadata is target_metadata
 assert HarvestSeedLotConversion.__table__.metadata is target_metadata
 assert ScheduledActivity.__table__.metadata is target_metadata

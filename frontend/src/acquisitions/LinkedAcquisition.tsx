@@ -1,0 +1,309 @@
+/**
+ * ACQUISITION-001: the acquisition shown on a material record. A record created from a
+ * parent shows its ancestor's acquisition read-only; a directly acquired record can link,
+ * change or unlink its own.
+ */
+import { useEffect, useState } from "react";
+import {
+  ApiError,
+  activeCsrfToken,
+  isExpectedAuthCancellation,
+} from "../auth/api";
+import { useAuth } from "../auth/context";
+import { TaskDialog } from "../components/TaskDialog";
+import { ReferencePicker } from "../seed-lots/ReferencePicker";
+import {
+  accessionLabel,
+  acquisitionHref,
+  linkMaterial,
+  listAcquisitions,
+  materialHref,
+  unlinkMaterial,
+  type Acquisition,
+  type MaterialAcquisition,
+  type MaterialKind,
+} from "./api";
+import "./acquisitions.css";
+import { getT } from "../i18n";
+import { acquisitionsCatalog } from "../i18n/catalogs/acquisitions";
+const t = getT(acquisitionsCatalog);
+
+const sourceNames: Record<string, string> = {
+  plant: t("linkedAcquisition.aPlant"),
+  plant_group: t("linkedAcquisition.aPlantGroup"),
+  seed_lot: t("linkedAcquisition.aSeedLot"),
+  vegetative_lot: t("linkedAcquisition.aCuttingsLot"),
+};
+
+/** Read-only value for an Overview fact: the accession, linked to its acquisition. */
+export function AcquisitionFact({
+  acquisition,
+}: {
+  acquisition: MaterialAcquisition | null | undefined;
+}) {
+  if (!acquisition) return <>{t("linkedAcquisition.notRecorded")}</>;
+  return (
+    <>
+      <a href={acquisitionHref(acquisition.id)}>
+        {accessionLabel(acquisition)}
+      </a>
+      {acquisition.inherited &&
+        acquisition.source_kind &&
+        acquisition.source_id && (
+          <>
+            {" "}
+            <small>
+              {t("linkedAcquisition.inheritedFrom")}{" "}
+              <a
+                href={materialHref(
+                  acquisition.source_kind,
+                  acquisition.source_id,
+                )}
+              >
+                {sourceNames[acquisition.source_kind] ??
+                  t("linkedAcquisition.aParentRecord")}
+              </a>
+              )
+            </small>
+          </>
+        )}
+    </>
+  );
+}
+
+function errorMessage(failure: unknown, fallback: string): string {
+  if (failure instanceof ApiError) {
+    const detail = (failure.body as { detail?: { message?: unknown } } | null)
+      ?.detail;
+    if (detail && typeof detail.message === "string") return detail.message;
+  }
+  return fallback;
+}
+
+/** Edit-form row: the linked acquisition with "Change…" and "Unlink". */
+export function LinkedAcquisition({
+  kind,
+  recordId,
+  acquisition,
+  disabled = false,
+  onChanged,
+}: {
+  kind: MaterialKind;
+  recordId: string;
+  acquisition: MaterialAcquisition | null | undefined;
+  disabled?: boolean;
+  onChanged: () => void;
+}) {
+  const auth = useAuth();
+  const { capability, sessionExpired } = auth;
+  const [choosing, setChoosing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  if (acquisition?.inherited)
+    return (
+      <div className="field field--full linked-acquisition">
+        <span className="linked-acquisition__label">
+          {t("linkedAcquisition.acquisition")}
+        </span>
+        <p>
+          <AcquisitionFact acquisition={acquisition} />
+        </p>
+        <small className="field-help">
+          {t("linkedAcquisition.thisRecordComesFromAnother")}
+        </small>
+      </div>
+    );
+
+  function unlink() {
+    const token = activeCsrfToken(auth.state);
+    if (!token || !acquisition) return;
+    setBusy(true);
+    setError("");
+    unlinkMaterial(acquisition.id, kind, recordId, token, capability)
+      .then(onChanged)
+      .catch((failure: unknown) => {
+        if (isExpectedAuthCancellation(failure)) return;
+        if (failure instanceof ApiError && failure.status === 401)
+          sessionExpired();
+        else
+          setError(
+            errorMessage(failure, t("linkedAcquisition.couldNotUnlinkRetry")),
+          );
+      })
+      .finally(() => {
+        setBusy(false);
+      });
+  }
+
+  return (
+    <div className="field field--full linked-acquisition">
+      <span className="linked-acquisition__label">
+        {t("linkedAcquisition.acquisition")}
+      </span>
+      <p>
+        <AcquisitionFact acquisition={acquisition} />
+      </p>
+      <div className="linked-acquisition__actions">
+        <button
+          type="button"
+          className="button--secondary"
+          disabled={disabled || busy}
+          onClick={() => {
+            setChoosing(true);
+          }}
+        >
+          {acquisition
+            ? t("linkedAcquisition.change")
+            : t("linkedAcquisition.linkAcquisition")}
+        </button>
+        {acquisition && (
+          <button
+            type="button"
+            className="button--secondary"
+            disabled={disabled || busy}
+            onClick={unlink}
+          >
+            {t("linkedAcquisition.unlink")}
+          </button>
+        )}
+      </div>
+      {error && <p role="alert">{error}</p>}
+      {choosing && (
+        <ChooseAcquisitionDialog
+          current={acquisition?.id ?? ""}
+          onCancel={() => {
+            setChoosing(false);
+          }}
+          onChoose={(acquisitionId) => {
+            const token = activeCsrfToken(auth.state);
+            if (!token) return Promise.resolve();
+            return linkMaterial(
+              acquisitionId,
+              kind,
+              recordId,
+              token,
+              capability,
+            ).then(() => {
+              setChoosing(false);
+              onChanged();
+            });
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+export function ChooseAcquisitionDialog({
+  current,
+  onChoose,
+  onCancel,
+}: {
+  current: string;
+  onChoose: (acquisitionId: string) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const auth = useAuth();
+  const { capability, sessionExpired } = auth;
+  const [choices, setChoices] = useState<Acquisition[] | null>(null);
+  const [value, setValue] = useState(current);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const abort = new AbortController();
+    listAcquisitions({ limit: 100 }, capability, abort.signal)
+      .then((list) => {
+        setChoices(list.items);
+      })
+      .catch((failure: unknown) => {
+        if (abort.signal.aborted || isExpectedAuthCancellation(failure)) return;
+        if (failure instanceof ApiError && failure.status === 401)
+          sessionExpired();
+        else setError(t("linkedAcquisition.couldNotLoadAcquisitions"));
+      });
+    return () => {
+      abort.abort();
+    };
+  }, [capability, sessionExpired]);
+
+  return (
+    <TaskDialog
+      title={t("linkedAcquisition.chooseAnAcquisition")}
+      dismissOnBackdrop
+      onClose={() => {
+        if (!busy) onCancel();
+      }}
+    >
+      <h2>{t("linkedAcquisition.chooseAnAcquisition")}</h2>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!value) return;
+          setBusy(true);
+          setError("");
+          onChoose(value)
+            .catch((failure: unknown) => {
+              if (isExpectedAuthCancellation(failure)) return;
+              if (failure instanceof ApiError && failure.status === 401)
+                sessionExpired();
+              else
+                setError(
+                  errorMessage(
+                    failure,
+                    t("linkedAcquisition.couldNotLinkRetry"),
+                  ),
+                );
+            })
+            .finally(() => {
+              setBusy(false);
+            });
+        }}
+      >
+        {choices ? (
+          <ReferencePicker
+            label={t("linkedAcquisition.acquisition")}
+            required
+            disabled={busy}
+            value={value}
+            onChange={setValue}
+            choices={choices.map((item) => ({
+              id: item.id,
+              label: accessionLabel(item),
+              description: item.collector ?? undefined,
+            }))}
+            help={
+              <>
+                {t.rich(
+                  "linkedAcquisition.createAcquisitionsOnTheAcquisitions",
+                  { a: (chunks) => <a href="#/acquisitions">{chunks}</a> },
+                )}
+              </>
+            }
+          />
+        ) : (
+          !error && (
+            <p role="status">{t("linkedAcquisition.loadingAcquisitions")}</p>
+          )
+        )}
+        {error && <p role="alert">{error}</p>}
+        <div className="form-actions">
+          <button type="submit" disabled={busy || !value}>
+            {busy
+              ? t("linkedAcquisition.linking")
+              : t("linkedAcquisition.link")}
+          </button>
+          <button
+            type="button"
+            className="button--secondary"
+            disabled={busy}
+            onClick={onCancel}
+          >
+            {t("linkedAcquisition.cancel")}
+          </button>
+        </div>
+      </form>
+    </TaskDialog>
+  );
+}

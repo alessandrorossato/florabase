@@ -117,6 +117,7 @@ class PasswordError(BaseModel):
 
 class AuthErrorResponse(BaseModel):
     detail: str | PasswordError
+    request_id: str | None = None
 
 
 class LoginResponse(BaseModel):
