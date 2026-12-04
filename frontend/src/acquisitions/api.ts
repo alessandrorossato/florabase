@@ -1,6 +1,9 @@
 /** ACQUISITION-001: acquisitions with ITF2 provenance, accession numbers and material links. */
 import type { components } from "../api/schema";
 import { requestJson, type ProtectedRequestCapability } from "../auth/api";
+import { getT } from "../i18n";
+import { acquisitionsCatalog } from "../i18n/catalogs/acquisitions";
+const t = getT(acquisitionsCatalog);
 
 type Schema = components["schemas"];
 export type Acquisition = Schema["AcquisitionResponse"];
@@ -14,18 +17,18 @@ export type ProvenanceType = Acquisition["provenance_type"];
 export type MaterialKind = AcquisitionMaterial["kind"];
 
 export const provenanceTypeLabels: Record<ProvenanceType, string> = {
-  W: "W · Wild-collected",
-  Z: "Z · Propagated from wild material",
-  G: "G · Garden origin",
-  U: "U · Unknown",
+  W: t("api.wWildCollected"),
+  Z: t("api.zPropagatedFromWildMaterial"),
+  G: t("api.gGardenOrigin"),
+  U: t("api.uUnknown"),
 };
 export const provenanceTypes: ProvenanceType[] = ["W", "Z", "G", "U"];
 
 export const materialKindLabels: Record<MaterialKind, string> = {
-  plant: "Plants",
-  plant_group: "Plant groups",
-  seed_lot: "Seed lots",
-  vegetative_lot: "Cuttings lots",
+  plant: t("api.plants"),
+  plant_group: t("api.plantGroups"),
+  seed_lot: t("api.seedLots"),
+  vegetative_lot: t("api.cuttingsLots"),
 };
 
 const segments: Record<MaterialKind, string> = {
@@ -61,7 +64,7 @@ export function accessionLabel(
 ): string {
   return value.accession_number
     ? `${value.accession_number} · ${value.provenance_type}`
-    : `No accession number · ${value.provenance_type}`;
+    : t("api.noAccessionNumber", { provenance_type: value.provenance_type });
 }
 
 function json(method: string, token: string, body?: unknown) {

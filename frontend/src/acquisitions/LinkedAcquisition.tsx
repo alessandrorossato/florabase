@@ -24,12 +24,15 @@ import {
   type MaterialKind,
 } from "./api";
 import "./acquisitions.css";
+import { getT } from "../i18n";
+import { acquisitionsCatalog } from "../i18n/catalogs/acquisitions";
+const t = getT(acquisitionsCatalog);
 
 const sourceNames: Record<string, string> = {
-  plant: "a plant",
-  plant_group: "a plant group",
-  seed_lot: "a seed lot",
-  vegetative_lot: "a cuttings lot",
+  plant: t("linkedAcquisition.aPlant"),
+  plant_group: t("linkedAcquisition.aPlantGroup"),
+  seed_lot: t("linkedAcquisition.aSeedLot"),
+  vegetative_lot: t("linkedAcquisition.aCuttingsLot"),
 };
 
 /** Read-only value for an Overview fact: the accession, linked to its acquisition. */
@@ -38,7 +41,7 @@ export function AcquisitionFact({
 }: {
   acquisition: MaterialAcquisition | null | undefined;
 }) {
-  if (!acquisition) return <>Not recorded</>;
+  if (!acquisition) return <>{t("linkedAcquisition.notRecorded")}</>;
   return (
     <>
       <a href={acquisitionHref(acquisition.id)}>
@@ -50,14 +53,15 @@ export function AcquisitionFact({
           <>
             {" "}
             <small>
-              (inherited from{" "}
+              {t("linkedAcquisition.inheritedFrom")}{" "}
               <a
                 href={materialHref(
                   acquisition.source_kind,
                   acquisition.source_id,
                 )}
               >
-                {sourceNames[acquisition.source_kind] ?? "a parent record"}
+                {sourceNames[acquisition.source_kind] ??
+                  t("linkedAcquisition.aParentRecord")}
               </a>
               )
             </small>
@@ -99,13 +103,14 @@ export function LinkedAcquisition({
   if (acquisition?.inherited)
     return (
       <div className="field field--full linked-acquisition">
-        <span className="linked-acquisition__label">Acquisition</span>
+        <span className="linked-acquisition__label">
+          {t("linkedAcquisition.acquisition")}
+        </span>
         <p>
           <AcquisitionFact acquisition={acquisition} />
         </p>
         <small className="field-help">
-          This record comes from another record in your collection and shows
-          that record's acquisition.
+          {t("linkedAcquisition.thisRecordComesFromAnother")}
         </small>
       </div>
     );
@@ -121,7 +126,10 @@ export function LinkedAcquisition({
         if (isExpectedAuthCancellation(failure)) return;
         if (failure instanceof ApiError && failure.status === 401)
           sessionExpired();
-        else setError(errorMessage(failure, "Could not unlink. Retry."));
+        else
+          setError(
+            errorMessage(failure, t("linkedAcquisition.couldNotUnlinkRetry")),
+          );
       })
       .finally(() => {
         setBusy(false);
@@ -130,7 +138,9 @@ export function LinkedAcquisition({
 
   return (
     <div className="field field--full linked-acquisition">
-      <span className="linked-acquisition__label">Acquisition</span>
+      <span className="linked-acquisition__label">
+        {t("linkedAcquisition.acquisition")}
+      </span>
       <p>
         <AcquisitionFact acquisition={acquisition} />
       </p>
@@ -143,7 +153,9 @@ export function LinkedAcquisition({
             setChoosing(true);
           }}
         >
-          {acquisition ? "Change…" : "Link acquisition…"}
+          {acquisition
+            ? t("linkedAcquisition.change")
+            : t("linkedAcquisition.linkAcquisition")}
         </button>
         {acquisition && (
           <button
@@ -152,7 +164,7 @@ export function LinkedAcquisition({
             disabled={disabled || busy}
             onClick={unlink}
           >
-            Unlink
+            {t("linkedAcquisition.unlink")}
           </button>
         )}
       </div>
@@ -209,7 +221,7 @@ export function ChooseAcquisitionDialog({
         if (abort.signal.aborted || isExpectedAuthCancellation(failure)) return;
         if (failure instanceof ApiError && failure.status === 401)
           sessionExpired();
-        else setError("Could not load acquisitions.");
+        else setError(t("linkedAcquisition.couldNotLoadAcquisitions"));
       });
     return () => {
       abort.abort();
@@ -218,13 +230,13 @@ export function ChooseAcquisitionDialog({
 
   return (
     <TaskDialog
-      title="Choose an acquisition"
+      title={t("linkedAcquisition.chooseAnAcquisition")}
       dismissOnBackdrop
       onClose={() => {
         if (!busy) onCancel();
       }}
     >
-      <h2>Choose an acquisition</h2>
+      <h2>{t("linkedAcquisition.chooseAnAcquisition")}</h2>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -236,7 +248,13 @@ export function ChooseAcquisitionDialog({
               if (isExpectedAuthCancellation(failure)) return;
               if (failure instanceof ApiError && failure.status === 401)
                 sessionExpired();
-              else setError(errorMessage(failure, "Could not link. Retry."));
+              else
+                setError(
+                  errorMessage(
+                    failure,
+                    t("linkedAcquisition.couldNotLinkRetry"),
+                  ),
+                );
             })
             .finally(() => {
               setBusy(false);
@@ -245,7 +263,7 @@ export function ChooseAcquisitionDialog({
       >
         {choices ? (
           <ReferencePicker
-            label="Acquisition"
+            label={t("linkedAcquisition.acquisition")}
             required
             disabled={busy}
             value={value}
@@ -257,18 +275,24 @@ export function ChooseAcquisitionDialog({
             }))}
             help={
               <>
-                Create acquisitions on the{" "}
-                <a href="#/acquisitions">Acquisitions</a> page.
+                {t.rich(
+                  "linkedAcquisition.createAcquisitionsOnTheAcquisitions",
+                  { a: (chunks) => <a href="#/acquisitions">{chunks}</a> },
+                )}
               </>
             }
           />
         ) : (
-          !error && <p role="status">Loading acquisitions…</p>
+          !error && (
+            <p role="status">{t("linkedAcquisition.loadingAcquisitions")}</p>
+          )
         )}
         {error && <p role="alert">{error}</p>}
         <div className="form-actions">
           <button type="submit" disabled={busy || !value}>
-            {busy ? "Linking…" : "Link"}
+            {busy
+              ? t("linkedAcquisition.linking")
+              : t("linkedAcquisition.link")}
           </button>
           <button
             type="button"
@@ -276,7 +300,7 @@ export function ChooseAcquisitionDialog({
             disabled={busy}
             onClick={onCancel}
           >
-            Cancel
+            {t("linkedAcquisition.cancel")}
           </button>
         </div>
       </form>
