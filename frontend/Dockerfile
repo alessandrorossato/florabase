@@ -40,9 +40,10 @@ LABEL org.opencontainers.image.title="Florabase frontend" \
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --start-interval=2s --retries=6 \
     CMD wget --quiet --tries=1 --spider http://127.0.0.1:8080/healthz
 USER root
-# Alpine fixes for musl CVE-2026-107891 (now carried by the base) and zlib CVE-2026-85091 (base has
-# 1.3.2-r1). Exact versions fail the build once Alpine supersedes them; remove when the base carries both.
-RUN apk add --no-cache musl=1.2.6-r3 musl-utils=1.2.6-r3 zlib=1.4-r0 \
+# Alpine fixes for musl CVE-2026-107891 (now carried by the base), zlib CVE-2026-85091 (base has
+# 1.3.2-r1), OpenSSL (CVE-2026-107494, CVE-2026-124709) and BusyBox (CVE-2026-140044). Exact
+# versions fail the build once Alpine supersedes them; remove when the base carries them.
+RUN apk add --no-cache musl=1.2.6-r3 musl-utils=1.2.6-r3 zlib=1.4-r0 libssl3=3.5.10-r0 libcrypto3=3.5.10-r0 busybox=1.37.0-r32 busybox-binsh=1.37.0-r32 ssl_client=1.37.0-r32 \
     && find /usr /bin /sbin -xdev -type f -perm /6000 -exec chmod a-s {} +
 USER 101:101
 EXPOSE 8080
