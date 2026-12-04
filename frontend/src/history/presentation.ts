@@ -20,13 +20,13 @@ export function historyOrigin(entry: HistoryEntry) {
     };
   }
   const labels = {
-    operation_receipt: "Propagation",
-    germination: "Germination",
-    rooting_observation: "Rooting observation",
-    harvest: "Harvest",
-    disposition: "Stored material",
-    conversion: "Stored material",
-    scheduled_activity: "Scheduled activity",
+    operation_receipt: t("presentation.propagation"),
+    germination: t("presentation.germination"),
+    rooting_observation: t("presentation.rootingObservation"),
+    harvest: t("presentation.harvest"),
+    disposition: t("presentation.storedMaterial"),
+    conversion: t("presentation.storedMaterial"),
+    scheduled_activity: t("presentation.scheduledActivity"),
   } as const;
   return {
     surface: t("presentation.history"),

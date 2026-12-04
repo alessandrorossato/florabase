@@ -20,7 +20,7 @@ export const categories: Category[] = [
   "schedule",
 ];
 export const categoryLabels: Record<Category, string> = {
-  event: "Journal",
+  event: t("state.journal"),
   propagation: t("state.propagation"),
   germination: t("state.germination"),
   harvest: t("state.harvests"),
