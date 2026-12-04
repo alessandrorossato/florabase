@@ -82,7 +82,7 @@ function Branch({
             type="button"
             className="taxonomy-disclosure"
             aria-expanded={open}
-            aria-label={`${open ? "Collapse" : "Expand"} ${node.taxon.scientific_name}`}
+            aria-label={`${open ? t("taxonomyScreen.collapse") : t("taxonomyScreen.expand")} ${node.taxon.scientific_name}`}
             onClick={() => {
               toggle(id);
             }}
@@ -95,7 +95,12 @@ function Branch({
         <button
           type="button"
           className="taxonomy-node"
-          aria-label={`${node.taxon.scientific_name} ${node.taxon.rank} ${String(node.counts.represented)} ${node.counts.represented === 1 ? "identity" : "identities"}${selected === id ? " Selected" : ""}`}
+          aria-label={t("taxonomyScreen.nodeLabel", {
+            name: node.taxon.scientific_name,
+            rank: node.taxon.rank,
+            count: node.counts.represented,
+            selected: selected === id ? "yes" : "no",
+          })}
           aria-pressed={selected === id}
           onClick={() => {
             select(id);
@@ -531,7 +536,7 @@ function CollectionTree({
                 {unresolved.length}{" "}
                 {data.source_available
                   ? t("taxonomyScreen.unresolvedIdentities")
-                  : t("taxonomyScreen.localIdentities2")}
+                  : t("taxonomyScreen.localIdentitiesLowercase")}
               </span>
             </div>
             {data.source_available && (
@@ -934,12 +939,12 @@ export function TaxonomyScreen() {
     })),
   ];
   for (const [key, label] of [
-    ["branch", "Hierarchy focus"],
-    ["status", "Source placement"],
-    ["media", "Stored thumbnail"],
-    ["through", "Tree depth"],
-    ["ranks", "List ranks"],
-    ["photos", "Node thumbnails"],
+    ["branch", t("taxonomyScreen.hierarchyFocus")],
+    ["status", t("taxonomyScreen.sourcePlacement")],
+    ["media", t("taxonomyScreen.storedThumbnail")],
+    ["through", t("taxonomyScreen.treeDepth")],
+    ["ranks", t("taxonomyScreen.listRanks")],
+    ["photos", t("taxonomyScreen.nodeThumbnails")],
   ] as const) {
     const value = state[key];
     if (value)
@@ -1001,7 +1006,7 @@ export function TaxonomyScreen() {
           directory
           tools={
             <DirectoryTools
-              name="Taxonomy"
+              name={t("taxonomyScreen.taxonomy")}
               search={
                 <>
                   <DirectorySearch

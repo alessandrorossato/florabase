@@ -23,10 +23,10 @@ export function TaxonomyKpis({
       <div className="taxonomy-kpis">
         {(
           [
-            ["represented", "Identities"],
-            ["living", "Living"],
-            ["current", "Current"],
-            ["historical", "Historical"],
+            ["represented", t("taxonomyKpis.identitiesPlain")],
+            ["living", t("taxonomyKpis.living")],
+            ["current", t("taxonomyKpis.current")],
+            ["historical", t("taxonomyKpis.historical")],
           ] as const
         ).map(([key, label]) => {
           const rows = identitySubset(identities, key);

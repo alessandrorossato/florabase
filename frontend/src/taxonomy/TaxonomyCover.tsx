@@ -29,7 +29,7 @@ export function TaxonomyCover({
       className="taxon-cover"
       title={
         identity
-          ? `${representative ? "Representative descendant cover: " : "Identity cover: "}${identity.display_label}${cover?.attribution ? ` · ${cover.attribution}` : ""}`
+          ? `${representative ? t("taxonomyCover.representativeDescendantCover") : t("taxonomyCover.identityCover")}${identity.display_label}${cover?.attribution ? ` · ${cover.attribution}` : ""}`
           : t("taxonomyCover.noEligibleIdentityCover")
       }
     >

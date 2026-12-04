@@ -105,10 +105,10 @@ export const representation = {
   historical: t("state.historical"),
 };
 export const scopes = [
-  { value: "all", label: "All represented" },
-  { value: "living", label: "Living" },
-  { value: "current", label: "Current" },
-  { value: "historical", label: "Historical" },
+  { value: "all", label: t("state.allRepresented") },
+  { value: "living", label: t("state.living") },
+  { value: "current", label: t("state.current") },
+  { value: "historical", label: t("state.historical") },
 ] as const;
 export const recordLabels = {
   seed_lot: t("state.seeds"),

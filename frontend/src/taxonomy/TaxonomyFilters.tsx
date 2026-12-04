@@ -61,9 +61,9 @@ export function TaxonomyFilters({
         <legend>{t("taxonomyFilters.taxonomicHierarchy")}</legend>
         {(
           [
-            ["family", "Family"],
-            ["genus", "Genus"],
-            ["species", "Species"],
+            ["family", t("taxonomyFilters.family")],
+            ["genus", t("taxonomyFilters.genus")],
+            ["species", t("taxonomyFilters.species")],
           ] as const
         ).map(([rank, label]) => {
           const parent =

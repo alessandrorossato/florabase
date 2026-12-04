@@ -373,7 +373,7 @@ export function IdentityTaxonomyPanel({
                 <p>
                   {link.stale
                     ? t(
-                        "identityTaxonomyPanel.identityChangedSinceSourceConfirmation2",
+                        "identityTaxonomyPanel.identityChangedSinceSourceConfirmationReview",
                       )
                     : (data.message ??
                       t(
