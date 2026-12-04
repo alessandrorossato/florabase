@@ -8,6 +8,8 @@ from uuid import UUID, uuid7
 
 import pytest
 from fastapi import HTTPException, Response
+from fastapi.routing import APIRoute
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from florabase.acquisitions import api, service
@@ -268,7 +270,10 @@ def test_http_translation_and_context_manager() -> None:
     assert http_error(service.AcquisitionNotFoundError()).status_code == 404
     conflict = http_error(service.in_use())
     assert conflict.status_code == 409
-    assert conflict.detail == {"code": "acquisition_in_use", "message": service.in_use().message}
+    assert cast(Any, conflict.detail) == {
+        "code": "acquisition_in_use",
+        "message": service.in_use().message,
+    }
     with pytest.raises(HTTPException), acquisition_errors():
         raise service.on_derived_record()
     with pytest.raises(ValueError, match="untouched"), acquisition_errors():
@@ -294,14 +299,16 @@ def test_endpoints_delegate_and_require_the_owner() -> None:
         patch.object(service, "link") as linked,
         patch.object(service, "unlink") as unlinked,
     ):
-        assert api.list_all(_actor(), database, q="x", provenance_type="W") == "listed"
+        listed_result: Any = api.list_all(_actor(), database, q="x", provenance_type="W")
+        assert listed_result == "listed"
         assert listed.call_args.kwargs == {
             "query": "x",
             "provenance_type": "W",
             "offset": 0,
             "limit": 50,
         }
-        assert api.accession_preview(_actor(), database) == "preview"
+        preview_result: Any = api.accession_preview(_actor(), database)
+        assert preview_result == "preview"
         response = Response()
         assert api.create(AcquisitionCreate(), response, _actor(), database) is detail
         assert response.headers["Location"] == f"/api/v1/acquisitions/{current.id}"
@@ -309,12 +316,11 @@ def test_endpoints_delegate_and_require_the_owner() -> None:
         assert api.update(current.id, AcquisitionUpdate(), _actor(), database) is detail
         assert api.delete(current.id, _actor(), database).status_code == 204
         deleted.assert_called_once()
-        routes = {
-            getattr(route, "name", ""): route
+        endpoints = [
+            route.endpoint
             for route in api.router.routes
-            if "plants" in getattr(route, "path", "")
-        }
-        endpoints = [route.endpoint for route in routes.values()]
+            if isinstance(route, APIRoute) and "plants" in route.path
+        ]
         record_id = UUID(int=1)
         for endpoint in endpoints:
             assert endpoint(current.id, record_id, _actor(), database) is detail
@@ -323,3 +329,24 @@ def test_endpoints_delegate_and_require_the_owner() -> None:
         with pytest.raises(HTTPException) as forbidden:
             api.delete(current.id, _actor(owner=False), database)
         assert forbidden.value.status_code == 403
+
+
+def _unique_violation(constraint: str) -> IntegrityError:
+    orig = SimpleNamespace(diag=SimpleNamespace(constraint_name=constraint))
+    return IntegrityError("INSERT", {}, cast(Any, orig))
+
+
+def test_a_concurrent_unique_violation_on_the_number_is_a_conflict() -> None:
+    database = _session()
+    database.scalar.return_value = None
+    database.flush.side_effect = _unique_violation(service.UNIQUE_ACCESSION_INDEX)
+    with pytest.raises(service.AcquisitionConflictError) as taken:
+        service.create_acquisition(
+            database, AcquisitionCreate(accession_number="AB-1"), actor_user_id=None
+        )
+    assert taken.value.code == "accession_number_taken"
+    database.flush.side_effect = _unique_violation("some_other_constraint")
+    with pytest.raises(IntegrityError):
+        service.create_acquisition(
+            database, AcquisitionCreate(accession_number="AB-2"), actor_user_id=None
+        )

@@ -16,7 +16,7 @@ from support.identifications import attach_initial_identification
 from alembic import command
 from florabase.acquisitions import service
 from florabase.acquisitions.model import AccessionSequence, Acquisition
-from florabase.acquisitions.schemas import AcquisitionCreate
+from florabase.acquisitions.schemas import AcquisitionCreate, AcquisitionUpdate
 from florabase.application_settings.model import ApplicationSettings
 from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.core.config import get_settings
@@ -143,6 +143,36 @@ def test_accession_numbers_are_unique_regardless_of_case(db: Session) -> None:
             ),
             {"id": uuid7()},
         )
+
+
+def test_a_number_taken_after_the_pre_check_is_a_conflict_not_a_server_error(
+    db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    kept = _acquisition(db, accession_number="Race-1")
+    other = _acquisition(db, accession_number="Race-2")
+    # Simulate a concurrent commit between the pre-check and the INSERT/UPDATE.
+    monkeypatch.setattr(service, "_number_exists", lambda *_args, **_kwargs: False)
+    with pytest.raises(service.AcquisitionConflictError) as created:
+        _acquisition(db, accession_number="race-1")
+    assert created.value.code == "accession_number_taken"
+    with pytest.raises(service.AcquisitionConflictError) as updated:
+        service.update_acquisition(
+            db, other.id, AcquisitionUpdate(accession_number="RACE-1", provenance_type="G")
+        )
+    assert updated.value.code == "accession_number_taken"
+    # The savepoint keeps the session usable.
+    db.expire_all()
+    assert db.get(Acquisition, kept.id) is not None
+    assert db.get(Acquisition, other.id).accession_number == "Race-2"  # type: ignore[union-attr]
+
+
+def test_search_treats_like_wildcards_literally(db: Session) -> None:
+    _acquisition(db, accession_number="A_1%")
+    _acquisition(db, accession_number="AB1x")
+    found = service.list_acquisitions(db, query="a_1", provenance_type=None, offset=0, limit=10)
+    assert [item.accession_number for item in found.items] == ["A_1%"]
+    found = service.list_acquisitions(db, query="1%", provenance_type=None, offset=0, limit=10)
+    assert [item.accession_number for item in found.items] == ["A_1%"]
 
 
 def test_database_refuses_an_acquisition_on_a_derived_record(db: Session) -> None:

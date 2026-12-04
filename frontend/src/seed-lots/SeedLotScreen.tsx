@@ -221,6 +221,8 @@ interface FormState {
   accession: AccessionDraft;
 }
 
+const WILD_LABEL = "Collected in the wild";
+
 const sourceLabels: Record<SeedLotSourceKind, string> = {
   purchased: "Purchased",
   purchased_fruit: "From purchased fruit",
@@ -282,7 +284,7 @@ function formFrom(lot: SeedLotResponse): FormState {
     expectedViabilityUntil: lot.expected_viability_until,
     lifecycle: lot.lifecycle,
     notes: lot.notes ?? "",
-    provenanceAnswer: answerForSource(lot.source_kind),
+    provenanceAnswer: answerForSource(lot.source_kind, lot.acquisition),
     accession: blankAccession(),
   };
 }
@@ -749,7 +751,10 @@ function Detail({
                 >
                   <h4 id="seed-overview-acquisition">Acquisition</h4>
                   <p className="seed-fact-lead">
-                    {sourceLabels[lot.source_kind]}
+                    {answerForSource(lot.source_kind, lot.acquisition) ===
+                    "wild"
+                      ? WILD_LABEL
+                      : sourceLabels[lot.source_kind]}
                     {lot.source_detail ? ` — ${lot.source_detail}` : ""}
                   </p>
                   <p>
@@ -2244,7 +2249,10 @@ export function SeedLotScreen({
                           {Object.entries(sourceLabels).map(
                             ([value, label]) => (
                               <option value={value} key={value}>
-                                {label}
+                                {value === "self_collected" &&
+                                form.provenanceAnswer === "wild"
+                                  ? WILD_LABEL
+                                  : label}
                               </option>
                             ),
                           )}

@@ -77,7 +77,15 @@ export function seedLotSource(
 /** The answer that matches a source already set (for example from an Order context). */
 export function answerForSource(
   source: SeedLotSource | CuttingSource,
+  acquisition?: { provenance_type: string; inherited: boolean } | null,
 ): ProvenanceAnswer {
+  if (
+    source === "self_collected" &&
+    acquisition?.provenance_type === "W" &&
+    !acquisition.inherited
+  ) {
+    return "wild";
+  }
   switch (source) {
     case "purchased":
     case "purchased_fruit":

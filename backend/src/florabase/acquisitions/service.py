@@ -1,12 +1,14 @@
 """Acquisitions, accession allocation, material links and lineage inheritance (ACQUISITION-001)."""
 
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Any, Literal, cast
 from uuid import UUID, uuid7
 
 from sqlalchemy import func, or_, select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from florabase.acquisitions.model import AccessionSequence, Acquisition
@@ -90,6 +92,23 @@ def accession_taken(number: str) -> AcquisitionConflictError:
     return AcquisitionConflictError(
         "accession_number_taken", f"Accession number {number} is already used"
     )
+
+
+UNIQUE_ACCESSION_INDEX = "uq_acquisitions_accession_number"
+
+
+@contextmanager
+def _number_guard(database: Session, number: str | None) -> Iterator[None]:
+    """Write in a savepoint so a number committed concurrently after the pre-check is a 409."""
+    try:
+        with database.begin_nested():
+            yield
+            database.flush()
+    except IntegrityError as error:
+        diagnostic = getattr(error.orig, "diag", None)
+        if number is None or getattr(diagnostic, "constraint_name", None) != UNIQUE_ACCESSION_INDEX:
+            raise
+        raise accession_taken(number) from error
 
 
 # ---------------------------------------------------------------------------------------------
@@ -219,8 +238,8 @@ def create_acquisition(
         created_by_user_id=actor_user_id,
         **_values(payload),
     )
-    database.add(acquisition)
-    database.flush()
+    with _number_guard(database, number):
+        database.add(acquisition)
     return acquisition
 
 
@@ -231,11 +250,11 @@ def update_acquisition(
     number = payload.accession_number
     if number is not None and _number_exists(database, number, exclude=acquisition.id):
         raise accession_taken(number)
-    acquisition.accession_number = number
-    for field, value in _values(payload).items():
-        setattr(acquisition, field, value)
-    acquisition.updated_at = datetime.now(UTC)
-    database.flush()
+    with _number_guard(database, number):
+        acquisition.accession_number = number
+        for field, value in _values(payload).items():
+            setattr(acquisition, field, value)
+        acquisition.updated_at = datetime.now(UTC)
     return acquisition
 
 
@@ -293,6 +312,10 @@ def responses(database: Session, acquisitions: Sequence[Acquisition]) -> list[Ac
     ]
 
 
+def _escape_like(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 def list_acquisitions(
     database: Session,
     *,
@@ -303,12 +326,12 @@ def list_acquisitions(
 ) -> AcquisitionList:
     statement = select(Acquisition)
     if query:
-        pattern = f"%{query.strip().lower()}%"
+        pattern = f"%{_escape_like(query.strip().lower())}%"
         statement = statement.where(
             or_(
-                func.lower(Acquisition.accession_number).like(pattern),
-                func.lower(Acquisition.collector).like(pattern),
-                func.lower(Acquisition.collector_number).like(pattern),
+                func.lower(Acquisition.accession_number).like(pattern, escape="\\"),
+                func.lower(Acquisition.collector).like(pattern, escape="\\"),
+                func.lower(Acquisition.collector_number).like(pattern, escape="\\"),
             )
         )
     if provenance_type:

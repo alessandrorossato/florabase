@@ -1317,6 +1317,33 @@ test("historical exhausted zero is valid while active zero is explained before s
   expect(postCalls).toBe(1);
 });
 
+test("ACQUISITION-001 a self-collected lot with its own W acquisition reads as wild", async () => {
+  const record = lot({
+    source_kind: "self_collected",
+    supplier_id: null,
+    supplier: null,
+    acquisition: {
+      id: "01900000-0000-7000-8000-000000000901",
+      accession_number: "W-7",
+      provenance_type: "W",
+      inherited: false,
+      source_kind: null,
+      source_id: null,
+    },
+  });
+  window.location.hash = `#/seeds/${record.id}`;
+  mockApi(directoryHandler([record]));
+  const user = userEvent.setup();
+  render(<App />);
+  expect(await screen.findByText("Collected in the wild")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Edit seed lot" }));
+  await openSection(user, "Acquisition");
+  expect(
+    screen.getByRole("option", { name: "Collected in the wild" }),
+  ).toHaveValue("self_collected");
+  expect(screen.queryByRole("option", { name: "Self-collected" })).toBeNull();
+});
+
 test("one PUT supports lost to active and exhausted zero to active positive corrections", async () => {
   const updates: Record<string, unknown>[] = [];
   let current = lot({ lifecycle: "lost", quantity: null });

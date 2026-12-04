@@ -567,12 +567,15 @@ export function LotFields({
   children,
   locationField,
   provenance,
+  wild = false,
 }: {
   lot: LotWrite;
   change: (lot: LotWrite) => void;
   disabled: boolean;
   /** Create only: replaces the Source choice with the provenance question. */
   provenance?: LotProvenance;
+  /** Edit only: the lot has its own W acquisition, so "Self-collected" reads as wild. */
+  wild?: boolean;
   /** Edit mode (MOVE-001): wraps the picker in the read-only Move… field. */
   locationField?: (picker: ReactNode) => ReactNode;
   identityReadOnly?: {
@@ -676,7 +679,11 @@ export function LotFields({
           <>
             <Choice
               label="Source"
-              items={choices(sourceLabels)}
+              items={choices(
+                wild
+                  ? { ...sourceLabels, self_collected: "Collected in the wild" }
+                  : sourceLabels,
+              )}
               value={lot.source_kind}
               onChange={(source_kind) => {
                 change({

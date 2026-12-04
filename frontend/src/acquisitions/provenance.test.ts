@@ -71,6 +71,18 @@ describe("ACQUISITION-001 provenance mapping", () => {
     expect(answerForSource("unknown")).toBe("unknown");
   });
 
+  test("a self-collected record with its own W acquisition reads as wild", () => {
+    const wild = { provenance_type: "W", inherited: false };
+    expect(answerForSource("self_collected", wild)).toBe("wild");
+    expect(
+      answerForSource("self_collected", { ...wild, inherited: true }),
+    ).toBe("own");
+    expect(
+      answerForSource("self_collected", { ...wild, provenance_type: "G" }),
+    ).toBe("own");
+    expect(answerForSource("purchased", wild)).toBe("bought");
+  });
+
   test("answers reveal only their fields", () => {
     expect(revealedFields("bought")).toEqual({
       supplier: true,
