@@ -841,7 +841,7 @@ export function EventJournal({
       )}
       {photoEvent && (
         <EventDialog
-          title={t("eventJournal.photos2", {
+          title={t("eventJournal.valuePhotos", {
             value: eventKindLabels[photoEvent.kind],
           })}
           onClose={() => {
@@ -1002,7 +1002,7 @@ export function EventJournal({
               }
               unknownUnavailable={
                 form.kind === "measurement"
-                  ? "A height needs a date: Date unknown is not available. Year or month precision is fine when the day is not known."
+                  ? t("eventJournal.aHeightNeedsADate")
                   : undefined
               }
               onChange={(value) => {
@@ -1119,7 +1119,7 @@ export function EventJournal({
             {form.kind === "transfer" && (
               <div className="field">
                 <label htmlFor={`event-recipient-${targetId}`}>
-                  {t("eventJournal.recipient2")}
+                  {t("eventJournal.recipientPlain")}
                 </label>
                 <input
                   id={`event-recipient-${targetId}`}
@@ -1155,7 +1155,7 @@ export function EventJournal({
             )}
             {editor === "create" && lifecycleKinds.has(form.kind) && (
               <p className="notice event-effect">
-                {t("eventJournal.creatingThisEntryAlsoChanges2", {
+                {t("eventJournal.creatingThisEntryAlsoChangesThe", {
                   localeLowerCase:
                     eventKindLabels[form.kind].toLocaleLowerCase(),
                 })}
@@ -1248,7 +1248,7 @@ export function EventJournal({
             >
               {pending
                 ? t("eventJournal.deleting")
-                : t("eventJournal.deleteEntry2")}
+                : t("eventJournal.deleteEntryPlain")}
             </button>
             <button
               type="button"

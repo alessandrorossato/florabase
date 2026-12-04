@@ -10,6 +10,12 @@ import { eventsCatalog } from "../i18n/catalogs/events";
 const t = getT(eventsCatalog);
 
 /** Activity owns its filter semantics; the shared directory controls own the surface. */
+const pageTitles = {
+  Journal: t("activityPageHeader.journal"),
+  History: t("activityPageHeader.history"),
+  Schedule: t("activityPageHeader.schedule"),
+};
+
 export function ActivityPageHeader({
   name,
   titleId,
@@ -37,17 +43,17 @@ export function ActivityPageHeader({
   return (
     <PageHeader
       eyebrow={t("activityPageHeader.activity")}
-      title={name}
+      title={pageTitles[name]}
       titleId={titleId}
       description={subtitle}
       tools={
         <DirectoryTools
-          name={name}
+          name={pageTitles[name]}
           search={
             <DirectorySearch
               id={`${id}-search`}
               label={t("activityPageHeader.search", { name })}
-              placeholder={t("activityPageHeader.search2", {
+              placeholder={t("activityPageHeader.searchLowerCase", {
                 lowerCase: name.toLowerCase(),
               })}
               value={query}

@@ -5,10 +5,10 @@ import { formatPartialDate as formatIsoPartialDate } from "../i18n/format";
 const t = getT(eventsCatalog);
 
 export const entryLabels = {
-  care: "Care",
-  observations: "Observations",
-  cultivation: "Cultivation",
-  status: "Lifecycle",
+  care: t("eventData.care"),
+  observations: t("eventData.observations"),
+  cultivation: t("eventData.cultivation"),
+  status: t("eventData.lifecycle"),
 } as const;
 export type EntryCategory = keyof typeof entryLabels;
 export type EventFilter =

@@ -104,7 +104,7 @@ export function EventFeed({
           )}
           {event.destination_location && (
             <p>
-              {t("eventFeed.movedTo2")}{" "}
+              {t("eventFeed.movedTo")}{" "}
               <a href={`#/locations/${event.destination_location.id}`}>
                 {event.destination_location.display_path}
               </a>
@@ -305,7 +305,7 @@ function journalPhoto(event: EventResponse, name: string) {
     : event.target.primary_photo;
   if (!photo) return null;
   const whose = event.harvest_id
-    ? t("eventFeed.harvest2")
+    ? t("eventFeed.harvestPlain")
     : event.target.type === "plant"
       ? t("eventFeed.plant")
       : t("eventFeed.plantGroup");

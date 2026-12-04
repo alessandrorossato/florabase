@@ -54,7 +54,11 @@ export function OccurrenceDateChoice({
   useEffect(() => {
     first.current?.setCustomValidity(
       choice === "unset"
-        ? `Choose when this happened: Today${unknownUnavailable ? " or Another date" : ", Another date or Date unknown"}.`
+        ? t("occurrenceDateChoice.chooseWhenThisHappenedToday", {
+            value: unknownUnavailable
+              ? t("occurrenceDateChoice.orAnotherDate")
+              : t("occurrenceDateChoice.anotherDateOrDateUnknown"),
+          })
         : "",
     );
   }, [choice, unknownUnavailable]);

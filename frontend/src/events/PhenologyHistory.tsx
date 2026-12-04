@@ -45,7 +45,7 @@ function withinYear(event: EventResponse): string {
   if (!date) return t("phenologyHistory.dateNotRecorded");
   const about = event.phenology?.date_is_approximate ? "about " : "";
   if (date.precision === "year")
-    return `month not recorded${about ? " (approximate year)" : ""}`;
+    return `month not recorded${about ? t("phenologyHistory.approximateYear") : ""}`;
   const month = MONTHS[(date.month ?? 1) - 1];
   return date.precision === "month"
     ? `${about}${month}`
@@ -121,7 +121,7 @@ export function PhenologyHistory({
             const recorded = [...(years.get(year) ?? [])].sort(chronological);
             const heading =
               year === null
-                ? t("phenologyHistory.dateNotRecorded2")
+                ? t("phenologyHistory.dateNotRecordedCapitalized")
                 : String(year);
             const groups = ORDER.map((key) => ({
               key,

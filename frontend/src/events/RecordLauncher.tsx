@@ -29,7 +29,7 @@ export function RecordLauncher() {
     <>
       <OverflowMenu
         label={t("recordLauncher.record")}
-        ariaLabel={t("recordLauncher.record2")}
+        ariaLabel={t("recordLauncher.recordPlain")}
       >
         <nav
           className="dashboard-quick-add"
