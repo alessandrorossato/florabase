@@ -460,12 +460,12 @@ def test_uvicorn_access_logs_once_with_request_id_and_preserves_filters(
 
         # Normal API request: exactly one access log line carrying request_id.
         asyncio.run(
-            simulate_uvicorn_request("/api/v1/plants", "10.0.0.5:43210", "access-req-12345")
+            simulate_uvicorn_request("/api/v1/plants", "203.0.113.5:43210", "access-req-12345")
         )
         # Auth path with query string: query stripped by AuthAccessFilter.
         asyncio.run(
             simulate_uvicorn_request(
-                "/api/v1/auth/session?secret=access-canary", "10.0.0.5:43210", "access-auth-12345"
+                "/api/v1/auth/session?secret=access-canary", "203.0.113.5:43210", "access-auth-12345"
             )
         )
         # Loopback health probe: dropped by HealthProbeAccessFilter.
