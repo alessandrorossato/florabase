@@ -222,6 +222,7 @@
     "MOBILE-002": "post-1.0",
     "MOBILE-003": "post-1.0",
     "MOBILE-004": "post-1.0",
-    "MOBILE-005": "post-1.0"
+    "MOBILE-005": "post-1.0",
+    "MOBILE-006": "best-effort"
   }
 }

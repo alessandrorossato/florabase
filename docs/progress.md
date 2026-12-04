@@ -2,6 +2,52 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-04 — Camera capture, Android "Share to Florabase" and bottom-bar fixes (`MOBILE-006`)
+
+- On `feat/mobile-006-camera-share` from `origin/main` `4a5a44b8` (writer `neon-mobile-006`; no DB
+  migration or backend change; `MOBILE-006` registered right after `MOBILE-005` in
+  `docs/features.json` as `implemented` and in `docs/release/scope-v1.json` as `best-effort`).
+- Camera capture (`frontend/src/photos/imageValidation.ts`, `PhotosSection.tsx`,
+  `media/MediaEditor.tsx`, `mobile/android/app/src/main/AndroidManifest.xml`,
+  `res/xml/file_paths.xml`):
+  - Added **Take photo** (`<input type="file" accept="image/*" capture="environment">`) alongside
+    the file picker in both record photo uploads and Media uploads, with client-side JPEG/PNG/WebP
+    and 25 MiB refusal without canvas re-encoding or downscaling (preserving raw bytes for
+    `FIELD-CAPTURE-001`'s EXIF/GPS policy).
+  - Fixed Capacitor 8 `BridgeWebChromeClient` camera launch on Android 11–16 by adding
+    `<queries><intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent></queries>`
+    and scoping `file_paths.xml` to `<cache-path name="shared" path="shared/" />` plus
+    `<external-files-path name="capture_pictures" path="Pictures/" />`.
+- "Share to Florabase" (`mobile/android/.../IncomingSharePlugin.java`, `MainActivity.java`,
+  `frontend/src/mobile/runtime.ts`, `incomingShare.ts`, `NativeShareSheet.tsx`, `native-share.css`,
+  `NativeApp.tsx`):
+  - Added single-image `ACTION_SEND` (`image/*`) filter on `.MainActivity` and in-repo
+    `IncomingSharePlugin` validating `content://` scheme, JPEG/PNG/WebP magic bytes, and 25 MiB
+    stream cap, staging privately in `cache/shared-in/` without echoing source URIs.
+  - Added age-based cleanup in `MainActivity.onCreate()` and `onResume()` (`files/Pictures/JPEG_*.jpg`
+    > 1h, `cache/shared-in/` > 24h excluding active pending share) plus post-upload/cancel deletion
+    and trust-loss/sign-out/server-switch clearing via `NativeApp`'s `onTrustLost` hook.
+  - Lazily loaded `NativeShareLayer` behind `isNativeShell()` in `WorkbenchShell.tsx`: searches
+    only photo-uploadable targets derived from `uploadCollectionPhoto` OpenAPI enum, supports
+    `MOBILE-005` label scan, never auto-uploads, holds shares while signed out, and leaves a hidden
+    `onStartFieldCapture` extension hook for `FIELD-CAPTURE-001`.
+- Bottom bar (`frontend/src/shell/WorkbenchShell.tsx`, `shell/workbench.css`):
+  - Bottom-bar workspace buttons now navigate directly to `#/dashboard` / `#/<workspace>` from any
+    route (clearing stale `panelChoice`), use `aria-current="page"`, and drop the redundant
+    workspace modal sheet (all subsections remain reachable in ≤ 2 taps via the phone section strip
+    and workspace overview pages).
+  - Removed Android tap-highlight shadow flash (`-webkit-tap-highlight-color: transparent`,
+    `touch-action: manipulation`, `:active` reset, `@media (hover: hover)` hover tint) while
+    preserving `:focus-visible`.
+- Checks: `tsc -b`, `eslint . --max-warnings 0`, `prettier --check .`, `vite build` (entry bundle
+  `index-*.js`: `353.19 kB` / `106.10 kB` gzip → `356.39 kB` / `107.03 kB` gzip, delta `+3.20 kB` /
+  `+0.93 kB` gzip; `NativeShareSheet` `8.2 kB` and `incomingShare` `2.9 kB` in lazy chunks),
+  Vitest (`181` files, `1,732` tests after updating the 3 old bottom-bar sheet assertions in
+  `WorkbenchShell.test.tsx`, `App.test.tsx`, and `UX001.test.tsx`), `MobileReleaseContract` (7/7),
+  `scripts/check-features.py` (221 valid), `make doc-links` (455 docs). Environmental limit: host
+  has JRE 21 only (no `javac`), so APK compile (`make mobile-android-debug`), emulator/device
+  evidence, and canonical FULL run on Alessandro's machine.
+
 ## 2026-12-04 — Request identifier correlation and unhandled-error logging (`ENG-04`)
 
 - On `feat/eng-04-request-id` from `origin/main` `4e673ce0`, merged `origin/main` `0ab9a463`

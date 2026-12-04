@@ -740,13 +740,37 @@ html:has(.wb-shell) {
     background: transparent;
     border: 0;
     border-radius: var(--radius-small);
+    box-shadow: none;
     font: 600 0.6875rem/1.2 var(--font-ui);
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
   }
-  .wb-shell .wb-bottombar button[aria-current="true"] {
+  .wb-shell
+    .wb-bottombar
+    button:not([aria-current="page"]):not(.wb-bottombar__record):is(
+      :hover,
+      :active
+    ) {
+    background: transparent;
+    box-shadow: none;
+  }
+  @media (hover: hover) {
+    .wb-shell
+      .wb-bottombar
+      button:not([aria-current="page"]):not(.wb-bottombar__record):hover {
+      color: var(--rail-text);
+      background: color-mix(in srgb, var(--rail-text) 9%, transparent);
+    }
+  }
+  .wb-shell .wb-bottombar button:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: -2px;
+  }
+  .wb-shell .wb-bottombar button[aria-current="page"] {
     color: var(--rail-text);
     background: var(--rail-active-subtle);
   }
-  .wb-shell .wb-bottombar button[aria-current="true"] .control-icon {
+  .wb-shell .wb-bottombar button[aria-current="page"] .control-icon {
     color: var(--rail-active);
   }
   .task-dialog.wb-sheet {

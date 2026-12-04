@@ -549,7 +549,9 @@ class MobileReleaseContract(unittest.TestCase):
         self.assertIn("registerPlugin(SecureTokenPlugin.class)", main_activity)
         self.assertIn("registerPlugin(WebPrintPlugin.class)", main_activity)
         self.assertIn("registerPlugin(QrScannerPlugin.class)", main_activity)
+        self.assertIn("registerPlugin(IncomingSharePlugin.class)", main_activity)
         self.assertIn('new File(getCacheDir(), "shared")', main_activity)
+        self.assertIn("IncomingSharePlugin.sweepStaleFiles(this)", main_activity)
 
         web_print = (
             ROOT
@@ -559,11 +561,24 @@ class MobileReleaseContract(unittest.TestCase):
         self.assertIn("createPrintDocumentAdapter", web_print)
         self.assertNotIn("com.google", web_print)
 
-        # FileProvider exposes only the dedicated cache/shared/ subfolder.
-        file_paths = (ROOT / "mobile/android/app/src/main/res/xml/file_paths.xml").read_text()
-        self.assertIn('<cache-path name="shared" path="shared/" />', file_paths)
+        # FileProvider exposes only cache/shared/ and external-files Pictures/ (MOBILE-006).
+        file_paths_path = ROOT / "mobile/android/app/src/main/res/xml/file_paths.xml"
+        file_paths = file_paths_path.read_text()
         self.assertNotIn("external-path", file_paths)
+        self.assertNotIn("root-path", file_paths)
         self.assertNotIn('path="."', file_paths)
+        fp_root = ET.parse(file_paths_path).getroot()
+        fp_entries = [
+            (child.tag, child.attrib.get("name"), child.attrib.get("path"))
+            for child in list(fp_root)
+        ]
+        self.assertEqual(
+            fp_entries,
+            [
+                ("cache-path", "shared", "shared/"),
+                ("external-files-path", "capture_pictures", "Pictures/"),
+            ],
+        )
 
         # Branding colors and splash theme are wired to Florabase tokens.
         ic_bg = (
@@ -748,6 +763,69 @@ class MobileReleaseContract(unittest.TestCase):
         self.assertIn('"androidx.camera:camera-camera2:$cameraxVersion"', gradle)
         self.assertNotIn("zxing-android-embedded", gradle)
         self.assertNotIn("barcode-scanning", gradle)
+
+    def test_mobile_camera_capture_and_share_contract(self) -> None:
+        """MOBILE-006: WebView camera query, ACTION_SEND image/* filter, age-based cleanup, FOSS only."""
+        android_ns = "{http://schemas.android.com/apk/res/android}"
+        root = ET.parse(ROOT / "mobile/android/app/src/main/AndroidManifest.xml").getroot()
+
+        # Package visibility query for Android 11+ WebView capture="environment".
+        query_actions = [
+            action.attrib.get(f"{android_ns}name", "")
+            for action in root.findall("queries/intent/action")
+        ]
+        self.assertEqual(query_actions, ["android.media.action.IMAGE_CAPTURE"])
+
+        # MainActivity exposes MAIN/LAUNCHER plus single-image ACTION_SEND (no SEND_MULTIPLE).
+        app_elem = root.find("application")
+        assert app_elem is not None
+        main_activity_elem = next(
+            elem
+            for elem in app_elem.findall("activity")
+            if elem.attrib.get(f"{android_ns}name") == ".MainActivity"
+        )
+        filters = main_activity_elem.findall("intent-filter")
+        self.assertEqual(len(filters), 2)
+        send_filters = [
+            f
+            for f in filters
+            if any(
+                a.attrib.get(f"{android_ns}name") == "android.intent.action.SEND"
+                for a in f.findall("action")
+            )
+        ]
+        self.assertEqual(len(send_filters), 1)
+        send_categories = [
+            c.attrib.get(f"{android_ns}name") for c in send_filters[0].findall("category")
+        ]
+        self.assertEqual(send_categories, ["android.intent.category.DEFAULT"])
+        send_mimes = [
+            d.attrib.get(f"{android_ns}mimeType") for d in send_filters[0].findall("data")
+        ]
+        self.assertEqual(send_mimes, ["image/*"])
+        all_actions = [
+            a.attrib.get(f"{android_ns}name")
+            for f in filters
+            for a in f.findall("action")
+        ]
+        self.assertNotIn("android.intent.action.SEND_MULTIPLE", all_actions)
+
+        java_dir = ROOT / "mobile/android/app/src/main/java/io/github/alessandrorossato/florabase"
+        share_plugin = (java_dir / "IncomingSharePlugin.java").read_text()
+        self.assertIn('name = "IncomingShare"', share_plugin)
+        self.assertIn('"shared-in"', share_plugin)
+        self.assertIn('"content".equalsIgnoreCase(streamUri.getScheme())', share_plugin)
+        self.assertIn("25L * 1024L * 1024L", share_plugin)
+        self.assertIn("CAPTURE_MAX_AGE_MS", share_plugin)
+        self.assertIn("SHARED_IN_MAX_AGE_MS", share_plugin)
+        for forbidden in ("com.google.android.gms", "mlkit", "firebase"):
+            self.assertNotIn(forbidden, share_plugin.lower())
+
+        main_activity_src = (java_dir / "MainActivity.java").read_text()
+        self.assertIn("onResume()", main_activity_src)
+        self.assertGreaterEqual(
+            main_activity_src.count("IncomingSharePlugin.sweepStaleFiles(this)"), 2
+        )
 
     def test_release_signing_gradle_has_no_hardcoded_secrets_and_uses_version_helper(self) -> None:
         gradle = (ROOT / "mobile/android/app/build.gradle").read_text()

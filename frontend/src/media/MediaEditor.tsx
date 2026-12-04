@@ -3,6 +3,11 @@ import { useRef, useState, type SyntheticEvent } from "react";
 import { ExternalCopyChoice } from "./ExternalCopyChoice";
 import { useMediaDefaults } from "./useMediaDefaults";
 import { PhotoDialog } from "../photos/PhotosSection";
+import {
+  cleanupCapturedPhotoIfNative,
+  validateImageFile,
+  type ImageValidationError,
+} from "../photos/imageValidation";
 import { useAuth } from "../auth/context";
 import {
   activeCsrfToken,
@@ -21,6 +26,13 @@ import { getT } from "../i18n";
 import { mediaCatalog } from "../i18n/catalogs/media";
 const t = getT(mediaCatalog);
 
+function validationMessage(reason: ImageValidationError): string {
+  if (reason === "too_large") return t("mediaEditor.photoTooLarge");
+  if (reason === "unsupported_type")
+    return t("mediaEditor.photoUnsupportedType");
+  return t("mediaEditor.chooseAJpegPngOr");
+}
+
 export function MediaEditor({
   asset,
   onClose,
@@ -33,6 +45,8 @@ export function MediaEditor({
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
   const fileInput = useRef<HTMLInputElement>(null);
+  const cameraInput = useRef<HTMLInputElement>(null);
+  const [capturedFile, setCapturedFile] = useState<File | null>(null);
   const [kind, setKind] = useState<"local" | "external">(
     asset?.kind ?? "local",
   );
@@ -81,9 +95,14 @@ export function MediaEditor({
           result = await saveLocalCopy(result.id, token, capability);
         }
       } else {
-        const file = fileInput.current?.files?.[0];
+        const file = capturedFile ?? fileInput.current?.files?.[0];
         if (!(file instanceof File) || file.size === 0) {
           setError(t("mediaEditor.chooseAJpegPngOr"));
+          return;
+        }
+        const check = validateImageFile(file);
+        if (!check.ok) {
+          setError(validationMessage(check.reason));
           return;
         }
         result = await uploadMedia(
@@ -97,6 +116,8 @@ export function MediaEditor({
           token,
           capability,
         );
+        cleanupCapturedPhotoIfNative(capturedFile);
+        setCapturedFile(null);
       }
       onSaved(result);
     } catch (failure) {
@@ -157,7 +178,11 @@ export function MediaEditor({
         asset ? t("mediaEditor.editMediaDetails") : t("mediaEditor.addNewMedia")
       }
       onClose={() => {
-        if (!pending) onClose();
+        if (!pending) {
+          cleanupCapturedPhotoIfNative(capturedFile);
+          setCapturedFile(null);
+          onClose();
+        }
       }}
     >
       <form onSubmit={(event) => void submit(event)}>
@@ -211,9 +236,73 @@ export function MediaEditor({
               name="file"
               type="file"
               accept="image/jpeg,image/png,image/webp"
-              required
+              required={!capturedFile}
               disabled={pending}
+              onChange={(event) => {
+                const picked = event.currentTarget.files?.[0];
+                if (capturedFile) {
+                  cleanupCapturedPhotoIfNative(capturedFile);
+                  setCapturedFile(null);
+                }
+                if (!picked) return;
+                const check = validateImageFile(picked);
+                if (!check.ok) {
+                  setError(validationMessage(check.reason));
+                  event.currentTarget.value = "";
+                } else {
+                  setError(null);
+                }
+              }}
             />
+            <div className="actions">
+              <button
+                type="button"
+                className="button--secondary"
+                disabled={pending}
+                onClick={() => {
+                  cameraInput.current?.click();
+                }}
+              >
+                {t("mediaEditor.takePhoto")}
+              </button>
+              <input
+                ref={cameraInput}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="sr-only"
+                tabIndex={-1}
+                aria-label={t("mediaEditor.takePhoto")}
+                disabled={pending}
+                onChange={(event) => {
+                  const captured = event.currentTarget.files?.[0];
+                  if (!captured) return;
+                  const check = validateImageFile(captured);
+                  if (!check.ok) {
+                    cleanupCapturedPhotoIfNative(captured);
+                    setCapturedFile(null);
+                    setError(validationMessage(check.reason));
+                    event.currentTarget.value = "";
+                    return;
+                  }
+                  if (capturedFile) {
+                    cleanupCapturedPhotoIfNative(capturedFile);
+                  }
+                  if (fileInput.current) {
+                    fileInput.current.value = "";
+                  }
+                  setCapturedFile(captured);
+                  setError(null);
+                }}
+              />
+            </div>
+            {capturedFile && (
+              <p className="field-help">
+                {t("mediaEditor.photoSelected", {
+                  filename: capturedFile.name,
+                })}
+              </p>
+            )}
             <p>{t("mediaEditor.jpegPngOrWebpUp")}</p>
           </div>
         )}
@@ -310,7 +399,11 @@ export function MediaEditor({
           <button
             type="button"
             className="button--secondary"
-            onClick={onClose}
+            onClick={() => {
+              cleanupCapturedPhotoIfNative(capturedFile);
+              setCapturedFile(null);
+              onClose();
+            }}
             disabled={pending}
           >
             {t("mediaEditor.cancel")}

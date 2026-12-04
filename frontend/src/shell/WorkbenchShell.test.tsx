@@ -318,11 +318,12 @@ test("mobile workspace and account sheets navigate, theme and sign out", async (
   });
   expect(
     within(mobile).getByRole("button", { name: "Sourcing" }),
-  ).toHaveAttribute("aria-current", "true");
+  ).toHaveAttribute("aria-current", "page");
+  expect(
+    within(mobile).getByRole("button", { name: "Collection" }),
+  ).not.toHaveAttribute("aria-haspopup");
   await user.click(within(mobile).getByRole("button", { name: "Collection" }));
-  const sheet = screen.getByRole("dialog", { name: "Collection" });
-  await user.click(within(sheet).getByRole("link", { name: "Harvests" }));
-  expect(onNavigate).toHaveBeenCalledWith("#/harvests");
+  expect(onNavigate).toHaveBeenCalledWith("#/collection");
   expect(screen.queryByRole("dialog", { name: "Collection" })).toBeNull();
 
   await user.click(
@@ -777,4 +778,38 @@ test("the mobile Today button opens Today directly instead of a one-link sheet",
   await user.click(within(mobile).getByRole("button", { name: "Today" }));
   expect(onNavigate).toHaveBeenCalledWith("#/dashboard");
   expect(screen.queryByRole("dialog", { name: "Today" })).toBeNull();
+});
+
+test.each([
+  [
+    "Collection",
+    "plants",
+    "#/plants/0190d2a8-0000-7000-8000-000000000002",
+    "#/collection",
+  ],
+  ["Activity", "schedule", "#/schedule?view=calendar", "#/activity"],
+  ["Explore", "geography", "#/map", "#/explore"],
+  ["Sourcing", "orders", "#/orders", "#/sourcing"],
+] as const)(
+  "tapping %s in the mobile bottom bar from a deep route navigates straight to its overview",
+  async (workspaceLabel, section, hash, expectedOverview) => {
+    const user = userEvent.setup();
+    const { onNavigate } = renderShell({ section, hash });
+    const mobile = screen.getByRole("navigation", {
+      name: "Mobile primary navigation",
+    });
+    const button = within(mobile).getByRole("button", { name: workspaceLabel });
+    expect(button).toHaveAttribute("aria-current", "page");
+    expect(button).not.toHaveAttribute("aria-haspopup");
+    await user.click(button);
+    expect(onNavigate).toHaveBeenCalledWith(expectedOverview);
+  },
+);
+
+test("bottom-bar CSS removes Android tap-highlight flash while keeping keyboard focus-visible", () => {
+  const css = readFileSync("src/shell/workbench.css", "utf8");
+  expect(css).toContain("-webkit-tap-highlight-color: transparent");
+  expect(css).toContain("touch-action: manipulation");
+  expect(css).toContain(".wb-shell .wb-bottombar button:focus-visible");
+  expect(css).toContain('button[aria-current="page"]');
 });

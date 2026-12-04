@@ -187,7 +187,7 @@ When your Florabase server is upgraded to a version newer than the installed APK
 ## Runtime map configuration and file actions in the app
 
 - **Map basemap opt-in:** The Android app reads `runtime_config` (`map_online_enabled`, `map_tile_url`, `map_attribution`) directly from `GET /api/v1/system/info` without executing remote scripts. Defaults stay strictly offline unless the server operator sets `FLORABASE_MAP_ONLINE_ENABLED=true` (and optionally `FLORABASE_MAP_TILE_URL` / `FLORABASE_MAP_ATTRIBUTION` — see [deployment guide](deployment.md#provenance-map-basemap)). Network-supplied attribution HTML is sanitized to plain text and `https://` links before Leaflet renders it.
-- **CSV exports & attachments:** Downloads are fetched with Bearer auth, written exclusively inside the app's private cache subfolder (`cache/shared/`, the only path exposed by `file_paths.xml`), and handed to the Android share sheet so you can save or send them. Ephemeral shared files are wiped automatically on the next app start.
+- **CSV exports & attachments:** Downloads are fetched with Bearer auth, written exclusively inside the app's private cache subfolder (`cache/shared/`, one of the two paths exposed by `file_paths.xml` alongside `external-files-path Pictures/` for WebView camera capture), and handed to the Android share sheet so you can save or send them. Ephemeral shared files are wiped automatically on the next app start.
 - **Original photos:** Tapping **Open original image** in Media opens a full-screen in-app viewer (revoking the blob URL on close, auth invalidation, and unmount) with a **Share / Save** button that reuses the already-fetched bytes without re-downloading.
 - **Label printing:** Tapping **Print** on the Labels screen invokes Android's built-in `PrintManager` (`WebPrintPlugin.java`) to open Android's Print / Save-as-PDF preview using Florabase's print stylesheet.
 
@@ -230,6 +230,40 @@ pasted label links, USB scanners).
 - **Not included:** deep links that open the app from the phone's camera app or browser. Labels
   encode `https` URLs on self-hosted hosts that cannot be verified with `assetlinks.json`, so the app
   registers no intent filters for arbitrary hosts and no custom URL scheme.
+
+## Camera capture and "Share to Florabase" (`MOBILE-006`)
+
+- **Direct camera capture ("Take photo"):** Record photo dialogs (`PhotosSection`) and the Media
+  upload dialog (`MediaEditor`) offer a **Take photo** button backed by `<input type="file"
+  accept="image/*" capture="environment">`, so the same code works in the mobile PWA and in the
+  Android app with zero native camera plugins. In the Android app, Capacitor 8's
+  `BridgeWebChromeClient` opens the device camera directly via `MediaStore.ACTION_IMAGE_CAPTURE`
+  (using `<queries>` for `android.media.action.IMAGE_CAPTURE` on Android 11+ and the scoped
+  `file_paths.xml` `<external-files-path name="capture_pictures" path="Pictures/" />` entry).
+  `CAMERA` is already declared by `MOBILE-005` and requested on demand; if denied, the adjacent
+  file picker continues to work. Client-side validation enforces the server's JPEG/PNG/WebP and
+  25 MiB limits without canvas re-encoding or downscaling (preserving raw bytes for
+  `FIELD-CAPTURE-001`'s EXIF/GPS policy).
+- **"Share to Florabase" (Android app only):** `MainActivity` registers an `ACTION_SEND` intent
+  filter for `image/*` (single image; `ACTION_SEND_MULTIPLE` is not registered). The in-repo
+  `IncomingSharePlugin.java` reads only `content://` URIs via `ContentResolver` (explicitly
+  refusing `file://` URIs and non-images), verifies JPEG/PNG/WebP magic bytes and the 25 MiB cap
+  while streaming, and copies the image into private `cache/shared-in/` (never exposed via
+  `file_paths.xml`). Only the staged `cache/shared-in/` path is handed to JS (never the source URI),
+  and the app never auto-uploads: the **Add shared photo** sheet lets you search for a
+  photo-supporting record or scan a Florabase QR label, add a caption, and explicitly save.
+- **Signed-out behaviour and trust loss:** If you share an image while signed out, Florabase keeps
+  the staged photo privately in `cache/shared-in/` until you finish signing in, then opens the
+  **Add shared photo** sheet. Signing out, session revocation (`401` / trust loss), or changing or
+  forgetting the server URL clears any staged share immediately.
+- **Age-based temp-file cleanup:** Captured `JPEG_*.jpg` temp files under app-private
+  `files/Pictures/` are deleted after upload or cancel when JS can observe completion, and an
+  age-based sweep on `MainActivity` start and resume deletes `JPEG_*.jpg` captures older than
+  **1 hour** and `cache/shared-in/` files older than **24 hours** (always preserving an active
+  pending share). Staged shares are also deleted immediately after upload or cancel.
+- **PWA Web Share Target (follow-up):** Receiving shares in the installed browser PWA requires a
+  service-worker `POST` handler, which conflicts with the current SW invariants; it is deferred as
+  a follow-up.
 
 ## Reminders (local Schedule notifications)
 
