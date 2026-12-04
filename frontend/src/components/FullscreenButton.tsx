@@ -26,15 +26,15 @@ export function FullscreenButton({
       title={
         active
           ? t("fullscreenButton.exitFullScreenEsc")
-          : t("fullscreenButton.fullScreen2")
+          : t("fullscreenButton.fullScreenPlain")
       }
       onClick={toggle}
     >
       <Icon name={active ? "close" : "maximize"} />
       <span>
         {active
-          ? t("fullscreenButton.exitFullScreen2")
-          : t("fullscreenButton.fullScreen2")}
+          ? t("fullscreenButton.exitFullScreenPlain")
+          : t("fullscreenButton.fullScreenPlain")}
       </span>
     </button>
   );

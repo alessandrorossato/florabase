@@ -263,7 +263,7 @@ function RecordSurface({
   return (
     <DirectoryTrigger
       ref={previewRef}
-      aria-label={t("directoryPage.quickPreview2", { label })}
+      aria-label={t("directoryPage.quickPreviewLabel", { label })}
       aria-pressed={selected ?? false}
       onClick={(event) => {
         onPreview(event.currentTarget);
@@ -483,7 +483,7 @@ export function DirectoryRecordActions({
       )}
       <IconButton
         icon="document"
-        label={t("directoryPage.openDetails2", { label })}
+        label={t("directoryPage.openDetailsLabel", { label })}
         visibleLabel={t("directoryPage.openDetails")}
         tooltip={t("directoryPage.openDetails")}
         onClick={(e) => {
@@ -493,8 +493,8 @@ export function DirectoryRecordActions({
       <IconButton
         icon="edit"
         label={t("directoryPage.edit", { label })}
-        visibleLabel={t("directoryPage.edit2")}
-        tooltip={t("directoryPage.edit2")}
+        visibleLabel={t("directoryPage.editPlain")}
+        tooltip={t("directoryPage.editPlain")}
         onClick={(e) => {
           onEdit(e.currentTarget);
         }}

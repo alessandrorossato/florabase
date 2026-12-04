@@ -21,7 +21,7 @@ export function ThemeControl() {
         : t("themeControl.system");
   const current =
     appearance === "system"
-      ? t("themeControl.system2", {
+      ? t("themeControl.systemValue", {
           value: appearanceLabels[effectiveAppearance],
         })
       : mode;
@@ -31,7 +31,12 @@ export function ThemeControl() {
     next,
   });
   return (
-    <Tooltip content={`${current} appearance. Switch to ${next}.`}>
+    <Tooltip
+      content={t("themeControl.currentAppearanceSwitchToNext", {
+        current,
+        next,
+      })}
+    >
       <button
         type="button"
         className="theme-preview control-icon-button button--quiet"

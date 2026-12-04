@@ -46,7 +46,7 @@ export function DirectoryResults({
             })
           : loadedOnly
             ? t("directoryResults.shown", { count: String(count) })
-            : t("directoryResults.records2", { count: count })}
+            : t("directoryResults.countRecordsCount", { count: count })}
     </p>
   );
   if (pagination)
@@ -108,7 +108,7 @@ export function DirectoryResults({
             >
               {pagination.page + 1}
               <span aria-hidden="true"> / </span>
-              <span className="sr-only"> {t("directoryResults.of2")} </span>
+              <span className="sr-only"> {t("directoryResults.ofPlain")} </span>
               {pagination.pages}
             </span>
             <IconButton

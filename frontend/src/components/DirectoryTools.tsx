@@ -108,7 +108,7 @@ export function DirectoryTools({
       {open && (
         <TaskDialog
           id={id}
-          title={t("directoryTools.filters2", { name })}
+          title={t("directoryTools.nameFilters", { name })}
           className="directory-filter-drawer"
           dismissOnBackdrop
           onClose={() => {
@@ -116,7 +116,7 @@ export function DirectoryTools({
           }}
         >
           <div className="section-heading">
-            <h3>{t("directoryTools.filters3")}</h3>
+            <h3>{t("directoryTools.filtersPlain")}</h3>
             <IconButton
               icon="close"
               label={t("directoryTools.close")}
