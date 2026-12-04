@@ -365,7 +365,7 @@ export function IdentificationCard({
                   </div>
                   <p className="identification-history__meta">
                     <span>
-                      {t("identificationCard.basis2", {
+                      {t("identificationCard.basisBasis", {
                         basis: formatBasis(item.basis),
                       })}
                     </span>

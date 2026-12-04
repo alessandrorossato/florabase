@@ -87,7 +87,7 @@ export function formatVerificationLevel(
   if (level === null || level === undefined) return "";
   return (
     VERIFICATION_LEVEL_OPTIONS.find((item) => item.value === level)?.label ??
-    `Level ${String(level)}`
+    t("format.level", { level: String(level) })
   );
 }
 

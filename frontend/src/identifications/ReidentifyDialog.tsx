@@ -322,7 +322,7 @@ export function ReidentifyDialog({
                   setCreatingQuery(query);
                 }}
                 createLabel={t("reidentifyDialog.createBotanicalIdentity")}
-                help="Pre-filled with the current identity so you can also confirm a provisional name."
+                help={t("reidentifyDialog.preFilledWithTheCurrent")}
               />
             )}
 
