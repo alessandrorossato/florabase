@@ -67,7 +67,7 @@ export function sowingFormPanels({
     <ReferencePicker
       id="sowing-location"
       label={t("sowingFormFields.currentLocation")}
-      help="Where this Sowing is currently kept in your collection, not where its biological material originated."
+      help={t("sowingFormFields.whereThisSowingIsCurrently")}
       placeholder={t("sowingFormFields.notRecorded")}
       disabled={pending}
       choices={locationsForScope(locations, "sowings").map((location) => ({

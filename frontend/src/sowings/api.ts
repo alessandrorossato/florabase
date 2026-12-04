@@ -215,12 +215,16 @@ export function sowingValidationMessages(error: ApiError): string[] {
         if (lower.includes("temperature"))
           return t("api.minimumTemperatureCannotBeGreater");
         if (lower.includes("not found"))
-          return `${label ?? "A selected reference"} no longer exists. Refresh the choices and select it again.`;
+          return t("api.noLongerExistsRefreshThe", {
+            value: label ?? t("api.aSelectedReference"),
+          });
         if (
           lower.includes("greater than 0") ||
           lower.includes("greater than zero")
         )
-          return `${label ?? "Quantity"} must be greater than zero.`;
+          return t("api.mustBeGreaterThanZero", {
+            value: label ?? t("api.quantity"),
+          });
         return label
           ? t("api.checkAndTryAgain", {
               localeLowerCase: label.toLocaleLowerCase(),

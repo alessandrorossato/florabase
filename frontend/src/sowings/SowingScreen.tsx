@@ -476,14 +476,14 @@ function Detail({
                 }
               : undefined,
           },
-          { label: recordName(sowing, "Unlabelled sowing") },
+          { label: recordName(sowing, t("sowingScreen.unlabelledSowing")) },
         ]}
       />
       <DetailHeader
         label={
           <SpecimenLabel
-            kind="Sowing"
-            name="Current Sowing state"
+            kind={t("sowingScreen.sowing")}
+            name={t("sowingScreen.currentSowingState")}
             rows={[
               {
                 label: t("sowingScreen.sown"),
@@ -504,7 +504,7 @@ function Detail({
                     {sowing.location.display_path}
                   </a>
                 ) : (
-                  "Not recorded"
+                  t("sowingScreen.notRecorded")
                 ),
               },
             ]}
@@ -513,7 +513,10 @@ function Detail({
         headingRef={headingRef}
         eyebrow={t("sowingScreen.sowing")}
         keyFacts={[
-          { label: t("sowingScreen.sown2"), value: quantityLabel(sowing) },
+          {
+            label: t("sowingScreen.sownLowercase"),
+            value: quantityLabel(sowing),
+          },
           {
             label: t("sowingScreen.germinated"),
             value:
@@ -522,7 +525,7 @@ function Detail({
                 : germination &&
                     germination.summary.observed_cumulative_count > 0
                   ? String(germination.summary.observed_cumulative_count)
-                  : "Not recorded",
+                  : t("sowingScreen.notRecorded"),
           },
           {
             label: t("sowingScreen.sinceSowing"),
@@ -574,7 +577,7 @@ function Detail({
             kind="seed-lots"
             id={sowing.seed_lot.id}
             includeSubject
-            current="This Sowing"
+            current={t("sowingScreen.thisSowing")}
             descendantsKind="sowing"
             descendantsId={sowing.id}
             fullHref={`#/sowings/${sowing.id}?tab=lineage`}
@@ -850,7 +853,7 @@ function Detail({
             subject={{
               kind: "sowing",
               id: sowing.id,
-              label: recordName(sowing, "Unlabelled sowing"),
+              label: recordName(sowing, t("sowingScreen.unlabelledSowing")),
               lifecycle: sowing.lifecycle,
             }}
             descendantsKind="sowing"
@@ -1126,7 +1129,9 @@ export function SowingScreen({
   const bulkChoices = visible.map((sowing) => ({
     kind: "sowing" as const,
     id: sowing.id,
-    label: `Sowing · ${recordName(sowing, "Unlabelled sowing")}`,
+    label: t("sowingScreen.sowingRecordName", {
+      recordName: recordName(sowing, t("sowingScreen.unlabelledSowing")),
+    }),
     eligible: sowing.lifecycle === "active",
   }));
   const bulk = useBulkSelection(
@@ -1468,7 +1473,11 @@ export function SowingScreen({
           <Breadcrumbs
             items={[
               { label: t("sowingScreen.sowings"), href: "#/sowings" },
-              { label: selected ? "Edit Sowing" : "New Sowing" },
+              {
+                label: selected
+                  ? t("sowingScreen.editSowing")
+                  : t("sowingScreen.newSowingCapitalized"),
+              },
             ]}
           />
           <DetailHeader
@@ -1484,7 +1493,10 @@ export function SowingScreen({
                   items={[
                     {
                       label: t("sowingScreen.record"),
-                      value: recordName(selected, "Unlabelled sowing"),
+                      value: recordName(
+                        selected,
+                        t("sowingScreen.unlabelledSowing"),
+                      ),
                     },
                     {
                       label: t("sowingScreen.botanicalIdentity"),
@@ -1565,8 +1577,8 @@ export function SowingScreen({
                   id="sowing-seed-lot"
                   label={t("sowingScreen.seedLotTerm")}
                   required
-                  help="One source SeedLot; historical lots remain available."
-                  placeholder={t("sowingScreen.chooseASeedlot2")}
+                  help={t("sowingScreen.oneSourceSeedlotHistoricalLots")}
+                  placeholder={t("sowingScreen.chooseASeedLot")}
                   disabled={pending}
                   choices={[...activeSeedLots, ...inactiveSeedLots].map(
                     (lot) => ({
@@ -1646,7 +1658,7 @@ export function SowingScreen({
                             <dd>{form.quantityValue}</dd>
                           </div>
                           <div>
-                            <dt>{t("sowingScreen.germinated2")}</dt>
+                            <dt>{t("sowingScreen.germinatedCapitalized")}</dt>
                             <dd>{form.germinatedCount}</dd>
                           </div>
                           <div>
@@ -1771,7 +1783,7 @@ export function SowingScreen({
                     onChange={presentation.select}
                   />
                 }
-                name="Sowings"
+                name={t("sowingScreen.sowings")}
                 search={
                   <DirectorySearch
                     hideLabel
@@ -1856,7 +1868,10 @@ export function SowingScreen({
                     ? [
                         {
                           label: t("sowingScreen.lifecycle"),
-                          value: filter === "active" ? "Active" : "Completed",
+                          value:
+                            filter === "active"
+                              ? t("sowingScreen.active")
+                              : t("sowingScreen.completed"),
                           onRemove: () => {
                             setFilter("all");
                           },
