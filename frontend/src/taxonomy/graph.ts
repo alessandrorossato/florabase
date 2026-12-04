@@ -1,4 +1,7 @@
 import type { Node } from "./api";
+import { getT } from "../i18n";
+import { taxonomyCatalog } from "../i18n/catalogs/taxonomy";
+const t = getT(taxonomyCatalog);
 
 export const NODE_WIDTH = 176;
 export const NODE_HEIGHT = 80;
@@ -169,5 +172,14 @@ export function edgePath(parent: PlacedNode, child: PlacedNode): string {
     y = parent.y + NODE_HEIGHT / 2,
     endY = child.y + NODE_HEIGHT / 2,
     middle = (x + child.x) / 2;
-  return `M${String(x)},${String(y)} C${String(middle)},${String(y)} ${String(middle)},${String(endY)} ${String(child.x)},${String(endY)}`;
+  return t("graph.mC", {
+    x: String(x),
+    y: String(y),
+    middle: String(middle),
+    y2: String(y),
+    middle2: String(middle),
+    endY: String(endY),
+    x2: String(child.x),
+    endY2: String(endY),
+  });
 }

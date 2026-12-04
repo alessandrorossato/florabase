@@ -2,6 +2,9 @@ import { useState } from "react";
 import { Icon } from "../components/Icon";
 import { useProtectedImage } from "../photos/useProtectedImage";
 import type { Identity } from "./api";
+import { getT } from "../i18n";
+import { taxonomyCatalog } from "../i18n/catalogs/taxonomy";
+const t = getT(taxonomyCatalog);
 
 export function TaxonomyCover({
   identity,
@@ -27,7 +30,7 @@ export function TaxonomyCover({
       title={
         identity
           ? `${representative ? "Representative descendant cover: " : "Identity cover: "}${identity.display_label}${cover?.attribution ? ` · ${cover.attribution}` : ""}`
-          : "No eligible identity cover"
+          : t("taxonomyCover.noEligibleIdentityCover")
       }
     >
       {load &&

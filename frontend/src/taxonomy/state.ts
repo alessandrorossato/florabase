@@ -1,5 +1,8 @@
 import { recordCategories, type RecordCategory } from "../saved-views/state";
 import type { Scope } from "../species-distribution/api";
+import { getT } from "../i18n";
+import { taxonomyCatalog } from "../i18n/catalogs/taxonomy";
+const t = getT(taxonomyCatalog);
 
 export interface TaxonomyState {
   scope: Scope;
@@ -97,9 +100,9 @@ export function taxonomyReturnHash(hash = window.location.hash): string | null {
 }
 
 export const representation = {
-  living: "Living · Current",
-  current: "Current",
-  historical: "Historical",
+  living: t("state.livingCurrent"),
+  current: t("state.current"),
+  historical: t("state.historical"),
 };
 export const scopes = [
   { value: "all", label: "All represented" },
@@ -108,11 +111,11 @@ export const scopes = [
   { value: "historical", label: "Historical" },
 ] as const;
 export const recordLabels = {
-  seed_lot: "Seeds",
-  sowing: "Sowings",
-  plant: "Plants",
-  plant_group: "Plant groups",
-  stored_material: "Stored material",
-  vegetative_lot: "Vegetative lots",
-  propagation_attempt: "Rooting attempts",
+  seed_lot: t("state.seeds"),
+  sowing: t("state.sowings"),
+  plant: t("state.plants"),
+  plant_group: t("state.plantGroups"),
+  stored_material: t("state.storedMaterial"),
+  vegetative_lot: t("state.vegetativeLots"),
+  propagation_attempt: t("state.rootingAttempts"),
 };

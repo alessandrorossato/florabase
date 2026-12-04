@@ -21,6 +21,9 @@ import {
   type Candidate,
 } from "./api";
 import "./taxonomy.css";
+import { getT } from "../i18n";
+import { taxonomyCatalog } from "../i18n/catalogs/taxonomy";
+const t = getT(taxonomyCatalog);
 
 export function IdentityTaxonomyPanel({
   identityId,
@@ -95,8 +98,7 @@ export function IdentityTaxonomyPanel({
         if (controller.signal.aborted || isExpectedAuthCancellation(error))
           return;
         if (error instanceof ApiError && error.status === 401) sessionExpired();
-        else
-          setError("Could not search the local taxonomy source. Retry search.");
+        else setError(t("identityTaxonomyPanel.couldNotSearchTheLocal"));
       });
     return () => {
       controller.abort();
@@ -140,8 +142,8 @@ export function IdentityTaxonomyPanel({
       onLinkChanged?.();
       setNotice(
         remove
-          ? "Taxonomy link removed."
-          : "Taxonomy link confirmed. Botanical identity names are unchanged.",
+          ? t("identityTaxonomyPanel.taxonomyLinkRemoved")
+          : t("identityTaxonomyPanel.taxonomyLinkConfirmedBotanicalIdentity"),
       );
     } catch (error: unknown) {
       if (isExpectedAuthCancellation(error)) return;
@@ -151,8 +153,8 @@ export function IdentityTaxonomyPanel({
           setConflict(true);
         setError(
           error instanceof ApiError && error.status === 409
-            ? "This identity or source link changed. Refresh the identity and inspect the candidate again before confirming."
-            : "Could not save the taxonomy link. Retry after reviewing the source.",
+            ? t("identityTaxonomyPanel.thisIdentityOrSourceLink")
+            : t("identityTaxonomyPanel.couldNotSaveTheTaxonomy"),
         );
       }
     } finally {
@@ -173,22 +175,17 @@ export function IdentityTaxonomyPanel({
       setConflict(false);
       setError(null);
       setAttempt((value) => value + 1);
-      setNotice(
-        "Identity refreshed. Search and inspect the source candidate again; no confirmation was retried.",
-      );
+      setNotice(t("identityTaxonomyPanel.identityRefreshedSearchAndInspect"));
     } catch (error: unknown) {
       if (error instanceof ApiError && error.status === 401)
         auth.sessionExpired();
-      else
-        setError(
-          "Could not refresh the botanical identity. Retry before confirming.",
-        );
+      else setError(t("identityTaxonomyPanel.couldNotRefreshTheBotanical"));
     } finally {
       setBusy(false);
     }
   }
   const breadcrumb = valid && (
-    <nav aria-label="Taxonomy classification">
+    <nav aria-label={t("identityTaxonomyPanel.taxonomyClassification")}>
       <ol className="taxonomy-path">
         {link.evidence.classification.map((taxon) => (
           <li key={taxon.source_taxon_id}>
@@ -206,32 +203,47 @@ export function IdentityTaxonomyPanel({
   );
   if (summary)
     return (
-      <section className="taxonomy-panel" aria-label="Taxonomy">
-        <h3>Taxonomy</h3>
-        {!current && <p role="status">Loading taxonomy status…</p>}
-        {current?.failed && <p role="alert">Taxonomy status could not load.</p>}
-        {data && !link && <p>No WFO classification confirmed.</p>}
+      <section
+        className="taxonomy-panel"
+        aria-label={t("identityTaxonomyPanel.taxonomy")}
+      >
+        <h3>{t("identityTaxonomyPanel.taxonomy")}</h3>
+        {!current && (
+          <p role="status">
+            {t("identityTaxonomyPanel.loadingTaxonomyStatus")}
+          </p>
+        )}
+        {current?.failed && (
+          <p role="alert">
+            {t("identityTaxonomyPanel.taxonomyStatusCouldNotLoad")}
+          </p>
+        )}
+        {data && !link && (
+          <p>{t("identityTaxonomyPanel.noWfoClassificationConfirmed")}</p>
+        )}
         {data && !data.source_available && (
           <p className="field-help">
             {preparingSource
-              ? "Reference data is being prepared…"
-              : "Local taxonomy source unavailable."}
+              ? t("identityTaxonomyPanel.referenceDataIsBeingPrepared")
+              : t("identityTaxonomyPanel.localTaxonomySourceUnavailable")}
           </p>
         )}
         {breadcrumb}
         <a href={linkUrl}>
           {!data
-            ? "Review taxonomy status"
+            ? t("identityTaxonomyPanel.reviewTaxonomyStatus")
             : link
-              ? "Review taxonomy source"
-              : "Link taxonomy source"}
+              ? t("identityTaxonomyPanel.reviewTaxonomySource")
+              : t("identityTaxonomyPanel.linkTaxonomySource")}
         </a>
         {link && !valid && (
           <p>
             {link.stale
-              ? "Identity changed since source confirmation."
+              ? t(
+                  "identityTaxonomyPanel.identityChangedSinceSourceConfirmation",
+                )
               : (data.message ??
-                "Taxonomy source is unavailable or differs from the confirmed version.")}
+                t("identityTaxonomyPanel.taxonomySourceIsUnavailableOr"))}
           </p>
         )}
         {valid && (
@@ -240,7 +252,7 @@ export function IdentityTaxonomyPanel({
               <a
                 href={`#/taxonomy?taxon=${link.evidence.classification.at(-1)?.source_taxon_id ?? ""}`}
               >
-                View in Taxonomy
+                {t("identityTaxonomyPanel.viewInTaxonomy")}
               </a>
             </p>
             <Related data={data} />
@@ -249,14 +261,20 @@ export function IdentityTaxonomyPanel({
       </section>
     );
   return (
-    <section className="taxonomy-panel" aria-label="Taxonomy source">
-      <h3>Taxonomy source</h3>
-      <p>
-        Link a reviewed WFO classification. Local names and material Lineage
-        stay unchanged.
-      </p>
-      {!current && <p role="status">Loading taxonomy source…</p>}
-      {current?.failed && <p role="alert">Could not load taxonomy source.</p>}
+    <section
+      className="taxonomy-panel"
+      aria-label={t("identityTaxonomyPanel.taxonomySource")}
+    >
+      <h3>{t("identityTaxonomyPanel.taxonomySource")}</h3>
+      <p>{t("identityTaxonomyPanel.linkAReviewedWfoClassification")}</p>
+      {!current && (
+        <p role="status">{t("identityTaxonomyPanel.loadingTaxonomySource")}</p>
+      )}
+      {current?.failed && (
+        <p role="alert">
+          {t("identityTaxonomyPanel.couldNotLoadTaxonomySource")}
+        </p>
+      )}
       <button
         type="button"
         className="button--secondary"
@@ -269,7 +287,7 @@ export function IdentityTaxonomyPanel({
           setError(null);
         }}
       >
-        Reload taxonomy
+        {t("identityTaxonomyPanel.reloadTaxonomy")}
       </button>
       {conflict && (
         <ActionButton
@@ -280,12 +298,12 @@ export function IdentityTaxonomyPanel({
             void refreshIdentity();
           }}
         >
-          Refresh identity and review again
+          {t("identityTaxonomyPanel.refreshIdentityAndReviewAgain")}
         </ActionButton>
       )}
       {reviewedIdentity && (
         <p className="taxonomy-reviewed-identity">
-          Refreshed local identity:{" "}
+          {t("identityTaxonomyPanel.refreshedLocalIdentity")}{" "}
           <BotanicalName
             label={reviewedIdentity.display_label}
             scientificName={reviewedIdentity.scientific_name}
@@ -300,15 +318,19 @@ export function IdentityTaxonomyPanel({
           {!data.source_available && (
             <p>
               {preparingSource
-                ? "Reference data is being prepared…"
-                : `Taxonomy source unavailable. ${data.message ?? ""}`.trim()}
+                ? t("identityTaxonomyPanel.referenceDataIsBeingPrepared")
+                : t("identityTaxonomyPanel.taxonomySourceUnavailable", {
+                    value: data.message ?? "",
+                  }).trim()}
             </p>
           )}
           {data.source && (
             <p>
-              World Flora Online — {data.source.version} ·{" "}
+              {t("identityTaxonomyPanel.worldFloraOnline", {
+                version: data.source.version,
+              })}{" "}
               <a href={data.source.license} target="_blank" rel="noreferrer">
-                CC0
+                {t("identityTaxonomyPanel.cc0")}
               </a>{" "}
               ·{" "}
               <a
@@ -316,13 +338,13 @@ export function IdentityTaxonomyPanel({
                 target="_blank"
                 rel="noreferrer"
               >
-                Source release
+                {t("identityTaxonomyPanel.sourceRelease")}
               </a>
             </p>
           )}
           {link && (
             <>
-              <h4>Confirmed source name</h4>
+              <h4>{t("identityTaxonomyPanel.confirmedSourceName")}</h4>
               <p>
                 {link.evidence.taxon.scientific_name}{" "}
                 {link.evidence.taxon.authorship} · {link.evidence.taxon.rank} ·{" "}
@@ -330,22 +352,30 @@ export function IdentityTaxonomyPanel({
                 {link.evidence.taxon.source_taxon_id}
               </p>
               <p>
-                Confirmed release {link.evidence.source.version} ·{" "}
-                {new Date(link.confirmed_at).toLocaleDateString()}
+                {t("identityTaxonomyPanel.confirmedRelease", {
+                  version: link.evidence.source.version,
+                  localeDateString: new Date(
+                    link.confirmed_at,
+                  ).toLocaleDateString(),
+                })}
               </p>
               {link.evidence.taxon.taxonomic_status === "synonym" && (
                 <p>
-                  WFO treats this name as a synonym of{" "}
-                  {link.evidence.classification.at(-1)?.scientific_name}. This
-                  is advisory.
+                  {t("identityTaxonomyPanel.wfoTreatsThisNameAs")}{" "}
+                  {link.evidence.classification.at(-1)?.scientific_name}
+                  {t("identityTaxonomyPanel.thisIsAdvisory")}
                 </p>
               )}
               {!valid && (
                 <p>
                   {link.stale
-                    ? "Identity changed since source confirmation; review before placement."
+                    ? t(
+                        "identityTaxonomyPanel.identityChangedSinceSourceConfirmation2",
+                      )
                     : (data.message ??
-                      "Source version differs from confirmed evidence.")}
+                      t(
+                        "identityTaxonomyPanel.sourceVersionDiffersFromConfirmed",
+                      ))}
                 </p>
               )}
               {breadcrumb}
@@ -357,11 +387,13 @@ export function IdentityTaxonomyPanel({
                   void mutate(true);
                 }}
               >
-                Unlink taxonomy source
+                {t("identityTaxonomyPanel.unlinkTaxonomySource")}
               </button>
             </>
           )}
-          {!link && <p>No taxonomy source is linked.</p>}
+          {!link && (
+            <p>{t("identityTaxonomyPanel.noTaxonomySourceIsLinked")}</p>
+          )}
           {data.source_available && (
             <form
               onSubmit={(event) => {
@@ -371,15 +403,13 @@ export function IdentityTaxonomyPanel({
                 setError(null);
                 if (query.trim().length < 2) {
                   setSubmitted(null);
-                  setError(
-                    "Enter at least 2 characters after removing leading and trailing spaces.",
-                  );
+                  setError(t("identityTaxonomyPanel.enterAtLeast2Characters"));
                 } else setSubmitted({ query: query.trim() });
               }}
             >
               <label className="taxonomy-search">
                 <FieldLabel as="span" required>
-                  Search WFO names
+                  {t("identityTaxonomyPanel.searchWfoNames")}
                 </FieldLabel>
                 <input
                   value={query}
@@ -398,19 +428,21 @@ export function IdentityTaxonomyPanel({
                 type="submit"
                 disabled={busy}
               >
-                Search taxonomy source
+                {t("identityTaxonomyPanel.searchTaxonomySource")}
               </ActionButton>
             </form>
           )}
           {submitted && !candidates && !error && (
-            <p role="status">Searching local source…</p>
+            <p role="status">
+              {t("identityTaxonomyPanel.searchingLocalSource")}
+            </p>
           )}
           {candidates && (
             <>
               <p>
                 {candidates.length
-                  ? "Select a candidate to inspect. Results are limited to 25 literal name-prefix matches."
-                  : "No source candidates match this prefix."}
+                  ? t("identityTaxonomyPanel.selectACandidateToInspect")
+                  : t("identityTaxonomyPanel.noSourceCandidatesMatchThis")}
               </p>
               <ul>
                 {candidates.map((item) => (
@@ -437,7 +469,7 @@ export function IdentityTaxonomyPanel({
           )}
           {candidate && (
             <div className="notice">
-              <h4>Review exact source taxon</h4>
+              <h4>{t("identityTaxonomyPanel.reviewExactSourceTaxon")}</h4>
               <p>
                 {candidate.taxon.scientific_name} {candidate.taxon.authorship} ·{" "}
                 {candidate.taxon.source_taxon_id} · {candidate.taxon.rank} ·{" "}
@@ -445,7 +477,7 @@ export function IdentityTaxonomyPanel({
               </p>
               {candidate.taxon.taxonomic_status === "synonym" && (
                 <p>
-                  WFO treats this name as a synonym of{" "}
+                  {t("identityTaxonomyPanel.wfoTreatsThisNameAs")}{" "}
                   {candidate.classification.at(-1)?.scientific_name}.
                 </p>
               )}
@@ -457,15 +489,14 @@ export function IdentityTaxonomyPanel({
                 ))}
               </ol>
               {!candidate.classification.length && (
-                <p>
-                  This source name has no classified usage. It cannot be placed
-                  in collection taxonomy.
-                </p>
+                <p>{t("identityTaxonomyPanel.thisSourceNameHasNo")}</p>
               )}
               {link && (
                 <p>
-                  Confirmation replaces the current taxonomy link to{" "}
-                  {link.evidence.taxon.scientific_name}.
+                  {t(
+                    "identityTaxonomyPanel.confirmationReplacesTheCurrentTaxonomy",
+                    { scientific_name: link.evidence.taxon.scientific_name },
+                  )}
                 </p>
               )}
               <button
@@ -480,7 +511,7 @@ export function IdentityTaxonomyPanel({
                   void mutate();
                 }}
               >
-                Confirm taxonomy link
+                {t("identityTaxonomyPanel.confirmTaxonomyLink")}
               </button>
             </div>
           )}
@@ -494,12 +525,9 @@ export function IdentityTaxonomyPanel({
 }
 function Related({ data }: { data: IdentityTaxonomy }) {
   return (
-    <section aria-label="Related in my collection">
-      <h4>Related in my collection</h4>
-      <p>
-        Taxonomic classification, without a claim about genetic distance. All
-        represented collection identities.
-      </p>
+    <section aria-label={t("identityTaxonomyPanel.relatedInMyCollection")}>
+      <h4>{t("identityTaxonomyPanel.relatedInMyCollection")}</h4>
+      <p>{t("identityTaxonomyPanel.taxonomicClassificationWithoutAClaim")}</p>
       {data.related?.length ? (
         <ul>
           {data.related.map((peer) => (
@@ -512,10 +540,7 @@ function Related({ data }: { data: IdentityTaxonomy }) {
           ))}
         </ul>
       ) : (
-        <p>
-          No other represented identities share a classified genus, family or
-          order.
-        </p>
+        <p>{t("identityTaxonomyPanel.noOtherRepresentedIdentitiesShare")}</p>
       )}
     </section>
   );

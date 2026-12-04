@@ -8,6 +8,9 @@ import {
   taxonomyIdentityHash,
   type TaxonomyState,
 } from "./state";
+import { getT } from "../i18n";
+import { taxonomyCatalog } from "../i18n/catalogs/taxonomy";
+const t = getT(taxonomyCatalog);
 
 export function IdentityList({
   identities,
@@ -36,22 +39,28 @@ export function IdentityList({
             </span>
             {identity.synonym_of && (
               <p className="taxonomy-synonym">
-                WFO treats the linked source name as a synonym of{" "}
-                <i>{identity.synonym_of}</i>. The local name is unchanged.
+                {t.rich("identityList.wfoTreatsTheLinkedSource", {
+                  synonym_of: identity.synonym_of,
+                  i: (chunks) => <i>{chunks}</i>,
+                })}
               </p>
             )}
             {identity.unresolved_reason && <p>{identity.unresolved_reason}</p>}
             {identity.cover && (
               <p className="taxonomy-cover-credit">
-                {identity.cover.attribution ?? "Attribution not recorded"} ·{" "}
-                <a href={`#/media/${identity.cover.asset_id}`}>Cover media</a>
+                {identity.cover.attribution ??
+                  t("identityList.attributionNotRecorded")}{" "}
+                ·{" "}
+                <a href={`#/media/${identity.cover.asset_id}`}>
+                  {t("identityList.coverMedia")}
+                </a>
                 {identity.cover.source_url && (
                   <a
                     href={identity.cover.source_url}
                     target="_blank"
                     rel="noreferrer"
                   >
-                    Source
+                    {t("identityList.source")}
                   </a>
                 )}
                 {identity.cover.licence_label &&
@@ -78,7 +87,10 @@ export function IdentityList({
             setLimit((n) => n + 24);
           }}
         >
-          Show more identities ({visible.length} of {identities.length})
+          {t("identityList.showMoreIdentitiesOf", {
+            length: String(visible.length),
+            length2: String(identities.length),
+          })}
         </ActionButton>
       )}
     </>
