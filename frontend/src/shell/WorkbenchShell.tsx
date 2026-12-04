@@ -116,6 +116,7 @@ function WorkspaceLinks({
   follow,
   savedViews = [],
   onRemoveView,
+  onOpenMobileSavedViews,
 }: {
   workspace: Workspace;
   section: Section;
@@ -124,6 +125,8 @@ function WorkspaceLinks({
   /** Saved views appear as sub-items of the section that owns them. */
   savedViews?: SavedViewLink[];
   onRemoveView?: (view: SavedViewLink, trigger: HTMLButtonElement) => void;
+  /** Phone-only pill in the section strip when this workspace has saved views. */
+  onOpenMobileSavedViews?: () => void;
 }) {
   const [expanded, setExpanded] = useState<string | null>(null);
   return (
@@ -234,6 +237,19 @@ function WorkspaceLinks({
           </li>
         );
       })}
+      {onOpenMobileSavedViews && (
+        <li className="wb-mobile-saved-item">
+          <button
+            type="button"
+            className="wb-link wb-mobile-saved-trigger"
+            aria-haspopup="dialog"
+            onClick={onOpenMobileSavedViews}
+          >
+            <Icon name="saved-views" shell />
+            <span>{t("workbenchShell.savedViewsTrigger")}</span>
+          </button>
+        </li>
+      )}
     </ul>
   );
 }
@@ -385,7 +401,7 @@ export function WorkbenchShell({
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [recordOpen, setRecordOpen] = useState(false);
   const recordReturn = useRef<HTMLElement | null>(null);
-  const [sheet, setSheet] = useState<"account" | null>(null);
+  const [sheet, setSheet] = useState<"account" | "saved-views" | null>(null);
   const searchTrigger = useRef<HTMLButtonElement>(null);
   const railSearch = useRef<HTMLButtonElement>(null);
   const mobileSearch = useRef<HTMLButtonElement>(null);
@@ -543,6 +559,9 @@ export function WorkbenchShell({
     ? filterWorkspaceForDemo(rawSettingsWorkspace, demoReadOnly)
     : undefined;
   const visiblePanel = filterWorkspaceForDemo(panel, demoReadOnly);
+  const workspaceSavedViews = savedViews.filter(
+    (view) => view.workspace === visiblePanel.id,
+  );
   const accountLabel = demoReadOnly
     ? `${signedInAs} (read-only)`
     : t("workbenchShell.signedInAs", { signedInAs });
@@ -732,6 +751,13 @@ export function WorkbenchShell({
               follow={follow}
               savedViews={savedViews}
               onRemoveView={demoReadOnly ? undefined : requestRemoval}
+              onOpenMobileSavedViews={
+                workspaceSavedViews.length > 0
+                  ? () => {
+                      setSheet("saved-views");
+                    }
+                  : undefined
+              }
             />
           </nav>
           <LinkGroup
@@ -812,6 +838,69 @@ export function WorkbenchShell({
           );
         })}
       </nav>
+
+      {sheet === "saved-views" && workspaceSavedViews.length > 0 && (
+        <TaskDialog
+          title={t("workbenchShell.savedViews", { label: visiblePanel.label })}
+          className="wb-sheet"
+          onClose={() => {
+            setSheet(null);
+          }}
+          dismissOnBackdrop
+        >
+          <div className="wb-sheet__header">
+            <h2>
+              {t("workbenchShell.savedViews", { label: visiblePanel.label })}
+            </h2>
+            <button
+              type="button"
+              className="button--secondary"
+              onClick={() => {
+                setSheet(null);
+              }}
+            >
+              {t("workbenchShell.close")}
+            </button>
+          </div>
+          <ul
+            className="wb-sublinks wb-saved"
+            aria-label={t("workbenchShell.savedViews", {
+              label: visiblePanel.label,
+            })}
+          >
+            {workspaceSavedViews.map((view) => (
+              <li key={view.id} className="wb-saved__item">
+                <a
+                  href={view.href}
+                  className="wb-sublink"
+                  data-current={hash === view.href || undefined}
+                  onClick={(event) => {
+                    follow(event, view.href);
+                  }}
+                >
+                  <Icon name="saved-views" />
+                  <span className="wb-saved__name">{view.name}</span>
+                </a>
+                {!demoReadOnly && (
+                  <button
+                    type="button"
+                    className="button--quiet wb-saved__remove"
+                    aria-label={t("workbenchShell.removeSavedView", {
+                      name: view.name,
+                    })}
+                    title={t("workbenchShell.removeSavedViewPlain")}
+                    onClick={(event) => {
+                      requestRemoval(view, event.currentTarget);
+                    }}
+                  >
+                    <Icon name="close" />
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </TaskDialog>
+      )}
 
       {removal && (
         <SavedViewRemoval

@@ -230,6 +230,7 @@
   "workbenchShell.removeSavedView": "Remove saved view {name}",
   "workbenchShell.removeSavedViewPlain": "Remove saved view",
   "workbenchShell.savedViews": "{label} saved views",
+  "workbenchShell.savedViewsTrigger": "Saved views",
   "workbenchShell.search": "Search",
   "workbenchShell.searchAndCommands": "Search and commands",
   "workbenchShell.settingsSections": "Settings sections",

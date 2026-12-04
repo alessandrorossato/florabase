@@ -818,6 +818,8 @@ class MobileReleaseContract(unittest.TestCase):
         self.assertIn("25L * 1024L * 1024L", share_plugin)
         self.assertIn("CAPTURE_MAX_AGE_MS", share_plugin)
         self.assertIn("SHARED_IN_MAX_AGE_MS", share_plugin)
+        self.assertIn("IO_EXECUTOR", share_plugin)
+        self.assertIn("stagingInProgress", share_plugin)
         for forbidden in ("com.google.android.gms", "mlkit", "firebase"):
             self.assertNotIn(forbidden, share_plugin.lower())
 

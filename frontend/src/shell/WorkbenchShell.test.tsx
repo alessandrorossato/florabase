@@ -813,3 +813,114 @@ test("bottom-bar CSS removes Android tap-highlight flash while keeping keyboard 
   expect(css).toContain(".wb-shell .wb-bottombar button:focus-visible");
   expect(css).toContain('button[aria-current="page"]');
 });
+
+test.each([
+  [
+    "Today",
+    "dashboard",
+    "#/dashboard",
+    "global_search",
+    "Saved global search",
+    { q: "salvia" },
+  ],
+  [
+    "Collection",
+    "collection",
+    "#/collection",
+    "seed_lots",
+    "Basil seed lots",
+    { q: "basil" },
+  ],
+  [
+    "Activity",
+    "activity",
+    "#/activity",
+    "events",
+    "Spring watering",
+    { q: "water" },
+  ],
+  [
+    "Explore",
+    "explore",
+    "#/explore",
+    "botanical_identities",
+    "Lamiaceae list",
+    { q: "Lamiaceae" },
+  ],
+  [
+    "Sourcing",
+    "sourcing",
+    "#/sourcing",
+    "orders",
+    "Autumn orders",
+    { q: "autumn" },
+  ],
+] as const)(
+  "at 390px, %s saved views are reachable in <=2 taps and can be opened or removed",
+  async (workspaceLabel, section, hash, surface, viewName, state) => {
+    const viewId = "0190d2a8-0000-7000-8000-0000000000f1";
+    let views = [view(viewId, viewName, surface, state)];
+    const fetch = vi.fn((path: string, init?: RequestInit) => {
+      if (init?.method === "DELETE") {
+        views = [];
+        return Promise.resolve(new Response(null, { status: 204 }));
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify(path.startsWith("/api/v1/saved-views") ? views : []),
+          { headers: { "Content-Type": "application/json" } },
+        ),
+      );
+    });
+    vi.stubGlobal("fetch", fetch);
+    layout(
+      { innerWidth: 390, clientWidth: 390, clientHeight: 844 },
+      { right: 390, width: 390, bottom: 116, height: 116 },
+      { top: 780, bottom: 844, height: 64, right: 390 },
+    );
+    try {
+      const user = userEvent.setup();
+      const { onNavigate } = renderShell({ section, hash });
+      // Tap 1: open Saved views sheet from the phone header section strip.
+      const trigger = await screen.findByRole("button", {
+        name: "Saved views",
+      });
+      await user.click(trigger);
+      const sheet = screen.getByRole("dialog", {
+        name: `${workspaceLabel} saved views`,
+      });
+      // Tap 2: open the saved view link.
+      const link = within(sheet).getByRole("link", { name: viewName });
+      await user.click(link);
+      expect(onNavigate).toHaveBeenCalledTimes(1);
+      expect(
+        screen.queryByRole("dialog", { name: `${workspaceLabel} saved views` }),
+      ).toBeNull();
+
+      // Reopen and remove the saved view through confirmation.
+      await user.click(screen.getByRole("button", { name: "Saved views" }));
+      const reopened = screen.getByRole("dialog", {
+        name: `${workspaceLabel} saved views`,
+      });
+      await user.click(
+        within(reopened).getByRole("button", {
+          name: `Remove saved view ${viewName}`,
+        }),
+      );
+      const confirm = screen.getByRole("dialog", {
+        name: "Remove saved view",
+      });
+      await user.click(
+        within(confirm).getByRole("button", { name: "Remove saved view" }),
+      );
+      await waitFor(() => {
+        expect(fetch).toHaveBeenCalledWith(
+          `/api/v1/saved-views/${viewId}`,
+          expect.objectContaining({ method: "DELETE" }),
+        );
+      });
+    } finally {
+      vi.restoreAllMocks();
+    }
+  },
+);

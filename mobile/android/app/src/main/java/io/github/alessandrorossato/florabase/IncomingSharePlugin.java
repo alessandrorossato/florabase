@@ -20,14 +20,16 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.regex.Pattern;
 
 /**
  * MOBILE-006: receives a single shared image (ACTION_SEND, image/*) from Android, validates the
- * content:// URI, magic bytes (JPEG/PNG/WebP) and 25 MiB cap, copies it into app-private
- * cache/shared-in/, and hands only the staged cache path to JS once. Never echoes the source URI
- * and never auto-uploads. Also provides age-based cleanup for shared-in/ and WebView camera
- * captures under getExternalFilesDir(DIRECTORY_PICTURES).
+ * content:// URI, magic bytes (JPEG/PNG/WebP) and 25 MiB cap on a single background executor
+ * (never blocking the main thread), copies it into app-private cache/shared-in/, and hands only
+ * the staged cache path to JS once. Never echoes the source URI and never auto-uploads. Also runs
+ * age-based cleanup for shared-in/ and WebView camera captures on the same background executor.
  */
 @CapacitorPlugin(name = "IncomingShare")
 public class IncomingSharePlugin extends Plugin {
@@ -45,7 +47,15 @@ public class IncomingSharePlugin extends Plugin {
         "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
     );
 
+    private static final ExecutorService IO_EXECUTOR = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "florabase-incoming-share-io");
+        thread.setDaemon(true);
+        return thread;
+    });
+
     private static final Object LOCK = new Object();
+    private static long stagingGeneration = 0L;
+    private static boolean stagingInProgress = false;
     private static StagedShare pendingDelivery = null;
     private static String pendingRejection = null;
     private static String activeStagedId = null;
@@ -81,7 +91,7 @@ public class IncomingSharePlugin extends Plugin {
     public void load() {
         Activity activity = getActivity();
         if (activity != null && isShareIntent(activity.getIntent())) {
-            stageShareIntent(activity.getIntent());
+            enqueueShareIntent(activity.getIntent());
             // Clear the share intent so activity recreation never replays it.
             activity.setIntent(new Intent(Intent.ACTION_MAIN));
         }
@@ -91,8 +101,7 @@ public class IncomingSharePlugin extends Plugin {
     protected void handleOnNewIntent(Intent intent) {
         super.handleOnNewIntent(intent);
         if (isShareIntent(intent)) {
-            stageShareIntent(intent);
-            notifyListeners("incomingShare", new JSObject());
+            enqueueShareIntent(intent);
         }
     }
 
@@ -108,24 +117,51 @@ public class IncomingSharePlugin extends Plugin {
         return intent.getParcelableExtra(Intent.EXTRA_STREAM);
     }
 
-    private void stageShareIntent(Intent intent) {
+    /**
+     * Validates intent metadata on the main thread and offloads ContentResolver reads and copy
+     * to IO_EXECUTOR so slow/cloud providers never block the UI thread or trigger an ANR.
+     */
+    private void enqueueShareIntent(Intent intent) {
         Context context = getContext();
         if (context == null) {
-            setRejection("unreadable");
+            finishRejection(-1L, "unreadable");
             return;
         }
 
         Uri streamUri = extractStreamUri(intent);
         if (streamUri == null || !"content".equalsIgnoreCase(streamUri.getScheme())) {
-            setRejection("unsupported_uri");
+            long gen;
+            synchronized (LOCK) {
+                gen = ++stagingGeneration;
+                stagingInProgress = false;
+            }
+            finishRejection(gen, "unsupported_uri");
             return;
         }
 
+        String intentMime = normalizeMime(intent.getType());
+        Context appContext = context.getApplicationContext();
+        long generation;
+        synchronized (LOCK) {
+            generation = ++stagingGeneration;
+            stagingInProgress = true;
+            pendingDelivery = null;
+            pendingRejection = null;
+        }
+
+        IO_EXECUTOR.execute(() -> stageShareInBackground(appContext, streamUri, intentMime, generation));
+    }
+
+    private void stageShareInBackground(
+        Context context,
+        Uri streamUri,
+        String intentMime,
+        long generation
+    ) {
         ContentResolver resolver = context.getContentResolver();
         String declaredMime = normalizeMime(resolver.getType(streamUri));
-        String intentMime = normalizeMime(intent.getType());
         if (declaredMime != null && !declaredMime.startsWith("image/")) {
-            setRejection("non_image");
+            finishRejection(generation, "non_image");
             return;
         }
 
@@ -155,27 +191,27 @@ public class IncomingSharePlugin extends Plugin {
         }
 
         if (declaredSize > MAX_BYTES) {
-            setRejection("too_large");
+            finishRejection(generation, "too_large");
             return;
         }
 
         File sharedInDir = new File(context.getCacheDir(), SHARED_IN_DIR);
         if (!sharedInDir.exists() && !sharedInDir.mkdirs()) {
-            setRejection("unreadable");
+            finishRejection(generation, "unreadable");
             return;
         }
 
         File tempFile = null;
         try (InputStream input = resolver.openInputStream(streamUri)) {
             if (input == null) {
-                setRejection("unreadable");
+                finishRejection(generation, "unreadable");
                 return;
             }
 
             byte[] header = new byte[12];
             int headerRead = readFully(input, header);
             if (headerRead <= 0) {
-                setRejection("unreadable");
+                finishRejection(generation, "unreadable");
                 return;
             }
 
@@ -184,7 +220,7 @@ public class IncomingSharePlugin extends Plugin {
                 boolean claimedImage =
                     (declaredMime != null && declaredMime.startsWith("image/")) ||
                     (intentMime != null && intentMime.startsWith("image/"));
-                setRejection(claimedImage ? "unsupported_format" : "non_image");
+                finishRejection(generation, claimedImage ? "unsupported_format" : "non_image");
                 return;
             }
 
@@ -205,7 +241,7 @@ public class IncomingSharePlugin extends Plugin {
                     if (totalBytes > MAX_BYTES) {
                         output.close();
                         tempFile.delete();
-                        setRejection("too_large");
+                        finishRejection(generation, "too_large");
                         return;
                     }
                     output.write(buffer, 0, n);
@@ -225,7 +261,13 @@ public class IncomingSharePlugin extends Plugin {
 
             String previousFilename;
             synchronized (LOCK) {
+                if (generation != stagingGeneration) {
+                    // Superseded by a newer share or cleared on sign-out / trust loss.
+                    deleteQuietly(tempFile);
+                    return;
+                }
                 previousFilename = activeStagedFilename;
+                stagingInProgress = false;
                 pendingDelivery = staged;
                 pendingRejection = null;
                 activeStagedId = id;
@@ -234,19 +276,25 @@ public class IncomingSharePlugin extends Plugin {
             if (previousFilename != null && !previousFilename.equals(stagedFilename)) {
                 deleteQuietly(new File(sharedInDir, previousFilename));
             }
+            notifyListeners("incomingShare", new JSObject());
         } catch (Exception error) {
             if (tempFile != null) {
                 deleteQuietly(tempFile);
             }
-            setRejection("unreadable");
+            finishRejection(generation, "unreadable");
         }
     }
 
-    private void setRejection(String code) {
+    private void finishRejection(long generation, String code) {
         synchronized (LOCK) {
+            if (generation >= 0L && generation != stagingGeneration) {
+                return;
+            }
+            stagingInProgress = false;
             pendingDelivery = null;
             pendingRejection = code;
         }
+        notifyListeners("incomingShare", new JSObject());
     }
 
     /** Returns the pending staged share (staged cache path only, never source URI) or rejection once. */
@@ -255,6 +303,10 @@ public class IncomingSharePlugin extends Plugin {
         StagedShare staged;
         String rejection;
         synchronized (LOCK) {
+            if (stagingInProgress) {
+                call.resolve(new JSObject());
+                return;
+            }
             staged = pendingDelivery;
             rejection = pendingRejection;
             pendingDelivery = null;
@@ -283,6 +335,8 @@ public class IncomingSharePlugin extends Plugin {
         String filenameToDelete = null;
         synchronized (LOCK) {
             if (requestedId == null || requestedId.isEmpty()) {
+                stagingGeneration++;
+                stagingInProgress = false;
                 filenameToDelete = activeStagedFilename;
                 pendingDelivery = null;
                 pendingRejection = null;
@@ -300,12 +354,18 @@ public class IncomingSharePlugin extends Plugin {
             }
         }
 
-        if (sharedInDir != null && filenameToDelete != null) {
-            deleteQuietly(new File(sharedInDir, filenameToDelete));
-        } else if (sharedInDir != null && requestedId != null && UUID_PATTERN.matcher(requestedId).matches()) {
-            for (String ext : new String[] { ".jpg", ".png", ".webp" }) {
-                deleteQuietly(new File(sharedInDir, requestedId + ext));
-            }
+        final String toDelete = filenameToDelete;
+        final String fallbackId = requestedId;
+        if (sharedInDir != null) {
+            IO_EXECUTOR.execute(() -> {
+                if (toDelete != null) {
+                    deleteQuietly(new File(sharedInDir, toDelete));
+                } else if (fallbackId != null && UUID_PATTERN.matcher(fallbackId).matches()) {
+                    for (String ext : new String[] { ".jpg", ".png", ".webp" }) {
+                        deleteQuietly(new File(sharedInDir, fallbackId + ext));
+                    }
+                }
+            });
         }
         call.resolve();
     }
@@ -316,16 +376,19 @@ public class IncomingSharePlugin extends Plugin {
         String filename = call.getString("filename");
         Context context = getContext();
         if (context != null && filename != null && CAPTURE_FILE_PATTERN.matcher(filename).matches()) {
-            File picturesDir = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES);
-            if (picturesDir != null) {
-                deleteQuietly(new File(picturesDir, filename));
-            }
+            Context appContext = context.getApplicationContext();
+            IO_EXECUTOR.execute(() -> {
+                File picturesDir = appContext.getExternalFilesDir(Environment.DIRECTORY_PICTURES);
+                if (picturesDir != null) {
+                    deleteQuietly(new File(picturesDir, filename));
+                }
+            });
         }
         call.resolve();
     }
 
     /**
-     * Age-based sweep called on MainActivity onCreate and onResume:
+     * Age-based sweep scheduled onto IO_EXECUTOR from MainActivity onCreate and onResume:
      * - deletes WebView capture temp files (JPEG_*.jpg) older than 1 hour
      * - deletes cache/shared-in/ files older than 24 hours, preserving the active pending share.
      */
@@ -333,6 +396,11 @@ public class IncomingSharePlugin extends Plugin {
         if (context == null) {
             return;
         }
+        Context appContext = context.getApplicationContext();
+        IO_EXECUTOR.execute(() -> sweepStaleFilesInternal(appContext));
+    }
+
+    private static void sweepStaleFilesInternal(Context context) {
         long now = System.currentTimeMillis();
 
         File picturesDir = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES);

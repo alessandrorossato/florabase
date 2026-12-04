@@ -254,7 +254,9 @@ pasted label links, USB scanners).
   photo-supporting record or scan a Florabase QR label, add a caption, and explicitly save.
 - **Signed-out behaviour and trust loss:** If you share an image while signed out, Florabase keeps
   the staged photo privately in `cache/shared-in/` until you finish signing in, then opens the
-  **Add shared photo** sheet. Signing out, session revocation (`401` / trust loss), or changing or
+  **Add shared photo** sheet. If Android closes the app process before you sign in, the in-memory
+  pending share is dropped — share the photo again (any leftover file in `cache/shared-in/` is
+  swept after 24 hours). Signing out, session revocation (`401` / trust loss), or changing or
   forgetting the server URL clears any staged share immediately.
 - **Age-based temp-file cleanup:** Captured `JPEG_*.jpg` temp files under app-private
   `files/Pictures/` are deleted after upload or cancel when JS can observe completion, and an
