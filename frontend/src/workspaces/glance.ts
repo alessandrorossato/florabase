@@ -86,7 +86,7 @@ export function glanceKpis(
         href: "#/events",
       },
       {
-        label: t("glance.overdue2"),
+        label: t("glance.overduePlain"),
         value: String(overview.overdue),
         hint: t("glance.dueToday", { due_today: String(overview.due_today) }),
         href: "#/schedule",
@@ -130,7 +130,7 @@ export function glanceKpis(
         ? {
             label: t("glance.withAProfile"),
             value: percent(overview.identities_with_profile, current),
-            hint: t("glance.ofCurrentIdentities2", {
+            hint: t("glance.identitiesWithProfileOfCurrentCurrent", {
               identities_with_profile: String(overview.identities_with_profile),
               current: String(current),
             }),

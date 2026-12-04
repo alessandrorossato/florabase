@@ -49,7 +49,11 @@ const tiles: Partial<Record<Section, Tile>> = {
     }),
     detail: (value) =>
       value.overview.purchase_packets_without_order
-        ? `${t("workspaceHome.purchasedLots", { count: value.overview.purchase_packets_without_order })} without an Order link`
+        ? t("workspaceHome.withoutAnOrderLink", {
+            t: t("workspaceHome.purchasedLots", {
+              count: value.overview.purchase_packets_without_order,
+            }),
+          })
         : null,
     action: {
       label: t("workspaceHome.newSeedLot"),
@@ -81,7 +85,7 @@ const tiles: Partial<Record<Section, Tile>> = {
       unit: "active Plants",
     }),
     detail: (value) =>
-      t("workspaceHome.plantGroups2", {
+      t("workspaceHome.countPlantGroupsCount", {
         count: value.counts.active_plant_groups,
       }),
     links: [
