@@ -512,7 +512,7 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
           <Breadcrumbs
             items={[
               { label: t("mediaScreen.media"), href: directoryHash },
-              { label: detail ? title(detail) : "Media detail" },
+              { label: detail ? title(detail) : t("mediaScreen.mediaDetail") },
             ]}
           />
           <h2 id={headingId} className="sr-only">
@@ -537,7 +537,7 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
                 });
                 changeFilters();
               }}
-              name="Media"
+              name={t("mediaScreen.media")}
               search={
                 <DirectorySearch
                   hideLabel
@@ -661,8 +661,8 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
                         label: t("mediaScreen.source"),
                         value:
                           kind === "local"
-                            ? "Local images"
-                            : "External references",
+                            ? t("mediaScreen.localImages")
+                            : t("mediaScreen.externalReferences"),
                         onRemove: () => {
                           setKind("");
                           changeFilters();
@@ -674,7 +674,10 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
                   ? [
                       {
                         label: t("mediaScreen.recordLinks"),
-                        value: association === "linked" ? "Linked" : "Unlinked",
+                        value:
+                          association === "linked"
+                            ? t("mediaScreen.linked")
+                            : t("mediaScreen.unlinked"),
                         onRemove: () => {
                           setAssociation("all");
                           changeFilters();
@@ -993,7 +996,7 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
                       <span>
                         {asset.collection_link_count === 0
                           ? t("mediaScreen.unlinked")
-                          : t("mediaScreen.recordLinks2", {
+                          : t("mediaScreen.collectionLinkCountRecordLinks", {
                               collection_link_count: String(
                                 asset.collection_link_count,
                               ),
@@ -1172,8 +1175,8 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
             removing === "asset"
               ? t("mediaScreen.deleteMediaAssetPermanently")
               : removing === "copy"
-                ? t("mediaScreen.removeLocalCopy2")
-                : t("mediaScreen.unlinkFromThisRecord2")
+                ? t("mediaScreen.removeLocalCopyQuestion")
+                : t("mediaScreen.unlinkFromThisRecordQuestion")
           }
           onClose={() => {
             if (!pending) {
