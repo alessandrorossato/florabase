@@ -44,6 +44,7 @@ import { DetailEmptyState } from "../components/DetailEmptyState";
 import { DirectoryResults } from "../components/DirectoryResults";
 import { DirectoryTools } from "../components/DirectoryTools";
 import { DirectorySortSelect } from "../components/DirectorySort";
+import type { DirectorySort } from "../components/directorySort";
 import { EditWorkspace } from "../components/EditWorkspace";
 import { FieldLabel } from "../components/FieldLabel";
 import { DirectorySearch } from "../components/ReferenceUI";
@@ -80,29 +81,31 @@ import {
   type OrderPage,
 } from "./api";
 import "./orders.css";
+import { getT } from "../i18n";
+import { ordersCatalog } from "../i18n/catalogs/orders";
+const t = getT(ordersCatalog);
 
 type OrderRecord = Order | OrderDetail;
 type OrderTab = "overview" | "seed-lots";
 
 const orderPage = {
-  eyebrow: "Sourcing",
-  title: "Orders",
+  eyebrow: t("orderScreen.sourcing"),
+  title: t("orderScreen.orders"),
   directory: true,
   titleId: "orders-title",
-  description:
-    "Track purchase transactions and the physical seed lots acquired through them.",
+  description: t("orderScreen.trackPurchaseTransactionsAndThe"),
 };
 
 const lifecycleLabels: Record<string, string> = {
-  active: "Active",
-  exhausted: "Exhausted",
-  discarded: "Discarded",
-  lost: "Lost",
-  transferred: "Transferred",
-  completed: "Completed",
-  dead: "Dead",
-  reversed: "Reversed",
-  reintegrated: "Reintegrated",
+  active: t("orderScreen.active"),
+  exhausted: t("orderScreen.exhausted"),
+  discarded: t("orderScreen.discarded"),
+  lost: t("orderScreen.lost"),
+  transferred: t("orderScreen.transferred"),
+  completed: t("orderScreen.completed"),
+  dead: t("orderScreen.dead"),
+  reversed: t("orderScreen.reversed"),
+  reintegrated: t("orderScreen.reintegrated"),
 };
 
 interface OrderFormValues {
@@ -173,7 +176,7 @@ function OrderForm({
       id: supplier.id,
       label: supplier.name,
       retired: Boolean(supplier.retired_at),
-      inactiveLabel: "retired",
+      inactiveLabel: t("orderScreen.retired"),
     }));
     if (
       initial?.supplier_id &&
@@ -181,9 +184,9 @@ function OrderForm({
     )
       choices.push({
         id: initial.supplier_id,
-        label: initial.supplier?.name ?? "Unavailable Supplier",
+        label: initial.supplier?.name ?? t("orderScreen.unavailableSupplier"),
         retired: true,
-        inactiveLabel: "unavailable",
+        inactiveLabel: t("orderScreen.unavailable"),
       });
     return choices;
   }, [initial, suppliers]);
@@ -204,13 +207,14 @@ function OrderForm({
     <form className="order-form collection-form" onSubmit={submit}>
       <header className="order-form__header">
         <p className="eyebrow">
-          {initial ? "Purchase transaction" : "New purchase transaction"}
+          {initial
+            ? t("orderScreen.purchaseTransaction")
+            : t("orderScreen.newPurchaseTransaction")}
         </p>
-        <h3>{initial ? "Edit Order" : "New Order"}</h3>
-        <p>
-          Record the transaction first. Physical seed lots stay independent and
-          are added or linked separately.
-        </p>
+        <h3>
+          {initial ? t("orderScreen.editOrder") : t("orderScreen.newOrder")}
+        </h3>
+        <p>{t("orderScreen.recordTheTransactionFirstPhysical")}</p>
       </header>
       {error && (
         <div
@@ -224,21 +228,21 @@ function OrderForm({
       )}
       <div className="order-form__grid">
         <section className="order-form__column" aria-labelledby="order-context">
-          <h4 id="order-context">Order context</h4>
+          <h4 id="order-context">{t("orderScreen.orderContext")}</h4>
           <ReferencePicker
-            label="Supplier"
+            label={t("orderScreen.supplier")}
             choices={supplierChoices}
             value={values.supplier}
             onChange={(supplier) => {
               change({ supplier });
             }}
             disabled={pending}
-            placeholder="No Supplier selected"
+            placeholder={t("orderScreen.noSupplierSelected")}
             openOnFocus={false}
           />
           <PartialDateField
             id="order-date"
-            label="Order date"
+            label={t("orderScreen.orderDate")}
             value={values.orderedOn}
             disabled={pending}
             showHelp={false}
@@ -248,7 +252,9 @@ function OrderForm({
             }}
           />
           <div className="field">
-            <label htmlFor="order-reference">Order reference</label>
+            <label htmlFor="order-reference">
+              {t("orderScreen.orderReference")}
+            </label>
             <input
               id="order-reference"
               name="reference"
@@ -265,11 +271,13 @@ function OrderForm({
           className="order-form__column"
           aria-labelledby="order-transaction-fields"
         >
-          <h4 id="order-transaction-fields">Transaction and notes</h4>
+          <h4 id="order-transaction-fields">
+            {t("orderScreen.transactionAndNotes")}
+          </h4>
           <div className="order-form__pair">
             <div className="field">
               <FieldLabel htmlFor="order-price" required={hasCurrency}>
-                Total price
+                {t("orderScreen.totalPrice")}
               </FieldLabel>
               <input
                 id="order-price"
@@ -288,7 +296,7 @@ function OrderForm({
             </div>
             <div className="field">
               <FieldLabel htmlFor="order-currency" required={hasPrice}>
-                Currency
+                {t("orderScreen.currency")}
               </FieldLabel>
               <input
                 id="order-currency"
@@ -297,7 +305,7 @@ function OrderForm({
                 name="currency"
                 maxLength={3}
                 pattern="[A-Z]{3}"
-                placeholder="EUR"
+                placeholder={t("orderScreen.eur")}
                 disabled={pending}
                 value={values.currency}
                 onChange={(event) => {
@@ -307,11 +315,10 @@ function OrderForm({
             </div>
           </div>
           <p id="order-price-help" className="field-help">
-            Exact amount and three-letter currency together, or leave both
-            blank. This is the total transaction price, never a per-lot price.
+            {t("orderScreen.exactAmountAndThreeLetter")}
           </p>
           <div className="field">
-            <label htmlFor="order-notes">Notes</label>
+            <label htmlFor="order-notes">{t("orderScreen.notes")}</label>
             <textarea
               id="order-notes"
               name="notes"
@@ -333,10 +340,14 @@ function OrderForm({
           disabled={pending}
           onClick={onCancel}
         >
-          Cancel
+          {t("orderScreen.cancel")}
         </button>
         <button type="submit" disabled={pending}>
-          {pending ? "Saving…" : initial ? "Save changes" : "Create Order"}
+          {pending
+            ? t("orderScreen.saving")
+            : initial
+              ? t("orderScreen.saveChanges")
+              : t("orderScreen.createOrder")}
         </button>
       </div>
     </form>
@@ -373,13 +384,13 @@ function OrderDetailView({
 
   return (
     <DetailPage
-      aria-label="Order detail"
+      aria-label={t("orderScreen.orderDetail")}
       className="order-detail collection-detail"
     >
       <Breadcrumbs
         items={[
-          { label: "Sourcing", href: "#/dashboard" },
-          { label: "Orders", href: "#/orders" },
+          { label: t("orderScreen.sourcing"), href: "#/dashboard" },
+          { label: t("orderScreen.orders"), href: "#/orders" },
           { label: orderTitle(order) },
         ]}
       />
@@ -389,14 +400,19 @@ function OrderDetailView({
             kind="Order"
             name="Current Order state"
             rows={[
-              { label: "Order date", value: orderDate(order.ordered_on) },
-              { label: "Total price", value: orderPrice(order) },
-              { label: "Physical seed lots", value: order.seed_lots_total },
+              {
+                label: t("orderScreen.orderDate"),
+                value: orderDate(order.ordered_on),
+              },
+              { label: t("orderScreen.totalPrice"), value: orderPrice(order) },
+              {
+                label: t("orderScreen.physicalSeedLots"),
+                value: order.seed_lots_total,
+              },
             ]}
             note={
               <p className="field-help">
-                The total transaction price is never divided or allocated
-                between seed lots.
+                {t("orderScreen.theTotalTransactionPriceIs")}
               </p>
             }
           />
@@ -407,7 +423,7 @@ function OrderDetailView({
             <RecordVisual kind="order" label={orderTitle(order)} photo={null} />
           </SpecimenPlate>
         }
-        eyebrow="Purchase order"
+        eyebrow={t("orderScreen.purchaseOrder")}
         title={orderTitle(order)}
         secondary={
           order.supplier ? (
@@ -415,13 +431,15 @@ function OrderDetailView({
               {order.supplier.name}
             </a>
           ) : (
-            <span>Supplier unknown</span>
+            <span>{t("orderScreen.supplierUnknown")}</span>
           )
         }
         status={
           <span className="order-count">
-            {order.seed_lots_total} physical seed{" "}
-            {order.seed_lots_total === 1 ? "lot" : "lots"}
+            {t("orderScreen.physicalSeed", {
+              seed_lots_total: String(order.seed_lots_total),
+              value: order.seed_lots_total === 1 ? "lot" : "lots",
+            })}
           </span>
         }
         primaryActions={
@@ -430,26 +448,28 @@ function OrderDetailView({
               className="button-link"
               href={`#/seeds?action=create&order=${order.id}`}
             >
-              Add seed lot
+              {t("orderScreen.addSeedLot")}
             </a>
             <button
               className="button--secondary"
               type="button"
               onClick={onLink}
             >
-              Link existing seed lot
+              {t("orderScreen.linkExistingSeedLot")}
             </button>
           </>
         }
-        editLabel="Edit Order"
+        editLabel={t("orderScreen.editOrder")}
         onEdit={onEdit}
       />
       <DetailTabs
         tabs={[
-          { id: "overview", label: "Overview" },
+          { id: "overview", label: t("orderScreen.overview") },
           {
             id: "seed-lots",
-            label: `Seed lots (${String(order.seed_lots_total)})`,
+            label: t("orderScreen.seedLots", {
+              seed_lots_total: String(order.seed_lots_total),
+            }),
           },
         ]}
         selected={tab}
@@ -466,35 +486,38 @@ function OrderDetailView({
             className="order-fact-group"
             aria-labelledby="order-transaction-title"
           >
-            <h4 id="order-transaction-title">Transaction details</h4>
+            <h4 id="order-transaction-title">
+              {t("orderScreen.transactionDetails")}
+            </h4>
             <dl>
               <div>
-                <dt>Reference</dt>
-                <dd>{order.order_reference ?? "Not recorded"}</dd>
+                <dt>{t("orderScreen.reference")}</dt>
+                <dd>{order.order_reference ?? t("orderScreen.notRecorded")}</dd>
               </div>
               <div>
-                <dt>Notes</dt>
+                <dt>{t("orderScreen.notes")}</dt>
                 <dd className="preserve-lines">
-                  {order.notes ?? "No notes recorded."}
+                  {order.notes ?? t("orderScreen.noNotesRecorded")}
                 </dd>
               </div>
             </dl>
             <p className="field-help">
-              Supplier is optional. The Order date is independent from each
-              SeedLot acquisition date.
+              {t("orderScreen.supplierIsOptionalTheOrder")}
             </p>
           </section>
           <section
             className="order-fact-group"
             aria-labelledby="order-lots-summary-title"
           >
-            <h4 id="order-lots-summary-title">Physical seed lots</h4>
+            <h4 id="order-lots-summary-title">
+              {t("orderScreen.physicalSeedLots")}
+            </h4>
             <p>
               {hasLinkedLots
                 ? `${String(order.seed_lots_total)} distinct ${
                     order.seed_lots_total === 1 ? "lot remains" : "lots remain"
                   } independent, each with its own acquisition context.`
-                : "No physical seed lots are linked to this Order yet."}
+                : t("orderScreen.noPhysicalSeedLotsAre")}
             </p>
             {hasLinkedLots && (
               <p>
@@ -505,24 +528,23 @@ function OrderDetailView({
                     selectTab("seed-lots");
                   }}
                 >
-                  View physical seed lots
+                  {t("orderScreen.viewPhysicalSeedLots")}
                 </button>
               </p>
             )}
             <p className="field-help">
-              Unlink in SeedLot edit. That removes only the Order association
-              and never the physical lot.
+              {t("orderScreen.unlinkInSeedlotEditThat")}
             </p>
           </section>
           <section
             className="order-fact-group order-overview-wide order-danger"
             aria-labelledby="order-delete-title"
           >
-            <h4 id="order-delete-title">Remove this Order</h4>
+            <h4 id="order-delete-title">{t("orderScreen.removeThisOrder")}</h4>
             <p>
               {hasLinkedLots
-                ? "Unlink every physical seed lot before deleting this transaction."
-                : "This removes the purchase transaction permanently."}
+                ? t("orderScreen.unlinkEveryPhysicalSeedLot")
+                : t("orderScreen.thisRemovesThePurchaseTransaction")}
             </p>
             <button
               className="button--secondary order-danger__button"
@@ -531,12 +553,12 @@ function OrderDetailView({
               aria-describedby="order-delete-help"
               onClick={onDelete}
             >
-              Delete Order
+              {t("orderScreen.deleteOrder")}
             </button>
             <p id="order-delete-help" className="field-help">
               {hasLinkedLots
-                ? "Linked seed lots retain this transaction. Unlink them in Seed lot edit first."
-                : "Only Orders without linked seed lots can be deleted."}
+                ? t("orderScreen.linkedSeedLotsRetainThis")
+                : t("orderScreen.onlyOrdersWithoutLinkedSeed")}
             </p>
           </section>
         </div>
@@ -553,21 +575,24 @@ function OrderDetailView({
             aria-labelledby="order-lots-title"
           >
             <h4 id="order-lots-title">
-              Physical seed lots ({order.seed_lots_total})
+              {t("orderScreen.physicalSeedLots2", {
+                seed_lots_total: String(order.seed_lots_total),
+              })}
             </h4>
             <p className="field-help">
-              Each lot remains independent. Link here or from SeedLot
-              Acquisition; unlink in SeedLot edit.
+              {t("orderScreen.eachLotRemainsIndependentLink")}
             </p>
             {order.seed_lots_total === 0 ? (
-              <DetailEmptyState>No seed lots linked yet.</DetailEmptyState>
+              <DetailEmptyState>
+                {t("orderScreen.noSeedLotsLinkedYet")}
+              </DetailEmptyState>
             ) : (
               <>
                 <div className="card-grid">
                   {order.seed_lots.map((lot) => (
                     <CollectionCard
                       key={lot.id}
-                      eyebrow="SeedLot"
+                      eyebrow={t("orderScreen.seedlot")}
                       title={seedLotTitle(lot)}
                       href={`#/seeds/${lot.id}`}
                     >
@@ -575,14 +600,14 @@ function OrderDetailView({
                         <a href={`#/identities/${lot.botanical_identity.id}`}>
                           {seedLotTitle(lot) ===
                           lot.botanical_identity.display_label
-                            ? "View botanical identity"
+                            ? t("orderScreen.viewBotanicalIdentity")
                             : lot.botanical_identity.display_label}
                         </a>
                       </p>
                       <p>
                         {lot.acquisition_date
                           ? `Acquired ${orderDate(lot.acquisition_date)}`
-                          : "Acquisition date unknown"}{" "}
+                          : t("orderScreen.acquisitionDateUnknown")}{" "}
                         · {lifecycleLabels[lot.lifecycle] ?? lot.lifecycle}
                       </p>
                     </CollectionCard>
@@ -598,7 +623,7 @@ function OrderDetailView({
                         );
                       }}
                     >
-                      Previous seed lots
+                      {t("orderScreen.previousSeedLots")}
                     </button>
                   )}
                   {lotOffset + order.seed_lots.length <
@@ -609,7 +634,7 @@ function OrderDetailView({
                         onLotOffset(lotOffset + order.seed_lots_limit);
                       }}
                     >
-                      Next seed lots
+                      {t("orderScreen.nextSeedLots")}
                     </button>
                   )}
                 </div>
@@ -710,7 +735,10 @@ export function OrderScreen({
     routeIsEdit: initialTab === "edit",
     canDismiss: () => {
       if (savePending) return false;
-      return !formDirty || window.confirm("Discard unsaved Order changes?");
+      return (
+        !formDirty ||
+        window.confirm(t("orderScreen.discardUnsavedOrderChanges"))
+      );
     },
     onDismiss: () => {
       setEditing(false);
@@ -737,7 +765,7 @@ export function OrderScreen({
         if (controller.signal.aborted || isExpectedAuthCancellation(error))
           return;
         if (error instanceof ApiError && error.status === 401) sessionExpired();
-        else setSuppliersError("Florabase could not load Suppliers.");
+        else setSuppliersError(t("orderScreen.florabaseCouldNotLoadSuppliers"));
       });
     return () => {
       controller.abort();
@@ -794,7 +822,7 @@ export function OrderScreen({
           sessionExpired();
           return;
         }
-        setStoredPageError("Florabase could not load Orders.");
+        setStoredPageError(t("orderScreen.florabaseCouldNotLoadOrders"));
         setPageErrorKey(pageRequestKey);
         setPageLoadedKey(pageRequestKey);
       });
@@ -833,8 +861,8 @@ export function OrderScreen({
         }
         setStoredDetailError(
           error instanceof ApiError && error.status === 404
-            ? "Order not found."
-            : "Florabase could not load this Order.",
+            ? t("orderScreen.orderNotFound")
+            : t("orderScreen.florabaseCouldNotLoadThis"),
         );
         setDetailErrorKey(detailRequestKey);
         setDetailLoadedKey(detailRequestKey);
@@ -948,7 +976,7 @@ export function OrderScreen({
       id: supplier.id,
       label: supplier.name,
       retired: Boolean(supplier.retired_at),
-      inactiveLabel: "retired",
+      inactiveLabel: t("orderScreen.retired"),
     }));
     if (
       view.state.supplier_id &&
@@ -956,15 +984,19 @@ export function OrderScreen({
     )
       choices.push({
         id: view.state.supplier_id,
-        label: `Unavailable Supplier — ${view.state.supplier_id}`,
+        label: t("orderScreen.unavailableSupplier2", {
+          supplier_id: view.state.supplier_id,
+        }),
         retired: true,
-        inactiveLabel: "unavailable",
+        inactiveLabel: t("orderScreen.unavailable"),
       });
     return choices;
   }, [suppliers, view.state.supplier_id]);
   const activeSupplierName =
     suppliers?.find(({ id }) => id === view.state.supplier_id)?.name ??
-    `Unavailable Supplier — ${view.state.supplier_id}`;
+    t("orderScreen.unavailableSupplier2", {
+      supplier_id: view.state.supplier_id,
+    });
 
   // A saved edit refreshes the detail, so move focus to the record heading
   // instead of the detached Edit button from the replaced render.
@@ -1025,7 +1057,11 @@ export function OrderScreen({
       setTarget(null);
       setFormDirty(false);
       setSelectedId(result.id);
-      setSuccess(existing ? "Order updated." : "Order created.");
+      setSuccess(
+        existing
+          ? t("orderScreen.orderUpdated")
+          : t("orderScreen.orderCreated"),
+      );
       if (existing && initialId && !restoreDirectoryEdit.current)
         restoreDetailHeading.current = true;
       setAttempt((value) => value + 1);
@@ -1053,7 +1089,7 @@ export function OrderScreen({
       await deleteOrder(initialId, csrf, capability);
       setDeleting(false);
       setSelectedId(null);
-      setSuccess("Order deleted.");
+      setSuccess(t("orderScreen.orderDeleted"));
       setAttempt((value) => value + 1);
       if (window.location.hash !== "#/orders")
         window.location.hash = "#/orders";
@@ -1093,7 +1129,11 @@ export function OrderScreen({
 
   function requestCreateClose() {
     if (savePending) return;
-    if (formDirty && !window.confirm("Discard unsaved Order changes?")) return;
+    if (
+      formDirty &&
+      !window.confirm(t("orderScreen.discardUnsavedOrderChanges"))
+    )
+      return;
     setFormOpen(false);
     setFormDirty(false);
     setFormError("");
@@ -1102,7 +1142,11 @@ export function OrderScreen({
 
   function requestEditClose() {
     if (savePending) return;
-    if (formDirty && !window.confirm("Discard unsaved Order changes?")) return;
+    if (
+      formDirty &&
+      !window.confirm(t("orderScreen.discardUnsavedOrderChanges"))
+    )
+      return;
     if (edit.modal) {
       edit.close(true);
       return;
@@ -1121,7 +1165,7 @@ export function OrderScreen({
     <EditWorkspace
       returnFocusTo={initial ? editTrigger : createTrigger}
       modal={initial ? edit.modal : true}
-      title={initial ? "Edit Order" : "New Order"}
+      title={initial ? t("orderScreen.editOrder") : t("orderScreen.newOrder")}
       onClose={initial ? requestEditClose : requestCreateClose}
     >
       <OrderForm
@@ -1163,7 +1207,7 @@ export function OrderScreen({
                   setSupplierAttempt((value) => value + 1);
                 }}
               >
-                Retry Suppliers
+                {t("orderScreen.retrySuppliers")}
               </button>
             </div>
           )}
@@ -1181,9 +1225,9 @@ export function OrderScreen({
                   setAttempt((value) => value + 1);
                 }}
               >
-                Retry Order
+                {t("orderScreen.retryOrder")}
               </button>
-              <a href="#/orders">Return to Orders</a>
+              <a href="#/orders">{t("orderScreen.returnToOrders")}</a>
             </div>
           ) : detail ? (
             editing && !edit.modal ? (
@@ -1209,11 +1253,11 @@ export function OrderScreen({
             )
           ) : (
             <DetailLoading
-              eyebrow="Purchase order"
-              label="Loading Order…"
+              eyebrow={t("orderScreen.purchaseOrder")}
+              label={t("orderScreen.loadingOrder")}
               parents={[
-                { label: "Sourcing", href: "#/dashboard" },
-                { label: "Orders", href: "#/orders" },
+                { label: t("orderScreen.sourcing"), href: "#/dashboard" },
+                { label: t("orderScreen.orders"), href: "#/orders" },
               ]}
               className="order-detail"
             />
@@ -1238,23 +1282,20 @@ export function OrderScreen({
             onApplied={() => {
               setLinking(false);
               setAttempt((value) => value + 1);
-              setSuccess("SeedLot purchase context linked.");
+              setSuccess(t("orderScreen.seedlotPurchaseContextLinked"));
             }}
           />
         )}
         {deleting && (
           <TaskDialog
-            title="Delete Order"
+            title={t("orderScreen.deleteOrder")}
             dismissOnBackdrop
             onClose={() => {
               if (!deletePending) setDeleting(false);
             }}
           >
-            <h3>Delete this Order?</h3>
-            <p>
-              This removes the transaction permanently. Orders with linked seed
-              lots cannot be deleted.
-            </p>
+            <h3>{t("orderScreen.deleteThisOrder")}</h3>
+            <p>{t("orderScreen.thisRemovesTheTransactionPermanently")}</p>
             {deleteError && (
               <div
                 className="notice notice--error"
@@ -1271,7 +1312,9 @@ export function OrderScreen({
                 disabled={deletePending}
                 onClick={() => void remove()}
               >
-                {deletePending ? "Deleting…" : "Confirm delete"}
+                {deletePending
+                  ? t("orderScreen.deleting")
+                  : t("orderScreen.confirmDelete")}
               </button>
               <button
                 className="button--secondary"
@@ -1281,7 +1324,7 @@ export function OrderScreen({
                   setDeleting(false);
                 }}
               >
-                Cancel
+                {t("orderScreen.cancel")}
               </button>
             </div>
           </TaskDialog>
@@ -1319,8 +1362,8 @@ export function OrderScreen({
                     <DirectorySearch
                       hideLabel
                       id="order-search"
-                      label="Search Orders"
-                      placeholder="Reference, Supplier or notes"
+                      label={t("orderScreen.searchOrders")}
+                      placeholder={t("orderScreen.referenceSupplierOrNotes")}
                       value={view.state.q}
                       onChange={(value) => {
                         view.update("q", value);
@@ -1331,8 +1374,8 @@ export function OrderScreen({
                   sort={
                     <DirectorySortSelect
                       value={view.state.sort}
-                      dateLabel="order date"
-                      onChange={(value) => {
+                      dateLabel={t("orderScreen.orderDate2")}
+                      onChange={(value: DirectorySort) => {
                         view.update("sort", value);
                         setOffset(0);
                       }}
@@ -1354,13 +1397,13 @@ export function OrderScreen({
                       disabled={!suppliers}
                       onClick={startCreate}
                     >
-                      New Order
+                      {t("orderScreen.newOrder")}
                     </ActionButton>
                   }
                   filters={
                     <div className="order-supplier-filter">
                       <ReferencePicker
-                        label="Supplier"
+                        label={t("orderScreen.supplier")}
                         choices={supplierChoices}
                         value={view.state.supplier_id}
                         onChange={(supplierId) => {
@@ -1368,7 +1411,7 @@ export function OrderScreen({
                           setOffset(0);
                         }}
                         disabled={!suppliers}
-                        placeholder="All Suppliers"
+                        placeholder={t("orderScreen.allSuppliers")}
                         help="Optional. Narrow the directory to one recorded Supplier."
                         openOnFocus={false}
                       />
@@ -1378,7 +1421,7 @@ export function OrderScreen({
                     view.state.supplier_id
                       ? [
                           {
-                            label: "Supplier",
+                            label: t("orderScreen.supplier"),
                             value: activeSupplierName,
                             onRemove: () => {
                               view.update("supplier_id", "");
@@ -1405,7 +1448,7 @@ export function OrderScreen({
                       setSupplierAttempt((value) => value + 1);
                     }}
                   >
-                    Retry Suppliers
+                    {t("orderScreen.retrySuppliers")}
                   </button>
                 </div>
               )}
@@ -1441,12 +1484,12 @@ export function OrderScreen({
                   aria-labelledby="order-directory-title"
                 >
                   <h3 className="sr-only" id="order-directory-title">
-                    Order directory
+                    {t("orderScreen.orderDirectory")}
                   </h3>
 
                   {!page && !pageError && (
                     <p aria-live="polite" className="notice">
-                      Loading Orders…
+                      {t("orderScreen.loadingOrders")}
                     </p>
                   )}
                   {pageError && (
@@ -1458,13 +1501,13 @@ export function OrderScreen({
                           setAttempt((value) => value + 1);
                         }}
                       >
-                        Retry Orders
+                        {t("orderScreen.retryOrders")}
                       </button>
                     </div>
                   )}
                   {page?.total === 0 && (
                     <div className="empty-state">
-                      <h3>No Orders found</h3>
+                      <h3>{t("orderScreen.noOrdersFound")}</h3>
                       <p>
                         {view.state.q || view.state.supplier_id
                           ? "Try another search or Supplier."
@@ -1474,13 +1517,13 @@ export function OrderScreen({
                   )}
                   {page && page.total > 0 && page.items.length === 0 && (
                     <p className="notice" role="status">
-                      No Orders on this page. Go to the previous page.
+                      {t("orderScreen.noOrdersOnThisPage")}
                     </p>
                   )}
                   {visible.length > 0 && (
                     <DirectoryRecords
                       view={presentation.view}
-                      label="Orders"
+                      label={t("orderScreen.orders")}
                       listRef={directoryList}
                     >
                       {visible.map((order) => (
@@ -1544,10 +1587,15 @@ export function OrderScreen({
                                 <>
                                   <strong>{orderPrice(order)}</strong>
                                   <small>
-                                    {order.seed_lot_count} seed{" "}
-                                    {order.seed_lot_count === 1
-                                      ? "lot"
-                                      : "lots"}
+                                    {t("orderScreen.seed", {
+                                      seed_lot_count: String(
+                                        order.seed_lot_count,
+                                      ),
+                                      value:
+                                        order.seed_lot_count === 1
+                                          ? "lot"
+                                          : "lots",
+                                    })}
                                   </small>
                                 </>
                               }
