@@ -711,8 +711,7 @@ class MobileReleaseContract(unittest.TestCase):
             self.assertLessEqual(
                 merged_perms,
                 allowed,
-                f"unexpected permissions in merged manifest {merged}: "
-                f"{merged_perms - allowed}",
+                f"unexpected permissions in merged manifest {merged}: {merged_perms - allowed}",
             )
             self.assertNotIn("android.permission.SCHEDULE_EXACT_ALARM", merged_perms)
             self.assertNotIn("android.permission.USE_EXACT_ALARM", merged_perms)
@@ -798,9 +797,7 @@ class MobileReleaseContract(unittest.TestCase):
 
         debug_strings = {
             elem.attrib.get("name"): elem.text
-            for elem in ET.parse(
-                ROOT / "mobile/android/app/src/debug/res/values/strings.xml"
-            )
+            for elem in ET.parse(ROOT / "mobile/android/app/src/debug/res/values/strings.xml")
             .getroot()
             .findall("string")
         }
@@ -870,9 +867,7 @@ class MobileReleaseContract(unittest.TestCase):
         ]
         self.assertEqual(send_mimes, ["image/*"])
         all_actions = [
-            a.attrib.get(f"{android_ns}name")
-            for f in filters
-            for a in f.findall("action")
+            a.attrib.get(f"{android_ns}name") for f in filters for a in f.findall("action")
         ]
         self.assertNotIn("android.intent.action.SEND_MULTIPLE", all_actions)
 
