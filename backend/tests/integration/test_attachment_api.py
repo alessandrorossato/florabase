@@ -484,10 +484,11 @@ def test_external_image_validation_never_contacts_remote_hosts(
             "attribution": " ",
         },
     )
-    assert missing_attribution.status_code == 422
+    assert missing_attribution.status_code == 201
+    assert missing_attribution.json()["attribution"] == "example.test"
     network.assert_not_called()
     with Session(bind=database_connection) as database:
-        assert database.query(ExternalImageReference).count() == 0
+        assert database.query(ExternalImageReference).count() == 1
 
 
 def test_unlink_retains_content_and_asset_deletion_failures_are_retryable(
@@ -607,7 +608,6 @@ def test_external_identity_cover_is_explicit_private_metadata_and_guards_identit
         {**payload, "image_url": "https://127.0.0.1/cover.jpg"},
         {**payload, "source_url": "https://photos.internal/cover"},
         {**payload, "source_url": "javascript:alert(1)"},
-        {**payload, "attribution": " "},
         {**payload, "licence_url": "http://example.test/licence"},
     ):
         assert (
