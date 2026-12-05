@@ -15,7 +15,6 @@ import { useAuth } from "../auth/context";
 import { getConfiguredServerUrl } from "../auth/transport";
 import { Icon } from "../components/Icon";
 import { TaskDialog } from "../components/TaskDialog";
-import { useMediaDefaults } from "../media/useMediaDefaults";
 import { uploadPhoto, type PhotoTarget } from "../photos/api";
 import { validateImageFile } from "../photos/imageValidation";
 import {
@@ -201,7 +200,6 @@ function NativeShareSheetBody({
   const auth = useAuth();
   const { capability } = auth;
   const csrfToken = activeCsrfToken(auth.state);
-  const mediaDefaults = useMediaDefaults(true);
   const searchInputId = useId();
   const captionInputId = useId();
 
@@ -349,9 +347,9 @@ function NativeShareSheetBody({
         file,
         {
           caption,
-          attribution: mediaDefaults?.media_default_attribution ?? "",
-          licence_label: mediaDefaults?.media_default_licence_label ?? "",
-          licence_url: mediaDefaults?.media_default_licence_url ?? "",
+          attribution: "",
+          licence_label: "",
+          licence_url: "",
         },
         csrfToken,
         capability,

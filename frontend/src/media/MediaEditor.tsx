@@ -1,7 +1,5 @@
 import { FieldLabel } from "../components/FieldLabel";
 import { useRef, useState, type SyntheticEvent } from "react";
-import { ExternalCopyChoice } from "./ExternalCopyChoice";
-import { useMediaDefaults } from "./useMediaDefaults";
 import { PhotoDialog } from "../photos/PhotosSection";
 import {
   cleanupCapturedPhotoIfNative,
@@ -56,12 +54,6 @@ export function MediaEditor({
   );
   const [error, setError] = useState<string | null>(null);
   const token = activeCsrfToken(auth.state);
-  const defaults = useMediaDefaults(!asset);
-  // Settings → Media defaults prefill only the owner's own new uploads, never external credit.
-  const ownUpload = !asset && kind === "local";
-  const prefill = (value: string | null | undefined) =>
-    (ownUpload ? value : null) ?? "";
-  const prefillKey = `${kind}:${defaults ? "configured" : "built-in"}`;
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
@@ -72,9 +64,6 @@ export function MediaEditor({
     try {
       const metadata = {
         title: text("title") || null,
-        attribution: text("attribution") || null,
-        licence_label: text("licence_label") || null,
-        licence_url: text("licence_url") || null,
       };
       let result: MediaAsset;
       if (asset)
@@ -83,17 +72,14 @@ export function MediaEditor({
         result = await createExternalMedia(
           {
             ...metadata,
-            attribution: text("attribution"),
             image_url: text("image_url"),
             source_url: text("source_url"),
           },
           token,
           capability,
         );
-        if (form.get("save_local_copy") === "on") {
-          setCreatedReference(result);
-          result = await saveLocalCopy(result.id, token, capability);
-        }
+        setCreatedReference(result);
+        result = await saveLocalCopy(result.id, token, capability);
       } else {
         const file = capturedFile ?? fileInput.current?.files?.[0];
         if (!(file instanceof File) || file.size === 0) {
@@ -109,9 +95,9 @@ export function MediaEditor({
           file,
           {
             title: text("title"),
-            attribution: text("attribution"),
-            licence_label: text("licence_label"),
-            licence_url: text("licence_url"),
+            attribution: "",
+            licence_label: "",
+            licence_url: "",
           },
           token,
           capability,
@@ -334,58 +320,11 @@ export function MediaEditor({
                 disabled={pending}
               />
             </div>
-            <ExternalCopyChoice disabled={pending} />
+            <p className="field-help">
+              {t("mediaEditor.externalSavedLocally")}
+            </p>
           </>
         )}
-        <div className="field">
-          <FieldLabel
-            required={kind === "external"}
-            htmlFor="media-attribution"
-          >
-            {t("mediaEditor.attribution")}
-          </FieldLabel>
-          <textarea
-            key={prefillKey}
-            id="media-attribution"
-            name="attribution"
-            maxLength={2000}
-            required={kind === "external"}
-            defaultValue={
-              asset?.attribution ?? prefill(defaults?.media_default_attribution)
-            }
-            disabled={pending}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="media-licence">{t("mediaEditor.licenceLabel")}</label>
-          <input
-            key={prefillKey}
-            id="media-licence"
-            name="licence_label"
-            maxLength={2000}
-            defaultValue={
-              asset?.licence_label ??
-              prefill(defaults?.media_default_licence_label)
-            }
-            disabled={pending}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="media-licence-url">
-            {t("mediaEditor.licenceUrl")}
-          </label>
-          <input
-            key={prefillKey}
-            id="media-licence-url"
-            name="licence_url"
-            type="url"
-            maxLength={2048}
-            defaultValue={
-              asset?.licence_url ?? prefill(defaults?.media_default_licence_url)
-            }
-            disabled={pending}
-          />
-        </div>
         {asset && <p>{t("mediaEditor.assetDetailsApplyEverywhereThis")}</p>}
         {error && (
           <p className="notice notice--error" role="alert">
@@ -393,9 +332,6 @@ export function MediaEditor({
           </p>
         )}
         <div className="actions">
-          <button disabled={pending}>
-            {pending ? t("mediaEditor.saving") : t("mediaEditor.saveMedia")}
-          </button>
           <button
             type="button"
             className="button--secondary"
@@ -407,6 +343,9 @@ export function MediaEditor({
             disabled={pending}
           >
             {t("mediaEditor.cancel")}
+          </button>
+          <button disabled={pending}>
+            {pending ? t("mediaEditor.saving") : t("mediaEditor.saveMedia")}
           </button>
         </div>
       </form>

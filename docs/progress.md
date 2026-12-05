@@ -33,6 +33,19 @@
     migrated ad-hoc `onMouseDown` modals (`PhotoDialog`, `ContextHelpDialog`, `GerminationSection`,
     `PlantScreen` Reintegration/Transfer) to `TaskDialog`; enabled backdrop dismissal on empty-state
     `NativeCoverageMap`.
+- **Addendum (Media defaults, licence removal, dark-theme elevation)**:
+  - External images always store a protected local copy on add (removed link-only/local-copy toggle
+    from `MediaEditor`, `PhotosSection`, `BotanicalIdentityCover`, and `Settings → Media`; deleted
+    `ExternalCopyChoice.tsx` and `useMediaDefaults.ts`; left unused `media_*` columns in
+    `application_settings` documented without migration; updated `docs/features/explore/media-library.md`,
+    `docs/user-guide/daily-use.md`, and `docs/operate/security.md`).
+  - Removed licence label, licence URL, and attribution inputs from all media/photo/cover/settings
+    forms while keeping stored metadata in DB, exports, and read-only media details; made
+    `attribution` optional in `ExternalAssetCreate`, `ExternalImageWrite`, and `ExternalCoverWrite`
+    (falling back to `source_url` host on create and preserving existing stored values on edit;
+    regenerated OpenAPI + `schema.d.ts`).
+  - Softened dark-mode `--elevation-overlay` shadow tokens in `frontend/src/styles/tokens.css`
+    (subtle hairline highlight + lighter drop shadow; light mode unchanged).
 - Pending: independent review and operator canonical FULL (`env -u REUSE FRESH=1 make verify-full AGENT_ID=neon-ui-polish-007`).
 
 ## 2026-12-04 — Camera capture, Android "Share to Florabase" and bottom-bar fixes (`MOBILE-006`)

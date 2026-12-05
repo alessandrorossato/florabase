@@ -254,7 +254,8 @@ def update_local_photo(
     if payload.display_order is not None:
         locked.display_order = payload.display_order
     locked.caption = payload.caption
-    locked.attribution = payload.attribution
+    if "attribution" in payload.model_fields_set:
+        locked.attribution = payload.attribution
     locked.updated_at = datetime.now(UTC)
     database.commit()
     return local_response(locked, attachment)
@@ -277,9 +278,12 @@ def update_external_image(
             "This media is used as an identity cover. Replace the cover with a newly "
             "approved external reference to change its URLs.",
         )
-    for field, value in payload.model_dump().items():
-        if field != "display_order" or value is not None:
-            setattr(locked, field, value)
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        if field == "display_order" and value is None:
+            continue
+        if field == "attribution" and not value:
+            continue
+        setattr(locked, field, value)
     locked.updated_at = datetime.now(UTC)
     database.commit()
     return locked

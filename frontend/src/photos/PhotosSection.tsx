@@ -23,8 +23,6 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { TaskDialog } from "../components/TaskDialog";
 import { OverflowMenu } from "../components/ReferenceUI";
 import { saveLocalCopy } from "../media/api";
-import { ExternalCopyChoice } from "../media/ExternalCopyChoice";
-import { useMediaDefaults } from "../media/useMediaDefaults";
 import { MediaPicker } from "../media/MediaPicker";
 import { useAuth } from "../auth/context";
 import { useProtectedImage } from "./useProtectedImage";
@@ -276,7 +274,6 @@ export function PhotosSection({
   const [attempt, setAttempt] = useState(0);
   const [editor, setEditor] = useState<Editor>(null);
   // Only an open upload form needs the Settings → Media defaults.
-  const mediaDefaults = useMediaDefaults(editor === "local");
   const [removing, setRemoving] = useState<CollectionPhoto | null>(null);
   const [pending, setPending] = useState(false);
   const [linking, setLinking] = useState(false);
@@ -380,7 +377,6 @@ export function PhotosSection({
       return typeof value === "string" ? value : "";
     };
     const caption = field("caption");
-    const attribution = field("attribution");
     setPending(true);
     setError(null);
     try {
@@ -401,9 +397,9 @@ export function PhotosSection({
           file,
           {
             caption,
-            attribution,
-            licence_label: field("licence_label"),
-            licence_url: field("licence_url"),
+            attribution: "",
+            licence_label: "",
+            licence_url: "",
           },
           csrfToken,
           capability,
@@ -417,13 +413,12 @@ export function PhotosSection({
           {
             image_url: field("image_url"),
             source_url: field("source_url"),
-            attribution,
             caption: caption || null,
           },
           csrfToken,
           capability,
         );
-        if (data.get("save_local_copy") === "on" && reference.media_asset_id) {
+        if (reference.media_asset_id) {
           try {
             await saveLocalCopy(
               reference.media_asset_id,
@@ -444,7 +439,6 @@ export function PhotosSection({
           editor.id,
           {
             caption: caption || null,
-            attribution: attribution || null,
             display_order: Number(field("display_order")),
           },
           csrfToken,
@@ -456,7 +450,6 @@ export function PhotosSection({
           {
             image_url: field("image_url"),
             source_url: field("source_url"),
-            attribution,
             caption: caption || null,
             display_order: Number(field("display_order")),
           },
@@ -1123,52 +1116,11 @@ export function PhotosSection({
                 defaultValue={editing?.caption ?? ""}
               />
             </label>
-            <label>
-              <FieldLabel as="span" required={externalEditor}>
-                {t("photosSection.attributionSharedMedia")}
-              </FieldLabel>
-              <textarea
-                key={`${externalEditor ? "external" : "local"}:${mediaDefaults ? "configured" : "built-in"}`}
-                name="attribution"
-                maxLength={2000}
-                defaultValue={
-                  editing?.attribution ??
-                  (editor === "local"
-                    ? mediaDefaults?.media_default_attribution
-                    : null) ??
-                  ""
-                }
-                required={externalEditor}
-              />
-            </label>
-            {editor === "local" && (
-              <>
-                <label>
-                  {t("photosSection.licenceLabel")}
-                  <input
-                    key={mediaDefaults ? "configured" : "built-in"}
-                    name="licence_label"
-                    maxLength={2000}
-                    defaultValue={
-                      mediaDefaults?.media_default_licence_label ?? ""
-                    }
-                  />
-                </label>
-                <label>
-                  {t("photosSection.licenceUrl")}
-                  <input
-                    key={mediaDefaults ? "configured" : "built-in"}
-                    name="licence_url"
-                    type="url"
-                    maxLength={2048}
-                    defaultValue={
-                      mediaDefaults?.media_default_licence_url ?? ""
-                    }
-                  />
-                </label>
-              </>
+            {editor === "external" && (
+              <p className="field-help">
+                {t("photosSection.externalSavedLocally")}
+              </p>
             )}
-            {editor === "external" && <ExternalCopyChoice disabled={pending} />}
             {editing && (
               <label>
                 <FieldLabel as="span" required>

@@ -209,16 +209,22 @@ def test_link_edits_and_unlink_touch_only_link(monkeypatch: pytest.MonkeyPatch) 
 def test_asset_metadata_validation_and_external_creation(monkeypatch: pytest.MonkeyPatch) -> None:
     database = MagicMock()
     row = asset()
+    row.attribution = "Stored credit"
+    row.licence_label = "CC BY 4.0"
     monkeypatch.setattr(service, "require_asset", lambda *_args, **_kwargs: row)
-    with pytest.raises(service.MediaError, match="requires attribution"):
-        service.update_asset(database, row.id, AssetMetadataWrite())
     monkeypatch.setattr(
         service, "read_asset", lambda *_args: service.asset_response(row, None, 0, 0)
     )
+    # Updating title alone preserves stored attribution and licence metadata.
+    preserved = service.update_asset(database, row.id, AssetMetadataWrite(title="Retitled"))
+    assert preserved.title == "Retitled"
+    assert row.attribution == "Stored credit"
+    assert row.licence_label == "CC BY 4.0"
     response = service.update_asset(
         database, row.id, AssetMetadataWrite(title="New", attribution="Credit")
     )
     assert response.title == "New"
+    assert row.attribution == "Credit"
     create = MagicMock()
     monkeypatch.setattr(service, "create_link", create)
     monkeypatch.setattr(service, "next_order", lambda *_args: 4)
@@ -227,7 +233,16 @@ def test_asset_metadata_validation_and_external_creation(monkeypatch: pytest.Mon
     )
     assert new.kind == "external"
     assert create.call_args.args[4].display_order == 4
-    service.create_external_asset(database, external_payload(), commit=False)
+    # Omitting attribution falls back to the source URL host so DB constraints stay satisfied.
+    host_fallback = service.create_external_asset(
+        database,
+        ExternalAssetCreate(
+            image_url="https://images.example.test/leaf.jpg",
+            source_url="https://example.test/source",
+        ),
+        commit=False,
+    )
+    assert host_fallback.attribution == "example.test"
     database.flush.side_effect = SQLAlchemyError("offline")
     with pytest.raises(SQLAlchemyError):
         service.create_external_asset(database, external_payload())

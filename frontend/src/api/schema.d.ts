@@ -5741,7 +5741,7 @@ export interface components {
         /** ExternalAssetCreate */
         ExternalAssetCreate: {
             /** Attribution */
-            attribution: string;
+            attribution?: string | null;
             /** Image Url */
             image_url: string;
             /** Licence Label */
@@ -5797,7 +5797,7 @@ export interface components {
         /** ExternalCoverWrite */
         ExternalCoverWrite: {
             /** Attribution */
-            attribution: string;
+            attribution?: string | null;
             /** Image Url */
             image_url: string;
             /** Licence Label */
@@ -5815,7 +5815,7 @@ export interface components {
         /** ExternalImageCreate */
         ExternalImageCreate: {
             /** Attribution */
-            attribution: string;
+            attribution?: string | null;
             /** Caption */
             caption?: string | null;
             /** Display Order */
@@ -5872,7 +5872,7 @@ export interface components {
         /** ExternalImageUpdate */
         ExternalImageUpdate: {
             /** Attribution */
-            attribution: string;
+            attribution?: string | null;
             /** Caption */
             caption?: string | null;
             /** Display Order */

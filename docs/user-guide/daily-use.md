@@ -151,11 +151,8 @@ photos of your seed lots, sowings, plants, groups and harvests stay with those r
 3. In the **Set identity cover** dialog, choose where the image comes from:
    - **Upload local image**: choose an **Image file** (JPEG, PNG, or WebP; maximum 25 MiB).
    - **Use external image**: paste the **Image URL** (the image itself) and the **Source/page URL**
-     (the page where you found it), fill in **Attribution** (the creator or source credit), and,
-     if the source gives one, the **Licence label** and **Licence URL**. Keep **Save a local copy
-     in Florabase** ticked so Florabase keeps its own copy of the image, then tick the privacy
-     notice to confirm that showing an external image lets that image's host see your network
-     address.
+     (the page where you found it), then tick the privacy notice. Florabase downloads and stores a
+     protected local copy automatically while keeping the source URL recorded.
 4. Click **Save cover**.
 
 To replace the image later, click **Change cover**; to drop it, click **Remove cover**. Removing a
@@ -173,8 +170,9 @@ external reference:
   narrow by **Source** (`Local images` or `External references`), **Record links** (`Linked media`
   or `Unlinked media`) or **Target** (the kind of record it is attached to).
 - Click **Add new media** to add an image to the library: under **Media source** choose `Local
-  image` (then pick an **Image file**) or `External reference` (then fill in **Image URL**,
-  **Source page URL** and **Attribution**), add an optional **Title**, and click **Save media**.
+  image` (then pick an **Image file**) or `External reference` (then fill in **Image URL** and
+  **Source page URL** — Florabase downloads and stores a protected local copy automatically), add an
+  optional **Title**, and click **Save media**.
 - Click an image to preview it, then click **Open media details** to see its details page. There
   you can click **Link to another record** to attach the same image to another record, **Set as
   primary** for one of its linked records, or, once nothing uses it any more, **Delete media

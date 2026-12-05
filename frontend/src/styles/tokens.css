@@ -156,7 +156,8 @@
   --info: #9bc5e0;
   --focus-ring: #9bc5e0;
   --overlay-backdrop: rgb(0 0 0 / 64%);
-  --elevation-overlay: 0 8px 32px rgb(0 0 0 / 32%);
+  --elevation-overlay:
+    0 0 0 1px rgb(255 255 255 / 7%), 0 4px 14px rgb(0 0 0 / 20%);
   --rail-background: #141310;
   --rail-text: #eee9dd;
   --rail-text-muted: #c4bba8;
@@ -224,7 +225,8 @@
   --info: #9bc5e0;
   --focus-ring: #9bc5e0;
   --overlay-backdrop: rgb(0 0 0 / 64%);
-  --elevation-overlay: 0 8px 32px rgb(0 0 0 / 32%);
+  --elevation-overlay:
+    0 0 0 1px rgb(255 255 255 / 7%), 0 4px 14px rgb(0 0 0 / 20%);
   --rail-background: #0d1217;
   --rail-text: #e3ebf3;
   --rail-text-muted: #b2c2d0;
@@ -332,7 +334,8 @@
   --info: #8db6e2;
   --focus-ring: #8db6e2;
   --overlay-backdrop: rgb(0 0 0 / 64%);
-  --elevation-overlay: 0 12px 40px rgb(0 0 0 / 50%), 0 2px 6px rgb(0 0 0 / 30%);
+  --elevation-overlay:
+    0 0 0 1px rgb(255 255 255 / 7%), 0 4px 14px rgb(0 0 0 / 20%);
   --rail-background: #080b0a;
   --rail-text: #e5ebe6;
   --rail-text-muted: #aeb9b1;
@@ -379,7 +382,8 @@
     --info: #9bc5e0;
     --focus-ring: #9bc5e0;
     --overlay-backdrop: rgb(0 0 0 / 64%);
-    --elevation-overlay: 0 8px 32px rgb(0 0 0 / 32%);
+    --elevation-overlay:
+      0 0 0 1px rgb(255 255 255 / 7%), 0 4px 14px rgb(0 0 0 / 20%);
   }
 }
 

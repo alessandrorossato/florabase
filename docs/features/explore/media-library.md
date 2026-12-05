@@ -137,14 +137,15 @@ of saved bytes only and retains URL, attribution, links, captions/order, primary
 An absent copy returns to the existing external opt-in policy. BotanicalIdentity's acknowledged
 Botany cover permission remains separate and never authorizes automatic remote loads in Collection.
 
-**Settings → Media** (`MEDIA-SETTINGS-001`) stores installation-wide defaults in the
-`application_settings` singleton. *Pre-select "Save a local copy"* (default on, as before) only sets
-the initial state of the **Save a local copy in Florabase** choice in the Media, Photos and identity
-cover forms; the fetch still happens only when the owner saves that image with the choice selected,
-and Florabase never fetches remote images on its own, in the background or on import. Default
-attribution, licence label and licence URL prefill only the owner's own uploads (Media library and
-record Photos, which now also accept `licence_label`/`licence_url` form fields); external references
-keep their author's credit and are never prefilled. Every prefilled value stays editable per upload.
+**Settings → Media** (`UI-POLISH-007`, superseding `MEDIA-SETTINGS-001` form inputs) explains the
+fixed media storage policy. Adding an external image URL in Media, Photos or identity covers always
+triggers the guarded backend fetch to store a protected local copy in Florabase, while recording the
+source URL automatically; the link-only vs. local-copy toggle has been removed from the UI. Existing
+link-only media stay as they are (no backfill, no background fetch), and Florabase never fetches
+remote images on its own or on import. Attribution and licence inputs are no longer collected in the
+UI; any attribution or licence metadata already stored remains in the database, in data exports, and
+read-only in media details. The four `media_*` columns in the `application_settings` singleton
+remain in place unused by the UI (no schema migration).
 
 ### Fetch safety and snapshot concurrency
 

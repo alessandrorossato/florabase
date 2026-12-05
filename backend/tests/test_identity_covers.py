@@ -87,11 +87,11 @@ def test_external_cover_schema_requires_explicit_privacy_and_safe_metadata() -> 
         {"image_url": "https://127.0.0.1/flower.jpg"},
         {"source_url": "https://photos.internal/flower"},
         {"licence_url": "https://licence-server/terms"},
-        {"attribution": " "},
         {"privacy_acknowledged": False},
     ):
         with pytest.raises(ValidationError):
             external_payload(**changes)
+    assert external_payload(attribution=" ").attribution is None
     assert external_payload().licence_label is None
 
 

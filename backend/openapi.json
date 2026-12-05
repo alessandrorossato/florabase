@@ -6064,10 +6064,16 @@
         "additionalProperties": false,
         "properties": {
           "attribution": {
-            "maxLength": 2000,
-            "minLength": 1,
-            "title": "Attribution",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution"
           },
           "image_url": {
             "maxLength": 2048,
@@ -6117,7 +6123,6 @@
           }
         },
         "required": [
-          "attribution",
           "image_url",
           "source_url"
         ],
@@ -6245,10 +6250,16 @@
         "additionalProperties": false,
         "properties": {
           "attribution": {
-            "maxLength": 2000,
-            "minLength": 1,
-            "title": "Attribution",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution"
           },
           "image_url": {
             "maxLength": 2048,
@@ -6293,7 +6304,6 @@
         "required": [
           "image_url",
           "source_url",
-          "attribution",
           "privacy_acknowledged"
         ],
         "title": "ExternalCoverWrite",
@@ -6303,10 +6313,16 @@
         "additionalProperties": false,
         "properties": {
           "attribution": {
-            "maxLength": 2000,
-            "minLength": 1,
-            "title": "Attribution",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution"
           },
           "caption": {
             "anyOf": [
@@ -6345,7 +6361,6 @@
           }
         },
         "required": [
-          "attribution",
           "image_url",
           "source_url"
         ],
@@ -6466,10 +6481,16 @@
         "additionalProperties": false,
         "properties": {
           "attribution": {
-            "maxLength": 2000,
-            "minLength": 1,
-            "title": "Attribution",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution"
           },
           "caption": {
             "anyOf": [
@@ -6508,7 +6529,6 @@
           }
         },
         "required": [
-          "attribution",
           "image_url",
           "source_url"
         ],
