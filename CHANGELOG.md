@@ -5,6 +5,103 @@ Notable changes to Florabase, newest first. Versions follow the
 [docs/progress.md](docs/progress.md); this file lists what an operator of an installation needs
 to know.
 
+## v0.1.0-beta.12 — 2026-12-05
+
+Prerelease of the private beta series: changes since `v0.1.0-beta.11`. Four database migrations
+(Alembic `20261125_0050` → `20261129_0054`: `20261128_0051_identification_history`,
+`20261129_0052_material_movements`, `20261129_0053_crosses`, and `20261129_0054_acquisitions`),
+applied automatically on start. PostgreSQL moves from `18.6-alpine-florabase.6` to
+`18.6-alpine-florabase.7` (same PostgreSQL 18.6 cluster layout with Alpine security fixes; data
+directory compatible, no dump/restore required), and `compose.yaml` is unchanged (still `:latest`
+tags). Take `compose.yaml` from the `v0.1.0-beta.12` tag, not from `main`.
+
+**Upgrading from `v0.1.0-beta.11`:** take a paired backup first (this release applies four
+database migrations), then run an update (pull and redeploy) in your Compose manager; it pulls the
+new `:latest` `backend`, `frontend` and `florabase-postgres` images. Because the Alembic revision
+changes, the deploy step writes and verifies an automatic pre-upgrade dump before applying the
+four migrations; first start may take longer on large collections. Your existing `compose.yaml`
+keeps working unchanged, and no new host folders, volume mounts or settings are required. Android:
+update the app from the GitHub Release (Obtainium with prereleases included); local debug builds
+install as a separate app (`io.github.alessandrorossato.florabase.debug`) and are not updated by
+Obtainium.
+
+### Added
+
+- **Full data export (`DATA-EXPORT-001`):** **Tools → Import / Export** adds a full ZIP archive
+  export of your collection tables (UTF-8 CSV) with an optional copy of your photos and a
+  pre-download summary. Exports are for portable data access and analysis, not a replacement for
+  paired database backups. See [docs/features/tools/import-export.md](docs/features/tools/import-export.md).
+- **Identification history and provisional names (`IDENTIFICATION-001`):** Plant, Plant group,
+  Seed lot and Cuttings records keep an append-only history of botanical identifications with
+  optional provisional qualifiers (`cf.`, `aff.`, `s.l.`, `s.str.`) and a **Re-identify…** flow,
+  preserving the original received name alongside later determinations.
+- **Unified dated Move and movement history (`MOVE-001`):** Plant, Plant group, Seed lot, Sowing,
+  Stored material and Cuttings share a dated Move dialog, a Moves history card, bulk move support
+  (including Cuttings), and a warned location-correction option when fixing a typo rather than
+  recording a move.
+- **Crosses and two-parent pedigree (`CROSS-001`):** record pollinations between plants (or
+  external pollen parents), link harvested seed lots to their cross, and inspect a multi-generation
+  two-parent pedigree on Plants, Plant groups and Seed lots.
+- **Acquisitions, provenance and accession numbers (`ACQUISITION-001`):** **Sourcing →
+  Acquisitions** tracks how material entered the collection (wild, garden, cultivated, unknown),
+  collector and permit details, and configurable gap-free accession numbers (`{year}-{seq}`),
+  inherited down primary lineage and shown on printed labels.
+- **Browsable local WFO botanical catalogue (`CATALOG-001`):** browse your local World Flora Online
+  index by family, genus and taxon or prefix search, and add up to 200 botanical identities in one
+  step with automatic WCVP v16 linking and native-range enrichment when an exact unambiguous match
+  exists (flagging entries that need review). See [docs/user-guide/reference-data.md](docs/user-guide/reference-data.md).
+- **Native QR label scanner (`MOBILE-005`):** the Android app adds an offline on-device QR scanner
+  (**Scan label** in **Record** and launcher shortcut) with a quick-action bench sheet to open,
+  log care, or move scanned records without leaving the bench. See [docs/operate/mobile.md](docs/operate/mobile.md).
+- **Camera capture and Android "Share to Florabase" (`MOBILE-006`):** photo uploads and Media add a
+  direct **Take photo** camera option alongside the file picker, and sharing an image from another
+  Android app opens a Florabase sheet to attach it to a matching record (including via QR scan).
+  See [docs/operate/mobile.md](docs/operate/mobile.md).
+- **Guarded deletion of mistaken material records (`RECORD-DELETE-001`):** Plant, Plant group, Seed
+  lot, Sowing and Cuttings detail pages add **Delete permanently** (in the **Actions** menu) to
+  remove mistaken records when nothing depends on them; records with descendants, harvests,
+  movements or other dependents are refused with a list of blockers (and a prompt to reverse
+  propagation when applicable).
+- **Request identifier correlation (`ENG-04`):** every HTTP response carries an `X-Request-ID`
+  header logged by nginx and the backend, and unexpected server errors show a copyable error
+  reference in the interface so operators can match browser errors to container logs. See
+  [docs/operate/installation.md](docs/operate/installation.md).
+
+### Changed
+
+- **Media and photo forms (`UI-POLISH-007`):** images added from external links are now always
+  stored as a protected local copy (the link-only option is removed), and licence and attribution
+  inputs are no longer asked on media, photo, cover or **Settings → Media** forms; previously
+  stored licence and attribution metadata is kept in the database, exports and read-only media
+  details.
+- **Buttons, menus, overlays and dark-mode shadows (`UI-POLISH-007`):** delete buttons across
+  collection and reference pages move into the **Actions** menus behind a unified confirmation
+  dialog with blocker feedback, detail action bars are trimmed to frequent inline actions with the
+  rest in **Actions**, menus and pickers dismiss on outside tap or Escape, and dark-theme overlay
+  shadows are softened.
+- **Android bottom bar (`MOBILE-006`):** bottom-bar workspace buttons navigate directly to each
+  workspace (with a phone-only **Saved views** pill in the section strip) instead of opening an
+  extra modal sheet, and Android tap-highlight flashes are removed.
+- **Frontend internationalisation foundation (`I18N-001`):** user-facing strings are moved into
+  precompiled English message catalogs with locale-aware date, number and plural formatting,
+  preparing the interface for future translations without changing visible behaviour.
+- **API note (`RECORD-DELETE-001`):** `DELETE /api/v1/vegetative-lots/{id}` now returns error code
+  `record_has_dependents` (with structured `{kind, count}` blockers) instead of
+  `cutting_reference_conflict`, matching all other material record delete routes.
+
+### Fixed
+
+- **Read-only demo notices (`I18N-001`):** fixed a subscription timing issue where read-only demo
+  mode notices could be missed on initial render.
+
+### Security
+
+- **Alpine OpenSSL and BusyBox updates (`BETA-SECURITY-001`):** pinned `libssl3`/`libcrypto3`
+  `3.5.10-r0` and `busybox`/`busybox-binsh`/`ssl_client` `1.37.0-r32` across the `backend`,
+  `frontend` and `florabase-postgres` (`18.6-alpine-florabase.7`) images to resolve
+  `CVE-2026-107494`, `CVE-2026-124709` and `CVE-2026-140044`, and re-pinned the reproduced
+  PostgreSQL `.7` image digest after an upstream Alpine package republish.
+
 ## v0.1.0-beta.11 — 2026-11-28
 
 Prerelease of the private beta series: changes since `v0.1.0-beta.10`. No database migrations
