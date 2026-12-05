@@ -461,9 +461,10 @@ def test_deterministic_active_first_list_keeps_inactive_and_no_delete(
         ("active", "Zeta plant"),
         ("lost", "alpha plant"),
     ]
+    # ADR 0017: DELETE exists and requires CSRF (cookie-only request is rejected with 403).
     assert (
         request("DELETE", f"/api/v1/seed-lots/{first[0]['id']}", headers={"cookie": cookie})[0]
-        == 405
+        == 403
     )
     with Session(bind=database_connection, join_transaction_mode="create_savepoint") as database:
         assert database.scalar(select(func.count()).select_from(SeedLot)) == 3

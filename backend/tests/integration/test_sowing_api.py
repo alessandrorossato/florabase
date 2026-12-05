@@ -593,8 +593,9 @@ def test_deterministic_active_date_precision_label_order_and_history(
     status_code, _, body = request("GET", "/api/v1/sowings", headers={"cookie": cookie})
     assert status_code == 200
     assert [item["label"] for item in body] == ["Day", "Month", "Year", "Undated", "History"]
+    # ADR 0017: DELETE exists and requires CSRF (cookie-only request is rejected with 403).
     assert (
-        request("DELETE", f"/api/v1/sowings/{body[0]['id']}", headers={"cookie": cookie})[0] == 405
+        request("DELETE", f"/api/v1/sowings/{body[0]['id']}", headers={"cookie": cookie})[0] == 403
     )
 
 
