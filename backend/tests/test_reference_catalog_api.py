@@ -257,6 +257,7 @@ def test_bulk_add_unit_paths_for_enrichment_conflicts_and_rollbacks(tmp_path: Pa
         patch.object(enrichment_service, "propose", return_value=proposal),
         patch.object(enrichment_service, "current_ids", return_value=[]),
         patch.object(enrichment_service, "apply", return_value=application),
+        patch.object(bulk, "apply_wcvp_origin_distribution_if_empty", return_value="applied"),
     ):
         resp = bulk.bulk_add_from_catalog(
             db,
@@ -279,6 +280,7 @@ def test_bulk_add_unit_paths_for_enrichment_conflicts_and_rollbacks(tmp_path: Pa
     assert resp.summary.needs_review == 1
     assert resp.summary.failed == 2
     assert resp.results[0].native_range_status == "applied"
+    assert resp.results[0].origin_distribution_status == "applied"
     assert resp.results[0].applied_place_count == 1
     assert resp.results[2].wcvp_classifier_outcome == "no_match"
 
@@ -315,6 +317,11 @@ def test_bulk_add_unit_paths_for_enrichment_conflicts_and_rollbacks(tmp_path: Pa
             "apply",
             side_effect=EnrichmentConflictError("withdrawn"),
         ),
+        patch.object(
+            bulk,
+            "apply_wcvp_origin_distribution_if_empty",
+            side_effect=["not_available", "skipped_non_empty", RuntimeError("origin fail")],
+        ),
     ):
         resp2 = bulk.bulk_add_from_catalog(
             db2,
@@ -335,8 +342,11 @@ def test_bulk_add_unit_paths_for_enrichment_conflicts_and_rollbacks(tmp_path: Pa
     ]
     assert resp2.results[0].existing_identity_id == existing_conflict_id
     assert resp2.results[1].native_range_status == "failed"
+    assert resp2.results[1].origin_distribution_status == "not_available"
     assert resp2.results[2].native_range_status == "no_mappable_ranges"
+    assert resp2.results[2].origin_distribution_status == "skipped_non_empty"
     assert resp2.results[3].native_range_status == "skipped_non_empty"
+    assert resp2.results[3].origin_distribution_status == "failed"
 
     # WCVP preparing & apply_native_range=False paths
     preparing_wcvp = MagicMock(spec=WcvpSource)

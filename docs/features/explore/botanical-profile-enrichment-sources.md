@@ -1,13 +1,41 @@
-# BOTANY-003 source decisions — 2026-10-09
+# BOTANY-003 source decisions — updated 2026-12-05
 
-> Summary: Source evaluation and licensing decisions for BOTANY-003 profile enrichment.
+> Summary: Source evaluation and licensing decisions for BOTANY-003 local WCVP profile enrichment.
 
-The existing two-field content contract is approved. These decisions distinguish content eligibility
-from secure acquisition and from implemented product behavior. BOTANY-003 remains **planned**.
-The exact WFO / Flora of China description source remains blocked. A later bounded alternative-source
-review approved only three Kew SEPASAL / Flora Zambesiaca records; see the [current bounded decision](../../archive/BOTANY-003/botany-003-audit.md#35-final-bounded-official-source-fallback--2026-10-09).
+On **2026-12-05**, following the `ENRICHMENT-004` feasibility study, Florabase adopted **Option A**
+for 1.0:
 
-## Flora of China description: SOURCE_BLOCKED
+- **BOTANY-003 (re-scoped, `best-effort`, offline):** local Kew WCVP `geographic_area` →
+  `BotanicalProfile.origin_distribution` (verbatim normalized proposal/Apply, plus empty-only
+  catalogue auto-fill under [ADR 0016](../../decisions/0016-catalog-auto-enrichment.md)),
+  display-only `lifeform_description` and `climate_description` read at request time from the local
+  WCVP index, and generic relational provenance across all five profile text fields.
+- **WFO / Flora of China:** TLS on `files.worldfloraonline.org` was fixed by 2026-12, but Flora of
+  China remains **deferred** due to low collection coverage (~6.3%). Its historical investigation
+  and the three-record Kew SEPASAL / Flora Zambesiaca fallback audit remain preserved in
+  [botany-003-audit.md](../../archive/BOTANY-003/botany-003-audit.md).
+- **Online descriptions/media (`ENRICHMENT-004`):** opt-in, on-demand online sources (Wikipedia /
+  Wikidata / Wikimedia Commons) remain a separate feature building on the generic provenance tables
+  introduced by BOTANY-003.
+
+## Kew WCVP fields: APPROVED (implemented in BOTANY-003)
+
+- **Provider / Dataset:** Royal Botanic Gardens, Kew — World Checklist of Vascular Plants (`v16`
+  default, DOI `10.34885/egs6-cp24`; `v15` explicit CLI snapshot, DOI `10.34885/rvc3-4d77`).
+- **Licence:** **CC BY 3.0** (`https://creativecommons.org/licenses/by/3.0/`).
+- **Approved writable field:** `wcvp_names.csv.geographic_area` → `BotanicalProfile.origin_distribution`
+  (verbatim plain text after existing profile whitespace/control-character normalization, resolving
+  synonym links to the accepted taxon; empty values report `not_available`).
+- **Approved display-only reference traits:** `wcvp_names.csv.lifeform_description` ("Life form")
+  and `wcvp_names.csv.climate_description` ("Climate"), read at request time from the local SQLite
+  index with Kew WCVP + CC BY 3.0 source links; never copied into Postgres or into
+  `cultivation`/`warnings`.
+
+---
+
+*Historical 2026-10-09 source-audit record preserved below for reference:*
+
+## Flora of China description: deferred (TLS fixed 2026-12; 6.3% coverage)
 
 - Provider: World Flora Online; original source: Flora of China / Missouri Botanical Garden,
   Harvard University Herbaria and the treatment's named contributors.

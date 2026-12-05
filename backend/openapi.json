@@ -2927,6 +2927,21 @@
       "BotanicalProfilePut": {
         "additionalProperties": false,
         "properties": {
+          "clear_attribution_fields": {
+            "items": {
+              "enum": [
+                "description",
+                "origin_distribution",
+                "cultivation",
+                "uses",
+                "warnings"
+              ],
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Clear Attribution Fields",
+            "type": "array"
+          },
           "cultivation": {
             "anyOf": [
               {
@@ -2993,6 +3008,23 @@
       },
       "BotanicalProfileResponse": {
         "properties": {
+          "attributions": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ProfileFieldAttributionResponse"
+            },
+            "description": "Active source attribution per populated text field, keyed by profile field name.",
+            "propertyNames": {
+              "enum": [
+                "description",
+                "origin_distribution",
+                "cultivation",
+                "uses",
+                "warnings"
+              ]
+            },
+            "title": "Attributions",
+            "type": "object"
+          },
           "botanical_identity_id": {
             "format": "uuid",
             "title": "Botanical Identity Id",
@@ -3636,6 +3668,19 @@
               "failed"
             ],
             "title": "Native Range Status",
+            "type": "string"
+          },
+          "origin_distribution_status": {
+            "default": "not_applicable",
+            "enum": [
+              "applied",
+              "skipped_by_option",
+              "skipped_non_empty",
+              "not_available",
+              "not_applicable",
+              "failed"
+            ],
+            "title": "Origin Distribution Status",
             "type": "string"
           },
           "requested_wfo_id": {
@@ -13418,6 +13463,89 @@
         "title": "OrderUpdate",
         "type": "object"
       },
+      "OriginDistributionProposalResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "action_required": {
+            "anyOf": [
+              {
+                "enum": [
+                  "apply",
+                  "replace"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action Required"
+          },
+          "current_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Value"
+          },
+          "current_value_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Value Hash"
+          },
+          "proposed_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposed Value"
+          },
+          "proposed_value_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposed Value Hash"
+          },
+          "status": {
+            "enum": [
+              "available",
+              "unchanged",
+              "not_available"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "current_value",
+          "current_value_hash",
+          "proposed_value",
+          "proposed_value_hash",
+          "action_required"
+        ],
+        "title": "OriginDistributionProposalResponse",
+        "type": "object"
+      },
       "OriginatingPlantGroupSummary": {
         "properties": {
           "botanical_identity": {
@@ -16042,6 +16170,333 @@
           "botanical_identity"
         ],
         "title": "ProducerPlantSummary",
+        "type": "object"
+      },
+      "ProfileFieldApplicationResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "apply",
+              "replace"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "applied_at": {
+            "format": "date-time",
+            "title": "Applied At",
+            "type": "string"
+          },
+          "applied_value_hash": {
+            "title": "Applied Value Hash",
+            "type": "string"
+          },
+          "attribution_text": {
+            "title": "Attribution Text",
+            "type": "string"
+          },
+          "botanical_identity_id": {
+            "format": "uuid",
+            "title": "Botanical Identity Id",
+            "type": "string"
+          },
+          "field": {
+            "enum": [
+              "description",
+              "origin_distribution",
+              "cultivation",
+              "uses",
+              "warnings"
+            ],
+            "title": "Field",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "licence_label": {
+            "title": "Licence Label",
+            "type": "string"
+          },
+          "licence_url": {
+            "title": "Licence Url",
+            "type": "string"
+          },
+          "previous_value_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Value Hash"
+          },
+          "provider": {
+            "const": "wcvp",
+            "title": "Provider",
+            "type": "string"
+          },
+          "retrieved_at": {
+            "format": "date-time",
+            "title": "Retrieved At",
+            "type": "string"
+          },
+          "source_checksum": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Checksum"
+          },
+          "source_record_id": {
+            "title": "Source Record Id",
+            "type": "string"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "source_version": {
+            "title": "Source Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "botanical_identity_id",
+          "field",
+          "provider",
+          "source_record_id",
+          "source_version",
+          "source_checksum",
+          "retrieved_at",
+          "applied_at",
+          "applied_value_hash",
+          "previous_value_hash",
+          "action",
+          "licence_label",
+          "licence_url",
+          "attribution_text",
+          "source_url",
+          "language"
+        ],
+        "title": "ProfileFieldApplicationResponse",
+        "type": "object"
+      },
+      "ProfileFieldApplyRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "apply",
+              "replace"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "expected_current_hash": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Current Hash"
+          },
+          "expected_link_version": {
+            "format": "uuid",
+            "title": "Expected Link Version",
+            "type": "string"
+          },
+          "expected_source_checksum": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Expected Source Checksum",
+            "type": "string"
+          },
+          "expected_source_record_id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Expected Source Record Id",
+            "type": "string"
+          },
+          "field": {
+            "enum": [
+              "description",
+              "origin_distribution",
+              "cultivation",
+              "uses",
+              "warnings"
+            ],
+            "title": "Field",
+            "type": "string"
+          },
+          "provider": {
+            "const": "wcvp",
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "provider",
+          "action",
+          "expected_link_version",
+          "expected_source_record_id",
+          "expected_source_checksum"
+        ],
+        "title": "ProfileFieldApplyRequest",
+        "type": "object"
+      },
+      "ProfileFieldApplyResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "application": {
+            "$ref": "#/components/schemas/ProfileFieldApplicationResponse"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/BotanicalProfileResponse"
+          }
+        },
+        "required": [
+          "profile",
+          "application"
+        ],
+        "title": "ProfileFieldApplyResponse",
+        "type": "object"
+      },
+      "ProfileFieldAttributionResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "application_id": {
+            "format": "uuid",
+            "title": "Application Id",
+            "type": "string"
+          },
+          "applied_at": {
+            "format": "date-time",
+            "title": "Applied At",
+            "type": "string"
+          },
+          "attribution_text": {
+            "title": "Attribution Text",
+            "type": "string"
+          },
+          "field": {
+            "enum": [
+              "description",
+              "origin_distribution",
+              "cultivation",
+              "uses",
+              "warnings"
+            ],
+            "title": "Field",
+            "type": "string"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "licence_label": {
+            "title": "Licence Label",
+            "type": "string"
+          },
+          "licence_url": {
+            "title": "Licence Url",
+            "type": "string"
+          },
+          "modified": {
+            "title": "Modified",
+            "type": "boolean"
+          },
+          "provider": {
+            "const": "wcvp",
+            "title": "Provider",
+            "type": "string"
+          },
+          "source_checksum": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Checksum"
+          },
+          "source_record_id": {
+            "title": "Source Record Id",
+            "type": "string"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "source_version": {
+            "title": "Source Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "application_id",
+          "provider",
+          "source_record_id",
+          "source_version",
+          "source_checksum",
+          "licence_label",
+          "licence_url",
+          "attribution_text",
+          "source_url",
+          "language",
+          "applied_at",
+          "modified"
+        ],
+        "title": "ProfileFieldAttributionResponse",
         "type": "object"
       },
       "PropagationAttemptDetail": {
@@ -27099,6 +27554,57 @@
         "title": "VegetativeLotUpdate",
         "type": "object"
       },
+      "WcvpEnrichmentSourceInfo": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution_text": {
+            "title": "Attribution Text",
+            "type": "string"
+          },
+          "checksum": {
+            "title": "Checksum",
+            "type": "string"
+          },
+          "licence_label": {
+            "title": "Licence Label",
+            "type": "string"
+          },
+          "licence_url": {
+            "title": "Licence Url",
+            "type": "string"
+          },
+          "provider": {
+            "const": "wcvp",
+            "default": "wcvp",
+            "title": "Provider",
+            "type": "string"
+          },
+          "retrieved_at": {
+            "format": "date-time",
+            "title": "Retrieved At",
+            "type": "string"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "checksum",
+          "retrieved_at",
+          "licence_label",
+          "licence_url",
+          "attribution_text",
+          "source_url"
+        ],
+        "title": "WcvpEnrichmentSourceInfo",
+        "type": "object"
+      },
       "WcvpLinkResponse": {
         "properties": {
           "confirmed_at": {
@@ -27152,6 +27658,156 @@
           "checksum"
         ],
         "title": "WcvpLinkWrite",
+        "type": "object"
+      },
+      "WcvpProfileEnrichmentResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "link_stale": {
+            "default": false,
+            "title": "Link Stale",
+            "type": "boolean"
+          },
+          "link_version": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link Version"
+          },
+          "linked": {
+            "title": "Linked",
+            "type": "boolean"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "origin_distribution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OriginDistributionProposalResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "preparing": {
+            "default": false,
+            "title": "Preparing",
+            "type": "boolean"
+          },
+          "resolved_taxon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WcvpResolvedTaxonInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WcvpEnrichmentSourceInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "traits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WcvpReferenceTraitsResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "available",
+          "linked"
+        ],
+        "title": "WcvpProfileEnrichmentResponse",
+        "type": "object"
+      },
+      "WcvpReferenceTraitsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "climate_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Climate Description"
+          },
+          "lifeform_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lifeform Description"
+          }
+        },
+        "title": "WcvpReferenceTraitsResponse",
+        "type": "object"
+      },
+      "WcvpResolvedTaxonInfo": {
+        "additionalProperties": false,
+        "properties": {
+          "external_id": {
+            "title": "External Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "powo_id": {
+            "title": "Powo Id",
+            "type": "string"
+          },
+          "resolved_via_synonym": {
+            "title": "Resolved Via Synonym",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "external_id",
+          "name",
+          "powo_id",
+          "resolved_via_synonym"
+        ],
+        "title": "WcvpResolvedTaxonInfo",
         "type": "object"
       },
       "WfoCandidate": {
@@ -30905,6 +31561,159 @@
           }
         },
         "summary": "Put",
+        "tags": [
+          "botanical profiles"
+        ]
+      }
+    },
+    "/api/v1/botanical-identities/{botanical_identity_id}/profile/enrichment/apply": {
+      "post": {
+        "operationId": "applyProfileFieldEnrichment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "botanical_identity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Botanical Identity Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileFieldApplyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileFieldApplyResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
+          },
+          "404": {
+            "description": "Botanical identity not found"
+          },
+          "409": {
+            "description": "Proposal, link or profile state changed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "description": "Reference source unavailable"
+          }
+        },
+        "summary": "Apply Enrichment",
+        "tags": [
+          "botanical profiles"
+        ]
+      }
+    },
+    "/api/v1/botanical-identities/{botanical_identity_id}/profile/enrichment/wcvp": {
+      "get": {
+        "operationId": "getWcvpProfileEnrichment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "botanical_identity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Botanical Identity Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WcvpProfileEnrichmentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "404": {
+            "description": "Botanical identity not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Read Wcvp Enrichment",
         "tags": [
           "botanical profiles"
         ]

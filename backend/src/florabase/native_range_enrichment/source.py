@@ -50,6 +50,7 @@ class Release:
     citation: str
     member_sizes: tuple[int, int, int]
     license: str = LICENSE
+    doi_url: str = "https://doi.org/10.34885/egs6-cp24"
 
 
 RELEASES = MappingProxyType(
@@ -60,6 +61,7 @@ RELEASES = MappingProxyType(
             ARCHIVE_SHA256,
             CITATION,
             (17_827, 298_218_467, 141_066_449),
+            doi_url="https://doi.org/10.34885/rvc3-4d77",
         ),
         "16": Release(
             "16",
@@ -69,6 +71,7 @@ RELEASES = MappingProxyType(
             "Facilitated by the Royal Botanic Gardens, Kew. [WWW document] "
             "URL https://doi.org/10.34885/egs6-cp24 [accessed 04 Jun 2026].",
             (18_112, 300_826_661, 141_657_561),
+            doi_url="https://doi.org/10.34885/egs6-cp24",
         ),
     }
 )
@@ -81,6 +84,44 @@ def reviewed_release(version: str) -> Release:
         raise ValueError("Unreviewed WCVP version") from error
 
 
+# Prior v1 layout written before BOTANY-003 added geographic_area, lifeform_description and
+# climate_description. Recognized only by snapshot.check_destination() for safe in-place upgrades.
+LEGACY_SCHEMA_V1: SchemaContract = frozenset(
+    {
+        ("table", "metadata", "metadata", "CREATE TABLE metadata(payload TEXT NOT NULL)"),
+        (
+            "table",
+            "taxa",
+            "taxa",
+            "CREATE TABLE taxa(external_id TEXT PRIMARY KEY, name TEXT NOT NULL, "
+            "authorship TEXT NOT NULL,rank TEXT NOT NULL, status TEXT NOT NULL, "
+            "accepted_id TEXT NOT NULL, powo_id TEXT NOT NULL,reviewed TEXT NOT NULL, "
+            "search_name TEXT NOT NULL COLLATE NOCASE)",
+        ),
+        ("index", "sqlite_autoindex_taxa_1", "taxa", None),
+        (
+            "table",
+            "distributions",
+            "distributions",
+            "CREATE TABLE distributions(locality_id TEXT PRIMARY KEY, "
+            "external_id TEXT NOT NULL, payload TEXT NOT NULL)",
+        ),
+        ("index", "sqlite_autoindex_distributions_1", "distributions", None),
+        (
+            "index",
+            "taxa_search",
+            "taxa",
+            "CREATE INDEX taxa_search ON taxa(search_name, external_id)",
+        ),
+        (
+            "index",
+            "distribution_taxon",
+            "distributions",
+            "CREATE INDEX distribution_taxon ON distributions(external_id, locality_id)",
+        ),
+    }
+)
+
 # The one layout native_range_enrichment.snapshot.build_index writes for every reviewed release.
 SCHEMA: SchemaContract = frozenset(
     {
@@ -92,7 +133,8 @@ SCHEMA: SchemaContract = frozenset(
             "CREATE TABLE taxa(external_id TEXT PRIMARY KEY, name TEXT NOT NULL, "
             "authorship TEXT NOT NULL,rank TEXT NOT NULL, status TEXT NOT NULL, "
             "accepted_id TEXT NOT NULL, powo_id TEXT NOT NULL,reviewed TEXT NOT NULL, "
-            "search_name TEXT NOT NULL COLLATE NOCASE)",
+            "search_name TEXT NOT NULL COLLATE NOCASE, geographic_area TEXT NOT NULL, "
+            "lifeform_description TEXT NOT NULL, climate_description TEXT NOT NULL)",
         ),
         ("index", "sqlite_autoindex_taxa_1", "taxa", None),
         (
@@ -148,6 +190,24 @@ class Taxon(BaseModel):
         )
 
 
+class TaxonProfileFacts(BaseModel):
+    """On-demand WCVP profile facts read from the local index; never copied into wcvp_links."""
+
+    model_config = ConfigDict(extra="forbid")
+    external_id: str
+    name: str
+    powo_id: str
+    status: str
+    accepted_id: str
+    resolved_external_id: str
+    resolved_name: str
+    resolved_powo_id: str
+    resolved_via_synonym: bool
+    geographic_area: str
+    lifeform_description: str
+    climate_description: str
+
+
 class SourceMetadata(BaseModel):
     """Frozen release evidence; retains v15 field defaults for historical records."""
 
@@ -193,6 +253,22 @@ class SourceMetadata(BaseModel):
         if timestamp.tzinfo is None:
             raise ValueError("Source retrieval timestamp requires a timezone")
         return value
+
+
+def is_legacy_v1_index_for_release(path: Path, version: WcvpVersion) -> bool:
+    """Return True iff ``path`` is a hardened prior-v1 WCVP index for ``version``."""
+    release = reviewed_release(version)
+    if not path.is_file() or path.stat().st_size > 2_000_000_000:
+        return False
+    try:
+        with closing(open_reference_index(path, LEGACY_SCHEMA_V1, "WCVP")) as connection:
+            row = connection.execute("SELECT payload FROM metadata").fetchone()
+            if row is None:
+                return False
+            metadata = SourceMetadata.model_validate_json(row[0])
+            return metadata.reviewed_release() == release
+    except OSError, sqlite3.Error, ValueError:
+        return False
 
 
 def file_identity(path: Path) -> tuple[int, int, int, int, int]:
@@ -298,6 +374,8 @@ class WcvpSource:
         try:
             return open_reference_index(self.path, SCHEMA, "WCVP")
         except UnsupportedIndexError as error:
+            if self.managed and self.release.version == "16" and is_index_preparing("wcvp_v16"):
+                raise SourcePreparingError(PREPARING_UNAVAILABLE_MESSAGE) from error
             raise SourceUnavailableError(
                 "The WCVP snapshot is not a supported index built by Florabase's WCVP builder."
             ) from error
@@ -498,6 +576,55 @@ class WcvpSource:
                 return Taxon.model_validate({k: row[k] for k in Taxon.model_fields})
         except (OSError, sqlite3.Error, ValueError) as error:
             raise SourceUnavailableError("The WCVP taxon cannot be read.") from error
+
+    def profile_facts(self, external_id: str) -> tuple[SourceMetadata, TaxonProfileFacts]:
+        try:
+            with closing(self._connect()) as connection:
+                metadata = self._read_metadata(connection)
+                row = connection.execute(
+                    "SELECT external_id, name, powo_id, status, accepted_id, "
+                    "geographic_area, lifeform_description, climate_description "
+                    "FROM taxa WHERE external_id=?",
+                    (external_id,),
+                ).fetchone()
+                if row is None:
+                    raise SourceUnavailableError(
+                        "The selected WCVP taxon is missing from the snapshot."
+                    )
+                accepted_id = str(row["accepted_id"])
+                resolved_via_synonym = bool(accepted_id and accepted_id != str(row["external_id"]))
+                source_row = row
+                if resolved_via_synonym:
+                    accepted_row = connection.execute(
+                        "SELECT external_id, name, powo_id, status, accepted_id, "
+                        "geographic_area, lifeform_description, climate_description "
+                        "FROM taxa WHERE external_id=?",
+                        (accepted_id,),
+                    ).fetchone()
+                    if accepted_row is None:
+                        raise SourceUnavailableError(
+                            "The accepted WCVP taxon is missing from the snapshot."
+                        )
+                    source_row = accepted_row
+                return (
+                    metadata,
+                    TaxonProfileFacts(
+                        external_id=str(row["external_id"]),
+                        name=str(row["name"]),
+                        powo_id=str(row["powo_id"]),
+                        status=str(row["status"]),
+                        accepted_id=accepted_id,
+                        resolved_external_id=str(source_row["external_id"]),
+                        resolved_name=str(source_row["name"]),
+                        resolved_powo_id=str(source_row["powo_id"]),
+                        resolved_via_synonym=resolved_via_synonym,
+                        geographic_area=str(source_row["geographic_area"]),
+                        lifeform_description=str(source_row["lifeform_description"]),
+                        climate_description=str(source_row["climate_description"]),
+                    ),
+                )
+        except (OSError, sqlite3.Error, ValueError) as error:
+            raise SourceUnavailableError("The WCVP profile facts cannot be read.") from error
 
     def distribution(self, external_id: str) -> list[dict[str, str]]:
         try:

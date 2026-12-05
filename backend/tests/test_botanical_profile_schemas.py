@@ -24,8 +24,13 @@ def test_profile_allows_partial_and_empty_replacement_payloads() -> None:
         "cultivation": None,
         "uses": None,
         "warnings": "Handle with gloves.",
+        "clear_attribution_fields": [],
     }
     assert BotanicalProfilePut().is_empty
+    assert BotanicalProfilePut(
+        origin_distribution="Manual text",
+        clear_attribution_fields=["origin_distribution", "origin_distribution"],
+    ).clear_attribution_fields == ["origin_distribution"]
 
 
 @pytest.mark.parametrize(

@@ -154,11 +154,13 @@ implementation is claimed. A taxonomic tree is not a phylogenetic tree; neither 
 This blocker does not prevent v1.0.0. Continue source
 research separately if desired, or select the user-provided-tree path after its own review.
 
-**BOTANY-003** remains `planned`: [source decisions](../features/explore/botanical-profile-enrichment-sources.md) record
-SOURCE_BLOCKED secure acquisition for the approved general-description path. WCVP geographic-area
-source approval and three individually approved alternative description records do not implement
-broad text enrichment or resolve its coverage gate. Manual profiles and delivered ENRICHMENT-001
-native ranges remain available. **BOTANY-004** source-reviewed cultivation/uses/warnings and
+**BOTANY-003** was re-scoped on 2026-12-05 (`best-effort`, Option A) and **implemented** as local
+offline Kew WCVP profile enrichment (`origin_distribution` proposals/Apply, catalogue empty-only
+fill under [ADR 0016](../decisions/0016-catalog-auto-enrichment.md), display-only Life form /
+Climate traits) plus the generic text-field provenance foundation (`botanical_profile_field_applications`
+and `botanical_profile_field_attributions`). WFO / Flora of China TLS was fixed by 2026-12 but
+remains deferred due to low coverage (~6.3%); opt-in online enrichment (`ENRICHMENT-004`) builds on
+the provenance tables separately. **BOTANY-004** source-reviewed cultivation/uses/warnings and
 **ENRICHMENT-002** automatic refresh stay DEFERRED; none blocks v1.0.0. Source access/rights
 constraints are prerequisites, not failed implementation, and must not be bypassed.
 

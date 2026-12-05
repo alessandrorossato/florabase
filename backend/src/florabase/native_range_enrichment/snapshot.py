@@ -28,6 +28,7 @@ from florabase.native_range_enrichment.source import (
     Taxon,
     WcvpSource,
     WcvpVersion,
+    is_legacy_v1_index_for_release,
     reviewed_release,
 )
 
@@ -95,12 +96,14 @@ def csv_rows(archive: ZipFile, name: str, fields: list[str]) -> Iterator[dict[st
 
 def check_destination(destination: Path, metadata: SourceMetadata) -> None:
     if destination.exists():
+        version = metadata.reviewed_release().version
         try:
-            WcvpSource(destination, metadata.reviewed_release().version).metadata()
+            WcvpSource(destination, version).metadata()
         except SourceUnavailableError as error:
-            raise ValueError(
-                "Refusing to overwrite an index of another or unknown release"
-            ) from error
+            if not is_legacy_v1_index_for_release(destination, version):
+                raise ValueError(
+                    "Refusing to overwrite an index of another or unknown release"
+                ) from error
 
 
 def publish_index(temporary: Path, destination: Path, metadata: SourceMetadata) -> None:
@@ -132,7 +135,9 @@ def build_index(
                 "authorship TEXT NOT NULL,"
                 "rank TEXT NOT NULL, status TEXT NOT NULL, accepted_id TEXT NOT NULL, "
                 "powo_id TEXT NOT NULL,"
-                "reviewed TEXT NOT NULL, search_name TEXT NOT NULL COLLATE NOCASE);"
+                "reviewed TEXT NOT NULL, search_name TEXT NOT NULL COLLATE NOCASE, "
+                "geographic_area TEXT NOT NULL, lifeform_description TEXT NOT NULL, "
+                "climate_description TEXT NOT NULL);"
                 "CREATE TABLE distributions(locality_id TEXT PRIMARY KEY, "
                 "external_id TEXT NOT NULL, payload TEXT NOT NULL);"
             )
@@ -151,7 +156,7 @@ def build_index(
                 if not taxon.external_id or not taxon.name:
                     raise ValueError("Missing WCVP identifier/name")
                 connection.execute(
-                    "INSERT INTO taxa VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "INSERT INTO taxa VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (
                         taxon.external_id,
                         taxon.name,
@@ -162,6 +167,9 @@ def build_index(
                         taxon.powo_id,
                         taxon.reviewed,
                         taxon.name.casefold(),
+                        row.get("geographic_area", ""),
+                        row.get("lifeform_description", ""),
+                        row.get("climate_description", ""),
                     ),
                 )
             for row in distributions:

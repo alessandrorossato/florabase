@@ -302,6 +302,7 @@ def update_botanical_identity(
 def delete_botanical_identity(database: Session, botanical_identity: BotanicalIdentity) -> None:
     lock_identity_writes(database)
     identity_id = botanical_identity.id
+    from florabase.botanical_profiles.model import BotanicalProfileFieldApplication
     from florabase.collection_photos.model import BotanicalIdentityCoverImage
     from florabase.native_range_enrichment.model import NativeRangeApplication
 
@@ -334,6 +335,11 @@ def delete_botanical_identity(database: Session, botanical_identity: BotanicalId
             select(func.count())
             .select_from(NativeRangeApplication)
             .where(NativeRangeApplication.identity_id == identity_id)
+        ),
+        database.scalar(
+            select(func.count())
+            .select_from(BotanicalProfileFieldApplication)
+            .where(BotanicalProfileFieldApplication.botanical_identity_id == identity_id)
         ),
         database.scalar(
             select(func.count())

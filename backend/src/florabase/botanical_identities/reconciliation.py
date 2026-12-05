@@ -44,6 +44,7 @@ from florabase.botanical_profiles.model import (
     BotanicalProfile,
     BotanicalProfileNativeRange,
 )
+from florabase.botanical_profiles.service import copy_profile_field_attributions_for_merge
 from florabase.collection_photos.model import BotanicalIdentityCoverImage
 from florabase.cuttings.model import PropagationAttempt, VegetativeLot
 from florabase.external_botany.model import ExternalTaxonLink
@@ -1389,6 +1390,15 @@ def merge_duplicate_identity(
                 if dup_val and dup_val.strip() and not (surv_val and surv_val.strip()):
                     setattr(surv_profile, field, dup_val)
                     copied_profile_fields.append(field)
+            if copied_profile_fields:
+                database.flush()
+                copy_profile_field_attributions_for_merge(
+                    database,
+                    duplicate.id,
+                    survivor.id,
+                    copied_profile_fields,
+                    now=now,
+                )
 
     surv_place_ids = set(
         database.scalars(

@@ -120,6 +120,7 @@ recommendation and await an explicit ruling.
 
 | ID | Work | Note |
 | --- | --- | --- |
+| BOTANY-003 | Local WCVP profile enrichment (`origin_distribution` proposals, catalogue empty-only fill, display-only traits) and generic text-field provenance foundation | Re-scoped 2026-12-05 (Option A) from `post-1.0` to `best-effort`; offline WCVP half (`ENRICHMENT-004` builds online enrichment on the same provenance tables) |
 | ENG-02 | Baseline security headers in the bundled nginx | |
 | ENG-03 | A test that every route requires authentication | Confirmed optional (`best-effort`) by operator decision on 2026-11-22 |
 | ENG-04 | Request identifier logging and an unhandled-error log | Delivered (`best-effort`); activates G-DIAG's logging clause |
@@ -137,7 +138,7 @@ recommendation and await an explicit ruling.
 - **Product themes:** recurring care plans; plant health workflow; contextual entity timelines;
   QR quick capture; receiving and order lines; calendar export and reminders; user-provided
   phylogeny.
-- **Feature entries:** BOTANY-003 and PHYLOGENY-001 (source-blocked), BOTANY-004, ENRICHMENT-002,
+- **Feature entries:** PHYLOGENY-001 (source-blocked), BOTANY-004, ENRICHMENT-002,
   EVENT-003, TUBER-001, WEATHER-001, REMINDER-001, ANALYSIS-001, TRANSFER-001, INTEGRATION-001,
   SECURITY-003, DASHBOARD-CUSTOMIZATION-001 and **GOLDEN-REFERENCE-001**.
 - **Platform:** offline changes; arm64 images; an HTTP API compatibility promise; botanical

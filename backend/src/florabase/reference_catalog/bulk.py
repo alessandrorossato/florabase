@@ -2,6 +2,7 @@
 
 import logging
 from dataclasses import dataclass
+from uuid import UUID
 
 from pydantic import ValidationError
 from sqlalchemy import select
@@ -27,6 +28,7 @@ from florabase.botanical_matching.schemas import (
     IdentityMatchResult,
     NormalizedNameAnalysis,
 )
+from florabase.botanical_profiles.enrichment import apply_wcvp_origin_distribution_if_empty
 from florabase.native_range_enrichment import service as enrichment_service
 from florabase.native_range_enrichment.schemas import ApplyWrite
 from florabase.native_range_enrichment.service import EnrichmentConflictError
@@ -50,6 +52,7 @@ from florabase.reference_catalog.schemas import (
     BulkCatalogAddSummary,
     BulkEntryStatus,
     BulkNativeRangeStatus,
+    BulkOriginDistributionStatus,
     BulkWcvpStatus,
 )
 from florabase.taxonomy import service as taxonomy_service
@@ -163,6 +166,8 @@ def bulk_add_from_catalog(
     payload: BulkCatalogAddRequest,
     wfo_source: WfoSource,
     wcvp_source: WcvpSource,
+    *,
+    actor_user_id: UUID | None = None,
 ) -> BulkCatalogAddResponse:
     """Create and enrich botanical identities from selected local WFO catalogue taxa.
 
@@ -369,10 +374,11 @@ def bulk_add_from_catalog(
                 method="catalog_selection",
             )
 
-            # Step E — WCVP link, proposal & optional empty-only native-range apply
+            # Step E — WCVP link, proposal & optional empty-only range + origin_distribution apply
             entry_status: BulkEntryStatus
             wcvp_status: BulkWcvpStatus
             native_range_status: BulkNativeRangeStatus = "not_applicable"
+            origin_distribution_status: BulkOriginDistributionStatus = "not_applicable"
             applied_place_count = 0
             wcvp_reason_codes: list[str] = []
 
@@ -408,32 +414,49 @@ def bulk_add_from_catalog(
 
                     if not payload.apply_native_range:
                         native_range_status = "skipped_by_option"
-                    elif enrichment_service.current_ids(database, identity_id):
-                        native_range_status = "skipped_non_empty"
+                        origin_distribution_status = "skipped_by_option"
                     else:
-                        add_place_ids = [
-                            choice.place_id for choice in proposal.choices if choice.change == "ADD"
-                        ]
-                        if not add_place_ids:
-                            native_range_status = "no_mappable_ranges"
+                        if enrichment_service.current_ids(database, identity_id):
+                            native_range_status = "skipped_non_empty"
                         else:
-                            try:
-                                with database.begin_nested():
-                                    application = enrichment_service.apply(
+                            add_place_ids = [
+                                choice.place_id
+                                for choice in proposal.choices
+                                if choice.change == "ADD"
+                            ]
+                            if not add_place_ids:
+                                native_range_status = "no_mappable_ranges"
+                            else:
+                                try:
+                                    with database.begin_nested():
+                                        application = enrichment_service.apply(
+                                            database,
+                                            identity_id,
+                                            proposal.id,
+                                            ApplyWrite(selected_place_ids=add_place_ids),
+                                        )
+                                    native_range_status = "applied"
+                                    applied_place_count = len(application.added)
+                                except EnrichmentConflictError:
+                                    native_range_status = "failed"
+                                    applied_place_count = 0
+                        try:
+                            with database.begin_nested():
+                                origin_distribution_status = (
+                                    apply_wcvp_origin_distribution_if_empty(
                                         database,
                                         identity_id,
-                                        proposal.id,
-                                        ApplyWrite(selected_place_ids=add_place_ids),
+                                        wcvp_source,
+                                        actor_user_id=actor_user_id,
                                     )
-                                native_range_status = "applied"
-                                applied_place_count = len(application.added)
-                            except EnrichmentConflictError:
-                                native_range_status = "failed"
-                                applied_place_count = 0
+                                )
+                        except Exception:
+                            origin_distribution_status = "failed"
                 else:
                     entry_status = "needs_review"
                     wcvp_status = "needs_review"
                     native_range_status = "not_applicable"
+                    origin_distribution_status = "not_applicable"
 
             # Step F — Commit this entry so pg_advisory_xact_lock is released immediately.
             database.commit()
@@ -450,6 +473,7 @@ def bulk_add_from_catalog(
                     wcvp_classifier_outcome=wcvp_outcome_kind,
                     wcvp_reason_codes=wcvp_reason_codes,
                     native_range_status=native_range_status,
+                    origin_distribution_status=origin_distribution_status,
                     applied_place_count=applied_place_count,
                 )
             )

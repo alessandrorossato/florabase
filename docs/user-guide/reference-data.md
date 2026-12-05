@@ -27,8 +27,11 @@ under **Explore**:
 - **World Flora Online (WFO)** local snapshot: enables local taxonomy matching, accepted names, and
   classification browsing in **Explore** → **Taxonomy** and on the **Reference** tab of a
   **Botanical identity** (including single-identity **Recheck**).
-- **Kew WCVP** local native-range index: provides reviewable native-range proposals on a
-  **Botanical identity** and in **Explore** → **Geography** → **Native ranges**.
+- **Kew WCVP** local index: provides reviewable native-range proposals on a **Botanical
+  identity** and in **Explore** → **Geography** → **Native ranges**, reviewable **Origin &
+  distribution** proposals (`geographic_area`, CC BY 3.0) on a **Botanical identity**'s
+  **Reference** tab, and display-only **Reference traits** (**Life form** and **Climate**) read
+  directly from the local index without copying them into your profile text.
 - **GBIF** online lookup: lets you explicitly search and confirm a GBIF reference link on a
   **Botanical identity** and load occurrence density evidence for one species at a time in
   **Explore** → **Geography** → **Species distribution**.
@@ -52,9 +55,9 @@ to the manual proposal rule ([ADR 0016](../decisions/0016-catalog-auto-enrichmen
   link automatically (synonyms resolve to their accepted WFO taxon, and cultivars are never created
   from the catalogue).
 - If the local Kew WCVP v16 index is installed and the deterministic matcher finds a unique, exact,
-  conflict-free accepted match, Florabase links WCVP and — when **Apply WCVP native range (when
-  empty)** is kept enabled and mappable native places exist — applies the native range with full
-  frozen proposal provenance.
+  conflict-free accepted match, Florabase links WCVP and — when **Fill from local reference data**
+  is kept enabled — applies mappable native places (when empty) and fills **Origin & distribution**
+  (when empty and available in WCVP) with full provenance.
 - Ambiguous, conflicting, unmapped, or higher-rank WCVP cases never guess: the identity is still
   created with its confirmed WFO link and marked with a **Needs review** badge whenever WCVP v16 is
   ready, so you can review and confirm WCVP manually.
@@ -62,6 +65,23 @@ to the manual proposal rule ([ADR 0016](../decisions/0016-catalog-auto-enrichmen
   as conflicts with an optional **Link this identity instead** action.
 - Every link or applied range can be undone at any time with the standard **Unlink WFO**, **Unlink
   WCVP**, and **Native range** removal controls.
+
+## Upgrading the local Kew WCVP index (`BOTANY-003`)
+
+To store `geographic_area`, `lifeform_description`, and `climate_description`, Florabase extends
+the local WCVP SQLite index layout (both v16 and v15). No data in PostgreSQL changes.
+
+- **Automatic mode (`FLORABASE_REFERENCES_SETUP=auto`, default):** after upgrading, Florabase
+  re-downloads Kew WCVP v16 once (~88 MB) and rebuilds the index in the background (~53 s total /
+  ~26 s build measured on desktop hardware; a few minutes on a NAS). Native ranges and the
+  catalogue's WCVP step show **preparing** until the new sealed index (~933 MiB) swaps in
+  atomically.
+- **Manual or `FLORABASE_REFERENCES_SETUP=off` setups:** existing v16 or v15 indexes show
+  unavailable until rebuilt in place with one command (replacing `<path>` with your index path):
+  - WCVP v16: `docker compose exec backend python -m florabase.native_range_enrichment.snapshot <path> --version 16`
+  - WCVP v15: `docker compose exec backend python -m florabase.native_range_enrichment.snapshot <path> --version 15`
+  (Pass `--archive /path/to/wcvp.zip --retrieved-at <ISO-8601-UTC>` to rebuild offline from a local
+  archive; if seal verification is enabled for a custom v16 path, regenerate the `.sha256` sidecar.)
 
 ## Checking which sources are used
 

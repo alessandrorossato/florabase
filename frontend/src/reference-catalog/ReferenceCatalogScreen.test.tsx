@@ -250,6 +250,7 @@ test("drills Family -> Genus -> Taxa, handles partial Load more, bulk adds, and 
             wcvp_classifier_outcome: "auto_eligible",
             wcvp_reason_codes: ["exact_accepted_match"],
             native_range_status: "applied",
+            origin_distribution_status: "applied",
             applied_place_count: 2,
             error_code: null,
             message: null,
@@ -267,6 +268,7 @@ test("drills Family -> Genus -> Taxa, handles partial Load more, bulk adds, and 
             wcvp_classifier_outcome: null,
             wcvp_reason_codes: [],
             native_range_status: "not_applicable",
+            origin_distribution_status: "not_applicable",
             applied_place_count: 0,
             error_code: "botanical_identity_conflict",
             message: "Already exists.",
@@ -340,7 +342,7 @@ test("drills Family -> Genus -> Taxa, handles partial Load more, bulk adds, and 
   });
   expect(within(tray).getByText("2 selected")).toBeInTheDocument();
   const rangeCheckbox = within(tray).getByRole("checkbox", {
-    name: "Apply WCVP native range (when empty)",
+    name: "Fill from local reference data",
   });
   expect(rangeCheckbox).toBeChecked();
 
@@ -353,7 +355,7 @@ test("drills Family -> Genus -> Taxa, handles partial Load more, bulk adds, and 
     name: "Catalogue import results",
   });
   expect(
-    within(dialog).getByText("Added · 2 native places applied"),
+    within(dialog).getByText("Added · 2 native places & origin filled"),
   ).toBeInTheDocument();
   expect(within(dialog).getByText("1 conflict")).toBeInTheDocument();
   expect(bulkRequests).toHaveLength(1);
