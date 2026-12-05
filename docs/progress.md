@@ -2,6 +2,28 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-05 — Refresh PostgreSQL image identity pin (`fix/pg-identity-repin`)
+
+- On `fix/pg-identity-repin` from `origin/main` `65cf1fa8` (writer `neon-pg-identity-repin`; no
+  product code or migration).
+- Root cause: four independent `--no-cache` `postgres-identity` builds (`moby/buildkit:v0.34.2`,
+  `SOURCE_DATE_EPOCH=1762387200`) produced byte-identical digests
+  (`sha256:a91ddb879b29152e3881724389f7c4e77aeedb5af2a12385b92214ea72792fc8`), `/lib/apk/db/installed`
+  shows only the 9 pinned packages changed from the base with `C:` checksums matching Alpine 3.24
+  `APKINDEX` (upstream republish at the same versions; exact republished package not identifiable
+  without yesterday's layer).
+- Updated `release/inputs.json` (`postgresql.index_digest`, `platform_digest`
+  `sha256:91488ffc786739d834389458b4f031f7a74a09c9437e8c7b25503cfe3c739707`, `reference`),
+  [postgresql-image.md](security/beta-distribution-001/postgresql-image.md), and
+  [alpine-openssl-busybox-2026-12/README.md](security/beta-security-001/alpine-openssl-busybox-2026-12/README.md),
+  keeping unpublished version label `18.6-alpine-florabase.7`.
+- Checks: three independent `beta_release.py postgres-identity` builds (2nd and 3rd `--check`
+  printed `POSTGRES_IDENTITY_REPRODUCED`), `scripts/build-beta-candidate.py`
+  (`LOCAL_BETA_CANDIDATE_PASSED`, Trivy `0.69.3` `UpdatedAt: 2026-12-05T07:03:35.145195347Z`, zero
+  HIGH/CRITICAL/secret across PostgreSQL, backend, and frontend; no `apk` pin superseded),
+  `test-beta-runtime.py`, `test-beta-images.py`, `make doc-links`, `scripts/check-features.py`, and
+  `git diff --check`.
+
 ## 2026-12-04 — Batch-16 UI polish: deletion pattern, buttons/menus, dismissable overlays (`UI-POLISH-007`)
 
 - On `feat/ui-polish-007` from `origin/main` `148d3411` (merged `origin/main` `16a35a36`; writer `neon-ui-polish-007`; no Alembic

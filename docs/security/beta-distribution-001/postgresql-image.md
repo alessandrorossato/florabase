@@ -12,9 +12,10 @@ on PR #240. Upstream base digest, the other Alpine pins (`zlib=1.4-r0`, `krb5-li
 [Alpine OpenSSL + BusyBox evidence](../beta-security-001/alpine-openssl-busybox-2026-12/README.md).
 
 - Reproducible identity (`beta_release.py postgres-identity`, pinned `moby/buildkit:v0.34.2`,
-  `--no-cache`, three independent builds):
-  - index digest: `sha256:cf0e898fb54eac6aec0672007690605c81ad80556c1a04d535e88944e9cc3fc7`
-  - platform digest: `sha256:979631ed79e6bbd69aaad7d976e588247b011ce0ed1eef498a22f6ee61e0e807`
+  `--no-cache`, three independent builds; re-pinned 2026-12-05 after an upstream Alpine package
+  republish at the same versions, keeping unpublished `.7` label):
+  - index digest: `sha256:a91ddb879b29152e3881724389f7c4e77aeedb5af2a12385b92214ea72792fc8`
+  - platform digest: `sha256:91488ffc786739d834389458b4f031f7a74a09c9437e8c7b25503cfe3c739707`
 - Cluster data compatibility: identical PostgreSQL 18.6 binary and `postgres/18/docker` layout.
 
 ## `18.6-alpine-florabase.6` (2026-11-26, BETA-SECURITY-001)
