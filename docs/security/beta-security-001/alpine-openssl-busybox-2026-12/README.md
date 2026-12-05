@@ -76,3 +76,32 @@ and scans against an owned local registry on the clean commit, and the hosted CI
 The scanner vulnerability database and the Alpine 3.24 repository remain moving inputs, so a later
 package withdrawal or advisory can block any SHA again. Independent review, canonical FULL on the
 operator machine, the hosted rehearsal on the exact fix commit, and operator delivery are pending.
+
+## 2026-12-05 identity re-pin (`fix/pg-identity-repin`)
+
+On 2026-12-05, `Non-publishing Florabase release rehearsal / rehearse` (run `47511329176` on PR #246,
+twice) failed because `beta_release.py postgres-identity` produced `index_digest`
+`sha256:a91ddb879b29152e3881724389f7c4e77aeedb5af2a12385b92214ea72792fc8` (`platform_digest`
+`sha256:91488ffc786739d834389458b4f031f7a74a09c9437e8c7b25503cfe3c739707`, config `sha256:a7bb19d0…`)
+instead of the 2026-12-04 pin (`sha256:cf0e898f…` / `sha256:979631ed…`).
+
+- **Root cause**: Four independent `--no-cache` builds with `moby/buildkit:v0.34.2` and
+  `SOURCE_DATE_EPOCH=1762387200` (two in CI run `47511329176`, two locally) produced byte-identical
+  digests, ruling out non-deterministic files in the layer. Diffing `/lib/apk/db/installed` against the
+  unchanged `postgres:18.6-alpine` base shows only the 9 pinned packages changed (`zlib=1.4-r0`,
+  `krb5-libs=1.22.3-r0`, `libxslt=1.1.43-r4`, `libxml2=2.13.9-r5`, `libssl3=3.5.10-r0`,
+  `libcrypto3=3.5.10-r0`, `busybox=1.37.0-r32`, `busybox-binsh=1.37.0-r32`, `ssl_client=1.37.0-r32`),
+  and all 9 `C:` checksums match the current Alpine 3.24 `APKINDEX` (upstream package republish at
+  the same version; the specific republished package cannot be named because yesterday's
+  `postgres-identity` layer/checksums were not preserved).
+- **Re-pin (`18.6-alpine-florabase.7` kept — `status: absent` in GHCR)**:
+  - Old: index `sha256:cf0e898fb54eac6aec0672007690605c81ad80556c1a04d535e88944e9cc3fc7`,
+    platform `sha256:979631ed79e6bbd69aaad7d976e588247b011ce0ed1eef498a22f6ee61e0e807`.
+  - New: index `sha256:a91ddb879b29152e3881724389f7c4e77aeedb5af2a12385b92214ea72792fc8`,
+    platform `sha256:91488ffc786739d834389458b4f031f7a74a09c9437e8c7b25503cfe3c739707`.
+  - Three independent `python3 scripts/beta_release.py postgres-identity` builds on
+    `fix/pg-identity-repin` (2nd and 3rd with `--check`) all printed `POSTGRES_IDENTITY_REPRODUCED`.
+- **Candidate & Trivy 0.69.3 check**: `python3 scripts/build-beta-candidate.py` passed
+  (`BETA_IMAGE_SMOKE_PASSED`, `LOCAL_BETA_CANDIDATE_PASSED`) on `VulnerabilityDB.UpdatedAt:
+  2026-12-05T07:03:35.145195347Z` with zero HIGH, CRITICAL, or secret findings across `postgresql`,
+  `backend`, and `frontend`; no `apk` pin is superseded.
