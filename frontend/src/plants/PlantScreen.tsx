@@ -40,6 +40,7 @@ import {
   usePublishRecordIdentities,
   useRecordName,
 } from "../components/recordPresentation";
+import { MaterialDeleteDialog } from "../components/MaterialDeleteDialog";
 import { OverflowMenu } from "../components/ReferenceUI";
 import { TaskDialog } from "../components/TaskDialog";
 import { useRecordDetailFocus } from "../components/useRecordDetailFocus";
@@ -165,6 +166,8 @@ import { listSuppliers, type SupplierResponse } from "../suppliers/api";
 import {
   createPlant,
   createPlantGroup,
+  deletePlant,
+  deletePlantGroup,
   extractPlantFromGroup,
   getPlant,
   getPlantGroup,
@@ -474,8 +477,12 @@ function Detail({
   moreActions,
   moreTrigger,
   onMove,
+  onDelete,
+  onDeleted,
 }: {
   onMove?: () => void;
+  onDelete?: () => Promise<void>;
+  onDeleted?: () => void;
   record: PlantRecord;
   locations: LocationResponse[];
   identities: BotanicalIdentityResponse[];
@@ -567,6 +574,7 @@ function Detail({
     value && allowedTabs.includes(value) ? value : "overview";
   const [tab, setTab] = useState(() => tabOf(initialTab));
   const [crossing, setCrossing] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [crossVersion, setCrossVersion] = useState(0);
   const crossable = canWrite && value.lifecycle === "active";
   const photoCount = usePhotoCount(
@@ -969,6 +977,20 @@ function Detail({
                         </a>
                       )
                     : value.lifecycle === "active" && potOnAction}
+                  {canWrite && onDelete && (
+                    <>
+                      <hr className="overflow-separator" />
+                      <button
+                        type="button"
+                        className="button--danger"
+                        onClick={() => {
+                          setConfirmDelete(true);
+                        }}
+                      >
+                        {t("plantScreen.deletePermanently")}
+                      </button>
+                    </>
+                  )}
                 </>,
               )
             ) : (
@@ -1009,10 +1031,49 @@ function Detail({
                       </a>
                     )
                   : value.lifecycle === "active" && potOnAction}
+                {canWrite && onDelete && (
+                  <>
+                    <hr className="overflow-separator" />
+                    <button
+                      type="button"
+                      className="button--danger"
+                      onClick={() => {
+                        setConfirmDelete(true);
+                      }}
+                    >
+                      {t("plantScreen.deletePermanently")}
+                    </button>
+                  </>
+                )}
               </OverflowMenu>
             )
           }
         />
+        {confirmDelete && onDelete && onDeleted && (
+          <MaterialDeleteDialog
+            recordLabel={(() => {
+              const name = recordName(
+                value,
+                record.kind === "plant"
+                  ? t("plantScreen.unlabelledPlant")
+                  : t("plantScreen.unlabelledPlantGroup"),
+              );
+              const identity = value.botanical_identity.display_label;
+              return identity && !name.includes(identity)
+                ? `${name} (${identity})`
+                : name;
+            })()}
+            recordHref={`#/${route}/${value.id}`}
+            onDelete={onDelete}
+            onDeleted={() => {
+              setConfirmDelete(false);
+              onDeleted();
+            }}
+            onClose={() => {
+              setConfirmDelete(false);
+            }}
+          />
+        )}
         {crossing && (
           <CrossDialog
             seedParent={{
@@ -3993,6 +4054,52 @@ export function PlantScreen({
                         <Detail
                           key={recordKey(selected)}
                           record={selected}
+                          onDelete={() => {
+                            const token = activeCsrfToken(auth.state);
+                            if (!token) return Promise.resolve();
+                            return selected.kind === "plant"
+                              ? deletePlant(
+                                  selected.value.id,
+                                  token,
+                                  capability,
+                                )
+                              : deletePlantGroup(
+                                  selected.value.id,
+                                  token,
+                                  capability,
+                                );
+                          }}
+                          onDeleted={() => {
+                            const removedKey = recordKey(selected);
+                            const label = recordName(
+                              selected.value,
+                              selected.kind === "plant"
+                                ? t("plantScreen.unlabelledPlant")
+                                : t("plantScreen.unlabelledPlantGroup"),
+                            );
+                            setCollection((current) =>
+                              current.status === "ready"
+                                ? {
+                                    status: "ready",
+                                    records: current.records.filter(
+                                      (item) => recordKey(item) !== removedKey,
+                                    ),
+                                  }
+                                : current,
+                            );
+                            setSelectedKey(null);
+                            setDetail({ status: "idle" });
+                            setAttempt((v) => v + 1);
+                            closeCollectionPage(
+                              selected.kind === "plant"
+                                ? "#/plants"
+                                : "#/plant-groups",
+                            );
+                            setSave({
+                              status: "success",
+                              message: t("plantScreen.deleted", { label }),
+                            });
+                          }}
                           extractedPlants={records.flatMap((record) =>
                             record.kind === "plant" &&
                             record.value.originating_plant_group_id ===

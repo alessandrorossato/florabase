@@ -74,6 +74,18 @@ export function updateSeedLot(
   });
 }
 
+export function deleteSeedLot(
+  id: string,
+  csrfToken: string,
+  capability: ProtectedRequestCapability,
+): Promise<void> {
+  return requestJson(`/api/v1/seed-lots/${encodeURIComponent(id)}`, {
+    capability,
+    method: "DELETE",
+    headers: { "X-CSRF-Token": csrfToken },
+  });
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }

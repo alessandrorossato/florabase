@@ -102,8 +102,8 @@ describe("ConfirmDialog and deletion refusal helpers", () => {
         code: "location_in_use",
         message: "Location in use",
         blockers: [
-          { category: "plants", count: 2 },
-          { category: "scheduled_activities", count: 1 },
+          { kind: "plants", count: 2 },
+          { kind: "scheduled_activities", count: 1 },
         ],
       },
     });

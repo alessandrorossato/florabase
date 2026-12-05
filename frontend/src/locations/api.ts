@@ -112,11 +112,11 @@ export function locationDeleteBlockers(
   const result: DeleteRefusalBlocker[] = [];
   for (const item of raw) {
     if (!isRecord(item)) continue;
-    const category = item.category;
+    const kind = item.kind;
     const count = item.count;
-    if (typeof category !== "string" || typeof count !== "number" || count < 1)
+    if (typeof kind !== "string" || typeof count !== "number" || count < 1)
       continue;
-    const meta = blockerMeta[category];
+    const meta = blockerMeta[kind];
     if (!meta) continue;
     result.push({ label: meta.format(count), href: meta.href });
   }

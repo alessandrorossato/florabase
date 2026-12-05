@@ -69,17 +69,20 @@ describe("useDismissable", () => {
     expect(trigger).toHaveFocus();
   });
 
-  it("closes on outside touch pointerdown and restores focus to trigger", () => {
+  it("closes on outside touch pointerdown without restoring focus to trigger", () => {
     render(<DismissableHarness />);
     const trigger = screen.getByRole("button", { name: "Toggle menu" });
     fireEvent.click(trigger);
     expect(screen.getByRole("menu")).toBeVisible();
+    const item = screen.getByRole("button", { name: "Menu item" });
+    item.focus();
+    expect(item).toHaveFocus();
 
     fireEvent.pointerDown(screen.getByTestId("outside"), {
       pointerType: "touch",
     });
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-    expect(trigger).toHaveFocus();
+    expect(trigger).not.toHaveFocus();
   });
 
   it("closes on Escape via controlLayers and restores focus to trigger", () => {

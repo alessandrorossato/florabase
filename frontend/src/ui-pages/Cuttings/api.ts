@@ -3,6 +3,7 @@ import {
   ApiError,
   isExpectedAuthCancellation,
   requestJson,
+  type ProtectedRequestCapability,
 } from "../../auth/api";
 import { useAuth } from "../../auth/context";
 import { useEffect, useState } from "react";
@@ -25,6 +26,18 @@ export type AttemptWrite = Schema["AttemptCreate"];
 export type RootingObservation = Schema["RootingObservationResponse"];
 export const lots = "/api/v1/vegetative-lots";
 export const attempts = "/api/v1/propagation-attempts";
+
+export function deleteVegetativeLot(
+  id: string,
+  csrfToken: string,
+  capability: ProtectedRequestCapability,
+): Promise<void> {
+  return requestJson(`${lots}/${encodeURIComponent(id)}`, {
+    capability,
+    method: "DELETE",
+    headers: { "X-CSRF-Token": csrfToken },
+  });
+}
 
 type Resource<T> =
   | { state: "loading" }

@@ -42,7 +42,6 @@ from florabase.identifications.service import (
     create_initial_identification,
     current_qualifier_for_target,
     default_initial_basis_and_received,
-    delete_identifications_for_vegetative_lot,
 )
 from florabase.lineage.service import LineageKey, lock_lineage_writes, validate_source_assignment
 from florabase.locations.schemas import LocationUsageScope
@@ -338,11 +337,9 @@ def update_lot(
 
 
 def delete_lot(database: Session, lot_id: UUID) -> None:
-    lock_lineage_writes(database)
-    lot = require_record(database, VegetativeLot, lot_id, lock=True)
-    delete_identifications_for_vegetative_lot(database, lot.id)
-    database.delete(lot)
-    database.flush()
+    from florabase.lineage.deletion import delete_material_record
+
+    delete_material_record(database, "vegetative_lot", lot_id)
 
 
 def apply_adjustment(

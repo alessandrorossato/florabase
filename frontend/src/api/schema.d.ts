@@ -2336,7 +2336,8 @@ export interface paths {
         /** Update One Plant Group */
         put: operations["updatePlantGroup"];
         post?: never;
-        delete?: never;
+        /** Delete Plant Group */
+        delete: operations["deletePlantGroup"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2562,7 +2563,8 @@ export interface paths {
         /** Update One Plant */
         put: operations["updatePlant"];
         post?: never;
-        delete?: never;
+        /** Delete Plant */
+        delete: operations["deletePlant"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3329,7 +3331,8 @@ export interface paths {
         /** Update */
         put: operations["updateSeedLot"];
         post?: never;
-        delete?: never;
+        /** Delete */
+        delete: operations["deleteSeedLot"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3501,7 +3504,8 @@ export interface paths {
         /** Update */
         put: operations["updateSowing"];
         post?: never;
-        delete?: never;
+        /** Delete */
+        delete: operations["deleteSowing"];
         options?: never;
         head?: never;
         patch?: never;
@@ -7199,13 +7203,13 @@ export interface components {
         };
         /** LocationDeleteBlocker */
         LocationDeleteBlocker: {
-            /**
-             * Category
-             * @enum {string}
-             */
-            category: "plants" | "sowings" | "seed_lots" | "vegetative_lots" | "propagation_attempts" | "harvest_inventory" | "events" | "movements" | "scheduled_activities";
             /** Count */
             count: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "plants" | "sowings" | "seed_lots" | "vegetative_lots" | "propagation_attempts" | "harvest_inventory" | "events" | "movements" | "scheduled_activities";
         };
         /** LocationResponse */
         LocationResponse: {
@@ -7327,6 +7331,38 @@ export interface components {
             source_id?: string | null;
             /** Source Kind */
             source_kind?: ("plant" | "plant_group" | "seed_lot" | "vegetative_lot") | null;
+        };
+        /** MaterialDeleteBlocker */
+        MaterialDeleteBlocker: {
+            /** Count */
+            count: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "sowings" | "plants" | "plant_groups" | "seed_lots" | "vegetative_lots" | "propagation_attempts" | "events" | "harvests" | "crosses" | "movements" | "germination_observations" | "photos" | "scheduled_activities" | "identifications" | "operation_receipts" | "harvest_conversions";
+        };
+        /** MaterialDeleteConflictDetail */
+        MaterialDeleteConflictDetail: {
+            /** Blockers */
+            blockers: components["schemas"]["MaterialDeleteBlocker"][];
+            /**
+             * Code
+             * @default record_has_dependents
+             * @constant
+             */
+            code: "record_has_dependents";
+            /** Message */
+            message: string;
+            /**
+             * Reverse Instead
+             * @default false
+             */
+            reverse_instead: boolean;
+        };
+        /** MaterialDeleteConflictResponse */
+        MaterialDeleteConflictResponse: {
+            detail: components["schemas"]["MaterialDeleteConflictDetail"];
         };
         /**
          * MaterialKind
@@ -20059,6 +20095,55 @@ export interface operations {
             };
         };
     };
+    deletePlantGroup: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                plant_group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialDeleteConflictResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
     listPlantGroupEvents: {
         parameters: {
             query?: never;
@@ -20802,6 +20887,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlantResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    deletePlant: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                plant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialDeleteConflictResponse"];
                 };
             };
             /** @description Validation Error */
@@ -23512,6 +23646,55 @@ export interface operations {
             };
         };
     };
+    deleteSeedLot: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                seed_lot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialDeleteConflictResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
     createSowingFromSeedLot: {
         parameters: {
             query?: never;
@@ -23990,6 +24173,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SowingResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteSowing: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                sowing_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialDeleteConflictResponse"];
                 };
             };
             /** @description Validation Error */
@@ -24867,6 +25099,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaterialDeleteConflictResponse"];
+                };
             };
             /** @description Validation Error */
             422: {

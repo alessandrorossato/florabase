@@ -349,10 +349,10 @@ def test_delete_location_reports_blocker_categories_and_counts(
         "code": "location_in_use",
         "message": "This Location is retained by collection or Event history and cannot be deleted",
         "blockers": [
-            {"category": "plants", "count": 2},
-            {"category": "seed_lots", "count": 3},
-            {"category": "events", "count": 1},
-            {"category": "movements", "count": 4},
-            {"category": "scheduled_activities", "count": 2},
+            {"kind": "plants", "count": 2},
+            {"kind": "seed_lots", "count": 3},
+            {"kind": "events", "count": 1},
+            {"kind": "movements", "count": 4},
+            {"kind": "scheduled_activities", "count": 2},
         ],
     }

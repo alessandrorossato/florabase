@@ -3407,6 +3407,21 @@
       "status": "implemented"
     },
     {
+      "id": "RECORD-DELETE-001",
+      "category": "collection",
+      "description": "Guarded hard deletion of mistaken material records (plants, plant groups, seed lots, sowings, vegetative lots) strictly when they have zero dependents, backed by a metadata-verified FK registry, lineage locking, and reversible-operation preflight checks (ADR 0017)",
+      "acceptance_criteria": [
+        "DELETE /api/v1/{plants|plant-groups|seed-lots|sowings|vegetative-lots}/{id} (owner + CSRF) returns 204 when zero dependents exist (deleting only the record's initial identification in the same transaction under lock_lineage_writes) and logs one structured INFO audit entry without user text",
+        "Any dependent reference (lineage children, moves including ON DELETE CASCADE material_movements.vegetative_lot_id, events, harvests, crosses, photos, scheduled activities, germination observations, >1 identifications, operation receipts, harvest conversions) refuses with 409 record_has_dependents, blockers [{kind, count}], and reverse_instead=true only when the owning creation receipt/conversion is currently reversible; Base.metadata contract test fails on any unregistered material FK",
+        "VegetativeLot delete is harmonised onto record_has_dependents (replacing cutting_reference_conflict), Location 409 blockers share the {kind, count} shape, acquisitions remain intact when their last linked record is deleted, and detail-page OverflowMenus expose a separated button--danger Delete permanently item via shared ConfirmDialog with text-only receipt/identification blockers"
+      ],
+      "dependencies": [
+        "UI-POLISH-007"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "FN-02",
       "category": "ux",
       "description": "Sort the Seeds, Sowings and Plants directories by name and by their own date",

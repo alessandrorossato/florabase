@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { components } from "../../api/schema";
+import { useAuth } from "../../auth/context";
+import { MaterialDeleteDialog } from "../../components/MaterialDeleteDialog";
 import {
   Breadcrumbs,
   DetailHeader,
@@ -61,6 +63,7 @@ import {
   attempts,
   countLabel,
   cuttingError,
+  deleteVegetativeLot,
   lots,
   materialLabels,
   rootingLabel,
@@ -330,10 +333,11 @@ function editRequested() {
 }
 
 export function LotPage({ id, token }: { id: string; token: string }) {
+  const { capability } = useAuth();
   const [data, retry] = useCuttingData<LotDetail>(`${lots}/${id}`, true);
   // Directory rows open Edit through ?action=edit, like the other collection directories.
   const [dialog, setDialog] = useState<
-    "start" | "edit" | "reidentify" | "move" | undefined
+    "start" | "edit" | "reidentify" | "move" | "delete" | undefined
   >(editRequested() ? "edit" : undefined);
   const [identificationVersion, setIdentificationVersion] = useState(0);
   const lot = data.state === "ready" ? data.value : undefined;
@@ -372,9 +376,30 @@ export function LotPage({ id, token }: { id: string; token: string }) {
           onMove={() => {
             setDialog("move");
           }}
+          onDelete={
+            token
+              ? () => {
+                  setDialog("delete");
+                }
+              : undefined
+          }
           onIdentificationChanged={() => {
             setIdentificationVersion((v) => v + 1);
             retry();
+          }}
+        />
+      )}
+      {lot && dialog === "delete" && (
+        <MaterialDeleteDialog
+          recordLabel={lot.label ?? t("cuttingDetails.unlabelledVegetativeLot")}
+          recordHref={`#/cuttings/lots/${id}`}
+          onDelete={() => deleteVegetativeLot(lot.id, token, capability)}
+          onDeleted={() => {
+            setDialog(undefined);
+            window.location.hash = "#/cuttings";
+          }}
+          onClose={() => {
+            setDialog(undefined);
           }}
         />
       )}
@@ -446,6 +471,7 @@ function LotRecord({
   onStart,
   onReidentify,
   onMove,
+  onDelete,
   onIdentificationChanged,
 }: {
   lot: LotDetail;
@@ -455,6 +481,7 @@ function LotRecord({
   onStart: () => void;
   onReidentify: () => void;
   onMove: () => void;
+  onDelete?: () => void;
   onIdentificationChanged: () => void;
 }) {
   const [tab, setTab] = useRecordTab(`#/cuttings/lots/${id}`, lotTabs);
@@ -592,11 +619,27 @@ function LotRecord({
         editLabel={t("cuttingDetails.editVegetativeLot")}
         onEdit={lot.lifecycle !== "reversed" ? onEdit : undefined}
         overflow={
-          lot.lifecycle === "active" ? (
+          lot.lifecycle === "active" || onDelete ? (
             <OverflowMenu
               ariaLabel={t("cuttingDetails.moreVegetativeLotActions")}
             >
-              <PlanLink kind="vegetative_lot" id={id} />
+              {lot.lifecycle === "active" && (
+                <PlanLink kind="vegetative_lot" id={id} />
+              )}
+              {onDelete && (
+                <>
+                  {lot.lifecycle === "active" && (
+                    <hr className="overflow-separator" />
+                  )}
+                  <button
+                    type="button"
+                    className="button--danger"
+                    onClick={onDelete}
+                  >
+                    {t("cuttingDetails.deletePermanently")}
+                  </button>
+                </>
+              )}
             </OverflowMenu>
           ) : undefined
         }

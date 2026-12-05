@@ -148,7 +148,7 @@ LocationBlockerCategory = Literal[
 
 
 class LocationDeleteBlocker(BaseModel):
-    category: LocationBlockerCategory
+    kind: LocationBlockerCategory
     count: int = Field(ge=1)
 
 

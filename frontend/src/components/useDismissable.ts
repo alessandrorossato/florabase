@@ -78,8 +78,11 @@ export function useDismissable({
     const handlePointerDown = (event: PointerEvent) => {
       if (!isOutside(event.target)) return;
       onCloseRef.current("outside");
-      // Restore focus on pointer dismissal unless the clicked target itself takes focus.
-      focusTrigger();
+      // Restore focus on outside mouse dismissal only; on touch, restoring focus
+      // to an off-screen trigger can jump the viewport or show a stray focus ring.
+      if (event.pointerType === "mouse") {
+        focusTrigger();
+      }
     };
 
     const handleFocusIn = (event: FocusEvent) => {

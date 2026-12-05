@@ -178,6 +178,21 @@ external reference:
   primary** for one of its linked records, or, once nothing uses it any more, **Delete media
   asset**.
 
+### Fix a mistaken record
+
+If you added a **Plant**, **Plant group**, **Seed lot**, **Sowing**, or **Cutting lot** by mistake
+and nothing depends on it yet (no offspring, moves, journal entries, harvests, crosses, photos,
+scheduled activities, or extra identifications):
+
+1. Open the record's detail page.
+2. Open the **More** (`…`) menu in the header and choose **Delete permanently**.
+3. Confirm in the dialog. Florabase permanently deletes the record and returns you to its list.
+
+If anything depends on the record, Florabase refuses the delete and lists what blocks it. For a
+record created by a reversible propagation or conversion operation, use **Reverse / Undo** on that
+operation instead; otherwise update the record's **Lifecycle status** (for example, `Discarded` or
+`Dead`) to retire it while keeping your history intact.
+
 ## Scheduling and completing activities
 
 Use **Schedule** (`Activity` → **Schedule**) to plan upcoming care tasks and reminders.

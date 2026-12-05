@@ -89,6 +89,7 @@ import {
   setRecordRoute,
 } from "../components/recordNavigation";
 import { DirectorySearch } from "../components/ReferenceUI";
+import { MaterialDeleteDialog } from "../components/MaterialDeleteDialog";
 import { useCreationDisclosure } from "../components/useCreationDisclosure";
 import { listLocations, type LocationResponse } from "../locations/api";
 import { PhotosSection } from "../photos/PhotosSection";
@@ -102,6 +103,7 @@ import {
 } from "../seed-lots/dateControls";
 import {
   createSowing,
+  deleteSowing,
   getSowing,
   getSowingGermination,
   getSowingPropagationSummary,
@@ -931,6 +933,7 @@ export function SowingScreen({
 
   const [editing, setEditing] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [locationCorrection, setLocationCorrection] = useState(false);
   const editBaseline = useRef("");
   const editTrigger = useRef<HTMLButtonElement | null>(null);
@@ -2219,6 +2222,33 @@ export function SowingScreen({
                                     );
                                   }}
                                 />
+                                {activeCsrfToken(auth.state) && (
+                                  <>
+                                    <hr className="overflow-separator" />
+                                    <button
+                                      type="button"
+                                      className="button--danger"
+                                      onClick={() => {
+                                        setConfirmDelete(true);
+                                      }}
+                                    >
+                                      {t("sowingScreen.deletePermanently")}
+                                    </button>
+                                  </>
+                                )}
+                              </>
+                            ) : activeCsrfToken(auth.state) ? (
+                              <>
+                                <hr className="overflow-separator" />
+                                <button
+                                  type="button"
+                                  className="button--danger"
+                                  onClick={() => {
+                                    setConfirmDelete(true);
+                                  }}
+                                >
+                                  {t("sowingScreen.deletePermanently")}
+                                </button>
                               </>
                             ) : undefined
                           }
@@ -2276,6 +2306,44 @@ export function SowingScreen({
         </DirectoryWorkspace>
       </div>
       {edit.modal && editor}
+      {confirmDelete && selected && (
+        <MaterialDeleteDialog
+          recordLabel={(() => {
+            const name = recordName(
+              selected,
+              t("sowingScreen.unlabelledSowing"),
+            );
+            const identity = selected.seed_lot.botanical_identity_display_label;
+            return identity && !name.includes(identity)
+              ? `${name} (${identity})`
+              : name;
+          })()}
+          recordHref={`#/sowings/${selected.id}`}
+          onDelete={() => {
+            const token = activeCsrfToken(auth.state);
+            if (!token) return Promise.resolve();
+            return deleteSowing(selected.id, token, capability);
+          }}
+          onDeleted={() => {
+            const label = recordName(
+              selected,
+              t("sowingScreen.unlabelledSowing"),
+            );
+            setConfirmDelete(false);
+            setSelectedId(null);
+            setDetail({ status: "idle" });
+            setAttempt((v) => v + 1);
+            closeCollectionPage("#/sowings");
+            setSave({
+              status: "success",
+              message: t("sowingScreen.deleted", { label }),
+            });
+          }}
+          onClose={() => {
+            setConfirmDelete(false);
+          }}
+        />
+      )}
       {moveOpen && selected && (
         <MoveDialog
           targets={[{ kind: "sowing", id: selected.id }]}

@@ -56,6 +56,12 @@ from florabase.identifications.service import (
     current_qualifier_for_target,
     current_qualifiers_for_targets,
 )
+from florabase.lineage.deletion import (
+    MaterialDeleteConflictResponse,
+    MaterialHasDependentsError,
+    MaterialNotFoundError,
+    material_delete_conflict_http,
+)
 from florabase.lineage.schemas import LineageResponse
 from florabase.lineage.service import LineageCycleError, lineage
 from florabase.locations.service import LocationIntegrityError, LocationNotFoundError
@@ -368,10 +374,22 @@ def update_lot(
         )[0]
 
 
-@router.delete("/vegetative-lots/{lot_id}", status_code=204, operation_id="deleteVegetativeLot")
+@router.delete(
+    "/vegetative-lots/{lot_id}",
+    status_code=204,
+    operation_id="deleteVegetativeLot",
+    responses={409: {"model": MaterialDeleteConflictResponse}},
+)
 def delete_lot(lot_id: UUID, _actor: Writer, database: Database) -> Response:
     with _domain_errors():
-        service.delete_lot(database, lot_id)
+        try:
+            service.delete_lot(database, lot_id)
+        except MaterialNotFoundError as error:
+            raise HTTPException(
+                404, detail={"code": error.code, "message": error.message}
+            ) from error
+        except MaterialHasDependentsError as error:
+            raise material_delete_conflict_http(error) from error
         return Response(status_code=204)
 
 

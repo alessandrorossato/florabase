@@ -114,6 +114,30 @@ export function updatePlantGroup(
   );
 }
 
+export function deletePlant(
+  id: string,
+  csrfToken: string,
+  capability: ProtectedRequestCapability,
+): Promise<void> {
+  return requestJson(`/api/v1/plants/${encodeURIComponent(id)}`, {
+    capability,
+    method: "DELETE",
+    headers: { "X-CSRF-Token": csrfToken },
+  });
+}
+
+export function deletePlantGroup(
+  id: string,
+  csrfToken: string,
+  capability: ProtectedRequestCapability,
+): Promise<void> {
+  return requestJson(`/api/v1/plant-groups/${encodeURIComponent(id)}`, {
+    capability,
+    method: "DELETE",
+    headers: { "X-CSRF-Token": csrfToken },
+  });
+}
+
 export function extractPlantFromGroup(
   id: string,
   payload: PlantExtractionCreate,

@@ -46,7 +46,34 @@
     regenerated OpenAPI + `schema.d.ts`).
   - Softened dark-mode `--elevation-overlay` shadow tokens in `frontend/src/styles/tokens.css`
     (subtle hairline highlight + lighter drop shadow; light mode unchanged).
-- Pending: independent review and operator canonical FULL (`env -u REUSE FRESH=1 make verify-full AGENT_ID=neon-ui-polish-007`).
+- **Commit 4 (`RECORD-DELETE-001` + `UI-POLISH-007` review nits N1–N3)**:
+  - **ADR 0017** ([0017-mistaken-material-record-deletion.md](decisions/0017-mistaken-material-record-deletion.md)):
+    registered `RECORD-DELETE-001` right after `UI-POLISH-007` in `docs/features.json` (`implemented`)
+    and `docs/release/scope-v1.json` (`best-effort`); updated `docs/architecture/lineage-integrity.md`,
+    `docs/user-guide/daily-use.md` ("Fix a mistaken record"), and `scripts/verification-impact.json`.
+  - **Backend (`backend/src/florabase/lineage/deletion.py`, `plants/api.py`, `seed_lots/api.py`, `sowings/api.py`, `cuttings/{api,service}.py`)**:
+    added owner + CSRF `DELETE /api/v1/{plants|plant-groups|seed-lots|sowings|vegetative-lots}/{id}`
+    guarded by declarative `BLOCKER_REGISTRY` + `OWNED_DELETE_ALLOWLIST` (initial `identifications`
+    only), verified by a `Base.metadata` FK contract test (`backend/tests/test_material_deletion.py`)
+    covering `ON DELETE CASCADE` `material_movements.vegetative_lot_id`; serialized under
+    `lock_lineage_writes` + `SELECT ... FOR UPDATE` with `reverse_instead` computed from live
+    reversal/reintegration preflights and one structured `INFO` audit log; pre-1.0 harmonisation
+    replaces `cutting_reference_conflict` on `DELETE /api/v1/vegetative-lots/{id}` with
+    `record_has_dependents` (`{kind, count}` blockers); verified with PostgreSQL integration tests
+    (`backend/tests/integration/test_material_deletion.py`: real commit with deferred identification
+    trigger, reversible vs non-reversible preflight, CASCADE movement guard, acquisition retention,
+    and concurrent delete vs child sowing race).
+  - **Frontend (`MaterialDeleteDialog.tsx`, `materialDeletion.ts`, `PlantScreen.tsx`, `SeedLotScreen.tsx`, `SowingScreen.tsx`, `CuttingDetails.tsx`)**:
+    added separated `button--danger` **Delete permanently** action at the end of each detail-page
+    `OverflowMenu`, confirmed via shared `ConfirmDialog` (code/label + identity) with deep links
+    only for navigable blocker kinds and text-only blockers for `operation_receipts` /
+    `identifications` / `harvest_conversions`; added `MaterialDeleteDialog.test.tsx` including a
+    stale QR/deep-link 404 test.
+  - **Review nits N1–N3**: `useDismissable` restores focus on outside `pointerdown` only for
+    `pointerType === "mouse"` (preserving Escape focus return); `media/service.py` caps attribution
+    fallback at 2000 chars; unified `LocationDeleteBlocker` from `{category, count}` to
+    `{kind, count}` and regenerated `backend/openapi.json` and `frontend/src/api/schema.d.ts`.
+- Pending: independent review of Commit 4 before operator canonical FULL (`env -u REUSE FRESH=1 make verify-full AGENT_ID=neon-ui-polish-007`).
 
 ## 2026-12-04 — Camera capture, Android "Share to Florabase" and bottom-bar fixes (`MOBILE-006`)
 

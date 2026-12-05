@@ -46,9 +46,7 @@ def _not_found() -> HTTPException:
 def _conflict(error: LocationHierarchyError | LocationIntegrityError) -> HTTPException:
     detail: dict[str, object] = {"code": error.code, "message": error.message}
     if isinstance(error, LocationIntegrityError) and error.blockers:
-        detail["blockers"] = [
-            {"category": category, "count": count} for category, count in error.blockers
-        ]
+        detail["blockers"] = [{"kind": kind, "count": count} for kind, count in error.blockers]
     return HTTPException(
         status_code=status.HTTP_409_CONFLICT,
         detail=detail,

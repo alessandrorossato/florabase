@@ -559,7 +559,9 @@ def create_external_asset(
     order = next_order(database, target, target_id) if target and target_id else 0
     payload = metadata.model_dump()
     if not payload.get("attribution"):
-        payload["attribution"] = urlparse(metadata.source_url).netloc or metadata.source_url
+        payload["attribution"] = (urlparse(metadata.source_url).netloc or metadata.source_url)[
+            :2000
+        ]
     asset = MediaAsset(id=uuid7(), kind="external", state="active", **payload)
     try:
         database.add(asset)

@@ -12,6 +12,13 @@ from florabase.auth.dependencies import (
 )
 from florabase.db.session import get_database_session
 from florabase.identifications.service import resolve_actor_user_id
+from florabase.lineage.deletion import (
+    MaterialDeleteConflictResponse,
+    MaterialHasDependentsError,
+    MaterialNotFoundError,
+    delete_material_record,
+    material_delete_conflict_http,
+)
 from florabase.plants.service import (
     PlantDomainConflictError,
     PlantReferenceNotFoundError,
@@ -352,3 +359,24 @@ def update(
     except SowingReferenceNotFoundError as error:
         raise _reference_not_found(error) from error
     return _response(database, sowing_id)
+
+
+@router.delete(
+    "/{sowing_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    operation_id="deleteSowing",
+    responses={409: {"model": MaterialDeleteConflictResponse}},
+)
+def delete(
+    sowing_id: UUID,
+    actor: Annotated[AuthenticatedActor, Depends(require_csrf)],
+    database: Annotated[Session, Depends(get_database_session, scope="function")],
+) -> Response:
+    require_owner(actor)
+    try:
+        delete_material_record(database, "sowing", sowing_id)
+    except MaterialNotFoundError as error:
+        raise _not_found() from error
+    except MaterialHasDependentsError as error:
+        raise material_delete_conflict_http(error) from error
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
