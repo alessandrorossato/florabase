@@ -33,8 +33,8 @@ Obtainium.
   paired database backups. See [docs/features/tools/import-export.md](docs/features/tools/import-export.md).
 - **Identification history and provisional names (`IDENTIFICATION-001`):** Plant, Plant group,
   Seed lot and Cuttings records keep an append-only history of botanical identifications with
-  optional provisional qualifiers (`cf.`, `aff.`, `s.l.`, `s.str.`) and a **Re-identify…** flow,
-  preserving the original received name alongside later determinations.
+  optional provisional qualifiers (`cf.`, `aff.`, `sp.` and `provisional`) and a **Re-identify…**
+  flow, preserving the original received name alongside later determinations.
 - **Unified dated Move and movement history (`MOVE-001`):** Plant, Plant group, Seed lot, Sowing,
   Stored material and Cuttings share a dated Move dialog, a Moves history card, bulk move support
   (including Cuttings), and a warned location-correction option when fixing a typo rather than
