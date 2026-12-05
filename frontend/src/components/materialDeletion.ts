@@ -48,7 +48,7 @@ const BLOCKER_DESCRIPTORS: Partial<Record<string, BlockerDescriptor>> = {
   },
   crosses: {
     label: (count) => t("materialDelete.blockerCrosses", { count }),
-    href: () => "#/crosses",
+    href: (recordHref) => recordHref,
   },
   movements: {
     label: (count) => t("materialDelete.blockerMovements", { count }),

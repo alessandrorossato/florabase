@@ -54,6 +54,7 @@ describe("MaterialDeleteDialog", () => {
         blockers: [
           { kind: "sowings", count: 2 },
           { kind: "photos", count: 1 },
+          { kind: "crosses", count: 1 },
           { kind: "operation_receipts", count: 1 },
           { kind: "identifications", count: 2 },
         ],
@@ -81,6 +82,10 @@ describe("MaterialDeleteDialog", () => {
       "#/sowings",
     );
     expect(screen.getByRole("link", { name: "1 photo" })).toHaveAttribute(
+      "href",
+      "#/seed-lots/01900000-0000-7000-8000-000000000002",
+    );
+    expect(screen.getByRole("link", { name: "1 cross" })).toHaveAttribute(
       "href",
       "#/seed-lots/01900000-0000-7000-8000-000000000002",
     );
