@@ -81,8 +81,8 @@ def test_delete_material_record_succeeds_when_clean_and_logs_without_user_text(
     num_specs = len(BLOCKER_REGISTRY[kind])
     has_ident = kind != "sowing"
     # Non-sowing photos spec queries both RecordMediaLink and CollectionPrimaryPhoto (+1).
-    counts: list[object] = (
-        [row] + [0] * (num_specs + 1) + [1] if kind != "sowing" else [row] + [0] * num_specs
+    counts: list[Any] = (
+        [row, *([0] * (num_specs + 1)), 1] if kind != "sowing" else [row, *([0] * num_specs)]
     )
     database.scalar.side_effect = counts
 

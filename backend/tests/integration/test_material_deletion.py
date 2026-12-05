@@ -253,10 +253,11 @@ def test_concurrent_delete_and_child_sowing_never_leaves_dangling_row(
         barrier = Barrier(2)
 
         def run_delete() -> str:
+            assert seed_lot_id is not None
             with Session(database_engine) as db:
                 barrier.wait()
                 try:
-                    delete_material_record(db, "seed_lot", seed_lot_id)  # type: ignore[arg-type]
+                    delete_material_record(db, "seed_lot", seed_lot_id)
                     db.commit()
                     return "deleted"
                 except MaterialHasDependentsError:
@@ -267,12 +268,13 @@ def test_concurrent_delete_and_child_sowing_never_leaves_dangling_row(
                     return "not_found"
 
         def run_sow() -> tuple[str, UUID | None]:
+            assert seed_lot_id is not None
             with Session(database_engine) as db:
                 barrier.wait()
                 try:
                     sowing, _ = create_sowing_from_seed_lot(
                         db,
-                        seed_lot_id,  # type: ignore[arg-type]
+                        seed_lot_id,
                         SeedLotSowingTransitionCreate.model_validate(
                             {
                                 "sowing": {
