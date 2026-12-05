@@ -34,6 +34,7 @@ export type Section =
   | "about"
   | "media"
   | "quick-add"
+  | "field-capture"
   | "reference-catalog";
 
 export type WorkspaceId =
@@ -255,6 +256,7 @@ export const createActions = [
   [t("navigation.newLocation"), "#/locations?action=create", "pin"],
   [t("navigation.newLocalPlace"), "#/geography?action=create", "globe"],
   [t("navigation.quickAddPlant"), "#/quick-add", "add"],
+  [t("navigation.fieldCapture"), "#/field-capture", "camera"],
 ] as const satisfies readonly (readonly [string, string, IconName])[];
 
 /** Flattened destinations, used by the command palette. */

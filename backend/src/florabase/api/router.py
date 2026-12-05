@@ -20,6 +20,7 @@ from florabase.cuttings.api import router as cuttings_router
 from florabase.events.api import events_router, plant_groups_events_router, plants_events_router
 from florabase.explore.api import router as explore_router
 from florabase.external_botany.api import router as external_botany_router
+from florabase.field_captures.api import router as field_captures_router
 from florabase.geographic_places.api import router as geographic_places_router
 from florabase.harvests.api import router as harvests_router
 from florabase.harvests.conversion_api import router as harvest_conversion_router
@@ -86,6 +87,7 @@ api_router.include_router(plant_groups_identifications_router)
 api_router.include_router(seed_lots_identifications_router)
 api_router.include_router(vegetative_lots_identifications_router)
 api_router.include_router(quick_add_router)
+api_router.include_router(field_captures_router)
 api_router.include_router(plants_events_router)
 api_router.include_router(plant_groups_events_router)
 api_router.include_router(events_router)

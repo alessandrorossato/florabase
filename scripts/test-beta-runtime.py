@@ -635,8 +635,15 @@ class MobileReleaseContract(unittest.TestCase):
                 active_permissions.add(name)
 
         self.assertEqual(
-            active_permissions, {"android.permission.INTERNET", "android.permission.CAMERA"}
+            active_permissions,
+            {
+                "android.permission.INTERNET",
+                "android.permission.CAMERA",
+                "android.permission.ACCESS_FINE_LOCATION",
+                "android.permission.ACCESS_COARSE_LOCATION",
+            },
         )
+        self.assertNotIn("android.permission.ACCESS_BACKGROUND_LOCATION", active_permissions)
         self.assertIn("android.permission.SCHEDULE_EXACT_ALARM", removed_permissions)
         self.assertNotIn("android.permission.USE_EXACT_ALARM", active_permissions)
 
@@ -680,6 +687,7 @@ class MobileReleaseContract(unittest.TestCase):
                 "play-services",
                 "firebase",
                 "mlkit",
+                "@capacitor/geolocation",
             ):
                 self.assertNotIn(forbidden, content, f"forbidden {forbidden!r} found in {rel}")
 
@@ -692,6 +700,8 @@ class MobileReleaseContract(unittest.TestCase):
         allowed_merged_permissions = {
             "android.permission.INTERNET",
             "android.permission.CAMERA",
+            "android.permission.ACCESS_FINE_LOCATION",
+            "android.permission.ACCESS_COARSE_LOCATION",
             "android.permission.POST_NOTIFICATIONS",
             "android.permission.RECEIVE_BOOT_COMPLETED",
             "android.permission.WAKE_LOCK",
@@ -713,6 +723,7 @@ class MobileReleaseContract(unittest.TestCase):
                 allowed,
                 f"unexpected permissions in merged manifest {merged}: {merged_perms - allowed}",
             )
+            self.assertNotIn("android.permission.ACCESS_BACKGROUND_LOCATION", merged_perms)
             self.assertNotIn("android.permission.SCHEDULE_EXACT_ALARM", merged_perms)
             self.assertNotIn("android.permission.USE_EXACT_ALARM", merged_perms)
 
@@ -724,7 +735,14 @@ class MobileReleaseContract(unittest.TestCase):
             elem.attrib.get(f"{android_ns}name"): elem.attrib.get(f"{android_ns}required")
             for elem in root.findall("uses-feature")
         }
-        self.assertEqual(features, {"android.hardware.camera": "false"})
+        self.assertEqual(
+            features,
+            {
+                "android.hardware.camera": "false",
+                "android.hardware.location": "false",
+                "android.hardware.location.gps": "false",
+            },
+        )
         app_elem = root.find("application")
         assert app_elem is not None
         activities = {

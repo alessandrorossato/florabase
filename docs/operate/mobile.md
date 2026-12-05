@@ -383,6 +383,13 @@ It **never** disables TLS verification, never accepts arbitrary self-signed cert
 
 If the CA is missing or the leaf cert does not match the hostname, onboarding surfaces a distinct **Certificate not trusted** error pointing back to this guide.
 
+## Field capture location permissions & privacy (`FIELD-CAPTURE-001`)
+
+- **F-Droid clean:** Field capture uses standard `navigator.geolocation` inside the Capacitor WebView (`https://localhost`) with zero Google Play Services and zero `@capacitor/geolocation`.
+- **Manifest permissions:** `AndroidManifest.xml` declares `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION` alongside optional hardware features (`android.hardware.location`, `android.hardware.location.gps`, `required="false"`). `ACCESS_BACKGROUND_LOCATION` is forbidden and enforced by `MobileReleaseContract`.
+- **When requested:** Location is requested only when the user opens **Field capture** (`#/field-capture`) or taps **Use my position** — never at app startup or in the background.
+- **Storage & EXIF:** Coordinates are stored solely on `provenance_sites` in the self-hosted PostgreSQL database. Field-capture photos have EXIF GPS, XMP, and IPTC location metadata stripped losslessly before storage, and derivatives never carry GPS.
+
 ## Debugging tips
 
 - **Inspect WebView logs:** `adb logcat | grep -E "Capacitor|chromium|florabase"`

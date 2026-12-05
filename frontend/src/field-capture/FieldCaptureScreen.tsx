@@ -1,0 +1,1157 @@
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ReactNode,
+  type SyntheticEvent,
+} from "react";
+import {
+  activeCsrfToken,
+  ApiError,
+  isExpectedAuthCancellation,
+} from "../auth/api";
+import { useAuth } from "../auth/context";
+import {
+  listBotanicalIdentities,
+  type BotanicalIdentityResponse,
+} from "../botanical-identities/api";
+import { FieldLabel } from "../components/FieldLabel";
+import { PageHeader } from "../components/ReferenceUI";
+import { ErrorState, LoadingState, Page } from "../components/WorkspaceUI";
+import { getT } from "../i18n";
+import { fieldCaptureCatalog } from "../i18n/catalogs/fieldCapture";
+import {
+  listLocations,
+  locationsForScope,
+  type LocationResponse,
+} from "../locations/api";
+import { QuickAddNameField, type NameChoice } from "../quick-add/NameField";
+import { localDay } from "../schedule/calendar";
+import type { PartialDate } from "../seed-lots/api";
+import { PartialDateField } from "../seed-lots/PartialDateField";
+import { ReferencePicker } from "../seed-lots/ReferencePicker";
+import {
+  attachFieldCapturePhoto,
+  createFieldCapture,
+  fieldCaptureRecordHref,
+  newIdempotencyKey,
+  type CuttingMaterialType,
+  type FieldCaptureMaterial,
+  type FieldCaptureRequest,
+  type FieldCaptureResponse,
+  type LocalPhotoResponse,
+} from "./api";
+import { readPhotoExifGps, type ExifCoordinates } from "./exifGps";
+import { requestCurrentPosition } from "./geolocation";
+import { PositionCard, type PositionStatus } from "./PositionCard";
+import "./field-capture.css";
+
+const t = getT(fieldCaptureCatalog);
+const DRAFT_STORAGE_KEY = "florabase:field-capture-draft:v1";
+
+type TopChoice = "seeds" | "cutting" | "whole_plant";
+type WholePlantMode = "plant" | "plant_group";
+type QuantityKind = "exact" | "approximate";
+
+interface StoredDraft {
+  idempotencyKey: string;
+  topChoice: TopChoice;
+  wholePlantMode: WholePlantMode;
+  cuttingType: CuttingMaterialType;
+  count: string;
+  quantityKind: QuantityKind;
+  name: string;
+  cultivar: string;
+  commonName: string;
+  latitude: string;
+  longitude: string;
+  accuracyM: number | null;
+  isManualPosition: boolean;
+  siteName: string;
+  collector: string;
+  collectorNumber: string;
+  locationId: string;
+  label: string;
+  notes: string;
+}
+
+function today(): PartialDate {
+  const [year, month, day] = localDay().split("-").map(Number);
+  return { precision: "day", year, month, day };
+}
+
+function loadDraft(): StoredDraft | null {
+  try {
+    const raw = window.sessionStorage.getItem(DRAFT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredDraft>;
+    if (typeof parsed.idempotencyKey !== "string" || !parsed.idempotencyKey) {
+      return null;
+    }
+    return {
+      idempotencyKey: parsed.idempotencyKey,
+      topChoice:
+        parsed.topChoice === "seeds" ||
+        parsed.topChoice === "cutting" ||
+        parsed.topChoice === "whole_plant"
+          ? parsed.topChoice
+          : "seeds",
+      wholePlantMode:
+        parsed.wholePlantMode === "plant_group" ? "plant_group" : "plant",
+      cuttingType:
+        parsed.cuttingType === "leaf_cutting" ||
+        parsed.cuttingType === "root_cutting"
+          ? parsed.cuttingType
+          : "stem_cutting",
+      count: typeof parsed.count === "string" ? parsed.count : "",
+      quantityKind:
+        parsed.quantityKind === "approximate" ? "approximate" : "exact",
+      name: typeof parsed.name === "string" ? parsed.name : "",
+      cultivar: typeof parsed.cultivar === "string" ? parsed.cultivar : "",
+      commonName:
+        typeof parsed.commonName === "string" ? parsed.commonName : "",
+      latitude: typeof parsed.latitude === "string" ? parsed.latitude : "",
+      longitude: typeof parsed.longitude === "string" ? parsed.longitude : "",
+      accuracyM: typeof parsed.accuracyM === "number" ? parsed.accuracyM : null,
+      isManualPosition: Boolean(parsed.isManualPosition),
+      siteName: typeof parsed.siteName === "string" ? parsed.siteName : "",
+      collector: typeof parsed.collector === "string" ? parsed.collector : "",
+      collectorNumber:
+        typeof parsed.collectorNumber === "string"
+          ? parsed.collectorNumber
+          : "",
+      locationId:
+        typeof parsed.locationId === "string" ? parsed.locationId : "",
+      label: typeof parsed.label === "string" ? parsed.label : "",
+      notes: typeof parsed.notes === "string" ? parsed.notes : "",
+    };
+  } catch {
+    return null;
+  }
+}
+
+function saveDraft(draft: StoredDraft) {
+  try {
+    window.sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
+  } catch {
+    // Ignore storage quota / private mode errors.
+  }
+}
+
+function clearDraft() {
+  try {
+    window.sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
+function apiErrorMessage(failure: unknown): string {
+  if (failure instanceof ApiError) {
+    const detail = (failure.body as { detail?: unknown } | undefined)?.detail;
+    if (detail && typeof detail === "object" && "message" in detail) {
+      const message = (detail as { message?: unknown }).message;
+      if (typeof message === "string" && message) return message;
+    }
+    if (Array.isArray(detail)) {
+      return t("fieldCaptureScreen.invalidRequest");
+    }
+  }
+  return t("fieldCaptureScreen.couldNotSave");
+}
+
+function materialLabel(kind: FieldCaptureMaterial): string {
+  switch (kind) {
+    case "seed_lot":
+      return t("fieldCaptureScreen.materialSeedLot");
+    case "vegetative_lot":
+      return t("fieldCaptureScreen.materialCutting");
+    case "plant":
+      return t("fieldCaptureScreen.materialPlant");
+    case "plant_group":
+      return t("fieldCaptureScreen.materialPlantGroup");
+  }
+}
+
+export interface FieldCaptureScreenProps {
+  /** Post-1.0 hook for a future species-recognition suggestion control. */
+  photoSuggestionSlot?: (file: File | null) => ReactNode;
+}
+
+/** FIELD-CAPTURE-001: mobile-first field capture (photo + GPS -> material + provenance + W acquisition). */
+export function FieldCaptureScreen({
+  photoSuggestionSlot,
+}: FieldCaptureScreenProps = {}) {
+  const auth = useAuth();
+  const { capability, sessionExpired } = auth;
+  const authorized =
+    auth.state.status === "authenticated" && capability.isAuthorized();
+  const token = activeCsrfToken(auth.state);
+  const currentUserName =
+    auth.state.status === "authenticated"
+      ? (auth.state.session.display_name ?? auth.state.session.login_name)
+      : "";
+
+  const ids = {
+    title: useId(),
+    date: useId(),
+    photo: useId(),
+    count: useId(),
+    cultivar: useId(),
+    common: useId(),
+    collector: useId(),
+    collectorNumber: useId(),
+    siteName: useId(),
+    label: useId(),
+    notes: useId(),
+  };
+
+  const [initialDraft] = useState<StoredDraft | null>(() => loadDraft());
+  const [idempotencyKey, setIdempotencyKey] = useState(
+    () => initialDraft?.idempotencyKey ?? newIdempotencyKey(),
+  );
+  const [references, setReferences] = useState<
+    | { status: "loading" }
+    | { status: "error" }
+    | {
+        status: "ready";
+        identities: BotanicalIdentityResponse[];
+        locations: LocationResponse[];
+      }
+  >({ status: "loading" });
+  const [attempt, setAttempt] = useState(0);
+
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
+  const [exifFallback, setExifFallback] = useState<ExifCoordinates | null>(
+    null,
+  );
+
+  const [topChoice, setTopChoice] = useState<TopChoice>(
+    initialDraft?.topChoice ?? "seeds",
+  );
+  const [wholePlantMode, setWholePlantMode] = useState<WholePlantMode>(
+    initialDraft?.wholePlantMode ?? "plant",
+  );
+  const [cuttingType, setCuttingType] = useState<CuttingMaterialType>(
+    initialDraft?.cuttingType ?? "stem_cutting",
+  );
+  const [count, setCount] = useState(initialDraft?.count ?? "");
+  const [quantityKind, setQuantityKind] = useState<QuantityKind>(
+    initialDraft?.quantityKind ?? "exact",
+  );
+
+  const [name, setName] = useState(initialDraft?.name ?? "");
+  const [choice, setChoice] = useState<NameChoice>({ kind: "text" });
+  const [cultivar, setCultivar] = useState(initialDraft?.cultivar ?? "");
+  const [commonName, setCommonName] = useState(initialDraft?.commonName ?? "");
+
+  const [positionStatus, setPositionStatus] = useState<PositionStatus>(
+    initialDraft?.latitude && initialDraft.longitude ? "ready" : "loading",
+  );
+  const [latitude, setLatitude] = useState(initialDraft?.latitude ?? "");
+  const [longitude, setLongitude] = useState(initialDraft?.longitude ?? "");
+  const [accuracyM, setAccuracyM] = useState<number | null>(
+    initialDraft?.accuracyM ?? null,
+  );
+  const [isManualPosition, setIsManualPosition] = useState(
+    initialDraft?.isManualPosition ?? false,
+  );
+
+  const [capturedOn, setCapturedOn] = useState<PartialDate | null>(today);
+  const [collector, setCollector] = useState(initialDraft?.collector ?? "");
+  const [collectorNumber, setCollectorNumber] = useState(
+    initialDraft?.collectorNumber ?? "",
+  );
+  const [siteName, setSiteName] = useState(initialDraft?.siteName ?? "");
+  const [locationId, setLocationId] = useState(initialDraft?.locationId ?? "");
+  const [label, setLabel] = useState(initialDraft?.label ?? "");
+  const [notes, setNotes] = useState(initialDraft?.notes ?? "");
+
+  const [phase, setPhase] = useState<
+    "editing" | "saving" | "uploading_photo" | "done"
+  >("editing");
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<FieldCaptureResponse | null>(null);
+  const [uploadedPhoto, setUploadedPhoto] = useState<LocalPhotoResponse | null>(
+    null,
+  );
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [retryingPhoto, setRetryingPhoto] = useState(false);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!authorized) return;
+    const controller = new AbortController();
+    void Promise.all([
+      listBotanicalIdentities(capability, controller.signal),
+      listLocations(capability, controller.signal),
+    ])
+      .then(([identities, locations]) => {
+        setReferences({ status: "ready", identities, locations });
+      })
+      .catch((failure: unknown) => {
+        if (controller.signal.aborted || isExpectedAuthCancellation(failure))
+          return;
+        if (failure instanceof ApiError && failure.status === 401)
+          sessionExpired();
+        else setReferences({ status: "error" });
+      });
+    return () => {
+      controller.abort();
+    };
+  }, [authorized, capability, sessionExpired, attempt]);
+
+  const fetchPosition = useCallback(() => {
+    setPositionStatus("loading");
+    void requestCurrentPosition().then((outcome) => {
+      if (outcome.status === "ready") {
+        setLatitude(outcome.fix.latitude);
+        setLongitude(outcome.fix.longitude);
+        setAccuracyM(outcome.fix.accuracyM);
+        setIsManualPosition(false);
+        setPositionStatus("ready");
+      } else {
+        setPositionStatus(outcome.status);
+      }
+    });
+  }, []);
+
+  // Request device GPS once on entering Field capture (never at app startup).
+  useEffect(() => {
+    if (initialDraft?.latitude && initialDraft.longitude) return;
+    let active = true;
+    void requestCurrentPosition().then((outcome) => {
+      if (!active) return;
+      if (outcome.status === "ready") {
+        setLatitude(outcome.fix.latitude);
+        setLongitude(outcome.fix.longitude);
+        setAccuracyM(outcome.fix.accuracyM);
+        setIsManualPosition(false);
+        setPositionStatus("ready");
+      } else {
+        setPositionStatus(outcome.status);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [initialDraft]);
+
+  // Persist text draft in sessionStorage to survive WebView camera restarts.
+  useEffect(() => {
+    if (phase === "done") return;
+    saveDraft({
+      idempotencyKey,
+      topChoice,
+      wholePlantMode,
+      cuttingType,
+      count,
+      quantityKind,
+      name,
+      cultivar,
+      commonName,
+      latitude,
+      longitude,
+      accuracyM,
+      isManualPosition,
+      siteName,
+      collector,
+      collectorNumber,
+      locationId,
+      label,
+      notes,
+    });
+  }, [
+    phase,
+    idempotencyKey,
+    topChoice,
+    wholePlantMode,
+    cuttingType,
+    count,
+    quantityKind,
+    name,
+    cultivar,
+    commonName,
+    latitude,
+    longitude,
+    accuracyM,
+    isManualPosition,
+    siteName,
+    collector,
+    collectorNumber,
+    locationId,
+    label,
+    notes,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
+    };
+  }, [photoPreviewUrl]);
+
+  function handlePhotoChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0] ?? null;
+    if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
+    setPhotoFile(file);
+    setPhotoPreviewUrl(file ? URL.createObjectURL(file) : null);
+    setExifFallback(null);
+    if (file) {
+      void readPhotoExifGps(file).then((coords) => {
+        if (coords) setExifFallback(coords);
+      });
+    }
+  }
+
+  function removePhoto() {
+    if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
+    setPhotoFile(null);
+    setPhotoPreviewUrl(null);
+    setExifFallback(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  }
+
+  function resolvedMaterial(): FieldCaptureMaterial {
+    if (topChoice === "seeds") return "seed_lot";
+    if (topChoice === "cutting") return "vegetative_lot";
+    return wholePlantMode;
+  }
+
+  function buildPayload(): FieldCaptureRequest | string {
+    const trimmedName = name.trim();
+    if (!trimmedName) return t("fieldCaptureScreen.enterScientificName");
+
+    if (
+      capturedOn?.precision !== "day" ||
+      !capturedOn.month ||
+      !capturedOn.day
+    ) {
+      return t("fieldCaptureScreen.captureDateRequired");
+    }
+
+    const material = resolvedMaterial();
+    let quantity: FieldCaptureRequest["quantity"] = null;
+    if (material === "plant_group") {
+      const value = Number(count);
+      if (!/^\d+$/.test(count.trim()) || value < 1) {
+        return t("fieldCaptureScreen.enterCount");
+      }
+      quantity = { value, is_approximate: quantityKind === "approximate" };
+    } else if (material === "vegetative_lot" && count.trim()) {
+      const value = Number(count);
+      if (!/^\d+$/.test(count.trim()) || value < 1) {
+        return t("fieldCaptureScreen.enterCount");
+      }
+      quantity = { value, is_approximate: quantityKind === "approximate" };
+    }
+
+    let position: FieldCaptureRequest["position"] = null;
+    const hasLat = latitude.trim().length > 0;
+    const hasLon = longitude.trim().length > 0;
+    if (hasLat || hasLon) {
+      const latNum = Number(latitude);
+      const lonNum = Number(longitude);
+      if (
+        !hasLat ||
+        !hasLon ||
+        !Number.isFinite(latNum) ||
+        !Number.isFinite(lonNum) ||
+        latNum < -90 ||
+        latNum > 90 ||
+        lonNum < -180 ||
+        lonNum > 180
+      ) {
+        return t("fieldCaptureScreen.invalidCoordinates");
+      }
+      position = {
+        latitude: latNum.toFixed(6),
+        longitude: lonNum.toFixed(6),
+        coordinate_accuracy_m:
+          !isManualPosition && accuracyM !== null ? accuracyM.toFixed(3) : null,
+        site_name: siteName.trim() || null,
+        reuse_nearby_site: true,
+      };
+    }
+
+    return {
+      material,
+      identity:
+        choice.kind === "existing"
+          ? { existing_id: choice.identity.id }
+          : {
+              new: {
+                scientific_name: trimmedName,
+                cultivar_name: cultivar.trim() || null,
+                common_name: commonName.trim() || null,
+                wfo:
+                  choice.kind === "wfo"
+                    ? {
+                        source_taxon_id: choice.candidate.taxon.source_taxon_id,
+                      }
+                    : null,
+              },
+            },
+      captured_on: capturedOn,
+      position,
+      collector: collector.trim() || null,
+      collector_number: collectorNumber.trim() || null,
+      material_type: material === "vegetative_lot" ? cuttingType : null,
+      quantity,
+      label: label.trim() || null,
+      location_id: locationId || null,
+      notes: notes.trim() || null,
+    };
+  }
+
+  async function submit(event: SyntheticEvent) {
+    event.preventDefault();
+    if (!token || phase !== "editing") return;
+    const built = buildPayload();
+    if (typeof built === "string") {
+      setError(built);
+      return;
+    }
+
+    setPhase("saving");
+    setError(null);
+    setPhotoError(null);
+
+    let captureResult: FieldCaptureResponse;
+    try {
+      captureResult = await createFieldCapture(
+        built,
+        idempotencyKey,
+        token,
+        capability,
+      );
+    } catch (failure: unknown) {
+      if (failure instanceof ApiError && failure.status === 401) {
+        sessionExpired();
+      } else {
+        setError(apiErrorMessage(failure));
+      }
+      setPhase("editing");
+      return;
+    }
+
+    clearDraft();
+    setSaved(captureResult);
+
+    if (photoFile) {
+      setPhase("uploading_photo");
+      try {
+        const photo = await attachFieldCapturePhoto(
+          captureResult.capture_id,
+          photoFile,
+          token,
+          capability,
+        );
+        setUploadedPhoto(photo);
+      } catch (failure: unknown) {
+        if (failure instanceof ApiError && failure.status === 401) {
+          sessionExpired();
+          return;
+        }
+        setPhotoError(t("fieldCaptureScreen.photoFailed"));
+      }
+    }
+
+    setPhase("done");
+  }
+
+  async function retryPhotoUpload() {
+    if (!saved || !photoFile || !token || retryingPhoto) return;
+    setRetryingPhoto(true);
+    setPhotoError(null);
+    try {
+      const photo = await attachFieldCapturePhoto(
+        saved.capture_id,
+        photoFile,
+        token,
+        capability,
+      );
+      setUploadedPhoto(photo);
+    } catch (failure: unknown) {
+      if (failure instanceof ApiError && failure.status === 401) {
+        sessionExpired();
+        return;
+      }
+      setPhotoError(t("fieldCaptureScreen.photoFailed"));
+    } finally {
+      setRetryingPhoto(false);
+    }
+  }
+
+  function resetForAnother() {
+    clearDraft();
+    removePhoto();
+    setIdempotencyKey(newIdempotencyKey());
+    setName("");
+    setChoice({ kind: "text" });
+    setCultivar("");
+    setCommonName("");
+    setCount("");
+    setCollectorNumber("");
+    setSiteName("");
+    setLabel("");
+    setNotes("");
+    setCapturedOn(today());
+    setError(null);
+    setSaved(null);
+    setUploadedPhoto(null);
+    setPhotoError(null);
+    setPhase("editing");
+    fetchPosition();
+  }
+
+  const material = resolvedMaterial();
+  const busy = phase === "saving" || phase === "uploading_photo";
+
+  return (
+    <Page titleId={ids.title} className="field-capture-page">
+      <PageHeader
+        titleId={ids.title}
+        eyebrow={t("fieldCaptureScreen.collection")}
+        title={t("fieldCaptureScreen.fieldCapture")}
+        description={t("fieldCaptureScreen.subtitle")}
+      />
+
+      {phase === "done" && saved ? (
+        <section className="field-capture-success" aria-live="polite">
+          <h2>{t("fieldCaptureScreen.captured")}</h2>
+          {saved.replayed && (
+            <p className="field-help">{t("fieldCaptureScreen.replayed")}</p>
+          )}
+          <dl className="field-capture-summary">
+            <div>
+              <dt>{materialLabel(saved.record_kind)}</dt>
+              <dd>
+                <strong>{saved.identity_display_label}</strong> (
+                {saved.identity_created
+                  ? t("fieldCaptureScreen.newIdentity")
+                  : t("fieldCaptureScreen.existingIdentity")}
+                {saved.wfo_linked
+                  ? `, ${t("fieldCaptureScreen.wfoLinked")}`
+                  : ""}
+                )
+              </dd>
+            </div>
+            <div>
+              <dt>{t("fieldCaptureScreen.wildProvenance")}</dt>
+              <dd>
+                {saved.accession_number
+                  ? t("fieldCaptureScreen.accession", {
+                      accession_number: saved.accession_number,
+                    })
+                  : t("fieldCaptureScreen.wildProvenance")}
+              </dd>
+            </div>
+            {saved.provenance_site_name && (
+              <div>
+                <dt>{t("positionCard.position")}</dt>
+                <dd>
+                  {saved.provenance_site_created
+                    ? t("fieldCaptureScreen.newSite", {
+                        site_name: saved.provenance_site_name,
+                      })
+                    : t("fieldCaptureScreen.reusedSite", {
+                        site_name: saved.provenance_site_name,
+                      })}
+                </dd>
+              </div>
+            )}
+          </dl>
+
+          {uploadedPhoto && (
+            <p className="field-capture-notice field-capture-notice--success">
+              {t("fieldCaptureScreen.photoUploaded")}
+            </p>
+          )}
+
+          {photoError && (
+            <div
+              className="field-capture-notice field-capture-notice--warning"
+              role="alert"
+            >
+              <p>{photoError}</p>
+              {photoFile && (
+                <button
+                  type="button"
+                  className="button button--secondary"
+                  disabled={retryingPhoto}
+                  onClick={() => {
+                    void retryPhotoUpload();
+                  }}
+                >
+                  {retryingPhoto
+                    ? t("fieldCaptureScreen.retryingPhoto")
+                    : t("fieldCaptureScreen.retryPhoto")}
+                </button>
+              )}
+            </div>
+          )}
+
+          <div className="field-capture-success__actions">
+            <a
+              className="button button--primary"
+              href={fieldCaptureRecordHref(saved)}
+            >
+              {t("fieldCaptureScreen.openRecord")}
+            </a>
+            <button
+              type="button"
+              className="button button--secondary"
+              onClick={resetForAnother}
+            >
+              {t("fieldCaptureScreen.captureAnother")}
+            </button>
+          </div>
+        </section>
+      ) : references.status === "loading" ? (
+        <LoadingState>{t("fieldCaptureScreen.loadingReferences")}</LoadingState>
+      ) : references.status === "error" ? (
+        <ErrorState
+          onRetry={() => {
+            setReferences({ status: "loading" });
+            setAttempt((value) => value + 1);
+          }}
+        >
+          {t("fieldCaptureScreen.couldNotLoadReferences")}
+        </ErrorState>
+      ) : (
+        <form
+          className="field-capture-form"
+          onSubmit={(event) => {
+            void submit(event);
+          }}
+          noValidate
+        >
+          {/* 1. Photo */}
+          <section
+            className="field-capture-card"
+            aria-label={t("fieldCaptureScreen.photo")}
+          >
+            <h2 className="field-capture-card__title">
+              {t("fieldCaptureScreen.photo")}
+            </h2>
+            <input
+              ref={fileInputRef}
+              id={ids.photo}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="field-capture-file-input"
+              disabled={busy}
+              onChange={handlePhotoChange}
+            />
+            {photoPreviewUrl ? (
+              <div className="field-capture-photo-preview">
+                <img
+                  src={photoPreviewUrl}
+                  alt={t("fieldCaptureScreen.photoPreviewAlt")}
+                />
+                <div className="field-capture-photo-preview__actions">
+                  <label
+                    htmlFor={ids.photo}
+                    className="button button--secondary"
+                  >
+                    {t("fieldCaptureScreen.changePhoto")}
+                  </label>
+                  <button
+                    type="button"
+                    className="button button--quiet"
+                    disabled={busy}
+                    onClick={removePhoto}
+                  >
+                    {t("fieldCaptureScreen.removePhoto")}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <label
+                htmlFor={ids.photo}
+                className="button button--secondary field-capture-photo-cta"
+              >
+                {t("fieldCaptureScreen.takeOrChoosePhoto")}
+              </label>
+            )}
+            <p className="field-help">{t("fieldCaptureScreen.photoHelp")}</p>
+            {photoSuggestionSlot?.(photoFile)}
+          </section>
+
+          {/* 2. What are you taking? */}
+          <fieldset className="field-capture-card">
+            <legend className="field-capture-card__title">
+              {t("fieldCaptureScreen.whatAreYouTaking")}
+            </legend>
+            <div className="field-capture-segmented" role="radiogroup">
+              {(
+                [
+                  ["seeds", t("fieldCaptureScreen.seeds")],
+                  ["cutting", t("fieldCaptureScreen.cutting")],
+                  ["whole_plant", t("fieldCaptureScreen.wholePlant")],
+                ] as const
+              ).map(([value, caption]) => (
+                <label
+                  key={value}
+                  className={
+                    topChoice === value
+                      ? "field-capture-choice field-capture-choice--active"
+                      : "field-capture-choice"
+                  }
+                >
+                  <input
+                    type="radio"
+                    name="field-capture-material"
+                    value={value}
+                    checked={topChoice === value}
+                    disabled={busy}
+                    onChange={() => {
+                      setTopChoice(value);
+                    }}
+                  />
+                  <span>{caption}</span>
+                </label>
+              ))}
+            </div>
+
+            {topChoice === "cutting" && (
+              <div className="field-capture-suboptions">
+                <fieldset className="field-capture-inline-group">
+                  <legend>{t("fieldCaptureScreen.cuttingType")}</legend>
+                  {(
+                    [
+                      ["stem_cutting", t("fieldCaptureScreen.stemCutting")],
+                      ["leaf_cutting", t("fieldCaptureScreen.leafCutting")],
+                      ["root_cutting", t("fieldCaptureScreen.rootCutting")],
+                    ] as const
+                  ).map(([value, caption]) => (
+                    <label key={value}>
+                      <input
+                        type="radio"
+                        name="field-capture-cutting-type"
+                        value={value}
+                        checked={cuttingType === value}
+                        disabled={busy}
+                        onChange={() => {
+                          setCuttingType(value);
+                        }}
+                      />
+                      {caption}
+                    </label>
+                  ))}
+                </fieldset>
+                <div className="field">
+                  <label htmlFor={ids.count}>
+                    {t("fieldCaptureScreen.cuttingCount")}
+                  </label>
+                  <input
+                    id={ids.count}
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    step={1}
+                    disabled={busy}
+                    value={count}
+                    onChange={(event) => {
+                      setCount(event.currentTarget.value);
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {topChoice === "whole_plant" && (
+              <div className="field-capture-suboptions">
+                <fieldset className="field-capture-inline-group">
+                  <legend>{t("fieldCaptureScreen.plantKind")}</legend>
+                  <label>
+                    <input
+                      type="radio"
+                      name="field-capture-whole-plant"
+                      value="plant"
+                      checked={wholePlantMode === "plant"}
+                      disabled={busy}
+                      onChange={() => {
+                        setWholePlantMode("plant");
+                      }}
+                    />
+                    {t("fieldCaptureScreen.singlePlant")}
+                  </label>
+                  <label>
+                    <input
+                      type="radio"
+                      name="field-capture-whole-plant"
+                      value="plant_group"
+                      checked={wholePlantMode === "plant_group"}
+                      disabled={busy}
+                      onChange={() => {
+                        setWholePlantMode("plant_group");
+                      }}
+                    />
+                    {t("fieldCaptureScreen.groupOfPlants")}
+                  </label>
+                </fieldset>
+                {wholePlantMode === "plant_group" && (
+                  <div className="field-capture-group-count">
+                    <div className="field">
+                      <FieldLabel required htmlFor={ids.count}>
+                        {t("fieldCaptureScreen.howManyPlants")}
+                      </FieldLabel>
+                      <input
+                        id={ids.count}
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        step={1}
+                        required
+                        disabled={busy}
+                        value={count}
+                        onChange={(event) => {
+                          setCount(event.currentTarget.value);
+                        }}
+                      />
+                    </div>
+                    <label className="field-capture-checkbox">
+                      <input
+                        type="checkbox"
+                        checked={quantityKind === "approximate"}
+                        disabled={busy}
+                        onChange={(event) => {
+                          setQuantityKind(
+                            event.currentTarget.checked
+                              ? "approximate"
+                              : "exact",
+                          );
+                        }}
+                      />
+                      {t("fieldCaptureScreen.approximateCount")}
+                    </label>
+                  </div>
+                )}
+              </div>
+            )}
+          </fieldset>
+
+          {/* 3. Species */}
+          <section
+            className="field-capture-card"
+            aria-label={t("fieldCaptureScreen.species")}
+          >
+            <h2 className="field-capture-card__title">
+              {t("fieldCaptureScreen.species")}
+            </h2>
+            <QuickAddNameField
+              identities={references.identities}
+              capability={capability}
+              value={name}
+              choice={choice}
+              disabled={busy}
+              onChange={(nextValue, nextChoice) => {
+                setName(nextValue);
+                setChoice(nextChoice);
+              }}
+            />
+            {choice.kind !== "existing" && (
+              <div className="field-capture-two-col">
+                <div className="field">
+                  <label htmlFor={ids.cultivar}>
+                    {t("fieldCaptureScreen.cultivar")}
+                  </label>
+                  <input
+                    id={ids.cultivar}
+                    type="text"
+                    disabled={busy}
+                    value={cultivar}
+                    onChange={(event) => {
+                      setCultivar(event.currentTarget.value);
+                    }}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor={ids.common}>
+                    {t("fieldCaptureScreen.commonName")}
+                  </label>
+                  <input
+                    id={ids.common}
+                    type="text"
+                    disabled={busy}
+                    value={commonName}
+                    onChange={(event) => {
+                      setCommonName(event.currentTarget.value);
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* 4. Position */}
+          <PositionCard
+            status={positionStatus}
+            latitude={latitude}
+            longitude={longitude}
+            accuracyM={accuracyM}
+            isManual={isManualPosition}
+            exifFallback={exifFallback}
+            disabled={busy}
+            onRequestPosition={fetchPosition}
+            onManualChange={(nextLat, nextLon) => {
+              setLatitude(nextLat);
+              setLongitude(nextLon);
+              setAccuracyM(null);
+              setIsManualPosition(true);
+              setPositionStatus("ready");
+            }}
+            onUseExif={(coords) => {
+              setLatitude(coords.latitude);
+              setLongitude(coords.longitude);
+              setAccuracyM(null);
+              setIsManualPosition(true);
+              setPositionStatus("ready");
+            }}
+            onClear={() => {
+              setLatitude("");
+              setLongitude("");
+              setAccuracyM(null);
+              setIsManualPosition(false);
+              setPositionStatus("idle");
+            }}
+          />
+
+          {/* 5. Optional details */}
+          <details className="field-capture-card field-capture-optional">
+            <summary className="field-capture-card__title">
+              {t("fieldCaptureScreen.optionalDetails")}
+            </summary>
+            <div className="field-capture-optional__body">
+              <PartialDateField
+                id={ids.date}
+                label={t("fieldCaptureScreen.captureDate")}
+                value={capturedOn}
+                disabled={busy}
+                onChange={setCapturedOn}
+              />
+              <div className="field-capture-two-col">
+                <div className="field">
+                  <label htmlFor={ids.collector}>
+                    {t("fieldCaptureScreen.collector")}
+                  </label>
+                  <input
+                    id={ids.collector}
+                    type="text"
+                    placeholder={currentUserName}
+                    disabled={busy}
+                    value={collector}
+                    onChange={(event) => {
+                      setCollector(event.currentTarget.value);
+                    }}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor={ids.collectorNumber}>
+                    {t("fieldCaptureScreen.collectorNumber")}
+                  </label>
+                  <input
+                    id={ids.collectorNumber}
+                    type="text"
+                    disabled={busy}
+                    value={collectorNumber}
+                    onChange={(event) => {
+                      setCollectorNumber(event.currentTarget.value);
+                    }}
+                  />
+                </div>
+              </div>
+              <div className="field">
+                <label htmlFor={ids.siteName}>
+                  {t("fieldCaptureScreen.siteNameOverride")}
+                </label>
+                <input
+                  id={ids.siteName}
+                  type="text"
+                  placeholder={t("fieldCaptureScreen.siteNamePlaceholder")}
+                  disabled={busy}
+                  value={siteName}
+                  onChange={(event) => {
+                    setSiteName(event.currentTarget.value);
+                  }}
+                />
+              </div>
+              <ReferencePicker
+                label={t("fieldCaptureScreen.collectionLocation")}
+                value={locationId}
+                disabled={busy}
+                choices={locationsForScope(
+                  references.locations,
+                  material === "seed_lot" ? "seed_lots" : "plants",
+                ).map((loc) => ({
+                  id: loc.id,
+                  label: loc.display_path,
+                  retired: Boolean(loc.retired_at),
+                }))}
+                onChange={setLocationId}
+              />
+              <div className="field">
+                <label htmlFor={ids.label}>
+                  {t("fieldCaptureScreen.label")}
+                </label>
+                <input
+                  id={ids.label}
+                  type="text"
+                  disabled={busy}
+                  value={label}
+                  onChange={(event) => {
+                    setLabel(event.currentTarget.value);
+                  }}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor={ids.notes}>
+                  {t("fieldCaptureScreen.notes")}
+                </label>
+                <textarea
+                  id={ids.notes}
+                  rows={3}
+                  disabled={busy}
+                  value={notes}
+                  onChange={(event) => {
+                    setNotes(event.currentTarget.value);
+                  }}
+                />
+              </div>
+            </div>
+          </details>
+
+          {error && (
+            <div
+              className="field-capture-notice field-capture-notice--error"
+              role="alert"
+            >
+              {error}
+            </div>
+          )}
+
+          <div className="field-capture-submit">
+            <button
+              type="submit"
+              className="button button--primary field-capture-submit__button"
+              disabled={busy}
+            >
+              {phase === "saving"
+                ? t("fieldCaptureScreen.saving")
+                : phase === "uploading_photo"
+                  ? t("fieldCaptureScreen.uploadingPhoto")
+                  : t("fieldCaptureScreen.saveCapture")}
+            </button>
+          </div>
+        </form>
+      )}
+    </Page>
+  );
+}

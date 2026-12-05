@@ -22,11 +22,23 @@ from florabase.botanical_identities.service import (
 )
 from florabase.plants.schemas import PlantCreate, PlantGroupCreate
 from florabase.plants.service import create_plant, create_plant_group
-from florabase.quick_add.schemas import QuickAddNewIdentity, QuickAddRequest, QuickAddResponse
+from florabase.quick_add.schemas import (
+    QuickAddIdentity,
+    QuickAddNewIdentity,
+    QuickAddRequest,
+    QuickAddResponse,
+)
 from florabase.taxonomy import service as taxonomy
 from florabase.taxonomy.model import WfoLink
 from florabase.taxonomy.schemas import TaxonomyLinkWrite
 from florabase.taxonomy.source import WfoSource, WfoTaxon, path
+
+
+@dataclass(frozen=True)
+class ResolvedIdentity:
+    identity: BotanicalIdentity
+    created: bool
+    wfo_linked: bool
 
 
 @dataclass(frozen=True)
@@ -109,6 +121,23 @@ def _identity(
     return identity, created, linked
 
 
+def resolve_identity(
+    database: Session,
+    choice: QuickAddIdentity,
+    source: WfoSource,
+) -> ResolvedIdentity:
+    """Resolve an existing identity or create/reuse a new one with optional WFO link."""
+    if choice.new is not None:
+        identity, created, linked = _identity(database, choice.new, source)
+        return ResolvedIdentity(identity=identity, created=created, wfo_linked=linked)
+    assert choice.existing_id is not None
+    existing = database.get(BotanicalIdentity, choice.existing_id)
+    if existing is None:
+        raise QuickAddError(404, "botanical_identity_not_found", "Botanical identity not found.")
+    linked = database.get(WfoLink, existing.id) is not None
+    return ResolvedIdentity(identity=existing, created=False, wfo_linked=linked)
+
+
 def quick_add(
     database: Session,
     payload: QuickAddRequest,
@@ -116,19 +145,11 @@ def quick_add(
     *,
     actor_user_id: UUID | None = None,
 ) -> QuickAddResponse:
-    if payload.identity.new is not None:
-        identity, created, linked = _identity(database, payload.identity.new, source)
-        identity_id: UUID = identity.id
-    else:
-        assert payload.identity.existing_id is not None
-        existing = database.get(BotanicalIdentity, payload.identity.existing_id)
-        if existing is None:
-            raise QuickAddError(
-                404, "botanical_identity_not_found", "Botanical identity not found."
-            )
-        identity, created = existing, False
-        identity_id = existing.id
-        linked = database.get(WfoLink, identity_id) is not None
+    resolved = resolve_identity(database, payload.identity, source)
+    identity = resolved.identity
+    identity_id: UUID = identity.id
+    created = resolved.created
+    linked = resolved.wfo_linked
     fields = {
         "botanical_identity_id": identity_id,
         "label": payload.label,

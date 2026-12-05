@@ -2,6 +2,65 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), and milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-05 — Idempotent field capture (`FIELD-CAPTURE-001`)
+
+- On `feat/field-capture-001` from `origin/main` `b5a1d7c5` (`v0.1.0-beta.12`; writer
+  `neon-field-capture-001`; `FIELD-CAPTURE-001` registered right after `QUICK-ADD-001` in
+  `docs/features.json` as `implemented` and in `docs/release/scope-v1.json` as `best-effort`;
+  [ADR 0018](decisions/0018-field-capture.md),
+  [guide](features/collection/field-capture.md)).
+- Migration `20261205_0055_field_captures.py` (`down_revision = "20261129_0054"`) adds
+  `field_capture_idempotency` (per-user 90-day idempotency ledger with unique `(user_id,
+  idempotency_key)`, expiry index, and CHECK constraints; excluded from `DATA-EXPORT-001` in
+  `data_export/registry.py`) and partial coordinate index `ix_provenance_sites_coordinates`.
+  Golden `smoke` and `comprehensive` baseline pins refreshed for `20261205_0055`.
+- Backend (`backend/src/florabase/field_captures/`, `quick_add/service.py`,
+  `attachments/storage.py`, `collection_photos/primary.py`, `core/cors.py`, `main.py`,
+  `api/router.py`):
+  - `POST /api/v1/field-captures` (JSON + required `Idempotency-Key`, allowed in both
+    `CORSMiddleware` and `NativeAppCorsMiddleware`): acquires `pg_advisory_xact_lock` before fresh
+    idempotency lookup (90-day retention, bounded opportunistic pruning, `409` on key/payload
+    conflict, `replayed: boolean` in JSON body), requires client-supplied day-precision
+    `captured_on` (`<= UTC today + 1 day`), resolves identity via shared
+    `quick_add.service.resolve_identity` (including offline exact-match reuse), reuses a nearby
+    `ProvenanceSite` within `min(accuracy, 100 m)` or exact 6-decimal match for manual coordinates
+    (default name `Field site YYYY-MM-DD` / `#N`, never embedding coordinates), attaches an inline
+    ITF2 `W` acquisition, and creates `seed_lot`, `vegetative_lot`, `plant`, or `plant_group`
+    through the existing domain services with matching initial identification and `created_by`
+    side effects.
+  - `POST /api/v1/field-captures/{capture_id}/photo`: idempotent photo attach and primary-photo
+    designation (`404` for unknown/foreign captures, `410 capture_record_gone` when the target
+    record was deleted), with lossless location metadata stripping (`exif_strip.py`: JPEG pre-SOS
+    segment rewrite preserving `Orientation` and byte-identical DCT pixels; WebP RIFF `EXIF`/`XMP `
+    chunk drop + `VP8X` flag clear; PNG re-encode only when metadata chunks exist). Derivatives
+    carry zero EXIF/GPS.
+  - Regenerated `backend/openapi.json` and `frontend/src/api/schema.d.ts`.
+- Frontend (`frontend/src/field-capture/`, `frontend/src/i18n/locales/en/fieldCapture.json`,
+  `frontend/src/shell/{RecordSheet.tsx,navigation.ts}`, `frontend/src/components/{Icon.tsx,navigationIcons.ts}`,
+  `frontend/src/App.tsx`):
+  - Mobile-first `#/field-capture` screen reachable from the Record sheet and New menu (one UI
+    codebase for PWA and Android WebView, zero native imports in web bundle): `<input type="file"
+    accept="image/*" capture="environment">`, Seeds / Cutting (stem/leaf/root) / Whole plant
+    (single/group), `QuickAddNameField`, `navigator.geolocation` with denied/timeout/unavailable/
+    insecure/low-accuracy (`> 100 m`) states, `CoordinateFields`, best-effort client JPEG EXIF GPS
+    fallback, `sessionStorage` text draft, and success screen with `Retry photo`, `Open record`,
+    and `Capture another` (rotating `Idempotency-Key`).
+- Android (`mobile/android/app/src/main/AndroidManifest.xml`, `scripts/test-beta-runtime.py`,
+  `docs/operate/mobile.md`): declared `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, and
+  optional location hardware features (zero `@capacitor/geolocation` or Play Services); updated
+  `MobileReleaseContract` to allow them and forbid `ACCESS_BACKGROUND_LOCATION` and
+  `@capacitor/geolocation`.
+- Follow-up: regular record photos, including `MOBILE-006` "Take photo", still keep EXIF GPS on
+  the stored original; a global policy is a later decision.
+- Checks: `make format-check`, `make lint` (`ruff` + `eslint --max-warnings 0`), `make typecheck`
+  (`mypy` 488 files + `tsc -b`), `make api-check`, full backend unit suite (1,634 passed, 90.14%+
+  coverage), full frontend Vitest suite (188 files, 1,756 passed), PostgreSQL integration suite
+  `tests/integration/test_field_captures.py` (7 passed, including downgrade/upgrade and real
+  multi-connection concurrency), `make golden-dataset-check` (35 passed), `check-features.py`,
+  `make doc-links`, `make test-verification-impact` (46 tests), and `make test-beta-runtime`
+  (23 tests). Pending: independent Claude review, emulator/phone evidence + `exiftool` check, and
+  canonical FULL `make feature-verify`.
+
 ## 2026-12-05 — v0.1.0-beta.12 release preparation
 
 - On `docs/release-beta-12` from `origin/main` `7aad81fd` (writer `neon-release-beta12`; no product

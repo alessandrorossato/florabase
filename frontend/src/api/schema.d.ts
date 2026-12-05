@@ -1489,6 +1489,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/field-captures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Field Capture
+         * @description Create a field-captured material, identity, provenance site and W acquisition atomically.
+         */
+        post: operations["createFieldCapture"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/field-captures/{capture_id}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Field Capture Photo
+         * @description Attach the field capture photo idempotently with lossless location metadata stripping.
+         */
+        post: operations["attachFieldCapturePhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/geographic-places": {
         parameters: {
             query?: never;
@@ -4416,6 +4456,13 @@ export interface components {
             /** Options */
             options: string;
         };
+        /** Body_attachFieldCapturePhoto */
+        Body_attachFieldCapturePhoto: {
+            /** Caption */
+            caption?: string | null;
+            /** File */
+            file: string;
+        };
         /** Body_createAttachment */
         Body_createAttachment: {
             /**
@@ -5999,6 +6046,98 @@ export interface components {
             propagation_attempt: components["schemas"]["AttemptSetup"];
             source_adjustment: components["schemas"]["SourceAdjustment"];
             vegetative_lot: components["schemas"]["VegetativeLotCreate"];
+        };
+        /**
+         * FieldCapturePosition
+         * @description Coordinates captured in the field (full 6-decimal precision, optional GPS accuracy).
+         */
+        FieldCapturePosition: {
+            /** Coordinate Accuracy M */
+            coordinate_accuracy_m?: number | string | null;
+            /** Latitude */
+            latitude: number | string;
+            /** Longitude */
+            longitude: number | string;
+            /**
+             * Reuse Nearby Site
+             * @default true
+             */
+            reuse_nearby_site: boolean;
+            /** Site Name */
+            site_name?: string | null;
+        };
+        /**
+         * FieldCaptureRequest
+         * @description One atomic field capture creating material, identity, provenance site and W acquisition.
+         */
+        FieldCaptureRequest: {
+            captured_on: components["schemas"]["PartialDate"];
+            /** Collector */
+            collector?: string | null;
+            /** Collector Number */
+            collector_number?: string | null;
+            identity: components["schemas"]["QuickAddIdentity"];
+            /** Label */
+            label?: string | null;
+            /** Location Id */
+            location_id?: string | null;
+            /**
+             * Material
+             * @enum {string}
+             */
+            material: "seed_lot" | "vegetative_lot" | "plant" | "plant_group";
+            /** Material Type */
+            material_type?: ("stem_cutting" | "leaf_cutting" | "root_cutting") | null;
+            /** Notes */
+            notes?: string | null;
+            position?: components["schemas"]["FieldCapturePosition"] | null;
+            /** Provenance Site Id */
+            provenance_site_id?: string | null;
+            quantity?: components["schemas"]["PlantGroupQuantity"] | null;
+        };
+        /** FieldCaptureResponse */
+        FieldCaptureResponse: {
+            /** Accession Number */
+            accession_number: string | null;
+            /**
+             * Acquisition Id
+             * Format: uuid
+             */
+            acquisition_id: string;
+            /**
+             * Capture Id
+             * Format: uuid
+             */
+            capture_id: string;
+            /** Identity Created */
+            identity_created: boolean;
+            /** Identity Display Label */
+            identity_display_label: string;
+            /**
+             * Identity Id
+             * Format: uuid
+             */
+            identity_id: string;
+            /** Provenance Site Created */
+            provenance_site_created: boolean;
+            /** Provenance Site Id */
+            provenance_site_id: string | null;
+            /** Provenance Site Name */
+            provenance_site_name: string | null;
+            /**
+             * Record Id
+             * Format: uuid
+             */
+            record_id: string;
+            /**
+             * Record Kind
+             * @enum {string}
+             */
+            record_kind: "seed_lot" | "vegetative_lot" | "plant" | "plant_group";
+            /** Replayed */
+            replayed: boolean;
+            /** Wfo Linked */
+            wfo_linked: boolean;
         };
         /** FullExportSummary */
         FullExportSummary: {
@@ -17162,6 +17301,149 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    createFieldCapture: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+                "X-CSRF-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldCaptureRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldCaptureResponse"];
+                };
+            };
+            /** @description Botanical identity, Location or ProvenanceSite not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Idempotency key reused with different payload or concurrent conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid capture payload or missing/invalid Idempotency-Key */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+            /** @description WFO index unavailable for a picked WFO name */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    attachFieldCapturePhoto: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                capture_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_attachFieldCapturePhoto"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalPhotoResponse"];
+                };
+            };
+            /** @description Field capture not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A different photo is already attached to this capture */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Captured collection record was deleted before photo arrived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Photo exceeds maximum attachment size */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unsupported image media type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid or malformed image */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Internal Server Error */
             500: {

@@ -33,6 +33,11 @@ const NativeScanButton = lazy(() =>
 
 // Recording workflows that already have their own routes (as in the Journal's Record menu).
 const workflows = [
+  {
+    label: t("recordSheet.fieldCapture"),
+    href: "#/field-capture",
+    icon: "camera",
+  },
   { label: t("recordSheet.quickAddPlant"), href: "#/quick-add", icon: "add" },
   {
     label: t("recordSheet.recordHarvest"),

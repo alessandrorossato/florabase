@@ -203,6 +203,13 @@ const QuickAddScreen = lazy(() =>
   }),
 );
 
+const FieldCaptureScreen = lazy(() =>
+  loadWorkspaceChunk(async () => {
+    const module = await import("./field-capture/FieldCaptureScreen");
+    return { default: module.FieldCaptureScreen };
+  }),
+);
+
 const LabelsScreen = lazy(() =>
   loadWorkspaceChunk(async () => {
     const module = await import("./labels/LabelsScreen");
@@ -435,6 +442,7 @@ function currentRoute(): Route {
     "account",
     "media",
     "quick-add",
+    "field-capture",
     "reference-catalog",
   ];
   return {
@@ -809,6 +817,8 @@ function ApplicationShell({
                 <AboutScreen />
               ) : route.section === "quick-add" ? (
                 <QuickAddScreen />
+              ) : route.section === "field-capture" ? (
+                <FieldCaptureScreen />
               ) : route.section === "labels" ? (
                 <LabelsScreen
                   key={`${route.labelKind ?? ""}:${route.labelRecord ?? ""}`}

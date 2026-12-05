@@ -1,0 +1,251 @@
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../auth/api";
+import { AuthContext, type AuthContextValue } from "../auth/context";
+import {
+  listBotanicalIdentities,
+  type BotanicalIdentityResponse,
+} from "../botanical-identities/api";
+import { listLocations } from "../locations/api";
+import { searchNames } from "../taxonomy/api";
+import { acquireTestAuth } from "../test/auth";
+import {
+  attachFieldCapturePhoto,
+  createFieldCapture,
+  type FieldCaptureResponse,
+  type LocalPhotoResponse,
+} from "./api";
+import { FieldCaptureScreen } from "./FieldCaptureScreen";
+import { requestCurrentPosition } from "./geolocation";
+
+vi.mock("../botanical-identities/api", () => ({
+  listBotanicalIdentities: vi.fn(),
+}));
+vi.mock("../locations/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../locations/api")>()),
+  listLocations: vi.fn(),
+}));
+vi.mock("../taxonomy/api", () => ({ searchNames: vi.fn() }));
+vi.mock("./geolocation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./geolocation")>()),
+  requestCurrentPosition: vi.fn(),
+}));
+vi.mock("./api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./api")>()),
+  createFieldCapture: vi.fn(),
+  attachFieldCapturePhoto: vi.fn(),
+}));
+
+const sampleIdentity = {
+  id: "id-iris",
+  scientific_name: "Iris pallida",
+  display_label: "Iris pallida",
+  common_name: "Sweet iris",
+} as BotanicalIdentityResponse;
+
+const captureResponse: FieldCaptureResponse = {
+  capture_id: "cap-001",
+  record_kind: "seed_lot",
+  record_id: "lot-001",
+  identity_id: "id-iris",
+  identity_display_label: "Iris pallida",
+  identity_created: true,
+  wfo_linked: false,
+  provenance_site_id: "site-001",
+  provenance_site_name: "Field site 2026-12-05",
+  provenance_site_created: true,
+  acquisition_id: "acq-001",
+  accession_number: "2026-0001",
+  replayed: false,
+};
+
+const photoResponse = {
+  id: "photo-001",
+  attachment_id: "att-001",
+  media_asset_id: "asset-001",
+  display_order: 0,
+  original_filename: "plant.jpg",
+  media_type: "image/jpeg",
+  caption: null,
+  attribution: null,
+  deletion_pending: false,
+  content_url: "/api/v1/attachments/att-001/content",
+  created_at: "2026-12-05T12:00:00Z",
+  updated_at: "2026-12-05T12:00:00Z",
+} as LocalPhotoResponse;
+
+let auth: AuthContextValue;
+
+function renderScreen() {
+  return render(
+    <AuthContext.Provider value={auth}>
+      <FieldCaptureScreen />
+    </AuthContext.Provider>,
+  );
+}
+
+beforeEach(async () => {
+  vi.clearAllMocks();
+  window.sessionStorage.clear();
+  auth = (await acquireTestAuth({ csrfToken: "csrf" })).auth;
+  vi.mocked(listBotanicalIdentities).mockResolvedValue([sampleIdentity]);
+  vi.mocked(listLocations).mockResolvedValue([]);
+  vi.mocked(searchNames).mockResolvedValue([]);
+  vi.mocked(requestCurrentPosition).mockResolvedValue({
+    status: "ready",
+    fix: { latitude: "45.123456", longitude: "7.654321", accuracyM: 12 },
+  });
+  vi.mocked(createFieldCapture).mockResolvedValue(captureResponse);
+  vi.mocked(attachFieldCapturePhoto).mockResolvedValue(photoResponse);
+  vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:preview");
+  vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe("FieldCaptureScreen", () => {
+  it("submits a PWA capture with photo and GPS, then rotates Idempotency-Key on Capture another", async () => {
+    const user = userEvent.setup();
+    renderScreen();
+
+    const nameInput = await screen.findByRole("combobox", {
+      name: /scientific name/i,
+    });
+    expect(screen.getByText(/45\.123456, 7\.654321/)).toBeInTheDocument();
+    expect(screen.getByText(/accuracy ±12 m/i)).toBeInTheDocument();
+
+    const fileInput = document.querySelector<HTMLInputElement>(
+      'input[type="file"][capture="environment"]',
+    );
+    if (!fileInput) throw new Error("expected file input");
+    const photo = new File(
+      [new Uint8Array([0xff, 0xd8, 0xff, 0xd9])],
+      "plant.jpg",
+      {
+        type: "image/jpeg",
+      },
+    );
+    await user.upload(fileInput, photo);
+    await user.type(nameInput, "Iris pallida");
+    await user.click(
+      screen.getByRole("button", { name: /save field capture/i }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/field capture saved/i)).toBeInTheDocument();
+    });
+
+    expect(createFieldCapture).toHaveBeenCalledTimes(1);
+    const [payload1, key1] = vi.mocked(createFieldCapture).mock.calls[0];
+    expect(payload1.material).toBe("seed_lot");
+    expect(payload1.position?.latitude).toBe("45.123456");
+    expect(payload1.captured_on.precision).toBe("day");
+    expect(key1.length).toBeGreaterThanOrEqual(16);
+    expect(attachFieldCapturePhoto).toHaveBeenCalledWith(
+      "cap-001",
+      photo,
+      expect.any(String),
+      auth.capability,
+    );
+    expect(screen.getByRole("link", { name: /open record/i })).toHaveAttribute(
+      "href",
+      "#/seed-lots/lot-001",
+    );
+
+    // Capture another resets and mints a fresh Idempotency-Key.
+    await user.click(screen.getByRole("button", { name: /capture another/i }));
+    const nextInput = await screen.findByRole("combobox", {
+      name: /scientific name/i,
+    });
+    await user.type(nextInput, "Rosa canina");
+    await user.click(
+      screen.getByRole("button", { name: /save field capture/i }),
+    );
+    await waitFor(() => {
+      expect(createFieldCapture).toHaveBeenCalledTimes(2);
+    });
+    const [, key2] = vi.mocked(createFieldCapture).mock.calls[1];
+    expect(key2).not.toBe(key1);
+  });
+
+  it("keeps the saved record and lets the user retry photo upload when step 2 fails", async () => {
+    const user = userEvent.setup();
+    vi.mocked(attachFieldCapturePhoto)
+      .mockRejectedValueOnce(new ApiError(503, "storage busy", undefined))
+      .mockResolvedValueOnce(photoResponse);
+
+    renderScreen();
+    const nameInput = await screen.findByRole("combobox", {
+      name: /scientific name/i,
+    });
+    const fileInput =
+      document.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!fileInput) throw new Error("expected file input");
+    const photo = new File(
+      [new Uint8Array([0xff, 0xd8, 0xff, 0xd9])],
+      "plant.jpg",
+      {
+        type: "image/jpeg",
+      },
+    );
+    await user.upload(fileInput, photo);
+    await user.type(nameInput, "Iris pallida");
+    await user.click(
+      screen.getByRole("button", { name: /save field capture/i }),
+    );
+
+    const retryButton = await screen.findByRole("button", {
+      name: /retry photo upload/i,
+    });
+    expect(screen.getByText(/field capture saved/i)).toBeInTheDocument();
+
+    await user.click(retryButton);
+    await waitFor(() => {
+      expect(
+        screen.getByText(/photo attached as the primary photo/i),
+      ).toBeInTheDocument();
+    });
+    expect(attachFieldCapturePhoto).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows denied and low-accuracy (>100 m) location notices without blocking save", async () => {
+    const user = userEvent.setup();
+    vi.mocked(requestCurrentPosition).mockResolvedValueOnce({
+      status: "denied",
+    });
+
+    renderScreen();
+    await screen.findByRole("combobox", { name: /scientific name/i });
+    expect(
+      screen.getByText(/location permission was denied/i),
+    ).toBeInTheDocument();
+
+    vi.mocked(requestCurrentPosition).mockResolvedValueOnce({
+      status: "ready",
+      fix: { latitude: "45.000000", longitude: "7.000000", accuracyM: 240 },
+    });
+    await user.click(screen.getByRole("button", { name: /use my position/i }));
+    expect(
+      await screen.findByText(/low accuracy \(±240 m\)/i),
+    ).toBeInTheDocument();
+  });
+
+  it("stays isolated from native mobile modules (web bundle isolation)", () => {
+    const dir = path.resolve("src/field-capture");
+    const files = readdirSync(dir).filter(
+      (name) => /\.tsx?$/.test(name) && !name.includes(".test."),
+    );
+    for (const file of files) {
+      const content = readFileSync(path.join(dir, file), "utf8");
+      expect(content).not.toMatch(/from\s+["']@capacitor\//);
+      expect(content).not.toMatch(/import\(\s*["']@capacitor\//);
+      expect(content).not.toMatch(/from\s+["']\.\.\/mobile\//);
+    }
+  });
+});

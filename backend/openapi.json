@@ -2015,6 +2015,32 @@
         "title": "Body_applySheetImport",
         "type": "object"
       },
+      "Body_attachFieldCapturePhoto": {
+        "properties": {
+          "caption": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caption"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_attachFieldCapturePhoto",
+        "type": "object"
+      },
       "Body_createAttachment": {
         "properties": {
           "file": {
@@ -6918,6 +6944,321 @@
           "vegetative_lot"
         ],
         "title": "FastCreate",
+        "type": "object"
+      },
+      "FieldCapturePosition": {
+        "additionalProperties": false,
+        "description": "Coordinates captured in the field (full 6-decimal precision, optional GPS accuracy).",
+        "properties": {
+          "coordinate_accuracy_m": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,9}|(?=[\\d.]{1,13}0*$)\\d{0,9}\\.\\d{0,3}0*$)",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coordinate Accuracy M"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "maximum": 90.0,
+                "minimum": -90.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,3}|(?=[\\d.]{1,10}0*$)\\d{0,3}\\.\\d{0,6}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "maximum": 180.0,
+                "minimum": -180.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,3}|(?=[\\d.]{1,10}0*$)\\d{0,3}\\.\\d{0,6}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Longitude"
+          },
+          "reuse_nearby_site": {
+            "default": true,
+            "title": "Reuse Nearby Site",
+            "type": "boolean"
+          },
+          "site_name": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site Name"
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "title": "FieldCapturePosition",
+        "type": "object"
+      },
+      "FieldCaptureRequest": {
+        "additionalProperties": false,
+        "description": "One atomic field capture creating material, identity, provenance site and W acquisition.",
+        "properties": {
+          "captured_on": {
+            "$ref": "#/components/schemas/PartialDate"
+          },
+          "collector": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collector"
+          },
+          "collector_number": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collector Number"
+          },
+          "identity": {
+            "$ref": "#/components/schemas/QuickAddIdentity"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "location_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Id"
+          },
+          "material": {
+            "enum": [
+              "seed_lot",
+              "vegetative_lot",
+              "plant",
+              "plant_group"
+            ],
+            "title": "Material",
+            "type": "string"
+          },
+          "material_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "stem_cutting",
+                  "leaf_cutting",
+                  "root_cutting"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Type"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FieldCapturePosition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "provenance_site_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provenance Site Id"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlantGroupQuantity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "material",
+          "identity",
+          "captured_on"
+        ],
+        "title": "FieldCaptureRequest",
+        "type": "object"
+      },
+      "FieldCaptureResponse": {
+        "properties": {
+          "accession_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accession Number"
+          },
+          "acquisition_id": {
+            "format": "uuid",
+            "title": "Acquisition Id",
+            "type": "string"
+          },
+          "capture_id": {
+            "format": "uuid",
+            "title": "Capture Id",
+            "type": "string"
+          },
+          "identity_created": {
+            "title": "Identity Created",
+            "type": "boolean"
+          },
+          "identity_display_label": {
+            "title": "Identity Display Label",
+            "type": "string"
+          },
+          "identity_id": {
+            "format": "uuid",
+            "title": "Identity Id",
+            "type": "string"
+          },
+          "provenance_site_created": {
+            "title": "Provenance Site Created",
+            "type": "boolean"
+          },
+          "provenance_site_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provenance Site Id"
+          },
+          "provenance_site_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provenance Site Name"
+          },
+          "record_id": {
+            "format": "uuid",
+            "title": "Record Id",
+            "type": "string"
+          },
+          "record_kind": {
+            "enum": [
+              "seed_lot",
+              "vegetative_lot",
+              "plant",
+              "plant_group"
+            ],
+            "title": "Record Kind",
+            "type": "string"
+          },
+          "replayed": {
+            "title": "Replayed",
+            "type": "boolean"
+          },
+          "wfo_linked": {
+            "title": "Wfo Linked",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "capture_id",
+          "record_kind",
+          "record_id",
+          "identity_id",
+          "identity_display_label",
+          "identity_created",
+          "wfo_linked",
+          "provenance_site_id",
+          "provenance_site_name",
+          "provenance_site_created",
+          "acquisition_id",
+          "accession_number",
+          "replayed"
+        ],
+        "title": "FieldCaptureResponse",
         "type": "object"
       },
       "FullExportSummary": {
@@ -34184,6 +34525,182 @@
         "summary": "Update External",
         "tags": [
           "crosses"
+        ]
+      }
+    },
+    "/api/v1/field-captures": {
+      "post": {
+        "description": "Create a field-captured material, identity, provenance site and W acquisition atomically.",
+        "operationId": "createFieldCapture",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FieldCaptureRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldCaptureResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Botanical identity, Location or ProvenanceSite not found"
+          },
+          "409": {
+            "description": "Idempotency key reused with different payload or concurrent conflict"
+          },
+          "422": {
+            "description": "Invalid capture payload or missing/invalid Idempotency-Key"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "description": "WFO index unavailable for a picked WFO name"
+          }
+        },
+        "summary": "Post Field Capture",
+        "tags": [
+          "field captures"
+        ]
+      }
+    },
+    "/api/v1/field-captures/{capture_id}/photo": {
+      "post": {
+        "description": "Attach the field capture photo idempotently with lossless location metadata stripping.",
+        "operationId": "attachFieldCapturePhoto",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "capture_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Capture Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_attachFieldCapturePhoto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocalPhotoResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Field capture not found"
+          },
+          "409": {
+            "description": "A different photo is already attached to this capture"
+          },
+          "410": {
+            "description": "Captured collection record was deleted before photo arrived"
+          },
+          "413": {
+            "description": "Photo exceeds maximum attachment size"
+          },
+          "415": {
+            "description": "Unsupported image media type"
+          },
+          "422": {
+            "description": "Invalid or malformed image"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Post Field Capture Photo",
+        "tags": [
+          "field captures"
         ]
       }
     },

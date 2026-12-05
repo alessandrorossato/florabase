@@ -99,6 +99,12 @@ const shapes = {
       <path d="m3 18 6-6 4 4 4-7 4 6" />
     </>
   ),
+  camera: (
+    <>
+      <path d="M4 7h3l2-2h6l2 2h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z" />
+      <circle cx="12" cy="13" r="3.5" />
+    </>
+  ),
   globe: (
     <>
       <circle cx="12" cy="12" r="9" />
