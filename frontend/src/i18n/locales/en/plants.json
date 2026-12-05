@@ -65,6 +65,8 @@
   "plantScreen.currentQuantity": "Current quantity",
   "plantScreen.dateNotRecorded": "Date not recorded",
   "plantScreen.dead": "Dead",
+  "plantScreen.deletePermanently": "Delete permanently",
+  "plantScreen.deleted": "{label} deleted.",
   "plantScreen.describeTheOtherDirectOrigin": "Describe the other direct origin.",
   "plantScreen.directOrigin": "Direct origin",
   "plantScreen.directOriginNotTrackedThrough": "Direct / origin not tracked through a Sowing",

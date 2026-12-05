@@ -37,6 +37,7 @@ class LocationNotFoundError(Exception):
 class LocationIntegrityError(Exception):
     code: str
     message: str
+    blockers: tuple[tuple[str, int], ...] = ()
 
 
 def _all_locations(database: Session, *, lock: bool = False) -> list[Location]:
@@ -376,37 +377,49 @@ def delete_location(database: Session, location_id: UUID) -> None:
             "location_has_children", "Move or delete child Locations before deleting this Location"
         )
     usage = location_usage(database).get(location.id, LocationUsageSummary())
-    reference_count = (
-        usage.plants.total
-        + usage.sowings.total
-        + usage.seed_lots.total
-        + usage.vegetative_lots.total
-        + usage.propagation_attempts.total
-        + usage.harvest_inventory.total
-    )
-    event_count = database.scalar(
-        select(func.count()).select_from(Event).where(Event.destination_location_id == location.id)
+    event_count = int(
+        database.scalar(
+            select(func.count())
+            .select_from(Event)
+            .where(Event.destination_location_id == location.id)
+        )
+        or 0
     )
     from florabase.moves.model import MaterialMovement
-    from florabase.schedule.service import retained_reference
+    from florabase.schedule.service import retained_reference_count
 
-    movement_count = database.scalar(
-        select(func.count())
-        .select_from(MaterialMovement)
-        .where(
-            (MaterialMovement.from_location_id == location.id)
-            | (MaterialMovement.to_location_id == location.id)
+    movement_count = int(
+        database.scalar(
+            select(func.count())
+            .select_from(MaterialMovement)
+            .where(
+                (MaterialMovement.from_location_id == location.id)
+                | (MaterialMovement.to_location_id == location.id)
+            )
         )
+        or 0
     )
-    if (
-        reference_count
-        or event_count
-        or movement_count
-        or retained_reference(database, "location", location_id)
-    ):
+    schedule_count = retained_reference_count(database, "location", location_id)
+    blockers = tuple(
+        (category, count)
+        for category, count in (
+            ("plants", usage.plants.total),
+            ("sowings", usage.sowings.total),
+            ("seed_lots", usage.seed_lots.total),
+            ("vegetative_lots", usage.vegetative_lots.total),
+            ("propagation_attempts", usage.propagation_attempts.total),
+            ("harvest_inventory", usage.harvest_inventory.total),
+            ("events", event_count),
+            ("movements", movement_count),
+            ("scheduled_activities", schedule_count),
+        )
+        if count > 0
+    )
+    if blockers:
         raise LocationIntegrityError(
             "location_in_use",
             "This Location is retained by collection or Event history and cannot be deleted",
+            blockers=blockers,
         )
     database.delete(location)
     database.flush()

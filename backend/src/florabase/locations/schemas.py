@@ -1,7 +1,7 @@
 import unicodedata
 from datetime import datetime
 from enum import StrEnum
-from typing import TYPE_CHECKING, Self
+from typing import TYPE_CHECKING, Literal, Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -132,3 +132,31 @@ class LocationResponse(BaseModel):
                 ),
             }
         )
+
+
+LocationBlockerCategory = Literal[
+    "plants",
+    "sowings",
+    "seed_lots",
+    "vegetative_lots",
+    "propagation_attempts",
+    "harvest_inventory",
+    "events",
+    "movements",
+    "scheduled_activities",
+]
+
+
+class LocationDeleteBlocker(BaseModel):
+    kind: LocationBlockerCategory
+    count: int = Field(ge=1)
+
+
+class LocationConflictDetail(BaseModel):
+    code: str
+    message: str
+    blockers: list[LocationDeleteBlocker] | None = None
+
+
+class LocationConflictResponse(BaseModel):
+    detail: LocationConflictDetail

@@ -481,6 +481,11 @@ input:is([type="checkbox"], [type="radio"]) {
   border-radius: var(--radius-small);
   background: var(--surface);
 }
+.overflow-separator {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: var(--space-1) 0;
+}
 .reference-menu li button,
 .reference-create {
   color: var(--text);

@@ -89,7 +89,7 @@ class LocalPhotoUpdate(PhotoMetadataWrite):
 class ExternalImageWrite(PhotoMetadataWrite):
     image_url: str = Field(max_length=2048)
     source_url: str = Field(max_length=2048)
-    attribution: str = Field(min_length=1, max_length=2000)
+    attribution: str | None = Field(default=None, max_length=2000)
 
     @field_validator("image_url", "source_url", mode="before")
     @classmethod
@@ -105,13 +105,10 @@ class ExternalImageWrite(PhotoMetadataWrite):
 
     @field_validator("attribution", mode="before")
     @classmethod
-    def require_attribution(cls, value: object) -> object:
-        if not isinstance(value, str):
+    def normalize_attribution(cls, value: object) -> object:
+        if value is None or not isinstance(value, str):
             return value
-        normalized = normalize_text(value)
-        if normalized is None:
-            raise ValueError("External image attribution is required")
-        return normalized
+        return normalize_text(value)
 
 
 class ExternalImageCreate(ExternalImageWrite):
@@ -127,7 +124,7 @@ class ExternalCoverWrite(BaseModel):
 
     image_url: str = Field(max_length=2048)
     source_url: str = Field(max_length=2048)
-    attribution: str = Field(min_length=1, max_length=2000)
+    attribution: str | None = Field(default=None, max_length=2000)
     licence_label: str | None = Field(default=None, max_length=2000)
     licence_url: str | None = Field(default=None, max_length=2048)
     privacy_acknowledged: Literal[True]
@@ -154,13 +151,10 @@ class ExternalCoverWrite(BaseModel):
 
     @field_validator("attribution", mode="before")
     @classmethod
-    def require_attribution(cls, value: object) -> object:
-        if not isinstance(value, str):
+    def normalize_attribution(cls, value: object) -> object:
+        if value is None or not isinstance(value, str):
             return value
-        normalized = normalize_text(value)
-        if normalized is None:
-            raise ValueError("External cover attribution is required")
-        return normalized
+        return normalize_text(value)
 
     @field_validator("licence_label", mode="before")
     @classmethod

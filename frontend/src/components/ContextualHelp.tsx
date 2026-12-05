@@ -1,4 +1,5 @@
 import { ActionButton } from "./Action";
+import { TaskDialog } from "./TaskDialog";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { getT } from "../i18n";
 import { componentsCatalog } from "../i18n/catalogs/components";
@@ -83,7 +84,6 @@ export function ContextHelpDialog({
   const [open, setOpen] = useState(false);
   const titleId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
-  const dialog = useRef<HTMLDivElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -92,7 +92,6 @@ export function ContextHelpDialog({
 
   function close() {
     setOpen(false);
-    window.setTimeout(() => trigger.current?.focus(), 0);
   }
 
   return (
@@ -108,55 +107,25 @@ export function ContextHelpDialog({
         {buttonLabel}
       </button>
       {open && (
-        <div
-          className="dialog-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) close();
-          }}
+        <TaskDialog
+          title={title}
+          className="context-dialog context-help-dialog"
+          dismissOnBackdrop
+          returnFocusTo={trigger}
+          onClose={close}
         >
-          <div
-            aria-labelledby={titleId}
-            aria-modal="true"
-            className="context-dialog context-help-dialog"
-            ref={dialog}
-            role="dialog"
-            onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                event.preventDefault();
-                close();
-                return;
-              }
-              if (event.key !== "Tab" || !dialog.current) return;
-              const focusable = Array.from(
-                dialog.current.querySelectorAll<HTMLElement>(
-                  "button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])",
-                ),
-              );
-              const first = focusable.at(0);
-              const last = focusable.at(-1);
-              if (event.shiftKey && document.activeElement === first) {
-                event.preventDefault();
-                last?.focus();
-              } else if (!event.shiftKey && document.activeElement === last) {
-                event.preventDefault();
-                first?.focus();
-              }
-            }}
+          <h3 id={titleId}>{title}</h3>
+          <div className="context-help-dialog__content">{children}</div>
+          <ActionButton
+            ref={closeButton}
+            icon="close"
+            className="button--secondary"
+            type="button"
+            onClick={close}
           >
-            <h3 id={titleId}>{title}</h3>
-            <div className="context-help-dialog__content">{children}</div>
-            <ActionButton
-              icon="close"
-              className="button--secondary"
-              ref={closeButton}
-              type="button"
-              onClick={close}
-            >
-              {t("contextualHelp.close")}
-            </ActionButton>
-          </div>
-        </div>
+            {t("contextualHelp.close")}
+          </ActionButton>
+        </TaskDialog>
       )}
     </>
   );

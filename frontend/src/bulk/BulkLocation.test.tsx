@@ -421,12 +421,12 @@ test("stale conflict invalidates the preview, names affected records and require
 test("keyboard focus stays in dialog and Escape returns to Move trigger", async () => {
   render(<Harness />);
   const { user, dialog } = await openMove();
-  const cancel = within(dialog).getByRole("button", { name: "Cancel" });
-  cancel.focus();
+  const preview = within(dialog).getByRole("button", { name: "Preview move" });
+  preview.focus();
   await user.tab();
   expect(within(dialog).getByRole("combobox")).toHaveFocus();
   await user.tab({ shift: true });
-  expect(cancel).toHaveFocus();
+  expect(preview).toHaveFocus();
   await user.keyboard("{Escape}");
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Bulk actions" })).toHaveFocus();

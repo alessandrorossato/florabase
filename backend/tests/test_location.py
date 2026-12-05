@@ -322,3 +322,37 @@ def test_empty_batched_usage_and_response_defaults() -> None:
     response = LocationResponse.from_model(location(), display_path="Empty")
     assert response.direct_usage == response.usage_including_descendants
     assert response.direct_usage.plant_groups.total == 0
+
+
+def test_delete_location_reports_blocker_categories_and_counts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    item = location()
+    database = MagicMock()
+    database.scalars.return_value = [item]
+    monkeypatch.setattr(
+        location_service,
+        "location_usage",
+        lambda _database: {
+            item.id: LocationUsageSummary(
+                plants=LocationUsageCount(active=1, total=2),
+                seed_lots=LocationUsageCount(active=0, total=3),
+            )
+        },
+    )
+    database.scalar.side_effect = [1, 4, 2]
+    actor = cast(Any, SimpleNamespace(owner=True))
+    with pytest.raises(HTTPException) as conflict:
+        api.delete(item.id, actor, database)
+    assert conflict.value.status_code == 409
+    assert cast(object, conflict.value.detail) == {
+        "code": "location_in_use",
+        "message": "This Location is retained by collection or Event history and cannot be deleted",
+        "blockers": [
+            {"kind": "plants", "count": 2},
+            {"kind": "seed_lots", "count": 3},
+            {"kind": "events", "count": 1},
+            {"kind": "movements", "count": 4},
+            {"kind": "scheduled_activities", "count": 2},
+        ],
+    }

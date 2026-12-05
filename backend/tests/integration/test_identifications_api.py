@@ -501,10 +501,13 @@ def test_reidentify_patch_delete_and_put_across_all_four_kinds(
     assert hist_v["current"]["basis"] == "unknown"
 
 
-def test_delete_vegetative_lot_with_multiple_identifications_succeeds_without_orphans(
+def test_delete_vegetative_lot_with_multiple_identifications_blocks_until_single_row(
     database_engine: Engine,
 ) -> None:
-    """R3: deleting a VegetativeLot with 2+ ID rows leaves no orphan and never deadlocks."""
+    """ADR 0017 / R3: 2+ ID rows block delete; removing extra ID allows clean delete."""
+    from florabase.identifications.service import delete_latest_identification
+    from florabase.lineage.deletion import MaterialHasDependentsError
+
     id_ids: list[UUID] = []
     lot_id: UUID | None = None
     try:
@@ -521,7 +524,7 @@ def test_delete_vegetative_lot_with_multiple_identifications_succeeds_without_or
                 ),
             )
             lot_id = lot.id
-            reidentify(
+            reid = reidentify(
                 db,
                 "vegetative_lot",
                 lot.id,
@@ -531,9 +534,18 @@ def test_delete_vegetative_lot_with_multiple_identifications_succeeds_without_or
                     qualifier=IdentificationQualifier.CF,
                 ),
             )
+            reid_id = reid.id
             db.commit()
 
         with Session(database_engine) as db:
+            with pytest.raises(MaterialHasDependentsError) as blocked:
+                delete_lot(db, lot_id)
+            assert [b.kind for b in blocked.value.blockers] == ["identifications"]
+            assert blocked.value.blockers[0].count == 2
+            db.rollback()
+
+        with Session(database_engine) as db:
+            delete_latest_identification(db, "vegetative_lot", lot_id, reid_id)
             delete_lot(db, lot_id)
             db.commit()
 
@@ -547,6 +559,9 @@ def test_delete_vegetative_lot_with_multiple_identifications_succeeds_without_or
             assert orphan_count == 0
     finally:
         with Session(database_engine) as db:
+            if lot_id is not None:
+                db.execute(delete(Identification).where(Identification.vegetative_lot_id == lot_id))
+                db.execute(delete(VegetativeLot).where(VegetativeLot.id == lot_id))
             if id_ids:
                 db.execute(delete(BotanicalIdentity).where(BotanicalIdentity.id.in_(id_ids)))
             db.commit()

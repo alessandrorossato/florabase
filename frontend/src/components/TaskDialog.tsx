@@ -30,6 +30,7 @@ export function TaskDialog({
   children,
   className,
   dismissOnBackdrop = false,
+  dismissOnRouteChange = false,
   returnFocusTo,
   fallbackFocusTo,
   modal = true,
@@ -40,16 +41,33 @@ export function TaskDialog({
   children: ReactNode;
   className?: string;
   dismissOnBackdrop?: boolean;
+  dismissOnRouteChange?: boolean;
   returnFocusTo?: RefObject<HTMLElement | null>;
   fallbackFocusTo?: RefObject<HTMLElement | null>;
   modal?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
 
   useEffect(() => {
+    onCloseRef.current = onClose;
     if (returnFocusTo?.current) returnFocus.current = returnFocusTo.current;
   });
+
+  useEffect(() => {
+    // Only non-blocking backdrop-dismissable sheets may auto-close on route change.
+    if (!dismissOnRouteChange || !dismissOnBackdrop) return;
+    const handleRoute = () => {
+      onCloseRef.current();
+    };
+    window.addEventListener("hashchange", handleRoute);
+    window.addEventListener("popstate", handleRoute);
+    return () => {
+      window.removeEventListener("hashchange", handleRoute);
+      window.removeEventListener("popstate", handleRoute);
+    };
+  }, [dismissOnRouteChange, dismissOnBackdrop]);
 
   const removal = useRef({ modal, fallbackFocusTo });
   useLayoutEffect(() => {
@@ -91,7 +109,11 @@ export function TaskDialog({
         : null);
     if (typeof element.showModal === "function") element.showModal();
     else element.setAttribute("open", "");
-    focusableControls(element)[0]?.focus();
+    const initialFocus =
+      element.querySelector<HTMLElement>(
+        "[autofocus]:not(:disabled), [data-autofocus]:not(:disabled)",
+      ) ?? focusableControls(element).at(0);
+    initialFocus?.focus();
     return () => {
       if (typeof element.close === "function") element.close();
       else element.removeAttribute("open");

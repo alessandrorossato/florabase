@@ -21,14 +21,15 @@
   separately authorizes the browser to load a remote image in Media detail, Quick Preview or
   Photos. The UI discloses the remote host and the browser sends no referrer. The preview stores
   no snapshot and has no automatic retry.
-- The owner can explicitly **Save local copy** or **Refresh local copy** through authenticated,
-  CSRF-protected endpoints. The guarded backend fetch validates every destination and redirect,
-  rejects non-public addresses, pins the connection to a validated address, verifies the hostname
-  for HTTPS and bounds response size, time and image decoding. It sends no user credentials or
-  cookies. The resulting protected local copy is served through Florabase without contacting the
-  remote host. A failed refresh preserves the previous copy. The **Settings → Media** default only
-  pre-selects the "Save a local copy" choice in the form; each fetch still requires the owner to save
-  that image, and Florabase never fetches remote images automatically.
+- Whenever the owner adds an external image URL in Media, Photos or identity covers, Florabase
+  triggers **Save local copy** through authenticated, CSRF-protected endpoints (and offers
+  **Refresh local copy** on media detail). The guarded backend fetch validates every destination and
+  redirect, rejects non-public addresses, pins the connection to a validated address, verifies the
+  hostname for HTTPS and bounds response size, time and image decoding. It sends no user credentials
+  or cookies. The resulting protected local copy is served through Florabase without contacting the
+  remote host. A failed refresh preserves the previous copy. Existing link-only media are never
+  backfilled or fetched automatically in the background, and demo read-only /
+  `demo_external_lookup_disabled` guards continue to block remote fetches in demo mode.
   [Media-library fetch safety](../features/explore/media-library.md#fetch-safety-and-snapshot-concurrency)
 - Saving an external BotanicalIdentity cover requires a separate privacy acknowledgement. For a
   cover without a saved local copy, that acknowledgement permits later automatic browser display

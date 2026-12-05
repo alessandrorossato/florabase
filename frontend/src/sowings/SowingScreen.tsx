@@ -89,6 +89,7 @@ import {
   setRecordRoute,
 } from "../components/recordNavigation";
 import { DirectorySearch } from "../components/ReferenceUI";
+import { MaterialDeleteDialog } from "../components/MaterialDeleteDialog";
 import { useCreationDisclosure } from "../components/useCreationDisclosure";
 import { listLocations, type LocationResponse } from "../locations/api";
 import { PhotosSection } from "../photos/PhotosSection";
@@ -102,6 +103,7 @@ import {
 } from "../seed-lots/dateControls";
 import {
   createSowing,
+  deleteSowing,
   getSowing,
   getSowingGermination,
   getSowingPropagationSummary,
@@ -334,7 +336,6 @@ function Detail({
   onReturnToList,
   initialTab,
   reversalAction,
-  potOnAction,
   onMove,
 }: {
   sowing: SowingResponse;
@@ -344,7 +345,6 @@ function Detail({
   onReturnToList?: () => void;
   initialTab?: string;
   reversalAction?: ReactNode;
-  potOnAction?: ReactNode;
 }) {
   const recordName = useRecordName();
   const auth = useAuth();
@@ -599,27 +599,15 @@ function Detail({
         }
         secondaryActions={
           sowing.lifecycle !== "reversed" ? (
-            <>
-              <a
-                className="button-link button--secondary"
-                href={`#/sowings/${sowing.id}?tab=germination`}
-                onClick={() => {
-                  setTab("germination");
-                }}
-              >
-                {t("sowingScreen.recordGermination")}
-              </a>
-              {onMove && sowing.lifecycle === "active" && (
-                <button
-                  type="button"
-                  className="button--secondary"
-                  onClick={onMove}
-                >
-                  {t("sowingScreen.move")}
-                </button>
-              )}
-              {potOnAction}
-            </>
+            <a
+              className="button-link button--secondary"
+              href={`#/sowings/${sowing.id}?tab=germination`}
+              onClick={() => {
+                setTab("germination");
+              }}
+            >
+              {t("sowingScreen.recordGermination")}
+            </a>
           ) : undefined
         }
         overflow={reversalAction}
@@ -945,6 +933,7 @@ export function SowingScreen({
 
   const [editing, setEditing] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [locationCorrection, setLocationCorrection] = useState(false);
   const editBaseline = useRef("");
   const editTrigger = useRef<HTMLButtonElement | null>(null);
@@ -2186,37 +2175,81 @@ export function SowingScreen({
                       sowing={selected}
                       headingRef={detailHeading}
                       onReturnToList={returnToList}
-                      potOnAction={
-                        <PotOnLauncher
-                          source={{ kind: "sowing", sowing: selected }}
-                          locations={references.locations}
-                          fallbackFocusTo={detailHeading}
-                          onSowingUpdated={(updated) => {
-                            setDetail({ status: "ready", sowing: updated });
-                            setCollection((current) =>
-                              current.status === "ready"
-                                ? {
-                                    ...current,
-                                    sowings: current.sowings.map((value) =>
-                                      value.id === updated.id ? updated : value,
-                                    ),
-                                  }
-                                : current,
-                            );
-                          }}
-                        />
-                      }
                       reversalAction={
                         <CreationReversal
                           inMoreMenu
                           moreActions={
                             selected.lifecycle !== "reversed" ? (
-                              <a
-                                className="button-link button--secondary"
-                                href={`#/plants?action=from-sowing&sowing=${selected.id}&kind=group`}
-                              >
-                                {t("sowingScreen.createPlantGroup")}
-                              </a>
+                              <>
+                                <a
+                                  className="button-link button--quiet"
+                                  href={`#/plants?action=from-sowing&sowing=${selected.id}&kind=group`}
+                                >
+                                  {t("sowingScreen.createPlantGroup")}
+                                </a>
+                                {selected.lifecycle === "active" && (
+                                  <button
+                                    type="button"
+                                    className="button--quiet"
+                                    onClick={() => {
+                                      setMoveOpen(true);
+                                    }}
+                                  >
+                                    {t("sowingScreen.move")}
+                                  </button>
+                                )}
+                                <PotOnLauncher
+                                  source={{ kind: "sowing", sowing: selected }}
+                                  locations={references.locations}
+                                  fallbackFocusTo={detailHeading}
+                                  onSowingUpdated={(updated) => {
+                                    setDetail({
+                                      status: "ready",
+                                      sowing: updated,
+                                    });
+                                    setCollection((current) =>
+                                      current.status === "ready"
+                                        ? {
+                                            ...current,
+                                            sowings: current.sowings.map(
+                                              (value) =>
+                                                value.id === updated.id
+                                                  ? updated
+                                                  : value,
+                                            ),
+                                          }
+                                        : current,
+                                    );
+                                  }}
+                                />
+                                {activeCsrfToken(auth.state) && (
+                                  <>
+                                    <hr className="overflow-separator" />
+                                    <button
+                                      type="button"
+                                      className="button--danger"
+                                      onClick={() => {
+                                        setConfirmDelete(true);
+                                      }}
+                                    >
+                                      {t("sowingScreen.deletePermanently")}
+                                    </button>
+                                  </>
+                                )}
+                              </>
+                            ) : activeCsrfToken(auth.state) ? (
+                              <>
+                                <hr className="overflow-separator" />
+                                <button
+                                  type="button"
+                                  className="button--danger"
+                                  onClick={() => {
+                                    setConfirmDelete(true);
+                                  }}
+                                >
+                                  {t("sowingScreen.deletePermanently")}
+                                </button>
+                              </>
                             ) : undefined
                           }
                           key={`reversal:${selected.id}`}
@@ -2273,6 +2306,44 @@ export function SowingScreen({
         </DirectoryWorkspace>
       </div>
       {edit.modal && editor}
+      {confirmDelete && selected && (
+        <MaterialDeleteDialog
+          recordLabel={(() => {
+            const name = recordName(
+              selected,
+              t("sowingScreen.unlabelledSowing"),
+            );
+            const identity = selected.seed_lot.botanical_identity_display_label;
+            return identity && !name.includes(identity)
+              ? `${name} (${identity})`
+              : name;
+          })()}
+          recordHref={`#/sowings/${selected.id}`}
+          onDelete={() => {
+            const token = activeCsrfToken(auth.state);
+            if (!token) return Promise.resolve();
+            return deleteSowing(selected.id, token, capability);
+          }}
+          onDeleted={() => {
+            const label = recordName(
+              selected,
+              t("sowingScreen.unlabelledSowing"),
+            );
+            setConfirmDelete(false);
+            setSelectedId(null);
+            setDetail({ status: "idle" });
+            setAttempt((v) => v + 1);
+            closeCollectionPage("#/sowings");
+            setSave({
+              status: "success",
+              message: t("sowingScreen.deleted", { label }),
+            });
+          }}
+          onClose={() => {
+            setConfirmDelete(false);
+          }}
+        />
+      )}
       {moveOpen && selected && (
         <MoveDialog
           targets={[{ kind: "sowing", id: selected.id }]}

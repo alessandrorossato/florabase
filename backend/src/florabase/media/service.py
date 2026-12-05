@@ -4,6 +4,7 @@ from contextlib import suppress
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal, Protocol, cast
+from urllib.parse import urlparse
 from uuid import UUID, uuid7
 
 from fastapi import UploadFile
@@ -556,7 +557,12 @@ def create_external_asset(
     commit: bool = True,
 ) -> MediaAsset:
     order = next_order(database, target, target_id) if target and target_id else 0
-    asset = MediaAsset(id=uuid7(), kind="external", state="active", **metadata.model_dump())
+    payload = metadata.model_dump()
+    if not payload.get("attribution"):
+        payload["attribution"] = (urlparse(metadata.source_url).netloc or metadata.source_url)[
+            :2000
+        ]
+    asset = MediaAsset(id=uuid7(), kind="external", state="active", **payload)
     try:
         database.add(asset)
         database.flush()
@@ -580,9 +586,10 @@ def create_external_asset(
 def update_asset(database: Session, asset_id: UUID, metadata: AssetMetadataWrite) -> AssetResponse:
     asset = require_asset(database, asset_id, lock=True)
     require_active(database, asset)
-    if asset.kind == "external" and not metadata.attribution:
-        raise MediaError("media_attribution_required", "External media requires attribution.", 422)
-    for field, value in metadata.model_dump().items():
+    updates = metadata.model_dump(exclude_unset=True)
+    if asset.kind == "external" and "attribution" in updates and not updates["attribution"]:
+        updates.pop("attribution")
+    for field, value in updates.items():
         setattr(asset, field, value)
     asset.updated_at = datetime.now(UTC)
     database.commit()

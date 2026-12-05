@@ -15,13 +15,14 @@ import {
 import {
   ApiError,
   activeCsrfToken,
+  isDemoReadOnlyError,
   isExpectedAuthCancellation,
   isPresentationRetainedState,
 } from "../auth/api";
+import { ConfirmDialog } from "../components/ConfirmDialog";
+import { TaskDialog } from "../components/TaskDialog";
 import { OverflowMenu } from "../components/ReferenceUI";
 import { saveLocalCopy } from "../media/api";
-import { ExternalCopyChoice } from "../media/ExternalCopyChoice";
-import { useMediaDefaults } from "../media/useMediaDefaults";
 import { MediaPicker } from "../media/MediaPicker";
 import { useAuth } from "../auth/context";
 import { useProtectedImage } from "./useProtectedImage";
@@ -58,70 +59,27 @@ type Editor = "local" | "external" | CollectionPhoto | null;
 export function PhotoDialog({
   title,
   className = "",
+  dismissOnBackdrop = false,
   onClose,
   children,
 }: {
   title: string;
   className?: string;
+  dismissOnBackdrop?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
   const titleId = useId();
-  const dialog = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const previousFocus =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    dialog.current
-      ?.querySelector<HTMLElement>(
-        "input:not([type=hidden]), textarea, select, button, a[href]",
-      )
-      ?.focus();
-    return () => {
-      previousFocus?.focus();
-    };
-  }, []);
   return (
-    <div
-      className="dialog-backdrop"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+    <TaskDialog
+      title={title}
+      className={`context-dialog ${className}`.trim()}
+      dismissOnBackdrop={dismissOnBackdrop}
+      onClose={onClose}
     >
-      <div
-        className={`context-dialog ${className}`.trim()}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        ref={dialog}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            onClose();
-            return;
-          }
-          if (event.key !== "Tab" || !dialog.current) return;
-          const focusable = Array.from(
-            dialog.current.querySelectorAll<HTMLElement>(
-              "button:not([disabled]), input:not([disabled]):not([type=hidden]), textarea:not([disabled]), select:not([disabled]), a[href]",
-            ),
-          );
-          const first = focusable.at(0);
-          const last = focusable.at(-1);
-          if (event.shiftKey && document.activeElement === first) {
-            event.preventDefault();
-            last?.focus();
-          } else if (!event.shiftKey && document.activeElement === last) {
-            event.preventDefault();
-            first?.focus();
-          }
-        }}
-      >
-        <h3 id={titleId}>{title}</h3>
-        {children}
-      </div>
-    </div>
+      <h3 id={titleId}>{title}</h3>
+      {children}
+    </TaskDialog>
   );
 }
 
@@ -316,7 +274,6 @@ export function PhotosSection({
   const [attempt, setAttempt] = useState(0);
   const [editor, setEditor] = useState<Editor>(null);
   // Only an open upload form needs the Settings → Media defaults.
-  const mediaDefaults = useMediaDefaults(editor === "local");
   const [removing, setRemoving] = useState<CollectionPhoto | null>(null);
   const [pending, setPending] = useState(false);
   const [linking, setLinking] = useState(false);
@@ -420,7 +377,6 @@ export function PhotosSection({
       return typeof value === "string" ? value : "";
     };
     const caption = field("caption");
-    const attribution = field("attribution");
     setPending(true);
     setError(null);
     try {
@@ -441,9 +397,9 @@ export function PhotosSection({
           file,
           {
             caption,
-            attribution,
-            licence_label: field("licence_label"),
-            licence_url: field("licence_url"),
+            attribution: "",
+            licence_label: "",
+            licence_url: "",
           },
           csrfToken,
           capability,
@@ -457,13 +413,12 @@ export function PhotosSection({
           {
             image_url: field("image_url"),
             source_url: field("source_url"),
-            attribution,
             caption: caption || null,
           },
           csrfToken,
           capability,
         );
-        if (data.get("save_local_copy") === "on" && reference.media_asset_id) {
+        if (reference.media_asset_id) {
           try {
             await saveLocalCopy(
               reference.media_asset_id,
@@ -484,7 +439,6 @@ export function PhotosSection({
           editor.id,
           {
             caption: caption || null,
-            attribution: attribution || null,
             display_order: Number(field("display_order")),
           },
           csrfToken,
@@ -496,7 +450,6 @@ export function PhotosSection({
           {
             image_url: field("image_url"),
             source_url: field("source_url"),
-            attribution,
             caption: caption || null,
             display_order: Number(field("display_order")),
           },
@@ -570,7 +523,11 @@ export function PhotosSection({
       setRemoving(null);
       await refresh(t("photosSection.mediaUnlinkedFromThisRecord"), true);
     } catch (removeError: unknown) {
-      if (isExpectedAuthCancellation(removeError)) return;
+      if (
+        isExpectedAuthCancellation(removeError) ||
+        isDemoReadOnlyError(removeError)
+      )
+        return;
       if (removeError instanceof ApiError && removeError.status === 401) {
         auth.sessionExpired();
         return;
@@ -1159,52 +1116,11 @@ export function PhotosSection({
                 defaultValue={editing?.caption ?? ""}
               />
             </label>
-            <label>
-              <FieldLabel as="span" required={externalEditor}>
-                {t("photosSection.attributionSharedMedia")}
-              </FieldLabel>
-              <textarea
-                key={`${externalEditor ? "external" : "local"}:${mediaDefaults ? "configured" : "built-in"}`}
-                name="attribution"
-                maxLength={2000}
-                defaultValue={
-                  editing?.attribution ??
-                  (editor === "local"
-                    ? mediaDefaults?.media_default_attribution
-                    : null) ??
-                  ""
-                }
-                required={externalEditor}
-              />
-            </label>
-            {editor === "local" && (
-              <>
-                <label>
-                  {t("photosSection.licenceLabel")}
-                  <input
-                    key={mediaDefaults ? "configured" : "built-in"}
-                    name="licence_label"
-                    maxLength={2000}
-                    defaultValue={
-                      mediaDefaults?.media_default_licence_label ?? ""
-                    }
-                  />
-                </label>
-                <label>
-                  {t("photosSection.licenceUrl")}
-                  <input
-                    key={mediaDefaults ? "configured" : "built-in"}
-                    name="licence_url"
-                    type="url"
-                    maxLength={2048}
-                    defaultValue={
-                      mediaDefaults?.media_default_licence_url ?? ""
-                    }
-                  />
-                </label>
-              </>
+            {editor === "external" && (
+              <p className="field-help">
+                {t("photosSection.externalSavedLocally")}
+              </p>
             )}
-            {editor === "external" && <ExternalCopyChoice disabled={pending} />}
             {editing && (
               <label>
                 <FieldLabel as="span" required>
@@ -1249,45 +1165,25 @@ export function PhotosSection({
         </PhotoDialog>
       )}
       {removing && (
-        <PhotoDialog
+        <ConfirmDialog
           title={
             removing.kind === "local"
               ? t("photosSection.unlinkUploadedPhoto")
               : t("photosSection.unlinkExternalImageReference")
           }
-          onClose={() => {
-            if (!pending) setRemoving(null);
+          description={t("photosSection.removeThisRecordSLink")}
+          confirmLabel={t("photosSection.unlinkFromThisRecord")}
+          pendingLabel={t("photosSection.unlinking")}
+          cancelLabel={t("photosSection.cancel")}
+          pending={pending}
+          error={error}
+          onConfirm={() => {
+            void confirmRemove();
           }}
-        >
-          <p>{t("photosSection.removeThisRecordSLink")}</p>
-          {error && (
-            <p className="notice notice--error" role="alert">
-              {error}
-            </p>
-          )}
-          <div className="actions">
-            <button
-              className="button--danger"
-              disabled={pending}
-              type="button"
-              onClick={() => void confirmRemove()}
-            >
-              {pending
-                ? t("photosSection.unlinking")
-                : t("photosSection.unlinkFromThisRecord")}
-            </button>
-            <button
-              className="button--secondary"
-              disabled={pending}
-              type="button"
-              onClick={() => {
-                setRemoving(null);
-              }}
-            >
-              {t("photosSection.cancel")}
-            </button>
-          </div>
-        </PhotoDialog>
+          onClose={() => {
+            setRemoving(null);
+          }}
+        />
       )}
     </section>
   );

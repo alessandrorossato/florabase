@@ -2,6 +2,7 @@ import { useContext, useEffect, useId, useRef, useState } from "react";
 import {
   activeCsrfToken,
   ApiError,
+  isDemoReadOnlyError,
   isExpectedAuthCancellation,
 } from "../auth/api";
 import { useAuth } from "../auth/context";
@@ -33,7 +34,7 @@ import {
   OverflowMenu,
   PageHeader,
 } from "../components/ReferenceUI";
-import { TaskDialog } from "../components/TaskDialog";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import "../components/collection-page.css";
 import {
   closeCollectionPage,
@@ -494,7 +495,8 @@ export function HarvestScreen({
       await deleteHarvest(detail.id, csrfToken, capability);
       window.location.assign("#/harvests");
     } catch (failure: unknown) {
-      if (isExpectedAuthCancellation(failure)) return;
+      if (isExpectedAuthCancellation(failure) || isDemoReadOnlyError(failure))
+        return;
       if (failure instanceof ApiError && failure.status === 401)
         sessionExpired();
       else
@@ -1149,42 +1151,23 @@ export function HarvestScreen({
         />
       )}
       {deleting && detail && (
-        <TaskDialog
+        <ConfirmDialog
           title={t("harvestScreen.deleteHarvest")}
+          heading={t("harvestScreen.deleteHarvestQuestion")}
+          description={t("harvestScreen.thisRemovesTheStructuredHarvest")}
+          confirmLabel={t("harvestScreen.deleteHarvestAndEvent")}
+          pendingLabel={t("harvestScreen.deleting")}
+          cancelLabel={t("harvestScreen.cancel")}
+          pending={pending}
+          error={error}
           returnFocusTo={moreTrigger}
-          onClose={() => {
-            if (!pending) setDeleting(false);
+          onConfirm={() => {
+            void remove();
           }}
-        >
-          <h3>{t("harvestScreen.deleteHarvestQuestion")}</h3>
-          <p>{t("harvestScreen.thisRemovesTheStructuredHarvest")}</p>
-          <div className="actions">
-            <button
-              type="button"
-              className="button--secondary"
-              disabled={pending}
-              onClick={() => {
-                setDeleting(false);
-              }}
-            >
-              {t("harvestScreen.cancel")}
-            </button>
-
-            <button
-              type="button"
-              className="button--danger"
-              disabled={pending}
-              onClick={() => {
-                void remove();
-              }}
-            >
-              {pending
-                ? t("harvestScreen.deleting")
-                : t("harvestScreen.deleteHarvestAndEvent")}
-            </button>
-          </div>
-          {error && <p role="alert">{error}</p>}
-        </TaskDialog>
+          onClose={() => {
+            setDeleting(false);
+          }}
+        />
       )}
     </section>
   );

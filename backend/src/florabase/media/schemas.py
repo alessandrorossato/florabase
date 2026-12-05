@@ -57,7 +57,7 @@ class AssetMetadataWrite(BaseModel):
 class ExternalAssetCreate(AssetMetadataWrite):
     image_url: str = Field(max_length=2048)
     source_url: str = Field(max_length=2048)
-    attribution: str = Field(min_length=1, max_length=2000)
+    attribution: str | None = Field(default=None, max_length=2000)
 
     @field_validator("image_url", "source_url", mode="before")
     @classmethod

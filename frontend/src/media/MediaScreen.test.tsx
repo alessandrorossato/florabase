@@ -1106,8 +1106,8 @@ test("changing the exact media target cancels a stale detail response", async ()
   });
 });
 
-test.each(["saved", "reference", "retry", "retain"] as const)(
-  "new external Media editor copy choice: %s",
+test.each(["saved", "retry", "retain"] as const)(
+  "new external Media editor always saves a local copy with no licence inputs: %s",
   async (outcome) => {
     const { MediaEditor } = await import("./MediaEditor");
     const onSaved = vi.fn<(value: MediaAsset) => void>();
@@ -1137,10 +1137,16 @@ test.each(["saved", "reference", "retry", "retain"] as const)(
     });
     mount(<MediaEditor onClose={vi.fn()} onSaved={onSaved} />);
     const user = userEvent.setup();
+    expect(screen.queryByLabelText(/Attribution/i)).toBeNull();
+    expect(screen.queryByLabelText(/Licence/i)).toBeNull();
     await user.click(screen.getByRole("radio", { name: "External reference" }));
     expect(
-      screen.getByRole("checkbox", { name: "Save a local copy in Florabase" }),
-    ).toBeChecked();
+      screen.queryByRole("checkbox", {
+        name: "Save a local copy in Florabase",
+      }),
+    ).toBeNull();
+    expect(screen.queryByLabelText(/Attribution/i)).toBeNull();
+    expect(screen.queryByLabelText(/Licence/i)).toBeNull();
     await user.type(
       screen.getByLabelText("Image URL"),
       "https://images.example.test/image.jpg",
@@ -1149,13 +1155,6 @@ test.each(["saved", "reference", "retry", "retain"] as const)(
       screen.getByLabelText("Source page URL"),
       "https://example.test/source",
     );
-    await user.type(screen.getByLabelText("Attribution"), "Gardener");
-    if (outcome === "reference")
-      await user.click(
-        screen.getByRole("checkbox", {
-          name: "Save a local copy in Florabase",
-        }),
-      );
     await user.click(screen.getByRole("button", { name: "Save media" }));
     if (outcome === "retry" || outcome === "retain") {
       expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -1172,13 +1171,9 @@ test.each(["saved", "reference", "retry", "retain"] as const)(
       expect(onSaved).toHaveBeenCalledTimes(1);
     });
     expect(created).toBe(1);
-    expect(attempts).toBe(
-      outcome === "reference" ? 0 : outcome === "retry" ? 2 : 1,
-    );
+    expect(attempts).toBe(outcome === "retry" ? 2 : 1);
     expect(onSaved.mock.calls[0][0].content_url).toBe(
-      outcome === "reference" || outcome === "retain"
-        ? null
-        : asset().content_url,
+      outcome === "retain" ? null : asset().content_url,
     );
   },
 );

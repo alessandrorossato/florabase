@@ -432,12 +432,16 @@ def target_choices(
     )
 
 
-def retained_reference(database: Session, kind: str, identifier: UUID) -> bool:
-    return (
+def retained_reference_count(database: Session, kind: str, identifier: UUID) -> int:
+    return int(
         database.scalar(
-            select(ScheduledActivity.id)
+            select(func.count())
+            .select_from(ScheduledActivity)
             .where(getattr(ScheduledActivity, f"{kind}_id") == identifier)
-            .limit(1)
         )
-        is not None
+        or 0
     )
+
+
+def retained_reference(database: Session, kind: str, identifier: UUID) -> bool:
+    return retained_reference_count(database, kind, identifier) > 0

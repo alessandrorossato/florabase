@@ -76,16 +76,6 @@ test("requires explicit privacy approval then automatically renders an external 
   const fetch = vi
     .spyOn(globalThis, "fetch")
     .mockResolvedValueOnce(json(null))
-    .mockResolvedValueOnce(
-      json({
-        public_qr_base_url: null,
-        default_label_preset: "medium",
-        media_save_local_copy_default: true,
-        media_default_attribution: "Photo: Owner",
-        media_default_licence_label: null,
-        media_default_licence_url: null,
-      }),
-    )
     .mockResolvedValueOnce(json(external));
   const user = userEvent.setup();
   renderCover();
@@ -101,6 +91,11 @@ test("requires explicit privacy approval then automatically renders an external 
   expect(dialog).toHaveTextContent(
     /host can see normal network information.*IP address/is,
   );
+  expect(within(dialog).queryByLabelText(/attribution/i)).toBeNull();
+  expect(within(dialog).queryByLabelText(/licence/i)).toBeNull();
+  expect(
+    within(dialog).queryByRole("checkbox", { name: /Save a local copy/i }),
+  ).toBeNull();
   await user.type(
     within(dialog).getByLabelText("Image URL"),
     external.image_url,
@@ -108,10 +103,6 @@ test("requires explicit privacy approval then automatically renders an external 
   await user.type(
     within(dialog).getByLabelText("Source/page URL"),
     external.source_url,
-  );
-  await user.type(
-    within(dialog).getByLabelText("Attribution"),
-    external.attribution,
   );
   const form = dialog.querySelector("form");
   if (!form) throw new Error("External cover form was not rendered");
@@ -121,12 +112,6 @@ test("requires explicit privacy approval then automatically renders an external 
   ).toBeVisible();
   await user.click(
     within(dialog).getByRole("checkbox", { name: /contact that image host/ }),
-  );
-  // This test keeps the reference-only path; the local-copy default is covered below.
-  await user.click(
-    within(dialog).getByRole("checkbox", {
-      name: "Save a local copy in Florabase",
-    }),
   );
   fireEvent.submit(form);
 
@@ -144,15 +129,14 @@ test("requires explicit privacy approval then automatically renders an external 
   expect(
     screen.getByRole("link", { name: "Licence: CC BY 4.0" }),
   ).toHaveAttribute("href", external.licence_url);
-  // Call 1 reads the Settings → Media default for the local-copy choice.
-  const rawBody = fetch.mock.calls[2]?.[1]?.body;
+  const rawBody = fetch.mock.calls[1]?.[1]?.body;
   if (typeof rawBody !== "string")
     throw new Error("External cover request body was not JSON");
   const requestBody = JSON.parse(rawBody) as {
     privacy_acknowledged: boolean;
   };
   expect(requestBody.privacy_acknowledged).toBe(true);
-  expect(fetch).toHaveBeenCalledTimes(3);
+  expect(fetch).toHaveBeenCalledTimes(2);
 
   fireEvent.error(image);
   expect(
@@ -362,16 +346,17 @@ test("featured cover saves an external image locally by default and offers the c
   await user.click(screen.getByRole("button", { name: "Use external image" }));
   const dialog = screen.getByRole("dialog", { name: "Set identity cover" });
   expect(
-    within(dialog).getByRole("checkbox", {
+    within(dialog).queryByRole("checkbox", {
       name: "Save a local copy in Florabase",
     }),
-  ).toBeChecked();
+  ).toBeNull();
+  expect(within(dialog).queryByLabelText(/attribution/i)).toBeNull();
+  expect(within(dialog).queryByLabelText(/licence/i)).toBeNull();
   await user.type(within(dialog).getByLabelText("Image URL"), saved.image_url);
   await user.type(
     within(dialog).getByLabelText("Source/page URL"),
     saved.source_url,
   );
-  await user.type(within(dialog).getByLabelText("Attribution"), "Ada");
   await user.click(
     within(dialog).getByRole("checkbox", { name: /contact that image host/ }),
   );

@@ -44,10 +44,16 @@ import {
 import {
   ApiError,
   activeCsrfToken,
+  isDemoReadOnlyError,
   isExpectedAuthCancellation,
   isPresentationRetainedState,
 } from "../auth/api";
 import { useAuth } from "../auth/context";
+import { ConfirmDialog } from "../components/ConfirmDialog";
+import {
+  extractApiConflictDetail,
+  type DeleteRefusalBlocker,
+} from "../components/deleteRefusal";
 import { BotanicalNativeRangeManager } from "../botanical-profiles/BotanicalNativeRangeManager";
 import { BotanicalProfilePanel } from "../botanical-profiles/BotanicalProfilePanel";
 import {
@@ -203,6 +209,10 @@ function IdentityDetails({
   }, [editing, editorSection]);
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteBlockers, setDeleteBlockers] = useState<DeleteRefusalBlocker[]>(
+    [],
+  );
   const [mutationError, setMutationError] = useState<string | null>(null);
   const [editErrors, setEditErrors] = useState<string[]>([]);
   const editFieldError = (label: string) =>
@@ -342,17 +352,42 @@ function IdentityDetails({
 
   async function removeIdentity() {
     setDeleting(true);
+    setDeleteError(null);
+    setDeleteBlockers([]);
     setMutationError(null);
     try {
       await deleteBotanicalIdentity(identity.id, csrfToken, capability);
       await onDeleted();
     } catch (error: unknown) {
-      setMutationError(
-        error instanceof ApiError && error.status === 409
-          ? t("botanicalIdentityScreen.thisBotanicalIdentityHasCollection")
-          : t("botanicalIdentityScreen.florabaseCouldNotDeleteThis"),
-      );
-      setConfirmDelete(false);
+      if (isExpectedAuthCancellation(error) || isDemoReadOnlyError(error)) {
+        setDeleting(false);
+        return;
+      }
+      if (error instanceof ApiError && error.status === 401) {
+        setDeleting(false);
+        sessionExpired();
+        return;
+      }
+      const conflict = extractApiConflictDetail(error);
+      if (conflict?.code === "botanical_identity_has_cover") {
+        setDeleteError(
+          t("botanicalIdentityScreen.thisBotanicalIdentityHasCover"),
+        );
+        setDeleteBlockers([
+          {
+            label: t("botanicalIdentityScreen.removeCoverImageLink"),
+            href: `#/identities/${identity.id}?tab=media`,
+          },
+        ]);
+      } else if (conflict) {
+        setDeleteError(
+          t("botanicalIdentityScreen.thisBotanicalIdentityHasCollection"),
+        );
+      } else {
+        setDeleteError(
+          t("botanicalIdentityScreen.florabaseCouldNotDeleteThis"),
+        );
+      }
       setDeleting(false);
     }
   }
@@ -406,6 +441,7 @@ function IdentityDetails({
           </IdentityTaskLink>
           <button
             type="button"
+            className="button--quiet"
             onClick={() => {
               setSourceAction("sowing");
             }}
@@ -424,6 +460,7 @@ function IdentityDetails({
           </IdentityTaskLink>
           <button
             type="button"
+            className="button--quiet"
             onClick={() => {
               setSourceAction("harvest");
             }}
@@ -893,38 +930,26 @@ function IdentityDetails({
             </EditWorkspace>
           )}
           {confirmDelete && (
-            <PhotoDialog
+            <ConfirmDialog
               title={t("botanicalIdentityScreen.delete", {
                 display_label: identity.display_label,
               })}
-              onClose={() => {
-                if (!deleting) setConfirmDelete(false);
+              description={t("botanicalIdentityScreen.onlyAnUnusedIdentityCan")}
+              confirmLabel={t(
+                "botanicalIdentityScreen.deleteBotanicalIdentity",
+              )}
+              pendingLabel={t("botanicalIdentityScreen.deleting")}
+              cancelLabel={t("botanicalIdentityScreen.cancel")}
+              pending={deleting}
+              error={deleteError}
+              blockers={deleteBlockers}
+              onConfirm={() => {
+                void removeIdentity();
               }}
-            >
-              <p>{t("botanicalIdentityScreen.onlyAnUnusedIdentityCan")}</p>
-              <div className="actions">
-                <button
-                  className="button--secondary"
-                  type="button"
-                  disabled={deleting}
-                  onClick={() => {
-                    setConfirmDelete(false);
-                  }}
-                >
-                  {t("botanicalIdentityScreen.cancel")}
-                </button>
-                <button
-                  className="button--danger"
-                  disabled={deleting}
-                  type="button"
-                  onClick={() => void removeIdentity()}
-                >
-                  {deleting
-                    ? t("botanicalIdentityScreen.deleting")
-                    : t("botanicalIdentityScreen.deleteBotanicalIdentity")}
-                </button>
-              </div>
-            </PhotoDialog>
+              onClose={() => {
+                setConfirmDelete(false);
+              }}
+            />
           )}
           {!editing && (
             <div className="identity-detail-tabs">
@@ -1176,9 +1201,11 @@ function IdentityDetails({
                     </div>
                     <button
                       type="button"
-                      className="button--secondary button--danger"
+                      className="button--danger"
                       onClick={() => {
                         setMutationError(null);
+                        setDeleteError(null);
+                        setDeleteBlockers([]);
                         setConfirmDelete(true);
                       }}
                     >

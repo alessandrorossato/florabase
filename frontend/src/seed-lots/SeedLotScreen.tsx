@@ -31,6 +31,8 @@ import {
 import { EditWorkspace } from "../components/EditWorkspace";
 import { FieldLabel } from "../components/FieldLabel";
 import { FormSections } from "../components/FormSections";
+import { MaterialDeleteDialog } from "../components/MaterialDeleteDialog";
+import { OverflowMenu } from "../components/ReferenceUI";
 import { TaskDialog } from "../components/TaskDialog";
 import { LifecycleStatus, StatusBadge } from "../components/WorkspaceUI";
 import "../components/collection-directory.css";
@@ -170,6 +172,7 @@ import {
 import { ReferencePicker } from "./ReferencePicker";
 import {
   createSeedLot,
+  deleteSeedLot,
   listSeedLots,
   seedLotOrderError,
   seedLotValidationMessages,
@@ -435,10 +438,14 @@ function Detail({
   initialTab,
   headingRef,
   scientificName,
+  onDelete,
+  onDeleted,
 }: {
   lot: SeedLotResponse;
   onEdit: MouseEventHandler<HTMLButtonElement>;
   onMove?: () => void;
+  onDelete?: () => Promise<void>;
+  onDeleted?: () => void;
   onPrimaryChanged?: (photo: PrimaryPhoto | null) => void;
   onConversionChanged?: () => void;
   onReidentify?: () => void;
@@ -456,6 +463,8 @@ function Detail({
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
   const [transaction, setTransaction] = useState<OrderDetail | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const canWrite = Boolean(activeCsrfToken(auth.state));
   const [relatedSowings, setRelatedSowings] = useState<{
     lotId: string;
     items: SowingResponse[];
@@ -638,20 +647,22 @@ function Detail({
           ) : undefined
         }
         secondaryActions={
-          <>
-            {onMove && lot.lifecycle === "active" && (
-              <ActionButton
-                type="button"
-                className="button--secondary"
-                onClick={onMove}
-              >
-                {t("seedLotScreen.move")}
-              </ActionButton>
-            )}
+          onMove && lot.lifecycle === "active" ? (
+            <ActionButton
+              type="button"
+              className="button--secondary"
+              onClick={onMove}
+            >
+              {t("seedLotScreen.move")}
+            </ActionButton>
+          ) : undefined
+        }
+        overflow={
+          <OverflowMenu ariaLabel={t("seedLotScreen.moreSeedLotActions")}>
             {onReidentify && (
               <ActionButton
                 type="button"
-                className="button--secondary"
+                className="button--quiet"
                 onClick={onReidentify}
               >
                 {t("seedLotScreen.reIdentify")}
@@ -659,16 +670,50 @@ function Detail({
             )}
             <ActionLink
               icon="print"
-              className="button-link button--secondary"
+              variant="quiet"
               href={labelComposerHref("seed-lot", lot.id)}
             >
               {t("seedLotScreen.printLabel")}
             </ActionLink>
-          </>
+            {canWrite && onDelete && (
+              <>
+                <hr className="overflow-separator" />
+                <button
+                  type="button"
+                  className="button--danger"
+                  onClick={() => {
+                    setConfirmDelete(true);
+                  }}
+                >
+                  {t("seedLotScreen.deletePermanently")}
+                </button>
+              </>
+            )}
+          </OverflowMenu>
         }
         editLabel={t("seedLotScreen.editSeedLot")}
         onEdit={onEdit}
       />
+      {confirmDelete && onDelete && onDeleted && (
+        <MaterialDeleteDialog
+          recordLabel={(() => {
+            const name = recordName(lot, t("seedLotScreen.unlabelledSeedLot"));
+            const identity = lot.botanical_identity.display_label;
+            return identity && !name.includes(identity)
+              ? `${name} (${identity})`
+              : name;
+          })()}
+          recordHref={`#/seed-lots/${lot.id}`}
+          onDelete={onDelete}
+          onDeleted={() => {
+            setConfirmDelete(false);
+            onDeleted();
+          }}
+          onClose={() => {
+            setConfirmDelete(false);
+          }}
+        />
+      )}
       {lot.lifecycle !== "active" && (
         <div className="contextual-actions">
           <p className="field-help">
@@ -2939,6 +2984,28 @@ export function SeedLotScreen({
                       <div className="selected-seed">
                         <Detail
                           lot={selected}
+                          onDelete={() => {
+                            const token = activeCsrfToken(auth.state);
+                            if (!token) return Promise.resolve();
+                            return deleteSeedLot(
+                              selected.id,
+                              token,
+                              capability,
+                            );
+                          }}
+                          onDeleted={() => {
+                            const label = recordName(
+                              selected,
+                              t("seedLotScreen.unlabelledSeedLot"),
+                            );
+                            setSelectedId(null);
+                            setAttempt((v) => v + 1);
+                            closeCollectionPage("#/seed-lots");
+                            setSave({
+                              status: "success",
+                              message: t("seedLotScreen.deleted", { label }),
+                            });
+                          }}
                           headingRef={detailHeading}
                           scientificName={scientificNames.get(
                             selected.botanical_identity_id,

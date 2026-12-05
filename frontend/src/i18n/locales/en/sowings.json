@@ -116,6 +116,8 @@
   "sowingScreen.dateNotRecorded": "Date not recorded",
   "sowingScreen.days": "{days_to_first_germination} days",
   "sowingScreen.daysToFirst": "Days to first",
+  "sowingScreen.deletePermanently": "Delete permanently",
+  "sowingScreen.deleted": "{label} deleted.",
   "sowingScreen.discardUnsavedSowingChanges": "Discard unsaved sowing changes?",
   "sowingScreen.editSowing": "Edit Sowing",
   "sowingScreen.enterAValidMaximumTemperature": "Enter a valid maximum temperature.",

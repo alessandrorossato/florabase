@@ -2,6 +2,79 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-04 — Batch-16 UI polish: deletion pattern, buttons/menus, dismissable overlays (`UI-POLISH-007`)
+
+- On `feat/ui-polish-007` from `origin/main` `148d3411` (merged `origin/main` `16a35a36`; writer `neon-ui-polish-007`; no Alembic
+  migration; `UI-POLISH-007` registered right after `UI-POLISH-006` in `docs/features.json` as
+  `implemented` and in `docs/release/scope-v1.json` as `best-effort`; documented in
+  `docs/develop/ui-contract.md`).
+- **Commit 1 (Record deletion & refusal feedback)**:
+  - Backend: additive `blockers` (`category`, `count`) on `409 location_in_use` in
+    `locations/{schemas,service,api}.py` and `schedule/service.py` (`retained_reference_count`),
+    regenerated `backend/openapi.json` and `frontend/src/api/schema.d.ts`, unit test in
+    `backend/tests/test_location.py`.
+  - Frontend: added shared `ConfirmDialog`, `deleteRefusal`, and `isDemoReadOnlyError`; migrated
+    Harvests, Acquisitions, Locations, Orders, Botanical identities, Events, Media, Photos, Identity
+    Cover, Crosses (exposing `DELETE /api/v1/crosses/{id}`), and Account device revocation; kept
+    Vegetative lots lifecycle-only (hidden); added `ConfirmDialog.test.tsx`.
+- **Commit 2 (Action buttons, menus & header slots)**:
+  - Fixed broken `button--link` → `button--quiet` (`ProvenanceQuestion`, `AcquisitionsScreen`),
+    added `variant` / auto `button-link` on `ActionLink`, fixed dual primaries in `MoveDialog`,
+    trimmed `DetailHeader` bars on Plant/SeedLot/Sowing to the most frequent actions inline + rest
+    in `OverflowMenu`, normalized `AcquisitionsScreen` / `OrderScreen` / `BotanicalIdentityScreen`
+    slots and `FormActions` (`Cancel` left, `Primary` right), fixed `button--danger` / Retry /
+    Close variants, replaced raw `×` in `BotanicalIdentityFilter`, raised `reference-catalog.css`
+    touch targets to `var(--control-height)`.
+- **Commit 3 (Dismissable overlays & modal safety)**:
+  - Added `useDismissable` (`pointerdown` for mouse & touch, `controlLayers` Escape,
+    `hashchange`/`popstate`, focus return) and `useDismissable.test.tsx`; migrated `OverflowMenu`,
+    `ReferencePicker`, `NameField`, and `NativeImageViewer`; added `dismissOnRouteChange` on
+    `TaskDialog` for non-blocking shell sheets (`WorkbenchShell`, `CommandPalette`, `RecordSheet`);
+    migrated ad-hoc `onMouseDown` modals (`PhotoDialog`, `ContextHelpDialog`, `GerminationSection`,
+    `PlantScreen` Reintegration/Transfer) to `TaskDialog`; enabled backdrop dismissal on empty-state
+    `NativeCoverageMap`.
+- **Addendum (Media defaults, licence removal, dark-theme elevation)**:
+  - External images always store a protected local copy on add (removed link-only/local-copy toggle
+    from `MediaEditor`, `PhotosSection`, `BotanicalIdentityCover`, and `Settings → Media`; deleted
+    `ExternalCopyChoice.tsx` and `useMediaDefaults.ts`; left unused `media_*` columns in
+    `application_settings` documented without migration; updated `docs/features/explore/media-library.md`,
+    `docs/user-guide/daily-use.md`, and `docs/operate/security.md`).
+  - Removed licence label, licence URL, and attribution inputs from all media/photo/cover/settings
+    forms while keeping stored metadata in DB, exports, and read-only media details; made
+    `attribution` optional in `ExternalAssetCreate`, `ExternalImageWrite`, and `ExternalCoverWrite`
+    (falling back to `source_url` host on create and preserving existing stored values on edit;
+    regenerated OpenAPI + `schema.d.ts`).
+  - Softened dark-mode `--elevation-overlay` shadow tokens in `frontend/src/styles/tokens.css`
+    (subtle hairline highlight + lighter drop shadow; light mode unchanged).
+- **Commit 4 (`RECORD-DELETE-001` + `UI-POLISH-007` review nits N1–N3)**:
+  - **ADR 0017** ([0017-mistaken-material-record-deletion.md](decisions/0017-mistaken-material-record-deletion.md)):
+    registered `RECORD-DELETE-001` right after `UI-POLISH-007` in `docs/features.json` (`implemented`)
+    and `docs/release/scope-v1.json` (`best-effort`); updated `docs/architecture/lineage-integrity.md`,
+    `docs/user-guide/daily-use.md` ("Fix a mistaken record"), and `scripts/verification-impact.json`.
+  - **Backend (`backend/src/florabase/lineage/deletion.py`, `plants/api.py`, `seed_lots/api.py`, `sowings/api.py`, `cuttings/{api,service}.py`)**:
+    added owner + CSRF `DELETE /api/v1/{plants|plant-groups|seed-lots|sowings|vegetative-lots}/{id}`
+    guarded by declarative `BLOCKER_REGISTRY` + `OWNED_DELETE_ALLOWLIST` (initial `identifications`
+    only), verified by a `Base.metadata` FK contract test (`backend/tests/test_material_deletion.py`)
+    covering `ON DELETE CASCADE` `material_movements.vegetative_lot_id`; serialized under
+    `lock_lineage_writes` + `SELECT ... FOR UPDATE` with `reverse_instead` computed from live
+    reversal/reintegration preflights and one structured `INFO` audit log; pre-1.0 harmonisation
+    replaces `cutting_reference_conflict` on `DELETE /api/v1/vegetative-lots/{id}` with
+    `record_has_dependents` (`{kind, count}` blockers); verified with PostgreSQL integration tests
+    (`backend/tests/integration/test_material_deletion.py`: real commit with deferred identification
+    trigger, reversible vs non-reversible preflight, CASCADE movement guard, acquisition retention,
+    and concurrent delete vs child sowing race).
+  - **Frontend (`MaterialDeleteDialog.tsx`, `materialDeletion.ts`, `PlantScreen.tsx`, `SeedLotScreen.tsx`, `SowingScreen.tsx`, `CuttingDetails.tsx`)**:
+    added separated `button--danger` **Delete permanently** action at the end of each detail-page
+    `OverflowMenu`, confirmed via shared `ConfirmDialog` (code/label + identity) with deep links
+    only for navigable blocker kinds and text-only blockers for `operation_receipts` /
+    `identifications` / `harvest_conversions`; added `MaterialDeleteDialog.test.tsx` including a
+    stale QR/deep-link 404 test.
+  - **Review nits N1–N3**: `useDismissable` restores focus on outside `pointerdown` only for
+    `pointerType === "mouse"` (preserving Escape focus return); `media/service.py` caps attribution
+    fallback at 2000 chars; unified `LocationDeleteBlocker` from `{category, count}` to
+    `{kind, count}` and regenerated `backend/openapi.json` and `frontend/src/api/schema.d.ts`.
+- Pending: independent review of Commit 4 before operator canonical FULL (`env -u REUSE FRESH=1 make verify-full AGENT_ID=neon-ui-polish-007`).
+
 ## 2026-12-04 — Camera capture, Android "Share to Florabase" and bottom-bar fixes (`MOBILE-006`)
 
 - On `feat/mobile-006-camera-share` from `origin/main` `4a5a44b8` (writer `neon-mobile-006`; no DB

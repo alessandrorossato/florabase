@@ -30,6 +30,13 @@ from florabase.events.service import (
     transfer_target,
 )
 from florabase.identifications.service import resolve_actor_user_id
+from florabase.lineage.deletion import (
+    MaterialDeleteConflictResponse,
+    MaterialHasDependentsError,
+    MaterialNotFoundError,
+    delete_material_record,
+    material_delete_conflict_http,
+)
 from florabase.lineage.schemas import LineageResponse
 from florabase.lineage.service import LineageCycleError, LineageKey, lineage
 from florabase.plants.schemas import (
@@ -504,3 +511,45 @@ def extract_plants_batch_route(
         plants=plant_responses(database, projections),
         event_ids=[event.id for event in events],
     )
+
+
+@plants_router.delete(
+    "/{plant_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    operation_id="deletePlant",
+    responses={409: {"model": MaterialDeleteConflictResponse}},
+)
+def delete_plant(
+    plant_id: UUID,
+    actor: Annotated[AuthenticatedActor, Depends(require_csrf)],
+    database: Annotated[Session, Depends(get_database_session, scope="function")],
+) -> Response:
+    require_owner(actor)
+    try:
+        delete_material_record(database, "plant", plant_id)
+    except MaterialNotFoundError as error:
+        raise _not_found(error.code, error.message) from error
+    except MaterialHasDependentsError as error:
+        raise material_delete_conflict_http(error) from error
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@plant_groups_router.delete(
+    "/{plant_group_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    operation_id="deletePlantGroup",
+    responses={409: {"model": MaterialDeleteConflictResponse}},
+)
+def delete_plant_group(
+    plant_group_id: UUID,
+    actor: Annotated[AuthenticatedActor, Depends(require_csrf)],
+    database: Annotated[Session, Depends(get_database_session, scope="function")],
+) -> Response:
+    require_owner(actor)
+    try:
+        delete_material_record(database, "plant_group", plant_group_id)
+    except MaterialNotFoundError as error:
+        raise _not_found(error.code, error.message) from error
+    except MaterialHasDependentsError as error:
+        raise material_delete_conflict_http(error) from error
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -37,6 +37,7 @@
   "cuttingDetails.cuttings": "Cuttings",
   "cuttingDetails.discardUnsavedChanges": "Discard unsaved changes?",
   "cuttingDetails.discarded": "Discarded",
+  "cuttingDetails.deletePermanently": "Delete permanently",
   "cuttingDetails.editAttempt": "Edit attempt",
   "cuttingDetails.editRootingAttempt": "Edit rooting attempt",
   "cuttingDetails.editVegetativeLot": "Edit vegetative lot",

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Icon } from "../components/Icon";
 import {
   ReferencePicker,
   type ReferenceChoice,
@@ -47,14 +48,14 @@ export function BotanicalIdentityFilter({
       {value && (
         <button
           type="button"
-          className="botanical-identity-filter-clear secondary"
+          className="botanical-identity-filter-clear button--quiet"
           aria-label={t("botanicalIdentityFilter.clearBotanicalIdentityFilter")}
           onClick={() => {
             onChange("");
             setReset((count) => count + 1);
           }}
         >
-          ×
+          <Icon name="close" />
         </button>
       )}
     </div>

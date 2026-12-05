@@ -127,6 +127,18 @@ export function updateCross(
   });
 }
 
+export function deleteCross(
+  crossId: string,
+  token: string,
+  capability: ProtectedRequestCapability,
+): Promise<void> {
+  return requestJson(`/api/v1/crosses/${crossId}`, {
+    capability,
+    method: "DELETE",
+    headers: { "X-CSRF-Token": token },
+  });
+}
+
 export function listExternalParents(
   query: string,
   capability: ProtectedRequestCapability,

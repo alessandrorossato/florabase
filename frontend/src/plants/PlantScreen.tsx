@@ -40,7 +40,9 @@ import {
   usePublishRecordIdentities,
   useRecordName,
 } from "../components/recordPresentation";
+import { MaterialDeleteDialog } from "../components/MaterialDeleteDialog";
 import { OverflowMenu } from "../components/ReferenceUI";
+import { TaskDialog } from "../components/TaskDialog";
 import { useRecordDetailFocus } from "../components/useRecordDetailFocus";
 import { useCollectionPageReturnFocus } from "../components/useCollectionPageReturnFocus";
 import { useDirectoryPagination } from "../components/useDirectoryPagination";
@@ -164,6 +166,8 @@ import { listSuppliers, type SupplierResponse } from "../suppliers/api";
 import {
   createPlant,
   createPlantGroup,
+  deletePlant,
+  deletePlantGroup,
   extractPlantFromGroup,
   getPlant,
   getPlantGroup,
@@ -469,12 +473,16 @@ function Detail({
   potOnAction,
   extractedPlants,
   initialTab,
-  reversalAction,
+  renderOverflow,
   moreActions,
   moreTrigger,
   onMove,
+  onDelete,
+  onDeleted,
 }: {
   onMove?: () => void;
+  onDelete?: () => Promise<void>;
+  onDeleted?: () => void;
   record: PlantRecord;
   locations: LocationResponse[];
   identities: BotanicalIdentityResponse[];
@@ -489,7 +497,7 @@ function Detail({
   potOnAction?: ReactNode;
   extractedPlants: PlantResponse[];
   initialTab?: string;
-  reversalAction?: ReactNode;
+  renderOverflow?: (extraActions: ReactNode) => ReactNode;
   moreActions?: ReactNode;
   moreTrigger: RefObject<HTMLButtonElement | null>;
 }) {
@@ -566,6 +574,7 @@ function Detail({
     value && allowedTabs.includes(value) ? value : "overview";
   const [tab, setTab] = useState(() => tabOf(initialTab));
   const [crossing, setCrossing] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [crossVersion, setCrossVersion] = useState(0);
   const crossable = canWrite && value.lifecycle === "active";
   const photoCount = usePhotoCount(
@@ -913,48 +922,14 @@ function Detail({
                   {t("plantScreen.move")}
                 </button>
               )}
-              {crossable && (
-                <button
-                  type="button"
-                  className="button--secondary"
-                  onClick={() => {
-                    setCrossing(true);
-                  }}
+              {record.kind === "group" && (
+                <a
+                  className="button-link button--secondary"
+                  data-collection-return="harvest"
+                  href={`#/harvests?action=create&sourceType=plant_group&source=${value.id}`}
                 >
-                  {t("plantScreen.recordACross")}
-                </button>
-              )}
-              {canWrite && value.lifecycle !== "reversed" && (
-                <button
-                  type="button"
-                  className="button--secondary"
-                  onClick={(event) => {
-                    onReidentify(event.currentTarget);
-                  }}
-                >
-                  {t("plantScreen.reIdentify")}
-                </button>
-              )}
-              {record.kind === "plant" ? (
-                value.lifecycle === "active" ? (
-                  <a
-                    className="button-link button--secondary"
-                    href={`#/cuttings/new?sourceType=plant&source=${value.id}&identity=${value.botanical_identity_id}`}
-                  >
-                    {t("plantScreen.takeCuttings")}
-                  </a>
-                ) : null
-              ) : (
-                <>
-                  {value.lifecycle === "active" && potOnAction}
-                  <a
-                    className="button-link button--secondary"
-                    data-collection-return="harvest"
-                    href={`#/harvests?action=create&sourceType=plant_group&source=${value.id}`}
-                  >
-                    {t("plantScreen.recordHarvest")}
-                  </a>
-                </>
+                  {t("plantScreen.recordHarvest")}
+                </a>
               )}
             </>
           }
@@ -967,16 +942,138 @@ function Detail({
             onEdit(event.currentTarget);
           }}
           overflow={
-            reversalAction ?? (
+            renderOverflow ? (
+              renderOverflow(
+                <>
+                  {crossable && (
+                    <button
+                      type="button"
+                      className="button--quiet"
+                      onClick={() => {
+                        setCrossing(true);
+                      }}
+                    >
+                      {t("plantScreen.recordACross")}
+                    </button>
+                  )}
+                  {canWrite && value.lifecycle !== "reversed" && (
+                    <button
+                      type="button"
+                      className="button--quiet"
+                      onClick={(event) => {
+                        onReidentify(event.currentTarget);
+                      }}
+                    >
+                      {t("plantScreen.reIdentify")}
+                    </button>
+                  )}
+                  {record.kind === "plant"
+                    ? value.lifecycle === "active" && (
+                        <a
+                          className="button-link button--quiet"
+                          href={`#/cuttings/new?sourceType=plant&source=${value.id}&identity=${value.botanical_identity_id}`}
+                        >
+                          {t("plantScreen.takeCuttings")}
+                        </a>
+                      )
+                    : value.lifecycle === "active" && potOnAction}
+                  {canWrite && onDelete && (
+                    <>
+                      <hr className="overflow-separator" />
+                      <button
+                        type="button"
+                        className="button--danger"
+                        onClick={() => {
+                          setConfirmDelete(true);
+                        }}
+                      >
+                        {t("plantScreen.deletePermanently")}
+                      </button>
+                    </>
+                  )}
+                </>,
+              )
+            ) : (
               <OverflowMenu
                 ariaLabel={t("plantScreen.moreRecordActions")}
                 triggerRef={moreTrigger}
               >
                 {moreActions}
+                {crossable && (
+                  <button
+                    type="button"
+                    className="button--quiet"
+                    onClick={() => {
+                      setCrossing(true);
+                    }}
+                  >
+                    {t("plantScreen.recordACross")}
+                  </button>
+                )}
+                {canWrite && value.lifecycle !== "reversed" && (
+                  <button
+                    type="button"
+                    className="button--quiet"
+                    onClick={(event) => {
+                      onReidentify(event.currentTarget);
+                    }}
+                  >
+                    {t("plantScreen.reIdentify")}
+                  </button>
+                )}
+                {record.kind === "plant"
+                  ? value.lifecycle === "active" && (
+                      <a
+                        className="button-link button--quiet"
+                        href={`#/cuttings/new?sourceType=plant&source=${value.id}&identity=${value.botanical_identity_id}`}
+                      >
+                        {t("plantScreen.takeCuttings")}
+                      </a>
+                    )
+                  : value.lifecycle === "active" && potOnAction}
+                {canWrite && onDelete && (
+                  <>
+                    <hr className="overflow-separator" />
+                    <button
+                      type="button"
+                      className="button--danger"
+                      onClick={() => {
+                        setConfirmDelete(true);
+                      }}
+                    >
+                      {t("plantScreen.deletePermanently")}
+                    </button>
+                  </>
+                )}
               </OverflowMenu>
             )
           }
         />
+        {confirmDelete && onDelete && onDeleted && (
+          <MaterialDeleteDialog
+            recordLabel={(() => {
+              const name = recordName(
+                value,
+                record.kind === "plant"
+                  ? t("plantScreen.unlabelledPlant")
+                  : t("plantScreen.unlabelledPlantGroup"),
+              );
+              const identity = value.botanical_identity.display_label;
+              return identity && !name.includes(identity)
+                ? `${name} (${identity})`
+                : name;
+            })()}
+            recordHref={`#/${route}/${value.id}`}
+            onDelete={onDelete}
+            onDeleted={() => {
+              setConfirmDelete(false);
+              onDeleted();
+            }}
+            onClose={() => {
+              setConfirmDelete(false);
+            }}
+          />
+        )}
         {crossing && (
           <CrossDialog
             seedParent={{
@@ -3957,6 +4054,52 @@ export function PlantScreen({
                         <Detail
                           key={recordKey(selected)}
                           record={selected}
+                          onDelete={() => {
+                            const token = activeCsrfToken(auth.state);
+                            if (!token) return Promise.resolve();
+                            return selected.kind === "plant"
+                              ? deletePlant(
+                                  selected.value.id,
+                                  token,
+                                  capability,
+                                )
+                              : deletePlantGroup(
+                                  selected.value.id,
+                                  token,
+                                  capability,
+                                );
+                          }}
+                          onDeleted={() => {
+                            const removedKey = recordKey(selected);
+                            const label = recordName(
+                              selected.value,
+                              selected.kind === "plant"
+                                ? t("plantScreen.unlabelledPlant")
+                                : t("plantScreen.unlabelledPlantGroup"),
+                            );
+                            setCollection((current) =>
+                              current.status === "ready"
+                                ? {
+                                    status: "ready",
+                                    records: current.records.filter(
+                                      (item) => recordKey(item) !== removedKey,
+                                    ),
+                                  }
+                                : current,
+                            );
+                            setSelectedKey(null);
+                            setDetail({ status: "idle" });
+                            setAttempt((v) => v + 1);
+                            closeCollectionPage(
+                              selected.kind === "plant"
+                                ? "#/plants"
+                                : "#/plant-groups",
+                            );
+                            setSave({
+                              status: "success",
+                              message: t("plantScreen.deleted", { label }),
+                            });
+                          }}
                           extractedPlants={records.flatMap((record) =>
                             record.kind === "plant" &&
                             record.value.originating_plant_group_id ===
@@ -4099,64 +4242,74 @@ export function PlantScreen({
                           }
                           moreActions={maintenanceActions}
                           moreTrigger={recordMoreTrigger}
-                          reversalAction={
-                            selected.value.originating_sowing_id && (
-                              <CreationReversal
-                                inMoreMenu
-                                moreActions={maintenanceActions}
-                                triggerRef={recordMoreTrigger}
-                                key={`reversal:${recordKey(selected)}`}
-                                kind={
-                                  selected.kind === "plant"
-                                    ? "plant"
-                                    : "plant_group"
-                                }
-                                id={selected.value.id}
-                                lifecycle={selected.value.lifecycle}
-                                revision={`${selected.value.updated_at}:${String(reversalRevision)}`}
-                                onReversed={(result) => {
-                                  if ("seed_lot" in result) return;
-                                  const authoritative: PlantRecord =
-                                    "plant" in result
-                                      ? { kind: "plant", value: result.plant }
-                                      : {
-                                          kind: "group",
-                                          value: result.plant_group,
-                                        };
-                                  setDetail({
-                                    status: "ready",
-                                    record: authoritative,
-                                  });
-                                  setCollection((current) =>
-                                    current.status === "ready"
-                                      ? {
-                                          ...current,
-                                          records: current.records.map(
-                                            (record) =>
-                                              recordKey(record) ===
-                                              recordKey(authoritative)
-                                                ? authoritative
-                                                : record,
-                                          ),
-                                        }
-                                      : current,
-                                  );
-                                  setReferences((current) =>
-                                    current
-                                      ? {
-                                          ...current,
-                                          sowings: current.sowings.map(
-                                            (sowing) =>
-                                              sowing.id === result.sowing.id
-                                                ? result.sowing
-                                                : sowing,
-                                          ),
-                                        }
-                                      : current,
-                                  );
-                                }}
-                              />
-                            )
+                          renderOverflow={
+                            selected.value.originating_sowing_id
+                              ? (extraActions) => (
+                                  <CreationReversal
+                                    inMoreMenu
+                                    moreActions={
+                                      <>
+                                        {maintenanceActions}
+                                        {extraActions}
+                                      </>
+                                    }
+                                    triggerRef={recordMoreTrigger}
+                                    key={`reversal:${recordKey(selected)}`}
+                                    kind={
+                                      selected.kind === "plant"
+                                        ? "plant"
+                                        : "plant_group"
+                                    }
+                                    id={selected.value.id}
+                                    lifecycle={selected.value.lifecycle}
+                                    revision={`${selected.value.updated_at}:${String(reversalRevision)}`}
+                                    onReversed={(result) => {
+                                      if ("seed_lot" in result) return;
+                                      const authoritative: PlantRecord =
+                                        "plant" in result
+                                          ? {
+                                              kind: "plant",
+                                              value: result.plant,
+                                            }
+                                          : {
+                                              kind: "group",
+                                              value: result.plant_group,
+                                            };
+                                      setDetail({
+                                        status: "ready",
+                                        record: authoritative,
+                                      });
+                                      setCollection((current) =>
+                                        current.status === "ready"
+                                          ? {
+                                              ...current,
+                                              records: current.records.map(
+                                                (record) =>
+                                                  recordKey(record) ===
+                                                  recordKey(authoritative)
+                                                    ? authoritative
+                                                    : record,
+                                              ),
+                                            }
+                                          : current,
+                                      );
+                                      setReferences((current) =>
+                                        current
+                                          ? {
+                                              ...current,
+                                              sowings: current.sowings.map(
+                                                (sowing) =>
+                                                  sowing.id === result.sowing.id
+                                                    ? result.sowing
+                                                    : sowing,
+                                              ),
+                                            }
+                                          : current,
+                                      );
+                                    }}
+                                  />
+                                )
+                              : undefined
                           }
                           initialTab={initialTab}
                         />
@@ -4263,52 +4416,15 @@ export function PlantScreen({
               selected?.kind === "plant" &&
               selected.value.originating_plant_group &&
               reintegration.status === "ready" && (
-                <div
-                  className="dialog-backdrop"
-                  role="presentation"
-                  onMouseDown={(event) => {
-                    if (
-                      event.target === event.currentTarget &&
-                      reintegrationMutation.status !== "saving"
-                    )
+                <TaskDialog
+                  title={t("plantScreen.reintegrateIntoOriginalGroup")}
+                  className="context-dialog event-dialog"
+                  onClose={() => {
+                    if (reintegrationMutation.status !== "saving")
                       setReintegrationOpen(false);
                   }}
                 >
-                  <div
-                    className="context-dialog event-dialog"
-                    role="dialog"
-                    aria-modal="true"
-                    aria-labelledby="reintegration-title"
-                    ref={reintegrationDialog}
-                    onKeyDown={(event) => {
-                      if (
-                        event.key === "Escape" &&
-                        reintegrationMutation.status !== "saving"
-                      ) {
-                        setReintegrationOpen(false);
-                        return;
-                      }
-                      if (event.key !== "Tab" || !reintegrationDialog.current)
-                        return;
-                      const focusable = Array.from(
-                        reintegrationDialog.current.querySelectorAll<HTMLElement>(
-                          "button:not([disabled])",
-                        ),
-                      );
-                      const first = focusable.at(0);
-                      const last = focusable.at(-1);
-                      if (event.shiftKey && document.activeElement === first) {
-                        event.preventDefault();
-                        last?.focus();
-                      } else if (
-                        !event.shiftKey &&
-                        document.activeElement === last
-                      ) {
-                        event.preventDefault();
-                        first?.focus();
-                      }
-                    }}
-                  >
+                  <div ref={reintegrationDialog}>
                     <h3 id="reintegration-title">
                       {t("plantScreen.reintegrateIntoOriginalGroup")}
                     </h3>
@@ -4374,54 +4490,22 @@ export function PlantScreen({
                       </button>
                     </div>
                   </div>
-                </div>
+                </TaskDialog>
               )}
             {transferTarget && (
-              <div
-                className="dialog-backdrop"
-                role="presentation"
-                onMouseDown={(event) => {
-                  if (
-                    event.target === event.currentTarget &&
-                    transferState.status !== "saving"
-                  )
+              <TaskDialog
+                title={
+                  transferTarget.kind === "plant"
+                    ? t("plantScreen.transfer")
+                    : t("plantScreen.transferGroup")
+                }
+                className="context-dialog event-dialog"
+                onClose={() => {
+                  if (transferState.status !== "saving")
                     setTransferTarget(null);
                 }}
               >
-                <div
-                  className="context-dialog event-dialog"
-                  role="dialog"
-                  aria-modal="true"
-                  aria-labelledby="transfer-title"
-                  ref={transferDialog}
-                  onKeyDown={(event) => {
-                    if (
-                      event.key === "Escape" &&
-                      transferState.status !== "saving"
-                    ) {
-                      setTransferTarget(null);
-                      return;
-                    }
-                    if (event.key !== "Tab" || !transferDialog.current) return;
-                    const focusable = Array.from(
-                      transferDialog.current.querySelectorAll<HTMLElement>(
-                        "button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])",
-                      ),
-                    );
-                    const first = focusable.at(0);
-                    const last = focusable.at(-1);
-                    if (event.shiftKey && document.activeElement === first) {
-                      event.preventDefault();
-                      last?.focus();
-                    } else if (
-                      !event.shiftKey &&
-                      document.activeElement === last
-                    ) {
-                      event.preventDefault();
-                      first?.focus();
-                    }
-                  }}
-                >
+                <div ref={transferDialog}>
                   <h3 id="transfer-title">
                     {transferTarget.kind === "plant"
                       ? t("plantScreen.transfer")
@@ -4455,6 +4539,7 @@ export function PlantScreen({
                       <input
                         id="transfer-recipient"
                         autoFocus
+                        data-autofocus=""
                         maxLength={255}
                         value={transferRecipient}
                         disabled={transferState.status === "saving"}
@@ -4505,7 +4590,7 @@ export function PlantScreen({
                     </div>
                   </form>
                 </div>
-              </div>
+              </TaskDialog>
             )}
           </div>
           {edit.modal && editor}

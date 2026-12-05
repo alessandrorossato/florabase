@@ -451,23 +451,27 @@ def test_location_referenced_only_by_move_history_cannot_be_deleted(db: Session)
         delete_location(db, target.id)
 
 
-def test_deleting_a_cuttings_lot_removes_its_move_history(db: Session) -> None:
+def test_deleting_a_cuttings_lot_with_move_history_is_refused(db: Session) -> None:
+    """ADR 0017 / R2 + R6: move history blocks deletion instead of silently cascading."""
+    from florabase.cuttings.service import delete_lot
+    from florabase.lineage.deletion import MaterialHasDependentsError
+
     records, _source, target = _setup(db)
     lot: VegetativeLot = records["vegetative_lot"]
     service.move(
         db, _targets(records, ["vegetative_lot"]), target.id, occurred_on=MONTH, reason=None
     )
-    from florabase.cuttings.service import delete_lot
-
-    delete_lot(db, lot.id)
-    db.expire_all()
+    with pytest.raises(MaterialHasDependentsError) as blocked:
+        delete_lot(db, lot.id)
+    assert [b.kind for b in blocked.value.blockers] == ["movements"]
+    assert blocked.value.blockers[0].count == 1
     assert (
         db.scalar(
             select(func.count())
             .select_from(MaterialMovement)
             .where(MaterialMovement.vegetative_lot_id == lot.id)
         )
-        == 0
+        == 1
     )
 
 

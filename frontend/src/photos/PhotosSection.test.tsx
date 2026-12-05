@@ -270,17 +270,6 @@ test("supports zero-photo state and an accessible upload workflow", async () => 
   const fetch = vi
     .spyOn(globalThis, "fetch")
     .mockResolvedValueOnce(json([]))
-    .mockResolvedValueOnce(
-      json({
-        public_qr_base_url: null,
-        default_label_preset: "medium",
-        media_save_local_copy_default: true,
-        media_default_attribution: "Photo: Owner",
-        media_default_licence_label: "CC BY 4.0",
-        media_default_licence_url:
-          "https://creativecommons.org/licenses/by/4.0/",
-      }),
-    )
     .mockResolvedValueOnce(json(photos[0], 201))
     .mockResolvedValueOnce(json([photos[0]]));
   const user = userEvent.setup();
@@ -288,11 +277,8 @@ test("supports zero-photo state and an accessible upload workflow", async () => 
   expect(await screen.findByText("No photos yet.")).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Add new media" }));
   const dialog = screen.getByRole("dialog", { name: "Add new media" });
-  // Settings → Media defaults prefill the owner's own upload.
-  expect(await within(dialog).findByDisplayValue("Photo: Owner")).toBeVisible();
-  expect(within(dialog).getByLabelText("Licence label")).toHaveValue(
-    "CC BY 4.0",
-  );
+  expect(within(dialog).queryByLabelText(/attribution/i)).toBeNull();
+  expect(within(dialog).queryByLabelText(/licence/i)).toBeNull();
   const file = new File(["png"], "leaf.png", { type: "image/png" });
   await user.upload(within(dialog).getByLabelText("Image file"), file);
   await user.type(within(dialog).getByLabelText(/Caption/), "New leaf");
@@ -305,11 +291,9 @@ test("supports zero-photo state and an accessible upload workflow", async () => 
   );
   expect(uploadCall?.[1]?.body).toBeInstanceOf(FormData);
   const sent = uploadCall?.[1]?.body as FormData;
-  expect(sent.get("attribution")).toBe("Photo: Owner");
-  expect(sent.get("licence_label")).toBe("CC BY 4.0");
-  expect(sent.get("licence_url")).toBe(
-    "https://creativecommons.org/licenses/by/4.0/",
-  );
+  expect(sent.get("attribution")).toBeNull();
+  expect(sent.get("licence_label")).toBeNull();
+  expect(sent.get("licence_url")).toBeNull();
   expect(uploadCall?.[1]?.headers).toBeInstanceOf(Headers);
   expect((uploadCall?.[1]?.headers as Headers).get("Content-Type")).toBeNull();
 });
@@ -529,10 +513,8 @@ test("compact attached media retains primary, metadata, details and explicit unl
   );
   await user.click(screen.getByRole("button", { name: "Edit details" }));
   const editor = screen.getByRole("dialog", { name: "Edit photo details" });
-  expect(within(editor).getByLabelText(/Attribution/)).toHaveValue(
-    "Ada Example",
-  );
-  expect(within(editor).getByLabelText(/Attribution/)).toBeRequired();
+  expect(within(editor).queryByLabelText(/Attribution/)).toBeNull();
+  expect(within(editor).queryByLabelText(/Licence/)).toBeNull();
   await user.click(within(editor).getByRole("button", { name: "Cancel" }));
   await user.click(
     screen.getByRole("button", { name: "Actions for Flowering specimen" }),
@@ -602,6 +584,11 @@ async function addExternal(user: ReturnType<typeof userEvent.setup>) {
       name: "Add external image",
     }),
   );
+  expect(screen.queryByLabelText(/Attribution/i)).toBeNull();
+  expect(screen.queryByLabelText(/Licence/i)).toBeNull();
+  expect(
+    screen.queryByRole("checkbox", { name: "Save a local copy in Florabase" }),
+  ).toBeNull();
   await user.type(
     screen.getByLabelText("HTTPS image URL"),
     "https://images.example.test/specimen.jpg",
@@ -610,92 +597,71 @@ async function addExternal(user: ReturnType<typeof userEvent.setup>) {
     screen.getByLabelText("HTTPS source/page URL"),
     "https://example.test/specimen",
   );
-  await user.type(screen.getByLabelText(/Attribution/), "Ada Example");
-  expect(screen.getByLabelText(/Attribution/)).toBeRequired();
-  expect(
-    screen.getByRole("checkbox", { name: "Save a local copy in Florabase" }),
-  ).toBeChecked();
 }
 
-test.each([true, false])(
-  "new external image default copy or deliberate reference-only: %s",
-  async (copy) => {
-    let added = false;
-    let saved = false;
-    const requests: string[] = [];
-    const fetch = vi
-      .spyOn(globalThis, "fetch")
-      .mockImplementation((input, init) => {
-        const path = requestPath(input);
-        requests.push(`${init?.method ?? "GET"} ${path}`);
-        if (path.endsWith("/photos/external")) {
-          added = true;
-          return Promise.resolve(
-            json({ ...photos[1], media_asset_id: externalId }, 201),
-          );
-        }
-        if (path.endsWith("/save-local-copy")) {
-          expect(new Headers(init?.headers).get("X-CSRF-Token")).toBe(
-            "csrf-test",
-          );
-          saved = true;
-          return Promise.resolve(json({ id: externalId }));
-        }
-        if (path.includes("/thumbnail")) {
-          return Promise.resolve(
-            new Response(new Blob(["img"], { type: "image/png" }), {
-              status: 200,
-            }),
-          );
-        }
+test("new external image always saves a local copy with no licence or toggle inputs", async () => {
+  let added = false;
+  let saved = false;
+  const requests: string[] = [];
+  const fetch = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation((input, init) => {
+      const path = requestPath(input);
+      requests.push(`${init?.method ?? "GET"} ${path}`);
+      if (path.endsWith("/photos/external")) {
+        added = true;
         return Promise.resolve(
-          json(added ? [saved ? savedExternal : photos[1]] : []),
+          json({ ...photos[1], media_asset_id: externalId }, 201),
         );
-      });
-    const user = userEvent.setup();
-    renderSection();
-    await addExternal(user);
-    if (!copy)
-      await user.click(
-        screen.getByRole("checkbox", {
-          name: "Save a local copy in Florabase",
-        }),
+      }
+      if (path.endsWith("/save-local-copy")) {
+        expect(new Headers(init?.headers).get("X-CSRF-Token")).toBe(
+          "csrf-test",
+        );
+        saved = true;
+        return Promise.resolve(json({ id: externalId }));
+      }
+      if (path.includes("/thumbnail")) {
+        return Promise.resolve(
+          new Response(new Blob(["img"], { type: "image/png" }), {
+            status: 200,
+          }),
+        );
+      }
+      return Promise.resolve(
+        json(added ? [saved ? savedExternal : photos[1]] : []),
       );
-    await user.click(screen.getByRole("button", { name: "Add image" }));
-    expect(await screen.findByText("Photo was added.")).toBeVisible();
-    expect(
-      requests.filter((path) => path.includes("/save-local-copy")),
-    ).toHaveLength(copy ? 1 : 0);
-    if (copy) {
-      expect(
-        (
-          await screen.findByRole("img", { name: "Flowering specimen" })
-        ).getAttribute("src"),
-      ).toMatch(/^blob:/);
-      expect(requests).toContain(`GET ${savedExternal.thumbnail_url ?? ""}`);
-      expect(
-        screen.queryByRole("button", { name: "Preview once" }),
-      ).not.toBeInTheDocument();
-      expect(
-        requests.indexOf(
-          `POST /api/v1/media-assets/${externalId}/save-local-copy`,
-        ),
-      ).toBeGreaterThan(
-        requests.indexOf(
-          `POST /api/v1/collection-records/plant/${targetId}/photos/external`,
-        ),
-      );
-    } else
-      expect(
-        screen.getByRole("button", { name: "Preview once" }),
-      ).toBeVisible();
-    expect(
-      fetch.mock.calls.every(([input]) =>
-        requestPath(input).startsWith("/api/v1/"),
-      ),
-    ).toBe(true);
-  },
-);
+    });
+  const user = userEvent.setup();
+  renderSection();
+  await addExternal(user);
+  await user.click(screen.getByRole("button", { name: "Add image" }));
+  expect(await screen.findByText("Photo was added.")).toBeVisible();
+  expect(
+    requests.filter((path) => path.includes("/save-local-copy")),
+  ).toHaveLength(1);
+  expect(
+    (
+      await screen.findByRole("img", { name: "Flowering specimen" })
+    ).getAttribute("src"),
+  ).toMatch(/^blob:/);
+  expect(requests).toContain(`GET ${savedExternal.thumbnail_url ?? ""}`);
+  expect(
+    screen.queryByRole("button", { name: "Preview once" }),
+  ).not.toBeInTheDocument();
+  expect(
+    requests.indexOf(`POST /api/v1/media-assets/${externalId}/save-local-copy`),
+  ).toBeGreaterThan(
+    requests.indexOf(
+      `POST /api/v1/collection-records/plant/${targetId}/photos/external`,
+    ),
+  );
+  expect(
+    fetch.mock.calls.every(([input]) =>
+      requestPath(input).startsWith("/api/v1/"),
+    ),
+  ).toBe(true);
+});
 
 test("copy failure retains one linked reference and Retry saves it without recreating metadata", async () => {
   let created = 0;

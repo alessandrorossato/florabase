@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { ActionButton } from "../components/Action";
+import { useDismissable } from "../components/useDismissable";
 import { shareNativeBlob, type NativeImageViewerRequest } from "./fileActions";
 import { getT } from "../i18n";
 import { mobileCatalog } from "../i18n/catalogs/mobile";
@@ -46,17 +47,29 @@ export function NativeImageViewer({
     };
   }, [objectUrl, request.capability, onClose]);
 
+  const viewerRef = useRef<HTMLDivElement>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
+
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
+    returnFocus.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
     return () => {
-      window.removeEventListener("keydown", onKeyDown);
+      if (returnFocus.current?.isConnected) returnFocus.current.focus();
     };
-  }, [onClose]);
+  }, []);
+
+  useDismissable({
+    open: true,
+    containerRef: viewerRef,
+    onClose,
+    priority: 2,
+    dismissOnOutsidePointer: false,
+    dismissOnEscape: true,
+    dismissOnRouteChange: true,
+    restoreFocus: false,
+  });
 
   async function handleShare() {
     if (sharing) return;
@@ -81,6 +94,7 @@ export function NativeImageViewer({
 
   return (
     <div
+      ref={viewerRef}
       className="native-image-viewer"
       role="dialog"
       aria-modal="true"

@@ -148,6 +148,15 @@ export function isExpectedAuthCancellation(error: unknown): boolean {
   );
 }
 
+/** True when a 403 demo_read_only notice was already emitted globally. */
+export function isDemoReadOnlyError(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    error.status === 403 &&
+    extractDemoReadOnlyMessage(error.body) !== null
+  );
+}
+
 declare const capabilityBrand: unique symbol;
 
 /**

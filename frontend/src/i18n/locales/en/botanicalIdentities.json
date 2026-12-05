@@ -133,6 +133,8 @@
   "botanicalIdentityScreen.thisBotanicalIdentityAlreadyExists": "This botanical identity already exists",
   "botanicalIdentityScreen.thisBotanicalIdentityHasBeen": "This botanical identity has been reconciled and merged into <a>survivor botanical identity</a>. All active collection holdings now belong to the survivor.",
   "botanicalIdentityScreen.thisBotanicalIdentityHasCollection": "This botanical identity has collection records, a cover image, or retained native-range source evidence and cannot be deleted.",
+  "botanicalIdentityScreen.thisBotanicalIdentityHasCover": "Remove this botanical identity's cover image before deleting the identity.",
+  "botanicalIdentityScreen.removeCoverImageLink": "Open Photos & cover",
   "botanicalIdentityScreen.thisStableCollectionLocalIdentity": "This stable collection-local identity can be shared by records without implying that those records share a lineage.",
   "botanicalIdentityScreen.viewAllHarvests": "View all Harvests",
   "botanicalIdentityScreen.viewAllRecorded": "View all {label}: {recorded} recorded",

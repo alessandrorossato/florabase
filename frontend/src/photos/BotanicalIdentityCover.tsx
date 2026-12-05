@@ -2,10 +2,14 @@ import { IdentityCoverMetadata } from "../botanical-identities/IdentityCoverMeta
 import { FieldLabel } from "../components/FieldLabel";
 import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 
-import { ApiError, isExpectedAuthCancellation } from "../auth/api";
+import {
+  ApiError,
+  isDemoReadOnlyError,
+  isExpectedAuthCancellation,
+} from "../auth/api";
 import { useAuth } from "../auth/context";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { FormActions, FormSection } from "../components/ReferenceUI";
-import { InfoDisclosure } from "../components/ContextualHelp";
 import {
   deleteBotanicalIdentityCover,
   getBotanicalIdentityCover,
@@ -13,7 +17,6 @@ import {
   setLocalBotanicalIdentityCover,
   type BotanicalIdentityCover as Cover,
 } from "../botanical-identities/api";
-import { ExternalCopyChoice } from "../media/ExternalCopyChoice";
 import { saveLocalCopy } from "../media/api";
 import { PhotoDialog } from "./PhotosSection";
 import { useProtectedImage } from "./useProtectedImage";
@@ -173,9 +176,6 @@ export function BotanicalIdentityCover({
           {
             image_url: field("image_url"),
             source_url: field("source_url"),
-            attribution: field("attribution"),
-            licence_label: field("licence_label") || null,
-            licence_url: field("licence_url") || null,
             privacy_acknowledged: true,
           },
           csrfToken,
@@ -187,11 +187,7 @@ export function BotanicalIdentityCover({
       setEditor(null);
       setCoverDirty(false);
       setNotice(t("botanicalIdentityCover.coverImageWasSaved"));
-      if (
-        editor === "external" &&
-        form.get("save_local_copy") === "on" &&
-        saved.media_asset_id
-      ) {
+      if (editor === "external" && saved.media_asset_id) {
         await copyCover(saved.media_asset_id);
       }
     } catch (saveFailure: unknown) {
@@ -240,6 +236,12 @@ export function BotanicalIdentityCover({
       setBroken(false);
       setNotice(t("botanicalIdentityCover.coverReferenceRemovedMediaAsset"));
     } catch (removeFailure: unknown) {
+      if (
+        isExpectedAuthCancellation(removeFailure) ||
+        isDemoReadOnlyError(removeFailure)
+      ) {
+        return;
+      }
       setError(
         removeFailure instanceof ApiError && removeFailure.status === 409
           ? t("botanicalIdentityCover.theCoverReferenceChangedOr")
@@ -350,60 +352,9 @@ export function BotanicalIdentityCover({
                       type="url"
                     />
                   </div>
-                  <div className="field">
-                    <FieldLabel required htmlFor="identity-cover-attribution">
-                      {t("botanicalIdentityCover.attribution")}
-                    </FieldLabel>
-                    <textarea
-                      defaultValue={
-                        cover?.kind === "external" ? cover.attribution : ""
-                      }
-                      id="identity-cover-attribution"
-                      maxLength={2000}
-                      name="attribution"
-                      required
-                      rows={2}
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="identity-cover-licence-label">
-                      {t("botanicalIdentityCover.licenceLabel")}
-                    </label>
-                    <input
-                      defaultValue={
-                        cover?.kind === "external"
-                          ? (cover.licence_label ?? "")
-                          : ""
-                      }
-                      id="identity-cover-licence-label"
-                      maxLength={2000}
-                      name="licence_label"
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="identity-cover-licence-url">
-                      {t("botanicalIdentityCover.licenceUrl")}
-                    </label>
-                    <input
-                      defaultValue={
-                        cover?.kind === "external"
-                          ? (cover.licence_url ?? "")
-                          : ""
-                      }
-                      id="identity-cover-licence-url"
-                      maxLength={2048}
-                      name="licence_url"
-                      type="url"
-                    />
-                  </div>
-                  <InfoDisclosure
-                    label={t(
-                      "botanicalIdentityCover.moreInformationAboutImageCredit",
-                    )}
-                  >
-                    <p>{t("botanicalIdentityCover.useTheImageUrlFor")}</p>
-                  </InfoDisclosure>
-                  <ExternalCopyChoice disabled={pending} />
+                  <p className="field-help">
+                    {t("botanicalIdentityCover.externalSavedLocally")}
+                  </p>
                   <label className="checkbox-field privacy-confirmation">
                     <input
                       name="privacy_acknowledged"
@@ -442,40 +393,26 @@ export function BotanicalIdentityCover({
       )}
 
       {confirmRemove && cover && (
-        <PhotoDialog
+        <ConfirmDialog
           title={t("botanicalIdentityCover.removeIdentityCover")}
-          onClose={() => {
-            if (!pending) setConfirmRemove(false);
+          description={
+            <>
+              {t("botanicalIdentityCover.thisRemovesOnlyTheBotanicalidentity")}
+              {cover.kind === "external" &&
+                t("botanicalIdentityCover.noRequestIsSentTo")}
+            </>
+          }
+          confirmLabel={t("botanicalIdentityCover.removeCover")}
+          pendingLabel={t("botanicalIdentityCover.removing")}
+          cancelLabel={t("botanicalIdentityCover.cancel")}
+          pending={pending}
+          onConfirm={() => {
+            void remove();
           }}
-        >
-          <p>
-            {t("botanicalIdentityCover.thisRemovesOnlyTheBotanicalidentity")}
-            {cover.kind === "external" &&
-              t("botanicalIdentityCover.noRequestIsSentTo")}
-          </p>
-          <div className="actions">
-            <button
-              className="button--danger"
-              disabled={pending}
-              type="button"
-              onClick={() => void remove()}
-            >
-              {pending
-                ? t("botanicalIdentityCover.removing")
-                : t("botanicalIdentityCover.removeCover")}
-            </button>
-            <button
-              className="button--secondary"
-              disabled={pending}
-              type="button"
-              onClick={() => {
-                setConfirmRemove(false);
-              }}
-            >
-              {t("botanicalIdentityCover.cancel")}
-            </button>
-          </div>
-        </PhotoDialog>
+          onClose={() => {
+            setConfirmRemove(false);
+          }}
+        />
       )}
     </>
   );

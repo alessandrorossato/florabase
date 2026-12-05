@@ -19,11 +19,13 @@ import { useAuth } from "../auth/context";
 import {
   activeCsrfToken,
   ApiError,
+  isDemoReadOnlyError,
   isExpectedAuthCancellation,
   NativeFileActionUnavailableError,
   openProtectedTab,
   ProtectedTabBlockedError,
 } from "../auth/api";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import {
   Breadcrumbs,
   DetailHeader,
@@ -400,7 +402,8 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
       setEditingLink(null);
       refresh(message);
     } catch (failure) {
-      if (isExpectedAuthCancellation(failure)) return;
+      if (isExpectedAuthCancellation(failure) || isDemoReadOnlyError(failure))
+        return;
       if (failure instanceof ApiError && failure.status === 401)
         sessionExpired();
       else setError(mediaError(failure));
@@ -1170,7 +1173,7 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
         </PhotoDialog>
       )}
       {removing && detail && (
-        <PhotoDialog
+        <ConfirmDialog
           title={
             removing === "asset"
               ? t("mediaScreen.deleteMediaAssetPermanently")
@@ -1178,71 +1181,48 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
                 ? t("mediaScreen.removeLocalCopyQuestion")
                 : t("mediaScreen.unlinkFromThisRecordQuestion")
           }
-          onClose={() => {
-            if (!pending) {
-              setRemoving(null);
-              setError(null);
-            }
-          }}
-        >
-          <p>
-            {removing === "asset"
+          description={
+            removing === "asset"
               ? t("mediaScreen.thisRemovesTheFullyUnreferenced")
               : removing === "copy"
                 ? t("mediaScreen.removeTheSavedImageFrom")
                 : t("mediaScreen.removeThisLinkFromIts", {
                     target_label: removing.target_label,
-                  })}
-          </p>
-          {error && (
-            <p className="notice notice--error" role="alert">
-              {error}
-            </p>
-          )}
-          <div className="actions">
-            <button
-              className="button--secondary"
-              disabled={pending}
-              type="button"
-              onClick={() => {
-                setRemoving(null);
-                setError(null);
-              }}
-            >
-              {t("mediaScreen.cancel")}
-            </button>
-            <button
-              className="button--danger"
-              disabled={pending}
-              type="button"
-              onClick={() => {
-                if (removing === "asset")
-                  void action(async () => {
-                    await deleteMedia(detail.id, token, capability);
-                    navigateMedia(directoryHash, detail.id);
-                    setDetail(null);
-                    setPage(null);
-                  }, t("mediaScreen.mediaAssetDeleted"));
-                else if (removing === "copy")
-                  void action(async () => {
-                    await removeLocalCopy(detail.id, token, capability);
-                  }, t("mediaScreen.localCopyRemovedExternalReference"));
-                else
-                  void action(async () => {
-                    await unlinkMedia(removing.id, token, capability);
-                  }, t("mediaScreen.recordLinkRemovedMediaRetained"));
-              }}
-            >
-              {pending
-                ? t("mediaScreen.working")
-                : removing === "asset"
-                  ? t("mediaScreen.deleteMediaAsset")
-                  : removing === "copy"
-                    ? t("mediaScreen.removeLocalCopy")
-                    : t("mediaScreen.unlinkFromThisRecord")}
-            </button>
-          </div>
-        </PhotoDialog>
+                  })
+          }
+          confirmLabel={
+            removing === "asset"
+              ? t("mediaScreen.deleteMediaAsset")
+              : removing === "copy"
+                ? t("mediaScreen.removeLocalCopy")
+                : t("mediaScreen.unlinkFromThisRecord")
+          }
+          pendingLabel={t("mediaScreen.working")}
+          cancelLabel={t("mediaScreen.cancel")}
+          pending={pending}
+          error={error}
+          onConfirm={() => {
+            if (removing === "asset")
+              void action(async () => {
+                await deleteMedia(detail.id, token, capability);
+                navigateMedia(directoryHash, detail.id);
+                setDetail(null);
+                setPage(null);
+              }, t("mediaScreen.mediaAssetDeleted"));
+            else if (removing === "copy")
+              void action(async () => {
+                await removeLocalCopy(detail.id, token, capability);
+              }, t("mediaScreen.localCopyRemovedExternalReference"));
+            else
+              void action(async () => {
+                await unlinkMedia(removing.id, token, capability);
+              }, t("mediaScreen.recordLinkRemovedMediaRetained"));
+          }}
+          onClose={() => {
+            setRemoving(null);
+            setError(null);
+          }}
+        />
       )}
     </section>
   );

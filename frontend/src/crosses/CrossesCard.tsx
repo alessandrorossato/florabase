@@ -3,15 +3,18 @@ import { useEffect, useId, useState } from "react";
 import {
   activeCsrfToken,
   ApiError,
+  isDemoReadOnlyError,
   isExpectedAuthCancellation,
 } from "../auth/api";
 import { useAuth } from "../auth/context";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { formatPartialDate } from "../events/eventData";
 import { recordHref } from "../lineage/useRecordedLineage";
 import {
   crossError,
   crossName,
   crossStatusLabels,
+  deleteCross,
   listCrosses,
   pollenLabel,
   updateCross,
@@ -55,6 +58,9 @@ export function CrossesCard({
     list: CrossList | null;
   } | null>(null);
   const [error, setError] = useState("");
+  const [deleting, setDeleting] = useState<Cross | null>(null);
+  const [deletePending, setDeletePending] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const fetchKey = `${kind}:${recordId}:${String(refreshKey ?? "")}:${String(version)}`;
   useEffect(() => {
     if (!authorized) return;
@@ -89,7 +95,8 @@ export function CrossesCard({
         setVersion((value) => value + 1);
       })
       .catch((failure: unknown) => {
-        if (isExpectedAuthCancellation(failure)) return;
+        if (isExpectedAuthCancellation(failure) || isDemoReadOnlyError(failure))
+          return;
         if (failure instanceof ApiError && failure.status === 401)
           sessionExpired();
         else
@@ -97,6 +104,30 @@ export function CrossesCard({
             crossError(failure, t("crossesCard.couldNotChangeTheStatus")),
           );
       });
+  }
+
+  async function confirmDeleteCross() {
+    if (!deleting || deletePending) return;
+    const token = activeCsrfToken(auth.state);
+    if (!token) return;
+    setDeletePending(true);
+    setDeleteError(null);
+    try {
+      await deleteCross(deleting.id, token, capability);
+      setDeleting(null);
+      setVersion((value) => value + 1);
+    } catch (failure: unknown) {
+      if (isExpectedAuthCancellation(failure) || isDemoReadOnlyError(failure))
+        return;
+      if (failure instanceof ApiError && failure.status === 401)
+        sessionExpired();
+      else
+        setDeleteError(
+          crossError(failure, t("crossesCard.couldNotDeleteTheCross")),
+        );
+    } finally {
+      setDeletePending(false);
+    }
   }
 
   return (
@@ -180,12 +211,50 @@ export function CrossesCard({
                     {crossStatusLabels[cross.status]}
                   </span>
                 )}
+                {canWrite && (
+                  <button
+                    type="button"
+                    className="button--danger"
+                    onClick={() => {
+                      setDeleteError(null);
+                      setDeleting(cross);
+                    }}
+                  >
+                    {t("crossesCard.delete")}
+                  </button>
+                )}
               </li>
             );
           })}
         </ul>
       )}
       {error && <p role="alert">{error}</p>}
+      {deleting && (
+        <ConfirmDialog
+          title={t("crossesCard.deleteCross")}
+          description={t("crossesCard.deleteCrossConfirm", {
+            name: crossName(deleting),
+          })}
+          confirmLabel={t("crossesCard.delete")}
+          pendingLabel={t("crossesCard.deleting")}
+          pending={deletePending}
+          error={deleteError}
+          blockers={
+            deleting.seed_lots.length > 0
+              ? deleting.seed_lots.map((lot) => ({
+                  label: lot.label ?? t("crossesCard.unlabelledSeedLot"),
+                  href: recordHref("seed_lot", lot.id),
+                }))
+              : undefined
+          }
+          onConfirm={() => {
+            void confirmDeleteCross();
+          }}
+          onClose={() => {
+            setDeleting(null);
+          }}
+        />
+      )}
     </section>
   );
 }

@@ -145,7 +145,7 @@ export function ProvenanceQuestion({
         ) : (
           <button
             type="button"
-            className="button--link provenance-question__other"
+            className="button--quiet provenance-question__other"
             disabled={disabled}
             onClick={() => {
               onAnswer("other");

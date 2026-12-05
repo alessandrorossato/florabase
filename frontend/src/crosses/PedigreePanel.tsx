@@ -139,6 +139,7 @@ export function PedigreePanel({
           {t("pedigreePanel.couldNotLoadThePedigree")}{" "}
           <button
             type="button"
+            className="button--secondary"
             onClick={() => {
               setAttempt((value) => value + 1);
             }}

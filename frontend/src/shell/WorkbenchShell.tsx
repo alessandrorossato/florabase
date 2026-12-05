@@ -847,6 +847,7 @@ export function WorkbenchShell({
             setSheet(null);
           }}
           dismissOnBackdrop
+          dismissOnRouteChange
         >
           <div className="wb-sheet__header">
             <h2>
@@ -921,6 +922,7 @@ export function WorkbenchShell({
             setSheet(null);
           }}
           dismissOnBackdrop
+          dismissOnRouteChange
         >
           <div className="wb-sheet__header">
             <h2>{t("workbenchShell.accountAndSettings")}</h2>

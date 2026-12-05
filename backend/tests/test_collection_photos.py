@@ -57,12 +57,19 @@ def test_external_image_schema_normalizes_text_and_requires_safe_https_urls() ->
                 source_url="https://example.test/source",
                 attribution="Author",
             )
-    with pytest.raises(ValidationError):
+    blank_attribution = ExternalImageCreate(
+        image_url="https://example.test/image.jpg",
+        source_url="https://example.test/source",
+        attribution="  ",
+    )
+    assert blank_attribution.attribution is None
+    assert (
         ExternalImageCreate(
             image_url="https://example.test/image.jpg",
             source_url="https://example.test/source",
-            attribution="  ",
-        )
+        ).attribution
+        is None
+    )
     with pytest.raises(ValidationError):
         ExternalImageCreate(
             image_url="https://example.test/image.jpg",

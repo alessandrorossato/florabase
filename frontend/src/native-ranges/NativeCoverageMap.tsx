@@ -116,6 +116,7 @@ export function NativeCoverageMap({
           <TaskDialog
             title={t("nativeCoverageMap.dataAndLimitations")}
             className="native-evidence-dialog"
+            dismissOnBackdrop
             onClose={() => {
               setAboutOpen(false);
             }}

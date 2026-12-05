@@ -293,6 +293,7 @@ export function CommandPalette({
       className="wb-palette"
       onClose={onClose}
       dismissOnBackdrop
+      dismissOnRouteChange
       returnFocusTo={returnFocusTo}
     >
       <div className="wb-palette__field">

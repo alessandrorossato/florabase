@@ -12,7 +12,12 @@ from florabase.auth.dependencies import (
 )
 from florabase.db.session import get_database_session
 from florabase.locations.model import Location
-from florabase.locations.schemas import LocationCreate, LocationResponse, LocationUpdate
+from florabase.locations.schemas import (
+    LocationConflictResponse,
+    LocationCreate,
+    LocationResponse,
+    LocationUpdate,
+)
 from florabase.locations.service import (
     LocationHierarchyError,
     LocationIntegrityError,
@@ -39,9 +44,12 @@ def _not_found() -> HTTPException:
 
 
 def _conflict(error: LocationHierarchyError | LocationIntegrityError) -> HTTPException:
+    detail: dict[str, object] = {"code": error.code, "message": error.message}
+    if isinstance(error, LocationIntegrityError) and error.blockers:
+        detail["blockers"] = [{"kind": kind, "count": count} for kind, count in error.blockers]
     return HTTPException(
         status_code=status.HTTP_409_CONFLICT,
-        detail={"code": error.code, "message": error.message},
+        detail=detail,
     )
 
 
@@ -137,6 +145,7 @@ def update(
     "/{location_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     operation_id="deleteLocation",
+    responses={409: {"model": LocationConflictResponse}},
 )
 def delete(
     location_id: UUID,

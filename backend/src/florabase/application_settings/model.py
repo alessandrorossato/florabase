@@ -20,6 +20,8 @@ class ApplicationSettings(Base):
     id: Mapped[int] = mapped_column(SmallInteger(), primary_key=True)
     public_qr_base_url: Mapped[str | None] = mapped_column(String(200))
     default_label_preset: Mapped[str] = mapped_column(String(16))
+    # UI-POLISH-007: unused by the UI (external images always save a local copy;
+    # licence and attribution inputs were removed). Columns kept in place without migration.
     media_save_local_copy_default: Mapped[bool] = mapped_column(Boolean(), server_default=true())
     media_default_attribution: Mapped[str | None] = mapped_column(String(2000))
     media_default_licence_label: Mapped[str | None] = mapped_column(String(2000))

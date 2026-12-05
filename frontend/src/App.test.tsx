@@ -2622,13 +2622,19 @@ test("location deletion confirms safe leaves and explains blocked parents", asyn
     }
     throw new Error(`unexpected request: ${path}`);
   });
-  vi.spyOn(window, "confirm").mockReturnValue(true);
   const user = await openLocations();
   await user.click(await screen.findByRole("button", { name: /^House/i }));
   await user.click(await screen.findByLabelText("More location actions"));
   await user.click(screen.getByRole("button", { name: "Delete location" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent(
+  const blockedDialog = screen.getByRole("dialog", { name: "Delete location" });
+  await user.click(
+    within(blockedDialog).getByRole("button", { name: "Delete location" }),
+  );
+  expect(await within(blockedDialog).findByRole("alert")).toHaveTextContent(
     /move or delete child locations/i,
+  );
+  await user.click(
+    within(blockedDialog).getByRole("button", { name: "Cancel" }),
   );
 
   await user.click(
@@ -2640,6 +2646,10 @@ test("location deletion confirms safe leaves and explains blocked parents", asyn
   await user.click(await screen.findByRole("button", { name: /^Garden/i }));
   await user.click(await screen.findByLabelText("More location actions"));
   await user.click(screen.getByRole("button", { name: "Delete location" }));
+  const confirmDialog = screen.getByRole("dialog", { name: "Delete location" });
+  await user.click(
+    within(confirmDialog).getByRole("button", { name: "Delete location" }),
+  );
   expect(await screen.findByText(/Garden was deleted/)).toBeInTheDocument();
   await openSection(user, "Locations");
   expect(

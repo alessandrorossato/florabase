@@ -3388,6 +3388,40 @@
       "status": "implemented"
     },
     {
+      "id": "UI-POLISH-007",
+      "category": "ux",
+      "description": "Batch-16 pre-beta.12 UI polish: unified ConfirmDialog deletion and refusal feedback (with additive Location 409 blocker counts and demo read-only single-error handling), normalized action buttons/menus/DetailHeader slots, and shared useDismissable outside-tap/Escape/route-change dismissal",
+      "acceptance_criteria": [
+        "Destructive confirmations across Collection, Sourcing, Media, Photos, Crosses and Account use one shared ConfirmDialog (dismissOnBackdrop=false, Cancel secondary left, danger right) with inline refusal alerts and blocker links; Location 409 location_in_use exposes additive blocker categories and counts in OpenAPI; demo read-only 403 does not duplicate screen errors",
+        "ActionLink auto-applies button-link for variants, broken button--link usages become button--quiet, MoveDialog keeps one primary button at a time, DetailHeader bars on Plant/SeedLot/Sowing keep only the most frequent actions inline with the rest in OverflowMenu, dialog footers place Cancel left and Primary right, and mobile WorkbenchShell gates saved-view removal on demoReadOnly",
+        "Shared useDismissable hook (pointerdown for mouse and touch, controlLayers Escape, hashchange/popstate, trigger focus return) drives OverflowMenu, ReferencePicker, NameField and NativeImageViewer; ad-hoc onMouseDown backdrop modals (PhotoDialog, ContextHelpDialog, GerminationSection, PlantScreen Reintegration/Transfer) migrate to TaskDialog; destructive and unsaved-discard dialogs disable backdrop and route-change auto-dismissal"
+      ],
+      "dependencies": [
+        "UI-POLISH-006",
+        "CATALOG-001",
+        "ACQUISITION-001",
+        "CROSS-001",
+        "MOVE-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
+      "id": "RECORD-DELETE-001",
+      "category": "collection",
+      "description": "Guarded hard deletion of mistaken material records (plants, plant groups, seed lots, sowings, vegetative lots) strictly when they have zero dependents, backed by a metadata-verified FK registry, lineage locking, and reversible-operation preflight checks (ADR 0017)",
+      "acceptance_criteria": [
+        "DELETE /api/v1/{plants|plant-groups|seed-lots|sowings|vegetative-lots}/{id} (owner + CSRF) returns 204 when zero dependents exist (deleting only the record's initial identification in the same transaction under lock_lineage_writes) and logs one structured INFO audit entry without user text",
+        "Any dependent reference (lineage children, moves including ON DELETE CASCADE material_movements.vegetative_lot_id, events, harvests, crosses, photos, scheduled activities, germination observations, >1 identifications, operation receipts, harvest conversions) refuses with 409 record_has_dependents, blockers [{kind, count}], and reverse_instead=true only when the owning creation receipt/conversion is currently reversible; Base.metadata contract test fails on any unregistered material FK",
+        "VegetativeLot delete is harmonised onto record_has_dependents (replacing cutting_reference_conflict), Location 409 blockers share the {kind, count} shape, acquisitions remain intact when their last linked record is deleted, and detail-page OverflowMenus expose a separated button--danger Delete permanently item via shared ConfirmDialog with text-only receipt/identification blockers"
+      ],
+      "dependencies": [
+        "UI-POLISH-007"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "FN-02",
       "category": "ux",
       "description": "Sort the Seeds, Sowings and Plants directories by name and by their own date",

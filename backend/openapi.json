@@ -6064,10 +6064,16 @@
         "additionalProperties": false,
         "properties": {
           "attribution": {
-            "maxLength": 2000,
-            "minLength": 1,
-            "title": "Attribution",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution"
           },
           "image_url": {
             "maxLength": 2048,
@@ -6117,7 +6123,6 @@
           }
         },
         "required": [
-          "attribution",
           "image_url",
           "source_url"
         ],
@@ -6245,10 +6250,16 @@
         "additionalProperties": false,
         "properties": {
           "attribution": {
-            "maxLength": 2000,
-            "minLength": 1,
-            "title": "Attribution",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution"
           },
           "image_url": {
             "maxLength": 2048,
@@ -6293,7 +6304,6 @@
         "required": [
           "image_url",
           "source_url",
-          "attribution",
           "privacy_acknowledged"
         ],
         "title": "ExternalCoverWrite",
@@ -6303,10 +6313,16 @@
         "additionalProperties": false,
         "properties": {
           "attribution": {
-            "maxLength": 2000,
-            "minLength": 1,
-            "title": "Attribution",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution"
           },
           "caption": {
             "anyOf": [
@@ -6345,7 +6361,6 @@
           }
         },
         "required": [
-          "attribution",
           "image_url",
           "source_url"
         ],
@@ -6466,10 +6481,16 @@
         "additionalProperties": false,
         "properties": {
           "attribution": {
-            "maxLength": 2000,
-            "minLength": 1,
-            "title": "Attribution",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution"
           },
           "caption": {
             "anyOf": [
@@ -6508,7 +6529,6 @@
           }
         },
         "required": [
-          "attribution",
           "image_url",
           "source_url"
         ],
@@ -10292,6 +10312,50 @@
         "title": "LocationCollectionUsage",
         "type": "object"
       },
+      "LocationConflictDetail": {
+        "properties": {
+          "blockers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/LocationDeleteBlocker"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blockers"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "LocationConflictDetail",
+        "type": "object"
+      },
+      "LocationConflictResponse": {
+        "properties": {
+          "detail": {
+            "$ref": "#/components/schemas/LocationConflictDetail"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "LocationConflictResponse",
+        "type": "object"
+      },
       "LocationCreate": {
         "additionalProperties": false,
         "properties": {
@@ -10326,6 +10390,36 @@
           "name"
         ],
         "title": "LocationCreate",
+        "type": "object"
+      },
+      "LocationDeleteBlocker": {
+        "properties": {
+          "count": {
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "plants",
+              "sowings",
+              "seed_lots",
+              "vegetative_lots",
+              "propagation_attempts",
+              "harvest_inventory",
+              "events",
+              "movements",
+              "scheduled_activities"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "count"
+        ],
+        "title": "LocationDeleteBlocker",
         "type": "object"
       },
       "LocationResponse": {
@@ -10639,6 +10733,87 @@
           "inherited"
         ],
         "title": "MaterialAcquisition",
+        "type": "object"
+      },
+      "MaterialDeleteBlocker": {
+        "properties": {
+          "count": {
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "sowings",
+              "plants",
+              "plant_groups",
+              "seed_lots",
+              "vegetative_lots",
+              "propagation_attempts",
+              "events",
+              "harvests",
+              "crosses",
+              "movements",
+              "germination_observations",
+              "photos",
+              "scheduled_activities",
+              "identifications",
+              "operation_receipts",
+              "harvest_conversions"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "count"
+        ],
+        "title": "MaterialDeleteBlocker",
+        "type": "object"
+      },
+      "MaterialDeleteConflictDetail": {
+        "properties": {
+          "blockers": {
+            "items": {
+              "$ref": "#/components/schemas/MaterialDeleteBlocker"
+            },
+            "title": "Blockers",
+            "type": "array"
+          },
+          "code": {
+            "const": "record_has_dependents",
+            "default": "record_has_dependents",
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "reverse_instead": {
+            "default": false,
+            "title": "Reverse Instead",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "message",
+          "blockers"
+        ],
+        "title": "MaterialDeleteConflictDetail",
+        "type": "object"
+      },
+      "MaterialDeleteConflictResponse": {
+        "properties": {
+          "detail": {
+            "$ref": "#/components/schemas/MaterialDeleteConflictDetail"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "MaterialDeleteConflictResponse",
         "type": "object"
       },
       "MaterialKind": {
@@ -36606,6 +36781,16 @@
           "204": {
             "description": "Successful Response"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocationConflictResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -38845,6 +39030,76 @@
       }
     },
     "/api/v1/plant-groups/{plant_group_id}": {
+      "delete": {
+        "operationId": "deletePlantGroup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plant_group_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plant Group Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialDeleteConflictResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Delete Plant Group",
+        "tags": [
+          "plant-groups"
+        ]
+      },
       "get": {
         "operationId": "getPlantGroup",
         "parameters": [
@@ -40040,6 +40295,76 @@
       }
     },
     "/api/v1/plants/{plant_id}": {
+      "delete": {
+        "operationId": "deletePlant",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialDeleteConflictResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Delete Plant",
+        "tags": [
+          "plants"
+        ]
+      },
       "get": {
         "operationId": "getPlant",
         "parameters": [
@@ -44823,6 +45148,76 @@
       }
     },
     "/api/v1/seed-lots/{seed_lot_id}": {
+      "delete": {
+        "operationId": "deleteSeedLot",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "seed_lot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Seed Lot Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialDeleteConflictResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Delete",
+        "tags": [
+          "seed-lots"
+        ]
+      },
       "get": {
         "operationId": "getSeedLot",
         "parameters": [
@@ -45562,6 +45957,76 @@
       }
     },
     "/api/v1/sowings/{sowing_id}": {
+      "delete": {
+        "operationId": "deleteSowing",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sowing_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Sowing Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialDeleteConflictResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Delete",
+        "tags": [
+          "sowings"
+        ]
+      },
       "get": {
         "operationId": "getSowing",
         "parameters": [
@@ -47074,6 +47539,16 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialDeleteConflictResponse"
+                }
+              }
+            },
+            "description": "Conflict"
           },
           "422": {
             "content": {

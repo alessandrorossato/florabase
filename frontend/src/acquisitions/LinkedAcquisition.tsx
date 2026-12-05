@@ -289,11 +289,6 @@ export function ChooseAcquisitionDialog({
         )}
         {error && <p role="alert">{error}</p>}
         <div className="form-actions">
-          <button type="submit" disabled={busy || !value}>
-            {busy
-              ? t("linkedAcquisition.linking")
-              : t("linkedAcquisition.link")}
-          </button>
           <button
             type="button"
             className="button--secondary"
@@ -301,6 +296,11 @@ export function ChooseAcquisitionDialog({
             onClick={onCancel}
           >
             {t("linkedAcquisition.cancel")}
+          </button>
+          <button type="submit" disabled={busy || !value}>
+            {busy
+              ? t("linkedAcquisition.linking")
+              : t("linkedAcquisition.link")}
           </button>
         </div>
       </form>

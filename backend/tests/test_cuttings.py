@@ -399,6 +399,7 @@ def test_cutting_lot_route_reports_missing_and_conflict_with_no_commit() -> None
 
     database = MagicMock()
     database.get.return_value = None
+    database.scalar.return_value = None
     with pytest.raises(HTTPException) as missing:
         api.delete_lot(uuid7(), None, database)
     assert missing.value.status_code == 404

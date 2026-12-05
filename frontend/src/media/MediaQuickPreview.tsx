@@ -88,6 +88,7 @@ export function MediaQuickPreview({
     <PhotoDialog
       title={t("mediaQuickPreview.quickPreview")}
       className="media-preview-dialog"
+      dismissOnBackdrop
       onClose={onClose}
     >
       <div className="media-preview-actions actions">

@@ -199,7 +199,8 @@ def test_minimal_direct_origins_full_summaries_dates_and_lifecycles(
     )
     assert status_code == 200
     assert cleared["location"] is None
-    assert request("DELETE", f"/api/v1/{route}/{full['id']}", headers={"cookie": cookie})[0] == 405
+    # ADR 0017: DELETE exists and requires CSRF (cookie-only request is rejected with 403).
+    assert request("DELETE", f"/api/v1/{route}/{full['id']}", headers={"cookie": cookie})[0] == 403
 
 
 @pytest.mark.parametrize("route", ["plants", "plant-groups"])

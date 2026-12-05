@@ -25,9 +25,11 @@ import { useDirectoryPresentation } from "../components/directoryPresentation";
 import {
   ApiError,
   activeCsrfToken,
+  isDemoReadOnlyError,
   isExpectedAuthCancellation,
   isPresentationRetainedState,
 } from "../auth/api";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useAuth } from "../auth/context";
 import {
   Breadcrumbs,
@@ -48,7 +50,6 @@ import type { DirectorySort } from "../components/directorySort";
 import { EditWorkspace } from "../components/EditWorkspace";
 import { FieldLabel } from "../components/FieldLabel";
 import { DirectorySearch } from "../components/ReferenceUI";
-import { TaskDialog } from "../components/TaskDialog";
 import {
   closeCollectionPage,
   openCollectionPage,
@@ -443,21 +444,17 @@ function OrderDetailView({
           </span>
         }
         primaryActions={
-          <>
-            <a
-              className="button-link"
-              href={`#/seeds?action=create&order=${order.id}`}
-            >
-              {t("orderScreen.addSeedLot")}
-            </a>
-            <button
-              className="button--secondary"
-              type="button"
-              onClick={onLink}
-            >
-              {t("orderScreen.linkExistingSeedLot")}
-            </button>
-          </>
+          <a
+            className="button-link"
+            href={`#/seeds?action=create&order=${order.id}`}
+          >
+            {t("orderScreen.addSeedLot")}
+          </a>
+        }
+        secondaryActions={
+          <button className="button--secondary" type="button" onClick={onLink}>
+            {t("orderScreen.linkExistingSeedLot")}
+          </button>
         }
         editLabel={t("orderScreen.editOrder")}
         onEdit={onEdit}
@@ -547,7 +544,7 @@ function OrderDetailView({
                 : t("orderScreen.thisRemovesThePurchaseTransaction")}
             </p>
             <button
-              className="button--secondary order-danger__button"
+              className="button--danger order-danger__button"
               type="button"
               disabled={hasLinkedLots}
               aria-describedby="order-delete-help"
@@ -724,7 +721,6 @@ export function OrderScreen({
   };
   const detailFeedback = useRef<HTMLDivElement>(null);
   const formFeedback = useRef<HTMLDivElement>(null);
-  const deleteFeedback = useRef<HTMLDivElement>(null);
   const detailHeading = useRef<HTMLHeadingElement>(null);
   const createTrigger = useRef<HTMLButtonElement>(null);
   const editTrigger = useRef<HTMLButtonElement>(null);
@@ -956,10 +952,6 @@ export function OrderScreen({
     if (detailError) detailFeedback.current?.focus();
   }, [detailError]);
 
-  useEffect(() => {
-    if (deleteError) deleteFeedback.current?.focus();
-  }, [deleteError]);
-
   const visible = useMemo(() => page?.items ?? [], [page]);
   const selected = useMemo(() => {
     const inPage = visible.find(({ id }) => id === selectedId);
@@ -1096,7 +1088,8 @@ export function OrderScreen({
       if (window.location.hash !== "#/orders")
         window.location.hash = "#/orders";
     } catch (error: unknown) {
-      if (isExpectedAuthCancellation(error)) return;
+      if (isExpectedAuthCancellation(error) || isDemoReadOnlyError(error))
+        return;
       if (error instanceof ApiError && error.status === 401)
         auth.sessionExpired();
       else setDeleteError(orderError(error));
@@ -1289,47 +1282,22 @@ export function OrderScreen({
           />
         )}
         {deleting && (
-          <TaskDialog
+          <ConfirmDialog
             title={t("orderScreen.deleteOrder")}
-            dismissOnBackdrop
-            onClose={() => {
-              if (!deletePending) setDeleting(false);
+            heading={t("orderScreen.deleteThisOrder")}
+            description={t("orderScreen.thisRemovesTheTransactionPermanently")}
+            confirmLabel={t("orderScreen.confirmDelete")}
+            pendingLabel={t("orderScreen.deleting")}
+            cancelLabel={t("orderScreen.cancel")}
+            pending={deletePending}
+            error={deleteError || null}
+            onConfirm={() => {
+              void remove();
             }}
-          >
-            <h3>{t("orderScreen.deleteThisOrder")}</h3>
-            <p>{t("orderScreen.thisRemovesTheTransactionPermanently")}</p>
-            {deleteError && (
-              <div
-                className="notice notice--error"
-                ref={deleteFeedback}
-                role="alert"
-                tabIndex={-1}
-              >
-                {deleteError}
-              </div>
-            )}
-            <div className="actions">
-              <button
-                type="button"
-                disabled={deletePending}
-                onClick={() => void remove()}
-              >
-                {deletePending
-                  ? t("orderScreen.deleting")
-                  : t("orderScreen.confirmDelete")}
-              </button>
-              <button
-                className="button--secondary"
-                type="button"
-                disabled={deletePending}
-                onClick={() => {
-                  setDeleting(false);
-                }}
-              >
-                {t("orderScreen.cancel")}
-              </button>
-            </div>
-          </TaskDialog>
+            onClose={() => {
+              setDeleting(false);
+            }}
+          />
         )}
       </section>
     );

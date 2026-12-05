@@ -13,9 +13,13 @@ import {
 import {
   ApiError,
   activeCsrfToken,
+  isDemoReadOnlyError,
+  isExpectedAuthCancellation,
   isPresentationRetainedState,
 } from "../auth/api";
 import { useAuth } from "../auth/context";
+import { ConfirmDialog } from "../components/ConfirmDialog";
+import { extractApiConflictDetail } from "../components/deleteRefusal";
 import { TaskDialog } from "../components/TaskDialog";
 import { StatusBadge } from "../components/WorkspaceUI";
 import {
@@ -490,17 +494,35 @@ export function EventJournal({
             },
       );
     } catch (error: unknown) {
+      if (isExpectedAuthCancellation(error) || isDemoReadOnlyError(error)) {
+        setMutation({ status: "idle" });
+        return;
+      }
       if (error instanceof ApiError && error.status === 401) {
         setMutation({ status: "idle" });
         sessionExpired();
         return;
       }
+      const conflict = extractApiConflictDetail(error);
+      let message = t("eventJournal.florabaseCouldNotDeleteThis");
+      if (conflict) {
+        if (conflict.code === "harvest_owned_event")
+          message = t("eventJournal.thisEntryCannotBeDeletedHarvest");
+        else if (conflict.code === "operation_event_requires_undo")
+          message = t("eventJournal.thisEntryCannotBeDeletedOperation");
+        else if (conflict.code === "event_retained_by_schedule")
+          message = t("eventJournal.thisEntryCannotBeDeletedSchedule");
+        else if (conflict.code === "event_has_photos")
+          message =
+            conflict.message ??
+            t("eventJournal.thisEntryCannotBeDeletedPhotos");
+        else
+          message =
+            conflict.message ?? t("eventJournal.thisEntryCannotBeDeleted");
+      }
       setMutation({
         status: "error",
-        message:
-          error instanceof ApiError && error.status === 409
-            ? t("eventJournal.thisEntryCannotBeDeleted")
-            : t("eventJournal.florabaseCouldNotDeleteThis"),
+        message,
       });
     }
   }
@@ -1172,13 +1194,6 @@ export function EventJournal({
               </div>
             )}
             <div className="actions">
-              <button type="submit" disabled={pending}>
-                {pending
-                  ? t("eventJournal.saving")
-                  : editor === "create"
-                    ? t("eventJournal.addEntry")
-                    : t("eventJournal.saveChanges")}
-              </button>
               <button
                 type="button"
                 className="button--secondary"
@@ -1188,6 +1203,13 @@ export function EventJournal({
                 }}
               >
                 {t("eventJournal.cancel")}
+              </button>
+              <button type="submit" disabled={pending}>
+                {pending
+                  ? t("eventJournal.saving")
+                  : editor === "create"
+                    ? t("eventJournal.addEntry")
+                    : t("eventJournal.saveChanges")}
               </button>
             </div>
           </form>
@@ -1226,42 +1248,23 @@ export function EventJournal({
         </TaskDialog>
       )}
       {deleting && (
-        <EventDialog
+        <ConfirmDialog
           title={t("eventJournal.deleteEntry", {
             value: eventKindLabels[deleting.kind],
           })}
-          onClose={() => {
-            if (!pending) setDeleting(null);
+          description={t("eventJournal.deletingThisEntryRemovesIt")}
+          confirmLabel={t("eventJournal.deleteEntryPlain")}
+          pendingLabel={t("eventJournal.deleting")}
+          cancelLabel={t("eventJournal.cancel")}
+          pending={pending}
+          error={mutation.status === "error" ? mutation.message : null}
+          onConfirm={() => {
+            void confirmDelete();
           }}
-        >
-          <p>{t("eventJournal.deletingThisEntryRemovesIt")}</p>
-          {mutation.status === "error" && (
-            <div className="notice notice--error" role="alert">
-              {mutation.message}
-            </div>
-          )}
-          <div className="actions">
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() => void confirmDelete()}
-            >
-              {pending
-                ? t("eventJournal.deleting")
-                : t("eventJournal.deleteEntryPlain")}
-            </button>
-            <button
-              type="button"
-              className="button--secondary"
-              disabled={pending}
-              onClick={() => {
-                setDeleting(null);
-              }}
-            >
-              {t("eventJournal.cancel")}
-            </button>
-          </div>
-        </EventDialog>
+          onClose={() => {
+            setDeleting(null);
+          }}
+        />
       )}
     </section>
   );

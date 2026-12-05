@@ -76,6 +76,18 @@ export function updateSowing(
   });
 }
 
+export function deleteSowing(
+  id: string,
+  csrfToken: string,
+  capability: ProtectedRequestCapability,
+): Promise<void> {
+  return requestJson(`/api/v1/sowings/${encodeURIComponent(id)}`, {
+    capability,
+    method: "DELETE",
+    headers: { "X-CSRF-Token": csrfToken },
+  });
+}
+
 export function getSowingPropagationSummary(
   id: string,
   capability: ProtectedRequestCapability,

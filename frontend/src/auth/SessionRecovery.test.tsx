@@ -2188,6 +2188,7 @@ test("P2.3: gate attachment and capability issuance are lexically private to Aut
     "getProtectedAuthEpoch",
     "getProtectedWorkspaceGeneration",
     "getSession",
+    "isDemoReadOnlyError",
     "isExpectedAuthCancellation",
     "isPresentationRetainedState",
     "isProtectedRequestAuthorized",

@@ -79,11 +79,20 @@ retain their lifecycle. Approximate/unknown groups never become exact individual
 now expose their concrete immediate group, so the UI can place them after group results rather than
 implying direct Sowing origin.
 
-No collection hard-delete API exists for these lineage records. Direct SQL deletion of required
-SeedLots, Sowings, source groups, extraction results and receipt-referenced records is rejected by
-existing restrictive FKs. Receipt original facts are UPDATE-immutable in PostgreSQL; receipt CRUD
-is not exposed. Trusted administrative SQL can still delete otherwise unreferenced receipts or alter
-status; that is outside the application operation contract, not an ancestry source or supported undo.
+Material records (`plants`, `plant_groups`, `seed_lots`, `sowings`, `vegetative_lots`) support
+guarded hard deletion (`DELETE /api/v1/{plants|plant-groups|seed-lots|sowings|vegetative-lots}/{id}`,
+[ADR 0017](../decisions/0017-mistaken-material-record-deletion.md), `RECORD-DELETE-001`) **strictly
+when zero dependents exist** (only the record's own initial `Identification` row, if any, is deleted
+with it in the same transaction under `lock_lineage_writes`). Any lineage child, movement (including
+`ON DELETE CASCADE` `material_movements.vegetative_lot_id`), event, harvest, cross, photo, schedule
+item, germination observation, extra identification, harvest conversion, or `OperationReceipt`
+refuses deletion with `409 record_has_dependents` and structured `{kind, count}` blockers (setting
+`reverse_instead: true` only when the owning creation receipt/conversion is currently reversible
+according to the existing preflight). Direct SQL deletion of required SeedLots, Sowings, source
+groups, extraction results and receipt-referenced records remains rejected by existing restrictive
+FKs. Receipt original facts are UPDATE-immutable in PostgreSQL; receipt CRUD is not exposed.
+Trusted administrative SQL can still delete otherwise unreferenced receipts or alter status; that is
+outside the application operation contract, not an ancestry source or supported undo.
 
 ## Defects and narrow corrections
 
