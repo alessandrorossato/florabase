@@ -255,20 +255,27 @@ class SourceMetadata(BaseModel):
         return value
 
 
-def is_legacy_v1_index_for_release(path: Path, version: WcvpVersion) -> bool:
-    """Return True iff ``path`` is a hardened prior-v1 WCVP index for ``version``."""
+def read_legacy_v1_metadata(path: Path, version: WcvpVersion) -> SourceMetadata | None:
+    """Return validated metadata iff ``path`` is a hardened prior-v1 WCVP index for ``version``."""
     release = reviewed_release(version)
     if not path.is_file() or path.stat().st_size > 2_000_000_000:
-        return False
+        return None
     try:
         with closing(open_reference_index(path, LEGACY_SCHEMA_V1, "WCVP")) as connection:
             row = connection.execute("SELECT payload FROM metadata").fetchone()
             if row is None:
-                return False
+                return None
             metadata = SourceMetadata.model_validate_json(row[0])
-            return metadata.reviewed_release() == release
+            if metadata.reviewed_release() != release:
+                return None
+            return metadata
     except OSError, sqlite3.Error, ValueError:
-        return False
+        return None
+
+
+def is_legacy_v1_index_for_release(path: Path, version: WcvpVersion) -> bool:
+    """Return True iff ``path`` is a hardened prior-v1 WCVP index for ``version``."""
+    return read_legacy_v1_metadata(path, version) is not None
 
 
 def file_identity(path: Path) -> tuple[int, int, int, int, int]:

@@ -29,6 +29,7 @@ from florabase.native_range_enrichment.source import (
     WcvpSource,
     WcvpVersion,
     is_legacy_v1_index_for_release,
+    read_legacy_v1_metadata,
     reviewed_release,
 )
 
@@ -203,7 +204,7 @@ def build_index(
 def install_archive(
     archive_path: Path,
     destination: Path,
-    retrieved_at: str,
+    retrieved_at: str | None = None,
     version: WcvpVersion = DEFAULT_VERSION,
 ) -> None:
     release = reviewed_release(version)
@@ -212,6 +213,12 @@ def install_archive(
     with archive_path.open("rb") as stream:
         if hashlib.file_digest(stream, "sha256").hexdigest() != release.checksum:
             raise ValueError(f"WCVP archive checksum does not match reviewed version {version}")
+    legacy_metadata = read_legacy_v1_metadata(destination, version)
+    effective_retrieved_at = (
+        legacy_metadata.retrieved_at if legacy_metadata is not None else retrieved_at
+    )
+    if effective_retrieved_at is None:
+        raise ValueError("WCVP archive installation requires a retrieval timestamp")
     with ZipFile(archive_path) as archive:
         expected = {
             "README_WCVP.xlsx": release.member_sizes[0],
@@ -229,7 +236,7 @@ def install_archive(
             destination,
             csv_rows(archive, "wcvp_names.csv", NAMES_FIELDS),
             csv_rows(archive, "wcvp_distribution.csv", DISTRIBUTION_FIELDS),
-            SourceMetadata.for_release(version, retrieved_at),
+            SourceMetadata.for_release(version, effective_retrieved_at),
         )
 
 
@@ -239,8 +246,17 @@ def download(
     *,
     staging_dir: Path | None = None,
     max_seconds: float = DEFAULT_DOWNLOAD_MAX_SECONDS,
+    retrieved_at: str | None = None,
 ) -> None:
     release = reviewed_release(version)
+    effective_retrieved_at = retrieved_at
+    if effective_retrieved_at is None:
+        legacy_metadata = read_legacy_v1_metadata(destination, version)
+        effective_retrieved_at = (
+            legacy_metadata.retrieved_at
+            if legacy_metadata is not None
+            else datetime.now(UTC).isoformat()
+        )
     with tempfile.TemporaryDirectory(prefix="florabase-wcvp-", dir=staging_dir) as directory:
         archive = Path(directory) / "wcvp.zip"
         download_archive(
@@ -251,7 +267,7 @@ def download(
             accept="application/zip",
             label="WCVP",
         )
-        install_archive(archive, destination, datetime.now(UTC).isoformat(), version)
+        install_archive(archive, destination, effective_retrieved_at, version)
 
 
 def main() -> None:
@@ -265,11 +281,18 @@ def main() -> None:
     )
     parser.add_argument("--archive", type=Path, help="Already downloaded exact official archive")
     parser.add_argument(
-        "--retrieved-at", help="Actual archive retrieval timestamp (required with --archive)"
+        "--retrieved-at",
+        help=(
+            "Actual archive retrieval timestamp (required with --archive for a fresh install; "
+            "preserved automatically when upgrading a legacy v1 index in place)"
+        ),
     )
     args = parser.parse_args()
     if args.archive:
-        if not args.retrieved_at:
+        if (
+            not args.retrieved_at
+            and read_legacy_v1_metadata(args.destination, args.version) is None
+        ):
             parser.error("--archive requires the actual --retrieved-at timestamp")
         install_archive(args.archive, args.destination, args.retrieved_at, args.version)
     else:

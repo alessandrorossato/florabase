@@ -26,6 +26,7 @@ from florabase.auth.dependencies import (
     require_csrf,
 )
 from florabase.botanical_identities.service import BotanicalIdentityConflictError
+from florabase.botanical_profiles.enrichment import ProfileEnrichmentConflictError
 from florabase.db.session import get_database_session
 from florabase.main import app
 from florabase.native_range_enrichment import service as enrichment_service
@@ -320,8 +321,13 @@ def test_bulk_add_unit_paths_for_enrichment_conflicts_and_rollbacks(tmp_path: Pa
         patch.object(
             bulk,
             "apply_wcvp_origin_distribution_if_empty",
-            side_effect=["not_available", "skipped_non_empty", RuntimeError("origin fail")],
+            side_effect=[
+                "not_available",
+                "skipped_non_empty",
+                ProfileEnrichmentConflictError("origin stale"),
+            ],
         ),
+        patch.object(bulk.logger, "exception") as mock_log_exception,
     ):
         resp2 = bulk.bulk_add_from_catalog(
             db2,
@@ -347,6 +353,36 @@ def test_bulk_add_unit_paths_for_enrichment_conflicts_and_rollbacks(tmp_path: Pa
     assert resp2.results[2].origin_distribution_status == "skipped_non_empty"
     assert resp2.results[3].native_range_status == "skipped_non_empty"
     assert resp2.results[3].origin_distribution_status == "failed"
+    origin_log_calls = [
+        call for call in mock_log_exception.call_args_list if "origin_distribution" in call.args[0]
+    ]
+    assert len(origin_log_calls) == 1
+    assert origin_log_calls[0].args[1] == created_robur.id
+    assert "Quercus" not in str(origin_log_calls[0])
+
+    # Unexpected non-domain error in origin_distribution fill is NOT swallowed silently.
+    db_bug = _mock_unit_db()
+    db_bug.scalar.return_value = None
+    with (
+        patch.object(bulk, "create_botanical_identity", return_value=created_robur),
+        patch.object(taxonomy_service, "confirm"),
+        patch.object(enrichment_service, "confirm_link"),
+        patch.object(enrichment_service, "propose", return_value=proposal),
+        patch.object(enrichment_service, "current_ids", return_value=[place_id]),
+        patch.object(
+            bulk,
+            "apply_wcvp_origin_distribution_if_empty",
+            side_effect=RuntimeError("unexpected bug"),
+        ),
+    ):
+        bug_resp = bulk.bulk_add_from_catalog(
+            db_bug,
+            BulkCatalogAddRequest(wfo_ids=[SP_QUERCUS_ROBUR], apply_native_range=True),
+            wfo_src,
+            wcvp_src,
+        )
+    assert bug_resp.results[0].status == "failed"
+    assert bug_resp.results[0].error_code == "catalog_add_failed"
 
     # WCVP preparing & apply_native_range=False paths
     preparing_wcvp = MagicMock(spec=WcvpSource)

@@ -20,6 +20,7 @@ from florabase.native_range_enrichment.snapshot import (
 from florabase.native_range_enrichment.source import (
     LEGACY_SCHEMA_V1,
     SCHEMA,
+    Release,
     SourceMetadata,
     SourcePreparingError,
     SourceUnavailableError,
@@ -71,9 +72,10 @@ def _build_legacy_v1_index(
     version: WcvpVersion = "16",
     *,
     with_seal: bool = False,
-) -> None:
+    retrieved_at: str = TEST_TIMESTAMP,
+) -> SourceMetadata:
     destination.parent.mkdir(parents=True, exist_ok=True)
-    metadata = SourceMetadata.for_release(version, TEST_TIMESTAMP)
+    metadata = SourceMetadata.for_release(version, retrieved_at)
     with sqlite3.connect(destination) as conn:
         conn.executescript(
             "CREATE TABLE metadata(payload TEXT NOT NULL);"
@@ -109,6 +111,7 @@ def _build_legacy_v1_index(
         seal = destination.with_suffix(".sha256")
         seal.write_text(digest + "\n", encoding="ascii")
         seal.chmod(0o600)
+    return metadata
 
 
 def test_wcvp_v2_index_stores_profile_columns_and_resolves_synonyms(tmp_path: Path) -> None:
@@ -243,15 +246,22 @@ def test_legacy_v1_index_upgrade_path_for_auto_preparing_and_manual_cli(
     finally:
         reset_runtime_state()
 
-    # Worker replaces legacy v1 bundle atomically with a sealed v2 index.
+    # Worker replaces legacy v1 bundle atomically with a sealed v2 index and carries over
+    # retrieved_at so existing confirmed links keep matching byte-identical metadata (B1).
+    legacy_before = SourceMetadata.for_release("16", TEST_TIMESTAMP)
+    captured_retrieved_at: list[str | None] = []
+
     def _fake_download(
         destination: Path,
         version: WcvpVersion = "16",
         *,
         staging_dir: Path | None = None,
         max_seconds: float = 60.0,
+        retrieved_at: str | None = None,
     ) -> None:
         del staging_dir, max_seconds
+        captured_retrieved_at.append(retrieved_at)
+        assert retrieved_at == TEST_TIMESTAMP
         build_index(
             destination,
             [
@@ -265,14 +275,16 @@ def test_legacy_v1_index_upgrade_path_for_auto_preparing_and_manual_cli(
                 )
             ],
             [],
-            SourceMetadata.for_release(version, TEST_TIMESTAMP),
+            SourceMetadata.for_release(version, retrieved_at),
         )
 
     monkeypatch.setattr(wcvp_snapshot, "download", _fake_download)
     outcome = provision_index("wcvp_v16", state_dir, required_bytes=0)
     assert outcome.status == "ready"
+    assert captured_retrieved_at == [TEST_TIMESTAMP]
     assert is_index_ready("wcvp_v16", v16_path, require_seal=True) is True
-    _, facts = WcvpSource.from_settings(settings_auto, "16").profile_facts("2616153")
+    after_meta, facts = WcvpSource.from_settings(settings_auto, "16").profile_facts("2616153")
+    assert after_meta.model_dump() == legacy_before.model_dump()
     assert facts.geographic_area == "SW. Korea, C. & S. Japan"
 
 
@@ -310,6 +322,106 @@ def test_check_destination_allows_in_place_legacy_v1_upgrade_for_same_release_on
         conn.execute("CREATE TABLE other(id INT)")
     with pytest.raises(ValueError, match="Refusing to overwrite"):
         check_destination(unknown, meta_other)
+
+
+def _make_synthetic_wcvp_zip(
+    tmp_path: Path,
+    version: WcvpVersion,
+    *,
+    geographic_area: str = "SW. Korea, C. & S. Japan",
+    lifeform: str = "tree",
+    climate: str = "temperate",
+) -> tuple[Path, Release]:
+    import hashlib
+    from zipfile import ZipFile
+
+    from florabase.native_range_enrichment.snapshot import DISTRIBUTION_FIELDS
+    from florabase.native_range_enrichment.source import Release
+
+    name_row = _row(
+        "2616153",
+        "Acer palmatum",
+        powo_id="927504-1",
+        geographic_area=geographic_area,
+        lifeform_description=lifeform,
+        climate_description=climate,
+    )
+    names_csv = (
+        "|".join(NAMES_FIELDS) + "\n" + "|".join(name_row[field] for field in NAMES_FIELDS) + "\n"
+    ).encode("utf-8")
+    dist_csv = ("|".join(DISTRIBUTION_FIELDS) + "\n").encode("utf-8")
+    readme_bytes = b"synthetic readme"
+
+    archive_path = tmp_path / f"wcvp-{version}.zip"
+    with ZipFile(archive_path, "w") as zf:
+        zf.writestr("README_WCVP.xlsx", readme_bytes)
+        zf.writestr("wcvp_names.csv", names_csv)
+        zf.writestr("wcvp_distribution.csv", dist_csv)
+
+    with archive_path.open("rb") as stream:
+        checksum = hashlib.file_digest(stream, "sha256").hexdigest()
+
+    base = reviewed_release(version)
+    patched = Release(
+        version=base.version,
+        archive_url=base.archive_url,
+        checksum=checksum,
+        citation=base.citation,
+        member_sizes=(len(readme_bytes), len(names_csv), len(dist_csv)),
+        license=base.license,
+        doi_url=base.doi_url,
+    )
+    return archive_path, patched
+
+
+@pytest.mark.parametrize("version", ["15", "16"])
+def test_cli_in_place_legacy_v1_upgrade_preserves_retrieved_at_for_v15_and_v16(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    version: WcvpVersion,
+) -> None:
+    """F3 + B1: CLI overwrite of a legacy-v1 v15 or v16 index keeps metadata.retrieved_at."""
+    import sys
+    from types import MappingProxyType
+
+    from florabase.native_range_enrichment import source as wcvp_source_mod
+
+    archive_path, patched_release = _make_synthetic_wcvp_zip(tmp_path, version)
+    monkeypatch.setattr(
+        wcvp_source_mod,
+        "RELEASES",
+        MappingProxyType({**wcvp_source_mod.RELEASES, version: patched_release}),
+    )
+
+    original_retrieved_at = "2026-01-15T09:30:00+00:00"
+    destination = tmp_path / f"wcvp-cli-{version}.sqlite"
+    v1_meta = _build_legacy_v1_index(destination, version, retrieved_at=original_retrieved_at)
+
+    # CLI --archive without --retrieved-at succeeds for legacy-v1 in-place upgrade and preserves
+    # the original retrieved_at so metadata.model_dump() is byte-identical.
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "snapshot",
+            str(destination),
+            "--version",
+            version,
+            "--archive",
+            str(archive_path),
+        ],
+    )
+    wcvp_snapshot.main()
+
+    rebuilt_meta, facts = WcvpSource(destination, version).profile_facts("2616153")
+    assert rebuilt_meta.model_dump() == v1_meta.model_dump()
+    assert rebuilt_meta.retrieved_at == original_retrieved_at
+    assert facts.geographic_area == "SW. Korea, C. & S. Japan"
+
+    # Unreadable legacy file falls back to now() in download().
+    corrupt = tmp_path / f"corrupt-{version}.sqlite"
+    corrupt.write_bytes(b"not a sqlite file")
+    assert wcvp_source_mod.read_legacy_v1_metadata(corrupt, version) is None
 
 
 def test_profile_text_hashing_and_source_url_helpers() -> None:

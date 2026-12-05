@@ -793,3 +793,268 @@ def test_migration_0055_downgrade_refuses_populated_and_roundtrips_when_empty(
         assert inspector.has_table("botanical_profile_field_attributions")
     finally:
         command.upgrade(config, "head")
+
+
+def _write_legacy_v1_index_for_integration(
+    path: Path, version: WcvpVersion, retrieved_at: str
+) -> SourceMetadata:
+    import sqlite3
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    metadata = SourceMetadata.for_release(version, retrieved_at)
+    with sqlite3.connect(path) as conn:
+        conn.executescript(
+            "CREATE TABLE metadata(payload TEXT NOT NULL);"
+            "CREATE TABLE taxa(external_id TEXT PRIMARY KEY, name TEXT NOT NULL, "
+            "authorship TEXT NOT NULL,rank TEXT NOT NULL, status TEXT NOT NULL, "
+            "accepted_id TEXT NOT NULL, powo_id TEXT NOT NULL,reviewed TEXT NOT NULL, "
+            "search_name TEXT NOT NULL COLLATE NOCASE);"
+            "CREATE TABLE distributions(locality_id TEXT PRIMARY KEY, "
+            "external_id TEXT NOT NULL, payload TEXT NOT NULL);"
+            "CREATE INDEX taxa_search ON taxa(search_name, external_id);"
+            "CREATE INDEX distribution_taxon ON distributions(external_id, locality_id);"
+        )
+        conn.execute("INSERT INTO metadata VALUES (?)", (metadata.model_dump_json(),))
+        conn.execute(
+            "INSERT INTO taxa VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                "2616153",
+                "Acer palmatum",
+                "Thunb.",
+                "Species",
+                "Accepted",
+                "2616153",
+                "927504-1",
+                "N",
+                "acer palmatum",
+            ),
+        )
+    return metadata
+
+
+def _build_synthetic_wcvp_archive(
+    tmp_path: Path, version: WcvpVersion
+) -> tuple[Path, bytes, object]:
+    import hashlib
+    from zipfile import ZipFile
+
+    from florabase.native_range_enrichment.snapshot import DISTRIBUTION_FIELDS
+    from florabase.native_range_enrichment.source import Release, reviewed_release
+
+    name_row = _wcvp_row(
+        "2616153",
+        "Acer palmatum",
+        powo_id="927504-1",
+        geographic_area="SW. Korea, C. & S. Japan",
+        lifeform_description="tree",
+        climate_description="temperate",
+    )
+    dist_row = dict.fromkeys(DISTRIBUTION_FIELDS, "") | {
+        "plant_locality_id": "loc-1",
+        "plant_name_id": "2616153",
+        "area_code_l3": "JAP",
+        "area": "Japan",
+        "introduced": "0",
+        "extinct": "0",
+        "location_doubtful": "0",
+    }
+    names_csv = (
+        "|".join(NAMES_FIELDS) + "\n" + "|".join(name_row[field] for field in NAMES_FIELDS) + "\n"
+    ).encode("utf-8")
+    dist_csv = (
+        "|".join(DISTRIBUTION_FIELDS)
+        + "\n"
+        + "|".join(dist_row[field] for field in DISTRIBUTION_FIELDS)
+        + "\n"
+    ).encode("utf-8")
+    readme_bytes = b"synthetic readme"
+
+    archive_path = tmp_path / f"wcvp-upgrade-{version}.zip"
+    with ZipFile(archive_path, "w") as zf:
+        zf.writestr("README_WCVP.xlsx", readme_bytes)
+        zf.writestr("wcvp_names.csv", names_csv)
+        zf.writestr("wcvp_distribution.csv", dist_csv)
+
+    raw_bytes = archive_path.read_bytes()
+    checksum = hashlib.sha256(raw_bytes).hexdigest()
+    base = reviewed_release(version)
+    patched = Release(
+        version=base.version,
+        archive_url=base.archive_url,
+        checksum=checksum,
+        citation=base.citation,
+        member_sizes=(len(readme_bytes), len(names_csv), len(dist_csv)),
+        license=base.license,
+        doi_url=base.doi_url,
+    )
+    return archive_path, raw_bytes, patched
+
+
+@pytest.mark.parametrize("mode", ["worker_v16", "cli_v16", "cli_v15"])
+def test_legacy_v1_upgrade_keeps_existing_wcvp_link_valid_for_propose_and_apply(
+    database_connection: Connection,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    mode: str,
+) -> None:
+    """B1 + F3: upgrading a v1 index preserves retrieved_at so existing links stay valid."""
+    import hashlib
+    from types import MappingProxyType
+    from uuid import uuid7
+
+    import httpx
+
+    from florabase.botanical_profiles.enrichment import (
+        apply_profile_field_enrichment,
+        preview_wcvp_enrichment,
+    )
+    from florabase.botanical_profiles.schemas import ProfileFieldApplyRequest
+    from florabase.core.config import ReferencesSetupMode
+    from florabase.native_range_enrichment import service as native_range_service
+    from florabase.native_range_enrichment import snapshot as wcvp_snapshot
+    from florabase.native_range_enrichment import source as wcvp_source_mod
+    from florabase.native_range_enrichment.model import WcvpLink
+    from florabase.native_range_enrichment.source import Taxon
+    from florabase.reference_setup.state import managed_wcvp_v16_path
+    from florabase.reference_setup.worker import provision_index
+
+    version: WcvpVersion = "15" if mode == "cli_v15" else "16"
+    archive_path, archive_bytes, patched_release = _build_synthetic_wcvp_archive(tmp_path, version)
+    monkeypatch.setattr(
+        wcvp_source_mod,
+        "RELEASES",
+        MappingProxyType({**wcvp_source_mod.RELEASES, version: patched_release}),
+    )
+
+    original_retrieved_at = "2026-01-15T09:30:00+00:00"
+    state_dir = tmp_path / f"state-{mode}"
+    index_path = (
+        managed_wcvp_v16_path(state_dir)
+        if mode == "worker_v16"
+        else tmp_path / f"manual-wcvp-{version}.sqlite"
+    )
+    v1_metadata = _write_legacy_v1_index_for_integration(index_path, version, original_retrieved_at)
+    if mode == "worker_v16":
+        seal_digest = hashlib.sha256(index_path.read_bytes()).hexdigest()
+        index_path.with_suffix(".sha256").write_text(f"{seal_digest}\n", encoding="ascii")
+
+    # Confirm a WcvpLink against the legacy-v1 metadata (mirrors pre-upgrade NAS state).
+    v1_taxon = Taxon(
+        external_id="2616153",
+        name="Acer palmatum",
+        authorship="Thunb.",
+        rank="Species",
+        status="Accepted",
+        accepted_id="2616153",
+        accepted_name="Acer palmatum",
+        powo_id="927504-1",
+        reviewed="N",
+    )
+    with Session(database_connection, join_transaction_mode="create_savepoint") as db:
+        identity = create_botanical_identity(
+            db, BotanicalIdentityCreate(scientific_name=f"Acer palmatum ({mode})")
+        )
+        link = WcvpLink(
+            identity_id=identity.id,
+            external_id="2616153",
+            taxon=v1_taxon.model_dump(mode="json"),
+            source=v1_metadata.model_dump(mode="json"),
+            identity_snapshot=native_range_service.identity_snapshot(identity),
+            version=uuid7(),
+        )
+        db.add(link)
+        db.flush()
+
+        # Run the upgrade rebuild (managed worker path or CLI in-place path).
+        if mode == "worker_v16":
+            original_client = httpx.Client
+
+            def _mock_client(*, timeout: httpx.Timeout, follow_redirects: bool) -> httpx.Client:
+                def _handler(request: httpx.Request) -> httpx.Response:
+                    del request
+                    return httpx.Response(
+                        200,
+                        headers={"content-type": "application/zip"},
+                        content=archive_bytes,
+                    )
+
+                return original_client(
+                    transport=httpx.MockTransport(_handler),
+                    timeout=timeout,
+                    follow_redirects=follow_redirects,
+                )
+
+            monkeypatch.setattr(httpx, "Client", _mock_client)
+            outcome = provision_index("wcvp_v16", state_dir, required_bytes=0)
+            assert outcome.status == "ready"
+            upgraded_source = WcvpSource(index_path, "16", require_seal=True)
+        else:
+            # CLI in-place overwrite with a newer timestamp passed; legacy retrieved_at wins.
+            wcvp_snapshot.install_archive(
+                archive_path,
+                index_path,
+                "2026-12-05T14:00:00+00:00",
+                version,
+            )
+            upgraded_source = WcvpSource(index_path, version)
+
+        # Metadata must be byte-identical before and after the upgrade rebuild.
+        after_metadata = upgraded_source.metadata()
+        assert after_metadata.model_dump() == v1_metadata.model_dump()
+
+        # Existing WcvpLink stays valid without re-confirming: native-range propose() succeeds.
+        proposal = native_range_service.propose(db, identity.id, upgraded_source)
+        assert proposal.taxon.external_id == "2616153"
+
+        # Origin & distribution preview + Apply also succeed without re-confirming.
+        if mode == "worker_v16":
+            upgrade_settings = get_settings().model_copy(
+                update={
+                    "references_setup": ReferencesSetupMode.AUTO,
+                    "references_state_dir": state_dir,
+                    "wcvp_v16_snapshot_path": None,
+                    "wcvp_snapshot_path": None,
+                }
+            )
+        elif mode == "cli_v16":
+            upgrade_settings = get_settings().model_copy(
+                update={
+                    "references_setup": ReferencesSetupMode.OFF,
+                    "wcvp_v16_snapshot_path": index_path,
+                    "wcvp_v16_require_seal": False,
+                    "wcvp_snapshot_path": None,
+                }
+            )
+        else:
+            upgrade_settings = get_settings().model_copy(
+                update={
+                    "references_setup": ReferencesSetupMode.OFF,
+                    "wcvp_v16_snapshot_path": None,
+                    "wcvp_snapshot_path": index_path,
+                }
+            )
+
+        preview = preview_wcvp_enrichment(db, identity.id, upgrade_settings)
+        assert preview.linked is True
+        assert preview.link_stale is False
+        assert preview.origin_distribution is not None
+        assert preview.origin_distribution.action_required == "apply"
+        assert preview.origin_distribution.proposed_value == "SW. Korea, C. & S. Japan"
+
+        applied = apply_profile_field_enrichment(
+            db,
+            identity.id,
+            ProfileFieldApplyRequest(
+                field="origin_distribution",
+                provider="wcvp",
+                action="apply",
+                expected_current_hash=None,
+                expected_link_version=link.version,
+                expected_source_record_id="2616153",
+                expected_source_checksum=after_metadata.checksum,
+            ),
+            upgrade_settings,
+            actor_user_id=None,
+        )
+        assert applied.profile.origin_distribution == "SW. Korea, C. & S. Japan"
+        assert applied.profile.attributions["origin_distribution"].modified is False

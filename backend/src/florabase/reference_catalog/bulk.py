@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import ValidationError
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from florabase.botanical_identities.model import BotanicalIdentity
@@ -28,7 +29,10 @@ from florabase.botanical_matching.schemas import (
     IdentityMatchResult,
     NormalizedNameAnalysis,
 )
-from florabase.botanical_profiles.enrichment import apply_wcvp_origin_distribution_if_empty
+from florabase.botanical_profiles.enrichment import (
+    ProfileEnrichmentConflictError,
+    apply_wcvp_origin_distribution_if_empty,
+)
 from florabase.native_range_enrichment import service as enrichment_service
 from florabase.native_range_enrichment.schemas import ApplyWrite
 from florabase.native_range_enrichment.service import EnrichmentConflictError
@@ -450,7 +454,15 @@ def bulk_add_from_catalog(
                                         actor_user_id=actor_user_id,
                                     )
                                 )
-                        except Exception:
+                        except (
+                            WcvpSourceUnavailableError,
+                            ProfileEnrichmentConflictError,
+                            SQLAlchemyError,
+                        ):
+                            logger.exception(
+                                "Bulk catalogue origin_distribution fill failed for identity %s",
+                                identity_id,
+                            )
                             origin_distribution_status = "failed"
                 else:
                     entry_status = "needs_review"

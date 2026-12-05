@@ -38,13 +38,16 @@ to know.
 
 - **Local Kew WCVP index rebuild (`BOTANY-003`):** to store `geographic_area`,
   `lifeform_description`, and `climate_description`, the local WCVP SQLite index layout is bumped
-  (no PostgreSQL records change).
+  (no PostgreSQL records change). Rebuilding a prior index of the same release preserves its
+  retrieval metadata, so existing confirmed WCVP links and applied native ranges stay valid without
+  re-confirming.
   - With `FLORABASE_REFERENCES_SETUP=auto` (default): after upgrading, Florabase re-downloads Kew
-    WCVP once (~88 MB) and rebuilds the index (~53 s total / ~26 s build on desktop; a few minutes
-    on a NAS); native ranges and the catalogue's WCVP step show **preparing** meanwhile.
+    WCVP once (~88 MB) and rebuilds the index (~25 s build / ~53 s total on desktop; a NAS may be
+    slower and take a few minutes); native ranges and the catalogue's WCVP step show **preparing**
+    meanwhile.
   - With `FLORABASE_REFERENCES_SETUP=off` or a custom snapshot path (v16 or v15): rebuild in place
     with `docker compose exec backend python -m florabase.native_range_enrichment.snapshot <path> --version 16`
-    (or `--version 15`, adding `--archive <wcvp.zip> --retrieved-at <UTC-ISO>` for offline rebuilds).
+    (or `--version 15`, adding `--archive <wcvp.zip>` for offline rebuilds).
 - Migration `20261208_0056_botanical_names_and_supplier_place` migrates existing botanical
   identity common names as "language unknown" (`language = NULL`). Use **Settings → Data sources →
   Set language of unlabelled common names** to preview the count and assign a language in one click.

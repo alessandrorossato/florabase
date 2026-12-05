@@ -69,19 +69,22 @@ to the manual proposal rule ([ADR 0016](../decisions/0016-catalog-auto-enrichmen
 ## Upgrading the local Kew WCVP index (`BOTANY-003`)
 
 To store `geographic_area`, `lifeform_description`, and `climate_description`, Florabase extends
-the local WCVP SQLite index layout (both v16 and v15). No data in PostgreSQL changes.
+the local WCVP SQLite index layout (both v16 and v15). No data in PostgreSQL changes. When
+rebuilding a prior index of the same release, Florabase preserves its original retrieval metadata,
+so existing confirmed WCVP links and applied native ranges stay valid without re-confirming.
 
 - **Automatic mode (`FLORABASE_REFERENCES_SETUP=auto`, default):** after upgrading, Florabase
-  re-downloads Kew WCVP v16 once (~88 MB) and rebuilds the index in the background (~53 s total /
-  ~26 s build measured on desktop hardware; a few minutes on a NAS). Native ranges and the
-  catalogue's WCVP step show **preparing** until the new sealed index (~933 MiB) swaps in
-  atomically.
+  re-downloads Kew WCVP v16 once (~88 MB) and rebuilds the index in the background (~25 s build /
+  ~53 s total measured on desktop hardware; a NAS may be slower and take a few minutes). Native
+  ranges and the catalogue's WCVP step show **preparing** until the new sealed index (~933 MiB)
+  swaps in atomically.
 - **Manual or `FLORABASE_REFERENCES_SETUP=off` setups:** existing v16 or v15 indexes show
   unavailable until rebuilt in place with one command (replacing `<path>` with your index path):
   - WCVP v16: `docker compose exec backend python -m florabase.native_range_enrichment.snapshot <path> --version 16`
   - WCVP v15: `docker compose exec backend python -m florabase.native_range_enrichment.snapshot <path> --version 15`
-  (Pass `--archive /path/to/wcvp.zip --retrieved-at <ISO-8601-UTC>` to rebuild offline from a local
-  archive; if seal verification is enabled for a custom v16 path, regenerate the `.sha256` sidecar.)
+  (Pass `--archive /path/to/wcvp.zip` to rebuild offline from a local archive — `--retrieved-at` is
+  preserved automatically when upgrading a legacy index in place; if seal verification is enabled
+  for a custom v16 path, regenerate the `.sha256` sidecar.)
 
 ## Checking which sources are used
 
