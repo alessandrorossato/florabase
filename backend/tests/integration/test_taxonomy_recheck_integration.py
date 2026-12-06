@@ -180,149 +180,206 @@ def test_recheck_all_outcomes_apply_and_never_invariants(
     read_headers = {"cookie": cookie, "origin": ORIGIN}
     write_headers = {"cookie": cookie, "origin": ORIGIN, "x-csrf-token": csrf}
 
-    with Session(
-        bind=database_connection, join_transaction_mode="create_savepoint", expire_on_commit=False
-    ) as session:
-        # 1. ok (linked WFO + WCVP)
-        id_ok = create_botanical_identity(
-            session, BotanicalIdentityCreate(scientific_name="Quercus recheckok")
-        )
-        _add_plant(session, id_ok)
-        taxonomy_service.confirm(
-            session,
-            id_ok.id,
-            TaxonomyLinkWrite(
-                source_taxon_id=SP_OK,
-                checksum=WFO_CHECKSUM,
-                expected_version=None,
-                identity_updated_at=id_ok.updated_at,
-            ),
-            wfo_src,
-            method="manual_confirm",
-        )
-        enrichment_service.confirm_link(
-            session, id_ok.id, "2001", wcvp_src.metadata().checksum, wcvp_src
-        )
-
-        # 2. refresh (stale catalog_selection link; preserves catalog_selection method - Q2)
-        id_refresh = create_botanical_identity(
-            session,
-            BotanicalIdentityCreate(
-                scientific_name="Quercus recheckrefresh", common_name="Original common"
-            ),
-        )
-        _add_plant(session, id_refresh)
-        taxonomy_service.confirm(
-            session,
-            id_refresh.id,
-            TaxonomyLinkWrite(
-                source_taxon_id=SP_REFRESH_STALE,
-                checksum=WFO_CHECKSUM,
-                expected_version=None,
-                identity_updated_at=id_refresh.updated_at,
-            ),
-            wfo_src,
-            method="catalog_selection",
-        )
-        id_refresh.common_name = "Updated common"
-        id_refresh.updated_at = id_refresh.updated_at + timedelta(seconds=5)
-        session.flush()
-
-        # 3. link (unlinked exact accepted match; will trigger WCVP follow-up count - Q3)
-        id_link = create_botanical_identity(
-            session, BotanicalIdentityCreate(scientific_name="Quercus rechecklink")
-        )
-        _add_plant(session, id_link)
-
-        # 4. wcvp (WFO catalog_selection linked, no WCVP, empty native range -> applies range)
-        id_wcvp_empty = create_botanical_identity(
-            session, BotanicalIdentityCreate(scientific_name="Quercus recheckwcvpempty")
-        )
-        _add_plant(session, id_wcvp_empty)
-        taxonomy_service.confirm(
-            session,
-            id_wcvp_empty.id,
-            TaxonomyLinkWrite(
-                source_taxon_id=SP_WCVP_EMPTY_RANGE,
-                checksum=WFO_CHECKSUM,
-                expected_version=None,
-                identity_updated_at=id_wcvp_empty.updated_at,
-            ),
-            wfo_src,
-            method="catalog_selection",
-        )
-
-        # 5. wcvp with EXISTING native range (R4: never overwrite non-empty native ranges)
-        id_wcvp_keep = create_botanical_identity(
-            session, BotanicalIdentityCreate(scientific_name="Quercus recheckwcvpkeep")
-        )
-        _add_plant(session, id_wcvp_keep)
-        taxonomy_service.confirm(
-            session,
-            id_wcvp_keep.id,
-            TaxonomyLinkWrite(
-                source_taxon_id=SP_WCVP_NONEMPTY_RANGE,
-                checksum=WFO_CHECKSUM,
-                expected_version=None,
-                identity_updated_at=id_wcvp_keep.updated_at,
-            ),
-            wfo_src,
-            method="catalog_selection",
-        )
-        italy = session.scalar(
-            select(GeographicPlace).where(GeographicPlace.source_code == "IT").limit(1)
-        )
-        assert italy is not None
-        session.add(BotanicalProfile(botanical_identity_id=id_wcvp_keep.id))
-        session.flush()
-        session.add(
-            BotanicalProfileNativeRange(
-                botanical_profile_id=id_wcvp_keep.id, geographic_place_id=italy.id
-            )
-        )
-        session.flush()
-
-        # 6. review: synonym, homonym, cultivar, no-match, synthetic Golden
-        id_syn = create_botanical_identity(
-            session, BotanicalIdentityCreate(scientific_name="Quercus rechecksyn")
-        )
-        _add_plant(session, id_syn)
-        id_hom = create_botanical_identity(
-            session, BotanicalIdentityCreate(scientific_name="Quercus recheckhomonym")
-        )
-        _add_plant(session, id_hom)
-        id_cult = create_botanical_identity(
-            session,
-            BotanicalIdentityCreate(
-                scientific_name="Quercus rechecklink", cultivar_name="Fastigiata"
-            ),
-        )
-        _add_plant(session, id_cult)
-        id_nomatch = create_botanical_identity(
-            session, BotanicalIdentityCreate(scientific_name="Quercus totallymissing")
-        )
-        _add_plant(session, id_nomatch)
-        id_golden = create_botanical_identity(
-            session, BotanicalIdentityCreate(scientific_name="Golden recheck")
-        )
-        _add_plant(session, id_golden)
-
-        # 7. Unrepresented identity (only visible under scope="all", not "represented" - Q1)
-        id_unrep = create_botanical_identity(
-            session, BotanicalIdentityCreate(scientific_name="Quercus unrepnomatch")
-        )
-        session.commit()
-
-        assert id_wcvp_empty.id in _enrichment_review_identity_ids(session, [id_wcvp_empty.id])
-
     app.dependency_overrides[taxonomy_api.source_dependency] = lambda: wfo_src
     app.dependency_overrides[taxonomy_api.wcvp_source_dependency] = lambda: wcvp_src
     try:
-        # Preview represented scope
-        status_rep, _, body = request(
+        # Baseline totals before seeding so scope assertions are independent of shared DB rows.
+        base_rep_status, _, base_rep = request(
             "POST",
             "/api/v1/taxonomy/recheck/preview",
             body={"scope": "represented"},
+            headers=read_headers,
+        )
+        assert base_rep_status == 200
+        base_all_status, _, base_all = request(
+            "POST",
+            "/api/v1/taxonomy/recheck/preview",
+            body={"scope": "all"},
+            headers=read_headers,
+        )
+        assert base_all_status == 200
+
+        with Session(
+            bind=database_connection,
+            join_transaction_mode="create_savepoint",
+            expire_on_commit=False,
+        ) as session:
+            # 1. ok (linked WFO + WCVP)
+            id_ok = create_botanical_identity(
+                session, BotanicalIdentityCreate(scientific_name="Quercus recheckok")
+            )
+            _add_plant(session, id_ok)
+            taxonomy_service.confirm(
+                session,
+                id_ok.id,
+                TaxonomyLinkWrite(
+                    source_taxon_id=SP_OK,
+                    checksum=WFO_CHECKSUM,
+                    expected_version=None,
+                    identity_updated_at=id_ok.updated_at,
+                ),
+                wfo_src,
+                method="manual_confirm",
+            )
+            enrichment_service.confirm_link(
+                session, id_ok.id, "2001", wcvp_src.metadata().checksum, wcvp_src
+            )
+
+            # 2. refresh (stale catalog_selection link; preserves catalog_selection method - Q2)
+            id_refresh = create_botanical_identity(
+                session,
+                BotanicalIdentityCreate(
+                    scientific_name="Quercus recheckrefresh", common_name="Original common"
+                ),
+            )
+            _add_plant(session, id_refresh)
+            taxonomy_service.confirm(
+                session,
+                id_refresh.id,
+                TaxonomyLinkWrite(
+                    source_taxon_id=SP_REFRESH_STALE,
+                    checksum=WFO_CHECKSUM,
+                    expected_version=None,
+                    identity_updated_at=id_refresh.updated_at,
+                ),
+                wfo_src,
+                method="catalog_selection",
+            )
+            id_refresh.common_name = "Updated common"
+            id_refresh.updated_at = id_refresh.updated_at + timedelta(seconds=5)
+            session.flush()
+
+            # 3. link (unlinked exact accepted match; will trigger WCVP follow-up count - Q3)
+            id_link = create_botanical_identity(
+                session, BotanicalIdentityCreate(scientific_name="Quercus rechecklink")
+            )
+            _add_plant(session, id_link)
+
+            # 4. wcvp (WFO catalog_selection linked, no WCVP, empty native range -> applies range)
+            id_wcvp_empty = create_botanical_identity(
+                session, BotanicalIdentityCreate(scientific_name="Quercus recheckwcvpempty")
+            )
+            _add_plant(session, id_wcvp_empty)
+            taxonomy_service.confirm(
+                session,
+                id_wcvp_empty.id,
+                TaxonomyLinkWrite(
+                    source_taxon_id=SP_WCVP_EMPTY_RANGE,
+                    checksum=WFO_CHECKSUM,
+                    expected_version=None,
+                    identity_updated_at=id_wcvp_empty.updated_at,
+                ),
+                wfo_src,
+                method="catalog_selection",
+            )
+
+            # 5. wcvp with EXISTING native range (R4: never overwrite non-empty native ranges)
+            id_wcvp_keep = create_botanical_identity(
+                session, BotanicalIdentityCreate(scientific_name="Quercus recheckwcvpkeep")
+            )
+            _add_plant(session, id_wcvp_keep)
+            taxonomy_service.confirm(
+                session,
+                id_wcvp_keep.id,
+                TaxonomyLinkWrite(
+                    source_taxon_id=SP_WCVP_NONEMPTY_RANGE,
+                    checksum=WFO_CHECKSUM,
+                    expected_version=None,
+                    identity_updated_at=id_wcvp_keep.updated_at,
+                ),
+                wfo_src,
+                method="catalog_selection",
+            )
+            italy = session.scalar(
+                select(GeographicPlace).where(GeographicPlace.source_code == "IT").limit(1)
+            )
+            assert italy is not None
+            session.add(BotanicalProfile(botanical_identity_id=id_wcvp_keep.id))
+            session.flush()
+            session.add(
+                BotanicalProfileNativeRange(
+                    botanical_profile_id=id_wcvp_keep.id, geographic_place_id=italy.id
+                )
+            )
+            session.flush()
+
+            # 6. review: synonym, homonym, cultivar, no-match, synthetic Golden
+            id_syn = create_botanical_identity(
+                session, BotanicalIdentityCreate(scientific_name="Quercus rechecksyn")
+            )
+            _add_plant(session, id_syn)
+            id_hom = create_botanical_identity(
+                session, BotanicalIdentityCreate(scientific_name="Quercus recheckhomonym")
+            )
+            _add_plant(session, id_hom)
+            id_cult = create_botanical_identity(
+                session,
+                BotanicalIdentityCreate(
+                    scientific_name="Quercus rechecklink", cultivar_name="Fastigiata"
+                ),
+            )
+            _add_plant(session, id_cult)
+            id_nomatch = create_botanical_identity(
+                session, BotanicalIdentityCreate(scientific_name="Quercus totallymissing")
+            )
+            _add_plant(session, id_nomatch)
+            id_golden = create_botanical_identity(
+                session, BotanicalIdentityCreate(scientific_name="Golden recheck")
+            )
+            _add_plant(session, id_golden)
+
+            # 7. Unrepresented identity (only visible under scope="all", not "represented" - Q1)
+            id_unrep = create_botanical_identity(
+                session, BotanicalIdentityCreate(scientific_name="Quercus unrepnomatch")
+            )
+            session.commit()
+
+            assert id_wcvp_empty.id in _enrichment_review_identity_ids(session, [id_wcvp_empty.id])
+
+        rep_ids = [
+            str(item.id)
+            for item in (
+                id_ok,
+                id_refresh,
+                id_link,
+                id_wcvp_empty,
+                id_wcvp_keep,
+                id_syn,
+                id_hom,
+                id_cult,
+                id_nomatch,
+                id_golden,
+            )
+        ]
+
+        # Scope delta checks: represented (+10, excludes id_unrep) vs all (+11, includes id_unrep).
+        status_rep_full, _, body_rep_full = request(
+            "POST",
+            "/api/v1/taxonomy/recheck/preview",
+            body={"scope": "represented"},
+            headers=read_headers,
+        )
+        assert status_rep_full == 200
+        assert body_rep_full["counts"]["total"] - base_rep["counts"]["total"] == 10
+        assert str(id_unrep.id) not in {
+            item["identity_id"] for item in body_rep_full["review_items"]
+        }
+
+        status_all, _, body_all = request(
+            "POST",
+            "/api/v1/taxonomy/recheck/preview",
+            body={"scope": "all"},
+            headers=read_headers,
+        )
+        assert status_all == 200
+        assert body_all["counts"]["total"] - base_all["counts"]["total"] == 11
+        assert str(id_unrep.id) in {item["identity_id"] for item in body_all["review_items"]}
+
+        # Scoped preview for our 10 represented identities (isolated from any foreign DB rows).
+        status_rep, _, body = request(
+            "POST",
+            "/api/v1/taxonomy/recheck/preview",
+            body={"scope": "represented", "identity_ids": rep_ids},
             headers=read_headers,
         )
         assert status_rep == 200
@@ -347,16 +404,6 @@ def test_recheck_all_outcomes_apply_and_never_invariants(
         assert str(id_golden.id) in review_by_id
         assert str(id_unrep.id) not in review_by_id
 
-        # Preview all scope includes unrepresented identity (Q1)
-        status_all, _, body_all = request(
-            "POST",
-            "/api/v1/taxonomy/recheck/preview",
-            body={"scope": "all"},
-            headers=read_headers,
-        )
-        assert status_all == 200
-        assert body_all["counts"]["total"] == 11
-
         # Tampered actions rejected with 409 (R3)
         tampered_actions = list(body["actions"])
         tampered_actions[0] = {**tampered_actions[0], "target_wfo_id": "wfo-0000009999"}
@@ -367,12 +414,13 @@ def test_recheck_all_outcomes_apply_and_never_invariants(
                 "confirmation_token": body["confirmation_token"],
                 "outcomes": ["refresh", "link", "wcvp"],
                 "actions": tampered_actions,
+                "identity_ids": rep_ids,
             },
             headers=write_headers,
         )
         assert bad_status == 409
 
-        # Apply all selected outcomes
+        # Apply only our own seeded identities
         app_status, _, app_body = request(
             "POST",
             "/api/v1/taxonomy/recheck/apply",
@@ -380,6 +428,7 @@ def test_recheck_all_outcomes_apply_and_never_invariants(
                 "confirmation_token": body["confirmation_token"],
                 "outcomes": ["refresh", "link", "wcvp"],
                 "actions": body["actions"],
+                "identity_ids": rep_ids,
             },
             headers=write_headers,
         )
@@ -458,13 +507,15 @@ def test_recheck_apply_stale_between_preview_and_apply_commits_others(
         _add_plant(session, id_clean)
         session.commit()
 
+    own_ids = [str(id_changed.id), str(id_clean.id)]
+
     app.dependency_overrides[taxonomy_api.source_dependency] = lambda: wfo_src
     app.dependency_overrides[taxonomy_api.wcvp_source_dependency] = lambda: wcvp_src
     try:
         prev_status, _, prev = request(
             "POST",
             "/api/v1/taxonomy/recheck/preview",
-            body={"scope": "represented"},
+            body={"scope": "represented", "identity_ids": own_ids},
             headers=read_headers,
         )
         assert prev_status == 200
@@ -489,6 +540,7 @@ def test_recheck_apply_stale_between_preview_and_apply_commits_others(
                 "confirmation_token": prev["confirmation_token"],
                 "outcomes": ["link"],
                 "actions": prev["actions"],
+                "identity_ids": own_ids,
             },
             headers=write_headers,
         )
