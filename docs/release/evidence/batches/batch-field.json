@@ -1,0 +1,108 @@
+{
+  "base": "b5a1d7c538718b5e716adb1af7b255ec3cf53cfd",
+  "bootstrap": "b5a1d7c538718b5e716adb1af7b255ec3cf53cfd",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-field",
+  "reconciliation": {
+    "docs/progress.md": "Add the FIELD batch integration milestone with migration 0055, list the source milestones newest-first (FIELD-OUTBOX-001, TAXONOMY-004, DEPS-2026-12, FIELD-CAPTURE-001), and drop the duplicate DEPS-2026-12 milestone brought in through FIELD-OUTBOX-001.",
+    "docs/release/evidence/wf-04-batch-field.md": "Record FIELD batch source provenance, reviews and gates, the package.json/lockfile conflict fixed at the source (3979ee15), the TAXONOMY-004 coverage re-candidate (561df71e), migration 0055 and follow-ups."
+  },
+  "sources": [
+    {
+      "base": "b5a1d7c538718b5e716adb1af7b255ec3cf53cfd",
+      "branch": "fix/deps-2026-12",
+      "claim": "ee43a9c06a93",
+      "commits": [
+        "bb0e5936fbac19e0b7762e805bc9831bacc40b06"
+      ],
+      "evidence": [
+        "docs/develop/dependency-maintenance-baseline.md"
+      ],
+      "id": "DEPS-2026-12",
+      "merge": "9e2215bb027bdc72ea1d6ee26284811306f2465a",
+      "resolutions": [],
+      "reviewer": "claude-deps-2026-12-review",
+      "tip": "bb0e5936fbac19e0b7762e805bc9831bacc40b06",
+      "writer": "neon-deps-2026-12"
+    },
+    {
+      "base": "b5a1d7c538718b5e716adb1af7b255ec3cf53cfd",
+      "branch": "feat/taxonomy-004-recheck",
+      "claim": "69f19ec5f122",
+      "commits": [
+        "6ebbe05ca606a963a536912d81da15e46bfa474e",
+        "77c9ee773bd63bd2a7015cc9db230930834a2bec",
+        "1656004cc1ce833f4d7c7899c9376870617ec0f9",
+        "561df71e6f202e7b3bafd10cff954cdfefd0573c"
+      ],
+      "evidence": [
+        "docs/features/explore/collection-taxonomy.md"
+      ],
+      "id": "TAXONOMY-004",
+      "merge": "e7f090c9fdda0c6ff4a0f15cbab9d99cd3711bca",
+      "resolutions": [
+        "docs/progress.md"
+      ],
+      "reviewer": "claude-taxonomy-004-review",
+      "tip": "561df71e6f202e7b3bafd10cff954cdfefd0573c",
+      "writer": "neon-taxonomy-004"
+    },
+    {
+      "base": "b5a1d7c538718b5e716adb1af7b255ec3cf53cfd",
+      "branch": "feat/field-capture-001",
+      "claim": "493361eb4048",
+      "commits": [
+        "1a53d8ed23557ee13b6e6b0fe7057f8438ba30ca",
+        "071d237b1edc8266674f5d3340545fca8b48d0ea",
+        "2d0328a02b0ab3fe9d44670a5e1b5c74485eaca9",
+        "3057481b0255cc904b8eebe94017d36a0f9326c8",
+        "29a254f0fc7cf19e2c41c4b79fe3a361cccfa84f",
+        "c132f4395cc96b9b021c30d41535aa7786245373",
+        "e43346d26b43d60577ceaf5fac93fa2e25defdca",
+        "1b7d1ff1efd382d59b06f079df2c3aca0e55d472"
+      ],
+      "evidence": [
+        "docs/decisions/0018-field-capture.md"
+      ],
+      "id": "FIELD-CAPTURE-001",
+      "merge": "1c62175ac1fc32dfef0e6278fc8540651c19e3da",
+      "resolutions": [
+        "docs/progress.md"
+      ],
+      "reviewer": "claude-field-capture-001-review",
+      "tip": "1b7d1ff1efd382d59b06f079df2c3aca0e55d472",
+      "writer": "neon-field-capture-001"
+    },
+    {
+      "base": "b5a1d7c538718b5e716adb1af7b255ec3cf53cfd",
+      "branch": "feat/field-outbox-001",
+      "claim": "e2e2ea38186a",
+      "commits": [
+        "1a53d8ed23557ee13b6e6b0fe7057f8438ba30ca",
+        "071d237b1edc8266674f5d3340545fca8b48d0ea",
+        "2d0328a02b0ab3fe9d44670a5e1b5c74485eaca9",
+        "3057481b0255cc904b8eebe94017d36a0f9326c8",
+        "29a254f0fc7cf19e2c41c4b79fe3a361cccfa84f",
+        "c132f4395cc96b9b021c30d41535aa7786245373",
+        "e43346d26b43d60577ceaf5fac93fa2e25defdca",
+        "1b7d1ff1efd382d59b06f079df2c3aca0e55d472",
+        "5676dbf849bd3935aebe6e43931e13c55a486c33",
+        "bb0e5936fbac19e0b7762e805bc9831bacc40b06",
+        "3979ee15d3ac7a9bfd6760bf55976f4381fb3d0c"
+      ],
+      "evidence": [
+        "docs/decisions/0019-field-capture-offline-outbox.md"
+      ],
+      "id": "FIELD-OUTBOX-001",
+      "merge": "5f79c3673553ed331338b87b9eaed7a742a2c54f",
+      "resolutions": [
+        "docs/progress.md"
+      ],
+      "reviewer": "claude-field-outbox-001-review",
+      "tip": "3979ee15d3ac7a9bfd6760bf55976f4381fb3d0c",
+      "writer": "neon-field-outbox-001"
+    }
+  ],
+  "summary": "Field capture with offline queue, taxonomy recheck, dependency updates",
+  "version": 1
+}
