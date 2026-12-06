@@ -2,6 +2,55 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), and milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-06 — Bulk taxonomy recheck ("Recheck all") (`TAXONOMY-004`)
+
+- On `feat/taxonomy-004-recheck` from `origin/main` `b5a1d7c5` (writer `neon-taxonomy-004`; no
+  Alembic migration; `TAXONOMY-004` registered right after `TAXONOMY-003` in `docs/features.json`
+  as `implemented` and in `docs/release/scope-v1.json` as `best-effort`; documented in
+  [collection-taxonomy.md](features/explore/collection-taxonomy.md)).
+- **Backend**:
+  - Added synchronous `POST /api/v1/taxonomy/recheck/preview` (owner-only) and
+    `POST /api/v1/taxonomy/recheck/apply` (owner + CSRF) in `backend/src/florabase/taxonomy/api.py`,
+    backed by `backend/src/florabase/taxonomy/recheck.py` and schemas in
+    `backend/src/florabase/taxonomy/schemas.py`.
+  - Reuses `florabase.botanical_matching` (`discover_and_classify` + shared
+    `is_synthetic_golden_candidate` extracted in `botanical_matching/classifier.py` and reused by
+    `reference_catalog/bulk.py`), `taxonomy.service.confirm`, and
+    `native_range_enrichment.service.{confirm_link,propose,apply}`.
+  - Produces orthogonal per-identity outcomes (`ok`, `refresh`, `link`, `wcvp`, `review`,
+    `unavailable`) with a 5,000-identity cap (HTTP 409 suggesting `represented` when `"all"`
+    exceeds the cap), stateless 15-minute HMAC confirmation token bound to session, snapshot
+    checksums, and canonical actions, and per-identity commit with canonical lock ordering
+    (`GeographicPlace` before `BotanicalIdentity`).
+  - Preserves existing `evidence.method` on `refresh` while recording `evidence.last_recheck`
+    (`method: "bulk_recheck"`, timestamp, WFO version); writes `method: "bulk_recheck"` only on
+    new `link` confirmations; never mutates names, merges identities, deletes links, or overwrites
+    non-empty native ranges (ADR 0016); reports `wcvp_follow_up_count` after Apply; refused in
+    `FLORABASE_DEMO_READONLY=true`.
+  - Regenerated `backend/openapi.json` and `frontend/src/api/schema.d.ts` (`make api-check` clean).
+- **Frontend**:
+  - Added `frontend/src/taxonomy/TaxonomyRecheckDialog.tsx` and API client helpers in
+    `frontend/src/taxonomy/api.ts` (scope summary, counts, outcome toggles, expandable review list
+    with `#/botanical-identities/<id>?tab=taxonomy` deep links, 250-row client chunking for large
+    collections, and post-apply WCVP follow-up **Recheck again** flow).
+  - Wired **Recheck all** buttons in `frontend/src/taxonomy/TaxonomyScreen.tsx` (`scope:
+    "represented"`) and `frontend/src/settings/DataSourcesScreen.tsx` (`scope: "all"`, when WFO is
+    available), hidden in demo read-only mode, with EN catalog entries in
+    `frontend/src/i18n/locales/en/{taxonomy,settings}.json`.
+- **Tests & checks**:
+  - Backend: `ruff check .`, `ruff format --check .` (545 files), `mypy` (483 files), full unit
+    suite `pytest --ignore=tests/integration` (1,631 passed, 90.10% coverage including new
+    `backend/tests/test_taxonomy_recheck_unit.py`), and PostgreSQL integration tests
+    `./scripts/test-integration.sh` on `test_taxonomy_recheck_integration.py` (3 passed) plus
+    `test_taxonomy.py` and `test_reference_catalog_integration.py` (11 passed).
+  - Frontend: `tsc -b`, `eslint . --max-warnings 0`, `prettier --check .`, and full Vitest suite
+    (187 files / 1,753 tests passed including new
+    `frontend/src/taxonomy/TaxonomyRecheckDialog.test.tsx`).
+  - Repo & contract checks: `make api-check`, `scripts/check-features.py` (225 features),
+    `scripts/check-doc-links.py` (460 docs), `scripts/test-verification-impact.py` (46 passed),
+    `scripts/test-beta-runtime.py` (23 passed), and `git diff --check`.
+  - Registered new test files in `scripts/verification-impact.json`.
+
 ## 2026-12-05 — v0.1.0-beta.12 release preparation
 
 - On `docs/release-beta-12` from `origin/main` `7aad81fd` (writer `neon-release-beta12`; no product

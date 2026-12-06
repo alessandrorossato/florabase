@@ -17277,6 +17277,280 @@
         "title": "ReceivedOn",
         "type": "object"
       },
+      "RecheckActionItem": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_wfo_version": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Wfo Version"
+          },
+          "identity_id": {
+            "format": "uuid",
+            "title": "Identity Id",
+            "type": "string"
+          },
+          "identity_updated_at": {
+            "format": "date-time",
+            "title": "Identity Updated At",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "refresh",
+              "link",
+              "wcvp"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "target_wcvp_id": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Wcvp Id"
+          },
+          "target_wfo_id": {
+            "anyOf": [
+              {
+                "pattern": "^wfo-[0-9]{10}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Wfo Id"
+          }
+        },
+        "required": [
+          "identity_id",
+          "outcome",
+          "identity_updated_at"
+        ],
+        "title": "RecheckActionItem",
+        "type": "object"
+      },
+      "RecheckApplyEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "identity_id": {
+            "format": "uuid",
+            "title": "Identity Id",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "native_range_applied": {
+            "default": 0,
+            "title": "Native Range Applied",
+            "type": "integer"
+          },
+          "outcome": {
+            "enum": [
+              "refresh",
+              "link",
+              "wcvp"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "applied",
+              "skipped_changed",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "identity_id",
+          "outcome",
+          "status"
+        ],
+        "title": "RecheckApplyEntry",
+        "type": "object"
+      },
+      "RecheckCandidateHint": {
+        "additionalProperties": false,
+        "properties": {
+          "accepted_scientific_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted Scientific Name"
+          },
+          "authorship": {
+            "title": "Authorship",
+            "type": "string"
+          },
+          "external_id": {
+            "title": "External Id",
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "wfo",
+              "wcvp_v16"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "string"
+          },
+          "scientific_name": {
+            "title": "Scientific Name",
+            "type": "string"
+          },
+          "taxonomic_status": {
+            "title": "Taxonomic Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "external_id",
+          "scientific_name",
+          "authorship",
+          "rank",
+          "taxonomic_status"
+        ],
+        "title": "RecheckCandidateHint",
+        "type": "object"
+      },
+      "RecheckCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "link": {
+            "default": 0,
+            "title": "Link",
+            "type": "integer"
+          },
+          "ok": {
+            "default": 0,
+            "title": "Ok",
+            "type": "integer"
+          },
+          "refresh": {
+            "default": 0,
+            "title": "Refresh",
+            "type": "integer"
+          },
+          "review": {
+            "default": 0,
+            "title": "Review",
+            "type": "integer"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "wcvp": {
+            "default": 0,
+            "title": "Wcvp",
+            "type": "integer"
+          }
+        },
+        "title": "RecheckCounts",
+        "type": "object"
+      },
+      "RecheckReviewItem": {
+        "additionalProperties": false,
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/RecheckCandidateHint"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "common_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Common Name"
+          },
+          "cultivar_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cultivar Name"
+          },
+          "display_label": {
+            "title": "Display Label",
+            "type": "string"
+          },
+          "identity_id": {
+            "format": "uuid",
+            "title": "Identity Id",
+            "type": "string"
+          },
+          "reason_code": {
+            "title": "Reason Code",
+            "type": "string"
+          },
+          "reason_sentence": {
+            "title": "Reason Sentence",
+            "type": "string"
+          },
+          "scientific_name": {
+            "title": "Scientific Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "identity_id",
+          "display_label",
+          "scientific_name",
+          "reason_code",
+          "reason_sentence"
+        ],
+        "title": "RecheckReviewItem",
+        "type": "object"
+      },
       "ReconciliationConflictResponse": {
         "additionalProperties": false,
         "properties": {
@@ -23524,12 +23798,23 @@
             "title": "Identity Updated At",
             "type": "string"
           },
+          "last_recheck": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaxonomyRecheckAudit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "method": {
             "anyOf": [
               {
                 "enum": [
                   "manual_confirm",
-                  "catalog_selection"
+                  "catalog_selection",
+                  "bulk_recheck"
                 ],
                 "type": "string"
               },
@@ -23819,6 +24104,256 @@
           "identities"
         ],
         "title": "TaxonomyNodeDetail",
+        "type": "object"
+      },
+      "TaxonomyRecheckApplyRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/RecheckActionItem"
+            },
+            "maxItems": 5000,
+            "title": "Actions",
+            "type": "array"
+          },
+          "confirmation_token": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Confirmation Token",
+            "type": "string"
+          },
+          "outcomes": {
+            "items": {
+              "enum": [
+                "refresh",
+                "link",
+                "wcvp"
+              ],
+              "type": "string"
+            },
+            "title": "Outcomes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "confirmation_token"
+        ],
+        "title": "TaxonomyRecheckApplyRequest",
+        "type": "object"
+      },
+      "TaxonomyRecheckApplyResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "applied": {
+            "default": 0,
+            "title": "Applied",
+            "type": "integer"
+          },
+          "failed": {
+            "default": 0,
+            "title": "Failed",
+            "type": "integer"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/RecheckApplyEntry"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "skipped_changed": {
+            "default": 0,
+            "title": "Skipped Changed",
+            "type": "integer"
+          },
+          "wcvp_follow_up_count": {
+            "default": 0,
+            "title": "Wcvp Follow Up Count",
+            "type": "integer"
+          }
+        },
+        "title": "TaxonomyRecheckApplyResponse",
+        "type": "object"
+      },
+      "TaxonomyRecheckAudit": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "method": {
+            "const": "bulk_recheck",
+            "default": "bulk_recheck",
+            "title": "Method",
+            "type": "string"
+          },
+          "wfo_version": {
+            "title": "Wfo Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "wfo_version"
+        ],
+        "title": "TaxonomyRecheckAudit",
+        "type": "object"
+      },
+      "TaxonomyRecheckPreviewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "identity_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 5000,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Identity Ids"
+          },
+          "scope": {
+            "default": "represented",
+            "enum": [
+              "represented",
+              "all"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "title": "TaxonomyRecheckPreviewRequest",
+        "type": "object"
+      },
+      "TaxonomyRecheckPreviewResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/RecheckActionItem"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
+          "confirmation_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmation Token"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/RecheckCounts"
+          },
+          "review_items": {
+            "items": {
+              "$ref": "#/components/schemas/RecheckReviewItem"
+            },
+            "title": "Review Items",
+            "type": "array"
+          },
+          "scope": {
+            "enum": [
+              "represented",
+              "all"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "source_available": {
+            "title": "Source Available",
+            "type": "boolean"
+          },
+          "source_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Message"
+          },
+          "source_preparing": {
+            "default": false,
+            "title": "Source Preparing",
+            "type": "boolean"
+          },
+          "wcvp_available": {
+            "default": false,
+            "title": "Wcvp Available",
+            "type": "boolean"
+          },
+          "wcvp_checksum": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wcvp Checksum"
+          },
+          "wcvp_preparing": {
+            "default": false,
+            "title": "Wcvp Preparing",
+            "type": "boolean"
+          },
+          "wcvp_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wcvp Version"
+          },
+          "wfo_checksum": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wfo Checksum"
+          },
+          "wfo_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wfo Version"
+          }
+        },
+        "required": [
+          "scope",
+          "source_available",
+          "counts"
+        ],
+        "title": "TaxonomyRecheckPreviewResponse",
         "type": "object"
       },
       "TaxonomyRelated": {
@@ -47173,6 +47708,126 @@
         "summary": "System References",
         "tags": [
           "system"
+        ]
+      }
+    },
+    "/api/v1/taxonomy/recheck/apply": {
+      "post": {
+        "operationId": "applyTaxonomyRecheck",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaxonomyRecheckApplyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxonomyRecheckApplyResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Recheck Apply",
+        "tags": [
+          "taxonomy"
+        ]
+      }
+    },
+    "/api/v1/taxonomy/recheck/preview": {
+      "post": {
+        "operationId": "previewTaxonomyRecheck",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaxonomyRecheckPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxonomyRecheckPreviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Recheck Preview",
+        "tags": [
+          "taxonomy"
         ]
       }
     },

@@ -2,8 +2,10 @@ import { useEffect, useState } from "react";
 
 import { isExpectedAuthCancellation } from "../auth/api";
 import { useOptionalAuth } from "../auth/context";
+import { ActionButton } from "../components/Action";
 import { PageHeader } from "../components/ReferenceUI";
 import { Page } from "../components/WorkspaceUI";
+import { TaxonomyRecheckDialog } from "../taxonomy/TaxonomyRecheckDialog";
 import {
   getSystemReferences,
   type ReferenceSetupIndexStatus,
@@ -84,9 +86,12 @@ function statusTone(index: ReferenceSetupIndexStatus): string {
 export function DataSourcesScreen() {
   const auth = useOptionalAuth();
   const isAuthenticated = auth?.state.status === "authenticated";
+  const demoReadOnly =
+    auth?.state.status === "authenticated" && auth.state.session.demo_readonly;
   const capability = auth?.capability;
   const [references, setReferences] = useState<SystemReferences | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
+  const [recheckOpen, setRecheckOpen] = useState(false);
   const loadingStatus =
     isAuthenticated && references === null && statusError === null;
 
@@ -143,12 +148,23 @@ export function DataSourcesScreen() {
                 <dl className="reference-status-list">
                   <div className="reference-status-row">
                     <dt>{t("dataSourcesScreen.worldFloraOnlineWfoRelease")}</dt>
-                    <dd>
+                    <dd className="reference-status-actions">
                       <span
                         className={`reference-status-badge reference-status-badge--${statusTone(references.wfo)}`}
                       >
                         {references.wfo.status}
                       </span>
+                      {!demoReadOnly && references.wfo.available && (
+                        <ActionButton
+                          variant="secondary"
+                          icon="refresh"
+                          onClick={() => {
+                            setRecheckOpen(true);
+                          }}
+                        >
+                          {t("dataSourcesScreen.recheckAll")}
+                        </ActionButton>
+                      )}
                     </dd>
                   </div>
                   <div className="reference-status-row">
@@ -238,6 +254,14 @@ export function DataSourcesScreen() {
           </ul>
         </section>
       </div>
+      {recheckOpen && !demoReadOnly && (
+        <TaxonomyRecheckDialog
+          scope="all"
+          onClose={() => {
+            setRecheckOpen(false);
+          }}
+        />
+      )}
     </Page>
   );
 }

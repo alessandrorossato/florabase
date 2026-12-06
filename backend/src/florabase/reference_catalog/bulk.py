@@ -16,6 +16,7 @@ from florabase.botanical_identities.service import (
 from florabase.botanical_matching.classifier import (
     classify_provider_candidates,
     combine_identity_outcomes,
+    is_synthetic_golden_candidate,
     wcvp_record_to_evidence,
     wfo_candidate_to_evidence,
 )
@@ -96,9 +97,7 @@ def _select_wcvp_exact_candidates(
 
 
 def _is_synthetic_golden(candidate: CandidateEvidence) -> bool:
-    return candidate.authorship.strip() == "Golden" or candidate.scientific_name.startswith(
-        "Golden "
-    )
+    return is_synthetic_golden_candidate(candidate)
 
 
 def _classify_resolved_against_wcvp(

@@ -8,6 +8,14 @@ export type Identity = components["schemas"]["TaxonomyIdentity"];
 export type IdentityTaxonomy = components["schemas"]["IdentityTaxonomy"];
 export type Candidate = components["schemas"]["WfoCandidate"];
 export type LinkWrite = components["schemas"]["TaxonomyLinkWrite"];
+export type RecheckScope = "represented" | "all";
+export type RecheckActionOutcome = "refresh" | "link" | "wcvp";
+export type RecheckPreviewResponse =
+  components["schemas"]["TaxonomyRecheckPreviewResponse"];
+export type RecheckApplyRequest =
+  components["schemas"]["TaxonomyRecheckApplyRequest"];
+export type RecheckApplyResponse =
+  components["schemas"]["TaxonomyRecheckApplyResponse"];
 export function getTree(
   state: TaxonomyState,
   capability: ProtectedRequestCapability,
@@ -74,4 +82,29 @@ export function searchNames(
     `/api/v1/explore/taxonomy/candidates?${new URLSearchParams({ q })}`,
     { capability, signal },
   );
+}
+export function previewTaxonomyRecheck(
+  payload: components["schemas"]["TaxonomyRecheckPreviewRequest"],
+  capability: ProtectedRequestCapability,
+  signal?: AbortSignal,
+): Promise<RecheckPreviewResponse> {
+  return requestJson("/api/v1/taxonomy/recheck/preview", {
+    capability,
+    signal,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+export function applyTaxonomyRecheck(
+  payload: RecheckApplyRequest,
+  csrf: string,
+  capability: ProtectedRequestCapability,
+): Promise<RecheckApplyResponse> {
+  return requestJson("/api/v1/taxonomy/recheck/apply", {
+    capability,
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+    body: JSON.stringify(payload),
+  });
 }
