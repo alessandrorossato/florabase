@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en" data-appearance="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Today on Phone — MOBILE-UX-001</title>
+  <link rel="stylesheet" href="tokens-shared.css">
+  <script>
+    const t = new URLSearchParams(location.search).get("theme");
+    if (t === "dark" || t === "light") document.documentElement.dataset.appearance = t;
+  </script>
+  <style>
+    .kpi-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .kpi-box { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 9px 10px; }
+    .kpi-box--warn { background: var(--warning-subtle); border-color: var(--warning); }
+    .kpi-num { font-family: var(--font-data); font-size: 22px; font-weight: 600; line-height: 1.1; }
+    .task-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+    .check-btn { width: 44px; height: 44px; border-radius: 10px; border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--primary); display: flex; align-items: center; justify-content: center; flex: 0 0 auto; }
+    .outbox-bar { background: var(--warning-subtle); border: 1px solid var(--warning); border-radius: 10px; padding: 9px 12px; display: flex; align-items: center; gap: 10px; color: var(--warning-text); }
+  </style>
+</head>
+<body>
+  <div class="phone-screen" role="application" aria-label="Today on phone">
+    <div class="status-bar"><span>09:41</span><span>5G · 88%</span></div>
+    <header class="m-topbar">
+      <div class="m-topbar__brand">
+        <span style="width:24px;height:24px;border-radius:6px;background:var(--primary);display:inline-flex;align-items:center;justify-content:center;color:var(--on-primary);font-size:13px;font-weight:700;">F</span>
+        <span class="m-topbar__title">Today</span>
+      </div>
+      <div class="m-topbar__actions">
+        <span class="dep-tag" style="background:rgb(255 255 255/12%);color:var(--rail-text);border-color:transparent;">[ENTRY-FLOW]</span>
+        <button class="icon-btn" aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+        <button class="icon-btn" aria-label="Scan QR label"><svg viewBox="0 0 24 24"><path d="M4 7V4h3M20 7V4h-3M4 17v3h3M20 17v3h-3M7 12h10"/></svg></button>
+      </div>
+    </header>
+
+    <main class="m-body">
+      <div style="display:flex;align-items:baseline;justify-content:space-between;">
+        <div>
+          <p class="eyebrow">Sun, 6 December 2026</p>
+          <h1 class="h1-serif" style="margin-top:2px;">Good morning</h1>
+        </div>
+        <a href="#schedule" class="small" style="color:var(--primary);font-weight:600;text-decoration:none;">Schedule ›</a>
+      </div>
+
+      <!-- Offline outbox banner (only shown when queue > 0) -->
+      <div class="outbox-bar">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 20h16"/></svg>
+        <div style="flex:1;min-width:0;">
+          <div style="font-weight:600;font-size:13px;">2 field captures waiting to sync</div>
+          <div style="font-size:11.5px;opacity:.9;">Saved offline with photo &amp; GPS · [OUTBOX]</div>
+        </div>
+        <span style="font-weight:700;font-size:12.5px;">View ›</span>
+      </div>
+
+      <!-- Compact 3-up schedule summary -->
+      <div class="kpi-3">
+        <div class="kpi-box kpi-box--warn">
+          <div class="kpi-num" style="color:var(--warning-text);">4</div>
+          <div class="small" style="color:var(--warning-text);font-weight:600;">Overdue</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-num" style="color:var(--primary);">2</div>
+          <div class="small muted">Due today</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-num">5</div>
+          <div class="small muted">Next 7 days</div>
+        </div>
+      </div>
+
+      <!-- Actionable task list with 44px 1-tap complete -->
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <p class="eyebrow">Next work</p>
+          <span class="small muted">Tap check to complete</span>
+        </div>
+        <div class="card-group">
+          <div class="task-row">
+            <button class="check-btn" aria-label="Mark Water seedlings done">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>
+            </button>
+            <div class="record-row__info">
+              <div style="font-weight:600;font-size:14px;">Water bench B seedlings</div>
+              <div class="record-row__sub"><span class="sci">Cyclamen hederifolium</span> · Tray 14</div>
+            </div>
+            <span class="badge badge--warning">2d late</span>
+          </div>
+          <div class="task-row row-divider">
+            <button class="check-btn" aria-label="Mark Check germination done">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>
+            </button>
+            <div class="record-row__info">
+              <div style="font-weight:600;font-size:14px;">Check cold stratification</div>
+              <div class="record-row__sub"><span class="sci">Gentiana acaulis</span> · Lot #204</div>
+            </div>
+            <span class="badge badge--success">Today</span>
+          </div>
+          <div class="task-row row-divider">
+            <button class="check-btn" aria-label="Mark Repot cuttings done">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>
+            </button>
+            <div class="record-row__info">
+              <div style="font-weight:600;font-size:14px;">Pot on rooted cuttings</div>
+              <div class="record-row__sub"><span class="sci">Salvia officinalis</span> · Bench A</div>
+            </div>
+            <span class="badge badge--success">Today</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ENTRY-FLOW-001 mirrored Quick Record grid -->
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <p class="eyebrow">Quick record</p>
+          <span class="small" style="color:var(--primary);font-weight:600;">All 12 flows ›</span>
+        </div>
+        <div class="choice-grid">
+          <div class="choice-tile choice-tile--accent">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            <div class="choice-tile__label">Collected in the wild</div>
+          </div>
+          <div class="choice-tile">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="1.8"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+            <div class="choice-tile__label">Something happened</div>
+          </div>
+          <div class="choice-tile">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="1.8"><path d="M7 20h10M12 20V10M12 10C12 6 8 4 5 5c0 4 3 6 7 5ZM12 12c0-4 4-6 7-5 0 4-3 6-7 5Z"/></svg>
+            <div class="choice-tile__label">I sowed seeds</div>
+          </div>
+          <div class="choice-tile">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="1.8"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+            <div class="choice-tile__label">I moved something</div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <nav class="m-bottombar" aria-label="Primary navigation">
+      <a class="tab-item tab-item--active" aria-current="page" href="#today"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2"/></svg><span>Today</span></a>
+      <a class="tab-item" href="#collection"><svg viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Z"/></svg><span>Collection</span></a>
+      <a class="tab-item tab-item--record" href="#record"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Record</span></a>
+      <a class="tab-item" href="#activity"><span class="tab-badge">2</span><svg viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg><span>Activity</span></a>
+      <a class="tab-item" href="#more"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/></svg><span>More</span></a>
+    </nav>
+  </div>
+</body>
+</html>

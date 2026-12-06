@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en" data-appearance="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Multi-Plant Journal Entry — MOBILE-UX-001</title>
+  <link rel="stylesheet" href="tokens-shared.css">
+  <script>
+    const params = new URLSearchParams(location.search);
+    const t = params.get("theme");
+    if (t === "dark" || t === "light") document.documentElement.dataset.appearance = t;
+    window.addEventListener("DOMContentLoaded", () => {
+      if (params.get("step") === "sheet") {
+        document.getElementById("event-sheet").style.display = "flex";
+      }
+    });
+  </script>
+  <style>
+    .sel-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--surface); }
+    .sel-row--checked { background: var(--primary-subtle); }
+    .chk { width: 24px; height: 24px; border-radius: 6px; border: 2px solid var(--border-strong); display: flex; align-items: center; justify-content: center; flex: 0 0 auto; background: var(--surface); }
+    .chk--on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+    .ev-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .ev-chip { min-height: 44px; padding: 6px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface); font-size: 12.5px; font-weight: 600; display: flex; align-items: center; justify-content: center; text-align: center; }
+    .ev-chip--on { background: var(--primary-subtle); border-color: var(--primary); color: var(--primary); }
+  </style>
+</head>
+<body>
+  <div class="phone-screen" role="application" aria-label="Multi-plant Journal selection on phone">
+    <div class="status-bar"><span>09:45</span><span>5G · 88%</span></div>
+    <!-- Selection-mode top bar -->
+    <header class="m-topbar" style="background:var(--primary);color:var(--on-primary);">
+      <button class="icon-btn" aria-label="Exit selection"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      <div class="m-topbar__title" style="font-size:18px;">3 selected</div>
+      <div class="m-topbar__actions">
+        <span class="dep-tag" style="background:rgb(255 255 255/18%);color:var(--on-primary);border-color:transparent;">[ENTRY-FLOW]</span>
+        <button class="btn btn--quiet" style="color:var(--on-primary);min-height:44px;padding:0 10px;font-size:13px;">Select all</button>
+      </div>
+    </header>
+
+    <main class="m-body m-body--tight">
+      <h1 class="eyebrow" style="margin:0;">Tap plants to include (or long-press any card)</h1>
+      <div class="card-group">
+        <div class="sel-row sel-row--checked">
+          <div class="chk chk--on"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></div>
+          <div class="thumb thumb--photo-1" style="width:48px;height:48px;"></div>
+          <div class="record-row__info">
+            <div class="record-row__title">Terrace sage #04</div>
+            <div class="record-row__sub"><span class="sci">Salvia officinalis</span> · Bench A</div>
+          </div>
+        </div>
+        <div class="sel-row sel-row--checked row-divider">
+          <div class="chk chk--on"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></div>
+          <div class="thumb thumb--photo-2" style="width:48px;height:48px;"></div>
+          <div class="record-row__info">
+            <div class="record-row__title">Golden mix j0036</div>
+            <div class="record-row__sub"><span class="sci">Achillea millefolium</span> · Bench A</div>
+          </div>
+        </div>
+        <div class="sel-row sel-row--checked row-divider">
+          <div class="chk chk--on"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></div>
+          <div class="thumb" style="width:48px;height:48px;"></div>
+          <div class="record-row__info">
+            <div class="record-row__title">Woodland cyclamen pot</div>
+            <div class="record-row__sub"><span class="sci">Cyclamen hederifolium</span> · Bench A</div>
+          </div>
+        </div>
+        <div class="sel-row row-divider">
+          <div class="chk"></div>
+          <div class="thumb thumb--photo-3" style="width:48px;height:48px;"></div>
+          <div class="record-row__info">
+            <div class="record-row__title">Alpine gentian #11</div>
+            <div class="record-row__sub"><span class="sci">Gentiana acaulis</span> · Cold frame B</div>
+          </div>
+        </div>
+        <div class="sel-row row-divider">
+          <div class="chk"></div>
+          <div class="thumb" style="width:48px;height:48px;"></div>
+          <div class="record-row__info">
+            <div class="record-row__title">Kitchen rosemary cutting</div>
+            <div class="record-row__sub"><span class="sci">Salvia rosmarinus</span> · South sill</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Inline preview of the Journal entry step -->
+      <div class="card" style="background:var(--surface-subtle);border-style:dashed;">
+        <p class="eyebrow" style="margin-bottom:6px;">Next step: Log event on 3 plants</p>
+        <div class="ev-grid">
+          <span class="ev-chip ev-chip--on">Watered</span>
+          <span class="ev-chip">Fertilised</span>
+          <span class="ev-chip">Pruned</span>
+          <span class="ev-chip">Potted on</span>
+          <span class="ev-chip">Pest / Issue</span>
+          <span class="ev-chip">Note</span>
+        </div>
+        <p class="small muted" style="margin:8px 0 0;">Today (6 Dec) pre-selected · Optional note &amp; photo · One confirmation for all 3 plants.</p>
+      </div>
+    </main>
+
+    <!-- Sticky multi-select action bar -->
+    <footer class="sticky-cta">
+      <button class="btn btn--primary" style="flex:1;">
+        <svg viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+        Log event (3)
+      </button>
+      <button class="btn" style="flex:0 0 104px;">
+        <svg viewBox="0 0 24 24"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+        Move
+      </button>
+    </footer>
+
+    <!-- Step 2 bottom sheet (?step=sheet) -->
+    <div id="event-sheet" class="sheet-backdrop" style="display:none;">
+      <section class="sheet" aria-labelledby="ev-title">
+        <div class="sheet__handle"></div>
+        <div class="sheet__header">
+          <div>
+            <h2 id="ev-title" class="h2-serif" style="font-size:19px;">Log event on 3 plants</h2>
+            <div class="small muted">Terrace sage #04, Golden mix j0036 + 1 more</div>
+          </div>
+          <button class="icon-btn" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+        </div>
+        <div class="sheet__body">
+          <div class="field">
+            <span class="field__label">What happened?</span>
+            <div class="ev-grid">
+              <span class="ev-chip ev-chip--on">Watered</span>
+              <span class="ev-chip">Fertilised</span>
+              <span class="ev-chip">Pruned</span>
+              <span class="ev-chip">Potted on</span>
+              <span class="ev-chip">Flowering</span>
+              <span class="ev-chip">Pest / Issue</span>
+            </div>
+          </div>
+          <div class="field">
+            <span class="field__label">Date</span>
+            <div class="field__input mono">2026-12-06 <span class="badge badge--success">Today</span></div>
+          </div>
+          <div class="field">
+            <span class="field__label">Note (optional)</span>
+            <div class="field__input" style="color:var(--text-muted);">Rainwater soak on Bench A…</div>
+          </div>
+        </div>
+        <div class="sheet__footer">
+          <button class="btn btn--primary btn--full">Save event for 3 plants</button>
+        </div>
+      </section>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en" data-appearance="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Field Capture & Offline Outbox — MOBILE-UX-001</title>
+  <link rel="stylesheet" href="tokens-shared.css">
+  <script>
+    const t = new URLSearchParams(location.search).get("theme");
+    if (t === "dark" || t === "light") document.documentElement.dataset.appearance = t;
+  </script>
+  <style>
+    .offline-strip { background: var(--warning-subtle); color: var(--warning-text); padding: 8px 14px; font-size: 12.5px; font-weight: 600; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--warning); }
+    .capture-hero { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .cam-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .outbox-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+  </style>
+</head>
+<body>
+  <div class="phone-screen" role="application" aria-label="Field capture and offline outbox">
+    <div class="status-bar"><span>11:18</span><span>No signal · GPS OK</span></div>
+    <header class="m-topbar">
+      <button class="icon-btn" aria-label="Back"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
+      <div class="m-topbar__title" style="font-size:19px;">Field capture</div>
+      <div class="m-topbar__actions">
+        <span class="dep-tag" style="background:rgb(255 255 255/12%);color:var(--rail-text);border-color:transparent;">[OUTBOX]</span>
+      </div>
+    </header>
+
+    <div class="offline-strip" role="status">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.6M19 13a10 10 0 0 0-3.2-2"/></svg>
+      <span>Offline · Captures save locally &amp; sync automatically</span>
+    </div>
+
+    <main class="m-body">
+      <!-- Camera + GPS first capture card -->
+      <section class="capture-hero">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <h1 class="h2-serif" style="font-size:19px;">New wild collection</h1>
+          <span class="badge badge--success"><span class="dot"></span> GPS 46.512°N, 11.348°E (±6 m)</span>
+        </div>
+        <div class="cam-row">
+          <button class="btn btn--primary">
+            <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            Take photo
+          </button>
+          <button class="btn">
+            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+            From gallery
+          </button>
+        </div>
+        <div class="field__input" style="color:var(--text-muted);min-height:42px;">Species (optional — identify later)</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <span class="badge badge--success">Seeds</span>
+          <span class="badge badge--neutral">Cuttings</span>
+          <span class="badge badge--neutral">Whole plant</span>
+          <span class="badge badge--neutral">Sighting only</span>
+        </div>
+        <button class="btn btn--subtle btn--full">Save to Outbox (offline)</button>
+      </section>
+
+      <!-- Outbox Queue showing all 4 states -->
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <p class="eyebrow">Field Outbox (IndexedDB · 4 items)</p>
+          <button class="btn btn--quiet" style="min-height:32px;padding:0 6px;font-size:12.5px;">Sync now</button>
+        </div>
+        <div class="card-group">
+          <!-- Pending -->
+          <div class="outbox-row">
+            <div class="thumb thumb--photo-1" style="width:48px;height:48px;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Z"/></svg>
+            </div>
+            <div class="record-row__info">
+              <div style="font-weight:600;font-size:13.5px;">Unidentified alpine aster</div>
+              <div class="record-row__sub mono">11:14 · 46.512°N, 11.348°E · 2 photos</div>
+            </div>
+            <span class="badge badge--warning">Pending</span>
+          </div>
+
+          <!-- Sending -->
+          <div class="outbox-row row-divider">
+            <div class="thumb thumb--photo-2" style="width:48px;height:48px;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 20h16"/></svg>
+            </div>
+            <div class="record-row__info">
+              <div style="font-weight:600;font-size:13.5px;"><span class="sci">Saxifraga paniculata</span></div>
+              <div class="record-row__sub mono">10:42 · Uploading 1.8 MiB…</div>
+            </div>
+            <span class="badge badge--info">Sending</span>
+          </div>
+
+          <!-- Error with Retry -->
+          <div class="outbox-row row-divider" style="background:var(--danger-subtle);">
+            <div class="thumb thumb--photo-3" style="width:48px;height:48px;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+            </div>
+            <div class="record-row__info">
+              <div style="font-weight:600;font-size:13.5px;"><span class="sci">Campanula cochleariifolia</span></div>
+              <div class="record-row__sub" style="color:var(--danger);">Timeout — same idempotency key</div>
+            </div>
+            <button class="btn" style="min-height:36px;padding:0 10px;font-size:12.5px;border-color:var(--danger);color:var(--danger);">Retry</button>
+          </div>
+
+          <!-- Sent -->
+          <div class="outbox-row row-divider" style="opacity:.78;">
+            <div class="thumb" style="width:48px;height:48px;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>
+            </div>
+            <div class="record-row__info">
+              <div style="font-weight:600;font-size:13.5px;"><span class="sci">Gentiana verna</span> · Seed lot</div>
+              <div class="record-row__sub mono">09:30 · Synced · Open record ›</div>
+            </div>
+            <span class="badge badge--success">Sent</span>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Bottom bar shows pending badge (2 = Pending + Error) on Activity tab -->
+    <nav class="m-bottombar" aria-label="Primary navigation">
+      <a class="tab-item" href="#today"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg><span>Today</span></a>
+      <a class="tab-item" href="#collection"><svg viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Z"/></svg><span>Collection</span></a>
+      <a class="tab-item tab-item--record" href="#record"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Record</span></a>
+      <a class="tab-item tab-item--active" aria-current="page" href="#activity"><span class="tab-badge" aria-label="2 pending captures">2</span><svg viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg><span>Activity</span></a>
+      <a class="tab-item" href="#more"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/></svg><span>More</span></a>
+    </nav>
+  </div>
+</body>
+</html>

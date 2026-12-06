@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en" data-appearance="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>What's New Popup (Desktop) — WHATS-NEW-001</title>
+  <link rel="stylesheet" href="tokens-shared.css">
+  <style>
+    .d-modal-backdrop { position: absolute; inset: 0; background: var(--overlay-backdrop); display: flex; align-items: center; justify-content: center; z-index: 30; }
+    .d-wn { width: 540px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--elevation-overlay); overflow: hidden; }
+    .d-wn__head { padding: 20px 24px 14px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: flex-start; }
+    .d-wn__body { padding: 16px 24px; display: flex; flex-direction: column; gap: 12px; }
+    .d-wn__foot { padding: 14px 24px; border-top: 1px solid var(--border); background: var(--surface-subtle); display: flex; align-items: center; justify-content: space-between; }
+    .hl-item { display: flex; gap: 12px; align-items: flex-start; }
+    .hl-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--primary); margin-top: 6px; flex: 0 0 auto; }
+    .rail-dot { width: 44px; height: 44px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: var(--rail-text-muted); }
+  </style>
+</head>
+<body>
+  <div class="desktop-screen" role="application" aria-label="What's new desktop dialog">
+    <aside class="d-rail">
+      <div class="rail-dot" style="background:var(--primary);color:var(--on-primary);font-weight:700;">F</div>
+      <div class="rail-dot">☀</div>
+      <div class="rail-dot">🌿</div>
+      <div class="rail-dot">📓</div>
+      <div class="rail-dot">🌐</div>
+    </aside>
+    <aside class="d-panel">
+      <div class="eyebrow">You are in</div>
+      <div class="h2-serif">Today</div>
+    </aside>
+    <main class="d-main">
+      <h1 class="h1-serif">Today</h1>
+      <p class="muted">Appears once after server upgrade &amp; reload (never on fresh install or in demo mode).</p>
+    </main>
+
+    <div class="d-modal-backdrop">
+      <section class="d-wn" role="dialog" aria-modal="true" aria-labelledby="wn-d-title">
+        <div class="d-wn__head">
+          <div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+              <span class="badge badge--success mono">v0.1.0-rc.1</span>
+              <span class="small muted">20 December 2026 · WHATS-NEW-001</span>
+              <span class="dep-tag">[none]</span>
+            </div>
+            <h2 id="wn-d-title" class="h2-serif" style="font-size:24px;">What's new in Florabase</h2>
+          </div>
+          <button class="icon-btn" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+        </div>
+
+        <div class="d-wn__body">
+          <div class="hl-item">
+            <span class="hl-dot"></span>
+            <div><strong>One + Record button for everything</strong> — press <kbd>N</kbd> or click <strong>+ Record</strong> to log sowings, cuttings, harvests, moves, and plant notes in short steps.</div>
+          </div>
+          <div class="hl-item">
+            <span class="hl-dot"></span>
+            <div><strong>Native-feeling phone app &amp; PWA</strong> — 5-slot bottom bar, compact plant cards, bottom-sheet filters, 1-tap QR scan, and Android Back support.</div>
+          </div>
+          <div class="hl-item">
+            <span class="hl-dot"></span>
+            <div><strong>Offline field capture queue</strong> — save wild collections with photo &amp; GPS without signal and sync automatically when back online.</div>
+          </div>
+          <div class="hl-item">
+            <span class="hl-dot"></span>
+            <div><strong>Cleaner record detail pages</strong> — compact header, unified activity timeline, and one-hand primary actions on phones.</div>
+          </div>
+
+          <div style="padding-top:6px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;">
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-muted);cursor:pointer;">
+              <input type="checkbox" style="width:16px;height:16px;"> Don't show after future updates (also in Settings → About)
+            </label>
+          </div>
+        </div>
+
+        <div class="d-wn__foot">
+          <a href="#changelog" style="color:var(--primary);font-weight:600;text-decoration:none;">Read full release notes ↗</a>
+          <button class="btn btn--primary" style="min-height:40px;padding:0 20px;">Got it</button>
+        </div>
+      </section>
+    </div>
+  </div>
+</body>
+</html>
