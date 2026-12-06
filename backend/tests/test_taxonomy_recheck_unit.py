@@ -856,3 +856,228 @@ def test_preview_and_apply_recheck_unit_paths(tmp_path: Path) -> None:
         assert wcvp_resp.applied == 1
         assert wcvp_resp.results[0].native_range_applied == 1
         assert mock_wcvp_confirm.call_count == 1
+
+
+def test_evaluate_existing_wfo_link_name_differs_requires_review() -> None:
+    """F2: non-stale WFO link whose taxon scientific_name changed must go to review, not refresh."""
+    from florabase.taxonomy.source import WfoTaxon
+
+    now = datetime(2026, 12, 1, 10, 0, tzinfo=UTC)
+    meta = WfoMetadata(retrieved_at="2026-10-09T14:48:29Z", checksum="a" * 64, version="2026-06")
+    root = WfoTaxon(
+        source_taxon_id=ROOT,
+        scientific_name="Plantae",
+        authorship="",
+        rank="kingdom",
+        taxonomic_status="accepted",
+        parent_source_taxon_id=CODE,
+        accepted_source_taxon_id=None,
+    )
+    renamed_taxon = WfoTaxon(
+        source_taxon_id="wfo-0000001001",
+        scientific_name="Ficus nova",
+        authorship="L.",
+        rank="species",
+        taxonomic_status="accepted",
+        parent_source_taxon_id=ROOT,
+        accepted_source_taxon_id=None,
+    )
+    old_taxon = renamed_taxon.model_copy(update={"scientific_name": "Ficus carica"})
+    nodes = {ROOT: root, "wfo-0000001001": renamed_taxon}
+    identity: Any = SimpleNamespace(
+        id=uuid7(),
+        scientific_name="Ficus carica",
+        cultivar_name=None,
+        common_name="Fig",
+        updated_at=now,
+    )
+    link: Any = SimpleNamespace(
+        identity_id=identity.id,
+        external_id="wfo-0000001001",
+        version=uuid7(),
+        evidence={"method": "catalog_selection"},
+    )
+    saved_outdated = SimpleNamespace(
+        stale=False,
+        evidence=SimpleNamespace(
+            source=SimpleNamespace(checksum="old" * 16, version="2025-12"),
+            classification=[root, old_taxon],
+            taxon=old_taxon,
+        ),
+    )
+
+    with patch.object(taxonomy_service, "link_response", return_value=saved_outdated):
+        state, code, sentence = recheck._evaluate_existing_wfo_link(
+            identity, link, meta, nodes, _make_match()
+        )
+    assert state == "review"
+    assert code == "identity_name_differs"
+    assert sentence == "WFO 2026-06 now names the linked taxon Ficus nova; review the link."
+
+
+def test_apply_recheck_identity_ids_subset_and_tampered_full_list_rejected(tmp_path: Path) -> None:
+    """F1: subset identity_ids applies only the subset; tampering full actions is still rejected."""
+    from florabase.taxonomy.schemas import TaxonomyRecheckApplyRequest
+
+    wfo_path = tmp_path / "wfo.sqlite"
+    build_wfo_index(
+        wfo_path,
+        [
+            {"ID": ROOT, "scientificName": "Plantae", "authorship": "", "rank": "kingdom"},
+            {
+                "ID": "wfo-0000001001",
+                "scientificName": "Ficus carica",
+                "authorship": "L.",
+                "rank": "species",
+            },
+            {
+                "ID": "wfo-0000001002",
+                "scientificName": "Olea europaea",
+                "authorship": "L.",
+                "rank": "species",
+            },
+        ],
+        [
+            {"ID": ROOT, "nameID": ROOT, "parentID": CODE},
+            {"ID": "wfo-0000001001", "nameID": "wfo-0000001001", "parentID": ROOT},
+            {"ID": "wfo-0000001002", "nameID": "wfo-0000001002", "parentID": ROOT},
+        ],
+        [],
+        WFO_META,
+    )
+    wfo_src = WfoSource(wfo_path)
+    wfo_meta = wfo_src.metadata()
+    wcvp_src = WcvpSource(tmp_path / "missing-wcvp.sqlite")
+    actor = _actor()
+    now = datetime(2026, 12, 1, 10, 0, tzinfo=UTC)
+
+    id_1, id_2 = uuid7(), uuid7()
+    actions = [
+        RecheckActionItem(
+            identity_id=id_1,
+            outcome="link",
+            target_wfo_id="wfo-0000001001",
+            identity_updated_at=now,
+            expected_wfo_version=None,
+        ),
+        RecheckActionItem(
+            identity_id=id_2,
+            outcome="link",
+            target_wfo_id="wfo-0000001002",
+            identity_updated_at=now,
+            expected_wfo_version=None,
+        ),
+    ]
+    token = recheck.build_confirmation_token(actor, wfo_meta.checksum, None, actions)
+
+    # Apply only subset [id_1] while passing full reviewed actions
+    db = MagicMock(spec=Session)
+    db.scalar.return_value = SimpleNamespace(id=id_1, merged_into_id=None, updated_at=now)
+    db.get.return_value = None
+    with patch.object(taxonomy_service, "confirm") as mock_confirm:
+        resp = recheck.apply_recheck(
+            db,
+            TaxonomyRecheckApplyRequest(
+                confirmation_token=token,
+                outcomes=["link"],
+                actions=actions,
+                identity_ids=[id_1],
+            ),
+            wfo_src,
+            wcvp_src,
+            actor,
+        )
+    assert resp.applied == 1
+    assert [r.identity_id for r in resp.results] == [id_1]
+    assert mock_confirm.call_count == 1
+    assert mock_confirm.call_args_list[0].args[1] == id_1
+
+    # Tampering the full actions list (even an entry outside identity_ids) is rejected
+    tampered_actions = [
+        actions[0],
+        actions[1].model_copy(update={"target_wfo_id": "wfo-0000001001"}),
+    ]
+    try:
+        recheck.apply_recheck(
+            db,
+            TaxonomyRecheckApplyRequest(
+                confirmation_token=token,
+                outcomes=["link"],
+                actions=tampered_actions,
+                identity_ids=[id_1],
+            ),
+            wfo_src,
+            wcvp_src,
+            actor,
+        )
+        raise AssertionError("Expected TaxonomyConflictError on tampered actions")
+    except taxonomy_service.TaxonomyConflictError:
+        pass
+
+
+def test_wcvp_apply_unexpected_native_range_error_still_reports_applied(tmp_path: Path) -> None:
+    """N2: if WCVP link commits and native range apply fails unexpectedly, report applied + note."""
+    from florabase.taxonomy.schemas import TaxonomyRecheckApplyRequest
+
+    wfo_path = tmp_path / "wfo.sqlite"
+    build_wfo_index(
+        wfo_path,
+        [{"ID": ROOT, "scientificName": "Plantae", "authorship": "", "rank": "kingdom"}],
+        [{"ID": ROOT, "nameID": ROOT, "parentID": CODE}],
+        [],
+        WFO_META,
+    )
+    wfo_src = WfoSource(wfo_path)
+    wfo_meta = wfo_src.metadata()
+    actor = _actor()
+    now = datetime(2026, 12, 1, 10, 0, tzinfo=UTC)
+
+    id_wcvp = uuid7()
+    wcvp_ver = uuid7()
+    action = RecheckActionItem(
+        identity_id=id_wcvp,
+        outcome="wcvp",
+        target_wcvp_id="99999",
+        identity_updated_at=now,
+        expected_wfo_version=wcvp_ver,
+    )
+    wcvp_meta = SimpleNamespace(checksum="c" * 64, version="16")
+    mock_wcvp_src = MagicMock(spec=WcvpSource)
+    mock_wcvp_src.metadata.return_value = wcvp_meta
+    token = recheck.build_confirmation_token(actor, wfo_meta.checksum, wcvp_meta.checksum, [action])
+
+    db = MagicMock(spec=Session)
+    db.scalar.return_value = SimpleNamespace(id=id_wcvp, merged_into_id=None, updated_at=now)
+    db.get.side_effect = [
+        SimpleNamespace(
+            identity_id=id_wcvp, external_id="wfo-0000001001", version=wcvp_ver, evidence={}
+        ),
+        None,
+    ]
+    fake_proposal = SimpleNamespace(
+        id=uuid7(),
+        choices=[SimpleNamespace(place_id=uuid7(), change="ADD")],
+    )
+    with (
+        patch.object(enrichment_service, "confirm_link"),
+        patch.object(enrichment_service, "current_ids", return_value=[]),
+        patch.object(enrichment_service, "propose", return_value=fake_proposal),
+        patch.object(enrichment_service, "apply", side_effect=RuntimeError("unexpected db error")),
+    ):
+        resp = recheck.apply_recheck(
+            db,
+            TaxonomyRecheckApplyRequest(
+                confirmation_token=token,
+                outcomes=["wcvp"],
+                actions=[action],
+            ),
+            wfo_src,
+            mock_wcvp_src,
+            actor,
+        )
+    assert resp.applied == 1
+    assert resp.failed == 0
+    assert resp.results[0].status == "applied"
+    assert resp.results[0].native_range_applied == 0
+    assert resp.results[0].message is not None
+    assert "WCVP link confirmed" in resp.results[0].message

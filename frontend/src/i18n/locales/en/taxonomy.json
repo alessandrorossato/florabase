@@ -144,6 +144,7 @@
   "recheckDialog.applying": "Applying changes…",
   "recheckDialog.applyingProgress": "Applying batch {current} of {total}…",
   "recheckDialog.candidates": "Candidates:",
+  "recheckDialog.chunkInterruptedConflict": "The preview expired or the reference snapshot changed before all batches finished. Run preview again to continue with the remaining identities.",
   "recheckDialog.close": "Close",
   "recheckDialog.couldNotApply": "Could not apply taxonomy recheck changes. Try again.",
   "recheckDialog.couldNotPreview": "Could not preview taxonomy recheck.",

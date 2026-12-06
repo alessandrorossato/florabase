@@ -11419,6 +11419,8 @@ export interface components {
             actions?: components["schemas"]["RecheckActionItem"][];
             /** Confirmation Token */
             confirmation_token: string;
+            /** Identity Ids */
+            identity_ids?: string[] | null;
             /** Outcomes */
             outcomes?: ("refresh" | "link" | "wcvp")[];
         };

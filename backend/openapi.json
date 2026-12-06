@@ -24123,6 +24123,22 @@
             "title": "Confirmation Token",
             "type": "string"
           },
+          "identity_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 5000,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Identity Ids"
+          },
           "outcomes": {
             "items": {
               "enum": [

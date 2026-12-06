@@ -129,8 +129,8 @@ Recheck runs in two steps: a read-only **Preview** (`POST /api/v1/taxonomy/reche
 by an operator-confirmed **Apply** (`POST /api/v1/taxonomy/recheck/apply`, bound to the preview by a
 stateless session HMAC token). Every checked identity receives one outcome:
 
-- **`ok` (Already resolved):** The identity already has a valid, up-to-date WFO link (and WCVP link
-  when WCVP v16 is available). Nothing to change.
+- **`ok` (Already resolved):** The identity already has a valid, up-to-date WFO link and nothing
+  can be done automatically for WCVP. Nothing to change.
 - **`refresh` (Refresh outdated WFO links):** The identity is already linked to a WFO taxon that
   still exists in the current snapshot with the same accepted/synonym status and classification, and
   only the stored evidence is stale (for example after editing a common name or updating the WFO

@@ -144,6 +144,8 @@ export function TaxonomyRecheckDialog({
         );
       } else {
         // Client-driven chunking for very large collections (>250 actionable rows).
+        // Reuses the original confirmation_token and full reviewed actions so
+        // only the reviewed plan is applied; identity_ids selects each slice.
         const selectedIds = selectedActions.map((item) => item.identity_id);
         const totalChunks = Math.ceil(selectedIds.length / APPLY_CHUNK_SIZE);
         const combinedResults: NonNullable<RecheckApplyResponse["results"]> =
@@ -158,30 +160,40 @@ export function TaxonomyRecheckDialog({
             index * APPLY_CHUNK_SIZE,
             (index + 1) * APPLY_CHUNK_SIZE,
           );
-          const chunkPreview = await previewTaxonomyRecheck(
-            { scope, identity_ids: chunkIds },
-            capability,
-          );
-          if (
-            !chunkPreview.source_available ||
-            !chunkPreview.confirmation_token
-          ) {
-            break;
+          try {
+            const chunkResult = await applyTaxonomyRecheck(
+              {
+                confirmation_token: preview.confirmation_token,
+                outcomes: selectedOutcomes,
+                actions: previewActions,
+                identity_ids: chunkIds,
+              },
+              csrf,
+              capability,
+            );
+            appliedTotal += chunkResult.applied;
+            skippedTotal += chunkResult.skipped_changed;
+            failedTotal += chunkResult.failed;
+            followUpTotal += chunkResult.wcvp_follow_up_count;
+            combinedResults.push(...(chunkResult.results ?? []));
+          } catch (chunkError: unknown) {
+            if (chunkError instanceof ApiError && chunkError.status === 409) {
+              setApplyResult({
+                applied: appliedTotal,
+                skipped_changed: skippedTotal,
+                failed: failedTotal,
+                wcvp_follow_up_count: followUpTotal,
+                results: combinedResults,
+              });
+              setProgress(null);
+              if (appliedTotal > 0) {
+                onApplied?.();
+              }
+              setApplyError(t("recheckDialog.chunkInterruptedConflict"));
+              return;
+            }
+            throw chunkError;
           }
-          const chunkResult = await applyTaxonomyRecheck(
-            {
-              confirmation_token: chunkPreview.confirmation_token,
-              outcomes: selectedOutcomes,
-              actions: chunkPreview.actions ?? [],
-            },
-            csrf,
-            capability,
-          );
-          appliedTotal += chunkResult.applied;
-          skippedTotal += chunkResult.skipped_changed;
-          failedTotal += chunkResult.failed;
-          followUpTotal += chunkResult.wcvp_follow_up_count;
-          combinedResults.push(...(chunkResult.results ?? []));
         }
         aggregated = {
           applied: appliedTotal,
@@ -422,7 +434,21 @@ export function TaxonomyRecheckDialog({
                 })}
               </p>
             )}
-            {applyResult.wcvp_follow_up_count > 0 && (
+            {applyError && (
+              <div className="taxonomy-recheck-followup">
+                <p role="alert" className="taxonomy-recheck-alert">
+                  {applyError}
+                </p>
+                <ActionButton
+                  variant="secondary"
+                  icon="refresh"
+                  onClick={restartPreview}
+                >
+                  {t("recheckDialog.recheckAgain")}
+                </ActionButton>
+              </div>
+            )}
+            {applyResult.wcvp_follow_up_count > 0 && !applyError && (
               <div className="taxonomy-recheck-followup">
                 <p>
                   {t("recheckDialog.wcvpFollowUp", {

@@ -480,6 +480,14 @@ def _evaluate_existing_wfo_link(
         if match.disagreements:
             return "review", match.disagreements[0].kind, match.disagreements[0].message
 
+    if not identity_name_matches:
+        return (
+            "review",
+            "identity_name_differs",
+            f"WFO {wfo_metadata.version} now names the linked taxon "
+            f"{current_taxon.scientific_name}; review the link.",
+        )
+
     # Check status and classification agreement against the confirmed evidence.
     if current_taxon.taxonomic_status != saved_ev.taxon.taxonomic_status:
         if current_taxon.taxonomic_status == "synonym":
@@ -855,11 +863,14 @@ def apply_recheck(
         )
 
     selected_outcomes = set(payload.outcomes)
+    selected_ids = set(payload.identity_ids) if payload.identity_ids is not None else None
     results: list[RecheckApplyEntry] = []
     newly_linked: list[tuple[UUID, str]] = []
 
     for action in payload.actions:
         if action.outcome not in selected_outcomes:
+            continue
+        if selected_ids is not None and action.identity_id not in selected_ids:
             continue
 
         try:
@@ -1024,6 +1035,7 @@ def apply_recheck(
                 database.commit()
 
                 applied_places = 0
+                wcvp_message: str | None = None
                 if proposal_id is not None and add_place_ids:
                     try:
                         application = enrichment_service.apply(
@@ -1037,11 +1049,27 @@ def apply_recheck(
                     except EnrichmentConflictError:
                         database.rollback()
                         applied_places = 0
+                        wcvp_message = (
+                            "WCVP link confirmed; native range proposal was skipped due to a "
+                            "concurrent change."
+                        )
+                    except Exception:
+                        database.rollback()
+                        logger.exception(
+                            "WCVP link confirmed for identity %s, but native range apply failed",
+                            action.identity_id,
+                        )
+                        applied_places = 0
+                        wcvp_message = (
+                            "WCVP link confirmed, but native range could not be applied "
+                            "automatically."
+                        )
                 results.append(
                     RecheckApplyEntry(
                         identity_id=action.identity_id,
                         outcome="wcvp",
                         status="applied",
+                        message=wcvp_message,
                         native_range_applied=applied_places,
                     )
                 )

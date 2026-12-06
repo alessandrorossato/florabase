@@ -186,6 +186,7 @@ class TaxonomyRecheckApplyRequest(BaseModel):
     confirmation_token: str = Field(min_length=1, max_length=512)
     outcomes: list[RecheckActionOutcome] = Field(default_factory=_default_recheck_outcomes)
     actions: list[RecheckActionItem] = Field(default_factory=list, max_length=5000)
+    identity_ids: list[UUID] | None = Field(default=None, max_length=5000)
 
 
 class RecheckApplyEntry(BaseModel):

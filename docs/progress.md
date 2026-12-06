@@ -50,6 +50,19 @@
     `scripts/check-doc-links.py` (460 docs), `scripts/test-verification-impact.py` (46 passed),
     `scripts/test-beta-runtime.py` (23 passed), and `git diff --check`.
   - Registered new test files in `scripts/verification-impact.json`.
+- **Review delta**:
+  - Added optional `identity_ids` subset filtering on `TaxonomyRecheckApplyRequest` (excluded from
+    the HMAC token so chunked apply verifies the full reviewed `actions` list and never re-runs
+    preview mid-apply); on HTTP 409 during chunked apply, the dialog stops, displays partial
+    totals applied so far, and offers a **Recheck again** retry.
+  - Required `identity_name_matches` on every `refresh` in `_evaluate_existing_wfo_link`, routing
+    renamed WFO taxa to `review` (`identity_name_differs`).
+  - Hardened WCVP apply so unexpected native-range apply errors after committing the WCVP link
+    report `status = "applied"` with an explanatory message instead of `failed`; clarified the `ok`
+    outcome wording in [collection-taxonomy.md](features/explore/collection-taxonomy.md).
+  - Measured `preview_recheck` wall time against real WFO 2026-06 + WCVP v16 SQLite: Golden/UAT
+    `smoke` (`n = 22`) 409.8 ms cold / 5.8 ms warm; `comprehensive` (`n = 127`) 64.2 ms cold /
+    17.8 ms warm.
 
 ## 2026-12-05 — v0.1.0-beta.12 release preparation
 

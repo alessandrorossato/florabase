@@ -2,6 +2,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
+import { ApiError } from "../auth/api";
 import { AuthContext, type AuthContextValue } from "../auth/context";
 import { DataSourcesScreen } from "../settings/DataSourcesScreen";
 import type { applyTaxonomyRecheck, previewTaxonomyRecheck } from "./api";
@@ -255,5 +256,134 @@ describe("TaxonomyRecheckDialog", () => {
     expect(
       screen.queryByRole("button", { name: "Recheck all" }),
     ).not.toBeInTheDocument();
+  });
+
+  test("chunked apply reuses original confirmation token and full actions without re-running preview", async () => {
+    const user = userEvent.setup();
+    const actions = Array.from({ length: 260 }, (_, idx) => ({
+      identity_id: `019a0000-0000-7000-8000-${String(idx + 1).padStart(12, "0")}`,
+      outcome: "link" as const,
+      target_wfo_id: "wfo-0000001001",
+      target_wcvp_id: null,
+      identity_updated_at: "2026-12-05T12:00:00Z",
+      expected_wfo_version: null,
+    }));
+
+    previewMock.mockResolvedValue({
+      scope: "all",
+      source_available: true,
+      source_preparing: false,
+      wfo_version: "2026-06",
+      wcvp_available: true,
+      wcvp_preparing: false,
+      counts: { total: 260, ok: 0, refresh: 0, link: 260, wcvp: 0, review: 0 },
+      actions,
+      review_items: [],
+      confirmation_token: "1.orig-token.sig",
+    });
+
+    applyMock
+      .mockResolvedValueOnce({
+        applied: 250,
+        skipped_changed: 0,
+        failed: 0,
+        wcvp_follow_up_count: 0,
+        results: [],
+      })
+      .mockResolvedValueOnce({
+        applied: 10,
+        skipped_changed: 0,
+        failed: 0,
+        wcvp_follow_up_count: 0,
+        results: [],
+      });
+
+    render(
+      <AuthContext.Provider value={makeAuth(false)}>
+        <TaxonomyRecheckDialog scope="all" onClose={vi.fn()} />
+      </AuthContext.Provider>,
+    );
+
+    const applyBtn = await screen.findByRole("button", {
+      name: "Apply 260 changes",
+    });
+    await user.click(applyBtn);
+
+    expect(await screen.findByText("260 changes applied")).toBeVisible();
+    // F1: zero preview calls during apply (only the initial preview)
+    expect(previewMock).toHaveBeenCalledTimes(1);
+    expect(applyMock).toHaveBeenCalledTimes(2);
+
+    const call1 = applyMock.mock.calls[0]?.[0];
+    const call2 = applyMock.mock.calls[1]?.[0];
+    expect(call1).toBeDefined();
+    expect(call2).toBeDefined();
+    expect(call1.confirmation_token).toBe("1.orig-token.sig");
+    expect(call2.confirmation_token).toBe("1.orig-token.sig");
+    expect(call1.actions).toHaveLength(260);
+    expect(call2.actions).toHaveLength(260);
+    expect(call1.identity_ids).toHaveLength(250);
+    expect(call2.identity_ids).toHaveLength(10);
+  });
+
+  test("chunked apply stops on 409 conflict, reports partial totals, and offers preview retry", async () => {
+    const user = userEvent.setup();
+    const onApplied = vi.fn();
+    const actions = Array.from({ length: 260 }, (_, idx) => ({
+      identity_id: `019a0000-0000-7000-8000-${String(idx + 1).padStart(12, "0")}`,
+      outcome: "link" as const,
+      target_wfo_id: "wfo-0000001001",
+      target_wcvp_id: null,
+      identity_updated_at: "2026-12-05T12:00:00Z",
+      expected_wfo_version: null,
+    }));
+
+    previewMock.mockResolvedValue({
+      scope: "all",
+      source_available: true,
+      source_preparing: false,
+      wfo_version: "2026-06",
+      wcvp_available: true,
+      wcvp_preparing: false,
+      counts: { total: 260, ok: 0, refresh: 0, link: 260, wcvp: 0, review: 0 },
+      actions,
+      review_items: [],
+      confirmation_token: "1.orig-token.sig",
+    });
+
+    applyMock
+      .mockResolvedValueOnce({
+        applied: 250,
+        skipped_changed: 0,
+        failed: 0,
+        wcvp_follow_up_count: 0,
+        results: [],
+      })
+      .mockRejectedValueOnce(new ApiError(409));
+
+    render(
+      <AuthContext.Provider value={makeAuth(false)}>
+        <TaxonomyRecheckDialog
+          scope="all"
+          onClose={vi.fn()}
+          onApplied={onApplied}
+        />
+      </AuthContext.Provider>,
+    );
+
+    await user.click(
+      await screen.findByRole("button", { name: "Apply 260 changes" }),
+    );
+
+    expect(await screen.findByText("250 changes applied")).toBeVisible();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /preview expired or the reference snapshot changed/i,
+    );
+    expect(onApplied).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole("button", { name: "Recheck again" }));
+    await waitFor(() => {
+      expect(previewMock).toHaveBeenCalledTimes(2);
+    });
   });
 });
