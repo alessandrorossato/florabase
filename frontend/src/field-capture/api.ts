@@ -76,6 +76,7 @@ export function createFieldCapture(
   idempotencyKey: string,
   csrfToken: string,
   capability: ProtectedRequestCapability,
+  signal?: AbortSignal,
 ): Promise<FieldCaptureResponse> {
   return requestJson<FieldCaptureResponse>("/api/v1/field-captures", {
     capability,
@@ -86,6 +87,7 @@ export function createFieldCapture(
       "X-CSRF-Token": csrfToken,
     },
     body: JSON.stringify(payload),
+    signal,
   });
 }
 
@@ -96,6 +98,7 @@ export function attachFieldCapturePhoto(
   csrfToken: string,
   capability: ProtectedRequestCapability,
   caption?: string,
+  signal?: AbortSignal,
 ): Promise<LocalPhotoResponse> {
   const body = new FormData();
   body.set("file", file);
@@ -109,6 +112,7 @@ export function attachFieldCapturePhoto(
         "X-CSRF-Token": csrfToken,
       },
       body,
+      signal,
     },
   );
 }
@@ -134,6 +138,7 @@ export function createFieldCaptureDraft(
   idempotencyKey: string,
   csrfToken: string,
   capability: ProtectedRequestCapability,
+  signal?: AbortSignal,
 ): Promise<FieldCaptureDraftResponse> {
   return requestJson<FieldCaptureDraftResponse>(
     "/api/v1/field-captures/drafts",
@@ -146,6 +151,7 @@ export function createFieldCaptureDraft(
         "X-CSRF-Token": csrfToken,
       },
       body: JSON.stringify(payload),
+      signal,
     },
   );
 }
@@ -156,6 +162,7 @@ export function uploadFieldCaptureDraftPhoto(
   file: File,
   csrfToken: string,
   capability: ProtectedRequestCapability,
+  signal?: AbortSignal,
 ): Promise<FieldCaptureDraftPhotoResponse> {
   const body = new FormData();
   body.set("file", file);
@@ -168,6 +175,7 @@ export function uploadFieldCaptureDraftPhoto(
         "X-CSRF-Token": csrfToken,
       },
       body,
+      signal,
     },
   );
 }

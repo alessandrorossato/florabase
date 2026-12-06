@@ -193,6 +193,8 @@ describe("FieldCaptureScreen", () => {
       photo,
       expect.any(String),
       auth.capability,
+      undefined,
+      expect.any(AbortSignal),
     );
     expect(screen.getByRole("link", { name: /open record/i })).toHaveAttribute(
       "href",
@@ -363,8 +365,10 @@ describe("FieldCaptureScreen", () => {
   );
 
   it("persists capturedOn in sessionStorage draft", async () => {
+    const userId =
+      auth.state.status === "authenticated" ? auth.state.session.user_id : "";
     window.sessionStorage.setItem(
-      "florabase:field-capture-draft:v1",
+      `florabase:field-capture-draft:v2:${window.location.origin}\n${userId}`,
       JSON.stringify({
         idempotencyKey: "persisted-key-0123456789",
         capturedOn: { precision: "day", year: 2025, month: 4, day: 18 },
@@ -450,7 +454,7 @@ describe("FieldCaptureScreen", () => {
     renderScreen();
 
     expect(
-      await screen.findByText(/could not load your collection references/i),
+      await screen.findByText(/offline — type any scientific name/i),
     ).toBeInTheDocument();
     expect(window.location.hash).toBe("#/field-capture?keep=yes");
   });
@@ -495,6 +499,7 @@ describe("FieldCaptureScreen", () => {
       photo,
       expect.any(String),
       auth.capability,
+      expect.any(AbortSignal),
     );
 
     // Capture another without photo, then acquire position only -> Save for later enabled.
@@ -619,6 +624,8 @@ describe("FieldCaptureScreen", () => {
       photo,
       expect.any(String),
       auth.capability,
+      undefined,
+      expect.any(AbortSignal),
     );
     expect(
       await screen.findByText(/photo attached as the primary photo/i),

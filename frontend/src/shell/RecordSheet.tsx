@@ -18,6 +18,7 @@ import { useAuth } from "../auth/context";
 import { searchKindLabels, type SearchResponse } from "../collection/searchApi";
 import { useServerCapability } from "../mobile/capabilities";
 import { isNativeShell } from "../mobile/runtime";
+import { useOutboxWaitingCount } from "../field-capture/outbox/context";
 import { labelRoute } from "./labelRoute";
 import { recordContext } from "./recordContext";
 import { getT } from "../i18n";
@@ -251,6 +252,7 @@ export function RecordSheet({
 }) {
   const context = recordContext(hash);
   const hasFieldCapture = useServerCapability("field-capture");
+  const waitingCount = useOutboxWaitingCount();
   const visibleWorkflows = hasFieldCapture
     ? workflows
     : workflows.filter((workflow) => workflow.href !== "#/field-capture");
@@ -420,6 +422,9 @@ export function RecordSheet({
           >
             <Icon name={workflow.icon} />
             {workflow.label}
+            {workflow.href === "#/field-capture" && waitingCount > 0 && (
+              <span className="wb-outbox-badge">{waitingCount}</span>
+            )}
           </a>
         ))}
       </nav>

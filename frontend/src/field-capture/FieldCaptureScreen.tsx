@@ -29,6 +29,10 @@ import {
   type LocationResponse,
 } from "../locations/api";
 import { useServerCapability, useServerVersion } from "../mobile/capabilities";
+import {
+  cleanupCapturedPhotoIfNative,
+  validateImageFile,
+} from "../photos/imageValidation";
 import { QuickAddNameField, type NameChoice } from "../quick-add/NameField";
 import { localDay } from "../schedule/calendar";
 import type { PartialDate } from "../seed-lots/api";
@@ -53,11 +57,35 @@ import {
 } from "./api";
 import { readPhotoExifGps, type ExifCoordinates } from "./exifGps";
 import { requestCurrentPosition } from "./geolocation";
+import { useOptionalFieldOutbox } from "./outbox/context";
+import {
+  loadCachedReferences,
+  OutboxQuotaError,
+  OutboxUnavailableError,
+  saveCachedReferences,
+} from "./outbox/db";
+import {
+  CREATE_TIMEOUT_MS,
+  createTimeoutSignal,
+  isNetworkOrTimeoutFailure,
+  PHOTO_TIMEOUT_MS,
+} from "./outbox/sender";
+import {
+  makeScopeKey,
+  resolveCurrentServerUrl,
+  type OutboxEntry,
+  type OutboxScope,
+} from "./outbox/types";
 import { PositionCard, type PositionStatus } from "./PositionCard";
 import "./field-capture.css";
 
 const t = getT(fieldCaptureCatalog);
-const DRAFT_STORAGE_KEY = "florabase:field-capture-draft:v1";
+const DRAFT_STORAGE_PREFIX = "florabase:field-capture-draft:v2:";
+
+function draftStorageKey(scope: OutboxScope | null): string | null {
+  if (!scope) return null;
+  return `${DRAFT_STORAGE_PREFIX}${makeScopeKey(scope)}`;
+}
 
 type TopChoice = "seeds" | "cutting" | "whole_plant";
 type WholePlantMode = "plant" | "plant_group";
@@ -110,9 +138,10 @@ function parseStoredPartialDate(raw: unknown): PartialDate | null {
   };
 }
 
-function loadDraft(): StoredDraft | null {
+function loadDraft(storageKey: string | null): StoredDraft | null {
+  if (!storageKey) return null;
   try {
-    const raw = window.sessionStorage.getItem(DRAFT_STORAGE_KEY);
+    const raw = window.sessionStorage.getItem(storageKey);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<StoredDraft>;
     if (typeof parsed.idempotencyKey !== "string" || !parsed.idempotencyKey) {
@@ -161,17 +190,19 @@ function loadDraft(): StoredDraft | null {
   }
 }
 
-function saveDraft(draft: StoredDraft) {
+function saveDraft(storageKey: string | null, draft: StoredDraft) {
+  if (!storageKey) return;
   try {
-    window.sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
+    window.sessionStorage.setItem(storageKey, JSON.stringify(draft));
   } catch {
     // Ignore storage quota / private mode errors.
   }
 }
 
-function clearDraft() {
+function clearDraft(storageKey: string | null) {
+  if (!storageKey) return;
   try {
-    window.sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+    window.sessionStorage.removeItem(storageKey);
   } catch {
     // Ignore storage errors.
   }
@@ -281,23 +312,36 @@ export interface FieldCaptureScreenProps {
   cameraPrompt?: boolean;
   /** Saved draft id when completing a "save for later" draft as a new record (`?draft=<id>`). */
   draftId?: string;
+  /** Outbox entry id when editing a needs_attention entry (`?outbox=<id>`). */
+  outboxId?: string;
 }
 
-/** FIELD-CAPTURE-001: mobile-first field capture (photo + GPS -> material + provenance + W acquisition). */
+/** FIELD-CAPTURE-001 + FIELD-OUTBOX-001: mobile-first field capture with offline outbox. */
 export function FieldCaptureScreen({
   photoSuggestionSlot,
   cameraPrompt = false,
   draftId,
+  outboxId,
 }: FieldCaptureScreenProps = {}) {
   const auth = useAuth();
+  const outbox = useOptionalFieldOutbox();
   const { capability, sessionExpired } = auth;
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
+  const offlineAuth = auth.state.status === "offline";
   const token = activeCsrfToken(auth.state);
   const currentUserName =
-    auth.state.status === "authenticated"
+    auth.state.status === "authenticated" || auth.state.status === "offline"
       ? (auth.state.session.display_name ?? auth.state.session.login_name)
       : "";
+  const activeScope: OutboxScope | null =
+    auth.state.status === "authenticated" || auth.state.status === "offline"
+      ? {
+          serverUrl: resolveCurrentServerUrl(),
+          userId: auth.state.session.user_id,
+        }
+      : null;
+  const storageKey = draftStorageKey(activeScope);
   const hasFieldCapture = useServerCapability("field-capture");
   const hasFieldCaptureDrafts = useServerCapability("field-capture-drafts");
   const serverVersion = useServerVersion();
@@ -319,7 +363,7 @@ export function FieldCaptureScreen({
   };
 
   const [initialDraft] = useState<StoredDraft | null>(() =>
-    draftId ? null : loadDraft(),
+    draftId || outboxId ? null : loadDraft(storageKey),
   );
   const [idempotencyKey, setIdempotencyKey] = useState(
     () => initialDraft?.idempotencyKey ?? newIdempotencyKey(),
@@ -328,19 +372,27 @@ export function FieldCaptureScreen({
     | { status: "loading" }
     | { status: "error" }
     | { status: "draft_unavailable" }
+    | { status: "outbox_unavailable" }
     | {
         status: "ready";
         identities: BotanicalIdentityResponse[];
         locations: LocationResponse[];
+        offlineMode: boolean;
+        usedCachedRefs: boolean;
       }
   >({ status: "loading" });
   const [loadedDraft, setLoadedDraft] =
     useState<FieldCaptureDraftResponse | null>(null);
+  const [editingOutbox, setEditingOutbox] = useState<OutboxEntry | null>(null);
+  const [outboxPhotoRemoved, setOutboxPhotoRemoved] = useState(false);
   const [draftCount, setDraftCount] = useState<number | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
+  const [photoValidationError, setPhotoValidationError] = useState<
+    string | null
+  >(null);
   const [exifFallback, setExifFallback] = useState<ExifCoordinates | null>(
     null,
   );
@@ -365,7 +417,7 @@ export function FieldCaptureScreen({
   const [commonName, setCommonName] = useState(initialDraft?.commonName ?? "");
 
   const [positionStatus, setPositionStatus] = useState<PositionStatus>(
-    draftId || (initialDraft?.latitude && initialDraft.longitude)
+    draftId || outboxId || (initialDraft?.latitude && initialDraft.longitude)
       ? "ready"
       : "loading",
   );
@@ -397,8 +449,10 @@ export function FieldCaptureScreen({
     | "uploading_photo"
     | "done"
     | "draft_saved"
+    | "queued"
   >("editing");
   const [error, setError] = useState<string | null>(null);
+  const [quotaError, setQuotaError] = useState(false);
   const [idempotencyConflict, setIdempotencyConflict] = useState(false);
   const [saved, setSaved] = useState<FieldCaptureResponse | null>(null);
   const [savedDraft, setSavedDraft] =
@@ -432,10 +486,21 @@ export function FieldCaptureScreen({
     }
   }, [showCameraPrompt]);
 
+  const scopeServerUrl = activeScope?.serverUrl ?? null;
+  const scopeUserId = activeScope?.userId ?? null;
+  const isDraftOffline =
+    Boolean(draftId) &&
+    (offlineAuth ||
+      !authorized ||
+      (typeof navigator !== "undefined" && !navigator.onLine));
+
   useEffect(() => {
-    if (!authorized || unsupported) return;
+    if ((!authorized && !offlineAuth) || unsupported) return;
     const controller = new AbortController();
-    if (hasFieldCaptureDrafts) {
+    const isBrowserOffline =
+      offlineAuth || (typeof navigator !== "undefined" && !navigator.onLine);
+
+    if (authorized && hasFieldCaptureDrafts && !isBrowserOffline) {
       void listFieldCaptureDrafts(capability, controller.signal)
         .then((res) => {
           if (!controller.signal.aborted) setDraftCount(res.total);
@@ -444,6 +509,11 @@ export function FieldCaptureScreen({
     }
 
     if (draftId) {
+      if (isBrowserOffline || !authorized) {
+        return () => {
+          controller.abort();
+        };
+      }
       void Promise.all([
         listBotanicalIdentities(capability, controller.signal),
         listLocations(capability, controller.signal),
@@ -453,6 +523,13 @@ export function FieldCaptureScreen({
           if (draft.status !== "open") {
             setReferences({ status: "draft_unavailable" });
             return;
+          }
+          if (scopeServerUrl && scopeUserId) {
+            void saveCachedReferences(
+              { serverUrl: scopeServerUrl, userId: scopeUserId },
+              identities,
+              locations,
+            );
           }
           setLoadedDraft(draft);
           setCapturedOn(draft.captured_on);
@@ -474,7 +551,13 @@ export function FieldCaptureScreen({
             setIsManualPosition(false);
             setPositionStatus("idle");
           }
-          setReferences({ status: "ready", identities, locations });
+          setReferences({
+            status: "ready",
+            identities,
+            locations,
+            offlineMode: false,
+            usedCachedRefs: false,
+          });
         })
         .catch((failure: unknown) => {
           if (controller.signal.aborted || isExpectedAuthCancellation(failure))
@@ -488,34 +571,203 @@ export function FieldCaptureScreen({
             setReferences({ status: "draft_unavailable" });
           else setReferences({ status: "error" });
         });
-    } else {
-      void Promise.all([
-        listBotanicalIdentities(capability, controller.signal),
-        listLocations(capability, controller.signal),
-      ])
-        .then(([identities, locations]) => {
-          setReferences({ status: "ready", identities, locations });
-        })
-        .catch((failure: unknown) => {
-          if (controller.signal.aborted || isExpectedAuthCancellation(failure))
-            return;
-          if (failure instanceof ApiError && failure.status === 401)
-            sessionExpired();
-          else setReferences({ status: "error" });
-        });
+      return () => {
+        controller.abort();
+      };
     }
+
+    void (async () => {
+      const isAborted = (): boolean => controller.signal.aborted;
+      const cached =
+        scopeServerUrl && scopeUserId
+          ? await loadCachedReferences({
+              serverUrl: scopeServerUrl,
+              userId: scopeUserId,
+            })
+          : null;
+      if (isAborted()) return;
+
+      const cachedIdentities = (cached?.identities ??
+        []) as BotanicalIdentityResponse[];
+      const cachedLocations = (cached?.locations ?? []) as LocationResponse[];
+
+      if (cached !== null) {
+        setReferences({
+          status: "ready",
+          identities: cachedIdentities,
+          locations: cachedLocations,
+          offlineMode: isBrowserOffline,
+          usedCachedRefs: true,
+        });
+      } else if (isBrowserOffline || !authorized) {
+        setReferences({
+          status: "ready",
+          identities: [],
+          locations: [],
+          offlineMode: true,
+          usedCachedRefs: false,
+        });
+      }
+
+      if (isBrowserOffline || !authorized) {
+        return;
+      }
+
+      try {
+        const [identities, locations] = await Promise.all([
+          listBotanicalIdentities(capability, controller.signal),
+          listLocations(capability, controller.signal),
+        ]);
+        if (isAborted()) return;
+        if (scopeServerUrl && scopeUserId) {
+          void saveCachedReferences(
+            { serverUrl: scopeServerUrl, userId: scopeUserId },
+            identities,
+            locations,
+          );
+        }
+        setReferences({
+          status: "ready",
+          identities,
+          locations,
+          offlineMode: false,
+          usedCachedRefs: false,
+        });
+      } catch (failure: unknown) {
+        if (isAborted() || isExpectedAuthCancellation(failure)) {
+          return;
+        }
+        if (failure instanceof ApiError && failure.status === 401) {
+          sessionExpired();
+          return;
+        }
+        // Offline or network failure: keep the form usable with cached or empty references.
+        setReferences({
+          status: "ready",
+          identities: cachedIdentities,
+          locations: cachedLocations,
+          offlineMode: true,
+          usedCachedRefs: cached !== null,
+        });
+      }
+    })();
+
     return () => {
       controller.abort();
     };
   }, [
     authorized,
+    offlineAuth,
     capability,
     sessionExpired,
     attempt,
     draftId,
     unsupported,
     hasFieldCaptureDrafts,
+    scopeServerUrl,
+    scopeUserId,
   ]);
+
+  // Load outbox entry when editing a needs_attention entry (`?outbox=<id>`).
+  useEffect(() => {
+    if (!outboxId || !outbox) return;
+    let active = true;
+    void outbox
+      .getEntryWithPhoto(outboxId)
+      .then((found) => {
+        if (!active) return;
+        if (!found) {
+          setReferences({ status: "outbox_unavailable" });
+          return;
+        }
+        const { entry, photoBlob } = found;
+        setEditingOutbox(entry);
+        setOutboxPhotoRemoved(false);
+        setCapturedOn(entry.payload.captured_on);
+        setNotes(entry.payload.notes ?? "");
+
+        if (entry.kind === "capture") {
+          const p = entry.payload;
+          if (p.material === "seed_lot") {
+            setTopChoice("seeds");
+          } else if (p.material === "vegetative_lot") {
+            setTopChoice("cutting");
+            setCuttingType(p.material_type ?? "stem_cutting");
+          } else {
+            setTopChoice("whole_plant");
+            setWholePlantMode(p.material);
+          }
+          setCount(p.quantity?.value != null ? String(p.quantity.value) : "");
+          setQuantityKind(p.quantity?.is_approximate ? "approximate" : "exact");
+          if (p.identity.new) {
+            setName(p.identity.new.scientific_name);
+            setCultivar(p.identity.new.cultivar_name ?? "");
+            setCommonName(p.identity.new.common_name ?? "");
+            setChoice({ kind: "text" });
+          } else {
+            setName(entry.displaySpeciesName);
+            setCultivar("");
+            setCommonName("");
+            setChoice({ kind: "text" });
+          }
+          setCollector(p.collector ?? "");
+          setCollectorNumber(p.collector_number ?? "");
+          setSiteName(p.position?.site_name ?? "");
+          setLocationId(p.location_id ?? "");
+          setLabel(p.label ?? "");
+          if (p.position) {
+            setLatitude(String(p.position.latitude));
+            setLongitude(String(p.position.longitude));
+            setAccuracyM(
+              p.position.coordinate_accuracy_m != null
+                ? Number(p.position.coordinate_accuracy_m)
+                : null,
+            );
+            setIsManualPosition(p.position.coordinate_accuracy_m == null);
+            setPositionStatus("ready");
+          } else {
+            setLatitude("");
+            setLongitude("");
+            setAccuracyM(null);
+            setIsManualPosition(false);
+            setPositionStatus("idle");
+          }
+        } else {
+          const p = entry.payload;
+          if (p.position) {
+            setLatitude(String(p.position.latitude));
+            setLongitude(String(p.position.longitude));
+            setAccuracyM(
+              p.position.coordinate_accuracy_m != null
+                ? Number(p.position.coordinate_accuracy_m)
+                : null,
+            );
+            setIsManualPosition(p.position.coordinate_accuracy_m == null);
+            setPositionStatus("ready");
+          } else {
+            setLatitude("");
+            setLongitude("");
+            setAccuracyM(null);
+            setIsManualPosition(false);
+            setPositionStatus("idle");
+          }
+        }
+
+        if (photoBlob && entry.photo) {
+          const restoredFile = new File([photoBlob], entry.photo.filename, {
+            type: entry.photo.mediaType,
+          });
+          setPhotoFile(restoredFile);
+          setPhotoPreviewUrl(URL.createObjectURL(photoBlob));
+        }
+      })
+      .catch(() => {
+        if (active) setReferences({ status: "outbox_unavailable" });
+      });
+    return () => {
+      active = false;
+    };
+  }, [outboxId, outbox]);
 
   const fetchPosition = useCallback(() => {
     setPositionStatus("loading");
@@ -532,11 +784,12 @@ export function FieldCaptureScreen({
     });
   }, []);
 
-  // Request device GPS once on entering Field capture (never when editing a saved draft).
+  // Request device GPS once on entering Field capture (never when editing a saved draft or outbox item).
   useEffect(() => {
     if (
       unsupported ||
       draftId ||
+      outboxId ||
       (initialDraft?.latitude && initialDraft.longitude)
     )
       return;
@@ -556,12 +809,19 @@ export function FieldCaptureScreen({
     return () => {
       active = false;
     };
-  }, [draftId, initialDraft, unsupported]);
+  }, [draftId, outboxId, initialDraft, unsupported]);
 
-  // Persist text draft in sessionStorage to survive WebView camera restarts.
+  // Persist text draft in sessionStorage (scoped by serverUrl + userId) to survive WebView camera restarts.
   useEffect(() => {
-    if (draftId || phase === "done" || phase === "draft_saved") return;
-    saveDraft({
+    if (
+      draftId ||
+      outboxId ||
+      phase === "done" ||
+      phase === "draft_saved" ||
+      phase === "queued"
+    )
+      return;
+    saveDraft(storageKey, {
       idempotencyKey,
       capturedOn,
       topChoice,
@@ -584,7 +844,9 @@ export function FieldCaptureScreen({
       notes,
     });
   }, [
+    storageKey,
     draftId,
+    outboxId,
     phase,
     idempotencyKey,
     capturedOn,
@@ -616,8 +878,27 @@ export function FieldCaptureScreen({
 
   function handlePhotoChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0] ?? null;
+    setPhotoValidationError(null);
+    if (file) {
+      const check = validateImageFile(file);
+      if (!check.ok) {
+        cleanupCapturedPhotoIfNative(file);
+        if (fileInputRef.current) fileInputRef.current.value = "";
+        setPhotoValidationError(
+          check.reason === "empty"
+            ? t("fieldCaptureOutbox.photoEmpty")
+            : check.reason === "too_large"
+              ? t("fieldCaptureOutbox.photoTooLarge")
+              : t("fieldCaptureOutbox.photoUnsupportedType"),
+        );
+        return;
+      }
+    }
     if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
-    if (file) setShowCameraPrompt(false);
+    if (file) {
+      setShowCameraPrompt(false);
+      setOutboxPhotoRemoved(false);
+    }
     setPhotoFile(file);
     setPhotoPreviewUrl(file ? URL.createObjectURL(file) : null);
     setExifFallback(null);
@@ -630,9 +911,12 @@ export function FieldCaptureScreen({
 
   function removePhoto() {
     if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
+    if (photoFile) cleanupCapturedPhotoIfNative(photoFile);
     setPhotoFile(null);
     setPhotoPreviewUrl(null);
+    setPhotoValidationError(null);
     setExifFallback(null);
+    if (editingOutbox) setOutboxPhotoRemoved(true);
     if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
@@ -732,9 +1016,25 @@ export function FieldCaptureScreen({
     };
   }
 
+  function handleOutboxWriteFailure(failure: unknown) {
+    if (failure instanceof OutboxQuotaError) {
+      setQuotaError(true);
+      setError(t("fieldCaptureOutbox.storageFull"));
+    } else if (failure instanceof OutboxUnavailableError) {
+      setError(t("fieldCaptureOutbox.storageUnavailable"));
+    } else {
+      setError(t("fieldCaptureScreen.couldNotSave"));
+    }
+    setPhase("editing");
+  }
+
   async function submit(event: SyntheticEvent) {
     event.preventDefault();
-    if (!token || phase !== "editing") return;
+    if (phase !== "editing") return;
+    const isBrowserOffline =
+      offlineAuth || (typeof navigator !== "undefined" && !navigator.onLine);
+    if (!editingOutbox && !isBrowserOffline && !token) return;
+
     const built = buildPayload();
     if (typeof built === "string") {
       setError(built);
@@ -743,11 +1043,45 @@ export function FieldCaptureScreen({
 
     setPhase("saving");
     setError(null);
+    setQuotaError(false);
     setIdempotencyConflict(false);
     setPhotoError(null);
     setCanRetryPhoto(true);
 
+    if (editingOutbox && outbox) {
+      try {
+        await outbox.updateEntryForRetry(editingOutbox.id, {
+          payload: built,
+          displaySpeciesName: name.trim(),
+          newPhotoFile: photoFile,
+          removePhoto: outboxPhotoRemoved,
+          rotateKey: true,
+        });
+        window.location.hash = "#/field-capture/outbox";
+      } catch (failure: unknown) {
+        handleOutboxWriteFailure(failure);
+      }
+      return;
+    }
+
+    if (!draftId && isBrowserOffline && outbox) {
+      try {
+        await outbox.enqueueCapture({
+          idempotencyKey,
+          payload: built,
+          displaySpeciesName: name.trim(),
+          photoFile,
+        });
+        clearDraft(storageKey);
+        setPhase("queued");
+      } catch (failure: unknown) {
+        handleOutboxWriteFailure(failure);
+      }
+      return;
+    }
+
     let captureResult: FieldCaptureResponse;
+    const createTimeout = createTimeoutSignal(CREATE_TIMEOUT_MS);
     try {
       captureResult = draftId
         ? await completeFieldCaptureDraftAsNew(
@@ -757,8 +1091,33 @@ export function FieldCaptureScreen({
             token,
             capability,
           )
-        : await createFieldCapture(built, idempotencyKey, token, capability);
+        : await createFieldCapture(
+            built,
+            idempotencyKey,
+            token,
+            capability,
+            createTimeout.signal,
+          );
     } catch (failure: unknown) {
+      if (
+        !draftId &&
+        outbox &&
+        isNetworkOrTimeoutFailure(failure, createTimeout.didTimeout())
+      ) {
+        try {
+          await outbox.enqueueCapture({
+            idempotencyKey,
+            payload: built,
+            displaySpeciesName: name.trim(),
+            photoFile,
+          });
+          clearDraft(storageKey);
+          setPhase("queued");
+        } catch (queueError: unknown) {
+          handleOutboxWriteFailure(queueError);
+        }
+        return;
+      }
       if (failure instanceof ApiError && failure.status === 401) {
         sessionExpired();
       } else if (
@@ -772,6 +1131,8 @@ export function FieldCaptureScreen({
       }
       setPhase("editing");
       return;
+    } finally {
+      createTimeout.cleanup();
     }
 
     if (draftId) {
@@ -779,21 +1140,46 @@ export function FieldCaptureScreen({
         countValue !== null && countValue > 0 ? countValue - 1 : countValue,
       );
     } else {
-      clearDraft();
+      clearDraft(storageKey);
     }
     setSaved(captureResult);
 
     if (photoFile && !loadedDraft?.photo_attachment_id) {
       setPhase("uploading_photo");
+      const photoTimeout = createTimeoutSignal(PHOTO_TIMEOUT_MS);
       try {
         const photo = await attachFieldCapturePhoto(
           captureResult.capture_id,
           photoFile,
           token,
           capability,
+          undefined,
+          photoTimeout.signal,
         );
+        cleanupCapturedPhotoIfNative(photoFile);
         setUploadedPhoto(photo);
       } catch (failure: unknown) {
+        if (
+          !draftId &&
+          outbox &&
+          isNetworkOrTimeoutFailure(failure, photoTimeout.didTimeout())
+        ) {
+          try {
+            await outbox.enqueueCapture({
+              idempotencyKey,
+              payload: built,
+              displaySpeciesName: name.trim(),
+              photoFile,
+              remoteId: captureResult.capture_id,
+              remoteRecordKind: captureResult.record_kind,
+              remoteRecordId: captureResult.record_id,
+            });
+            setPhase("queued");
+            return;
+          } catch {
+            // Fall back to inline Retry photo UI if IDB is unavailable/full.
+          }
+        }
         if (failure instanceof ApiError && failure.status === 401) {
           sessionExpired();
           return;
@@ -801,6 +1187,8 @@ export function FieldCaptureScreen({
         const photoOutcome = photoFailureResult(failure);
         setPhotoError(photoOutcome.message);
         setCanRetryPhoto(photoOutcome.retryable);
+      } finally {
+        photoTimeout.cleanup();
       }
     }
 
@@ -808,7 +1196,10 @@ export function FieldCaptureScreen({
   }
 
   async function saveForLater() {
-    if (draftId || !token || phase !== "editing") return;
+    if (draftId || phase !== "editing") return;
+    const isBrowserOffline =
+      offlineAuth || (typeof navigator !== "undefined" && !navigator.onLine);
+    if (!editingOutbox && !isBrowserOffline && !token) return;
     if (
       capturedOn?.precision !== "day" ||
       !capturedOn.month ||
@@ -824,31 +1215,83 @@ export function FieldCaptureScreen({
     }
     if (!photoFile && parsedPosition === null) return;
 
+    const draftPayload = {
+      captured_on: capturedOn,
+      position: parsedPosition
+        ? {
+            latitude: parsedPosition.latitude,
+            longitude: parsedPosition.longitude,
+            coordinate_accuracy_m: parsedPosition.coordinate_accuracy_m,
+          }
+        : null,
+      notes: notes.trim() || null,
+    };
+
     setPhase("saving_draft");
     setError(null);
+    setQuotaError(false);
     setIdempotencyConflict(false);
     setPhotoError(null);
     setCanRetryPhoto(true);
 
+    if (editingOutbox?.kind === "draft" && outbox) {
+      try {
+        await outbox.updateEntryForRetry(editingOutbox.id, {
+          payload: draftPayload,
+          newPhotoFile: photoFile,
+          removePhoto: outboxPhotoRemoved,
+          rotateKey: true,
+        });
+        window.location.hash = "#/field-capture/outbox";
+      } catch (failure: unknown) {
+        handleOutboxWriteFailure(failure);
+      }
+      return;
+    }
+
+    if (isBrowserOffline && outbox) {
+      try {
+        await outbox.enqueueDraft({
+          idempotencyKey,
+          payload: draftPayload,
+          photoFile,
+        });
+        clearDraft(storageKey);
+        setPhase("queued");
+      } catch (failure: unknown) {
+        handleOutboxWriteFailure(failure);
+      }
+      return;
+    }
+
     let draftResult: FieldCaptureDraftResponse;
+    const createTimeout = createTimeoutSignal(CREATE_TIMEOUT_MS);
     try {
       draftResult = await createFieldCaptureDraft(
-        {
-          captured_on: capturedOn,
-          position: parsedPosition
-            ? {
-                latitude: parsedPosition.latitude,
-                longitude: parsedPosition.longitude,
-                coordinate_accuracy_m: parsedPosition.coordinate_accuracy_m,
-              }
-            : null,
-          notes: notes.trim() || null,
-        },
+        draftPayload,
         idempotencyKey,
         token,
         capability,
+        createTimeout.signal,
       );
     } catch (failure: unknown) {
+      if (
+        outbox &&
+        isNetworkOrTimeoutFailure(failure, createTimeout.didTimeout())
+      ) {
+        try {
+          await outbox.enqueueDraft({
+            idempotencyKey,
+            payload: draftPayload,
+            photoFile,
+          });
+          clearDraft(storageKey);
+          setPhase("queued");
+        } catch (queueError: unknown) {
+          handleOutboxWriteFailure(queueError);
+        }
+        return;
+      }
       if (failure instanceof ApiError && failure.status === 401) {
         sessionExpired();
       } else if (
@@ -862,9 +1305,11 @@ export function FieldCaptureScreen({
       }
       setPhase("editing");
       return;
+    } finally {
+      createTimeout.cleanup();
     }
 
-    clearDraft();
+    clearDraft(storageKey);
     setSavedDraft(draftResult);
     if (!draftResult.replayed) {
       setDraftCount((value) => (value === null ? 1 : value + 1));
@@ -872,13 +1317,16 @@ export function FieldCaptureScreen({
 
     if (photoFile) {
       setPhase("uploading_photo");
+      const photoTimeout = createTimeoutSignal(PHOTO_TIMEOUT_MS);
       try {
         const uploaded = await uploadFieldCaptureDraftPhoto(
           draftResult.id,
           photoFile,
           token,
           capability,
+          photoTimeout.signal,
         );
+        cleanupCapturedPhotoIfNative(photoFile);
         setSavedDraft((prev) =>
           prev
             ? {
@@ -890,6 +1338,23 @@ export function FieldCaptureScreen({
             : prev,
         );
       } catch (failure: unknown) {
+        if (
+          outbox &&
+          isNetworkOrTimeoutFailure(failure, photoTimeout.didTimeout())
+        ) {
+          try {
+            await outbox.enqueueDraft({
+              idempotencyKey,
+              payload: draftPayload,
+              photoFile,
+              remoteId: draftResult.id,
+            });
+            setPhase("queued");
+            return;
+          } catch {
+            // Fall back to inline Retry photo UI if IDB is unavailable/full.
+          }
+        }
         if (failure instanceof ApiError && failure.status === 401) {
           sessionExpired();
           return;
@@ -897,6 +1362,8 @@ export function FieldCaptureScreen({
         const photoOutcome = photoFailureResult(failure);
         setPhotoError(photoOutcome.message);
         setCanRetryPhoto(photoOutcome.retryable);
+      } finally {
+        photoTimeout.cleanup();
       }
     }
 
@@ -964,7 +1431,7 @@ export function FieldCaptureScreen({
   }
 
   function resetForAnother() {
-    clearDraft();
+    clearDraft(storageKey);
     removePhoto();
     setIdempotencyKey(newIdempotencyKey());
     setName("");
@@ -978,6 +1445,7 @@ export function FieldCaptureScreen({
     setNotes("");
     setCapturedOn(today());
     setError(null);
+    setQuotaError(false);
     setIdempotencyConflict(false);
     setShowCameraPrompt(false);
     setSaved(null);
@@ -1057,22 +1525,44 @@ export function FieldCaptureScreen({
         title={t("fieldCaptureScreen.fieldCapture")}
         description={t("fieldCaptureScreen.subtitle")}
         actions={
-          hasFieldCaptureDrafts ? (
-            <a
-              href="#/field-capture/drafts"
-              className="button button--secondary field-capture-drafts-link"
-            >
-              <span>{t("fieldCaptureScreen.toComplete")}</span>
-              {draftCount !== null && (
-                <span className="field-capture-badge">{draftCount}</span>
+          <div className="field-capture-card__actions">
+            {outbox &&
+              (outbox.waitingCount > 0 || outbox.entries.length > 0) && (
+                <a
+                  href="#/field-capture/outbox"
+                  className={
+                    outbox.needsAttentionCount > 0
+                      ? "button button--secondary field-capture-drafts-link field-capture-outbox-link--attention"
+                      : "button button--secondary field-capture-drafts-link"
+                  }
+                >
+                  <span>
+                    {outbox.waitingCount > 0
+                      ? t("fieldCaptureOutbox.waitingCount", {
+                          count: outbox.waitingCount,
+                        })
+                      : t("fieldCaptureOutbox.viewWaiting")}
+                  </span>
+                </a>
               )}
-            </a>
-          ) : undefined
+            {hasFieldCaptureDrafts && (
+              <a
+                href="#/field-capture/drafts"
+                className="button button--secondary field-capture-drafts-link"
+              >
+                <span>{t("fieldCaptureScreen.toComplete")}</span>
+                {draftCount !== null && (
+                  <span className="field-capture-badge">{draftCount}</span>
+                )}
+              </a>
+            )}
+          </div>
         }
       />
 
       {phase !== "done" &&
         phase !== "draft_saved" &&
+        phase !== "queued" &&
         (!draftId ||
           (loadedDraft !== null && !loadedDraft.photo_attachment_id)) && (
           <input
@@ -1090,8 +1580,11 @@ export function FieldCaptureScreen({
 
       {phase === "editing" &&
         !draftId &&
+        !outboxId &&
+        !isDraftOffline &&
         references.status !== "error" &&
         references.status !== "draft_unavailable" &&
+        references.status !== "outbox_unavailable" &&
         showCameraPrompt &&
         !photoFile && (
           <button
@@ -1108,7 +1601,28 @@ export function FieldCaptureScreen({
           </button>
         )}
 
-      {phase === "draft_saved" && savedDraft ? (
+      {phase === "queued" ? (
+        <section className="field-capture-success" aria-live="polite">
+          <h2>{t("fieldCaptureOutbox.queuedTitle")}</h2>
+          <p>{t("fieldCaptureOutbox.queuedMessage")}</p>
+          <div className="field-capture-success__actions">
+            <a className="button button--primary" href="#/field-capture/outbox">
+              {outbox && outbox.waitingCount > 0
+                ? t("fieldCaptureOutbox.waitingCount", {
+                    count: outbox.waitingCount,
+                  })
+                : t("fieldCaptureOutbox.viewWaiting")}
+            </a>
+            <button
+              type="button"
+              className="button button--secondary"
+              onClick={resetForAnother}
+            >
+              {t("fieldCaptureScreen.captureAnother")}
+            </button>
+          </div>
+        </section>
+      ) : phase === "draft_saved" && savedDraft ? (
         <section className="field-capture-success" aria-live="polite">
           <h2>{t("fieldCaptureScreen.draftSavedTitle")}</h2>
           <p>{t("fieldCaptureScreen.draftSavedMessage")}</p>
@@ -1256,6 +1770,20 @@ export function FieldCaptureScreen({
             {t("fieldCaptureScreen.backToDrafts")}
           </a>
         </section>
+      ) : isDraftOffline ? (
+        <section className="field-capture-card" role="alert">
+          <p>{t("fieldCaptureOutbox.draftOfflineUnavailable")}</p>
+          <a href="#/field-capture" className="button button--primary">
+            {t("fieldCaptureOutbox.backToCapture")}
+          </a>
+        </section>
+      ) : references.status === "outbox_unavailable" ? (
+        <section className="field-capture-card" role="alert">
+          <p>{t("fieldCaptureOutbox.outboxLoadError")}</p>
+          <a href="#/field-capture/outbox" className="button button--secondary">
+            {t("fieldCaptureOutbox.viewWaiting")}
+          </a>
+        </section>
       ) : references.status === "error" ? (
         <ErrorState
           onRetry={() => {
@@ -1273,6 +1801,31 @@ export function FieldCaptureScreen({
           }}
           noValidate
         >
+          {editingOutbox && (
+            <div
+              className="field-capture-notice field-capture-notice--warning"
+              role="status"
+            >
+              <p>{t("fieldCaptureOutbox.editingOutboxNotice")}</p>
+              {editingOutbox.lastError && (
+                <p>{editingOutbox.lastError.message}</p>
+              )}
+            </div>
+          )}
+
+          {references.offlineMode && (
+            <div
+              className="field-capture-notice field-capture-notice--warning"
+              role="status"
+            >
+              <p>
+                {references.usedCachedRefs
+                  ? t("fieldCaptureOutbox.offlineRefsCached")
+                  : t("fieldCaptureOutbox.offlineRefsEmpty")}
+              </p>
+            </div>
+          )}
+
           {/* 1. Photo */}
           <section
             className="field-capture-card"
@@ -1332,6 +1885,11 @@ export function FieldCaptureScreen({
                 <p className="field-help">
                   {t("fieldCaptureScreen.photoHelp")}
                 </p>
+                {photoValidationError && (
+                  <p className="field-error" role="alert">
+                    {photoValidationError}
+                  </p>
+                )}
                 {photoSuggestionSlot?.(photoFile)}
               </>
             )}
@@ -1687,6 +2245,16 @@ export function FieldCaptureScreen({
               role="alert"
             >
               <p>{error}</p>
+              {quotaError && (
+                <div className="field-capture-notice__actions">
+                  <a
+                    className="button button--secondary"
+                    href="#/field-capture/outbox"
+                  >
+                    {t("fieldCaptureOutbox.viewWaiting")}
+                  </a>
+                </div>
+              )}
               {idempotencyConflict && (
                 <div className="field-capture-notice__actions">
                   <a

@@ -32,6 +32,7 @@ import {
   type FieldCaptureDraftAttachTarget,
   type FieldCaptureDraftResponse,
 } from "./api";
+import { useOptionalFieldOutbox } from "./outbox/context";
 import "./field-capture.css";
 
 const t = getT(fieldCaptureCatalog);
@@ -346,6 +347,8 @@ function AttachDraftDialog({
 /** FIELD-CAPTURE-001 addendum 2: open "To complete" drafts list (desktop and mobile). */
 export function FieldCaptureDraftsScreen() {
   const auth = useAuth();
+  const outbox = useOptionalFieldOutbox();
+  const waitingDraftCount = outbox?.waitingDraftCount ?? 0;
   const { capability, sessionExpired } = auth;
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
@@ -399,6 +402,7 @@ export function FieldCaptureDraftsScreen() {
     sessionExpired,
     hasFieldCapture,
     hasFieldCaptureDrafts,
+    waitingDraftCount,
   ]);
 
   async function confirmDiscard() {
@@ -495,6 +499,27 @@ export function FieldCaptureDraftsScreen() {
           </a>
         }
       />
+
+      {waitingDraftCount > 0 && (
+        <div
+          className="field-capture-notice field-capture-notice--warning"
+          role="status"
+        >
+          <p>
+            {t("fieldCaptureDrafts.waitingDraftsBanner", {
+              count: waitingDraftCount,
+            })}
+          </p>
+          <div className="field-capture-notice__actions">
+            <a
+              href="#/field-capture/outbox"
+              className="button button--secondary"
+            >
+              {t("fieldCaptureDrafts.viewWaiting")}
+            </a>
+          </div>
+        </div>
+      )}
 
       {attachedNotice && (
         <div

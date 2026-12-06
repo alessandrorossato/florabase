@@ -276,6 +276,28 @@ pasted label links, USB scanners).
   service-worker `POST` handler, which conflicts with the current SW invariants; it is deferred as
   a follow-up.
 
+## Offline field capture outbox (`FIELD-OUTBOX-001`)
+
+- **Shared IndexedDB queue:** Field captures and **Save for later** drafts queue in WebView
+  IndexedDB (`florabase-field-outbox`) with zero native plugins, using the exact same shared code
+  as the PWA. Photo bytes are validated (`<= 25 MiB`, JPEG/PNG/WebP), materialized into standalone
+  `Blob`s in a separate `photos` store inside one atomic transaction, and temporary camera files
+  under `files/Pictures/JPEG_*.jpg` are cleaned up right after commit.
+- **Cold-starting with no signal:** Because Capacitor bundles `frontend/dist` locally, the Android
+  app can be launched (including via the **Field capture** launcher shortcut) or reopened after
+  process death while completely offline. When a saved server URL, a stored bearer token in
+  `SecureTokenStore`, and cached non-secret session/capability metadata exist and
+  `/api/v1/system/info` or `/api/v1/auth/session` fails strictly with a network error (never on
+  `401`, other HTTP errors, or incompatibility), the app enters an `offline` state with the auth
+  request gate locked (`capability.isAuthorized() === false`), allowing only **Field capture** and
+  **Waiting to send** until a live `getSession()` succeeds. Cached metadata is cleared immediately
+  on `401`, sign-out, or server change, while unsent outbox entries are preserved under their
+  original `(serverUrl, userId)` scope and guarded by a confirmation dialog before sign-out or
+  server change.
+- **Local GPS metadata until upload:** Queued photos keep their original EXIF/GPS metadata inside
+  IndexedDB until upload completes and the server strips location metadata losslessly; the local
+  photo `Blob` is deleted immediately once uploaded.
+
 ## Reminders (local Schedule notifications)
 
 The Android app can schedule **local** daily digest reminders for planned Schedule activities using `@capacitor/local-notifications` with zero server push, zero Firebase/FCM, and zero Google Play Services (fully F-Droid-compatible). The web/PWA experience is completely unchanged (no permission prompts and no Reminders panel).
