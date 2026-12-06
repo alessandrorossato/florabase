@@ -32,6 +32,10 @@ export type AuthState =
       session: SessionResponse;
       csrfToken: string;
     }
+  | {
+      status: "offline";
+      session: SessionResponse;
+    }
   | { status: "logging-out"; session: SessionResponse; csrfToken: string }
   | { status: "recovery-failed"; message: string }
   | {

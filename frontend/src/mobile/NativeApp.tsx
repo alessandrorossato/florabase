@@ -7,6 +7,16 @@ import {
   configureNativeBearerTransport,
   resetAuthTransport,
 } from "../auth/transport";
+import { ConfirmDialog } from "../components/ConfirmDialog";
+import { dispatchOutboxResumeEvent } from "../field-capture/outbox/context";
+import {
+  clearCachedReferencesForServer,
+  clearOfflineSessionMeta,
+  countWaitingOutboxEntriesForServer,
+  loadReadyOfflineSessionMeta,
+  updateOfflineSessionServerInfo,
+} from "../field-capture/outbox/db";
+import { fieldCaptureCatalog } from "../i18n/catalogs/fieldCapture";
 import {
   applyMapRuntimeConfig,
   resetMapRuntimeConfig,
@@ -48,6 +58,7 @@ import {
 import { getT } from "../i18n";
 import { mobileCatalog } from "../i18n/catalogs/mobile";
 const t = getT(mobileCatalog);
+const tFieldCapture = getT(fieldCaptureCatalog);
 
 type NativeShellState =
   | { status: "booting" }
@@ -143,6 +154,10 @@ export function NativeApp({
   });
   const [viewerRequest, setViewerRequest] =
     useState<NativeImageViewerRequest | null>(null);
+  const [confirmServerChange, setConfirmServerChange] = useState<{
+    serverUrl: string;
+    waitingCount: number;
+  } | null>(null);
   const activeServerUrlRef = useRef<string | null>(null);
   const shellReadyRef = useRef(false);
   const pendingDeepLinkRef = useRef<string | null>(null);
@@ -181,11 +196,14 @@ export function NativeApp({
     };
   }, [resolvedReminderCoordinator]);
 
-  const handleChangeServer = useCallback((currentUrl: string) => {
+  const executeChangeServer = useCallback((currentUrl: string) => {
     void Promise.allSettled([
       clearNativeBearerToken(),
       clearPendingShare(),
+      clearOfflineSessionMeta(currentUrl),
+      clearCachedReferencesForServer(currentUrl),
     ]).finally(() => {
+      setConfirmServerChange(null);
       setViewerRequest(null);
       resetServerCapabilities();
       resetMapRuntimeConfig();
@@ -198,18 +216,47 @@ export function NativeApp({
     });
   }, []);
 
+  const handleChangeServer = useCallback(
+    (currentUrl: string) => {
+      void countWaitingOutboxEntriesForServer(currentUrl)
+        .then((waitingCount) => {
+          if (waitingCount > 0) {
+            setConfirmServerChange({ serverUrl: currentUrl, waitingCount });
+            return;
+          }
+          executeChangeServer(currentUrl);
+        })
+        .catch(() => {
+          executeChangeServer(currentUrl);
+        });
+    },
+    [executeChangeServer],
+  );
+
   const activateServer = useCallback(
-    async (serverUrl: string, info: SystemInfo) => {
+    async (
+      serverUrl: string,
+      info: SystemInfo,
+      options: { fromOfflineCache?: boolean } = {},
+    ) => {
       if (
         activeServerUrlRef.current !== null &&
         activeServerUrlRef.current !== serverUrl
       ) {
+        const previousUrl = activeServerUrlRef.current;
         await resolvedTokenStore.clear();
         await resolvedReminderCoordinator.clearOnTrustLoss();
         await clearPendingShare().catch(() => undefined);
+        await clearOfflineSessionMeta(previousUrl).catch(() => undefined);
+        await clearCachedReferencesForServer(previousUrl).catch(
+          () => undefined,
+        );
       }
       activeServerUrlRef.current = serverUrl;
       const storedToken = await resolvedTokenStore.get();
+      if (!options.fromOfflineCache) {
+        void updateOfflineSessionServerInfo(serverUrl, info);
+      }
       applyServerCapabilities({
         capabilities: info.capabilities,
         serverVersion: info.serverVersion,
@@ -227,6 +274,7 @@ export function NativeApp({
         onTrustLost: async () => {
           await resolvedReminderCoordinator.clearOnTrustLoss();
           await clearPendingShare().catch(() => undefined);
+          await clearOfflineSessionMeta(serverUrl).catch(() => undefined);
         },
       });
       setShellState((previous) => ({
@@ -283,8 +331,37 @@ export function NativeApp({
       );
       if (isAborted()) return;
       if (!compatibility.ok) {
-        if (compatibility.kind !== "unreachable") {
+        if (compatibility.kind === "unreachable") {
+          // Ruling #4 & #10: cold start offline using cached non-secret session & server metadata
+          // ONLY when a bearer token is already stored and /system/info failed with a network error.
+          const [storedToken, cachedMeta] = await Promise.all([
+            resolvedTokenStore.get(),
+            loadReadyOfflineSessionMeta(validation.normalizedUrl),
+          ]);
+          if (isAborted()) return;
+          if (
+            storedToken !== null &&
+            storedToken !== "" &&
+            cachedMeta !== null
+          ) {
+            await activateServer(
+              validation.normalizedUrl,
+              {
+                serverVersion: cachedMeta.serverVersion,
+                apiVersion: cachedMeta.apiVersion,
+                minClientVersion: cachedMeta.minClientVersion,
+                capabilities: [...cachedMeta.capabilities],
+                runtimeConfig: { ...cachedMeta.runtimeConfig },
+              },
+              { fromOfflineCache: true },
+            );
+            return;
+          }
+        } else {
           await resolvedReminderCoordinator.clearOnTrustLoss();
+          await clearOfflineSessionMeta(validation.normalizedUrl).catch(
+            () => undefined,
+          );
           if (isAborted()) return;
         }
         setShellState({
@@ -315,6 +392,7 @@ export function NativeApp({
     appVersion,
     httpGet,
     resolvedReminderCoordinator,
+    resolvedTokenStore,
     resolvedUrlStore,
   ]);
 
@@ -347,6 +425,7 @@ export function NativeApp({
           ) {
             return;
           }
+          void updateOfflineSessionServerInfo(serverUrl, result.info);
           applyServerCapabilities({
             capabilities: result.info.capabilities,
             serverVersion: result.info.serverVersion,
@@ -394,7 +473,10 @@ export function NativeApp({
       }
     };
 
-    const unsubResume = subscribeAppResume(refresh);
+    const unsubResume = subscribeAppResume(() => {
+      refresh();
+      dispatchOutboxResumeEvent();
+    });
     document.addEventListener("visibilitychange", handleVisibilityChange);
     window.addEventListener("online", refresh);
 
@@ -435,6 +517,10 @@ export function NativeApp({
         onForgetServer={() => {
           void resolvedReminderCoordinator.clearOnTrustLoss();
           void clearPendingShare().catch(() => undefined);
+          if (shellState.initialServerUrl) {
+            void clearOfflineSessionMeta(shellState.initialServerUrl);
+            void clearCachedReferencesForServer(shellState.initialServerUrl);
+          }
         }}
       />
     );
@@ -455,6 +541,22 @@ export function NativeApp({
       />
       {viewerRequest !== null && (
         <NativeImageViewer request={viewerRequest} onClose={closeImageViewer} />
+      )}
+      {confirmServerChange !== null && (
+        <ConfirmDialog
+          title={tFieldCapture("fieldCaptureOutbox.serverChangeTitle")}
+          description={tFieldCapture("fieldCaptureOutbox.serverChangeWarning", {
+            count: confirmServerChange.waitingCount,
+            serverUrl: confirmServerChange.serverUrl,
+          })}
+          confirmLabel={tFieldCapture("fieldCaptureOutbox.serverChangeConfirm")}
+          onConfirm={() => {
+            executeChangeServer(confirmServerChange.serverUrl);
+          }}
+          onClose={() => {
+            setConfirmServerChange(null);
+          }}
+        />
       )}
     </>
   );

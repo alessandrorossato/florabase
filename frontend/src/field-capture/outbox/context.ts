@@ -1,0 +1,85 @@
+import { createContext, useContext } from "react";
+import type {
+  FieldCaptureDraftCreate,
+  FieldCaptureMaterial,
+  FieldCaptureRequest,
+} from "../api";
+import type { OutboxEntry, OutboxScope } from "./types";
+
+export interface EnqueueCaptureInput {
+  idempotencyKey: string;
+  payload: FieldCaptureRequest;
+  displaySpeciesName: string;
+  photoFile?: File | null;
+  remoteId?: string;
+  remoteRecordKind?: FieldCaptureMaterial;
+  remoteRecordId?: string;
+}
+
+export interface EnqueueDraftInput {
+  idempotencyKey: string;
+  payload: FieldCaptureDraftCreate;
+  photoFile?: File | null;
+  remoteId?: string;
+}
+
+export interface UpdateOutboxEntryInput {
+  payload: FieldCaptureRequest | FieldCaptureDraftCreate;
+  displaySpeciesName?: string;
+  newPhotoFile?: File | null;
+  removePhoto?: boolean;
+  rotateKey?: boolean;
+}
+
+export interface OutboxContextValue {
+  readonly scope: OutboxScope | null;
+  readonly entries: readonly OutboxEntry[];
+  readonly waitingCount: number;
+  readonly waitingDraftCount: number;
+  readonly needsAttentionCount: number;
+  readonly flushing: boolean;
+  readonly pausedForAuth: boolean;
+  readonly storageUnavailable: boolean;
+  enqueueCapture: (input: EnqueueCaptureInput) => Promise<OutboxEntry>;
+  enqueueDraft: (input: EnqueueDraftInput) => Promise<OutboxEntry>;
+  updateEntryForRetry: (
+    entryId: string,
+    input: UpdateOutboxEntryInput,
+  ) => Promise<OutboxEntry | null>;
+  discardEntry: (entryId: string) => Promise<void>;
+  sendNow: () => Promise<void>;
+  retryEntry: (entryId: string) => Promise<void>;
+  getEntryWithPhoto: (
+    entryId: string,
+  ) => Promise<{ entry: OutboxEntry; photoBlob: Blob | null } | null>;
+  refresh: () => Promise<void>;
+}
+
+export const FieldOutboxContext = createContext<OutboxContextValue | null>(
+  null,
+);
+
+export function useOptionalFieldOutbox(): OutboxContextValue | null {
+  return useContext(FieldOutboxContext);
+}
+
+export function useFieldOutbox(): OutboxContextValue {
+  const ctx = useContext(FieldOutboxContext);
+  if (ctx === null) {
+    throw new Error("useFieldOutbox must be used within FieldOutboxProvider.");
+  }
+  return ctx;
+}
+
+/** Reactive waiting count (0 when outside provider or signed out). */
+export function useOutboxWaitingCount(): number {
+  return useOptionalFieldOutbox()?.waitingCount ?? 0;
+}
+
+export const OUTBOX_RESUME_EVENT = "florabase:outbox-resume";
+
+export function dispatchOutboxResumeEvent(): void {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(OUTBOX_RESUME_EVENT));
+  }
+}

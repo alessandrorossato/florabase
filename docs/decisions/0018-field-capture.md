@@ -37,3 +37,7 @@ Collecting wild plant material in the field (seeds, cuttings, or whole plants) r
 - `GET /api/v1/system/info` advertises `field-capture` and `field-capture-drafts` in `capabilities` while leaving `min_client_version` unchanged (new features never raise `min_client_version`).
 - Capability names checked by the client live in one typed list (`frontend/src/mobile/capabilities.ts`), verified against `SERVER_CAPABILITIES` by a backend contract test.
 - Gating applies **only in the native Android APK shell** (the web/PWA bundle is served same-origin by its backend and keeps zero gating and zero `systemInfo.ts` dependency). The native shell refreshes `/api/v1/system/info` on foreground resume and reconnect so a server upgrade takes effect without reinstalling. When `field-capture` is absent, entry points are hidden and direct navigation or the launcher shortcut shows an update-server notice without blocking the rest of the app; when only `field-capture-drafts` is absent, Field capture works while **Save for later** and **To complete** are gated. Post-scan **Take photo** uses the existing photo upload endpoint and is not gated.
+
+## Related decisions
+
+- [ADR 0019: Offline outbox for field captures and drafts (`FIELD-OUTBOX-001`)](0019-field-capture-offline-outbox.md)

@@ -3561,6 +3561,23 @@
       "status": "implemented"
     },
     {
+      "id": "FIELD-OUTBOX-001",
+      "category": "collection",
+      "description": "Shared IndexedDB offline outbox for field captures and save-for-later drafts across PWA and Android app with atomic photo Blob persistence, single-sender locking, crash recovery, offline reference caching, Android offline cold start, and sign-out/server-change safety guards",
+      "acceptance_criteria": [
+        "Shared zero-plugin IndexedDB outbox (florabase-field-outbox v1 with separate entries, photos, references, and meta stores) scopes all records by (serverUrl, userId), re-checks scope before every HTTP call, validates photos (JPEG/PNG/WebP <= 25 MiB) and materializes photo Blobs atomically before temp-file cleanup, requests navigator.storage.persist() best-effort, handles QuotaExceededError by pruning sent rows once without losing form state, and keeps web/PWA isolation intact with zero @capacitor/* dependencies",
+        "Queues field captures and save-for-later drafts on offline or live network/timeout failures (preserving idempotencyKey and step-2 photo_pending remoteId) without ever queueing on 4xx, recovers stuck sending entries under a Web Locks / atomic IDB lease single-sender lock with BroadcastChannel sync, backs off on network/5xx (escalating 503 taxonomy_unavailable after 24h), pauses on 401 until same-scope reauth, moves 409/422/404/410 to needs_attention with Edit or Discard/Discard photo, holds entries on missing native capabilities, and retains metadata-only sent rows for 24h (max 20/scope, excluded from badges)",
+        "Field capture opens and saves offline using cached slim references or empty-list free-text fallback with optional location, scopes sessionStorage text drafts by (serverUrl, userId), shows Waiting to send (N) UI (#/field-capture/outbox) with Send now, Retry, Edit, and confirmed Discard plus badges in Field capture, Record sheet, mobile bottom bar, and a waiting drafts banner in To complete; sign-out, server change, and forget-server warn with the unsent count and Cancel without deleting unsent entries",
+        "PWA keeps sw.js and PWA-001 invariants unchanged while prefetching Field capture, To complete, and Outbox chunks once signed in; Android supports offline cold start from cached non-secret session/capability metadata strictly on network errors with a locked auth gate (capability.isAuthorized() === false), allowing only Field capture and Outbox until live getSession() succeeds and clearing cached metadata on 401, sign-out, and server change; ADR 0019 and user/mobile/PWA docs record offline behavior and local GPS metadata retention until upload"
+      ],
+      "dependencies": [
+        "FIELD-CAPTURE-001",
+        "MOBILE-006"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "BRAND-01",
       "category": "frontend",
       "description": "Integrate the approved Florabase logo and application icons",
