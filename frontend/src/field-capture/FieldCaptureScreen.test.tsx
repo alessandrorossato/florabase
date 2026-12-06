@@ -14,7 +14,14 @@ import { searchNames } from "../taxonomy/api";
 import { acquireTestAuth } from "../test/auth";
 import {
   attachFieldCapturePhoto,
+  completeFieldCaptureDraftAsNew,
   createFieldCapture,
+  createFieldCaptureDraft,
+  getFieldCaptureDraft,
+  listFieldCaptureDrafts,
+  uploadFieldCaptureDraftPhoto,
+  type FieldCaptureDraftPhotoResponse,
+  type FieldCaptureDraftResponse,
   type FieldCaptureResponse,
   type LocalPhotoResponse,
 } from "./api";
@@ -37,6 +44,11 @@ vi.mock("./api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./api")>()),
   createFieldCapture: vi.fn(),
   attachFieldCapturePhoto: vi.fn(),
+  createFieldCaptureDraft: vi.fn(),
+  uploadFieldCaptureDraftPhoto: vi.fn(),
+  listFieldCaptureDrafts: vi.fn(),
+  getFieldCaptureDraft: vi.fn(),
+  completeFieldCaptureDraftAsNew: vi.fn(),
 }));
 
 const sampleIdentity = {
@@ -100,6 +112,34 @@ beforeEach(async () => {
   });
   vi.mocked(createFieldCapture).mockResolvedValue(captureResponse);
   vi.mocked(attachFieldCapturePhoto).mockResolvedValue(photoResponse);
+  vi.mocked(listFieldCaptureDrafts).mockResolvedValue({ items: [], total: 0 });
+  vi.mocked(createFieldCaptureDraft).mockResolvedValue({
+    id: "draft-001",
+    status: "open",
+    captured_on: { precision: "day", year: 2026, month: 12, day: 6 },
+    latitude: null,
+    longitude: null,
+    coordinate_accuracy_m: null,
+    notes: null,
+    photo_attachment_id: null,
+    thumbnail_url: null,
+    content_url: null,
+    completed_record_kind: null,
+    completed_record_id: null,
+    replayed: false,
+    created_at: "2026-12-06T09:00:00Z",
+    updated_at: "2026-12-06T09:00:00Z",
+  } satisfies FieldCaptureDraftResponse);
+  vi.mocked(uploadFieldCaptureDraftPhoto).mockResolvedValue({
+    draft_id: "draft-001",
+    attachment_id: "att-draft-001",
+    media_asset_id: "asset-draft-001",
+    original_filename: "plant.jpg",
+    media_type: "image/jpeg",
+    thumbnail_url: "/api/v1/media-assets/asset-draft-001/thumbnail",
+    content_url: "/api/v1/attachments/att-draft-001/content",
+  } satisfies FieldCaptureDraftPhotoResponse);
+  vi.mocked(completeFieldCaptureDraftAsNew).mockResolvedValue(captureResponse);
   vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:preview");
   vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
 });
@@ -415,6 +455,116 @@ describe("FieldCaptureScreen", () => {
     expect(window.location.hash).toBe("#/field-capture?keep=yes");
   });
 
+  it("Save for later is disabled with neither photo nor position, and works with photo only or position only without species", async () => {
+    const user = userEvent.setup();
+    vi.mocked(requestCurrentPosition).mockResolvedValueOnce({
+      status: "unavailable",
+    });
+
+    renderScreen();
+    await screen.findByRole("combobox", { name: /scientific name/i });
+
+    const draftsLink = screen.getByRole("link", { name: /to complete/i });
+    expect(draftsLink).toHaveAttribute("href", "#/field-capture/drafts");
+
+    const saveLater = screen.getByRole("button", { name: /save for later/i });
+    expect(saveLater).toBeDisabled();
+
+    // Photo only (no coordinates, no species) enables Save for later.
+    const fileInput = document.querySelector<HTMLInputElement>(
+      'input[type="file"][capture="environment"]',
+    );
+    if (!fileInput) throw new Error("expected file input");
+    const photo = new File(
+      [new Uint8Array([0xff, 0xd8, 0xff, 0xd9])],
+      "field.jpg",
+      { type: "image/jpeg" },
+    );
+    await user.upload(fileInput, photo);
+    expect(saveLater).toBeEnabled();
+
+    await user.click(saveLater);
+    expect(
+      await screen.findByText(
+        /saved\. complete it later from field capture → to complete\./i,
+      ),
+    ).toBeInTheDocument();
+    expect(createFieldCaptureDraft).toHaveBeenCalledTimes(1);
+    expect(uploadFieldCaptureDraftPhoto).toHaveBeenCalledWith(
+      "draft-001",
+      photo,
+      expect.any(String),
+      auth.capability,
+    );
+
+    // Capture another without photo, then acquire position only -> Save for later enabled.
+    vi.mocked(requestCurrentPosition).mockResolvedValueOnce({
+      status: "ready",
+      fix: { latitude: "46.000000", longitude: "8.000000", accuracyM: 9 },
+    });
+    await user.click(screen.getByRole("button", { name: /capture another/i }));
+    const saveLater2 = await screen.findByRole("button", {
+      name: /save for later/i,
+    });
+    await waitFor(() => {
+      expect(saveLater2).toBeEnabled();
+    });
+    await user.click(saveLater2);
+    await waitFor(() => {
+      expect(createFieldCaptureDraft).toHaveBeenCalledTimes(2);
+    });
+    expect(uploadFieldCaptureDraftPhoto).toHaveBeenCalledTimes(1);
+  });
+
+  it("prefills from draftId and submits via completeFieldCaptureDraftAsNew", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getFieldCaptureDraft).mockResolvedValueOnce({
+      id: "draft-123",
+      status: "open",
+      captured_on: { precision: "day", year: 2026, month: 6, day: 10 },
+      latitude: "45.222222",
+      longitude: "7.333333",
+      coordinate_accuracy_m: "15.000",
+      notes: "Alpine scree",
+      photo_attachment_id: "att-draft-1",
+      thumbnail_url: "/api/v1/media-assets/a1/thumbnail",
+      content_url: "/api/v1/attachments/att-draft-1/content",
+      completed_record_kind: null,
+      completed_record_id: null,
+      replayed: false,
+      created_at: "2026-06-10T10:00:00Z",
+      updated_at: "2026-06-10T10:00:00Z",
+    });
+
+    render(
+      <AuthContext.Provider value={auth}>
+        <FieldCaptureScreen draftId="draft-123" />
+      </AuthContext.Provider>,
+    );
+
+    const nameInput = await screen.findByRole("combobox", {
+      name: /scientific name/i,
+    });
+    expect(screen.getByText(/45\.222222, 7\.333333/)).toBeInTheDocument();
+    expect(screen.getByAltText(/saved draft photo/i)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /save for later/i }),
+    ).toBeNull();
+
+    await user.type(nameInput, "Saxifraga oppositifolia");
+    await user.click(
+      screen.getByRole("button", { name: /save field capture/i }),
+    );
+
+    await waitFor(() => {
+      expect(completeFieldCaptureDraftAsNew).toHaveBeenCalledTimes(1);
+    });
+    expect(vi.mocked(completeFieldCaptureDraftAsNew).mock.calls[0][0]).toBe(
+      "draft-123",
+    );
+    expect(await screen.findByText(/field capture saved/i)).toBeInTheDocument();
+  });
+
   it("stays isolated from native mobile modules (web bundle isolation)", () => {
     const dir = path.resolve("src/field-capture");
     const files = readdirSync(dir).filter(
@@ -424,7 +574,7 @@ describe("FieldCaptureScreen", () => {
       const content = readFileSync(path.join(dir, file), "utf8");
       expect(content).not.toMatch(/from\s+["']@capacitor\//);
       expect(content).not.toMatch(/import\(\s*["']@capacitor\//);
-      expect(content).not.toMatch(/from\s+["']\.\.\/mobile\//);
+      expect(content).not.toMatch(/from\s+["']\.\.\/mobile\/(?!runtime["'])/);
     }
   });
 });

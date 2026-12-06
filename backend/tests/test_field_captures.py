@@ -21,20 +21,31 @@ from pydantic import ValidationError
 from florabase.acquisitions import service as acquisitions_service
 from florabase.attachments.api import get_attachment_storage
 from florabase.attachments.storage import AttachmentStorage, AttachmentStorageError
-from florabase.auth.dependencies import AuthenticatedActor, require_csrf
+from florabase.auth.dependencies import (
+    AuthenticatedActor,
+    require_authenticated_actor,
+    require_csrf,
+)
 from florabase.collection_photos.schemas import LocalPhotoResponse
 from florabase.collection_photos.service import (
     CollectionPhotoError,
     render_identity_cover_thumbnail,
 )
 from florabase.core.cors import NATIVE_APP_ALLOW_HEADERS
-from florabase.data_export.registry import EXCLUDED
+from florabase.data_export.registry import EXCLUDED, TABLES
 from florabase.db.session import get_database_session
 from florabase.field_captures import api as field_captures_api
 from florabase.field_captures import service as field_captures_service
 from florabase.field_captures.exif_strip import strip_location_metadata
-from florabase.field_captures.model import FieldCaptureIdempotency
+from florabase.field_captures.model import FieldCaptureDraft, FieldCaptureIdempotency
 from florabase.field_captures.schemas import (
+    FieldCaptureDraftAttachRequest,
+    FieldCaptureDraftAttachResponse,
+    FieldCaptureDraftCompleteNewRequest,
+    FieldCaptureDraftCreate,
+    FieldCaptureDraftListResponse,
+    FieldCaptureDraftPhotoResponse,
+    FieldCaptureDraftResponse,
     FieldCapturePosition,
     FieldCaptureRequest,
     FieldCaptureResponse,
@@ -46,10 +57,17 @@ from florabase.field_captures.service import (
     _find_reusable_site,
     _next_default_site_name,
     _resolve_provenance_site,
+    attach_field_capture_draft,
+    attach_field_capture_draft_photo,
     attach_field_capture_photo,
+    complete_field_capture_draft_as_new,
     create_field_capture,
+    create_field_capture_draft,
+    discard_field_capture_draft,
     effective_reuse_radius_m,
+    get_field_capture_draft,
     haversine_metres,
+    list_field_capture_drafts,
     record_location_header,
     validate_idempotency_key,
 )
@@ -726,3 +744,554 @@ async def test_attach_field_capture_photo_unit_branches(
             upload=_upload(_make_jpeg_with_gps_and_orientation(orientation=1)),
         )
     assert photo_conflict.value.status == 409
+
+
+def test_draft_schemas_and_data_export_registry() -> None:
+    today = datetime.now(UTC).date()
+    day_payload = {"precision": "day", "year": today.year, "month": today.month, "day": today.day}
+
+    draft = FieldCaptureDraftCreate.model_validate(
+        {
+            "captured_on": day_payload,
+            "position": {"latitude": "45.123456", "longitude": "7.654321"},
+            "notes": "  Ridge\tline\n",
+        }
+    )
+    assert draft.notes == "Ridge\tline"
+
+    with pytest.raises(ValidationError):
+        FieldCaptureDraftCreate.model_validate(
+            {
+                "captured_on": {"precision": "month", "year": today.year, "month": today.month},
+            }
+        )
+
+    with pytest.raises(ValidationError):
+        FieldCaptureDraftCreate.model_validate(
+            {
+                "captured_on": day_payload,
+                "position": {"latitude": "45.0"},
+            }
+        )
+
+    complete = FieldCaptureDraftCompleteNewRequest.model_validate(
+        {
+            "material": "plant",
+            "identity": {"new": {"scientific_name": "Iris pallida"}},
+        }
+    )
+    assert complete.captured_on is None
+    assert complete.position is None
+
+    for target_type in (
+        "seed_lot",
+        "sowing",
+        "plant",
+        "plant_group",
+        "event",
+        "harvest",
+        "supplier",
+        "vegetative_lot",
+        "propagation_attempt",
+    ):
+        attach = FieldCaptureDraftAttachRequest.model_validate(
+            {"target_type": target_type, "target_id": str(uuid7())}
+        )
+        assert attach.target_type == target_type
+
+    with pytest.raises(ValidationError):
+        FieldCaptureDraftAttachRequest.model_validate(
+            {"target_type": "order", "target_id": str(uuid7())}
+        )
+
+    drafts_export = next(entry for entry in TABLES if entry.table == "field_capture_drafts")
+    assert "created_by_user_id" in drafts_export.dropped
+
+
+def test_draft_api_routing_and_error_mapping(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    actor = AuthenticatedActor(
+        user_id=uuid7(),
+        login_name="owner",
+        display_name="Owner",
+        owner=True,
+        session=MagicMock(),
+    )
+    storage = AttachmentStorage(tmp_path)
+    app.dependency_overrides[require_csrf] = lambda: actor
+    app.dependency_overrides[require_authenticated_actor] = lambda: actor
+    app.dependency_overrides[get_database_session] = lambda: MagicMock()
+    app.dependency_overrides[source_dependency] = lambda: MagicMock()
+    app.dependency_overrides[get_attachment_storage] = lambda: storage
+
+    now = datetime.now(UTC)
+    today = now.date()
+    draft_id = uuid7()
+    record_id = uuid7()
+    sample_draft = FieldCaptureDraftResponse(
+        id=draft_id,
+        status="open",
+        captured_on={
+            "precision": "day",
+            "year": today.year,
+            "month": today.month,
+            "day": today.day,
+        },
+        latitude=Decimal("45.100000"),
+        longitude=Decimal("7.100000"),
+        coordinate_accuracy_m=Decimal("10.000"),
+        notes="Note",
+        photo_attachment_id=None,
+        thumbnail_url=None,
+        content_url=None,
+        completed_record_kind=None,
+        completed_record_id=None,
+        replayed=True,
+        created_at=now,
+        updated_at=now,
+    )
+    draft_photo = FieldCaptureDraftPhotoResponse(
+        draft_id=draft_id,
+        attachment_id=uuid7(),
+        media_asset_id=uuid7(),
+        original_filename="d.jpg",
+        media_type="image/jpeg",
+        thumbnail_url="/api/v1/media-assets/x/thumbnail",
+        content_url="/api/v1/attachments/y/content",
+    )
+    capture_resp = FieldCaptureResponse(
+        capture_id=uuid7(),
+        record_kind="plant",
+        record_id=record_id,
+        identity_id=uuid7(),
+        identity_display_label="Iris pallida",
+        identity_created=True,
+        wfo_linked=False,
+        provenance_site_id=None,
+        provenance_site_name=None,
+        provenance_site_created=False,
+        acquisition_id=uuid7(),
+        accession_number=None,
+        replayed=True,
+    )
+    local_photo = LocalPhotoResponse(
+        id=uuid7(),
+        attachment_id=uuid7(),
+        media_asset_id=uuid7(),
+        display_order=0,
+        original_filename="d.jpg",
+        media_type="image/jpeg",
+        caption=None,
+        attribution=None,
+        deletion_pending=False,
+        content_url="/api/v1/attachments/y/content",
+        created_at=now,
+        updated_at=now,
+    )
+
+    try:
+        with TestClient(app) as client:
+            monkeypatch.setattr(
+                field_captures_api, "create_field_capture_draft", lambda *a, **kw: sample_draft
+            )
+            r_post = client.post(
+                "/api/v1/field-captures/drafts",
+                json={"captured_on": _today_payload()["captured_on"]},
+                headers={"Idempotency-Key": "unit-draft-key-0123456789"},
+            )
+            assert r_post.status_code == 201
+            assert r_post.headers["idempotency-replayed"] == "true"
+
+            def _raise_conflict(*_a: Any, **_kw: Any) -> Any:
+                raise FieldCaptureError(409, "idempotency_key_conflict", "conflict")
+
+            monkeypatch.setattr(field_captures_api, "create_field_capture_draft", _raise_conflict)
+            assert (
+                client.post(
+                    "/api/v1/field-captures/drafts",
+                    json={"captured_on": _today_payload()["captured_on"]},
+                ).status_code
+                == 409
+            )
+
+            monkeypatch.setattr(
+                field_captures_api,
+                "list_field_capture_drafts",
+                lambda *a, **kw: FieldCaptureDraftListResponse(items=[sample_draft], total=1),
+            )
+            assert client.get("/api/v1/field-captures/drafts").json()["total"] == 1
+
+            monkeypatch.setattr(
+                field_captures_api, "get_field_capture_draft", lambda *a, **kw: sample_draft
+            )
+            assert client.get(f"/api/v1/field-captures/drafts/{draft_id}").status_code == 200
+
+            def _raise_not_found(*_a: Any, **_kw: Any) -> Any:
+                raise FieldCaptureError(404, "field_capture_draft_not_found", "missing")
+
+            monkeypatch.setattr(field_captures_api, "get_field_capture_draft", _raise_not_found)
+            assert client.get(f"/api/v1/field-captures/drafts/{draft_id}").status_code == 404
+
+            async def _ok_draft_photo(*_a: Any, **_kw: Any) -> FieldCaptureDraftPhotoResponse:
+                return draft_photo
+
+            monkeypatch.setattr(
+                field_captures_api, "attach_field_capture_draft_photo", _ok_draft_photo
+            )
+            assert (
+                client.post(
+                    f"/api/v1/field-captures/drafts/{draft_id}/photo",
+                    files={"file": ("d.jpg", b"\xff\xd8\xff\xd9", "image/jpeg")},
+                ).status_code
+                == 201
+            )
+
+            async def _bad_draft_photo(*_a: Any, **_kw: Any) -> Any:
+                raise AttachmentStorageError("invalid_image", "bad")
+
+            monkeypatch.setattr(
+                field_captures_api, "attach_field_capture_draft_photo", _bad_draft_photo
+            )
+            assert (
+                client.post(
+                    f"/api/v1/field-captures/drafts/{draft_id}/photo",
+                    files={"file": ("d.jpg", b"bad", "image/jpeg")},
+                ).status_code
+                == 422
+            )
+
+            monkeypatch.setattr(
+                field_captures_api,
+                "complete_field_capture_draft_as_new",
+                lambda *a, **kw: capture_resp,
+            )
+            r_comp = client.post(
+                f"/api/v1/field-captures/drafts/{draft_id}/complete-new",
+                json={
+                    "material": "plant",
+                    "identity": {"new": {"scientific_name": "Iris pallida"}},
+                },
+                headers={"Idempotency-Key": "unit-complete-key-0123456789"},
+            )
+            assert r_comp.status_code == 201
+            assert r_comp.headers["location"] == f"/api/v1/plants/{record_id}"
+
+            monkeypatch.setattr(
+                field_captures_api,
+                "attach_field_capture_draft",
+                lambda *a, **kw: FieldCaptureDraftAttachResponse(
+                    draft_id=draft_id,
+                    status="completed",
+                    target_type="plant",
+                    target_id=record_id,
+                    photo=local_photo,
+                    is_primary=True,
+                ),
+            )
+            assert (
+                client.post(
+                    f"/api/v1/field-captures/drafts/{draft_id}/attach",
+                    json={"target_type": "plant", "target_id": str(record_id)},
+                ).status_code
+                == 200
+            )
+            monkeypatch.setattr(
+                field_captures_api,
+                "attach_field_capture_draft",
+                lambda *a, **kw: (_ for _ in ()).throw(
+                    CollectionPhotoError("photo_target_not_found", "missing")
+                ),
+            )
+            assert (
+                client.post(
+                    f"/api/v1/field-captures/drafts/{draft_id}/attach",
+                    json={"target_type": "plant", "target_id": str(record_id)},
+                ).status_code
+                == 409
+            )
+
+            monkeypatch.setattr(
+                field_captures_api,
+                "discard_field_capture_draft",
+                lambda *a, **kw: sample_draft.model_copy(update={"status": "discarded"}),
+            )
+            assert (
+                client.post(
+                    f"/api/v1/field-captures/drafts/{draft_id}/discard",
+                    json={},
+                ).status_code
+                == 200
+            )
+            monkeypatch.setattr(field_captures_api, "discard_field_capture_draft", _raise_conflict)
+            assert (
+                client.post(
+                    f"/api/v1/field-captures/drafts/{draft_id}/discard",
+                    json={},
+                ).status_code
+                == 409
+            )
+    finally:
+        for dep in (
+            require_csrf,
+            require_authenticated_actor,
+            get_database_session,
+            source_dependency,
+            get_attachment_storage,
+        ):
+            app.dependency_overrides.pop(dep, None)
+
+
+@pytest.mark.anyio
+async def test_draft_service_unit_branches(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    from starlette.datastructures import Headers
+
+    from florabase.attachments.model import Attachment, AttachmentState
+    from florabase.collection_photos.model import LocalCollectionPhoto, MediaAsset
+
+    actor = AuthenticatedActor(
+        user_id=uuid7(),
+        login_name="owner",
+        display_name="Owner",
+        owner=True,
+        session=MagicMock(),
+    )
+    storage = AttachmentStorage(tmp_path)
+    today = datetime.now(UTC).date()
+    day = {"precision": "day", "year": today.year, "month": today.month, "day": today.day}
+
+    # Create draft + replay.
+    db = MagicMock()
+    db.scalar.return_value = None
+    db.scalars.return_value = []
+    draft_payload = FieldCaptureDraftCreate.model_validate(
+        {
+            "captured_on": day,
+            "position": {"latitude": "45.100000", "longitude": "7.100000"},
+            "notes": "Slope",
+        }
+    )
+    created = create_field_capture_draft(
+        db, draft_payload, idempotency_key="draft-unit-key-0123456789", actor=actor
+    )
+    assert created.status == "open"
+    assert created.replayed is False
+
+    now = datetime.now(UTC)
+    existing_ledger = FieldCaptureIdempotency(
+        id=uuid7(),
+        user_id=actor.user_id,
+        idempotency_key="draft-unit-key-0123456789",
+        request_hash=field_captures_service._scoped_request_hash("draft-create", draft_payload),
+        response_status=201,
+        response_body=created.model_dump(mode="json"),
+        record_kind="draft",
+        record_id=created.id,
+        created_at=now,
+        expires_at=now + timedelta(days=90),
+    )
+    db.scalar.return_value = existing_ledger
+    replayed = create_field_capture_draft(
+        db, draft_payload, idempotency_key="draft-unit-key-0123456789", actor=actor
+    )
+    assert replayed.replayed is True
+
+    # Draft photo upload, idempotent replay, conflict, not-open.
+    jpeg = _make_jpeg_with_gps_and_orientation(orientation=6)
+
+    def _upload(data: bytes) -> UploadFile:
+        return UploadFile(
+            file=BytesIO(data),
+            filename="draft.jpg",
+            headers=Headers({"content-type": "image/jpeg"}),
+        )
+
+    draft_row = FieldCaptureDraft(
+        id=uuid7(),
+        created_by_user_id=actor.user_id,
+        captured_on_precision="day",
+        captured_on_year=today.year,
+        captured_on_month=today.month,
+        captured_on_day=today.day,
+        latitude=Decimal("45.100000"),
+        longitude=Decimal("7.100000"),
+        status="open",
+        created_at=now,
+        updated_at=now,
+    )
+    db_photo = MagicMock()
+    db_photo.scalar.side_effect = [draft_row, existing_ledger]
+    uploaded = await attach_field_capture_draft_photo(
+        db_photo, storage, draft_id=draft_row.id, actor=actor, upload=_upload(jpeg)
+    )
+    assert draft_row.photo_attachment_id == uploaded.attachment_id
+
+    closed_draft = FieldCaptureDraft(
+        id=uuid7(),
+        created_by_user_id=actor.user_id,
+        captured_on_precision="day",
+        captured_on_year=today.year,
+        captured_on_month=today.month,
+        captured_on_day=today.day,
+        status="completed",
+        created_at=now,
+        updated_at=now,
+    )
+    db_closed = MagicMock()
+    db_closed.scalar.return_value = closed_draft
+    with pytest.raises(FieldCaptureError) as err_not_open:
+        await attach_field_capture_draft_photo(
+            db_closed, storage, draft_id=closed_draft.id, actor=actor, upload=_upload(jpeg)
+        )
+    assert err_not_open.value.status == 409
+
+    # List & get draft.
+    att = Attachment(
+        id=uploaded.attachment_id,
+        storage_key="objects/aa/" + "0" * 32,
+        original_filename="draft.jpg",
+        media_type="image/jpeg",
+        byte_size=len(jpeg),
+        sha256="a" * 64,
+        state=AttachmentState.ACTIVE,
+    )
+    asset = MediaAsset(
+        id=uploaded.media_asset_id, kind="local", attachment_id=att.id, state="active"
+    )
+    db_list = MagicMock()
+    db_list.execute.return_value.all.return_value = [(draft_row, att, asset)]
+    listed = list_field_capture_drafts(db_list, actor=actor)
+    assert listed.total == 1
+    assert listed.items[0].thumbnail_url == f"/api/v1/media-assets/{asset.id}/thumbnail"
+
+    db_get = MagicMock()
+    db_get.scalar.side_effect = [draft_row, asset]
+    db_get.get.return_value = att
+    fetched = get_field_capture_draft(db_get, draft_id=draft_row.id, actor=actor)
+    assert fetched.id == draft_row.id
+
+    # complete-new unit branch.
+    record = SimpleNamespace(id=uuid7())
+    comp_resp = FieldCaptureResponse(
+        capture_id=uuid7(),
+        record_kind="plant",
+        record_id=record.id,
+        identity_id=uuid7(),
+        identity_display_label="Rosa canina",
+        identity_created=True,
+        wfo_linked=False,
+        provenance_site_id=None,
+        provenance_site_name=None,
+        provenance_site_created=False,
+        acquisition_id=uuid7(),
+        accession_number=None,
+        replayed=False,
+    )
+    fake_link = LocalCollectionPhoto(
+        id=uuid7(),
+        media_asset_id=asset.id,
+        display_order=0,
+        plant_id=record.id,
+        created_at=now,
+        updated_at=now,
+    )
+    monkeypatch.setattr(
+        field_captures_service, "_execute_field_capture", lambda *_a, **_kw: (comp_resp, record)
+    )
+    monkeypatch.setattr(field_captures_service, "next_order", lambda *_a: 0)
+    monkeypatch.setattr(field_captures_service, "create_link", lambda *_a, **_kw: fake_link)
+    monkeypatch.setattr(field_captures_service, "set_primary", lambda *_a, **_kw: MagicMock())
+
+    db_comp = MagicMock()
+    db_comp.scalars.return_value = []
+    db_comp.scalar.side_effect = [None, draft_row, asset]
+    comp_payload = FieldCaptureDraftCompleteNewRequest.model_validate(
+        {"material": "plant", "identity": {"new": {"scientific_name": "Rosa canina"}}}
+    )
+    completed = complete_field_capture_draft_as_new(
+        db_comp,
+        storage,
+        draft_id=draft_row.id,
+        payload=comp_payload,
+        idempotency_key="unit-comp-draft-0123456789",
+        actor=actor,
+        source=MagicMock(),
+    )
+    assert completed.record_id == record.id
+    assert draft_row.status == "completed"
+
+    # attach error when draft has no photo + happy attach + discard cleanup.
+    draft_no_photo = FieldCaptureDraft(
+        id=uuid7(),
+        created_by_user_id=actor.user_id,
+        captured_on_precision="day",
+        captured_on_year=today.year,
+        captured_on_month=today.month,
+        captured_on_day=today.day,
+        status="open",
+        photo_attachment_id=None,
+        created_at=now,
+        updated_at=now,
+    )
+    db_no_photo = MagicMock()
+    db_no_photo.scalar.return_value = draft_no_photo
+    with pytest.raises(FieldCaptureError) as err_no_photo:
+        attach_field_capture_draft(
+            db_no_photo,
+            storage,
+            draft_id=draft_no_photo.id,
+            payload=FieldCaptureDraftAttachRequest.model_validate(
+                {"target_type": "plant", "target_id": str(uuid7())}
+            ),
+            actor=actor,
+        )
+    assert err_no_photo.value.code == "draft_has_no_photo"
+
+    draft_attach = FieldCaptureDraft(
+        id=uuid7(),
+        created_by_user_id=actor.user_id,
+        captured_on_precision="day",
+        captured_on_year=today.year,
+        captured_on_month=today.month,
+        captured_on_day=today.day,
+        status="open",
+        photo_attachment_id=att.id,
+        created_at=now,
+        updated_at=now,
+    )
+    monkeypatch.setattr(field_captures_service, "lock_target", lambda *_a: None)
+    db_att = MagicMock()
+    db_att.scalar.side_effect = [draft_attach, att, asset, None]
+    attached = attach_field_capture_draft(
+        db_att,
+        storage,
+        draft_id=draft_attach.id,
+        payload=FieldCaptureDraftAttachRequest.model_validate(
+            {"target_type": "plant", "target_id": str(record.id)}
+        ),
+        actor=actor,
+    )
+    assert attached.is_primary is True
+    assert draft_attach.status == "completed"
+
+    draft_discard = FieldCaptureDraft(
+        id=uuid7(),
+        created_by_user_id=actor.user_id,
+        captured_on_precision="day",
+        captured_on_year=today.year,
+        captured_on_month=today.month,
+        captured_on_day=today.day,
+        status="open",
+        photo_attachment_id=att.id,
+        created_at=now,
+        updated_at=now,
+    )
+    monkeypatch.setattr(field_captures_service, "attachment_has_photo", lambda *_a: False)
+    monkeypatch.setattr(field_captures_service, "delete_thumbnail", lambda *_a: None)
+    db_disc = MagicMock()
+    db_disc.scalar.side_effect = [draft_discard, 0, 0, asset, att]
+    discarded = discard_field_capture_draft(
+        db_disc, storage, draft_id=draft_discard.id, actor=actor
+    )
+    assert discarded.status == "discarded"
+    assert discarded.photo_attachment_id is None

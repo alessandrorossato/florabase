@@ -2201,6 +2201,20 @@
         "title": "Body_uploadCollectionPhoto",
         "type": "object"
       },
+      "Body_uploadFieldCaptureDraftPhoto": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_uploadFieldCaptureDraftPhoto",
+        "type": "object"
+      },
       "Body_uploadMediaAsset": {
         "properties": {
           "attribution": {
@@ -6946,9 +6960,568 @@
         "title": "FastCreate",
         "type": "object"
       },
+      "FieldCaptureDraftAttachRequest": {
+        "additionalProperties": false,
+        "description": "Attach a saved draft's photo to an existing collection record.",
+        "properties": {
+          "target_id": {
+            "format": "uuid",
+            "title": "Target Id",
+            "type": "string"
+          },
+          "target_type": {
+            "enum": [
+              "seed_lot",
+              "sowing",
+              "plant",
+              "plant_group",
+              "event",
+              "harvest",
+              "supplier",
+              "vegetative_lot",
+              "propagation_attempt"
+            ],
+            "title": "Target Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target_type",
+          "target_id"
+        ],
+        "title": "FieldCaptureDraftAttachRequest",
+        "type": "object"
+      },
+      "FieldCaptureDraftAttachResponse": {
+        "properties": {
+          "draft_id": {
+            "format": "uuid",
+            "title": "Draft Id",
+            "type": "string"
+          },
+          "is_primary": {
+            "title": "Is Primary",
+            "type": "boolean"
+          },
+          "photo": {
+            "$ref": "#/components/schemas/LocalPhotoResponse"
+          },
+          "status": {
+            "const": "completed",
+            "title": "Status",
+            "type": "string"
+          },
+          "target_id": {
+            "format": "uuid",
+            "title": "Target Id",
+            "type": "string"
+          },
+          "target_type": {
+            "enum": [
+              "seed_lot",
+              "sowing",
+              "plant",
+              "plant_group",
+              "event",
+              "harvest",
+              "supplier",
+              "vegetative_lot",
+              "propagation_attempt"
+            ],
+            "title": "Target Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "draft_id",
+          "status",
+          "target_type",
+          "target_id",
+          "photo",
+          "is_primary"
+        ],
+        "title": "FieldCaptureDraftAttachResponse",
+        "type": "object"
+      },
+      "FieldCaptureDraftCompleteNewRequest": {
+        "additionalProperties": false,
+        "description": "Complete a saved draft as a new collection item; date, position and notes are overridable.",
+        "properties": {
+          "captured_on": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartialDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "collector": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collector"
+          },
+          "collector_number": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collector Number"
+          },
+          "identity": {
+            "$ref": "#/components/schemas/QuickAddIdentity"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "location_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Id"
+          },
+          "material": {
+            "enum": [
+              "seed_lot",
+              "vegetative_lot",
+              "plant",
+              "plant_group"
+            ],
+            "title": "Material",
+            "type": "string"
+          },
+          "material_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "stem_cutting",
+                  "leaf_cutting",
+                  "root_cutting"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Type"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FieldCapturePosition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "provenance_site_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provenance Site Id"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlantGroupQuantity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "material",
+          "identity"
+        ],
+        "title": "FieldCaptureDraftCompleteNewRequest",
+        "type": "object"
+      },
+      "FieldCaptureDraftCreate": {
+        "additionalProperties": false,
+        "description": "Save-for-later field capture holding date, optional position, notes, and later a photo.",
+        "properties": {
+          "captured_on": {
+            "$ref": "#/components/schemas/PartialDate"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FieldCaptureDraftPosition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "captured_on"
+        ],
+        "title": "FieldCaptureDraftCreate",
+        "type": "object"
+      },
+      "FieldCaptureDraftListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FieldCaptureDraftResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "FieldCaptureDraftListResponse",
+        "type": "object"
+      },
+      "FieldCaptureDraftPhotoResponse": {
+        "properties": {
+          "attachment_id": {
+            "format": "uuid",
+            "title": "Attachment Id",
+            "type": "string"
+          },
+          "content_url": {
+            "title": "Content Url",
+            "type": "string"
+          },
+          "draft_id": {
+            "format": "uuid",
+            "title": "Draft Id",
+            "type": "string"
+          },
+          "media_asset_id": {
+            "format": "uuid",
+            "title": "Media Asset Id",
+            "type": "string"
+          },
+          "media_type": {
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp"
+            ],
+            "title": "Media Type",
+            "type": "string"
+          },
+          "original_filename": {
+            "title": "Original Filename",
+            "type": "string"
+          },
+          "thumbnail_url": {
+            "title": "Thumbnail Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "draft_id",
+          "attachment_id",
+          "media_asset_id",
+          "original_filename",
+          "media_type",
+          "thumbnail_url",
+          "content_url"
+        ],
+        "title": "FieldCaptureDraftPhotoResponse",
+        "type": "object"
+      },
+      "FieldCaptureDraftPosition": {
+        "additionalProperties": false,
+        "description": "Coordinates saved on a draft (full 6-decimal precision, optional GPS accuracy).",
+        "properties": {
+          "coordinate_accuracy_m": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,9}|(?=[\\d.]{1,13}0*$)\\d{0,9}\\.\\d{0,3}0*$)",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coordinate Accuracy M"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "maximum": 90.0,
+                "minimum": -90.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,3}|(?=[\\d.]{1,10}0*$)\\d{0,3}\\.\\d{0,6}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "maximum": 180.0,
+                "minimum": -180.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,3}|(?=[\\d.]{1,10}0*$)\\d{0,3}\\.\\d{0,6}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Longitude"
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "title": "FieldCaptureDraftPosition",
+        "type": "object"
+      },
+      "FieldCaptureDraftResponse": {
+        "properties": {
+          "captured_on": {
+            "$ref": "#/components/schemas/PartialDate"
+          },
+          "completed_record_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed Record Id"
+          },
+          "completed_record_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "seed_lot",
+                  "sowing",
+                  "plant",
+                  "plant_group",
+                  "event",
+                  "harvest",
+                  "supplier",
+                  "vegetative_lot",
+                  "propagation_attempt"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed Record Kind"
+          },
+          "content_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Url"
+          },
+          "coordinate_accuracy_m": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coordinate Accuracy M"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "photo_attachment_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Attachment Id"
+          },
+          "replayed": {
+            "default": false,
+            "title": "Replayed",
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "completed",
+              "discarded"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "thumbnail_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail Url"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "captured_on",
+          "latitude",
+          "longitude",
+          "coordinate_accuracy_m",
+          "notes",
+          "photo_attachment_id",
+          "thumbnail_url",
+          "content_url",
+          "completed_record_kind",
+          "completed_record_id",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "FieldCaptureDraftResponse",
+        "type": "object"
+      },
       "FieldCapturePosition": {
         "additionalProperties": false,
-        "description": "Coordinates captured in the field (full 6-decimal precision, optional GPS accuracy).",
+        "description": "Coordinates captured in the field plus site matching preferences.",
         "properties": {
           "coordinate_accuracy_m": {
             "anyOf": [
@@ -34611,6 +35184,520 @@
           }
         },
         "summary": "Post Field Capture",
+        "tags": [
+          "field captures"
+        ]
+      }
+    },
+    "/api/v1/field-captures/drafts": {
+      "get": {
+        "description": "List open save-for-later drafts for the current owner with thumbnail URLs.",
+        "operationId": "listFieldCaptureDrafts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldCaptureDraftListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Field Capture Drafts",
+        "tags": [
+          "field captures"
+        ]
+      },
+      "post": {
+        "description": "Create an open save-for-later field capture draft idempotently.",
+        "operationId": "createFieldCaptureDraft",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FieldCaptureDraftCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldCaptureDraftResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "Idempotency key reused with a different draft payload"
+          },
+          "422": {
+            "description": "Invalid draft payload or missing/invalid Idempotency-Key"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Post Field Capture Draft",
+        "tags": [
+          "field captures"
+        ]
+      }
+    },
+    "/api/v1/field-captures/drafts/{draft_id}": {
+      "get": {
+        "description": "Fetch a single field capture draft owned by the current user.",
+        "operationId": "getFieldCaptureDraft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldCaptureDraftResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Field capture draft not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Field Capture Draft Detail",
+        "tags": [
+          "field captures"
+        ]
+      }
+    },
+    "/api/v1/field-captures/drafts/{draft_id}/attach": {
+      "post": {
+        "description": "Attach an open draft's photo to an existing collection record without altering provenance.",
+        "operationId": "attachFieldCaptureDraft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FieldCaptureDraftAttachRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldCaptureDraftAttachResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Draft or target collection record not found"
+          },
+          "409": {
+            "description": "Draft not open, has no photo, or duplicate link"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Post Attach Field Capture Draft",
+        "tags": [
+          "field captures"
+        ]
+      }
+    },
+    "/api/v1/field-captures/drafts/{draft_id}/complete-new": {
+      "post": {
+        "description": "Complete an open draft as a new material/identity/site/acquisition and move its photo.",
+        "operationId": "completeFieldCaptureDraftAsNew",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FieldCaptureDraftCompleteNewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldCaptureResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Draft, botanical identity, location or provenance site not found"
+          },
+          "409": {
+            "description": "Draft not open or idempotency key conflict"
+          },
+          "422": {
+            "description": "Invalid completion payload or missing/invalid Idempotency-Key"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "description": "WFO index unavailable for a picked WFO name"
+          }
+        },
+        "summary": "Post Complete Field Capture Draft",
+        "tags": [
+          "field captures"
+        ]
+      }
+    },
+    "/api/v1/field-captures/drafts/{draft_id}/discard": {
+      "post": {
+        "description": "Discard an open draft and delete its unreferenced photo.",
+        "operationId": "discardFieldCaptureDraft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldCaptureDraftResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Field capture draft not found"
+          },
+          "409": {
+            "description": "Draft has already been completed or discarded"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Post Discard Field Capture Draft",
+        "tags": [
+          "field captures"
+        ]
+      }
+    },
+    "/api/v1/field-captures/drafts/{draft_id}/photo": {
+      "post": {
+        "description": "Attach the photo to an open draft idempotently with lossless location stripping.",
+        "operationId": "uploadFieldCaptureDraftPhoto",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_uploadFieldCaptureDraftPhoto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldCaptureDraftPhotoResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Field capture draft not found"
+          },
+          "409": {
+            "description": "Draft is not open or a different photo is already attached"
+          },
+          "413": {
+            "description": "Photo exceeds maximum attachment size"
+          },
+          "415": {
+            "description": "Unsupported image media type"
+          },
+          "422": {
+            "description": "Invalid or malformed image"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Post Field Capture Draft Photo",
         "tags": [
           "field captures"
         ]

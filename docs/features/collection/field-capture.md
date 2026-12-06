@@ -12,6 +12,17 @@ Open **Field capture** (`#/field-capture`) from the **Record** sheet or the **Ne
 4. Record your GPS position (`navigator.geolocation`) or enter coordinates manually.
 5. Optionally adjust capture date, collector, collector number, provenance site name, collection location, label, or notes, then save.
 
+## Saving for later (`#/field-capture/drafts`)
+
+When photographing something whose botanical identity or material type you want to decide later (or at a desktop computer):
+
+1. Capture a photo, a GPS/manual position, or both, then tap **Save for later** (no species or material choice required). The draft photo has location tags stripped before storage just like direct captures.
+2. Open **To complete** (`#/field-capture/drafts`) via the badge-counted link on **Field capture** on your phone or desktop browser. Each draft shows its thumbnail, date, position (with accuracy), and notes, and offers three actions:
+   - **Create new item:** opens **Field capture** prefilled with the draft's date, position, notes, and saved photo so you can pick the species/material and create the collection record, provenance site, and wild (`W`) acquisition.
+   - **Attach to existing record:** links the saved photo to any `uploadCollectionPhoto`-supported record (via search or native label scan) without altering its provenance or overwriting an existing primary photo.
+   - **Discard:** marks the draft discarded and deletes its stored photo if nothing else references it.
+3. Open drafts and their metadata are included in full collection exports (`field_capture_drafts.csv`).
+
 ## Provenance, privacy & EXIF handling
 
 - **Where coordinates are stored:** exact 6-decimal WGS-84 coordinates and accuracy (`coordinate_accuracy_m`) are stored only in `provenance_sites` on your self-hosted PostgreSQL database.

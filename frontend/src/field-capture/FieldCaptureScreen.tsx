@@ -35,10 +35,16 @@ import { PartialDateField } from "../seed-lots/PartialDateField";
 import { ReferencePicker } from "../seed-lots/ReferencePicker";
 import {
   attachFieldCapturePhoto,
+  completeFieldCaptureDraftAsNew,
   createFieldCapture,
+  createFieldCaptureDraft,
   fieldCaptureRecordHref,
+  getFieldCaptureDraft,
+  listFieldCaptureDrafts,
   newIdempotencyKey,
+  uploadFieldCaptureDraftPhoto,
   type CuttingMaterialType,
+  type FieldCaptureDraftResponse,
   type FieldCaptureMaterial,
   type FieldCaptureRequest,
   type FieldCaptureResponse,
@@ -272,12 +278,15 @@ export interface FieldCaptureScreenProps {
   photoSuggestionSlot?: (file: File | null) => ReactNode;
   /** Opened with `camera=1` (launcher shortcut): shows a focused Take photo button first. */
   cameraPrompt?: boolean;
+  /** Saved draft id when completing a "save for later" draft as a new record (`?draft=<id>`). */
+  draftId?: string;
 }
 
 /** FIELD-CAPTURE-001: mobile-first field capture (photo + GPS -> material + provenance + W acquisition). */
 export function FieldCaptureScreen({
   photoSuggestionSlot,
   cameraPrompt = false,
+  draftId,
 }: FieldCaptureScreenProps = {}) {
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
@@ -303,19 +312,25 @@ export function FieldCaptureScreen({
     notes: useId(),
   };
 
-  const [initialDraft] = useState<StoredDraft | null>(() => loadDraft());
+  const [initialDraft] = useState<StoredDraft | null>(() =>
+    draftId ? null : loadDraft(),
+  );
   const [idempotencyKey, setIdempotencyKey] = useState(
     () => initialDraft?.idempotencyKey ?? newIdempotencyKey(),
   );
   const [references, setReferences] = useState<
     | { status: "loading" }
     | { status: "error" }
+    | { status: "draft_unavailable" }
     | {
         status: "ready";
         identities: BotanicalIdentityResponse[];
         locations: LocationResponse[];
       }
   >({ status: "loading" });
+  const [loadedDraft, setLoadedDraft] =
+    useState<FieldCaptureDraftResponse | null>(null);
+  const [draftCount, setDraftCount] = useState<number | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   const [photoFile, setPhotoFile] = useState<File | null>(null);
@@ -344,7 +359,9 @@ export function FieldCaptureScreen({
   const [commonName, setCommonName] = useState(initialDraft?.commonName ?? "");
 
   const [positionStatus, setPositionStatus] = useState<PositionStatus>(
-    initialDraft?.latitude && initialDraft.longitude ? "ready" : "loading",
+    draftId || (initialDraft?.latitude && initialDraft.longitude)
+      ? "ready"
+      : "loading",
   );
   const [latitude, setLatitude] = useState(initialDraft?.latitude ?? "");
   const [longitude, setLongitude] = useState(initialDraft?.longitude ?? "");
@@ -368,11 +385,18 @@ export function FieldCaptureScreen({
   const [notes, setNotes] = useState(initialDraft?.notes ?? "");
 
   const [phase, setPhase] = useState<
-    "editing" | "saving" | "uploading_photo" | "done"
+    | "editing"
+    | "saving"
+    | "saving_draft"
+    | "uploading_photo"
+    | "done"
+    | "draft_saved"
   >("editing");
   const [error, setError] = useState<string | null>(null);
   const [idempotencyConflict, setIdempotencyConflict] = useState(false);
   const [saved, setSaved] = useState<FieldCaptureResponse | null>(null);
+  const [savedDraft, setSavedDraft] =
+    useState<FieldCaptureDraftResponse | null>(null);
   const [uploadedPhoto, setUploadedPhoto] = useState<LocalPhotoResponse | null>(
     null,
   );
@@ -405,24 +429,77 @@ export function FieldCaptureScreen({
   useEffect(() => {
     if (!authorized) return;
     const controller = new AbortController();
-    void Promise.all([
-      listBotanicalIdentities(capability, controller.signal),
-      listLocations(capability, controller.signal),
-    ])
-      .then(([identities, locations]) => {
-        setReferences({ status: "ready", identities, locations });
+    void listFieldCaptureDrafts(capability, controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) setDraftCount(res.total);
       })
-      .catch((failure: unknown) => {
-        if (controller.signal.aborted || isExpectedAuthCancellation(failure))
-          return;
-        if (failure instanceof ApiError && failure.status === 401)
-          sessionExpired();
-        else setReferences({ status: "error" });
-      });
+      .catch(() => undefined);
+
+    if (draftId) {
+      void Promise.all([
+        listBotanicalIdentities(capability, controller.signal),
+        listLocations(capability, controller.signal),
+        getFieldCaptureDraft(draftId, capability, controller.signal),
+      ])
+        .then(([identities, locations, draft]) => {
+          if (draft.status !== "open") {
+            setReferences({ status: "draft_unavailable" });
+            return;
+          }
+          setLoadedDraft(draft);
+          setCapturedOn(draft.captured_on);
+          setNotes(draft.notes ?? "");
+          if (draft.latitude != null && draft.longitude != null) {
+            setLatitude(draft.latitude);
+            setLongitude(draft.longitude);
+            setAccuracyM(
+              draft.coordinate_accuracy_m != null
+                ? Number(draft.coordinate_accuracy_m)
+                : null,
+            );
+            setIsManualPosition(draft.coordinate_accuracy_m == null);
+            setPositionStatus("ready");
+          } else {
+            setLatitude("");
+            setLongitude("");
+            setAccuracyM(null);
+            setIsManualPosition(false);
+            setPositionStatus("idle");
+          }
+          setReferences({ status: "ready", identities, locations });
+        })
+        .catch((failure: unknown) => {
+          if (controller.signal.aborted || isExpectedAuthCancellation(failure))
+            return;
+          if (failure instanceof ApiError && failure.status === 401)
+            sessionExpired();
+          else if (
+            failure instanceof ApiError &&
+            (failure.status === 404 || failure.status === 409)
+          )
+            setReferences({ status: "draft_unavailable" });
+          else setReferences({ status: "error" });
+        });
+    } else {
+      void Promise.all([
+        listBotanicalIdentities(capability, controller.signal),
+        listLocations(capability, controller.signal),
+      ])
+        .then(([identities, locations]) => {
+          setReferences({ status: "ready", identities, locations });
+        })
+        .catch((failure: unknown) => {
+          if (controller.signal.aborted || isExpectedAuthCancellation(failure))
+            return;
+          if (failure instanceof ApiError && failure.status === 401)
+            sessionExpired();
+          else setReferences({ status: "error" });
+        });
+    }
     return () => {
       controller.abort();
     };
-  }, [authorized, capability, sessionExpired, attempt]);
+  }, [authorized, capability, sessionExpired, attempt, draftId]);
 
   const fetchPosition = useCallback(() => {
     setPositionStatus("loading");
@@ -439,9 +516,9 @@ export function FieldCaptureScreen({
     });
   }, []);
 
-  // Request device GPS once on entering Field capture (never at app startup).
+  // Request device GPS once on entering Field capture (never when editing a saved draft).
   useEffect(() => {
-    if (initialDraft?.latitude && initialDraft.longitude) return;
+    if (draftId || (initialDraft?.latitude && initialDraft.longitude)) return;
     let active = true;
     void requestCurrentPosition().then((outcome) => {
       if (!active) return;
@@ -458,11 +535,11 @@ export function FieldCaptureScreen({
     return () => {
       active = false;
     };
-  }, [initialDraft]);
+  }, [draftId, initialDraft]);
 
   // Persist text draft in sessionStorage to survive WebView camera restarts.
   useEffect(() => {
-    if (phase === "done") return;
+    if (draftId || phase === "done" || phase === "draft_saved") return;
     saveDraft({
       idempotencyKey,
       capturedOn,
@@ -486,6 +563,7 @@ export function FieldCaptureScreen({
       notes,
     });
   }, [
+    draftId,
     phase,
     idempotencyKey,
     capturedOn,
@@ -543,6 +621,35 @@ export function FieldCaptureScreen({
     return wholePlantMode;
   }
 
+  function parsePositionInput():
+    NonNullable<FieldCaptureRequest["position"]> | null | string {
+    const hasLat = latitude.trim().length > 0;
+    const hasLon = longitude.trim().length > 0;
+    if (!hasLat && !hasLon) return null;
+    const latNum = Number(latitude);
+    const lonNum = Number(longitude);
+    if (
+      !hasLat ||
+      !hasLon ||
+      !Number.isFinite(latNum) ||
+      !Number.isFinite(lonNum) ||
+      latNum < -90 ||
+      latNum > 90 ||
+      lonNum < -180 ||
+      lonNum > 180
+    ) {
+      return t("fieldCaptureScreen.invalidCoordinates");
+    }
+    return {
+      latitude: latNum.toFixed(6),
+      longitude: lonNum.toFixed(6),
+      coordinate_accuracy_m:
+        !isManualPosition && accuracyM !== null ? accuracyM.toFixed(3) : null,
+      site_name: siteName.trim() || null,
+      reuse_nearby_site: true,
+    };
+  }
+
   function buildPayload(): FieldCaptureRequest | string {
     const trimmedName = name.trim();
     if (!trimmedName) return t("fieldCaptureScreen.enterScientificName");
@@ -571,33 +678,8 @@ export function FieldCaptureScreen({
       quantity = { value, is_approximate: quantityKind === "approximate" };
     }
 
-    let position: FieldCaptureRequest["position"] = null;
-    const hasLat = latitude.trim().length > 0;
-    const hasLon = longitude.trim().length > 0;
-    if (hasLat || hasLon) {
-      const latNum = Number(latitude);
-      const lonNum = Number(longitude);
-      if (
-        !hasLat ||
-        !hasLon ||
-        !Number.isFinite(latNum) ||
-        !Number.isFinite(lonNum) ||
-        latNum < -90 ||
-        latNum > 90 ||
-        lonNum < -180 ||
-        lonNum > 180
-      ) {
-        return t("fieldCaptureScreen.invalidCoordinates");
-      }
-      position = {
-        latitude: latNum.toFixed(6),
-        longitude: lonNum.toFixed(6),
-        coordinate_accuracy_m:
-          !isManualPosition && accuracyM !== null ? accuracyM.toFixed(3) : null,
-        site_name: siteName.trim() || null,
-        reuse_nearby_site: true,
-      };
-    }
+    const position = parsePositionInput();
+    if (typeof position === "string") return position;
 
     return {
       material,
@@ -646,12 +728,15 @@ export function FieldCaptureScreen({
 
     let captureResult: FieldCaptureResponse;
     try {
-      captureResult = await createFieldCapture(
-        built,
-        idempotencyKey,
-        token,
-        capability,
-      );
+      captureResult = draftId
+        ? await completeFieldCaptureDraftAsNew(
+            draftId,
+            built,
+            idempotencyKey,
+            token,
+            capability,
+          )
+        : await createFieldCapture(built, idempotencyKey, token, capability);
     } catch (failure: unknown) {
       if (failure instanceof ApiError && failure.status === 401) {
         sessionExpired();
@@ -668,10 +753,16 @@ export function FieldCaptureScreen({
       return;
     }
 
-    clearDraft();
+    if (draftId) {
+      setDraftCount((countValue) =>
+        countValue !== null && countValue > 0 ? countValue - 1 : countValue,
+      );
+    } else {
+      clearDraft();
+    }
     setSaved(captureResult);
 
-    if (photoFile) {
+    if (!draftId && photoFile) {
       setPhase("uploading_photo");
       try {
         const photo = await attachFieldCapturePhoto(
@@ -695,28 +786,159 @@ export function FieldCaptureScreen({
     setPhase("done");
   }
 
-  async function retryPhotoUpload() {
-    if (!saved || !photoFile || !token || retryingPhoto) return;
-    setRetryingPhoto(true);
+  async function saveForLater() {
+    if (draftId || !token || phase !== "editing") return;
+    if (
+      capturedOn?.precision !== "day" ||
+      !capturedOn.month ||
+      !capturedOn.day
+    ) {
+      setError(t("fieldCaptureScreen.captureDateRequired"));
+      return;
+    }
+    const parsedPosition = parsePositionInput();
+    if (typeof parsedPosition === "string") {
+      setError(parsedPosition);
+      return;
+    }
+    if (!photoFile && parsedPosition === null) return;
+
+    setPhase("saving_draft");
+    setError(null);
+    setIdempotencyConflict(false);
     setPhotoError(null);
+    setCanRetryPhoto(true);
+
+    let draftResult: FieldCaptureDraftResponse;
     try {
-      const photo = await attachFieldCapturePhoto(
-        saved.capture_id,
-        photoFile,
+      draftResult = await createFieldCaptureDraft(
+        {
+          captured_on: capturedOn,
+          position: parsedPosition
+            ? {
+                latitude: parsedPosition.latitude,
+                longitude: parsedPosition.longitude,
+                coordinate_accuracy_m: parsedPosition.coordinate_accuracy_m,
+              }
+            : null,
+          notes: notes.trim() || null,
+        },
+        idempotencyKey,
         token,
         capability,
       );
-      setUploadedPhoto(photo);
     } catch (failure: unknown) {
       if (failure instanceof ApiError && failure.status === 401) {
         sessionExpired();
-        return;
+      } else if (
+        (failure instanceof ApiError && failure.status === 409) ||
+        apiDetailCode(failure) === "idempotency_key_conflict"
+      ) {
+        setIdempotencyConflict(true);
+        setError(t("fieldCaptureScreen.idempotencyConflict"));
+      } else {
+        setError(apiErrorMessage(failure));
       }
-      const photoOutcome = photoFailureResult(failure);
-      setPhotoError(photoOutcome.message);
-      setCanRetryPhoto(photoOutcome.retryable);
-    } finally {
-      setRetryingPhoto(false);
+      setPhase("editing");
+      return;
+    }
+
+    clearDraft();
+    setSavedDraft(draftResult);
+    if (!draftResult.replayed) {
+      setDraftCount((value) => (value === null ? 1 : value + 1));
+    }
+
+    if (photoFile) {
+      setPhase("uploading_photo");
+      try {
+        const uploaded = await uploadFieldCaptureDraftPhoto(
+          draftResult.id,
+          photoFile,
+          token,
+          capability,
+        );
+        setSavedDraft((prev) =>
+          prev
+            ? {
+                ...prev,
+                photo_attachment_id: uploaded.attachment_id,
+                thumbnail_url: uploaded.thumbnail_url,
+                content_url: uploaded.content_url,
+              }
+            : prev,
+        );
+      } catch (failure: unknown) {
+        if (failure instanceof ApiError && failure.status === 401) {
+          sessionExpired();
+          return;
+        }
+        const photoOutcome = photoFailureResult(failure);
+        setPhotoError(photoOutcome.message);
+        setCanRetryPhoto(photoOutcome.retryable);
+      }
+    }
+
+    setPhase("draft_saved");
+  }
+
+  async function retryPhotoUpload() {
+    if (!photoFile || !token || retryingPhoto) return;
+    if (saved) {
+      setRetryingPhoto(true);
+      setPhotoError(null);
+      try {
+        const photo = await attachFieldCapturePhoto(
+          saved.capture_id,
+          photoFile,
+          token,
+          capability,
+        );
+        setUploadedPhoto(photo);
+      } catch (failure: unknown) {
+        if (failure instanceof ApiError && failure.status === 401) {
+          sessionExpired();
+          return;
+        }
+        const photoOutcome = photoFailureResult(failure);
+        setPhotoError(photoOutcome.message);
+        setCanRetryPhoto(photoOutcome.retryable);
+      } finally {
+        setRetryingPhoto(false);
+      }
+      return;
+    }
+    if (savedDraft) {
+      setRetryingPhoto(true);
+      setPhotoError(null);
+      try {
+        const uploaded = await uploadFieldCaptureDraftPhoto(
+          savedDraft.id,
+          photoFile,
+          token,
+          capability,
+        );
+        setSavedDraft((prev) =>
+          prev
+            ? {
+                ...prev,
+                photo_attachment_id: uploaded.attachment_id,
+                thumbnail_url: uploaded.thumbnail_url,
+                content_url: uploaded.content_url,
+              }
+            : prev,
+        );
+      } catch (failure: unknown) {
+        if (failure instanceof ApiError && failure.status === 401) {
+          sessionExpired();
+          return;
+        }
+        const photoOutcome = photoFailureResult(failure);
+        setPhotoError(photoOutcome.message);
+        setCanRetryPhoto(photoOutcome.retryable);
+      } finally {
+        setRetryingPhoto(false);
+      }
     }
   }
 
@@ -738,6 +960,7 @@ export function FieldCaptureScreen({
     setIdempotencyConflict(false);
     setShowCameraPrompt(false);
     setSaved(null);
+    setSavedDraft(null);
     setUploadedPhoto(null);
     setPhotoError(null);
     setCanRetryPhoto(true);
@@ -746,7 +969,13 @@ export function FieldCaptureScreen({
   }
 
   const material = resolvedMaterial();
-  const busy = phase === "saving" || phase === "uploading_photo";
+  const busy =
+    phase === "saving" ||
+    phase === "saving_draft" ||
+    phase === "uploading_photo";
+  const hasDraftPosition =
+    latitude.trim().length > 0 && longitude.trim().length > 0;
+  const canSaveForLater = !busy && (Boolean(photoFile) || hasDraftPosition);
 
   return (
     <Page titleId={ids.title} className="field-capture-page">
@@ -755,9 +984,20 @@ export function FieldCaptureScreen({
         eyebrow={t("fieldCaptureScreen.collection")}
         title={t("fieldCaptureScreen.fieldCapture")}
         description={t("fieldCaptureScreen.subtitle")}
+        actions={
+          <a
+            href="#/field-capture/drafts"
+            className="button button--secondary field-capture-drafts-link"
+          >
+            <span>{t("fieldCaptureScreen.toComplete")}</span>
+            {draftCount !== null && (
+              <span className="field-capture-badge">{draftCount}</span>
+            )}
+          </a>
+        }
       />
 
-      {phase !== "done" && (
+      {phase !== "done" && phase !== "draft_saved" && !draftId && (
         <input
           ref={fileInputRef}
           id={ids.photo}
@@ -772,7 +1012,9 @@ export function FieldCaptureScreen({
       )}
 
       {phase === "editing" &&
+        !draftId &&
         references.status !== "error" &&
+        references.status !== "draft_unavailable" &&
         showCameraPrompt &&
         !photoFile && (
           <button
@@ -789,7 +1031,46 @@ export function FieldCaptureScreen({
           </button>
         )}
 
-      {phase === "done" && saved ? (
+      {phase === "draft_saved" && savedDraft ? (
+        <section className="field-capture-success" aria-live="polite">
+          <h2>{t("fieldCaptureScreen.draftSavedTitle")}</h2>
+          <p>{t("fieldCaptureScreen.draftSavedMessage")}</p>
+          {photoError && (
+            <div
+              className="field-capture-notice field-capture-notice--warning"
+              role="alert"
+            >
+              <p>{photoError}</p>
+              {photoFile && canRetryPhoto && (
+                <button
+                  type="button"
+                  className="button button--secondary"
+                  disabled={retryingPhoto}
+                  onClick={() => {
+                    void retryPhotoUpload();
+                  }}
+                >
+                  {retryingPhoto
+                    ? t("fieldCaptureScreen.retryingPhoto")
+                    : t("fieldCaptureScreen.retryPhoto")}
+                </button>
+              )}
+            </div>
+          )}
+          <div className="field-capture-success__actions">
+            <a className="button button--primary" href="#/field-capture/drafts">
+              {t("fieldCaptureScreen.toComplete")}
+            </a>
+            <button
+              type="button"
+              className="button button--secondary"
+              onClick={resetForAnother}
+            >
+              {t("fieldCaptureScreen.captureAnother")}
+            </button>
+          </div>
+        </section>
+      ) : phase === "done" && saved ? (
         <section className="field-capture-success" aria-live="polite">
           <h2>{t("fieldCaptureScreen.captured")}</h2>
           {saved.replayed && (
@@ -871,17 +1152,33 @@ export function FieldCaptureScreen({
             >
               {t("fieldCaptureScreen.openRecord")}
             </a>
-            <button
-              type="button"
-              className="button button--secondary"
-              onClick={resetForAnother}
-            >
-              {t("fieldCaptureScreen.captureAnother")}
-            </button>
+            {draftId ? (
+              <a
+                className="button button--secondary"
+                href="#/field-capture/drafts"
+              >
+                {t("fieldCaptureScreen.toComplete")}
+              </a>
+            ) : (
+              <button
+                type="button"
+                className="button button--secondary"
+                onClick={resetForAnother}
+              >
+                {t("fieldCaptureScreen.captureAnother")}
+              </button>
+            )}
           </div>
         </section>
       ) : references.status === "loading" ? (
         <LoadingState>{t("fieldCaptureScreen.loadingReferences")}</LoadingState>
+      ) : references.status === "draft_unavailable" ? (
+        <section className="field-capture-card" role="alert">
+          <p>{t("fieldCaptureScreen.draftLoadError")}</p>
+          <a href="#/field-capture/drafts" className="button button--secondary">
+            {t("fieldCaptureScreen.backToDrafts")}
+          </a>
+        </section>
       ) : references.status === "error" ? (
         <ErrorState
           onRetry={() => {
@@ -907,39 +1204,60 @@ export function FieldCaptureScreen({
             <h2 className="field-capture-card__title">
               {t("fieldCaptureScreen.photo")}
             </h2>
-            {photoPreviewUrl ? (
+            {loadedDraft &&
+            (loadedDraft.content_url ?? loadedDraft.thumbnail_url) ? (
               <div className="field-capture-photo-preview">
                 <img
-                  src={photoPreviewUrl}
-                  alt={t("fieldCaptureScreen.photoPreviewAlt")}
+                  src={
+                    loadedDraft.content_url ??
+                    loadedDraft.thumbnail_url ??
+                    undefined
+                  }
+                  alt={t("fieldCaptureScreen.draftPhotoAlt")}
                 />
-                <div className="field-capture-photo-preview__actions">
+                <p className="field-help">
+                  {t("fieldCaptureScreen.draftPhotoHelp")}
+                </p>
+              </div>
+            ) : (
+              <>
+                {photoPreviewUrl ? (
+                  <div className="field-capture-photo-preview">
+                    <img
+                      src={photoPreviewUrl}
+                      alt={t("fieldCaptureScreen.photoPreviewAlt")}
+                    />
+                    <div className="field-capture-photo-preview__actions">
+                      <label
+                        htmlFor={ids.photo}
+                        className="button button--secondary"
+                      >
+                        {t("fieldCaptureScreen.changePhoto")}
+                      </label>
+                      <button
+                        type="button"
+                        className="button button--quiet"
+                        disabled={busy}
+                        onClick={removePhoto}
+                      >
+                        {t("fieldCaptureScreen.removePhoto")}
+                      </button>
+                    </div>
+                  </div>
+                ) : !showCameraPrompt ? (
                   <label
                     htmlFor={ids.photo}
-                    className="button button--secondary"
+                    className="button button--secondary field-capture-photo-cta"
                   >
-                    {t("fieldCaptureScreen.changePhoto")}
+                    {t("fieldCaptureScreen.takeOrChoosePhoto")}
                   </label>
-                  <button
-                    type="button"
-                    className="button button--quiet"
-                    disabled={busy}
-                    onClick={removePhoto}
-                  >
-                    {t("fieldCaptureScreen.removePhoto")}
-                  </button>
-                </div>
-              </div>
-            ) : !showCameraPrompt ? (
-              <label
-                htmlFor={ids.photo}
-                className="button button--secondary field-capture-photo-cta"
-              >
-                {t("fieldCaptureScreen.takeOrChoosePhoto")}
-              </label>
-            ) : null}
-            <p className="field-help">{t("fieldCaptureScreen.photoHelp")}</p>
-            {photoSuggestionSlot?.(photoFile)}
+                ) : null}
+                <p className="field-help">
+                  {t("fieldCaptureScreen.photoHelp")}
+                </p>
+                {photoSuggestionSlot?.(photoFile)}
+              </>
+            )}
           </section>
 
           {/* 2. What are you taking? */}
@@ -1316,7 +1634,7 @@ export function FieldCaptureScreen({
             </div>
           )}
 
-          <div className="field-capture-submit">
+          <div className="field-capture-submit field-capture-actions">
             <button
               type="submit"
               className="button button--primary field-capture-submit__button"
@@ -1328,6 +1646,20 @@ export function FieldCaptureScreen({
                   ? t("fieldCaptureScreen.uploadingPhoto")
                   : t("fieldCaptureScreen.saveCapture")}
             </button>
+            {!draftId && (
+              <button
+                type="button"
+                className="button button--secondary field-capture-submit__button"
+                disabled={!canSaveForLater}
+                onClick={() => {
+                  void saveForLater();
+                }}
+              >
+                {phase === "saving_draft"
+                  ? t("fieldCaptureScreen.savingDraft")
+                  : t("fieldCaptureScreen.saveForLater")}
+              </button>
+            )}
           </div>
         </form>
       )}

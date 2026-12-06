@@ -16,7 +16,7 @@ from uuid import UUID, uuid7
 import pytest
 from alembic.config import Config
 from PIL import Image
-from sqlalchemy import Connection, create_engine, delete, func, select
+from sqlalchemy import Connection, create_engine, delete, func, inspect, select
 from sqlalchemy.orm import Session
 from test_taxonomy import META, SPECIES, data
 
@@ -30,16 +30,21 @@ from florabase.auth.dependencies import AuthenticatedActor
 from florabase.auth.model import User
 from florabase.auth.security import password_hasher
 from florabase.botanical_identities.model import BotanicalIdentity
-from florabase.collection_photos.model import CollectionPrimaryPhoto
+from florabase.collection_photos.model import (
+    CollectionPrimaryPhoto,
+    MediaAsset,
+)
 from florabase.collection_photos.service import render_identity_cover_thumbnail
 from florabase.cuttings.model import VegetativeLot
-from florabase.field_captures.model import FieldCaptureIdempotency
+from florabase.field_captures.model import FieldCaptureDraft, FieldCaptureIdempotency
 from florabase.field_captures.schemas import FieldCaptureRequest
 from florabase.field_captures.service import create_field_capture
 from florabase.identifications.model import Identification
 from florabase.main import app
 from florabase.plants.model import Plant, PlantGroup
+from florabase.provenance_sites.model import ProvenanceSite
 from florabase.seed_lots.model import SeedLot
+from florabase.sowings.model import Sowing
 from florabase.taxonomy.api import source_dependency
 from florabase.taxonomy.model import WfoLink
 from florabase.taxonomy.snapshot import build_index
@@ -140,9 +145,16 @@ def _jpeg_with_gps(orientation: int = 6) -> bytes:
 
 def test_migration_0055_downgrade_and_upgrade() -> None:
     alembic_cfg = Config(str(Path(__file__).resolve().parents[2] / "alembic.ini"))
-    alembic_cfg.set_main_option("sqlalchemy.url", os.environ["FLORABASE_DATABASE_URL"])
-    command.downgrade(alembic_cfg, "20261129_0054")
-    command.upgrade(alembic_cfg, "20261205_0055")
+    url = os.environ["FLORABASE_DATABASE_URL"]
+    alembic_cfg.set_main_option("sqlalchemy.url", url)
+    engine = create_engine(url)
+    try:
+        command.downgrade(alembic_cfg, "20261129_0054")
+        assert "field_capture_drafts" not in inspect(engine).get_table_names()
+        command.upgrade(alembic_cfg, "20261205_0055")
+        assert "field_capture_drafts" in inspect(engine).get_table_names()
+    finally:
+        engine.dispose()
 
 
 def test_all_four_material_kinds_and_domain_side_effects(
@@ -665,3 +677,451 @@ def test_photo_attach_lossless_strip_failure_recovery_404_and_410(
     )
     assert gone_status == 410, gone_body
     assert gone_body["detail"]["code"] == "capture_record_gone"
+
+
+def _post_draft(
+    browser: tuple[str, str],
+    body: dict[str, Any],
+    *,
+    key: str,
+) -> tuple[int, dict[str, str], Any]:
+    cookie, csrf = browser
+    return request(
+        "POST",
+        f"{URL}/drafts",
+        body=body,
+        headers={
+            "cookie": cookie,
+            "origin": ORIGIN,
+            "x-csrf-token": csrf,
+            "idempotency-key": key,
+        },
+    )
+
+
+def _upload_draft_photo(
+    browser: tuple[str, str],
+    draft_id: str,
+    image_bytes: bytes,
+) -> tuple[int, dict[str, str], Any]:
+    from fastapi.testclient import TestClient
+
+    cookie, csrf = browser
+    cookie_name, _, cookie_value = cookie.partition("=")
+    with TestClient(app, base_url=ORIGIN) as client:
+        client.cookies.set(cookie_name, cookie_value)
+        response = client.post(
+            f"{URL}/drafts/{draft_id}/photo",
+            headers={"origin": ORIGIN, "x-csrf-token": csrf},
+            files={"file": ("draft.jpg", image_bytes, "image/jpeg")},
+        )
+        return response.status_code, dict(response.headers), response.json()
+
+
+def test_draft_create_idempotency_replay_conflict_concurrency_and_isolation(
+    database_connection: Connection,
+    authenticated_browser: tuple[str, str],
+    storage: AttachmentStorage,
+) -> None:
+    key = f"draft-key-{uuid7().hex[:16]}"
+    body = {
+        "captured_on": _today_dict(),
+        "position": {
+            "latitude": "45.550000",
+            "longitude": "8.110000",
+            "coordinate_accuracy_m": "14.5",
+        },
+        "notes": "North ridge outcrop",
+    }
+    s1, h1, d1 = _post_draft(authenticated_browser, body, key=key)
+    assert s1 == 201, d1
+    assert d1["status"] == "open"
+    assert d1["replayed"] is False
+    assert "idempotency-replayed" not in {k.lower() for k in h1}
+
+    # Replay returns same draft.
+    s2, h2, d2 = _post_draft(authenticated_browser, body, key=key)
+    assert s2 == 201, d2
+    assert d2["id"] == d1["id"]
+    assert d2["replayed"] is True
+    assert h2.get("idempotency-replayed") == "true"
+
+    # Key reuse with different payload returns 409.
+    s3, _, d3 = _post_draft(authenticated_browser, {**body, "notes": "Different notes"}, key=key)
+    assert s3 == 409, d3
+    assert d3["detail"]["code"] == "idempotency_key_conflict"
+
+    # Photo upload strips EXIF GPS losslessly, replays idempotently, rejects mismatched bytes.
+    jpeg = _jpeg_with_gps(orientation=6)
+    p1_s, _, p1 = _upload_draft_photo(authenticated_browser, d1["id"], jpeg)
+    assert p1_s == 201, p1
+    with Session(bind=database_connection) as db:
+        att = db.get(Attachment, UUID(p1["attachment_id"]))
+        assert att is not None
+        raw_stored = storage.active_path(att.storage_key, att.byte_size).read_bytes()
+        assert b"GPSLatitude" not in raw_stored
+        with Image.open(BytesIO(raw_stored)) as img:
+            assert img.getexif().get(0x0112) == 6
+            assert dict(img.getexif().get_ifd(0x8825)) == {}
+
+    p2_s, _, p2 = _upload_draft_photo(authenticated_browser, d1["id"], jpeg)
+    assert p2_s == 201
+    assert p2["attachment_id"] == p1["attachment_id"]
+
+    p3_s, _, p3 = _upload_draft_photo(
+        authenticated_browser, d1["id"], _jpeg_with_gps(orientation=1)
+    )
+    assert p3_s == 409
+    assert p3["detail"]["code"] == "capture_photo_conflict"
+
+    # Listing & detail return thumbnail; thumbnail endpoint serves WebP.
+    cookie, csrf = authenticated_browser
+    list_s, _, list_b = request("GET", f"{URL}/drafts", headers={"cookie": cookie})
+    assert list_s == 200, list_b
+    assert any(
+        item["id"] == d1["id"] and item["thumbnail_url"] == p1["thumbnail_url"]
+        for item in list_b["items"]
+    )
+
+    get_s, _, get_b = request("GET", f"{URL}/drafts/{d1['id']}", headers={"cookie": cookie})
+    assert get_s == 200, get_b
+    assert get_b["thumbnail_url"] == p1["thumbnail_url"]
+
+    # Foreign draft returns 404 on GET, photo, attach, complete-new, discard.
+    with Session(bind=database_connection) as db:
+        other = User(
+            id=uuid7(),
+            login_name=f"draft-other-{uuid7().hex[:8]}",
+            display_name="Other Collector",
+            password_hash=password_hasher().hash("OtherPassword123!"),
+            owner=True,
+        )
+        db.add(other)
+        db.flush()
+        today = datetime.now(UTC).date()
+        foreign = FieldCaptureDraft(
+            id=uuid7(),
+            created_by_user_id=other.id,
+            captured_on_precision="day",
+            captured_on_year=today.year,
+            captured_on_month=today.month,
+            captured_on_day=today.day,
+            status="open",
+        )
+        db.add(foreign)
+        db.commit()
+        foreign_id = str(foreign.id)
+
+    for method, suffix, extra in (
+        ("GET", "", None),
+        ("POST", "/discard", {}),
+        ("POST", "/attach", {"target_type": "plant", "target_id": str(uuid7())}),
+    ):
+        fs, _, _ = request(
+            method,
+            f"{URL}/drafts/{foreign_id}{suffix}",
+            body=extra,
+            headers={"cookie": cookie, "origin": ORIGIN, "x-csrf-token": csrf},
+        )
+        assert fs == 404
+    fp_s, _, _ = _upload_draft_photo(authenticated_browser, foreign_id, jpeg)
+    assert fp_s == 404
+
+    # Real PostgreSQL thread concurrency for draft creation with identical Idempotency-Key.
+    from florabase.field_captures.schemas import FieldCaptureDraftCreate
+    from florabase.field_captures.service import create_field_capture_draft
+
+    race_key = f"race-draft-{uuid7().hex[:16]}"
+    race_user_id = uuid7()
+    url = os.environ["FLORABASE_DATABASE_URL"]
+    engine = create_engine(url, pool_size=4)
+    try:
+        with Session(engine) as setup_db:
+            setup_db.add(
+                User(
+                    id=race_user_id,
+                    login_name=f"race-draft-{uuid7().hex[:8]}",
+                    display_name="Race Draft User",
+                    password_hash=password_hasher().hash("RacePass123!"),
+                    owner=True,
+                )
+            )
+            setup_db.commit()
+        actor = AuthenticatedActor(
+            user_id=race_user_id,
+            login_name="race-draft",
+            display_name="Race Draft User",
+            owner=True,
+            session=MagicMock(),
+        )
+        barrier = threading.Barrier(2)
+
+        def _worker() -> tuple[str, bool]:
+            with Session(engine) as worker_db:
+                barrier.wait(timeout=10)
+                res = create_field_capture_draft(
+                    worker_db,
+                    FieldCaptureDraftCreate.model_validate({"captured_on": _today_dict()}),
+                    idempotency_key=race_key,
+                    actor=actor,
+                )
+                worker_db.commit()
+                return str(res.id), res.replayed
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            r1, r2 = list(pool.map(lambda _: _worker(), range(2)))
+        assert r1[0] == r2[0]
+        assert sorted([r1[1], r2[1]]) == [False, True]
+        with Session(engine) as verify_db:
+            assert (
+                verify_db.scalar(
+                    select(func.count())
+                    .select_from(FieldCaptureDraft)
+                    .where(FieldCaptureDraft.created_by_user_id == race_user_id)
+                )
+                == 1
+            )
+    finally:
+        with Session(engine) as cleanup_db:
+            cleanup_db.execute(delete(User).where(User.id == race_user_id))
+            cleanup_db.commit()
+        engine.dispose()
+
+
+def test_draft_complete_new_attach_and_discard(
+    database_connection: Connection,
+    authenticated_browser: tuple[str, str],
+    source: None,
+    storage: AttachmentStorage,
+) -> None:
+    cookie, csrf = authenticated_browser
+    jpeg = _jpeg_with_gps(orientation=3)
+
+    # 1. complete-new: inherits captured_on/position/notes, creates record/site/W acq, moves photo.
+    s1, _, d1 = _post_draft(
+        authenticated_browser,
+        {
+            "captured_on": _today_dict(),
+            "position": {
+                "latitude": "44.123456",
+                "longitude": "9.654321",
+                "coordinate_accuracy_m": "8",
+            },
+            "notes": "Limestone ledge",
+        },
+        key=f"comp-draft-{uuid7().hex[:16]}",
+    )
+    assert s1 == 201
+    p1_s, _, _ = _upload_draft_photo(authenticated_browser, d1["id"], jpeg)
+    assert p1_s == 201
+
+    comp_key = f"complete-new-{uuid7().hex[:16]}"
+    comp_body = {
+        "material": "plant",
+        "identity": {"new": {"scientific_name": "Campanula isophylla"}},
+    }
+    c1_s, c1_h, c1 = request(
+        "POST",
+        f"{URL}/drafts/{d1['id']}/complete-new",
+        body=comp_body,
+        headers={
+            "cookie": cookie,
+            "origin": ORIGIN,
+            "x-csrf-token": csrf,
+            "idempotency-key": comp_key,
+        },
+    )
+    assert c1_s == 201, c1
+    assert c1["replayed"] is False
+    assert c1_h.get("location") == f"/api/v1/plants/{c1['record_id']}"
+    assert c1["provenance_site_id"] is not None
+
+    with Session(bind=database_connection) as db:
+        plant = db.get(Plant, UUID(c1["record_id"]))
+        assert plant is not None
+        assert plant.notes == "Limestone ledge"
+        assert plant.acquisition_id == UUID(c1["acquisition_id"])
+        acq = db.get(Acquisition, plant.acquisition_id)
+        assert acq is not None
+        assert acq.provenance_type == "W"
+        primary = db.scalar(
+            select(CollectionPrimaryPhoto).where(CollectionPrimaryPhoto.plant_id == plant.id)
+        )
+        assert primary is not None
+        draft_row = db.get(FieldCaptureDraft, UUID(d1["id"]))
+        assert draft_row is not None
+        assert draft_row.status == "completed"
+        assert draft_row.completed_record_kind == "plant"
+        assert draft_row.completed_record_id == plant.id
+
+    # Idempotent replay of complete-new succeeds; different key returns 409 draft_not_open.
+    c2_s, c2_h, c2 = request(
+        "POST",
+        f"{URL}/drafts/{d1['id']}/complete-new",
+        body=comp_body,
+        headers={
+            "cookie": cookie,
+            "origin": ORIGIN,
+            "x-csrf-token": csrf,
+            "idempotency-key": comp_key,
+        },
+    )
+    assert c2_s == 201, c2
+    assert c2["replayed"] is True
+    assert c2["record_id"] == c1["record_id"]
+    assert c2_h.get("idempotency-replayed") == "true"
+
+    c3_s, _, c3 = request(
+        "POST",
+        f"{URL}/drafts/{d1['id']}/complete-new",
+        body=comp_body,
+        headers={
+            "cookie": cookie,
+            "origin": ORIGIN,
+            "x-csrf-token": csrf,
+            "idempotency-key": f"other-key-{uuid7().hex[:16]}",
+        },
+    )
+    assert c3_s == 409
+    assert c3["detail"]["code"] == "draft_not_open"
+
+    # 2. attach: links to existing record without changing provenance/acquisition.
+    # Plant without primary photo gets primary; provenance_site_id and acquisition_id stay intact.
+    plant_id = plant.id
+    with Session(bind=database_connection) as db:
+        identity = db.scalar(select(BotanicalIdentity).limit(1))
+        assert identity is not None
+        site = ProvenanceSite(id=uuid7(), name="Existing Site")
+        db.add(site)
+        db.flush()
+        target_seed = SeedLot(
+            id=uuid7(),
+            botanical_identity_id=identity.id,
+            label="Lot A",
+            source_kind="self_collected",
+            provenance_site_id=site.id,
+        )
+        db.add(target_seed)
+        target_sowing = Sowing(id=uuid7(), seed_lot_id=target_seed.id)
+        db.add(target_sowing)
+        db.commit()
+        seed_id = str(target_seed.id)
+        sowing_id = str(target_sowing.id)
+        orig_site_id = site.id
+
+    s_a1, _, da1 = _post_draft(
+        authenticated_browser,
+        {"captured_on": _today_dict()},
+        key=f"att1-draft-{uuid7().hex[:16]}",
+    )
+    assert s_a1 == 201
+    _upload_draft_photo(authenticated_browser, da1["id"], jpeg)
+    att1_s, _, att1 = request(
+        "POST",
+        f"{URL}/drafts/{da1['id']}/attach",
+        body={"target_type": "seed_lot", "target_id": seed_id},
+        headers={"cookie": cookie, "origin": ORIGIN, "x-csrf-token": csrf},
+    )
+    assert att1_s == 200, att1
+    assert att1["is_primary"] is True
+
+    # Attach another draft to plant_id which already has primary -> linked, not replacing primary.
+    s_a2, _, da2 = _post_draft(
+        authenticated_browser,
+        {"captured_on": _today_dict()},
+        key=f"att2-draft-{uuid7().hex[:16]}",
+    )
+    assert s_a2 == 201
+    _upload_draft_photo(authenticated_browser, da2["id"], _jpeg_with_gps(orientation=1))
+    att2_s, _, att2 = request(
+        "POST",
+        f"{URL}/drafts/{da2['id']}/attach",
+        body={"target_type": "plant", "target_id": str(plant_id)},
+        headers={"cookie": cookie, "origin": ORIGIN, "x-csrf-token": csrf},
+    )
+    assert att2_s == 200, att2
+    assert att2["is_primary"] is False
+
+    # Non-primary target (sowing from uploadCollectionPhoto enum) succeeds with is_primary=False.
+    s_a3, _, da3 = _post_draft(
+        authenticated_browser,
+        {"captured_on": _today_dict()},
+        key=f"att3-draft-{uuid7().hex[:16]}",
+    )
+    assert s_a3 == 201
+    _upload_draft_photo(authenticated_browser, da3["id"], _jpeg_with_gps(orientation=8))
+    att3_s, _, att3 = request(
+        "POST",
+        f"{URL}/drafts/{da3['id']}/attach",
+        body={"target_type": "sowing", "target_id": sowing_id},
+        headers={"cookie": cookie, "origin": ORIGIN, "x-csrf-token": csrf},
+    )
+    assert att3_s == 200, att3
+    assert att3["is_primary"] is False
+
+    # Rejected target_type returns 422; attaching a completed draft returns 409.
+    bad_att_s, _, _ = request(
+        "POST",
+        f"{URL}/drafts/{da3['id']}/attach",
+        body={"target_type": "order", "target_id": sowing_id},
+        headers={"cookie": cookie, "origin": ORIGIN, "x-csrf-token": csrf},
+    )
+    assert bad_att_s == 422
+    reatt_s, _, reatt = request(
+        "POST",
+        f"{URL}/drafts/{da3['id']}/attach",
+        body={"target_type": "seed_lot", "target_id": seed_id},
+        headers={"cookie": cookie, "origin": ORIGIN, "x-csrf-token": csrf},
+    )
+    assert reatt_s == 409
+    assert reatt["detail"]["code"] == "draft_not_open"
+
+    with Session(bind=database_connection) as db:
+        reloaded_seed = db.get(SeedLot, UUID(seed_id))
+        assert reloaded_seed is not None
+        assert reloaded_seed.provenance_site_id == orig_site_id
+        assert reloaded_seed.acquisition_id is None
+        primary_after = db.scalar(
+            select(CollectionPrimaryPhoto).where(CollectionPrimaryPhoto.plant_id == plant_id)
+        )
+        assert primary_after is not None
+        assert str(primary_after.local_collection_photo_id) != att2["photo"]["id"]
+
+    # 3. discard: marks discarded and deletes unreferenced photo (attachment, asset, file).
+    s_d, _, dd = _post_draft(
+        authenticated_browser,
+        {"captured_on": _today_dict()},
+        key=f"disc-draft-{uuid7().hex[:16]}",
+    )
+    assert s_d == 201
+    p_d_s, _, pd = _upload_draft_photo(authenticated_browser, dd["id"], jpeg)
+    assert p_d_s == 201
+    with Session(bind=database_connection) as db:
+        att_before = db.get(Attachment, UUID(pd["attachment_id"]))
+        assert att_before is not None
+        stored_file = storage.active_path(att_before.storage_key, att_before.byte_size)
+        assert stored_file.is_file()
+
+    disc_s, _, disc = request(
+        "POST",
+        f"{URL}/drafts/{dd['id']}/discard",
+        body={},
+        headers={"cookie": cookie, "origin": ORIGIN, "x-csrf-token": csrf},
+    )
+    assert disc_s == 200, disc
+    assert disc["status"] == "discarded"
+    assert disc["photo_attachment_id"] is None
+
+    assert not stored_file.exists()
+    with Session(bind=database_connection) as db:
+        assert db.get(Attachment, UUID(pd["attachment_id"])) is None
+        assert db.get(MediaAsset, UUID(pd["media_asset_id"])) is None
+
+    disc_again_s, _, disc_again = request(
+        "POST",
+        f"{URL}/drafts/{dd['id']}/discard",
+        body={},
+        headers={"cookie": cookie, "origin": ORIGIN, "x-csrf-token": csrf},
+    )
+    assert disc_again_s == 409
+    assert disc_again["detail"]["code"] == "draft_not_open"

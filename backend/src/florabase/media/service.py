@@ -606,6 +606,22 @@ def delete_asset(database: Session, storage: AttachmentStorage, asset_id: UUID) 
             f"{covers} BotanicalIdentity cover reference(s) remain. "
             "Unlink or remove those references first.",
         )
+    if asset.attachment_id is not None:
+        from florabase.field_captures.model import FieldCaptureDraft
+
+        open_draft_id = database.scalar(
+            select(FieldCaptureDraft.id)
+            .where(
+                FieldCaptureDraft.photo_attachment_id == asset.attachment_id,
+                FieldCaptureDraft.status == "open",
+            )
+            .limit(1)
+        )
+        if isinstance(open_draft_id, UUID):
+            raise MediaError(
+                "media_asset_referenced",
+                "Cannot delete this media asset: it is attached to an open field capture draft.",
+            )
     if asset.kind == "external":
         from florabase.media.copies import cleanup_copy
 

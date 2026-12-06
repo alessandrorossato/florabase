@@ -210,6 +210,13 @@ const FieldCaptureScreen = lazy(() =>
   }),
 );
 
+const FieldCaptureDraftsScreen = lazy(() =>
+  loadWorkspaceChunk(async () => {
+    const module = await import("./field-capture/FieldCaptureDraftsScreen");
+    return { default: module.FieldCaptureDraftsScreen };
+  }),
+);
+
 const LabelsScreen = lazy(() =>
   loadWorkspaceChunk(async () => {
     const module = await import("./labels/LabelsScreen");
@@ -315,6 +322,8 @@ interface Route {
   sowingId?: string;
   creationKind?: "plant" | "group";
   fieldCaptureCamera?: boolean;
+  fieldCaptureView?: "capture" | "drafts";
+  fieldCaptureDraftId?: string;
   placeId?: string;
   labelKind?: string;
   labelRecord?: string;
@@ -457,7 +466,15 @@ function currentRoute(): Route {
     labelQr: first === "labels" && params.get("qr") === "edit",
     labelRecord: params.get("record") ?? undefined,
     fieldCaptureCamera:
-      first === "field-capture" && params.get("camera") === "1",
+      first === "field-capture" &&
+      id !== "drafts" &&
+      params.get("camera") === "1",
+    fieldCaptureView:
+      first === "field-capture" && id === "drafts" ? "drafts" : "capture",
+    fieldCaptureDraftId:
+      first === "field-capture" && id !== "drafts"
+        ? (params.get("draft") ?? undefined)
+        : undefined,
     ...context,
   };
 }
@@ -821,7 +838,14 @@ function ApplicationShell({
               ) : route.section === "quick-add" ? (
                 <QuickAddScreen />
               ) : route.section === "field-capture" ? (
-                <FieldCaptureScreen cameraPrompt={route.fieldCaptureCamera} />
+                route.fieldCaptureView === "drafts" ? (
+                  <FieldCaptureDraftsScreen />
+                ) : (
+                  <FieldCaptureScreen
+                    cameraPrompt={route.fieldCaptureCamera}
+                    draftId={route.fieldCaptureDraftId}
+                  />
+                )
               ) : route.section === "labels" ? (
                 <LabelsScreen
                   key={`${route.labelKind ?? ""}:${route.labelRecord ?? ""}`}
