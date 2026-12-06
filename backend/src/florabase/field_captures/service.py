@@ -577,8 +577,8 @@ async def attach_field_capture_photo(
         )
         .execution_options(populate_existing=True)
     )
-    if row is None:
-        # Ruling #4: 404 for unknown or another user's capture without revealing existence.
+    if row is None or row.record_kind == "draft":
+        # Ruling #4: 404 for unknown, foreign, or draft-create ledger rows.
         await upload.close()
         raise FieldCaptureError(404, "field_capture_not_found", "Field capture not found.")
 

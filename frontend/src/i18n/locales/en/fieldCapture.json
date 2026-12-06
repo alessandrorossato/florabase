@@ -1,4 +1,5 @@
 {
+  "fieldCaptureDrafts.alreadyCompleted": "This draft was already completed",
   "fieldCaptureDrafts.attach": "Attach photo",
   "fieldCaptureDrafts.attachTitle": "Attach photo to existing record",
   "fieldCaptureDrafts.attachToExisting": "Attach to existing record",

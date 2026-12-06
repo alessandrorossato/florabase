@@ -762,7 +762,7 @@ export function FieldCaptureScreen({
     }
     setSaved(captureResult);
 
-    if (!draftId && photoFile) {
+    if (photoFile && !loadedDraft?.photo_attachment_id) {
       setPhase("uploading_photo");
       try {
         const photo = await attachFieldCapturePhoto(
@@ -997,19 +997,22 @@ export function FieldCaptureScreen({
         }
       />
 
-      {phase !== "done" && phase !== "draft_saved" && !draftId && (
-        <input
-          ref={fileInputRef}
-          id={ids.photo}
-          type="file"
-          accept="image/*"
-          capture="environment"
-          aria-label={t("fieldCaptureScreen.takeOrChoosePhoto")}
-          className="field-capture-file-input"
-          disabled={busy}
-          onChange={handlePhotoChange}
-        />
-      )}
+      {phase !== "done" &&
+        phase !== "draft_saved" &&
+        (!draftId ||
+          (loadedDraft !== null && !loadedDraft.photo_attachment_id)) && (
+          <input
+            ref={fileInputRef}
+            id={ids.photo}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            aria-label={t("fieldCaptureScreen.takeOrChoosePhoto")}
+            className="field-capture-file-input"
+            disabled={busy}
+            onChange={handlePhotoChange}
+          />
+        )}
 
       {phase === "editing" &&
         !draftId &&

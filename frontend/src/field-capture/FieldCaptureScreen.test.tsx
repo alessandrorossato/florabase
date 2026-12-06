@@ -547,6 +547,7 @@ describe("FieldCaptureScreen", () => {
     });
     expect(screen.getByText(/45\.222222, 7\.333333/)).toBeInTheDocument();
     expect(screen.getByAltText(/saved draft photo/i)).toBeInTheDocument();
+    expect(document.querySelector('input[type="file"]')).toBeNull();
     expect(
       screen.queryByRole("button", { name: /save for later/i }),
     ).toBeNull();
@@ -562,7 +563,66 @@ describe("FieldCaptureScreen", () => {
     expect(vi.mocked(completeFieldCaptureDraftAsNew).mock.calls[0][0]).toBe(
       "draft-123",
     );
+    expect(attachFieldCapturePhoto).not.toHaveBeenCalled();
     expect(await screen.findByText(/field capture saved/i)).toBeInTheDocument();
+  });
+
+  it("uploads a newly taken photo when completing a position-only draft without a photo", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getFieldCaptureDraft).mockResolvedValueOnce({
+      id: "draft-pos-only",
+      status: "open",
+      captured_on: { precision: "day", year: 2026, month: 6, day: 11 },
+      latitude: "45.333333",
+      longitude: "7.444444",
+      coordinate_accuracy_m: "10.000",
+      notes: "Position only draft",
+      photo_attachment_id: null,
+      thumbnail_url: null,
+      content_url: null,
+      completed_record_kind: null,
+      completed_record_id: null,
+      replayed: false,
+      created_at: "2026-06-11T10:00:00Z",
+      updated_at: "2026-06-11T10:00:00Z",
+    });
+
+    render(
+      <AuthContext.Provider value={auth}>
+        <FieldCaptureScreen draftId="draft-pos-only" />
+      </AuthContext.Provider>,
+    );
+
+    const nameInput = await screen.findByRole("combobox", {
+      name: /scientific name/i,
+    });
+    const fileInput = document.querySelector<HTMLInputElement>(
+      'input[type="file"][capture="environment"]',
+    );
+    if (!fileInput) throw new Error("expected file input for photo-less draft");
+    const photo = new File(
+      [new Uint8Array([0xff, 0xd8, 0xff, 0xd9])],
+      "new-photo.jpg",
+      { type: "image/jpeg" },
+    );
+    await user.upload(fileInput, photo);
+    await user.type(nameInput, "Gentiana verna");
+    await user.click(
+      screen.getByRole("button", { name: /save field capture/i }),
+    );
+
+    await waitFor(() => {
+      expect(completeFieldCaptureDraftAsNew).toHaveBeenCalledTimes(1);
+    });
+    expect(attachFieldCapturePhoto).toHaveBeenCalledWith(
+      captureResponse.capture_id,
+      photo,
+      expect.any(String),
+      auth.capability,
+    );
+    expect(
+      await screen.findByText(/photo attached as the primary photo/i),
+    ).toBeInTheDocument();
   });
 
   it("stays isolated from native mobile modules (web bundle isolation)", () => {

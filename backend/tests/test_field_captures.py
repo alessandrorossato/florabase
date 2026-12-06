@@ -683,8 +683,30 @@ async def test_attach_field_capture_photo_unit_branches(
         )
     assert not_found.value.status == 404
 
-    # 410 when target record deleted.
+    # 404 when ledger row is a draft-create row (record_kind == 'draft').
     now = datetime.now(UTC)
+    draft_ledger = FieldCaptureIdempotency(
+        id=uuid7(),
+        user_id=actor.user_id,
+        idempotency_key="draft-ledger-key-0123456789",
+        request_hash="0" * 64,
+        response_status=201,
+        response_body={},
+        record_kind="draft",
+        record_id=uuid7(),
+        created_at=now,
+        expires_at=now + timedelta(days=90),
+    )
+    db_draft_row = MagicMock()
+    db_draft_row.scalar.return_value = draft_ledger
+    with pytest.raises(FieldCaptureError) as draft_not_found:
+        await attach_field_capture_photo(
+            db_draft_row, storage, capture_id=draft_ledger.id, actor=actor, upload=_upload(jpeg)
+        )
+    assert draft_not_found.value.status == 404
+    assert draft_not_found.value.code == "field_capture_not_found"
+
+    # 410 when target record deleted.
     row = FieldCaptureIdempotency(
         id=uuid7(),
         user_id=actor.user_id,

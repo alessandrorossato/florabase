@@ -41,6 +41,21 @@ const NativeScanButton = lazy(() =>
   })),
 );
 
+function apiDetailCode(failure: unknown): string | null {
+  if (
+    failure instanceof ApiError &&
+    failure.body &&
+    typeof failure.body === "object"
+  ) {
+    const detail = (failure.body as { detail?: unknown }).detail;
+    if (detail && typeof detail === "object" && "code" in detail) {
+      const code = (detail as { code?: unknown }).code;
+      if (typeof code === "string" && code) return code;
+    }
+  }
+  return null;
+}
+
 function apiErrorMessage(failure: unknown): string {
   if (
     failure instanceof ApiError &&
@@ -79,6 +94,7 @@ function AttachDraftDialog({
   draft,
   onClose,
   onAttached,
+  onDraftNotOpen,
 }: {
   draft: FieldCaptureDraftResponse;
   onClose: () => void;
@@ -86,6 +102,7 @@ function AttachDraftDialog({
     targetType: FieldCaptureDraftAttachTarget,
     targetId: string,
   ) => void;
+  onDraftNotOpen: () => void;
 }) {
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
@@ -139,9 +156,17 @@ function AttachDraftDialog({
       onAttached(result.target_type, result.target_id);
     } catch (failure: unknown) {
       if (isExpectedAuthCancellation(failure)) return;
-      if (failure instanceof ApiError && failure.status === 401)
+      if (failure instanceof ApiError && failure.status === 401) {
         sessionExpired();
-      else setError(apiErrorMessage(failure));
+      } else if (
+        failure instanceof ApiError &&
+        failure.status === 409 &&
+        apiDetailCode(failure) === "draft_not_open"
+      ) {
+        onDraftNotOpen();
+      } else {
+        setError(apiErrorMessage(failure));
+      }
     } finally {
       setPending(false);
     }
@@ -342,6 +367,7 @@ export function FieldCaptureDraftsScreen() {
   const [attachedNotice, setAttachedNotice] = useState<{
     href: string;
   } | null>(null);
+  const [staleDraftNotice, setStaleDraftNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!authorized) return;
@@ -420,6 +446,15 @@ export function FieldCaptureDraftsScreen() {
         </div>
       )}
 
+      {staleDraftNotice && (
+        <div
+          className="field-capture-notice field-capture-notice--warning"
+          role="alert"
+        >
+          <p>{staleDraftNotice}</p>
+        </div>
+      )}
+
       {state.status === "loading" ? (
         <LoadingState>{t("fieldCaptureDrafts.loading")}</LoadingState>
       ) : state.status === "error" ? (
@@ -489,6 +524,7 @@ export function FieldCaptureDraftsScreen() {
                     disabled={!draft.photo_attachment_id}
                     onClick={() => {
                       setAttachedNotice(null);
+                      setStaleDraftNotice(null);
                       setAttachTarget(draft);
                     }}
                   >
@@ -531,6 +567,11 @@ export function FieldCaptureDraftsScreen() {
             setAttachedNotice({
               href: attachedRecordHref(targetType, targetId),
             });
+          }}
+          onDraftNotOpen={() => {
+            setAttachTarget(null);
+            setStaleDraftNotice(t("fieldCaptureDrafts.alreadyCompleted"));
+            setAttempt((value) => value + 1);
           }}
         />
       )}

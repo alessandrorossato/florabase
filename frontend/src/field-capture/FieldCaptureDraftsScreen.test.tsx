@@ -1,6 +1,7 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { ApiError } from "../auth/api";
 import { AuthContext, type AuthContextValue } from "../auth/context";
 import { listTargets } from "../media/api";
 import { acquireTestAuth } from "../test/auth";
@@ -211,4 +212,34 @@ test("scannedRouteToDraftAttachTarget maps supported scanned routes", () => {
     label: `#/harvests/${id}?inventory=${id}`,
   });
   expect(scannedRouteToDraftAttachTarget("#/dashboard")).toBeNull();
+});
+
+test("attach 409 draft_not_open shows already-completed notice and refreshes the list", async () => {
+  const user = userEvent.setup();
+  vi.mocked(listFieldCaptureDrafts)
+    .mockResolvedValueOnce({ items: [draftWithPhoto], total: 1 })
+    .mockResolvedValueOnce({ items: [], total: 0 });
+  vi.mocked(attachFieldCaptureDraft).mockRejectedValueOnce(
+    new ApiError(409, "conflict", {
+      detail: { code: "draft_not_open", message: "Already completed" },
+    }),
+  );
+
+  renderDrafts();
+  await screen.findByText(/west slope specimen/i);
+  await user.click(
+    screen.getByRole("button", { name: /attach to existing record/i }),
+  );
+  await user.click(await screen.findByText(/iris pallida · bed 3/i));
+  await user.click(screen.getByRole("button", { name: /^attach photo$/i }));
+
+  expect(
+    await screen.findByText(/this draft was already completed/i),
+  ).toBeInTheDocument();
+  await waitFor(() => {
+    expect(listFieldCaptureDrafts).toHaveBeenCalledTimes(2);
+  });
+  expect(
+    await screen.findByText(/no field captures waiting to be completed/i),
+  ).toBeInTheDocument();
 });
