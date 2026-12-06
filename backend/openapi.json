@@ -23940,6 +23940,12 @@
           },
           "capabilities": {
             "items": {
+              "enum": [
+                "device-auth",
+                "field-capture",
+                "field-capture-drafts",
+                "demo-readonly"
+              ],
               "type": "string"
             },
             "title": "Capabilities",

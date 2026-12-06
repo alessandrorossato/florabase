@@ -16,6 +16,7 @@ import {
 } from "../collection/searchApi";
 import { Icon, type IconName } from "../components/Icon";
 import { TaskDialog } from "../components/TaskDialog";
+import { useServerCapability } from "../mobile/capabilities";
 import { allDestinations, createActions } from "./navigation";
 import { recordContext } from "./recordContext";
 import type { SavedViewLink } from "./useSavedViewLinks";
@@ -140,6 +141,7 @@ export function CommandPalette({
     [trimmed, answer],
   );
 
+  const hasFieldCapture = useServerCapability("field-capture");
   const groups = useMemo<Group[]>(() => {
     const destinations = allDestinations()
       .filter(
@@ -156,7 +158,11 @@ export function CommandPalette({
         icon: item.icon,
       }));
     const actions = createActions
-      .filter(([label]) => !trimmed || includes(label, trimmed))
+      .filter(
+        ([label, href]) =>
+          (hasFieldCapture || href !== "#/field-capture") &&
+          (!trimmed || includes(label, trimmed)),
+      )
       .map(([label, href, icon]) => ({
         key: `new:${href}`,
         label,
@@ -239,7 +245,7 @@ export function CommandPalette({
           { label: t("commandPalette.goTo"), options: destinations },
         ];
     return all.filter((group) => group.options.length);
-  }, [trimmed, records, savedViews, hash]);
+  }, [trimmed, records, savedViews, hash, hasFieldCapture]);
 
   const options = groups.flatMap((group) => group.options);
   const current = Math.min(active, Math.max(options.length - 1, 0));

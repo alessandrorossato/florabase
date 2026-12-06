@@ -11446,7 +11446,7 @@ export interface components {
             /** Api Version */
             api_version: number;
             /** Capabilities */
-            capabilities: string[];
+            capabilities: ("device-auth" | "field-capture" | "field-capture-drafts" | "demo-readonly")[];
             /** Min Client Version */
             min_client_version: string;
             runtime_config: components["schemas"]["RuntimeConfigResponse"];

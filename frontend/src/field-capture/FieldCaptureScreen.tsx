@@ -28,6 +28,7 @@ import {
   locationsForScope,
   type LocationResponse,
 } from "../locations/api";
+import { useServerCapability, useServerVersion } from "../mobile/capabilities";
 import { QuickAddNameField, type NameChoice } from "../quick-add/NameField";
 import { localDay } from "../schedule/calendar";
 import type { PartialDate } from "../seed-lots/api";
@@ -297,6 +298,11 @@ export function FieldCaptureScreen({
     auth.state.status === "authenticated"
       ? (auth.state.session.display_name ?? auth.state.session.login_name)
       : "";
+  const hasFieldCapture = useServerCapability("field-capture");
+  const hasFieldCaptureDrafts = useServerCapability("field-capture-drafts");
+  const serverVersion = useServerVersion();
+  const unsupported =
+    !hasFieldCapture || (Boolean(draftId) && !hasFieldCaptureDrafts);
 
   const ids = {
     title: useId(),
@@ -427,13 +433,15 @@ export function FieldCaptureScreen({
   }, [showCameraPrompt]);
 
   useEffect(() => {
-    if (!authorized) return;
+    if (!authorized || unsupported) return;
     const controller = new AbortController();
-    void listFieldCaptureDrafts(capability, controller.signal)
-      .then((res) => {
-        if (!controller.signal.aborted) setDraftCount(res.total);
-      })
-      .catch(() => undefined);
+    if (hasFieldCaptureDrafts) {
+      void listFieldCaptureDrafts(capability, controller.signal)
+        .then((res) => {
+          if (!controller.signal.aborted) setDraftCount(res.total);
+        })
+        .catch(() => undefined);
+    }
 
     if (draftId) {
       void Promise.all([
@@ -499,7 +507,15 @@ export function FieldCaptureScreen({
     return () => {
       controller.abort();
     };
-  }, [authorized, capability, sessionExpired, attempt, draftId]);
+  }, [
+    authorized,
+    capability,
+    sessionExpired,
+    attempt,
+    draftId,
+    unsupported,
+    hasFieldCaptureDrafts,
+  ]);
 
   const fetchPosition = useCallback(() => {
     setPositionStatus("loading");
@@ -518,7 +534,12 @@ export function FieldCaptureScreen({
 
   // Request device GPS once on entering Field capture (never when editing a saved draft).
   useEffect(() => {
-    if (draftId || (initialDraft?.latitude && initialDraft.longitude)) return;
+    if (
+      unsupported ||
+      draftId ||
+      (initialDraft?.latitude && initialDraft.longitude)
+    )
+      return;
     let active = true;
     void requestCurrentPosition().then((outcome) => {
       if (!active) return;
@@ -535,7 +556,7 @@ export function FieldCaptureScreen({
     return () => {
       active = false;
     };
-  }, [draftId, initialDraft]);
+  }, [draftId, initialDraft, unsupported]);
 
   // Persist text draft in sessionStorage to survive WebView camera restarts.
   useEffect(() => {
@@ -977,6 +998,57 @@ export function FieldCaptureScreen({
     latitude.trim().length > 0 && longitude.trim().length > 0;
   const canSaveForLater = !busy && (Boolean(photoFile) || hasDraftPosition);
 
+  if (!hasFieldCapture) {
+    return (
+      <Page titleId={ids.title} className="field-capture-page">
+        <PageHeader
+          titleId={ids.title}
+          eyebrow={t("fieldCaptureScreen.collection")}
+          title={t("fieldCaptureScreen.fieldCapture")}
+        />
+        <section className="field-capture-card">
+          <p>
+            {serverVersion
+              ? t("fieldCaptureScreen.serverUnsupported", { serverVersion })
+              : t("fieldCaptureScreen.serverUnsupportedUnknownVersion")}
+          </p>
+          <div className="field-capture-success__actions">
+            <a href="#/dashboard" className="button button--primary">
+              {t("fieldCaptureScreen.backHome")}
+            </a>
+          </div>
+        </section>
+      </Page>
+    );
+  }
+
+  if (draftId && !hasFieldCaptureDrafts) {
+    return (
+      <Page titleId={ids.title} className="field-capture-page">
+        <PageHeader
+          titleId={ids.title}
+          eyebrow={t("fieldCaptureScreen.collection")}
+          title={t("fieldCaptureDrafts.title")}
+        />
+        <section className="field-capture-card">
+          <p>
+            {serverVersion
+              ? t("fieldCaptureDrafts.serverUnsupported", { serverVersion })
+              : t("fieldCaptureDrafts.serverUnsupportedUnknownVersion")}
+          </p>
+          <div className="field-capture-success__actions">
+            <a href="#/field-capture" className="button button--primary">
+              {t("fieldCaptureDrafts.newCapture")}
+            </a>
+            <a href="#/dashboard" className="button button--secondary">
+              {t("fieldCaptureScreen.backHome")}
+            </a>
+          </div>
+        </section>
+      </Page>
+    );
+  }
+
   return (
     <Page titleId={ids.title} className="field-capture-page">
       <PageHeader
@@ -985,15 +1057,17 @@ export function FieldCaptureScreen({
         title={t("fieldCaptureScreen.fieldCapture")}
         description={t("fieldCaptureScreen.subtitle")}
         actions={
-          <a
-            href="#/field-capture/drafts"
-            className="button button--secondary field-capture-drafts-link"
-          >
-            <span>{t("fieldCaptureScreen.toComplete")}</span>
-            {draftCount !== null && (
-              <span className="field-capture-badge">{draftCount}</span>
-            )}
-          </a>
+          hasFieldCaptureDrafts ? (
+            <a
+              href="#/field-capture/drafts"
+              className="button button--secondary field-capture-drafts-link"
+            >
+              <span>{t("fieldCaptureScreen.toComplete")}</span>
+              {draftCount !== null && (
+                <span className="field-capture-badge">{draftCount}</span>
+              )}
+            </a>
+          ) : undefined
         }
       />
 
@@ -1649,7 +1723,7 @@ export function FieldCaptureScreen({
                   ? t("fieldCaptureScreen.uploadingPhoto")
                   : t("fieldCaptureScreen.saveCapture")}
             </button>
-            {!draftId && (
+            {!draftId && hasFieldCaptureDrafts && (
               <button
                 type="button"
                 className="button button--secondary field-capture-submit__button"

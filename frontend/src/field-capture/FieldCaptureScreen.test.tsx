@@ -634,7 +634,9 @@ describe("FieldCaptureScreen", () => {
       const content = readFileSync(path.join(dir, file), "utf8");
       expect(content).not.toMatch(/from\s+["']@capacitor\//);
       expect(content).not.toMatch(/import\(\s*["']@capacitor\//);
-      expect(content).not.toMatch(/from\s+["']\.\.\/mobile\/(?!runtime["'])/);
+      expect(content).not.toMatch(
+        /from\s+["']\.\.\/mobile\/(?!(?:runtime|capabilities)["'])/,
+      );
     }
   });
 });

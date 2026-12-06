@@ -20,6 +20,7 @@ import { getT } from "../i18n";
 import { fieldCaptureCatalog } from "../i18n/catalogs/fieldCapture";
 import { listTargets, type TargetPage } from "../media/api";
 import { mediaTargets } from "../media/targets";
+import { useServerCapability, useServerVersion } from "../mobile/capabilities";
 import { isNativeShell } from "../mobile/runtime";
 import type { PartialDate } from "../seed-lots/api";
 import {
@@ -350,6 +351,9 @@ export function FieldCaptureDraftsScreen() {
     auth.state.status === "authenticated" && capability.isAuthorized();
   const token = activeCsrfToken(auth.state);
   const titleId = useId();
+  const hasFieldCapture = useServerCapability("field-capture");
+  const hasFieldCaptureDrafts = useServerCapability("field-capture-drafts");
+  const serverVersion = useServerVersion();
 
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<
@@ -370,7 +374,7 @@ export function FieldCaptureDraftsScreen() {
   const [staleDraftNotice, setStaleDraftNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!authorized) return;
+    if (!authorized || !hasFieldCapture || !hasFieldCaptureDrafts) return;
     const controller = new AbortController();
     void listFieldCaptureDrafts(capability, controller.signal)
       .then((res) => {
@@ -388,7 +392,14 @@ export function FieldCaptureDraftsScreen() {
     return () => {
       controller.abort();
     };
-  }, [authorized, capability, attempt, sessionExpired]);
+  }, [
+    authorized,
+    capability,
+    attempt,
+    sessionExpired,
+    hasFieldCapture,
+    hasFieldCaptureDrafts,
+  ]);
 
   async function confirmDiscard() {
     if (!discardTarget || !token || discardPending) return;
@@ -415,6 +426,57 @@ export function FieldCaptureDraftsScreen() {
     } finally {
       setDiscardPending(false);
     }
+  }
+
+  if (!hasFieldCapture) {
+    return (
+      <Page titleId={titleId} className="field-capture-page">
+        <PageHeader
+          titleId={titleId}
+          eyebrow={t("fieldCaptureScreen.collection")}
+          title={t("fieldCaptureScreen.fieldCapture")}
+        />
+        <section className="field-capture-card">
+          <p>
+            {serverVersion
+              ? t("fieldCaptureScreen.serverUnsupported", { serverVersion })
+              : t("fieldCaptureScreen.serverUnsupportedUnknownVersion")}
+          </p>
+          <div className="field-capture-success__actions">
+            <a href="#/dashboard" className="button button--primary">
+              {t("fieldCaptureScreen.backHome")}
+            </a>
+          </div>
+        </section>
+      </Page>
+    );
+  }
+
+  if (!hasFieldCaptureDrafts) {
+    return (
+      <Page titleId={titleId} className="field-capture-page">
+        <PageHeader
+          titleId={titleId}
+          eyebrow={t("fieldCaptureScreen.fieldCapture")}
+          title={t("fieldCaptureDrafts.title")}
+        />
+        <section className="field-capture-card">
+          <p>
+            {serverVersion
+              ? t("fieldCaptureDrafts.serverUnsupported", { serverVersion })
+              : t("fieldCaptureDrafts.serverUnsupportedUnknownVersion")}
+          </p>
+          <div className="field-capture-success__actions">
+            <a href="#/field-capture" className="button button--primary">
+              {t("fieldCaptureDrafts.newCapture")}
+            </a>
+            <a href="#/dashboard" className="button button--secondary">
+              {t("fieldCaptureScreen.backHome")}
+            </a>
+          </div>
+        </section>
+      </Page>
+    );
   }
 
   return (

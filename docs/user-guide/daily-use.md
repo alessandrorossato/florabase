@@ -54,6 +54,7 @@ Open **Field capture** (`#/field-capture`, or via **Record** / **+ New**) on mob
 - **Complete now:** take or choose a photo, choose **Seeds**, **Cutting**, or **Whole plant**, pick or type a species name, review the GPS position, and click **Save field capture**.
 - **Save for later:** with at least a photo or a position (no species or material required yet), click **Save for later**. Florabase saves the draft immediately and confirms *"Saved. Complete it later from Field capture → To complete."*
 - **To complete:** open **To complete** (`#/field-capture/drafts`) from the badge button at the top of **Field capture** on your phone or computer to review drafts (thumbnail, date, position and accuracy, notes) and choose **Create new item**, **Attach to existing record** (searching by name/label or scanning a QR label in the Android app), or **Discard**.
+- **Older servers in the Android app:** if your Android app is connected to an older self-hosted Florabase server that does not support Field capture (or saved drafts) yet, the app hides the unavailable options and shows an update-server notice if opened via shortcut or link; updating your server enables them automatically next time you return to the app.
 
 ## Recording Journal entries on a Plant or Plant group
 
