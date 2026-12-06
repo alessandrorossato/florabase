@@ -213,6 +213,13 @@
   color: var(--success-ink, #14432d);
 }
 
+.field-capture-notice__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
 .field-capture-optional summary {
   cursor: pointer;
 }

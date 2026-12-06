@@ -21,7 +21,8 @@ Collecting wild plant material in the field (seeds, cuttings, or whole plants) r
    - GPS fixes reuse the nearest existing site within `min(coordinate_accuracy_m, 100 m)` (SQL bounding box + Haversine); manual coordinates without accuracy reuse only on exact 6-decimal match (`R = 0`).
    - Default site names are `Field site YYYY-MM-DD` (with `#2`, … suffixes when taken) and never embed coordinates so future read/export coordinate obfuscation stays effective.
 4. **Lossless location metadata stripping (field-capture photo path):**
-   - JPEG APP1 Exif is rewritten to preserve `Orientation` while dropping GPS IFD (`0x8825`), XMP, and IPTC without re-encoding DCT pixels; WebP drops `EXIF` and `XMP ` chunks and clears `VP8X` flags without re-encoding bitstreams; PNG re-encodes only when `eXIf`/text chunks exist. Derivatives never carry GPS.
+   - JPEG APP1 Exif is rewritten in-place (where the original Exif sat) to preserve `Orientation` while dropping GPS IFD (`0x8825`), XMP, APP2 MPF (`MPF\0`), and IPTC without re-encoding DCT pixels, and scan copying stops at the first real EOI (`FF D9`) so appended HDR gain maps, vendor trailers, and Motion Photo clips are removed; WebP drops `EXIF` and `XMP ` chunks and clears `VP8X` flags without re-encoding bitstreams; PNG re-encodes only when `eXIf`/text chunks exist. Derivatives never carry GPS.
    - Regular record photo uploads (including `MOBILE-006`) remain untouched for now; a global policy is a later decision.
-5. **F-Droid-clean geolocation:**
+5. **F-Droid-clean geolocation & camera shortcuts:**
    - Both PWA and Android WebView use `navigator.geolocation` (zero `@capacitor/geolocation` / zero Google Play Services). `AndroidManifest.xml` declares `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION` with optional location hardware features, requested only when opening Field capture or tapping **Use my position**.
+   - Android adds a data-free **Field capture** launcher shortcut (`io.github.alessandrorossato.florabase.FIELD_CAPTURE`) next to **Scan label**, and the post-scan **Label scanned** sheet adds **Take photo** for `uploadCollectionPhoto`-supported scanned records.

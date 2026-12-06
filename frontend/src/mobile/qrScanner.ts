@@ -72,16 +72,23 @@ export async function openAppSettings(): Promise<void> {
   await invoke<undefined>("openAppSettings");
 }
 
+export type LaunchAction = "scan" | "field_capture";
+
 /**
- * Calls `onScan` when the "Scan label" launcher shortcut opened (or re-opened) the app. The
- * shortcut carries only this fixed action; anything else is ignored.
+ * Subscribes to fixed launcher-shortcut actions ("scan" or "field_capture").
+ * Anything else is ignored.
  */
-export function subscribeLaunchScan(onScan: () => void): () => void {
+export function subscribeLaunchAction(
+  onAction: (action: LaunchAction) => void,
+): () => void {
   let active = true;
   const consume = () => {
     invoke<{ action?: unknown }>("consumeLaunchAction")
       .then((result) => {
-        if (active && result.action === "scan") onScan();
+        if (!active) return;
+        if (result.action === "scan" || result.action === "field_capture") {
+          onAction(result.action);
+        }
       })
       .catch(() => undefined);
   };
@@ -106,6 +113,15 @@ export function subscribeLaunchScan(onScan: () => void): () => void {
       .then((resolved) => resolved?.remove())
       .catch(() => undefined);
   };
+}
+
+/**
+ * Calls `onScan` when the "Scan label" launcher shortcut opened (or re-opened) the app.
+ */
+export function subscribeLaunchScan(onScan: () => void): () => void {
+  return subscribeLaunchAction((action) => {
+    if (action === "scan") onScan();
+  });
 }
 
 /** Operator-facing text for a non-route outcome; the unrecognised wording matches the web scanner. */

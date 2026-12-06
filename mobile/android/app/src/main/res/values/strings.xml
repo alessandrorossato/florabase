@@ -6,6 +6,8 @@
     <string name="custom_url_scheme">io.github.alessandrorossato.florabase</string>
     <string name="shortcut_scan_label_short">Scan label</string>
     <string name="shortcut_scan_label_long">Scan a Florabase label</string>
+    <string name="shortcut_field_capture_short">Field capture</string>
+    <string name="shortcut_field_capture_long">Capture a plant in the field</string>
     <string name="qr_scan_hint">Point the camera at a Florabase label.</string>
     <string name="qr_scan_preview">Camera preview</string>
     <string name="qr_scan_cancel">Cancel</string>

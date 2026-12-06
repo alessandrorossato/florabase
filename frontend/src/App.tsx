@@ -314,6 +314,7 @@ interface Route {
   seedLotId?: string;
   sowingId?: string;
   creationKind?: "plant" | "group";
+  fieldCaptureCamera?: boolean;
   placeId?: string;
   labelKind?: string;
   labelRecord?: string;
@@ -455,6 +456,8 @@ function currentRoute(): Route {
     labelKind: params.get("kind") ?? undefined,
     labelQr: first === "labels" && params.get("qr") === "edit",
     labelRecord: params.get("record") ?? undefined,
+    fieldCaptureCamera:
+      first === "field-capture" && params.get("camera") === "1",
     ...context,
   };
 }
@@ -818,7 +821,7 @@ function ApplicationShell({
               ) : route.section === "quick-add" ? (
                 <QuickAddScreen />
               ) : route.section === "field-capture" ? (
-                <FieldCaptureScreen />
+                <FieldCaptureScreen autoOpenCamera={route.fieldCaptureCamera} />
               ) : route.section === "labels" ? (
                 <LabelsScreen
                   key={`${route.labelKind ?? ""}:${route.labelRecord ?? ""}`}

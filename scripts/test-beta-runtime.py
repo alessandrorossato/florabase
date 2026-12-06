@@ -758,45 +758,51 @@ class MobileReleaseContract(unittest.TestCase):
         ]
         self.assertEqual(main_meta, ["@xml/shortcuts"])
 
-        # The launcher shortcut carries only a fixed action: no data URI, no extras.
+        # The launcher shortcuts carry only fixed actions: no data URI, no extras.
+        expected_actions = [
+            "io.github.alessandrorossato.florabase.SCAN_LABEL",
+            "io.github.alessandrorossato.florabase.FIELD_CAPTURE",
+        ]
         shortcuts = ET.parse(ROOT / "mobile/android/app/src/main/res/xml/shortcuts.xml").getroot()
         intents = shortcuts.findall("shortcut/intent")
-        self.assertEqual(len(intents), 1)
+        self.assertEqual(len(intents), 2)
         self.assertEqual(
-            intents[0].attrib.get(f"{android_ns}action"),
-            "io.github.alessandrorossato.florabase.SCAN_LABEL",
+            [intent.attrib.get(f"{android_ns}action") for intent in intents],
+            expected_actions,
         )
-        self.assertEqual(
-            intents[0].attrib.get(f"{android_ns}targetPackage"),
-            "io.github.alessandrorossato.florabase",
-        )
-        self.assertEqual(
-            intents[0].attrib.get(f"{android_ns}targetClass"),
-            "io.github.alessandrorossato.florabase.MainActivity",
-        )
-        self.assertIsNone(intents[0].attrib.get(f"{android_ns}data"))
-        self.assertEqual(list(intents[0]), [])
+        for intent in intents:
+            self.assertEqual(
+                intent.attrib.get(f"{android_ns}targetPackage"),
+                "io.github.alessandrorossato.florabase",
+            )
+            self.assertEqual(
+                intent.attrib.get(f"{android_ns}targetClass"),
+                "io.github.alessandrorossato.florabase.MainActivity",
+            )
+            self.assertIsNone(intent.attrib.get(f"{android_ns}data"))
+            self.assertEqual(list(intent), [])
 
-        # Debug shortcut targets the co-installable .debug applicationId with the same MainActivity.
+        # Debug shortcuts target the co-installable .debug applicationId with the same MainActivity.
         debug_shortcuts = ET.parse(
             ROOT / "mobile/android/app/src/debug/res/xml/shortcuts.xml"
         ).getroot()
         debug_intents = debug_shortcuts.findall("shortcut/intent")
-        self.assertEqual(len(debug_intents), 1)
+        self.assertEqual(len(debug_intents), 2)
         self.assertEqual(
-            debug_intents[0].attrib.get(f"{android_ns}action"),
-            "io.github.alessandrorossato.florabase.SCAN_LABEL",
+            [intent.attrib.get(f"{android_ns}action") for intent in debug_intents],
+            expected_actions,
         )
-        self.assertEqual(
-            debug_intents[0].attrib.get(f"{android_ns}targetPackage"),
-            "io.github.alessandrorossato.florabase.debug",
-        )
-        self.assertEqual(
-            debug_intents[0].attrib.get(f"{android_ns}targetClass"),
-            "io.github.alessandrorossato.florabase.MainActivity",
-        )
-        self.assertIsNone(debug_intents[0].attrib.get(f"{android_ns}data"))
-        self.assertEqual(list(debug_intents[0]), [])
+        for intent in debug_intents:
+            self.assertEqual(
+                intent.attrib.get(f"{android_ns}targetPackage"),
+                "io.github.alessandrorossato.florabase.debug",
+            )
+            self.assertEqual(
+                intent.attrib.get(f"{android_ns}targetClass"),
+                "io.github.alessandrorossato.florabase.MainActivity",
+            )
+            self.assertIsNone(intent.attrib.get(f"{android_ns}data"))
+            self.assertEqual(list(intent), [])
 
         # Build types: debug uses .debug suffix; release keeps no suffix.
         gradle = (ROOT / "mobile/android/app/build.gradle").read_text()

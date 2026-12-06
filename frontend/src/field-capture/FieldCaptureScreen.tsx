@@ -58,6 +58,7 @@ type QuantityKind = "exact" | "approximate";
 
 interface StoredDraft {
   idempotencyKey: string;
+  capturedOn: PartialDate | null;
   topChoice: TopChoice;
   wholePlantMode: WholePlantMode;
   cuttingType: CuttingMaterialType;
@@ -83,6 +84,25 @@ function today(): PartialDate {
   return { precision: "day", year, month, day };
 }
 
+function parseStoredPartialDate(raw: unknown): PartialDate | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Partial<PartialDate>;
+  if (
+    obj.precision !== "day" ||
+    typeof obj.year !== "number" ||
+    typeof obj.month !== "number" ||
+    typeof obj.day !== "number"
+  ) {
+    return null;
+  }
+  return {
+    precision: "day",
+    year: obj.year,
+    month: obj.month,
+    day: obj.day,
+  };
+}
+
 function loadDraft(): StoredDraft | null {
   try {
     const raw = window.sessionStorage.getItem(DRAFT_STORAGE_KEY);
@@ -93,6 +113,7 @@ function loadDraft(): StoredDraft | null {
     }
     return {
       idempotencyKey: parsed.idempotencyKey,
+      capturedOn: parseStoredPartialDate(parsed.capturedOn),
       topChoice:
         parsed.topChoice === "seeds" ||
         parsed.topChoice === "cutting" ||
@@ -149,6 +170,54 @@ function clearDraft() {
   }
 }
 
+function apiDetailCode(failure: unknown): string | null {
+  if (!(failure instanceof ApiError)) return null;
+  const detail = (failure.body as { detail?: unknown } | undefined)?.detail;
+  if (detail && typeof detail === "object" && "code" in detail) {
+    const code = (detail as { code?: unknown }).code;
+    if (typeof code === "string" && code) return code;
+  }
+  return null;
+}
+
+function photoFailureResult(failure: unknown): {
+  message: string;
+  retryable: boolean;
+} {
+  const code = apiDetailCode(failure);
+  if (
+    (failure instanceof ApiError && failure.status === 410) ||
+    code === "capture_record_gone"
+  ) {
+    return {
+      message: t("fieldCaptureScreen.photoRecordGone"),
+      retryable: false,
+    };
+  }
+  if (
+    (failure instanceof ApiError && failure.status === 409) ||
+    code === "capture_photo_conflict"
+  ) {
+    return {
+      message: t("fieldCaptureScreen.photoConflict"),
+      retryable: false,
+    };
+  }
+  return { message: t("fieldCaptureScreen.photoFailed"), retryable: true };
+}
+
+function recentRecordsHref(material: FieldCaptureMaterial): string {
+  switch (material) {
+    case "seed_lot":
+      return "#/seeds";
+    case "vegetative_lot":
+      return "#/cuttings";
+    case "plant":
+    case "plant_group":
+      return "#/plants";
+  }
+}
+
 function apiErrorMessage(failure: unknown): string {
   if (failure instanceof ApiError) {
     const detail = (failure.body as { detail?: unknown } | undefined)?.detail;
@@ -179,11 +248,14 @@ function materialLabel(kind: FieldCaptureMaterial): string {
 export interface FieldCaptureScreenProps {
   /** Post-1.0 hook for a future species-recognition suggestion control. */
   photoSuggestionSlot?: (file: File | null) => ReactNode;
+  /** Opened from the native Field capture launcher shortcut: opens the camera input right away. */
+  autoOpenCamera?: boolean;
 }
 
 /** FIELD-CAPTURE-001: mobile-first field capture (photo + GPS -> material + provenance + W acquisition). */
 export function FieldCaptureScreen({
   photoSuggestionSlot,
+  autoOpenCamera = false,
 }: FieldCaptureScreenProps = {}) {
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
@@ -261,7 +333,9 @@ export function FieldCaptureScreen({
     initialDraft?.isManualPosition ?? false,
   );
 
-  const [capturedOn, setCapturedOn] = useState<PartialDate | null>(today);
+  const [capturedOn, setCapturedOn] = useState<PartialDate | null>(
+    () => initialDraft?.capturedOn ?? today(),
+  );
   const [collector, setCollector] = useState(initialDraft?.collector ?? "");
   const [collectorNumber, setCollectorNumber] = useState(
     initialDraft?.collectorNumber ?? "",
@@ -275,14 +349,29 @@ export function FieldCaptureScreen({
     "editing" | "saving" | "uploading_photo" | "done"
   >("editing");
   const [error, setError] = useState<string | null>(null);
+  const [idempotencyConflict, setIdempotencyConflict] = useState(false);
   const [saved, setSaved] = useState<FieldCaptureResponse | null>(null);
   const [uploadedPhoto, setUploadedPhoto] = useState<LocalPhotoResponse | null>(
     null,
   );
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const [canRetryPhoto, setCanRetryPhoto] = useState(true);
   const [retryingPhoto, setRetryingPhoto] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraAutoOpenedRef = useRef(false);
+
+  useEffect(() => {
+    if (
+      autoOpenCamera &&
+      !cameraAutoOpenedRef.current &&
+      references.status === "ready" &&
+      phase === "editing"
+    ) {
+      cameraAutoOpenedRef.current = true;
+      fileInputRef.current?.click();
+    }
+  }, [autoOpenCamera, references.status, phase]);
 
   useEffect(() => {
     if (!authorized) return;
@@ -347,6 +436,7 @@ export function FieldCaptureScreen({
     if (phase === "done") return;
     saveDraft({
       idempotencyKey,
+      capturedOn,
       topChoice,
       wholePlantMode,
       cuttingType,
@@ -369,6 +459,7 @@ export function FieldCaptureScreen({
   }, [
     phase,
     idempotencyKey,
+    capturedOn,
     topChoice,
     wholePlantMode,
     cuttingType,
@@ -519,7 +610,9 @@ export function FieldCaptureScreen({
 
     setPhase("saving");
     setError(null);
+    setIdempotencyConflict(false);
     setPhotoError(null);
+    setCanRetryPhoto(true);
 
     let captureResult: FieldCaptureResponse;
     try {
@@ -532,6 +625,12 @@ export function FieldCaptureScreen({
     } catch (failure: unknown) {
       if (failure instanceof ApiError && failure.status === 401) {
         sessionExpired();
+      } else if (
+        (failure instanceof ApiError && failure.status === 409) ||
+        apiDetailCode(failure) === "idempotency_key_conflict"
+      ) {
+        setIdempotencyConflict(true);
+        setError(t("fieldCaptureScreen.idempotencyConflict"));
       } else {
         setError(apiErrorMessage(failure));
       }
@@ -557,7 +656,9 @@ export function FieldCaptureScreen({
           sessionExpired();
           return;
         }
-        setPhotoError(t("fieldCaptureScreen.photoFailed"));
+        const photoOutcome = photoFailureResult(failure);
+        setPhotoError(photoOutcome.message);
+        setCanRetryPhoto(photoOutcome.retryable);
       }
     }
 
@@ -581,7 +682,9 @@ export function FieldCaptureScreen({
         sessionExpired();
         return;
       }
-      setPhotoError(t("fieldCaptureScreen.photoFailed"));
+      const photoOutcome = photoFailureResult(failure);
+      setPhotoError(photoOutcome.message);
+      setCanRetryPhoto(photoOutcome.retryable);
     } finally {
       setRetryingPhoto(false);
     }
@@ -602,9 +705,11 @@ export function FieldCaptureScreen({
     setNotes("");
     setCapturedOn(today());
     setError(null);
+    setIdempotencyConflict(false);
     setSaved(null);
     setUploadedPhoto(null);
     setPhotoError(null);
+    setCanRetryPhoto(true);
     setPhase("editing");
     fetchPosition();
   }
@@ -679,7 +784,7 @@ export function FieldCaptureScreen({
               role="alert"
             >
               <p>{photoError}</p>
-              {photoFile && (
+              {photoFile && canRetryPhoto && (
                 <button
                   type="button"
                   className="button button--secondary"
@@ -1133,7 +1238,28 @@ export function FieldCaptureScreen({
               className="field-capture-notice field-capture-notice--error"
               role="alert"
             >
-              {error}
+              <p>{error}</p>
+              {idempotencyConflict && (
+                <div className="field-capture-notice__actions">
+                  <a
+                    className="button button--secondary"
+                    href={recentRecordsHref(material)}
+                  >
+                    {t("fieldCaptureScreen.checkRecentRecords")}
+                  </a>
+                  <button
+                    type="button"
+                    className="button button--secondary"
+                    onClick={() => {
+                      setIdempotencyKey(newIdempotencyKey());
+                      setIdempotencyConflict(false);
+                      setError(null);
+                    }}
+                  >
+                    {t("fieldCaptureScreen.saveAsNewCapture")}
+                  </button>
+                </div>
+              )}
             </div>
           )}
 

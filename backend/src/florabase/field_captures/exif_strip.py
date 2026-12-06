@@ -1,8 +1,9 @@
 """Lossless location metadata stripping for field-capture uploads (FIELD-CAPTURE-001, ADR 0018).
 
 - JPEG: rewrites pre-SOS marker segments without re-encoding DCT pixels. Drops APP1 XMP,
-  APP13 IPTC, and strips APP1 Exif down to a minimal IFD0 carrying only the Orientation tag
-  (when present), removing GPSInfo (0x8825) and all other EXIF/MakerNote location metadata.
+  APP2 MPF, APP13 IPTC, strips APP1 Exif down to a minimal IFD0 carrying only Orientation
+  (in-place where the original Exif segment sat), and stops at the first real EOI (FF D9) so
+  appended MPF/HDR gain maps, vendor trailers, and Motion Photo clips are removed.
 - WebP: rewrites RIFF chunks without re-encoding VP8/VP8L bitstreams. Drops EXIF and XMP
   chunks and clears the corresponding VP8X header flag bits.
 - PNG: inspects chunks and returns bytes unchanged unless eXIf or text chunks (tEXt/zTXt/iTXt)
@@ -17,6 +18,7 @@ from io import BytesIO
 from PIL import Image
 
 _EXIF_HEADER = b"Exif\x00\x00"
+_MPF_HEADER = b"MPF\x00"
 _XMP_PREFIXES = (
     b"http://ns.adobe.com/xap/1.0/\x00",
     b"http://ns.adobe.com/xmp/extension/\x00",
@@ -67,14 +69,48 @@ def _build_orientation_exif_segment(orientation: int) -> bytes:
     return b"\xff\xe1" + struct.pack(">H", len(payload) + 2) + payload
 
 
+def _copy_jpeg_scan_until_eoi(data: bytes, pos: int, out: bytearray) -> None:
+    """Copy entropy-coded scan data (and any progressive scans) up to the first real EOI (FF D9)."""
+    length = len(data)
+    while pos < length:
+        next_ff = data.find(b"\xff", pos)
+        if next_ff == -1:
+            out.extend(data[pos:])
+            return
+        out.extend(data[pos:next_ff])
+        pos = next_ff
+        while pos < length and data[pos] == 0xFF:
+            pos += 1
+        if pos >= length:
+            out.append(0xFF)
+            return
+        marker = data[pos]
+        pos += 1
+        if marker == 0x00 or 0xD0 <= marker <= 0xD7 or marker == 0x01:
+            out.extend(bytes((0xFF, marker)))
+            continue
+        if marker == 0xD9:
+            out.extend(b"\xff\xd9")
+            return
+        if pos + 2 <= length:
+            seg_len = struct.unpack_from(">H", data, pos)[0]
+            if seg_len >= 2 and pos + seg_len <= length:
+                out.extend(bytes((0xFF, marker)))
+                out.extend(data[pos : pos + seg_len])
+                pos += seg_len
+                continue
+        out.extend(bytes((0xFF, marker)))
+        out.extend(data[pos:])
+        return
+
+
 def _strip_jpeg(data: bytes) -> bytes:
     if len(data) < 4 or data[:2] != b"\xff\xd8":
         return data
     out = bytearray(b"\xff\xd8")
     pos = 2
     length = len(data)
-    orientation: int | None = None
-    exif_seen = False
+    orientation_emitted = False
 
     while pos < length:
         if data[pos] != 0xFF:
@@ -88,16 +124,18 @@ def _strip_jpeg(data: bytes) -> bytes:
         marker = data[pos]
         pos += 1
 
-        # Start of Scan (DA) or End of Image (D9): copy marker + rest verbatim.
+        # Start of Scan (DA): copy SOS header and entropy data up to the first real EOI (FF D9).
         if marker == 0xDA:
-            if exif_seen and orientation is not None:
-                out.extend(_build_orientation_exif_segment(orientation))
             out.extend(b"\xff\xda")
+            if pos + 2 <= length:
+                sos_len = struct.unpack_from(">H", data, pos)[0]
+                if sos_len >= 2 and pos + sos_len <= length:
+                    out.extend(data[pos : pos + sos_len])
+                    _copy_jpeg_scan_until_eoi(data, pos + sos_len, out)
+                    return bytes(out)
             out.extend(data[pos:])
             return bytes(out)
         if marker == 0xD9:
-            if exif_seen and orientation is not None:
-                out.extend(_build_orientation_exif_segment(orientation))
             out.extend(b"\xff\xd9")
             return bytes(out)
 
@@ -120,14 +158,20 @@ def _strip_jpeg(data: bytes) -> bytes:
 
         if marker == 0xE1:
             if seg_payload.startswith(_EXIF_HEADER):
-                exif_seen = True
-                if orientation is None:
+                if not orientation_emitted:
                     orientation = _extract_exif_orientation(seg_payload[len(_EXIF_HEADER) :])
+                    if orientation is not None:
+                        out.extend(_build_orientation_exif_segment(orientation))
+                        orientation_emitted = True
                 pos = seg_end
                 continue
             if any(seg_payload.startswith(prefix) for prefix in _XMP_PREFIXES):
                 pos = seg_end
                 continue
+        elif marker == 0xE2 and seg_payload.startswith(_MPF_HEADER):
+            # APP2 MPF (Multi-Picture Format) can reference/embed secondary images with EXIF GPS.
+            pos = seg_end
+            continue
         elif marker == 0xED:
             # APP13 (IPTC/Photoshop) may carry location metadata.
             pos = seg_end

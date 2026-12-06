@@ -236,6 +236,121 @@ describe("FieldCaptureScreen", () => {
     ).toBeInTheDocument();
   });
 
+  it("handles 409 idempotency_key_conflict with recent-records link and explicit key rotation", async () => {
+    const user = userEvent.setup();
+    vi.mocked(createFieldCapture)
+      .mockRejectedValueOnce(
+        new ApiError(409, "conflict", {
+          detail: {
+            code: "idempotency_key_conflict",
+            message: "Key conflict",
+          },
+        }),
+      )
+      .mockResolvedValueOnce(captureResponse);
+
+    renderScreen();
+    const nameInput = await screen.findByRole("combobox", {
+      name: /scientific name/i,
+    });
+    await user.type(nameInput, "Iris pallida");
+    await user.click(
+      screen.getByRole("button", { name: /save field capture/i }),
+    );
+
+    expect(
+      await screen.findByText(/this capture may already be saved/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /open recent records/i }),
+    ).toHaveAttribute("href", "#/seeds");
+
+    const [, firstKey] = vi.mocked(createFieldCapture).mock.calls[0];
+    await user.click(
+      screen.getByRole("button", { name: /save as a new capture/i }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: /save field capture/i }),
+    );
+    await waitFor(() => {
+      expect(createFieldCapture).toHaveBeenCalledTimes(2);
+    });
+    const [, secondKey] = vi.mocked(createFieldCapture).mock.calls[1];
+    expect(secondKey).not.toBe(firstKey);
+  });
+
+  it.each([
+    [
+      410,
+      "capture_record_gone",
+      /saved record was deleted before the photo arrived/i,
+    ],
+    [409, "capture_photo_conflict", /different photo is already attached/i],
+  ])(
+    "shows specific non-retryable message for photo %i %s",
+    async (status, code, pattern) => {
+      const user = userEvent.setup();
+      vi.mocked(attachFieldCapturePhoto).mockRejectedValueOnce(
+        new ApiError(status, code, {
+          detail: { code, message: "error" },
+        }),
+      );
+
+      renderScreen();
+      const nameInput = await screen.findByRole("combobox", {
+        name: /scientific name/i,
+      });
+      const fileInput =
+        document.querySelector<HTMLInputElement>('input[type="file"]');
+      if (!fileInput) throw new Error("expected file input");
+      const photo = new File(
+        [new Uint8Array([0xff, 0xd8, 0xff, 0xd9])],
+        "plant.jpg",
+        { type: "image/jpeg" },
+      );
+      await user.upload(fileInput, photo);
+      await user.type(nameInput, "Iris pallida");
+      await user.click(
+        screen.getByRole("button", { name: /save field capture/i }),
+      );
+
+      expect(await screen.findByText(pattern)).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: /retry photo upload/i }),
+      ).toBeNull();
+    },
+  );
+
+  it("persists capturedOn in sessionStorage draft", async () => {
+    window.sessionStorage.setItem(
+      "florabase:field-capture-draft:v1",
+      JSON.stringify({
+        idempotencyKey: "persisted-key-0123456789",
+        capturedOn: { precision: "day", year: 2025, month: 4, day: 18 },
+        name: "Salvia pratensis",
+      }),
+    );
+
+    const user = userEvent.setup();
+    renderScreen();
+    await screen.findByRole("combobox", { name: /scientific name/i });
+    await user.click(
+      screen.getByRole("button", { name: /save field capture/i }),
+    );
+
+    await waitFor(() => {
+      expect(createFieldCapture).toHaveBeenCalledTimes(1);
+    });
+    const [payload, key] = vi.mocked(createFieldCapture).mock.calls[0];
+    expect(key).toBe("persisted-key-0123456789");
+    expect(payload.captured_on).toEqual({
+      precision: "day",
+      year: 2025,
+      month: 4,
+      day: 18,
+    });
+  });
+
   it("stays isolated from native mobile modules (web bundle isolation)", () => {
     const dir = path.resolve("src/field-capture");
     const files = readdirSync(dir).filter(

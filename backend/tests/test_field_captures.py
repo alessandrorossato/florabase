@@ -253,10 +253,15 @@ def test_lossless_jpeg_gps_strip_preserves_pixels_and_orientation(tmp_path: Path
     assert b"http://ns.adobe.com/xap" not in stripped
     assert b"Photoshop 3.0" not in stripped
 
-    # Scan data (from SOS marker FF DA onward) is byte-identical: zero DCT re-encoding.
+    # Scan data (from SOS marker FF DA onward up to EOI) is byte-identical: zero DCT re-encoding.
     orig_sos = original[original.index(b"\xff\xda") :]
     stripped_sos = stripped[stripped.index(b"\xff\xda") :]
     assert stripped_sos == orig_sos
+
+    # N2: Minimal Orientation APP1 sits in-place before DQT (after SOI/APP0), not right before SOS.
+    exif_pos = stripped.index(b"\xff\xe1")
+    dqt_pos = stripped.index(b"\xff\xdb")
+    assert exif_pos < dqt_pos
 
     with Image.open(BytesIO(original)) as img_orig, Image.open(BytesIO(stripped)) as img_clean:
         assert img_clean.tobytes() == img_orig.tobytes()
@@ -271,6 +276,32 @@ def test_lossless_jpeg_gps_strip_preserves_pixels_and_orientation(tmp_path: Path
     with Image.open(BytesIO(thumb)) as thumb_img:
         assert dict(thumb_img.getexif()) == {}
         assert dict(thumb_img.getexif().get_ifd(0x8825)) == {}
+
+
+def test_lossless_jpeg_drops_mpf_and_trailing_secondary_image() -> None:
+    # Primary JPEG with no EXIF, plus an APP2 MPF segment and a trailing secondary JPEG with GPS.
+    primary_img = Image.new("RGB", (24, 18), color=(40, 90, 50))
+    primary_buf = BytesIO()
+    primary_img.save(primary_buf, format="JPEG", quality=90)
+    primary_jpeg = primary_buf.getvalue()
+
+    mpf_payload = b"MPF\x00MM\x00*\x00\x00\x00\x08\x00\x00"
+    mpf_seg = b"\xff\xe2" + struct.pack(">H", len(mpf_payload) + 2) + mpf_payload
+    secondary_jpeg = _make_jpeg_with_gps_and_orientation(orientation=1)
+
+    combined = primary_jpeg[:2] + mpf_seg + primary_jpeg[2:] + secondary_jpeg
+    assert b"MPF\x00" in combined
+    assert b"Exif\x00\x00" in combined
+
+    stripped = strip_location_metadata(combined, "image/jpeg")
+    assert b"MPF\x00" not in stripped
+    assert b"Exif\x00\x00" not in stripped
+    assert b"GPSLatitude" not in stripped
+    assert stripped.endswith(b"\xff\xd9")
+    assert len(stripped) == len(primary_jpeg)
+
+    with Image.open(BytesIO(primary_jpeg)) as orig, Image.open(BytesIO(stripped)) as clean:
+        assert clean.tobytes() == orig.tobytes()
 
 
 def test_lossless_webp_and_png_location_strip() -> None:

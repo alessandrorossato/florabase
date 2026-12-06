@@ -214,18 +214,24 @@ pasted label links, USB scanners).
   required="false"`). Denied once: a message asks to tap Scan again. Permanently denied: the app
   shows **Open Android settings** (app details page) and does not re-prompt in a loop. No camera:
   the user is pointed to typing or pasting the label link.
-- **Entry points:** **Record → Open a label → Scan label**, and the static launcher shortcut
-  **Scan label** (long press on the icon, `res/xml/shortcuts.xml`). The shortcut carries only the
-  fixed action `io.github.alessandrorossato.florabase.SCAN_LABEL`, never a URL or record id; it only
-  opens the scanner. `QrScanActivity` is `exported="false"`. If the app is signed out, the scanner
-  opens right after sign-in. Because `MainActivity` is the exported launcher activity, another app
-  could send the same action and make Florabase show its scanner; the user sees the full-screen
-  camera, and a result can only navigate in-app through `labelRoute()`.
+- **Entry points:** **Record → Open a label → Scan label**, and the static launcher shortcuts
+  (long press on the icon, `res/xml/shortcuts.xml`):
+  - **Scan label** (`io.github.alessandrorossato.florabase.SCAN_LABEL`, data-free): opens the
+    scanner (`QrScanActivity` is `exported="false"`).
+  - **Field capture** (`io.github.alessandrorossato.florabase.FIELD_CAPTURE`, data-free,
+    `FIELD-CAPTURE-001`): opens `#/field-capture` and triggers the photo step's camera input right
+    away.
+  If the app is signed out, either shortcut action is held in `QrScannerPlugin` until sign-in
+  completes. Because `MainActivity` is the exported launcher activity, another app could send the
+  same action; **Scan label** only opens the scanner and navigates in-app through `labelRoute()`,
+  and **Field capture** only opens `#/field-capture`.
 - **Known limit:** for a stored-material label the sheet checks that the Harvest exists, not the
   inventory row; a deleted inventory row under an existing Harvest is reported by the record page.
 - **After a scan:** the record opens with a **Label scanned** sheet (quick actions from the Record
-  sheet's per-record list, without lineage, plus **Move…** for Plants, Plant groups, Seed lots and
-  Stored material, which opens the shared MOVE-001 dated Move dialog) and a **Scan next label** bar
+  sheet's per-record list, without lineage, **Move…** for Plants, Plant groups, Seed lots and
+  Stored material, and **Take photo** for Plants, Plant groups, Seed lots and Harvest-backed Stored
+  material derived from `uploadCollectionPhoto` — opening the camera input with optional caption,
+  Retry on failure, and **Scan next label** on success) and a **Scan next label** bar
   for bench work. The sheet
   reads the record once with the same API as the record page to show its name, and reports a label
   from another instance or a deleted record as *"This label does not match a record on <host>"*.

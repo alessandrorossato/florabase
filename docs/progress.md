@@ -29,37 +29,47 @@
     through the existing domain services with matching initial identification and `created_by`
     side effects.
   - `POST /api/v1/field-captures/{capture_id}/photo`: idempotent photo attach and primary-photo
-    designation (`404` for unknown/foreign captures, `410 capture_record_gone` when the target
-    record was deleted), with lossless location metadata stripping (`exif_strip.py`: JPEG pre-SOS
-    segment rewrite preserving `Orientation` and byte-identical DCT pixels; WebP RIFF `EXIF`/`XMP `
-    chunk drop + `VP8X` flag clear; PNG re-encode only when metadata chunks exist). Derivatives
-    carry zero EXIF/GPS.
+    designation (`404` for unknown/foreign captures, `409 capture_photo_conflict`, and `410
+    capture_record_gone` when the target record was deleted), with lossless location metadata
+    stripping (`exif_strip.py`: JPEG pre-SOS segment rewrite preserving minimal `Orientation`
+    `APP1` in place, dropping `APP2` `MPF\x00` and secondary/trailing data past the primary EOI
+    `FF D9`, keeping byte-identical DCT pixels; WebP RIFF `EXIF`/`XMP ` chunk drop + `VP8X` flag
+    clear; PNG re-encode only when metadata chunks exist). Derivatives carry zero EXIF/GPS.
   - Regenerated `backend/openapi.json` and `frontend/src/api/schema.d.ts`.
-- Frontend (`frontend/src/field-capture/`, `frontend/src/i18n/locales/en/fieldCapture.json`,
+- Frontend (`frontend/src/field-capture/`, `frontend/src/i18n/locales/en/{fieldCapture,mobile}.json`,
   `frontend/src/shell/{RecordSheet.tsx,navigation.ts}`, `frontend/src/components/{Icon.tsx,navigationIcons.ts}`,
-  `frontend/src/App.tsx`):
+  `frontend/src/mobile/{NativeLabelScan.tsx,qrScanner.ts,scanActions.ts}`, `frontend/src/App.tsx`):
   - Mobile-first `#/field-capture` screen reachable from the Record sheet and New menu (one UI
     codebase for PWA and Android WebView, zero native imports in web bundle): `<input type="file"
     accept="image/*" capture="environment">`, Seeds / Cutting (stem/leaf/root) / Whole plant
     (single/group), `QuickAddNameField`, `navigator.geolocation` with denied/timeout/unavailable/
     insecure/low-accuracy (`> 100 m`) states, `CoordinateFields`, best-effort client JPEG EXIF GPS
-    fallback, `sessionStorage` text draft, and success screen with `Retry photo`, `Open record`,
-    and `Capture another` (rotating `Idempotency-Key`).
-- Android (`mobile/android/app/src/main/AndroidManifest.xml`, `scripts/test-beta-runtime.py`,
-  `docs/operate/mobile.md`): declared `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, and
-  optional location hardware features (zero `@capacitor/geolocation` or Play Services); updated
-  `MobileReleaseContract` to allow them and forbid `ACCESS_BACKGROUND_LOCATION` and
-  `@capacitor/geolocation`.
+    fallback, `sessionStorage` text draft (including `capturedOn`), `409 idempotency_key_conflict`
+    recovery with link to recent records and explicit "Save as a new capture" key rotation, and
+    success screen with `Retry photo` (suppressed on terminal `409`/`410`), `Open record`, and
+    `Capture another`.
+  - Camera shortcuts addendum (native Android): `"Take photo"` action in post-scan
+    `NativeLabelScan` sheet for OpenAPI-supported targets (`plant`, `plant_group`, `seed_lot`,
+    `harvest`-backed `stored-material`) with optional caption and in-memory retry; launcher
+    shortcut `FIELD_CAPTURE` (`mobile/android/.../shortcuts.xml`, `QrScannerPlugin.java`,
+    `qrScanner.ts`) alongside `SCAN_LABEL`, navigating to `#/field-capture` and opening the camera.
+- Android (`mobile/android/app/src/main/AndroidManifest.xml`, `shortcuts.xml`,
+  `QrScannerPlugin.java`, `scripts/test-beta-runtime.py`, `docs/operate/mobile.md`,
+  `docs/user-guide/finding-things-and-labels.md`): declared `ACCESS_FINE_LOCATION`,
+  `ACCESS_COARSE_LOCATION`, and optional location hardware features (zero `@capacitor/geolocation`
+  or Play Services); added `FIELD_CAPTURE` launcher shortcut (main + `.debug`) and updated
+  `MobileReleaseContract`.
 - Follow-up: regular record photos, including `MOBILE-006` "Take photo", still keep EXIF GPS on
   the stored original; a global policy is a later decision.
 - Checks: `make format-check`, `make lint` (`ruff` + `eslint --max-warnings 0`), `make typecheck`
-  (`mypy` 488 files + `tsc -b`), `make api-check`, full backend unit suite (1,634 passed, 90.14%+
-  coverage), full frontend Vitest suite (188 files, 1,756 passed), PostgreSQL integration suite
-  `tests/integration/test_field_captures.py` (7 passed, including downgrade/upgrade and real
-  multi-connection concurrency), `make golden-dataset-check` (35 passed), `check-features.py`,
-  `make doc-links`, `make test-verification-impact` (46 tests), and `make test-beta-runtime`
-  (23 tests). Pending: independent Claude review, emulator/phone evidence + `exiftool` check, and
-  canonical FULL `make feature-verify`.
+  (`mypy` 488 files + `tsc -b`), `make api-check`, full backend unit suite (1,635 passed, 4
+  skipped, 973 deselected, 90.16% coverage), full frontend Vitest suite (188 files, 1,767
+  passed), PostgreSQL integration suite `tests/integration/test_field_captures.py` (7 passed,
+  including downgrade/upgrade and real multi-connection concurrency), `check-features.py` (225
+  features), `make doc-links` (462 documents), `make test-verification-impact`, and
+  `make test-beta-runtime` (23 tests). Pending: independent Claude delta review, emulator/phone
+  evidence + `exiftool` check (no `adb`/`emulator`/`exiftool` on this host), and canonical FULL
+  `make feature-verify`.
 
 ## 2026-12-05 — v0.1.0-beta.12 release preparation
 

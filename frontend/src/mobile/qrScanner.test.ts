@@ -4,6 +4,7 @@ import {
   routeFromScan,
   scanLabel,
   scanMessage,
+  subscribeLaunchAction,
   subscribeLaunchScan,
 } from "./qrScanner";
 
@@ -169,6 +170,37 @@ describe("subscribeLaunchScan", () => {
       expect(consume).toHaveBeenCalledTimes(2);
     });
     expect(onScan).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  test("subscribeLaunchAction handles both scan and field_capture", async () => {
+    const consume = vi
+      .fn<() => Promise<{ action?: unknown }>>()
+      .mockResolvedValueOnce({ action: "field_capture" })
+      .mockResolvedValueOnce({ action: "other" })
+      .mockResolvedValueOnce({ action: "scan" });
+    let listener: (() => void) | undefined;
+    withScanner(() => Promise.resolve({ cancelled: true }), {
+      consumeLaunchAction: consume,
+      addListener: (_event: string, callback: () => void) => {
+        listener = callback;
+        return { remove: () => Promise.resolve() };
+      },
+    });
+    const onAction = vi.fn();
+    const stop = subscribeLaunchAction(onAction);
+    await vi.waitFor(() => {
+      expect(onAction).toHaveBeenCalledWith("field_capture");
+    });
+    listener?.();
+    await vi.waitFor(() => {
+      expect(consume).toHaveBeenCalledTimes(2);
+    });
+    listener?.();
+    await vi.waitFor(() => {
+      expect(onAction).toHaveBeenCalledWith("scan");
+    });
+    expect(onAction).toHaveBeenCalledTimes(2);
     stop();
   });
 });
