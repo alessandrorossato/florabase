@@ -1081,3 +1081,413 @@ def test_wcvp_apply_unexpected_native_range_error_still_reports_applied(tmp_path
     assert resp.results[0].native_range_applied == 0
     assert resp.results[0].message is not None
     assert "WCVP link confirmed" in resp.results[0].message
+
+
+def test_recheck_helpers_and_cap_branches() -> None:
+    from florabase.native_range_enrichment.source import (
+        SourcePreparingError as WcvpSourcePreparingError,
+    )
+
+    assert recheck._display_label("Ficus carica", "Brown Turkey") == "Ficus carica 'Brown Turkey'"
+    assert recheck._display_label("Ficus carica", None) == "Ficus carica"
+    assert recheck._probe_wcvp(None) == (None, False, False)
+
+    prep_wcvp = MagicMock(spec=WcvpSource)
+    prep_wcvp.metadata.side_effect = WcvpSourcePreparingError("Preparing")
+    assert recheck._probe_wcvp(prep_wcvp) == (None, False, True)
+
+    bad_link: Any = SimpleNamespace(evidence={"method": "unknown_method"})
+    assert recheck._preserved_method(bad_link) is None
+
+    db = MagicMock(spec=Session)
+    assert (
+        recheck._load_target_identities(
+            db, TaxonomyRecheckPreviewRequest(scope="all", identity_ids=[])
+        )
+        == []
+    )
+    id1 = uuid7()
+    fake_id: Any = SimpleNamespace(id=id1)
+    db.execute.return_value.all.return_value = [(fake_id, 2)]
+    loaded = recheck._load_target_identities(
+        db, TaxonomyRecheckPreviewRequest(scope="all", identity_ids=[id1, id1])
+    )
+    assert loaded == [(fake_id, 2)]
+
+    # Represented scope over 5,000 cap
+    import pytest
+
+    db.execute.return_value.all.return_value = [
+        (MagicMock(), 1) for _ in range(recheck.MAX_RECHECK_IDENTITIES + 1)
+    ]
+    db.scalar.return_value = 5432
+    with pytest.raises(taxonomy_service.TaxonomyConflictError) as exc_info:
+        recheck._load_target_identities(db, TaxonomyRecheckPreviewRequest(scope="represented"))
+    assert "5,432" in str(exc_info.value)
+    assert "represented" in str(exc_info.value).lower()
+
+
+def test_preview_recheck_wcvp_ok_review_and_existing_links(tmp_path: Path) -> None:
+    from florabase.native_range_enrichment.snapshot import (
+        NAMES_FIELDS,
+    )
+    from florabase.native_range_enrichment.snapshot import (
+        build_index as build_wcvp_index,
+    )
+    from florabase.native_range_enrichment.source import DEFAULT_VERSION, SourceMetadata
+
+    wfo_path = tmp_path / "wfo.sqlite"
+    build_wfo_index(
+        wfo_path,
+        [
+            {"ID": ROOT, "scientificName": "Plantae", "authorship": "", "rank": "kingdom"},
+            {
+                "ID": "wfo-0000001001",
+                "scientificName": "Ficus carica",
+                "authorship": "L.",
+                "rank": "species",
+            },
+            {
+                "ID": "wfo-0000001002",
+                "scientificName": "Olea europaea",
+                "authorship": "L.",
+                "rank": "species",
+            },
+            {
+                "ID": "wfo-0000001003",
+                "scientificName": "Laurus nobilis",
+                "authorship": "L.",
+                "rank": "species",
+            },
+        ],
+        [
+            {"ID": ROOT, "nameID": ROOT, "parentID": CODE},
+            {"ID": "wfo-0000001001", "nameID": "wfo-0000001001", "parentID": ROOT},
+            {"ID": "wfo-0000001002", "nameID": "wfo-0000001002", "parentID": ROOT},
+            {"ID": "wfo-0000001003", "nameID": "wfo-0000001003", "parentID": ROOT},
+        ],
+        [],
+        WFO_META,
+    )
+    wfo_src = WfoSource(wfo_path)
+    wfo_meta = wfo_src.metadata()
+
+    wcvp_rows = [
+        dict.fromkeys(NAMES_FIELDS, "")
+        | {
+            "plant_name_id": "1001",
+            "taxon_rank": "Species",
+            "taxon_status": "Accepted",
+            "taxon_name": "Ficus carica",
+            "taxon_authors": "L.",
+            "accepted_plant_name_id": "1001",
+            "powo_id": "powo-1001",
+            "reviewed": "Y",
+        },
+        dict.fromkeys(NAMES_FIELDS, "")
+        | {
+            "plant_name_id": "1002",
+            "taxon_rank": "Species",
+            "taxon_status": "Accepted",
+            "taxon_name": "Olea europaea",
+            "taxon_authors": "L.",
+            "accepted_plant_name_id": "1002",
+            "powo_id": "powo-1002",
+            "reviewed": "Y",
+        },
+    ]
+    wcvp_path = tmp_path / "wcvp_v16.sqlite"
+    build_wcvp_index(
+        wcvp_path,
+        wcvp_rows,
+        [],
+        SourceMetadata.for_release(DEFAULT_VERSION, "2026-10-09T14:48:29Z"),
+    )
+    wcvp_src = WcvpSource(wcvp_path, DEFAULT_VERSION, require_seal=False)
+    actor = _actor()
+    now = datetime(2026, 12, 1, 10, 0, tzinfo=UTC)
+
+    nodes = wfo_src.hierarchy(["wfo-0000001001", "wfo-0000001002", "wfo-0000001003"])
+    root_node = nodes[ROOT]
+
+    def _ev(taxon_id: str, method: str) -> dict[str, Any]:
+        taxon = nodes[taxon_id]
+        return {
+            "source": wfo_meta.model_dump(mode="json"),
+            "taxon": taxon.model_dump(mode="json"),
+            "classification": [root_node.model_dump(mode="json"), taxon.model_dump(mode="json")],
+            "identity_updated_at": now.isoformat(),
+            "method": method,
+        }
+
+    id_ok = SimpleNamespace(
+        id=uuid7(),
+        scientific_name="Ficus carica",
+        cultivar_name=None,
+        common_name=None,
+        updated_at=now,
+    )
+    id_wcvp = SimpleNamespace(
+        id=uuid7(),
+        scientific_name="Olea europaea",
+        cultivar_name=None,
+        common_name=None,
+        updated_at=now,
+    )
+    id_cat_badge = SimpleNamespace(
+        id=uuid7(),
+        scientific_name="Laurus nobilis",
+        cultivar_name=None,
+        common_name=None,
+        updated_at=now,
+    )
+    id_wfo_rev = SimpleNamespace(
+        id=uuid7(),
+        scientific_name="Missing taxon",
+        cultivar_name=None,
+        common_name=None,
+        updated_at=now,
+    )
+
+    wfo_links = [
+        SimpleNamespace(
+            identity_id=id_ok.id,
+            external_id="wfo-0000001001",
+            version=uuid7(),
+            evidence=_ev("wfo-0000001001", "manual_confirm"),
+            confirmed_at=now,
+            updated_at=now,
+        ),
+        SimpleNamespace(
+            identity_id=id_wcvp.id,
+            external_id="wfo-0000001002",
+            version=uuid7(),
+            evidence=_ev("wfo-0000001002", "catalog_selection"),
+            confirmed_at=now,
+            updated_at=now,
+        ),
+        SimpleNamespace(
+            identity_id=id_cat_badge.id,
+            external_id="wfo-0000001003",
+            version=uuid7(),
+            evidence=_ev("wfo-0000001003", "catalog_selection"),
+            confirmed_at=now,
+            updated_at=now,
+        ),
+        SimpleNamespace(
+            identity_id=id_wfo_rev.id,
+            external_id="wfo-9999999999",
+            version=uuid7(),
+            evidence={"method": "manual_confirm"},
+            confirmed_at=now,
+            updated_at=now,
+        ),
+    ]
+    wcvp_links = [
+        SimpleNamespace(
+            identity_id=id_ok.id,
+            external_id="1001",
+            taxon={},
+            source={},
+            identity_snapshot={},
+        )
+    ]
+    gbif_links = [
+        SimpleNamespace(
+            botanical_identity_id=id_ok.id,
+            external_id="123456",
+            provider="gbif",
+            canonical_name="Ficus carica",
+            scientific_name="Ficus carica L.",
+            accepted_external_id="123456",
+            accepted_name="Ficus carica",
+            authorship="L.",
+            taxonomic_status="ACCEPTED",
+        )
+    ]
+
+    db = MagicMock(spec=Session)
+    db.execute.return_value.all.return_value = [
+        (id_ok, 1),
+        (id_wcvp, 1),
+        (id_cat_badge, 1),
+        (id_wfo_rev, 1),
+    ]
+    db.scalars.side_effect = [wfo_links, wcvp_links, gbif_links]
+
+    res = recheck.preview_recheck(
+        db, TaxonomyRecheckPreviewRequest(scope="represented"), wfo_src, wcvp_src, actor
+    )
+    assert res.counts.total == 4
+    assert res.counts.ok == 1
+    assert res.counts.wcvp == 1
+    assert res.counts.review == 2
+
+    # Exercise _count_wcvp_follow_ups directly
+    db_fu = MagicMock(spec=Session)
+    db_fu.scalars.return_value = [id_ok.id]
+    fu_count = recheck._count_wcvp_follow_ups(
+        db_fu,
+        [(id_ok.id, "wfo-0000001001"), (id_wcvp.id, "wfo-0000001002")],
+        wfo_meta,
+        wfo_src,
+        wcvp_src,
+        wcvp_src.metadata(),
+    )
+    assert fu_count == 1
+
+
+def test_apply_recheck_edge_and_skip_branches(tmp_path: Path) -> None:
+    from florabase.native_range_enrichment.service import EnrichmentConflictError
+    from florabase.taxonomy.schemas import TaxonomyRecheckApplyRequest
+
+    wfo_path = tmp_path / "wfo.sqlite"
+    build_wfo_index(
+        wfo_path,
+        [{"ID": ROOT, "scientificName": "Plantae", "authorship": "", "rank": "kingdom"}],
+        [{"ID": ROOT, "nameID": ROOT, "parentID": CODE}],
+        [],
+        WFO_META,
+    )
+    wfo_src = WfoSource(wfo_path)
+    wfo_meta = wfo_src.metadata()
+    wcvp_meta = SimpleNamespace(checksum="c" * 64, version="16")
+    mock_wcvp_src = MagicMock(spec=WcvpSource)
+    mock_wcvp_src.metadata.return_value = wcvp_meta
+    actor = _actor()
+    now = datetime(2026, 12, 1, 10, 0, tzinfo=UTC)
+
+    ver_a, ver_b = uuid7(), uuid7()
+    id_filtered = uuid7()
+    id_ver_drift = uuid7()
+    id_ref_mismatch = uuid7()
+    id_link_exists = uuid7()
+    id_wcvp_exists = uuid7()
+    id_wcvp_conflict = uuid7()
+    id_unexpected = uuid7()
+
+    actions = [
+        RecheckActionItem(
+            identity_id=id_filtered,
+            outcome="refresh",
+            target_wfo_id="wfo-0000001001",
+            identity_updated_at=now,
+            expected_wfo_version=ver_a,
+        ),
+        RecheckActionItem(
+            identity_id=id_ver_drift,
+            outcome="link",
+            target_wfo_id="wfo-0000001001",
+            identity_updated_at=now,
+            expected_wfo_version=None,
+        ),
+        RecheckActionItem(
+            identity_id=id_ref_mismatch,
+            outcome="refresh",
+            target_wfo_id="wfo-0000001001",
+            identity_updated_at=now,
+            expected_wfo_version=ver_a,
+        ),
+        RecheckActionItem(
+            identity_id=id_link_exists,
+            outcome="link",
+            target_wfo_id=None,
+            identity_updated_at=now,
+            expected_wfo_version=None,
+        ),
+        RecheckActionItem(
+            identity_id=id_wcvp_exists,
+            outcome="wcvp",
+            target_wcvp_id="1001",
+            identity_updated_at=now,
+            expected_wfo_version=ver_a,
+        ),
+        RecheckActionItem(
+            identity_id=id_wcvp_conflict,
+            outcome="wcvp",
+            target_wcvp_id="1002",
+            identity_updated_at=now,
+            expected_wfo_version=ver_a,
+        ),
+        RecheckActionItem(
+            identity_id=id_unexpected,
+            outcome="link",
+            target_wfo_id="wfo-0000001001",
+            identity_updated_at=now,
+            expected_wfo_version=None,
+        ),
+    ]
+    token = recheck.build_confirmation_token(actor, wfo_meta.checksum, wcvp_meta.checksum, actions)
+
+    db = MagicMock(spec=Session)
+    db.scalar.side_effect = [
+        SimpleNamespace(id=id_ver_drift, merged_into_id=None, updated_at=now),
+        SimpleNamespace(id=id_ref_mismatch, merged_into_id=None, updated_at=now),
+        SimpleNamespace(id=id_link_exists, merged_into_id=None, updated_at=now),
+        SimpleNamespace(id=id_wcvp_exists, merged_into_id=None, updated_at=now),
+        SimpleNamespace(id=id_wcvp_conflict, merged_into_id=None, updated_at=now),
+        SimpleNamespace(id=id_unexpected, merged_into_id=None, updated_at=now),
+    ]
+    db.get.side_effect = [
+        SimpleNamespace(identity_id=id_ver_drift, external_id="wfo-x", version=ver_b, evidence={}),
+        SimpleNamespace(
+            identity_id=id_ref_mismatch, external_id="wfo-other", version=ver_a, evidence={}
+        ),
+        None,  # id_link_exists -> WfoLink None, target_wfo_id None -> skipped_changed
+        SimpleNamespace(
+            identity_id=id_wcvp_exists, external_id="wfo-1", version=ver_a, evidence={}
+        ),
+        SimpleNamespace(identity_id=id_wcvp_exists, external_id="1001"),  # existing WcvpLink
+        SimpleNamespace(
+            identity_id=id_wcvp_conflict, external_id="wfo-1", version=ver_a, evidence={}
+        ),
+        None,  # no existing WcvpLink
+        None,  # id_unexpected -> no WfoLink
+    ]
+    fake_proposal = SimpleNamespace(
+        id=uuid7(),
+        choices=[SimpleNamespace(place_id=uuid7(), change="ADD")],
+    )
+
+    with (
+        patch.object(enrichment_service, "confirm_link"),
+        patch.object(enrichment_service, "current_ids", return_value=[]),
+        patch.object(enrichment_service, "propose", return_value=fake_proposal),
+        patch.object(
+            enrichment_service,
+            "apply",
+            side_effect=EnrichmentConflictError("concurrent edit"),
+        ),
+        patch.object(taxonomy_service, "confirm", side_effect=RuntimeError("boom")),
+    ):
+        resp = recheck.apply_recheck(
+            db,
+            TaxonomyRecheckApplyRequest(
+                confirmation_token=token,
+                outcomes=["link", "wcvp", "refresh"],
+                actions=actions,
+                identity_ids=[
+                    id_ver_drift,
+                    id_ref_mismatch,
+                    id_link_exists,
+                    id_wcvp_exists,
+                    id_wcvp_conflict,
+                    id_unexpected,
+                ],
+            ),
+            wfo_src,
+            mock_wcvp_src,
+            actor,
+        )
+
+    by_id = {entry.identity_id: entry for entry in resp.results}
+    assert id_filtered not in by_id
+    assert by_id[id_ver_drift].status == "skipped_changed"
+    assert by_id[id_ref_mismatch].status == "skipped_changed"
+    assert by_id[id_link_exists].status == "skipped_changed"
+    assert by_id[id_wcvp_exists].status == "skipped_changed"
+    assert by_id[id_wcvp_conflict].status == "applied"
+    conflict_msg = by_id[id_wcvp_conflict].message
+    assert conflict_msg is not None
+    assert "concurrent change" in conflict_msg
+    assert by_id[id_unexpected].status == "failed"
