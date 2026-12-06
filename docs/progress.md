@@ -124,6 +124,10 @@
   `exiftool` pass (no `adb`/`emulator`/`exiftool` on this host), and canonical FULL
   `make feature-verify`.
 
+## 2026-12-06 — Dependabot sweep 2026-12 (`fix/deps-2026-12`)
+
+- Consolidated Dependabot PRs #249, #235, and #219 (`setuptools` `84.2.1`, `fastapi` `0.165.0`, `httpx` `0.29.0`, `uvicorn` `0.55.0`, `ruff` `0.17.6`, frontend lint/build/test devDependencies), regenerated all three lockfiles via `make dependency-update`, fixed `EvidenceTiles.test.ts` for `@typescript-eslint/no-unsafe-class-instance-assignment` and two `user-event` 14.6.14 numeric-input expectations, and recorded findings in [dependency-maintenance-baseline.md](develop/dependency-maintenance-baseline.md#dependabot-sweep-2026-12).
+
 ## 2026-12-05 — v0.1.0-beta.12 release preparation
 
 - On `docs/release-beta-12` from `origin/main` `7aad81fd` (writer `neon-release-beta12`; no product

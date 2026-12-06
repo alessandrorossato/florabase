@@ -37,7 +37,7 @@ coverage==7.15.4
     # via pytest-cov
 et-xmlfile==2.0.0
     # via openpyxl
-fastapi==0.163.2
+fastapi==0.165.0
     # via florabase-backend (pyproject.toml)
 greenlet==3.5.5
     # via sqlalchemy
@@ -47,7 +47,7 @@ h11==0.16.0
     #   uvicorn
 httpcore==1.0.9
     # via httpx
-httpx==0.28.1
+httpx==0.29.0
     # via florabase-backend (pyproject.toml)
 idna==3.19
     # via
@@ -116,7 +116,7 @@ python-dotenv==1.2.3
     # via pydantic-settings
 python-multipart==0.0.34
     # via florabase-backend (pyproject.toml)
-ruff==0.17.5
+ruff==0.17.6
     # via florabase-backend (pyproject.toml)
 sqlalchemy==2.0.58
     # via
@@ -140,7 +140,7 @@ typing-inspection==0.4.4
     #   fastapi
     #   pydantic
     #   pydantic-settings
-uvicorn==0.54.0
+uvicorn==0.55.0
     # via florabase-backend (pyproject.toml)
 wheel==0.48.0
     # via pip-tools
