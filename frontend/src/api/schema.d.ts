@@ -3735,6 +3735,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/taxonomy/recheck/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Recheck Apply */
+        post: operations["applyTaxonomyRecheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/taxonomy/recheck/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Recheck Preview */
+        post: operations["previewTaxonomyRecheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/vegetative-lots": {
         parameters: {
             query?: never;
@@ -9270,6 +9304,130 @@ export interface components {
             /** Year */
             year: number;
         };
+        /** RecheckActionItem */
+        RecheckActionItem: {
+            /** Expected Wfo Version */
+            expected_wfo_version?: string | null;
+            /**
+             * Identity Id
+             * Format: uuid
+             */
+            identity_id: string;
+            /**
+             * Identity Updated At
+             * Format: date-time
+             */
+            identity_updated_at: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "refresh" | "link" | "wcvp";
+            /** Target Wcvp Id */
+            target_wcvp_id?: string | null;
+            /** Target Wfo Id */
+            target_wfo_id?: string | null;
+        };
+        /** RecheckApplyEntry */
+        RecheckApplyEntry: {
+            /**
+             * Identity Id
+             * Format: uuid
+             */
+            identity_id: string;
+            /** Message */
+            message?: string | null;
+            /**
+             * Native Range Applied
+             * @default 0
+             */
+            native_range_applied: number;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "refresh" | "link" | "wcvp";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "applied" | "skipped_changed" | "failed";
+        };
+        /** RecheckCandidateHint */
+        RecheckCandidateHint: {
+            /** Accepted Scientific Name */
+            accepted_scientific_name?: string | null;
+            /** Authorship */
+            authorship: string;
+            /** External Id */
+            external_id: string;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "wfo" | "wcvp_v16";
+            /** Rank */
+            rank: string;
+            /** Scientific Name */
+            scientific_name: string;
+            /** Taxonomic Status */
+            taxonomic_status: string;
+        };
+        /** RecheckCounts */
+        RecheckCounts: {
+            /**
+             * Link
+             * @default 0
+             */
+            link: number;
+            /**
+             * Ok
+             * @default 0
+             */
+            ok: number;
+            /**
+             * Refresh
+             * @default 0
+             */
+            refresh: number;
+            /**
+             * Review
+             * @default 0
+             */
+            review: number;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /**
+             * Wcvp
+             * @default 0
+             */
+            wcvp: number;
+        };
+        /** RecheckReviewItem */
+        RecheckReviewItem: {
+            /** Candidates */
+            candidates?: components["schemas"]["RecheckCandidateHint"][];
+            /** Common Name */
+            common_name?: string | null;
+            /** Cultivar Name */
+            cultivar_name?: string | null;
+            /** Display Label */
+            display_label: string;
+            /**
+             * Identity Id
+             * Format: uuid
+             */
+            identity_id: string;
+            /** Reason Code */
+            reason_code: string;
+            /** Reason Sentence */
+            reason_sentence: string;
+            /** Scientific Name */
+            scientific_name: string;
+        };
         /** ReconciliationConflictResponse */
         ReconciliationConflictResponse: {
             /** Colliding Identity Id */
@@ -11164,8 +11322,9 @@ export interface components {
              * Format: date-time
              */
             identity_updated_at: string;
+            last_recheck?: components["schemas"]["TaxonomyRecheckAudit"] | null;
             /** Method */
-            method?: ("manual_confirm" | "catalog_selection") | null;
+            method?: ("manual_confirm" | "catalog_selection" | "bulk_recheck") | null;
             source: components["schemas"]["WfoMetadata"];
             taxon: components["schemas"]["WfoTaxon"];
         };
@@ -11253,6 +11412,111 @@ export interface components {
             node: components["schemas"]["TaxonomyNode"];
             /** Represented Genera */
             represented_genera: components["schemas"]["WfoTaxon"][];
+        };
+        /** TaxonomyRecheckApplyRequest */
+        TaxonomyRecheckApplyRequest: {
+            /** Actions */
+            actions?: components["schemas"]["RecheckActionItem"][];
+            /** Confirmation Token */
+            confirmation_token: string;
+            /** Identity Ids */
+            identity_ids?: string[] | null;
+            /** Outcomes */
+            outcomes?: ("refresh" | "link" | "wcvp")[];
+        };
+        /** TaxonomyRecheckApplyResponse */
+        TaxonomyRecheckApplyResponse: {
+            /**
+             * Applied
+             * @default 0
+             */
+            applied: number;
+            /**
+             * Failed
+             * @default 0
+             */
+            failed: number;
+            /** Results */
+            results?: components["schemas"]["RecheckApplyEntry"][];
+            /**
+             * Skipped Changed
+             * @default 0
+             */
+            skipped_changed: number;
+            /**
+             * Wcvp Follow Up Count
+             * @default 0
+             */
+            wcvp_follow_up_count: number;
+        };
+        /** TaxonomyRecheckAudit */
+        TaxonomyRecheckAudit: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Method
+             * @default bulk_recheck
+             * @constant
+             */
+            method: "bulk_recheck";
+            /** Wfo Version */
+            wfo_version: string;
+        };
+        /** TaxonomyRecheckPreviewRequest */
+        TaxonomyRecheckPreviewRequest: {
+            /** Identity Ids */
+            identity_ids?: string[] | null;
+            /**
+             * Scope
+             * @default represented
+             * @enum {string}
+             */
+            scope: "represented" | "all";
+        };
+        /** TaxonomyRecheckPreviewResponse */
+        TaxonomyRecheckPreviewResponse: {
+            /** Actions */
+            actions?: components["schemas"]["RecheckActionItem"][];
+            /** Confirmation Token */
+            confirmation_token?: string | null;
+            counts: components["schemas"]["RecheckCounts"];
+            /** Review Items */
+            review_items?: components["schemas"]["RecheckReviewItem"][];
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "represented" | "all";
+            /** Source Available */
+            source_available: boolean;
+            /** Source Message */
+            source_message?: string | null;
+            /**
+             * Source Preparing
+             * @default false
+             */
+            source_preparing: boolean;
+            /**
+             * Wcvp Available
+             * @default false
+             */
+            wcvp_available: boolean;
+            /** Wcvp Checksum */
+            wcvp_checksum?: string | null;
+            /**
+             * Wcvp Preparing
+             * @default false
+             */
+            wcvp_preparing: boolean;
+            /** Wcvp Version */
+            wcvp_version?: string | null;
+            /** Wfo Checksum */
+            wfo_checksum?: string | null;
+            /** Wfo Version */
+            wfo_version?: string | null;
         };
         /** TaxonomyRelated */
         TaxonomyRelated: {
@@ -24886,6 +25150,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SystemReferencesResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    applyTaxonomyRecheck: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaxonomyRecheckApplyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxonomyRecheckApplyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    previewTaxonomyRecheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaxonomyRecheckPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxonomyRecheckPreviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description Internal Server Error */
