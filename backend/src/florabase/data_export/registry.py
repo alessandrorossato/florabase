@@ -92,6 +92,7 @@ TABLES: tuple[ExportTable, ...] = (
     ExportTable("record_media_links"),
     ExportTable("botanical_identity_cover_images"),
     ExportTable("collection_primary_photos"),
+    ExportTable("field_capture_drafts", {"created_by_user_id": _OWNER}),
 )
 
 EXCLUDED: Mapping[str, str] = MappingProxyType(
@@ -105,6 +106,9 @@ EXCLUDED: Mapping[str, str] = MappingProxyType(
         "native_range_applications": "provider evidence payloads; the applied ranges are exported",
         "native_range_revisions": "internal concurrency counter",
         "accession_sequences": "accession allocation counter, derivable from accession numbers",
+        "field_capture_idempotency": (
+            "internal field-capture idempotency cache; created records are exported"
+        ),
     }
 )
 

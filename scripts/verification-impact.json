@@ -958,6 +958,31 @@
         "security-regression"
       ]
     },
+    "field-captures": {
+      "backend_dirs": [
+        "backend/tests/field_captures/"
+      ],
+      "integration_dirs": [
+        "backend/tests/integration/field_captures/"
+      ],
+      "frontend_dirs": [
+        "frontend/src/field-capture/"
+      ],
+      "backend": [
+        "backend/tests/test_field_captures.py"
+      ],
+      "integration": [
+        "backend/tests/integration/test_field_captures.py"
+      ],
+      "frontend": [],
+      "affects": [
+        "plants-regression",
+        "identity-regression",
+        "taxonomy-regression",
+        "security-regression",
+        "history-regression"
+      ]
+    },
     "saved-views": {
       "backend_dirs": [
         "backend/tests/saved_views/"
@@ -1594,6 +1619,11 @@
       "layer": "backend"
     },
     {
+      "prefix": "backend/src/florabase/field_captures/",
+      "scope": "field-captures",
+      "layer": "backend"
+    },
+    {
       "prefix": "frontend/src/bulk/",
       "scope": "bulk",
       "layer": "frontend"
@@ -1601,6 +1631,11 @@
     {
       "prefix": "frontend/src/quick-add/",
       "scope": "quick-add",
+      "layer": "frontend"
+    },
+    {
+      "prefix": "frontend/src/field-capture/",
+      "scope": "field-captures",
       "layer": "frontend"
     },
     {

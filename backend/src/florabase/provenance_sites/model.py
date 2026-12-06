@@ -2,7 +2,17 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import UUID, uuid7
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Numeric, String, Text, Uuid
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Numeric,
+    String,
+    Text,
+    Uuid,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from florabase.db.base import Base
@@ -51,3 +61,11 @@ class ProvenanceSite(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, onupdate=utc_now
     )
+
+
+Index(
+    "ix_provenance_sites_coordinates",
+    ProvenanceSite.latitude,
+    ProvenanceSite.longitude,
+    postgresql_where=text("latitude IS NOT NULL AND longitude IS NOT NULL"),
+)

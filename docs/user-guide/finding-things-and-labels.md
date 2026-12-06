@@ -166,18 +166,23 @@ After a scan the app opens the record and shows **Label scanned** with the recor
 
 | Record | Quick actions |
 |---|---|
-| Plant, Plant group | Add Journal entry · Print label · Move… |
-| Seed lot | Print label · Move… |
-| Stored material | Move… |
+| Plant, Plant group | Add Journal entry · Print label · Move… · Take photo |
+| Seed lot | Print label · Move… · Take photo |
+| Stored material | Move… · Take photo (on the harvest) |
 
 **Move…** opens the same dated **Move to location** dialog as the record page; after **Done** the
-sheet closes on the record. Every sheet also has **Scan next label**. After you save a Journal entry, the **Scan next label**
+sheet closes on the record. **Take photo** opens your camera directly, lets you add an optional
+caption, and attaches the photo to the scanned record without leaving the bench workflow (with
+**Retry photo** if the upload fails, and **Scan next label** right below once saved). Every sheet
+also has **Scan next label**. After you save a Journal entry, the **Scan next label**
 bar stays at the bottom of the record so one tap reads the next label; tap **Done** to finish. A
 label from another Florabase server, or for a record that was deleted, shows *"This label does not
 match a record on <your server>"*.
 
 You can also long-press the Florabase icon on your home screen and choose **Scan label** to open
-the app straight into the scanner (if you are signed out, it opens right after you sign in).
+the app straight into the scanner, or **Field capture** to open Field capture with a focused
+**Take photo** button right at the top (if you are signed out, either action runs right after you
+sign in).
 
 If you declined camera access permanently, the app shows **Open Android settings**: there, under
 **Permissions → Camera**, choose **Allow only while using the app**, then come back and scan again.
