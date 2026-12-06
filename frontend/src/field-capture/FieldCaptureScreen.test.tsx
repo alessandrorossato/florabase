@@ -107,6 +107,7 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  window.history.replaceState(null, "", "#/field-capture");
 });
 
 describe("FieldCaptureScreen", () => {
@@ -349,6 +350,69 @@ describe("FieldCaptureScreen", () => {
       month: 4,
       day: 18,
     });
+  });
+
+  it("strips camera=1 via replaceState, shows focused full-width Take photo first without auto-clicking, and opens camera on one tap", async () => {
+    const user = userEvent.setup();
+    const inputClickSpy = vi.spyOn(HTMLInputElement.prototype, "click");
+    const replaceStateSpy = vi.spyOn(window.history, "replaceState");
+    window.history.replaceState(null, "", "#/field-capture?camera=1");
+    replaceStateSpy.mockClear();
+
+    render(
+      <AuthContext.Provider value={auth}>
+        <FieldCaptureScreen cameraPrompt />
+      </AuthContext.Provider>,
+    );
+
+    const takePhotoButton = await screen.findByRole("button", {
+      name: /^take photo$/i,
+    });
+    expect(takePhotoButton).toHaveClass("field-capture-photo-cta");
+    expect(takePhotoButton).toHaveFocus();
+    expect(inputClickSpy).not.toHaveBeenCalled();
+    expect(replaceStateSpy).toHaveBeenCalledWith(null, "", "#/field-capture");
+    expect(window.location.hash).toBe("#/field-capture");
+
+    await screen.findByRole("combobox", { name: /scientific name/i });
+    const allButtons = screen.getAllByRole("button");
+    expect(allButtons[0]).toBe(takePhotoButton);
+
+    await user.click(takePhotoButton);
+    expect(inputClickSpy).toHaveBeenCalledTimes(1);
+
+    // Selecting a photo dismisses the shortcut CTA.
+    const fileInput = document.querySelector<HTMLInputElement>(
+      'input[type="file"][capture="environment"]',
+    );
+    if (!fileInput) throw new Error("expected file input");
+    await user.upload(
+      fileInput,
+      new File([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], "plant.jpg", {
+        type: "image/jpeg",
+      }),
+    );
+    expect(screen.queryByRole("button", { name: /^take photo$/i })).toBeNull();
+
+    // Remounting (e.g. reload or Back to the replaced hash) does not re-show the shortcut CTA.
+    cleanup();
+    renderScreen();
+    await screen.findByRole("combobox", { name: /scientific name/i });
+    expect(screen.queryByRole("button", { name: /^take photo$/i })).toBeNull();
+  });
+
+  it("strips camera=1 from the hash even when opened directly or when references fail", async () => {
+    window.history.replaceState(null, "", "#/field-capture?camera=1&keep=yes");
+    vi.mocked(listBotanicalIdentities).mockRejectedValueOnce(
+      new Error("offline"),
+    );
+
+    renderScreen();
+
+    expect(
+      await screen.findByText(/could not load your collection references/i),
+    ).toBeInTheDocument();
+    expect(window.location.hash).toBe("#/field-capture?keep=yes");
   });
 
   it("stays isolated from native mobile modules (web bundle isolation)", () => {

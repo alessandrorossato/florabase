@@ -57,6 +57,10 @@
   min-height: 3rem;
 }
 
+.field-capture-camera-shortcut {
+  margin-bottom: 1rem;
+}
+
 .field-capture-photo-preview {
   display: flex;
   flex-direction: column;

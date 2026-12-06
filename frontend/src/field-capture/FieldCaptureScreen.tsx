@@ -245,17 +245,39 @@ function materialLabel(kind: FieldCaptureMaterial): string {
   }
 }
 
+function hashHasCameraParam(): boolean {
+  const raw = window.location.hash.slice(1);
+  const queryIndex = raw.indexOf("?");
+  if (queryIndex === -1) return false;
+  return new URLSearchParams(raw.slice(queryIndex + 1)).get("camera") === "1";
+}
+
+function stripCameraParamFromHash() {
+  const hash = window.location.hash;
+  if (!hash.startsWith("#")) return;
+  const raw = hash.slice(1);
+  const queryIndex = raw.indexOf("?");
+  if (queryIndex === -1) return;
+  const pathname = raw.slice(0, queryIndex);
+  const params = new URLSearchParams(raw.slice(queryIndex + 1));
+  if (!params.has("camera")) return;
+  params.delete("camera");
+  const remaining = params.toString();
+  const nextHash = remaining ? `#${pathname}?${remaining}` : `#${pathname}`;
+  window.history.replaceState(null, "", nextHash);
+}
+
 export interface FieldCaptureScreenProps {
   /** Post-1.0 hook for a future species-recognition suggestion control. */
   photoSuggestionSlot?: (file: File | null) => ReactNode;
-  /** Opened from the native Field capture launcher shortcut: opens the camera input right away. */
-  autoOpenCamera?: boolean;
+  /** Opened with `camera=1` (launcher shortcut): shows a focused Take photo button first. */
+  cameraPrompt?: boolean;
 }
 
 /** FIELD-CAPTURE-001: mobile-first field capture (photo + GPS -> material + provenance + W acquisition). */
 export function FieldCaptureScreen({
   photoSuggestionSlot,
-  autoOpenCamera = false,
+  cameraPrompt = false,
 }: FieldCaptureScreenProps = {}) {
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
@@ -358,20 +380,27 @@ export function FieldCaptureScreen({
   const [canRetryPhoto, setCanRetryPhoto] = useState(true);
   const [retryingPhoto, setRetryingPhoto] = useState(false);
 
+  const [showCameraPrompt, setShowCameraPrompt] = useState(
+    () => cameraPrompt || hashHasCameraParam(),
+  );
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const cameraAutoOpenedRef = useRef(false);
+  const cameraPromptButtonRef = useRef<HTMLButtonElement>(null);
+  const didFocusCameraPromptRef = useRef(false);
+
+  useEffect(() => {
+    stripCameraParamFromHash();
+  }, [cameraPrompt]);
 
   useEffect(() => {
     if (
-      autoOpenCamera &&
-      !cameraAutoOpenedRef.current &&
-      references.status === "ready" &&
-      phase === "editing"
+      showCameraPrompt &&
+      !didFocusCameraPromptRef.current &&
+      cameraPromptButtonRef.current
     ) {
-      cameraAutoOpenedRef.current = true;
-      fileInputRef.current?.click();
+      didFocusCameraPromptRef.current = true;
+      cameraPromptButtonRef.current.focus();
     }
-  }, [autoOpenCamera, references.status, phase]);
+  }, [showCameraPrompt]);
 
   useEffect(() => {
     if (!authorized) return;
@@ -489,6 +518,7 @@ export function FieldCaptureScreen({
   function handlePhotoChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0] ?? null;
     if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
+    if (file) setShowCameraPrompt(false);
     setPhotoFile(file);
     setPhotoPreviewUrl(file ? URL.createObjectURL(file) : null);
     setExifFallback(null);
@@ -706,6 +736,7 @@ export function FieldCaptureScreen({
     setCapturedOn(today());
     setError(null);
     setIdempotencyConflict(false);
+    setShowCameraPrompt(false);
     setSaved(null);
     setUploadedPhoto(null);
     setPhotoError(null);
@@ -725,6 +756,38 @@ export function FieldCaptureScreen({
         title={t("fieldCaptureScreen.fieldCapture")}
         description={t("fieldCaptureScreen.subtitle")}
       />
+
+      {phase !== "done" && (
+        <input
+          ref={fileInputRef}
+          id={ids.photo}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          aria-label={t("fieldCaptureScreen.takeOrChoosePhoto")}
+          className="field-capture-file-input"
+          disabled={busy}
+          onChange={handlePhotoChange}
+        />
+      )}
+
+      {phase === "editing" &&
+        references.status !== "error" &&
+        showCameraPrompt &&
+        !photoFile && (
+          <button
+            ref={cameraPromptButtonRef}
+            type="button"
+            autoFocus
+            className="button button--primary field-capture-photo-cta field-capture-camera-shortcut"
+            disabled={busy}
+            onClick={() => {
+              fileInputRef.current?.click();
+            }}
+          >
+            {t("fieldCaptureScreen.takePhoto")}
+          </button>
+        )}
 
       {phase === "done" && saved ? (
         <section className="field-capture-success" aria-live="polite">
@@ -844,16 +907,6 @@ export function FieldCaptureScreen({
             <h2 className="field-capture-card__title">
               {t("fieldCaptureScreen.photo")}
             </h2>
-            <input
-              ref={fileInputRef}
-              id={ids.photo}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              className="field-capture-file-input"
-              disabled={busy}
-              onChange={handlePhotoChange}
-            />
             {photoPreviewUrl ? (
               <div className="field-capture-photo-preview">
                 <img
@@ -877,14 +930,14 @@ export function FieldCaptureScreen({
                   </button>
                 </div>
               </div>
-            ) : (
+            ) : !showCameraPrompt ? (
               <label
                 htmlFor={ids.photo}
                 className="button button--secondary field-capture-photo-cta"
               >
                 {t("fieldCaptureScreen.takeOrChoosePhoto")}
               </label>
-            )}
+            ) : null}
             <p className="field-help">{t("fieldCaptureScreen.photoHelp")}</p>
             {photoSuggestionSlot?.(photoFile)}
           </section>

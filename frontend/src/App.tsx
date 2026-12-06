@@ -821,7 +821,7 @@ function ApplicationShell({
               ) : route.section === "quick-add" ? (
                 <QuickAddScreen />
               ) : route.section === "field-capture" ? (
-                <FieldCaptureScreen autoOpenCamera={route.fieldCaptureCamera} />
+                <FieldCaptureScreen cameraPrompt={route.fieldCaptureCamera} />
               ) : route.section === "labels" ? (
                 <LabelsScreen
                   key={`${route.labelKind ?? ""}:${route.labelRecord ?? ""}`}

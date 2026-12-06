@@ -219,8 +219,9 @@ pasted label links, USB scanners).
   - **Scan label** (`io.github.alessandrorossato.florabase.SCAN_LABEL`, data-free): opens the
     scanner (`QrScanActivity` is `exported="false"`).
   - **Field capture** (`io.github.alessandrorossato.florabase.FIELD_CAPTURE`, data-free,
-    `FIELD-CAPTURE-001`): opens `#/field-capture` and triggers the photo step's camera input right
-    away.
+    `FIELD-CAPTURE-001`): opens `#/field-capture?camera=1`, strips `camera=1` with
+    `history.replaceState` after consuming it (so reload/Back do not retry), and shows a
+    full-width, auto-focused **Take photo** button first so one tap opens the camera input.
   If the app is signed out, either shortcut action is held in `QrScannerPlugin` until sign-in
   completes. Because `MainActivity` is the exported launcher activity, another app could send the
   same action; **Scan label** only opens the scanner and navigates in-app through `labelRoute()`,
