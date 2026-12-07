@@ -29,6 +29,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+          fetch-tags: true
       - name: Check verification scope
         id: scope
         shell: bash

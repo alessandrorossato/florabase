@@ -43,6 +43,7 @@ from beta_release import (
     release_attestation_inputs,
     release_finalization_inputs,
     require_remote_release_tag,
+    require_upgrade_from,
     run,
     run_artifact_smoke,
     run_smoke_process,
@@ -472,6 +473,7 @@ def run_pipeline(
     with ExitStack() as resources:
         with publication.stage("PREPARE"):
             locked = inputs(root, publication=True)
+            require_upgrade_from(root, locked["version"])
             sha = run("git", "rev-parse", "HEAD")
             if run("git", "status", "--porcelain"):
                 raise ValueError("release preparation requires a clean source tree")
