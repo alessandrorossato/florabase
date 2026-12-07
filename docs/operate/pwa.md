@@ -77,10 +77,15 @@ older shell versions. Because it does not serve application code or data, activa
 nothing in open windows and never reloads them.
 
 **Server unavailable or upgrading.** Requests already made by an open window fail like any other
-network error and show the app's normal error states; nothing is queued for later. New launches or
-reloads show the "cannot be reached" page until the server answers again, then **Retry** opens the
-current release. If an old window navigates to a section whose bundle no longer exists after an
-upgrade, reload the app.
+network error and show the app's normal error states; **Field capture** and **Save for later**
+(`FIELD-OUTBOX-001`) are the one exception: once signed in, the app prefetches the Field capture,
+To complete, and Waiting to send chunks so an **already-open tab** can capture and queue entries
+in IndexedDB while offline and flush them automatically when connectivity returns (entries are
+scoped to origin + user). New launches or reloads while offline still show `/offline.html`
+("cannot be reached") — `/sw.js` and its online-first invariants are unchanged — while queued
+entries remain safe in IndexedDB and send automatically on the next online open. Cold-starting
+with no signal requires the Android app. If an old window navigates to a section whose bundle no
+longer exists after an upgrade, reload the app.
 
 ## Uninstall and remove
 

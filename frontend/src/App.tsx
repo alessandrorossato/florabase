@@ -37,11 +37,15 @@ import {
   resolveApiUrl,
   triggerChangeServer,
 } from "./auth/transport";
+import { ConfirmDialog } from "./components/ConfirmDialog";
 import { FieldLabel } from "./components/FieldLabel";
 import { TaskDialog } from "./components/TaskDialog";
 import { WorkspaceBoundary } from "./components/WorkspaceBoundary";
 import { loadWorkspaceChunk } from "./components/workspaceChunk";
 import { isFreshDirectoryNavigation } from "./components/recordNavigation";
+import { FieldOutboxProvider } from "./field-capture/outbox/OutboxProvider";
+import { useOptionalFieldOutbox } from "./field-capture/outbox/context";
+import { fieldCaptureCatalog } from "./i18n/catalogs/fieldCapture";
 import { WorkbenchShell } from "./shell/WorkbenchShell";
 import { ServerErrorNotice } from "./shell/ServerErrorNotice";
 import type { Section } from "./shell/navigation";
@@ -49,6 +53,7 @@ import { isWorkspaceHome, workspaceHomes } from "./shell/navigation";
 import { getT } from "./i18n";
 import { shellCatalog } from "./i18n/catalogs/shell";
 const t = getT(shellCatalog);
+const tFieldCapture = getT(fieldCaptureCatalog);
 
 const DemoExperience = lazy(() =>
   loadWorkspaceChunk(async () => {
@@ -217,6 +222,13 @@ const FieldCaptureDraftsScreen = lazy(() =>
   }),
 );
 
+const FieldOutboxScreen = lazy(() =>
+  loadWorkspaceChunk(async () => {
+    const module = await import("./field-capture/FieldOutboxScreen");
+    return { default: module.FieldOutboxScreen };
+  }),
+);
+
 const LabelsScreen = lazy(() =>
   loadWorkspaceChunk(async () => {
     const module = await import("./labels/LabelsScreen");
@@ -322,8 +334,9 @@ interface Route {
   sowingId?: string;
   creationKind?: "plant" | "group";
   fieldCaptureCamera?: boolean;
-  fieldCaptureView?: "capture" | "drafts";
+  fieldCaptureView?: "capture" | "drafts" | "outbox";
   fieldCaptureDraftId?: string;
+  fieldCaptureOutboxId?: string;
   placeId?: string;
   labelKind?: string;
   labelRecord?: string;
@@ -468,12 +481,21 @@ function currentRoute(): Route {
     fieldCaptureCamera:
       first === "field-capture" &&
       id !== "drafts" &&
+      id !== "outbox" &&
       params.get("camera") === "1",
     fieldCaptureView:
-      first === "field-capture" && id === "drafts" ? "drafts" : "capture",
+      first === "field-capture" && id === "drafts"
+        ? "drafts"
+        : first === "field-capture" && id === "outbox"
+          ? "outbox"
+          : "capture",
     fieldCaptureDraftId:
-      first === "field-capture" && id !== "drafts"
+      first === "field-capture" && id !== "drafts" && id !== "outbox"
         ? (params.get("draft") ?? undefined)
+        : undefined,
+    fieldCaptureOutboxId:
+      first === "field-capture" && id !== "drafts" && id !== "outbox"
+        ? (params.get("outbox") ?? undefined)
         : undefined,
     ...context,
   };
@@ -575,6 +597,7 @@ function ApplicationShell({
   }
 
   useEffect(() => {
+    if (state.status === "offline") return;
     const controller = new AbortController();
     void fetch(
       resolveApiUrl("/api/v1/health"),
@@ -596,7 +619,12 @@ function ApplicationShell({
     return () => {
       controller.abort();
     };
-  }, []);
+  }, [state.status]);
+
+  const outbox = useOptionalFieldOutbox();
+  const [confirmSignOutCount, setConfirmSignOutCount] = useState<number | null>(
+    null,
+  );
 
   if (!isPresentationRetainedState(state)) {
     return null;
@@ -606,11 +634,16 @@ function ApplicationShell({
     : state.session;
   const demoReadOnly =
     !isReauthenticationState(state) && state.session.demo_readonly;
+  const offlineMode = state.status === "offline";
   const signedInAs =
     ownerIdentity.display_name ??
     (ownerIdentity.login_name !== ""
       ? ownerIdentity.login_name
       : t("app.demoVisitor"));
+  const offlineRouteAllowed =
+    route.section === "field-capture" &&
+    route.fieldCaptureView !== "drafts" &&
+    !route.fieldCaptureDraftId;
 
   return (
     <WorkbenchShell
@@ -618,12 +651,19 @@ function ApplicationShell({
       hash={window.location.hash || "#/dashboard"}
       signedInAs={signedInAs}
       signingOut={state.status === "logging-out"}
-      signOutDisabled={Boolean(passwordChange?.pending) || demoReadOnly}
+      signOutDisabled={
+        Boolean(passwordChange?.pending) || demoReadOnly || offlineMode
+      }
       demoReadOnly={demoReadOnly}
       onSignOut={() => {
-        if (demoReadOnly) return;
+        if (demoReadOnly || offlineMode) return;
         if (route.section === "account" && formDeparture.current?.() === false)
           return;
+        const waiting = outbox?.waitingCount ?? 0;
+        if (waiting > 0) {
+          setConfirmSignOutCount(waiting);
+          return;
+        }
         void auth.logOut();
       }}
       onNavigate={navigateTo}
@@ -688,23 +728,76 @@ function ApplicationShell({
           </Suspense>
         )}
         <ServerErrorNotice />
+        {offlineMode && (
+          <div className="notice notice--warning" role="status">
+            <p>{tFieldCapture("fieldCaptureOutbox.offlineBanner")}</p>
+            <div className="actions">
+              <button
+                type="button"
+                className="button--secondary"
+                onClick={() => {
+                  auth.retryRestoration();
+                }}
+              >
+                {tFieldCapture("fieldCaptureOutbox.retryConnection")}
+              </button>
+            </div>
+          </div>
+        )}
         <RecordPresentationProvider
           key={route.section}
           fetchIdentities={
-            route.section === "dashboard" ||
-            route.section === "events" ||
-            route.section === "sowings" ||
-            route.section === "cuttings" ||
-            route.section === "harvests" ||
-            // Map photos and native-range results show identity covers.
-            route.section === "geography"
+            !offlineMode &&
+            (route.section === "dashboard" ||
+              route.section === "events" ||
+              route.section === "sowings" ||
+              route.section === "cuttings" ||
+              route.section === "harvests" ||
+              // Map photos and native-range results show identity covers.
+              route.section === "geography")
           }
         >
           <WorkspaceBoundary
             key={`${route.section}:${String(navigationReset)}`}
           >
             <Suspense fallback={<WorkspaceLoading />}>
-              {route.ancestry ? (
+              {offlineMode && !offlineRouteAllowed ? (
+                <section className="card" role="status">
+                  <h2>{tFieldCapture("fieldCaptureOutbox.title")}</h2>
+                  <p>
+                    {tFieldCapture(
+                      "fieldCaptureOutbox.offlineRouteUnavailable",
+                    )}
+                  </p>
+                  <div className="actions">
+                    <a
+                      href="#/field-capture"
+                      className="button button--primary"
+                    >
+                      {tFieldCapture("fieldCaptureOutbox.backToCapture")}
+                    </a>
+                    <a
+                      href="#/field-capture/outbox"
+                      className="button button--secondary"
+                    >
+                      {outbox && outbox.waitingCount > 0
+                        ? tFieldCapture("fieldCaptureOutbox.waitingCount", {
+                            count: outbox.waitingCount,
+                          })
+                        : tFieldCapture("fieldCaptureOutbox.viewWaiting")}
+                    </a>
+                    <button
+                      type="button"
+                      className="button--secondary"
+                      onClick={() => {
+                        auth.retryRestoration();
+                      }}
+                    >
+                      {tFieldCapture("fieldCaptureOutbox.retryConnection")}
+                    </button>
+                  </div>
+                </section>
+              ) : route.ancestry ? (
                 <AncestryExplorer
                   key={`${route.ancestry.kind}:${route.ancestry.id}`}
                   kind={route.ancestry.kind}
@@ -840,10 +933,13 @@ function ApplicationShell({
               ) : route.section === "field-capture" ? (
                 route.fieldCaptureView === "drafts" ? (
                   <FieldCaptureDraftsScreen />
+                ) : route.fieldCaptureView === "outbox" ? (
+                  <FieldOutboxScreen />
                 ) : (
                   <FieldCaptureScreen
                     cameraPrompt={route.fieldCaptureCamera}
                     draftId={route.fieldCaptureDraftId}
+                    outboxId={route.fieldCaptureOutboxId}
                   />
                 )
               ) : route.section === "labels" ? (
@@ -894,10 +990,26 @@ function ApplicationShell({
             </div>
           </div>
         )}
-        {health.status === "error" && (
+        {health.status === "error" && !offlineMode && (
           <div aria-live="polite" className="notice notice--warning">
             <p>{t("app.florabaseCannotCurrentlyReachIts")}</p>
           </div>
+        )}
+        {confirmSignOutCount !== null && (
+          <ConfirmDialog
+            title={tFieldCapture("fieldCaptureOutbox.signOutTitle")}
+            description={tFieldCapture("fieldCaptureOutbox.signOutWarning", {
+              count: confirmSignOutCount,
+            })}
+            confirmLabel={tFieldCapture("fieldCaptureOutbox.signOutConfirm")}
+            onConfirm={() => {
+              setConfirmSignOutCount(null);
+              void auth.logOut();
+            }}
+            onClose={() => {
+              setConfirmSignOutCount(null);
+            }}
+          />
         )}
       </section>
     </WorkbenchShell>
@@ -1156,8 +1268,10 @@ export function App({
   return (
     <main>
       <AuthProvider>
-        <AuthenticatedApplication />
-        {nativeChildren}
+        <FieldOutboxProvider>
+          <AuthenticatedApplication />
+          {nativeChildren}
+        </FieldOutboxProvider>
       </AuthProvider>
     </main>
   );

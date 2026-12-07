@@ -23,6 +23,15 @@ When photographing something whose botanical identity or material type you want 
    - **Discard:** marks the draft discarded and deletes its stored photo if nothing else references it.
 3. Open drafts and their metadata are included in full collection exports (`field_capture_drafts.csv`).
 
+## Offline outbox (`FIELD-OUTBOX-001`)
+
+When you lose signal in the field, **Field capture** and **Save for later** save your entry and photo locally in IndexedDB (`florabase-field-outbox`) and send them automatically when connectivity returns:
+
+- **Offline form:** `#/field-capture` opens without waiting on the network using your last cached species and locations list (or free-text species with optional collection location when no cache exists yet). Exact species matches reuse your existing botanical identity when sent.
+- **Scoping & safety:** entries are scoped to `(serverUrl, userId)` and never sent to another server or account. Signing out, switching servers, or forgetting a saved server warns with the waiting count and offers **Cancel** without silently deleting unsent entries.
+- **Waiting to send (`#/field-capture/outbox`):** lists pending captures and drafts with status (`Waiting`, `Sending…`, `Photo waiting`, `Needs attention`, `Sent`), **Send now**, **Retry**, **Edit** (for `Needs attention` conflicts/validation errors), and confirmed **Discard** / **Discard photo** (when the server record or draft was already deleted or closed). **To complete** also shows a banner whenever offline drafts are waiting to send.
+- **Photo location metadata while queued:** photos stored locally in IndexedDB keep their original EXIF/GPS metadata on the device until upload completes and the server losslessly strips location tags (at which point the local photo blob is deleted immediately).
+
 ## Provenance, privacy & EXIF handling
 
 - **Where coordinates are stored:** exact 6-decimal WGS-84 coordinates and accuracy (`coordinate_accuracy_m`) are stored only in `provenance_sites` on your self-hosted PostgreSQL database.
@@ -33,5 +42,6 @@ When photographing something whose botanical identity or material type you want 
 ## Related documents
 
 - [ADR 0018: Idempotent field capture](../../decisions/0018-field-capture.md)
+- [ADR 0019: Offline outbox for field captures and drafts](../../decisions/0019-field-capture-offline-outbox.md)
 - [ADR 0014: Acquisitions and ITF2 provenance](../../decisions/0014-acquisitions.md)
 - [Android mobile shell](../../operate/mobile.md)

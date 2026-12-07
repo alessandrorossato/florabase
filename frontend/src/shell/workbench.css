@@ -849,6 +849,33 @@ html:has(.wb-shell) {
 .wb-record .wb-record__action:hover {
   background: var(--surface-hover);
 }
+.wb-outbox-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 1.25rem;
+  block-size: 1.25rem;
+  padding-inline: 0.35rem;
+  margin-inline-start: auto;
+  border-radius: 999px;
+  background: var(--accent, #153a2c);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
+}
+.wb-bottombar__record {
+  position: relative;
+}
+.wb-bottombar__record .wb-outbox-badge {
+  position: absolute;
+  inset-block-start: 0.25rem;
+  inset-inline-end: 0.35rem;
+  margin-inline-start: 0;
+  min-inline-size: 1.1rem;
+  block-size: 1.1rem;
+  font-size: 0.6875rem;
+}
 .wb-record .wb-record__action .control-icon {
   color: var(--primary);
 }

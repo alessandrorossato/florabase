@@ -36,6 +36,15 @@ import {
   persistNativeBearerToken,
   resolveApiUrl,
 } from "./transport";
+import {
+  clearCachedReferences,
+  clearOfflineSessionMeta,
+  loadReadyOfflineSessionMeta,
+  pruneSentEntriesForScope,
+  updateOfflineSessionUser,
+} from "../field-capture/outbox/db";
+import { OUTBOX_RESUME_EVENT } from "../field-capture/outbox/context";
+import { resolveCurrentServerUrl } from "../field-capture/outbox/types";
 import { getT } from "../i18n";
 import { authCatalog } from "../i18n/catalogs/auth";
 const t = getT(authCatalog);
@@ -62,7 +71,7 @@ export type ReauthenticationAuthState = Extract<
 export type PresentationRetainedAuthState =
   | Extract<
       AuthState,
-      { status: "authenticated" | "logging-out" | "logout-failed" }
+      { status: "authenticated" | "offline" | "logging-out" | "logout-failed" }
     >
   | ReauthenticationAuthState;
 
@@ -79,13 +88,15 @@ export function isReauthenticationState(
 
 /**
  * Presentation-only check for retaining a hidden, inert workspace DOM subtree
- * across reauthentication. Never use this to authorize requests or mutations.
+ * across reauthentication (or rendering offline-only Field capture when locked).
+ * Never use this to authorize requests or mutations.
  */
 export function isPresentationRetainedState(
   state: AuthState,
 ): state is PresentationRetainedAuthState {
   return (
     state.status === "authenticated" ||
+    state.status === "offline" ||
     state.status === "logging-out" ||
     state.status === "logout-failed" ||
     isReauthenticationState(state)
@@ -1222,6 +1233,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       generation.current += 1;
       if (isNativeBearerTransport()) {
+        const serverUrl = getConfiguredServerUrl();
+        if (serverUrl !== null) {
+          void clearOfflineSessionMeta(serverUrl);
+        }
         void clearNativeBearerToken();
       }
       authEpochRef.current = gateController.syncGate({
@@ -1320,6 +1335,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           ownerId: session.user_id,
         });
         ensureWorkspaceCapability(capturedGate, session.user_id);
+        if (isNativeBearerTransport()) {
+          const serverUrl = getConfiguredServerUrl();
+          if (serverUrl !== null) {
+            void updateOfflineSessionUser(serverUrl, session);
+          }
+        }
         commitState({
           status: "authenticated",
           session,
@@ -1333,10 +1354,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         retireWorkspaceCapability();
         if (error instanceof ApiError && error.status === 401) {
           if (isNativeBearerTransport()) {
+            const serverUrl = getConfiguredServerUrl();
+            if (serverUrl !== null) {
+              await clearOfflineSessionMeta(serverUrl);
+            }
             await clearNativeBearerToken();
           }
           commitState({ status: "unauthenticated" });
           return;
+        }
+        // Ruling #4: enter offline state ONLY on a network error (never on ApiError / 401 / HTTP errors)
+        // when native bearer transport has a stored token and cached non-secret session metadata.
+        // The auth request gate stays strictly locked (capability.isAuthorized() === false).
+        if (
+          !(error instanceof ApiError) &&
+          isNativeBearerTransport() &&
+          hasNativeBearerToken()
+        ) {
+          const serverUrl = getConfiguredServerUrl();
+          if (serverUrl !== null) {
+            const cached = await loadReadyOfflineSessionMeta(serverUrl);
+            if (
+              attempt !== generation.current ||
+              !isActiveProvider(capturedGate)
+            ) {
+              return;
+            }
+            if (cached !== null) {
+              commitState({
+                status: "offline",
+                session: {
+                  user_id: cached.userId,
+                  login_name: cached.loginName,
+                  display_name: cached.displayName,
+                  owner: cached.owner,
+                  demo_readonly: false,
+                  canonical_origin: null,
+                },
+              });
+              return;
+            }
+          }
         }
         commitState({
           status: "recovery-failed",
@@ -1435,6 +1493,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             ownerId: session.user_id,
           });
           ensureWorkspaceCapability(capturedGate, session.user_id);
+          if (isNativeBearerTransport()) {
+            const serverUrl = getConfiguredServerUrl();
+            if (serverUrl !== null) {
+              void updateOfflineSessionUser(serverUrl, session);
+            }
+          }
           commitState({
             status: "authenticated",
             session,
@@ -1560,6 +1624,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             ownerId: session.user_id,
           });
           ensureWorkspaceCapability(capturedGate, session.user_id);
+          if (isNativeBearerTransport()) {
+            const serverUrl = getConfiguredServerUrl();
+            if (serverUrl !== null) {
+              void updateOfflineSessionUser(serverUrl, session);
+            }
+          }
           commitState({
             status: "authenticated",
             session,
@@ -1725,6 +1795,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
         }
         if (attempt === generation.current && isActiveProvider(capturedGate)) {
+          const serverUrl = resolveCurrentServerUrl();
+          void clearOfflineSessionMeta(serverUrl);
+          void clearCachedReferences({
+            serverUrl,
+            userId: session.user_id,
+          });
+          void pruneSentEntriesForScope(
+            { serverUrl, userId: session.user_id },
+            { removeAll: true },
+          ).catch(() => undefined);
           authEpochRef.current = capturedGate.invalidateWorkspace();
           retireWorkspaceCapability();
           setWorkspaceKey((value) => value + 1);
@@ -1821,14 +1901,109 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     expireAuthenticatedSession();
   }, [expireAuthenticatedSession]);
 
+  const probeOfflineReconnect = useCallback(() => {
+    const capturedGate = providerGateRef.current;
+    if (!isActiveProvider(capturedGate) || !capturedGate) return;
+    if (stateRef.current.status !== "offline") return;
+    const offlineUserId = stateRef.current.session.user_id;
+    const attempt = ++generation.current;
+    void enqueueAuthCookieOperation(async () => {
+      if (attempt !== generation.current || !isActiveProvider(capturedGate)) {
+        return;
+      }
+      if (stateRef.current.status !== "offline") return;
+      try {
+        if (isNativeBearerTransport() && !hasNativeBearerToken()) {
+          authEpochRef.current = capturedGate.invalidateWorkspace();
+          retireWorkspaceCapability();
+          commitState({ status: "unauthenticated" });
+          return;
+        }
+        const session = await getSession();
+        if (attempt !== generation.current || !isActiveProvider(capturedGate)) {
+          return;
+        }
+        if (session.user_id !== offlineUserId) {
+          authEpochRef.current = capturedGate.invalidateWorkspace();
+          retireWorkspaceCapability();
+          setWorkspaceKey((value) => value + 1);
+        }
+        authEpochRef.current = capturedGate.syncGate({
+          locked: false,
+          advanceEpoch: true,
+          ownerId: session.user_id,
+        });
+        ensureWorkspaceCapability(capturedGate, session.user_id);
+        if (isNativeBearerTransport()) {
+          const serverUrl = getConfiguredServerUrl();
+          if (serverUrl !== null) {
+            void updateOfflineSessionUser(serverUrl, session);
+          }
+        }
+        commitState({
+          status: "authenticated",
+          session,
+          csrfToken: "",
+        });
+      } catch (error: unknown) {
+        if (attempt !== generation.current || !isActiveProvider(capturedGate)) {
+          return;
+        }
+        if (error instanceof ApiError && error.status === 401) {
+          if (isNativeBearerTransport()) {
+            const serverUrl = getConfiguredServerUrl();
+            if (serverUrl !== null) {
+              await clearOfflineSessionMeta(serverUrl);
+            }
+            await clearNativeBearerToken();
+          }
+          authEpochRef.current = capturedGate.invalidateWorkspace();
+          retireWorkspaceCapability();
+          setWorkspaceKey((value) => value + 1);
+          commitState({ status: "unauthenticated" });
+        }
+        // Network error while still offline: remain in offline state without disrupting Field capture.
+      }
+    });
+  }, [
+    commitState,
+    ensureWorkspaceCapability,
+    isActiveProvider,
+    retireWorkspaceCapability,
+  ]);
+
+  useEffect(() => {
+    if (state.status !== "offline") return;
+    const handleReconnect = () => {
+      probeOfflineReconnect();
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        probeOfflineReconnect();
+      }
+    };
+    window.addEventListener("online", handleReconnect);
+    document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener(OUTBOX_RESUME_EVENT, handleReconnect);
+    return () => {
+      window.removeEventListener("online", handleReconnect);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener(OUTBOX_RESUME_EVENT, handleReconnect);
+    };
+  }, [probeOfflineReconnect, state.status]);
+
   const retryRestoration = useCallback(() => {
     const capturedGate = providerGateRef.current;
     if (!isActiveProvider(capturedGate) || !capturedGate) return;
+    if (stateRef.current.status === "offline") {
+      probeOfflineReconnect();
+      return;
+    }
     generation.current += 1;
     authEpochRef.current = capturedGate.invalidateWorkspace();
     retireWorkspaceCapability();
     setRestorationAttempt((attempt) => attempt + 1);
-  }, [isActiveProvider, retireWorkspaceCapability]);
+  }, [isActiveProvider, probeOfflineReconnect, retireWorkspaceCapability]);
 
   const cancelLogout = useCallback(() => {
     const capturedGate = providerGateRef.current;

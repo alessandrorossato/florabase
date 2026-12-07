@@ -68,6 +68,48 @@
     `smoke` (`n = 22`) 409.8 ms cold / 5.8 ms warm; `comprehensive` (`n = 127`) 64.2 ms cold /
     17.8 ms warm.
 
+## 2026-12-06 — Offline outbox for field captures and drafts (`FIELD-OUTBOX-001`)
+
+- On `feat/field-outbox-001` from `feat/field-capture-001` (`1b7d1ff1`; writer
+  `neon-field-outbox-001`; zero backend or schema changes; `FIELD-OUTBOX-001` registered right
+  after `FIELD-CAPTURE-001` in `docs/features.json` as `implemented` and in
+  `docs/release/scope-v1.json` as `best-effort`;
+  [ADR 0019](decisions/0019-field-capture-offline-outbox.md),
+  [guide](features/collection/field-capture.md),
+  [user guide](user-guide/daily-use.md),
+  [mobile](operate/mobile.md),
+  [PWA](operate/pwa.md)).
+- Shared IndexedDB outbox (`frontend/src/field-capture/outbox/{types,db,lock,sender,context,OutboxProvider}.ts[x]`):
+  - Zero-plugin IndexedDB (`florabase-field-outbox` v1) with separate `entries`, `photos` (raw
+    `ArrayBuffer` + MIME reconstructed to `Blob`), `references`, and `meta` stores scoped strictly
+    by `(serverUrl, userId)` and re-checked before every HTTP call; atomic entry+photo write,
+    `navigator.storage.persist()` best-effort, `QuotaExceededError` sent-row prune + retry without
+    losing form state, and `validateImageFile` + `cleanupCapturedPhotoIfNative` integration.
+  - Shared capture/draft sender with Web Locks (`ifAvailable: true`) + atomic IDB lease fallback
+    (45 s TTL) and `BroadcastChannel` sync; crash recovery for stuck `sending` entries (`pending`
+    or `photo_pending`); bounded timeouts (15 s create, 60 s photo) queueing on network/timeout
+    with the same `Idempotency-Key` (never queueing on 4xx); exponential backoff on network/5xx
+    (escalating `503 taxonomy_unavailable` to `needs_attention` after 24 h); `401` pause +
+    same-scope resume; `409`/`422`/`404`/`410` `needs_attention` handling; native missing-capability
+    hold; metadata-only `sent` retention (24 h, max 20/scope, excluded from badges, photo deleted
+    immediately).
+- Offline form, UI, PWA prefetch & Android offline cold start:
+  - `FieldCaptureScreen` loads cached slim references (or free-text empty-list fallback with
+    optional location), scopes `sessionStorage` text drafts by `(serverUrl, userId)`, supports
+    `?outbox=<id>` edit with key rotation, and links to `FieldOutboxScreen` (`#/field-capture/outbox`).
+  - Waiting badges in `FieldCaptureScreen`, `RecordSheet`, and mobile bottom bar **Record**, plus a
+    waiting-drafts banner in `FieldCaptureDraftsScreen`; sign-out, server-change, and forget-server
+    confirm dialogs warn with the unsent count and **Cancel** without deleting unsent entries.
+  - PWA keeps `/sw.js` and `PWA-001` invariants untouched while prefetching Field capture, To
+    complete, and Outbox chunks once signed in. Android supports offline cold start from cached
+    non-secret session/capability metadata strictly on network errors with a locked auth gate
+    (`capability.isAuthorized() === false`), allowing only Field capture and Outbox until live
+    `getSession()` succeeds.
+- Added `fake-indexeddb@6.2.9` as a pinned `devDependency` in `frontend/package.json` +
+  `frontend/pnpm-lock.yaml` (zero production bundle impact) and Vitest suites in
+  `outboxStore.test.ts`, `outboxSender.test.ts`, `FieldCaptureOutbox.test.tsx`, and
+  `offlineAuthAndSignOut.test.tsx`.
+
 ## 2026-12-05 — Idempotent field capture (`FIELD-CAPTURE-001`)
 
 - On `feat/field-capture-001` from `origin/main` `b5a1d7c5` (`v0.1.0-beta.12`; writer
@@ -147,6 +189,10 @@
   `make test-beta-runtime` (23 tests). Pending: independent review, host device/emulator check +
   `exiftool` pass (no `adb`/`emulator`/`exiftool` on this host), and canonical FULL
   `make feature-verify`.
+
+## 2026-12-06 — Dependabot sweep 2026-12 (`fix/deps-2026-12`)
+
+- Consolidated Dependabot PRs #249, #235, and #219 (`setuptools` `84.2.1`, `fastapi` `0.165.0`, `httpx` `0.29.0`, `uvicorn` `0.55.0`, `ruff` `0.17.6`, frontend lint/build/test devDependencies), regenerated all three lockfiles via `make dependency-update`, fixed `EvidenceTiles.test.ts` for `@typescript-eslint/no-unsafe-class-instance-assignment` and two `user-event` 14.6.14 numeric-input expectations, and recorded findings in [dependency-maintenance-baseline.md](develop/dependency-maintenance-baseline.md#dependabot-sweep-2026-12).
 
 ## 2026-12-05 — v0.1.0-beta.12 release preparation
 
