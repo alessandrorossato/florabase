@@ -1220,7 +1220,11 @@ class ReleaseTests(unittest.TestCase):
                 return ""
             return "0"
 
+        real_run = subprocess.run
+
         def execute(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+            if command[0] == "git":
+                return real_run(command, **kwargs)
             if "--metadata-file" in command:
                 path = Path(command[command.index("--metadata-file") + 1])
                 path.write_text(
@@ -2440,7 +2444,11 @@ class RegistryPreflightTests(unittest.TestCase):
                 raise answer
             return answer
 
-        def execute(command: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
+        real_run = subprocess.run
+
+        def execute(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+            if command[0] == "git":
+                return real_run(command, **kwargs)
             if command[:3] == ["docker", "buildx", "build"]:
                 raise ValueError("stop at build")
             return subprocess.CompletedProcess(command, 0)
@@ -2945,6 +2953,148 @@ class SharedPublicationTests(unittest.TestCase):
         self.assertNotIn("push:", workflow)
         self.assertNotIn("continue-on-error", workflow)
         self.assertIn("--report-drift", workflow)
+
+
+class UpgradeFromGuardTests(unittest.TestCase):
+    def _init_repo(self, root: Path) -> None:
+        def git(*args: str) -> None:
+            subprocess.run(
+                ["git", "-C", str(root), *args],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+
+        git("init", "-b", "main")
+        git("config", "user.email", "test@localhost")
+        git("config", "user.name", "Test")
+        versions = root / "backend/alembic/versions"
+        versions.mkdir(parents=True)
+
+        # Commit 1 -> v0.1.0-beta.9 (head 20261101_0001)
+        (versions / "20261101_0001_init.py").write_text(
+            'revision: str = "20261101_0001"\ndown_revision: str | None = None\n'
+        )
+        git("add", ".")
+        git("commit", "-m", "beta.9")
+        git("tag", "-a", "v0.1.0-beta.9", "-m", "v0.1.0-beta.9")
+
+        # Commit 2 -> v0.1.0-beta.10 (head 20261110_0002) - tests numeric sorting (10 > 9)
+        (versions / "20261110_0002_second.py").write_text(
+            'revision: str = "20261110_0002"\ndown_revision: str | None = "20261101_0001"\n'
+        )
+        git("add", ".")
+        git("commit", "-m", "beta.10")
+        git("tag", "-a", "v0.1.0-beta.10", "-m", "v0.1.0-beta.10")
+
+        # Commit 3 -> v0.1.0-beta.12 (head 20261129_0054)
+        (versions / "20261129_0054_acquisitions.py").write_text(
+            'revision: str = "20261129_0054"\ndown_revision: str | None = "20261110_0002"\n'
+        )
+        git("add", ".")
+        git("commit", "-m", "beta.12")
+        git("tag", "-a", "v0.1.0-beta.12", "-m", "v0.1.0-beta.12")
+
+        # Commit 4 -> next migration (head 20261205_0055), not yet tagged
+        (versions / "20261205_0055_field_captures.py").write_text(
+            'revision: str = "20261205_0055"\ndown_revision: str | None = "20261129_0054"\n'
+        )
+        (root / "backend/alembic/release-upgrade-from.json").write_text(
+            json.dumps({"version": "0.1.0-beta.12", "alembic_head": "20261129_0054"}) + "\n"
+        )
+        git("add", ".")
+        git("commit", "-m", "beta.13 prep")
+
+    def test_accepts_matching_previous_beta_and_ignores_current_or_newer_tags(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self._init_repo(root)
+
+            result = beta_release.require_upgrade_from(root, "0.1.0-beta.13")
+            self.assertEqual(
+                result,
+                {
+                    "version": "0.1.0-beta.12",
+                    "tag": "v0.1.0-beta.12",
+                    "alembic_head": "20261129_0054",
+                },
+            )
+
+            # Even after v0.1.0-beta.13 is tagged on main, ordinary PRs at 0.1.0-beta.13 still
+            # compare against the newest tag strictly below 0.1.0-beta.13 (v0.1.0-beta.12).
+            subprocess.run(
+                ["git", "-C", str(root), "tag", "-a", "v0.1.0-beta.13", "-m", "v0.1.0-beta.13"],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(
+                beta_release.require_upgrade_from(root, "0.1.0-beta.13")["tag"],
+                "v0.1.0-beta.12",
+            )
+
+            # Numeric ordering: for 0.1.0-beta.11, newest tag below is beta.10 (not beta.9).
+            (root / "backend/alembic/release-upgrade-from.json").write_text(
+                json.dumps({"version": "0.1.0-beta.10", "alembic_head": "20261110_0002"}) + "\n"
+            )
+            self.assertEqual(
+                beta_release.require_upgrade_from(root, "0.1.0-beta.11")["tag"],
+                "v0.1.0-beta.10",
+            )
+
+            # 1.0.0-rc.1 compares against the newest published beta tag below it (beta.13).
+            (root / "backend/alembic/release-upgrade-from.json").write_text(
+                json.dumps({"version": "0.1.0-beta.13", "alembic_head": "20261205_0055"}) + "\n"
+            )
+            self.assertEqual(
+                beta_release.require_upgrade_from(root, "1.0.0-rc.1")["tag"],
+                "v0.1.0-beta.13",
+            )
+
+    def test_rejects_stale_version_or_mismatched_alembic_head(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self._init_repo(root)
+            upgrade_file = root / "backend/alembic/release-upgrade-from.json"
+
+            upgrade_file.write_text(
+                json.dumps({"version": "0.1.0-beta.6", "alembic_head": "20261110_0047"}) + "\n"
+            )
+            with self.assertRaisesRegex(ValueError, "does not match previous release tag"):
+                beta_release.require_upgrade_from(root, "0.1.0-beta.13")
+
+            upgrade_file.write_text(
+                json.dumps({"version": "0.1.0-beta.12", "alembic_head": "20261110_0002"}) + "\n"
+            )
+            with self.assertRaisesRegex(ValueError, "does not match Alembic head"):
+                beta_release.require_upgrade_from(root, "0.1.0-beta.13")
+
+            upgrade_file.unlink()
+            with self.assertRaisesRegex(ValueError, "missing upgrade-from declaration"):
+                beta_release.require_upgrade_from(root, "0.1.0-beta.13")
+
+    def test_fails_closed_when_tags_are_absent(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            subprocess.run(
+                ["git", "-C", str(root), "init", "-b", "main"],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            (root / "backend/alembic").mkdir(parents=True)
+            (root / "backend/alembic/release-upgrade-from.json").write_text(
+                json.dumps({"version": "0.1.0-beta.12", "alembic_head": "20261129_0054"}) + "\n"
+            )
+            with self.assertRaisesRegex(ValueError, "requires published v0.1.0-beta.N tags"):
+                beta_release.require_upgrade_from(root, "0.1.0-beta.13")
+
+    def test_release_workflows_fetch_tags_explicitly(self) -> None:
+        for path in (
+            ".github/workflows/beta-release-rehearsal.yml",
+            ".github/workflows/beta-images.yml",
+        ):
+            self.assertIn("fetch-tags: true", (ROOT / path).read_text(), path)
 
 
 if __name__ == "__main__":

@@ -3,8 +3,17 @@
 On a clean committed checkout, run:
 
 ```sh
+python3 scripts/beta_release.py upgrade-from
 make release-preflight-local
 ```
+
+As a release-prep step, update `backend/alembic/release-upgrade-from.json` to the previous
+published release's `version` and Alembic head, and verify it with
+`python3 scripts/beta_release.py upgrade-from`. This guard fails closed (never skips) if Git tags
+are absent, if `version` is not the newest published `v0.1.0-beta.N` tag below
+`release/inputs.json`, or if `alembic_head` differs from the Alembic head at that tag. The same
+guard also runs in `make release-preflight-local`, hosted rehearsal (`beta-release-rehearsal.yml`)
+and protected publication (`beta-images.yml`), whose checkouts fetch Git tags explicitly.
 
 Use the default local Docker socket on native Linux/amd64 with Compose and Buildx **v0.38.1**.
 The command prints a new temporary evidence directory. It uses the hash-locked Python tooling,
@@ -33,7 +42,7 @@ new packages).
 
 | Stage | Evidence and refusal behavior |
 | --- | --- |
-| PREPARE | Version, platform and tool pins, exact clean checkout and native local daemon |
+| PREPARE | Version, platform and tool pins, `backend/alembic/release-upgrade-from.json` match against the newest published `v0.1.0-beta.N` Git tag below `release/inputs.json` (`python3 scripts/beta_release.py upgrade-from`), exact clean checkout and native local daemon |
 | VALIDATE | Definite application-tag absence and pinned or absent PostgreSQL tag. Protected runs also recheck the selected Git tag and GitHub Release absence |
 | CANDIDATES | Digest references, BuildKit metadata and first-time PostgreSQL raw OCI evidence under `diagnostics/postgres-reproducibility/` |
 | SCAN/SMOKE | Pinned Trivy vulnerability and secret verdicts, configuration and layer identities, BuildKit SBOMs and PostgreSQL CycloneDX, artifact-only migration, owner login and media smoke |

@@ -22,11 +22,13 @@ from pathlib import Path
 from typing import IO, Any
 
 from disposable_workflow import migration_head
-from workflow_resources import Disposable, Owner
+from workflow_resources import Disposable, Owner, ResourceError
 
 DIGEST = re.compile(r"sha256:[a-f0-9]{64}")
 SHA = re.compile(r"[a-f0-9]{40}")
 RELEASE_VERSION = re.compile(r"0\.1\.0-beta\.[1-9][0-9]*|1\.0\.0(?:-rc\.[1-9][0-9]*)?")
+BETA_RELEASE_TAG = re.compile(r"v(0\.1\.0-beta\.([1-9][0-9]*))")
+UPGRADE_FROM_FILE = "backend/alembic/release-upgrade-from.json"
 SOURCE = "https://github.com/alessandrorossato/florabase"
 POSTGRES_REPOSITORY = "ghcr.io/alessandrorossato/florabase-postgres"
 UPSTREAM_POSTGRES = "docker.io/library/postgres"
@@ -61,6 +63,114 @@ def require_release_scope(root: Path, version: str) -> None:
     if "--release-candidate" not in help_text:
         raise ValueError("v1 release requires the DOC-02 checker with --release-candidate support")
     subprocess.run([*checker, "--release-candidate"], cwd=root, check=True)
+
+
+def _release_version_key(version: str) -> tuple[int, int, int, int, int]:
+    beta = re.fullmatch(r"0\.1\.0-beta\.([1-9][0-9]*)", version)
+    if beta:
+        return (0, 1, 0, 0, int(beta.group(1)))
+    rc = re.fullmatch(r"1\.0\.0-rc\.([1-9][0-9]*)", version)
+    if rc:
+        return (1, 0, 0, 1, int(rc.group(1)))
+    if version == "1.0.0":
+        return (1, 0, 0, 2, 0)
+    raise ValueError("invalid release version: " + version)
+
+
+def _tag_alembic_head(root: Path, tag: str) -> str:
+    ref = f"refs/tags/{tag}"
+    try:
+        listed = subprocess.check_output(
+            [
+                "git",
+                "-C",
+                str(root),
+                "ls-tree",
+                "-r",
+                "--name-only",
+                ref,
+                "--",
+                "backend/alembic/versions",
+            ],
+            stderr=subprocess.PIPE,
+            text=True,
+        ).splitlines()
+        paths = sorted(p for p in listed if p.endswith(".py") and not Path(p).name.startswith("__"))
+        if not paths:
+            raise ValueError(f"no Alembic migrations found at tag {tag}")
+        sources = [
+            (
+                path,
+                subprocess.check_output(
+                    ["git", "-C", str(root), "show", f"{ref}:{path}"],
+                    stderr=subprocess.PIPE,
+                    text=True,
+                ),
+            )
+            for path in paths
+        ]
+    except subprocess.CalledProcessError as error:
+        raise ValueError(f"failed to inspect Alembic migrations at tag {tag}: {error}") from None
+    try:
+        return migration_head(sources)
+    except (ResourceError, SyntaxError, ValueError) as error:
+        raise ValueError(f"failed to resolve Alembic head at tag {tag}: {error}") from None
+
+
+def require_upgrade_from(root: Path, version: str) -> dict[str, str]:
+    """Fail closed unless backend/alembic/release-upgrade-from.json matches the newest beta tag below version."""
+    target_key = _release_version_key(version)
+    try:
+        raw_tags = subprocess.check_output(
+            ["git", "-C", str(root), "tag", "--list", "v0.1.0-beta.*"],
+            stderr=subprocess.PIPE,
+            text=True,
+        ).splitlines()
+    except subprocess.CalledProcessError as error:
+        raise ValueError(
+            "upgrade-from guard requires git tags; fetch tags explicitly first"
+        ) from error
+    candidates: list[tuple[tuple[int, int, int, int, int], str, str]] = []
+    for tag in raw_tags:
+        stripped = tag.strip()
+        match = BETA_RELEASE_TAG.fullmatch(stripped)
+        if not match:
+            continue
+        tag_version = match.group(1)
+        tag_key = _release_version_key(tag_version)
+        if tag_key < target_key:
+            candidates.append((tag_key, stripped, tag_version))
+    if not candidates:
+        raise ValueError(
+            f"upgrade-from guard requires published v0.1.0-beta.N tags below {version}; "
+            "fetch git tags first"
+        )
+    _, previous_tag, previous_version = max(candidates)
+    expected_head = _tag_alembic_head(root, previous_tag)
+    upgrade_from_path = root / UPGRADE_FROM_FILE
+    if not upgrade_from_path.is_file():
+        raise ValueError(f"missing upgrade-from declaration: {UPGRADE_FROM_FILE}")
+    try:
+        declared = read(upgrade_from_path)
+    except (OSError, ValueError) as error:
+        raise ValueError(f"invalid {UPGRADE_FROM_FILE}: {error}") from None
+    declared_version = declared.get("version")
+    declared_head = declared.get("alembic_head")
+    if declared_version != previous_version:
+        raise ValueError(
+            f"{UPGRADE_FROM_FILE} version {declared_version!r} does not match "
+            f"previous release tag {previous_version!r} ({previous_tag})"
+        )
+    if declared_head != expected_head:
+        raise ValueError(
+            f"{UPGRADE_FROM_FILE} alembic_head {declared_head!r} does not match "
+            f"Alembic head {expected_head!r} at {previous_tag}"
+        )
+    return {
+        "version": previous_version,
+        "tag": previous_tag,
+        "alembic_head": expected_head,
+    }
 
 
 def _structured_evidence(deployment: dict[str, Any]) -> bool:
@@ -1452,7 +1562,9 @@ def scan_images(refs: dict[str, str], output: Path, scanner: str) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("check", "manifest", "postgres-identity"))
+    parser.add_argument(
+        "command", choices=("check", "manifest", "postgres-identity", "upgrade-from")
+    )
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--publication", action="store_true")
     parser.add_argument("--local", action="store_true")
@@ -1466,7 +1578,14 @@ def main() -> None:
         help="postgres-identity: report drift and apk checksums without failing",
     )
     args = parser.parse_args()
-    inputs(args.root, args.publication)
+    locked = inputs(args.root, args.publication)
+    if args.command == "upgrade-from":
+        result = require_upgrade_from(args.root, locked["version"])
+        print(json.dumps(result, indent=2))
+        print("UPGRADE_FROM_GUARD_PASSED")
+        return
+    if args.command == "check" and args.publication:
+        require_upgrade_from(args.root, locked["version"])
     if args.command == "postgres-identity":
         built = local_postgres_identity(args.root, report_drift=args.report_drift)
         print(json.dumps(built, indent=2))

@@ -26797,7 +26797,7 @@
   },
   "info": {
     "title": "Florabase API",
-    "version": "0.1.0-beta.12"
+    "version": "0.1.0-beta.13"
   },
   "openapi": "3.1.0",
   "paths": {
