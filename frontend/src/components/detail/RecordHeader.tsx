@@ -58,10 +58,10 @@ export function RecordActions({
           ariaLabel={t("detail.actions")}
           triggerRef={triggerRef}
           triggerContent={
-            <>
+            <span className="record-actions__trigger-label">
               <span>{t("detail.actions")}</span>
               <Icon name="chevron-down" />
-            </>
+            </span>
           }
         >
           <div className="record-actions__menu-list" role="menu">
