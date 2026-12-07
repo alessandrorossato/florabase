@@ -230,11 +230,26 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
           {t("acquisitionsScreen.couldNotLoadAcquisitions")}
         </ErrorState>
       ) : load.value.items.length === 0 ? (
-        <EmptyState>
-          {query || type
-            ? t("acquisitionsScreen.noAcquisitionMatchesTheseFilters")
-            : t("acquisitionsScreen.noAcquisitionsYetCreateOne")}
-        </EmptyState>
+        query || type ? (
+          <EmptyState>
+            {t("acquisitionsScreen.noAcquisitionMatchesTheseFilters")}
+          </EmptyState>
+        ) : (
+          <div className="empty-state acquisitions-empty-state">
+            <h2>{t("acquisitionsScreen.emptyHeading")}</h2>
+            <p>{t("acquisitionsScreen.noAcquisitionsYetCreateOne")}</p>
+            <div className="actions">
+              <ActionButton
+                icon="add"
+                onClick={() => {
+                  setCreating(true);
+                }}
+              >
+                {t("acquisitionsScreen.newAcquisition")}
+              </ActionButton>
+            </div>
+          </div>
+        )
       ) : (
         <ul
           className="acquisition-list"
