@@ -256,11 +256,24 @@ Florabase now owns a third published image. The owner of the release process mus
    - treat it as PostgreSQL maintenance under the BETA-RUNTIME-001 rule: a new PostgreSQL identity
      needs reviewed compatibility, a paired backup/restore rehearsal and operator approval; it never
      rides on an application release.
-3. **Superseded pins:** the exact `zlib=1.4-r0` pin fails a *rebuild* once Alpine supersedes it.
-   Application releases do not rebuild an already-published PostgreSQL version, so they are not
-   blocked; the next PostgreSQL identity simply needs the current package version. The backend and
-   frontend carry the same kind of exact pins and are rebuilt for every release, so a superseded pin
-   there does block application releases until the pin is updated (fail closed, by design).
+3. **Superseded pins and Alpine package republishes:** Alpine occasionally republishes a package at
+   the same version string, changing the rebuilt layer bytes and digest without a version bump.
+   - **Already-published PostgreSQL version:** do nothing. Neither protected publication nor the
+     required `rehearse` check rebuilds an already-published PostgreSQL version: both reuse the
+     published image by its pinned `index_digest` (rehearsal copies it into the disposable registry
+     and verifies both pinned digests, then runs Trivy and smoke on those exact bytes). Re-pinning
+     an already-published `.N` tag is never allowed. Reproducibility of the published identity is
+     tracked informatively by the separate non-required workflow
+     `.github/workflows/postgres-reproducibility.yml` (`--report-drift` weekly on `schedule` and on
+     `workflow_dispatch`), which prints drifted package checksums and never blocks PRs.
+   - **Unpublished PostgreSQL version (a new `.N`):** both rehearsal and first-time publication
+     rebuild `postgres/` and require exact reproducibility against `release/inputs.json`. Create a
+     new `.N` only when a security fix or base/config change requires new packages.
+   - **Superseded pins:** an exact pin fails a *rebuild* once Alpine supersedes it. Application
+     releases do not rebuild an already-published PostgreSQL version, so they are not blocked; the
+     next PostgreSQL identity simply needs the current package version. The backend and frontend
+     carry the same kind of exact pins and are rebuilt for every release, so a superseded pin there
+     does block application releases until the pin is updated (fail closed, by design).
 4. **Keep the record:** retain the build/scan/SBOM evidence and this document's digests for every
    published version; never delete or overwrite a published PostgreSQL version.
 

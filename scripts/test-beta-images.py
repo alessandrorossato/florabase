@@ -2636,11 +2636,13 @@ class SharedPublicationTests(unittest.TestCase):
 
             commands.side_effect = docker_only
             if fault is None:
-                publisher.run_pipeline(ROOT, output)
+                publisher.run_pipeline(ROOT, output, upstream_postgres_lookup=lambda _r, _t: None)
                 self.assertEqual(promotion.call_count, 6)
             else:
                 with self.assertRaises(ValueError):
-                    publisher.run_pipeline(ROOT, output)
+                    publisher.run_pipeline(
+                        ROOT, output, upstream_postgres_lookup=lambda _r, _t: None
+                    )
                 self.assertEqual(promotion.call_count, 2 if fault == "promotion" else 0)
 
         state = read(output / "diagnostics/publication-state.json")
@@ -2801,6 +2803,148 @@ class SharedPublicationTests(unittest.TestCase):
             )
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("dev tools in runtime image: pytest", result.stderr)
+
+    def test_rehearsal_published_postgres_copies_without_rebuild(self) -> None:
+        pg = read(ROOT / "release/inputs.json")["postgresql"]
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary) / "output"
+            with (
+                patch.object(publisher, "copy_published_postgres") as copy_pg,
+                patch.object(publisher, "local_postgres_identity") as build_pg,
+            ):
+                # Rehearsal mode (remote_lookup=None) with published GHCR digest
+                # uses copy_published_postgres and never rebuilds.
+                def upstream_lookup(_repo: str, _ref: str) -> str | None:
+                    return str(pg["index_digest"])
+
+                # Intercept after CANDIDATES by failing at SCAN/SMOKE pull so we
+                # exercise VALIDATE + CANDIDATES without needing Docker.
+                def cli(*args: str) -> str:
+                    return {"rev-parse": "0" * 40, "status": "", "show": "1762387200"}[args[1]]
+
+                with (
+                    patch.object(publisher, "check_toolchain"),
+                    patch.object(publisher, "run", side_effect=cli),
+                    patch.object(publisher, "disposable_registry") as disp_reg,
+                    patch.object(publisher, "pinned_builder") as pin_b,
+                    patch.object(publisher, "lookup_manifest", return_value=None),
+                    patch.object(
+                        publisher,
+                        "build_application_image",
+                        side_effect=RuntimeError("stop-after-pg"),
+                    ),
+                ):
+                    disp_reg.return_value.__enter__.return_value = ("127.0.0.1:5000", 5000)
+                    pin_b.return_value.__enter__.return_value = "beta-test"
+                    with self.assertRaisesRegex(RuntimeError, "stop-after-pg"):
+                        publisher.run_pipeline(
+                            ROOT, output, upstream_postgres_lookup=upstream_lookup
+                        )
+                copy_pg.assert_called_once()
+                build_pg.assert_not_called()
+                state = read(output / "diagnostics/publication-state.json")
+                self.assertTrue(state["postgres_published_upstream"])
+
+    def test_rehearsal_absent_postgres_rebuilds_and_compares(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary) / "output"
+
+            def cli(*args: str) -> str:
+                return {"rev-parse": "0" * 40, "status": "", "show": "1762387200"}[args[1]]
+
+            with (
+                patch.object(publisher, "copy_published_postgres") as copy_pg,
+                patch.object(publisher, "local_postgres_identity") as build_pg,
+                patch.object(publisher, "check_toolchain"),
+                patch.object(publisher, "run", side_effect=cli),
+                patch.object(publisher, "disposable_registry") as disp_reg,
+                patch.object(publisher, "pinned_builder") as pin_b,
+                patch.object(publisher, "lookup_manifest", return_value=None),
+                patch.object(
+                    publisher,
+                    "build_application_image",
+                    side_effect=RuntimeError("stop-after-pg"),
+                ),
+            ):
+                disp_reg.return_value.__enter__.return_value = ("127.0.0.1:5000", 5000)
+                pin_b.return_value.__enter__.return_value = "beta-test"
+                with self.assertRaisesRegex(RuntimeError, "stop-after-pg"):
+                    publisher.run_pipeline(
+                        ROOT, output, upstream_postgres_lookup=lambda _r, _t: None
+                    )
+            build_pg.assert_called_once()
+            copy_pg.assert_not_called()
+            state = read(output / "diagnostics/publication-state.json")
+            self.assertFalse(state["postgres_published_upstream"])
+
+    def test_rehearsal_ghcr_error_fails_closed_without_rebuild(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary) / "output"
+
+            def broken_ghcr(_repo: str, _ref: str) -> str | None:
+                raise ValueError("cannot determine whether ghcr.io exists (HTTP 503)")
+
+            def cli(*args: str) -> str:
+                return {"rev-parse": "0" * 40, "status": "", "show": "1762387200"}[args[1]]
+
+            with (
+                patch.object(publisher, "copy_published_postgres") as copy_pg,
+                patch.object(publisher, "local_postgres_identity") as build_pg,
+                patch.object(publisher, "check_toolchain"),
+                patch.object(publisher, "run", side_effect=cli),
+                patch.object(publisher, "disposable_registry") as disp_reg,
+                patch.object(publisher, "lookup_manifest", return_value=None),
+            ):
+                disp_reg.return_value.__enter__.return_value = ("127.0.0.1:5000", 5000)
+                with self.assertRaisesRegex(ValueError, "HTTP 503"):
+                    publisher.run_pipeline(ROOT, output, upstream_postgres_lookup=broken_ghcr)
+            build_pg.assert_not_called()
+            copy_pg.assert_not_called()
+            state = read(output / "diagnostics/publication-state.json")
+            self.assertEqual(state["stages"]["VALIDATE"]["status"], "failed")
+
+    def test_rehearsal_published_postgres_digest_mismatch_fails_closed(self) -> None:
+        pg = read(ROOT / "release/inputs.json")["postgresql"]
+        wrong = "sha256:" + "f" * 64
+        # Case 1: version tag points to a different digest
+        with self.assertRaisesRegex(ValueError, "differs from pinned"):
+            publisher.published_postgres_status(lambda _r, _t: wrong, pg)
+        # Case 2: version tag matches, but pinned digest lookup returns None
+        with self.assertRaisesRegex(ValueError, "not found in ghcr.io"):
+            publisher.published_postgres_status(
+                lambda _r, ref: pg["index_digest"] if ref == pg["version"] else None, pg
+            )
+        # Case 3: copy_published_postgres rejects platform_digest mismatch
+        with (
+            patch.object(publisher.subprocess, "run"),
+            patch.object(publisher, "run", return_value=json.dumps({"digest": pg["index_digest"]})),
+            patch.object(
+                publisher,
+                "registry_record",
+                return_value={
+                    "reference": f"127.0.0.1:5000/repo@{pg['index_digest']}",
+                    "index_digest": pg["index_digest"],
+                    "platform_digest": wrong,
+                    "platform": "linux/amd64",
+                },
+            ),
+            self.assertRaisesRegex(ValueError, "platform_digest"),
+        ):
+            publisher.copy_published_postgres(
+                f"{pg['repository']}@{pg['index_digest']}",
+                "127.0.0.1:5000/repo:candidate-test",
+                pg,
+                "127.0.0.1:5000",
+            )
+
+    def test_postgres_reproducibility_workflow_is_informational_and_isolated(self) -> None:
+        workflow = (ROOT / ".github/workflows/postgres-reproducibility.yml").read_text()
+        self.assertIn("schedule:", workflow)
+        self.assertIn("workflow_dispatch:", workflow)
+        self.assertNotIn("pull_request:", workflow)
+        self.assertNotIn("push:", workflow)
+        self.assertNotIn("continue-on-error", workflow)
+        self.assertIn("--report-drift", workflow)
 
 
 if __name__ == "__main__":

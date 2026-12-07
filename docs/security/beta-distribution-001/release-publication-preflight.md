@@ -14,13 +14,20 @@ supports `FLORABASE_RELEASE_OFFLINE=1` for tooling bootstrap. The builds and sca
 their normal network requirements.
 
 The local preflight and hosted rehearsal call the same publisher function as protected publication.
-Each uses a fresh, uniquely owned loopback registry and explicitly selected builder. They build
-PostgreSQL in a separate scratch registry, compare the exact index and platform digests to the
-release pins and copy the index to a candidate tag in the destination. This exercises first
-publication even when GHCR already holds the pinned PostgreSQL tag. The protected publisher reuses
-that tag only when it matches the pin. The earlier double-build and previous-toolchain comparison
-are historical diagnostic experiments. The normal rehearsal performs the one build and copy that
-the first-time publisher performs.
+Each uses a fresh, uniquely owned loopback registry and explicitly selected builder. When the pinned
+PostgreSQL version is **already published** in GHCR (checked anonymously, read-only, by tag and
+pinned `index_digest`), rehearsal copies that published image by its pinned `index_digest` into the
+disposable registry, verifies both `index_digest` and `platform_digest` against
+`release/inputs.json`, and runs the Trivy scan, SBOM and smoke gates on those exact bytes without
+rebuilding. When the pinned PostgreSQL version is **not yet published** (a new `.N`), rehearsal
+rebuilds PostgreSQL in a scratch registry, requires exact reproducibility against both pins, and
+copies the verified index to a candidate tag. If GHCR is unreachable, or the pinned digest is absent
+while the version tag is published, rehearsal fails closed and never falls back to a rebuild.
+Informational drift checks (`beta_release.py postgres-identity --report-drift`) run in the separate
+non-required workflow `.github/workflows/postgres-reproducibility.yml` (weekly on `schedule` and on
+`workflow_dispatch`) and never block PRs; the rehearsal workflow itself is unchanged. On drift for
+an already-published version, take no action (create a new `.N` only when a security fix requires
+new packages).
 
 ## Output and checkpoints
 
@@ -81,3 +88,7 @@ checkpoint. Use a new version for new source and leave existing Git tags, digest
 releases intact. The registry API has no conditional tag creation in this path. Protected workflow
 concurrency serializes this publisher, and release package write permissions must remain exclusive
 to it while publishing.
+
+**Operator ruleset rule:** never add `bypass_actors` to the protected branch ruleset (even
+temporarily to work around a failing check). `make feature-deliver` refuses any ruleset with
+non-empty `bypass_actors`.
