@@ -648,6 +648,12 @@
 }
 
 /* 8. PhotosDropZone */
+.photos-dropzone-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
 .photos-dropzone {
   border: 1px dashed var(--border-strong);
   border-radius: var(--radius-normal);

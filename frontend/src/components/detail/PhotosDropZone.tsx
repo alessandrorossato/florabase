@@ -47,13 +47,7 @@ export function PhotosDropZone({
   }
 
   return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        gap: "var(--space-4)",
-      }}
-    >
+    <div className="photos-dropzone-stack">
       {!disabled &&
         (Boolean(onChooseFile) ||
           Boolean(onPasteLink) ||

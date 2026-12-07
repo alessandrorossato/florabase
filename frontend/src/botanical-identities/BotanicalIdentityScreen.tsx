@@ -172,6 +172,7 @@ function IdentityDetails({
   const [lastRouteTab, setLastRouteTab] = useState(initialTab);
   const [editorSection, setEditorSection] = useState("identity");
   const [recheckOpen, setRecheckOpen] = useState(false);
+  const recheckIdentityIds = useMemo(() => [identity.id], [identity.id]);
   const [taxonomyAttempt, setTaxonomyAttempt] = useState(0);
   const [overviewMeta, setOverviewMeta] = useState<{
     taxonomy: IdentityTaxonomy | null;
@@ -686,7 +687,7 @@ function IdentityDetails({
       {recheckOpen && (
         <TaxonomyRecheckDialog
           scope="all"
-          identityIds={[identity.id]}
+          identityIds={recheckIdentityIds}
           onClose={() => {
             setRecheckOpen(false);
           }}

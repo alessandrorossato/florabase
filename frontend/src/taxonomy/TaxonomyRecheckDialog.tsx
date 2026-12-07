@@ -48,6 +48,7 @@ export function TaxonomyRecheckDialog({
     auth.state.status === "authenticated" && capability.isAuthorized();
 
   const [runId, setRunId] = useState(0);
+  const hasIdentityIds = identityIds !== undefined;
   const identityIdsKey = identityIds ? identityIds.join(",") : "";
   const requestKey = `${scope}:${identityIdsKey}:${String(runId)}`;
   const [previewState, setPreviewState] = useState<{
@@ -70,9 +71,10 @@ export function TaxonomyRecheckDialog({
   useEffect(() => {
     if (!authorized) return;
     const controller = new AbortController();
+    const scopedIds = identityIdsKey ? identityIdsKey.split(",") : [];
 
     void previewTaxonomyRecheck(
-      identityIds ? { scope, identity_ids: identityIds } : { scope },
+      hasIdentityIds ? { scope, identity_ids: scopedIds } : { scope },
       capability,
       controller.signal,
     )
@@ -97,7 +99,15 @@ export function TaxonomyRecheckDialog({
     return () => {
       controller.abort();
     };
-  }, [authorized, capability, identityIds, scope, requestKey, sessionExpired]);
+  }, [
+    authorized,
+    capability,
+    hasIdentityIds,
+    identityIdsKey,
+    scope,
+    requestKey,
+    sessionExpired,
+  ]);
 
   const currentPreview = previewState?.key === requestKey ? previewState : null;
   const loading = authorized && currentPreview === null;

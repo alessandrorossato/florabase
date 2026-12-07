@@ -386,4 +386,51 @@ describe("TaxonomyRecheckDialog", () => {
       expect(previewMock).toHaveBeenCalledTimes(2);
     });
   });
+
+  test("does not re-run preview when parent re-renders with a new identityIds array reference", async () => {
+    const identityId = "019a0000-0000-7000-8000-000000000011";
+    const authValue = makeAuth(false);
+    previewMock.mockResolvedValue({
+      scope: "all",
+      source_available: true,
+      source_preparing: false,
+      wfo_version: "2026-06",
+      wcvp_available: true,
+      wcvp_preparing: false,
+      counts: { total: 1, ok: 1, refresh: 0, link: 0, wcvp: 0, review: 0 },
+      actions: [],
+      review_items: [],
+      confirmation_token: "1.a.b",
+    });
+
+    const onClose = vi.fn();
+    const { rerender } = render(
+      <AuthContext.Provider value={authValue}>
+        <TaxonomyRecheckDialog
+          scope="all"
+          identityIds={[identityId]}
+          onClose={onClose}
+        />
+      </AuthContext.Provider>,
+    );
+
+    expect(await screen.findByText(/Checked 1 identity/)).toBeVisible();
+    expect(previewMock).toHaveBeenCalledTimes(1);
+
+    // Re-render with a fresh array instance containing the same ID
+    rerender(
+      <AuthContext.Provider value={authValue}>
+        <TaxonomyRecheckDialog
+          scope="all"
+          identityIds={[identityId]}
+          onClose={onClose}
+        />
+      </AuthContext.Provider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Checked 1 identity/)).toBeVisible();
+    });
+    expect(previewMock).toHaveBeenCalledTimes(1);
+  });
 });

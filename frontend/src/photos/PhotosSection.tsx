@@ -576,11 +576,34 @@ export function PhotosSection({
             {t("photosSection.photos")}
           </h4>
           <PhotosDropZone
-            onFilesDropped={() => {
-              setEditor("local");
+            onFilesDropped={(files) => {
+              if (files.length === 0) return;
+              const dropped = files[0];
+              const check = validateImageFile(dropped);
+              if (!check.ok) {
+                setError(validationMessage(check.reason));
+                return;
+              }
+              if (capturedFile) {
+                cleanupCapturedPhotoIfNative(capturedFile);
+              }
+              setCapturedFile(dropped);
               setError(null);
+              setNotice(
+                files.length > 1
+                  ? t("photosSection.multipleDroppedNotice", {
+                      filename: dropped.name,
+                      count: files.length - 1,
+                    })
+                  : null,
+              );
+              setEditor("local");
             }}
             onChooseFile={() => {
+              if (capturedFile) {
+                cleanupCapturedPhotoIfNative(capturedFile);
+                setCapturedFile(null);
+              }
               setEditor("local");
               setError(null);
             }}
