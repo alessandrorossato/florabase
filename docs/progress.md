@@ -2,6 +2,36 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), and milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-07 — Rehearsal reuse of published PostgreSQL image (`fix/rehearsal-published-postgres`)
+
+- On `fix/rehearsal-published-postgres` from `main` `b5a1d7c5` (FIELD batch base; writer
+  `neon-rehearsal-pg`; no product code or migration).
+- Root cause: `scripts/publish-beta-images.py` in rehearsal mode always rebuilt PostgreSQL in a
+  disposable registry and required the rebuilt digest to match `release/inputs.json`, even when the
+  pinned version (`18.6-alpine-florabase.7`, published 2026-12-05 in `v0.1.0-beta.12`) was already
+  published in GHCR. Upstream Alpine package republishes at the same version caused `rehearse` to
+  fail on PRs (e.g. run `47776392105` on batch PR #251).
+- Changes:
+  - `scripts/publish-beta-images.py`: added anonymous pull-only GHCR lookup
+    (`published_postgres_status`) and `copy_published_postgres`. In rehearsal mode, when the pinned
+    PostgreSQL version is already published in GHCR, rehearsal copies it by its pinned
+    `index_digest` into the disposable registry, verifies both `index_digest` and `platform_digest`
+    against `release/inputs.json`, and runs Trivy/SBOM/smoke on those exact bytes without
+    rebuilding. When the version is absent (a new `.N`), rehearsal keeps the existing rebuild and
+    reproducibility gate. GHCR errors, digest mismatches, or missing pinned digests fail closed
+    without falling back to a rebuild.
+  - `scripts/beta_release.py` and `.github/workflows/beta-release-rehearsal.yml`: added
+    `postgres-identity --report-drift` (prints drifted digests and `/lib/apk/db/installed` package
+    checksums without failing) and a separate non-required `postgres-reproducibility` job on
+    `schedule` and `workflow_dispatch` so published-identity reproducibility is informational and
+    never blocks PRs.
+  - `scripts/test-beta-images.py`: added unit tests covering published-copy (no rebuild),
+    absent-rebuild, GHCR error fail-closed, and published digest mismatch fail-closed.
+  - Docs: updated [postgresql-image.md](security/beta-distribution-001/postgresql-image.md),
+    [release-publication-preflight.md](security/beta-distribution-001/release-publication-preflight.md)
+    (including the operator rule never to add ruleset `bypass_actors`), and
+    [alpine-openssl-busybox-2026-12/README.md](security/beta-security-001/alpine-openssl-busybox-2026-12/README.md).
+
 ## 2026-12-05 — v0.1.0-beta.12 release preparation
 
 - On `docs/release-beta-12` from `origin/main` `7aad81fd` (writer `neon-release-beta12`; no product

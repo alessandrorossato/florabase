@@ -465,6 +465,43 @@ def save_postgres_oci_evidence(repository_tag: str, port: int, destination: Path
     (destination / "postgres-oci-evidence.json").write_text(json.dumps(evidence, indent=2) + "\n")
 
 
+def report_postgres_apk_checksums(image_ref: str, dockerfile: Path) -> None:
+    """Print P:/V:/C: checksums from /lib/apk/db/installed for packages pinned in Dockerfile."""
+    pinned = sorted(set(re.findall(r"\b([a-z0-9_+-]+)=[0-9][^\s\\]+", dockerfile.read_text())))
+    if not pinned:
+        return
+    try:
+        installed = run(
+            "docker",
+            "run",
+            "--rm",
+            "--entrypoint",
+            "/bin/sh",
+            image_ref,
+            "-c",
+            "cat /lib/apk/db/installed",
+        )
+    except subprocess.CalledProcessError as error:
+        print(f"POSTGRES_DRIFT_APK_INSPECT_FAILED: {error}", flush=True)
+        return
+    entries: dict[str, tuple[str, str]] = {}
+    for block in installed.split("\n\n"):
+        pkg = ver = cksum = ""
+        for line in block.splitlines():
+            if line.startswith("P:"):
+                pkg = line[2:]
+            elif line.startswith("V:"):
+                ver = line[2:]
+            elif line.startswith("C:"):
+                cksum = line[2:]
+        if pkg:
+            entries[pkg] = (ver, cksum)
+    print("POSTGRES_DRIFT_APK_CHECKSUMS:", flush=True)
+    for name in pinned:
+        ver, cksum = entries.get(name, ("<missing>", "<missing>"))
+        print(f"  {name}={ver} C:{cksum}", flush=True)
+
+
 def local_postgres_identity(
     root: Path,
     port: int = 5055,
@@ -472,6 +509,7 @@ def local_postgres_identity(
     manage_registry: bool = True,
     evidence_dir: Path | None = None,
     buildkit_image: str | None = None,
+    report_drift: bool = False,
 ) -> dict[str, str]:
     """Rebuild the derived image with the pinned BuildKit into a disposable loopback registry.
 
@@ -553,6 +591,25 @@ def local_postgres_identity(
             )
             if copied["digest"] != pg["index_digest"]:
                 raise ValueError("copying the verified PostgreSQL index changed its identity")
+        if report_drift and (
+            built["index_digest"] != pg["index_digest"]
+            or built["platform_digest"] != pg["platform_digest"]
+        ):
+            print(
+                "POSTGRES_IDENTITY_DRIFT (informational; published image is unchanged)",
+                flush=True,
+            )
+            print(
+                f"  pinned index={pg['index_digest']} platform={pg['platform_digest']}",
+                flush=True,
+            )
+            print(
+                f"  rebuilt index={built['index_digest']} platform={built['platform_digest']}",
+                flush=True,
+            )
+            report_postgres_apk_checksums(
+                f"{repository}@{built['index_digest']}", root / "postgres/Dockerfile"
+            )
         return built
 
 
@@ -1403,14 +1460,26 @@ def main() -> None:
     parser.add_argument("--frontend")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--check", action="store_true", help="postgres-identity: compare pins")
+    parser.add_argument(
+        "--report-drift",
+        action="store_true",
+        help="postgres-identity: report drift and apk checksums without failing",
+    )
     args = parser.parse_args()
     inputs(args.root, args.publication)
     if args.command == "postgres-identity":
-        built = local_postgres_identity(args.root)
+        built = local_postgres_identity(args.root, report_drift=args.report_drift)
         print(json.dumps(built, indent=2))
         if args.check:
             require_pinned_postgres(built, inputs(args.root)["postgresql"])
             print("POSTGRES_IDENTITY_REPRODUCED")
+        elif args.report_drift:
+            pg = inputs(args.root)["postgresql"]
+            if (
+                built["index_digest"] == pg["index_digest"]
+                and built["platform_digest"] == pg["platform_digest"]
+            ):
+                print("POSTGRES_IDENTITY_REPRODUCED")
         return
     if args.command == "manifest":
         if not args.backend or not args.frontend or not args.output:
