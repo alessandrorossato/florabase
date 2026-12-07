@@ -263,8 +263,9 @@ Florabase now owns a third published image. The owner of the release process mus
      published image by its pinned `index_digest` (rehearsal copies it into the disposable registry
      and verifies both pinned digests, then runs Trivy and smoke on those exact bytes). Re-pinning
      an already-published `.N` tag is never allowed. Reproducibility of the published identity is
-     tracked informatively by the non-required `postgres-reproducibility` job (`--report-drift` on
-     `schedule` / `workflow_dispatch`), which prints drifted package checksums and never blocks PRs.
+     tracked informatively by the separate non-required workflow
+     `.github/workflows/postgres-reproducibility.yml` (`--report-drift` weekly on `schedule` and on
+     `workflow_dispatch`), which prints drifted package checksums and never blocks PRs.
    - **Unpublished PostgreSQL version (a new `.N`):** both rehearsal and first-time publication
      rebuild `postgres/` and require exact reproducibility against `release/inputs.json`. Create a
      new `.N` only when a security fix or base/config change requires new packages.

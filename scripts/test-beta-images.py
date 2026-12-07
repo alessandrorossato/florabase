@@ -2937,6 +2937,15 @@ class SharedPublicationTests(unittest.TestCase):
                 "127.0.0.1:5000",
             )
 
+    def test_postgres_reproducibility_workflow_is_informational_and_isolated(self) -> None:
+        workflow = (ROOT / ".github/workflows/postgres-reproducibility.yml").read_text()
+        self.assertIn("schedule:", workflow)
+        self.assertIn("workflow_dispatch:", workflow)
+        self.assertNotIn("pull_request:", workflow)
+        self.assertNotIn("push:", workflow)
+        self.assertNotIn("continue-on-error", workflow)
+        self.assertIn("--report-drift", workflow)
+
 
 if __name__ == "__main__":
     unittest.main()

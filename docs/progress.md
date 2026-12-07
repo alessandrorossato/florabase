@@ -20,11 +20,12 @@
     rebuilding. When the version is absent (a new `.N`), rehearsal keeps the existing rebuild and
     reproducibility gate. GHCR errors, digest mismatches, or missing pinned digests fail closed
     without falling back to a rebuild.
-  - `scripts/beta_release.py` and `.github/workflows/beta-release-rehearsal.yml`: added
+  - `scripts/beta_release.py` and `.github/workflows/postgres-reproducibility.yml`: added
     `postgres-identity --report-drift` (prints drifted digests and `/lib/apk/db/installed` package
-    checksums without failing) and a separate non-required `postgres-reproducibility` job on
-    `schedule` and `workflow_dispatch` so published-identity reproducibility is informational and
-    never blocks PRs.
+    checksums without failing) and a separate non-required informational workflow
+    `postgres-reproducibility.yml` on `schedule` (weekly) and `workflow_dispatch` so
+    published-identity reproducibility never blocks PRs (`.github/workflows/beta-release-rehearsal.yml`
+    unchanged).
   - `scripts/test-beta-images.py`: added unit tests covering published-copy (no rebuild),
     absent-rebuild, GHCR error fail-closed, and published digest mismatch fail-closed.
   - Docs: updated [postgresql-image.md](security/beta-distribution-001/postgresql-image.md),

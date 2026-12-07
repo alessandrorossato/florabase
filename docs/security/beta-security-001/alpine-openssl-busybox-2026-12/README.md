@@ -115,4 +115,5 @@ PR #251) failed because rebuilding `18.6-alpine-florabase.7` drifted again to in
 GHCR at `sha256:a91ddb879b29152e3881724389f7c4e77aeedb5af2a12385b92214ea72792fc8`, re-pinning `.7`
 is not allowed; `fix/rehearsal-published-postgres` updates rehearsal mode to copy and verify the
 published GHCR image by digest instead of rebuilding it, and moves published-identity
-reproducibility checks to the informational `postgres-reproducibility` job.
+reproducibility checks to the separate informational workflow
+`.github/workflows/postgres-reproducibility.yml` (weekly + manual; rehearsal workflow unchanged).

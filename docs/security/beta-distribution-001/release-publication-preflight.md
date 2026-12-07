@@ -24,9 +24,10 @@ rebuilds PostgreSQL in a scratch registry, requires exact reproducibility agains
 copies the verified index to a candidate tag. If GHCR is unreachable, or the pinned digest is absent
 while the version tag is published, rehearsal fails closed and never falls back to a rebuild.
 Informational drift checks (`beta_release.py postgres-identity --report-drift`) run in the separate
-non-required `postgres-reproducibility` job on `schedule` and `workflow_dispatch` and never block
-PRs; on drift for an already-published version, take no action (create a new `.N` only when a
-security fix requires new packages).
+non-required workflow `.github/workflows/postgres-reproducibility.yml` (weekly on `schedule` and on
+`workflow_dispatch`) and never block PRs; the rehearsal workflow itself is unchanged. On drift for
+an already-published version, take no action (create a new `.N` only when a security fix requires
+new packages).
 
 ## Output and checkpoints
 
