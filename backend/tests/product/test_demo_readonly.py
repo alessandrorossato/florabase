@@ -187,7 +187,12 @@ def test_demo_readonly_neutral_session_empty_devices_and_thumbnail_headers(tmp_p
     with TestClient(app, base_url="https://demo.example.org") as client:
         info = client.get("/api/v1/system/info")
         assert info.status_code == 200
-        assert info.json()["capabilities"] == ["device-auth", "demo-readonly"]
+        assert info.json()["capabilities"] == [
+            "device-auth",
+            "field-capture",
+            "field-capture-drafts",
+            "demo-readonly",
+        ]
 
         session = client.get("/api/v1/auth/session")
         assert session.status_code == 200

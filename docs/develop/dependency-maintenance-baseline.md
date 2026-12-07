@@ -179,6 +179,52 @@ Framework-required OpenTelemetry API is not an adopted telemetry feature: no SDK
 or exporter extras were installed and automatic instrumentation stays disabled.
 Production Uvicorn still uses `--no-server-header --no-proxy-headers`.
 
+## Dependabot sweep 2026-12
+
+Consolidated Dependabot PRs #249, #235, and #219 on `fix/deps-2026-12` from `origin/main`
+`b5a1d7c5` (no product change, no migration, no feature ID); all `.github/dependabot.yml`
+deferrals (`sqlalchemy >=2.1,<2.2`, `react`/`react-dom`/`@types/react* >=19.3.0`, `jsdom >=30.1.0`,
+`@types/node >=25.0.0`) remain untouched.
+
+- **Backend pins (`backend/pyproject.toml`, PRs #249 and #219):** `setuptools` `80.9.0 → 84.2.1`
+  (`[build-system] requires`), `fastapi` `0.163.2 → 0.165.0`, `httpx` `0.28.1 → 0.29.0`, `uvicorn`
+  `0.54.0 → 0.55.0`, and `ruff` `0.17.5 → 0.17.6`.
+- **Frontend pins (`frontend/package.json`, PR #235):** `@testing-library/user-event`
+  `14.6.8 → 14.6.14`, `@types/leaflet` `1.9.22 → 1.9.23`, `@types/node` `24.19.2 → 24.19.4`,
+  `@vitejs/plugin-react` `6.2.1 → 6.3.1`, `eslint` `10.14.0 → 10.16.0`,
+  `eslint-plugin-react-refresh` `0.5.7 → 0.5.8`, `prettier` `3.9.10 → 3.10.1`, `typescript-eslint`
+  `8.72.1 → 8.74.0`, and `vite` `8.3.6 → 8.4.1`.
+- **Lock regeneration (`make dependency-update`):** regenerated `backend/requirements.lock`
+  (`pip-compile --generate-hashes --strip-extras`), `backend/requirements-dev.lock`
+  (`pip-compile --strip-extras --extra dev`), and `frontend/pnpm-lock.yaml` (`pnpm install
+  --lockfile-only`, passing the 24-hour `minimum-release-age=1440` supply-chain check across 321
+  entries). Zero transitive Python packages moved (`starlette==1.6.0`, `anyio==4.14.2`,
+  `httpcore==1.0.9`, `h11==0.16.0` unchanged); frontend transitive updates stayed within the
+  ESLint/oxc/rolldown/postcss/minimatch/brace-expansion/source-map-js toolchain.
+- **ESLint & test updates:** `typescript-eslint` 8.74.0 `strictTypeChecked` enables
+  `@typescript-eslint/no-unsafe-class-instance-assignment`, which flagged 14 `{ ... } as Coords`
+  literals in `frontend/src/occurrence-map/EvidenceTiles.test.ts`; replaced with a `tileCoords(x, y, z)`
+  helper constructing real Leaflet `new Point(x, y)` instances. `@testing-library/user-event`
+  14.6.14 preserves typed valid floating-point strings on `<input type="number">` instead of
+  coercing via `Number()`, so two existing test expectations were updated to the exact typed strings
+  (`"0.0000000001"` in `frontend/src/harvests/HarvestScreen.test.tsx` and `"13.350000"` in
+  `frontend/src/provenance-sites/ProvenanceSiteManager.test.tsx`).
+- **Runtime compatibility (`FastAPI`, `Uvicorn`, `httpx`):** FastAPI 0.164/0.165 add optional
+  `max_body_size` (default unlimited) and `form_limits` (`max_fields=1000`, `max_files=1000`,
+  `max_part_size=1 MiB` for non-file fields, HTTP 400). Starlette 1.6.0 already enforced those exact
+  form-parser defaults on `await request.form()`; across all 7 multipart/form endpoints (`attachments`,
+  `media-assets/local`, `cover-image/local`, `photos/local`, `sheet-imports/{inspect,preview,apply}`),
+  binary uploads use `UploadFile` (subject to 25 MiB `attachment_max_bytes` / 2 MiB `MAX_BYTES` and
+  nginx `client_max_body_size 32m`, not `max_part_size`) and text fields stay far below 1 MiB
+  (`SheetImportOptions` is a column-mapping JSON object well under `_MAX_OPTIONS_BYTES = 1 MiB`), so
+  no route-level `form_limits` override is required. Uvicorn 0.55.0 (`--host`, `--port`,
+  `--no-server-header`, `--no-proxy-headers`, `--workers`) and `NativeAppCorsMiddleware` keep
+  supported flags/behavior; all `httpx` clients use `ASGITransport(app=app)` or supported options
+  with no removed kwargs (`proxies=`, `app=`, string `verify=`).
+- **`setuptools` 84.2.1 result:** backend production `builder` (`python:3.14-alpine`) and `runtime`
+  builds succeeded with zero deprecation errors, `pip check` clean, and unchanged `florabase-backend`
+  `0.1.0b12` (`AGPL-3.0-or-later`) package metadata and `florabase/*` layout.
+
 ## Lifecycle and next work
 
 All cleanup uses CI-003 positive ownership. Protected DEV, Review, persistent UAT,

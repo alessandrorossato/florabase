@@ -278,6 +278,12 @@
 .reference-status-row dd {
   margin: 0;
 }
+.reference-status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
 .reference-status-badge {
   display: inline-block;
   padding: 0.125rem var(--space-2);

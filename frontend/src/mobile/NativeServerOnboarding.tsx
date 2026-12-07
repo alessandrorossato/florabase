@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { FieldLabel } from "../components/FieldLabel";
+import { countWaitingOutboxEntriesForServer } from "../field-capture/outbox/db";
+import { fieldCaptureCatalog } from "../i18n/catalogs/fieldCapture";
 import type { HttpGetFn } from "./healthProbe";
 import { createServerUrlStore, type ServerUrlStore } from "./preferences";
 import { isNativeDebugBuild } from "./runtime";
@@ -15,6 +18,7 @@ import "./native-onboarding.css";
 import { getT } from "../i18n";
 import { mobileCatalog } from "../i18n/catalogs/mobile";
 const t = getT(mobileCatalog);
+const tFieldCapture = getT(fieldCaptureCatalog);
 
 interface ConnectedServerState {
   serverUrl: string;
@@ -51,6 +55,10 @@ export function NativeServerOnboarding({
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<OnboardingError | null>(initialError);
   const [connected, setConnected] = useState<ConnectedServerState | null>(null);
+  const [confirmForget, setConfirmForget] = useState<{
+    serverUrl: string;
+    waitingCount: number;
+  } | null>(null);
 
   useEffect(() => {
     if (initialServerUrl !== null) return;
@@ -125,13 +133,27 @@ export function NativeServerOnboarding({
     }
   }
 
-  async function handleForgetSaved() {
+  async function performForgetSaved() {
     await storeRef.current.clear();
     onForgetServer?.();
+    setConfirmForget(null);
     setSavedUrl(null);
     setConnected(null);
     setError(null);
     setServerUrlInput("");
+  }
+
+  async function handleForgetSaved() {
+    if (savedUrl !== null) {
+      const waitingCount = await countWaitingOutboxEntriesForServer(
+        savedUrl,
+      ).catch(() => 0);
+      if (waitingCount > 0) {
+        setConfirmForget({ serverUrl: savedUrl, waitingCount });
+        return;
+      }
+    }
+    await performForgetSaved();
   }
 
   return (
@@ -250,6 +272,22 @@ export function NativeServerOnboarding({
           </section>
         )}
       </section>
+      {confirmForget !== null && (
+        <ConfirmDialog
+          title={tFieldCapture("fieldCaptureOutbox.serverChangeTitle")}
+          description={tFieldCapture("fieldCaptureOutbox.serverChangeWarning", {
+            count: confirmForget.waitingCount,
+            serverUrl: confirmForget.serverUrl,
+          })}
+          confirmLabel={tFieldCapture("fieldCaptureOutbox.forgetServerConfirm")}
+          onConfirm={() => {
+            void performForgetSaved();
+          }}
+          onClose={() => {
+            setConfirmForget(null);
+          }}
+        />
+      )}
     </main>
   );
 }

@@ -80,6 +80,13 @@ _RANK_NORMALIZATION = {
 _OFFICIAL_WCVP_CHECKSUMS = frozenset(release.checksum for release in WCVP_RELEASES.values())
 
 
+def is_synthetic_golden_candidate(candidate: CandidateEvidence) -> bool:
+    """Return True when a candidate represents synthetic Golden fixture evidence."""
+    return candidate.authorship.strip() == "Golden" or candidate.scientific_name.startswith(
+        "Golden "
+    )
+
+
 def classify_existing_link(
     link: ExistingLinkInput | None,
     *,

@@ -197,6 +197,54 @@ class AttachmentStorage:
         finally:
             await upload.close()
 
+    def store_bytes(
+        self,
+        content: bytes,
+        *,
+        filename: str | None,
+        claimed_media_type: str | None,
+    ) -> StoredUpload:
+        normalized_filename = normalize_filename(filename)
+        if claimed_media_type not in SUPPORTED_MEDIA_TYPES:
+            raise AttachmentStorageError(
+                "unsupported_media_type", "Only JPEG, PNG, and WebP images are supported"
+            )
+        byte_size = len(content)
+        if byte_size == 0:
+            raise AttachmentStorageError("empty_attachment", "Attachment content must not be empty")
+        if byte_size > self.max_bytes:
+            raise AttachmentStorageError(
+                "attachment_too_large",
+                f"Attachment payload exceeds the {self.max_bytes}-byte limit",
+            )
+        digest = hashlib.sha256(content).hexdigest()
+        with self.temporary_file() as (stream, temporary_path):
+            try:
+                stream.write(content)
+                stream.flush()
+                os.fsync(stream.fileno())
+            except OSError as error:
+                raise AttachmentStorageError(
+                    "attachment_storage_write_failed", "Could not write attachment content"
+                ) from error
+            media_type = self._validate_image(stream, claimed_media_type)
+            storage_key = self.new_storage_key()
+            destination = self._prepare_destination(storage_key)
+            try:
+                os.replace(temporary_path, destination)
+            except OSError as error:
+                raise AttachmentStorageError(
+                    "attachment_storage_write_failed", "Could not finalize attachment content"
+                ) from error
+            return StoredUpload(
+                storage_key=storage_key,
+                original_filename=normalized_filename,
+                media_type=media_type,
+                byte_size=byte_size,
+                sha256=digest,
+                path=destination,
+            )
+
     async def _stream(self, upload: UploadFile, stream: BinaryIO) -> tuple[int, str]:
         byte_size = 0
         digest = hashlib.sha256()

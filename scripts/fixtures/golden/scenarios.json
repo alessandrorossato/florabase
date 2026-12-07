@@ -73,10 +73,10 @@
           "provenance.without_coordinates": 1
         },
         "baseline": {
-          "schema_revision": "20261129_0054",
+          "schema_revision": "20261205_0055",
           "volume": 12,
           "plan_sha256": "5afd6ffe46fce10ac62b1ef1233c9944d8c206bef9d407ce4396b5e6ce64b0d7",
-          "canonical_sha256": "85e2491b1813af617881c874e1ce5c823988852e4bc3a93d1ae9472142a75248",
+          "canonical_sha256": "23e94b8a8b4e9caff9db3e2f1286dc0c7aef1d7386fd7860016159631bd4467b",
           "media_files": 3,
           "media_sha256": "d3583210516d857e6f7c8c8c78a2c3e051d8fe31d001bb0f420c226bc5b39f6e",
           "scenario_keys_sha256": "e7d0d666d58604b23a8d3a8d8cd661b839265743501ad742225c3998a9ec7ffa",
@@ -148,6 +148,14 @@
             "external_taxon_links": {
               "rows": 1,
               "sha256": "92f49c96e79982c6c573ea7b5bef2c5271252810b2b5c96326ef34e7154af4db"
+            },
+            "field_capture_drafts": {
+              "rows": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "field_capture_idempotency": {
+              "rows": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
             },
             "geographic_places": {
               "rows": 289,
@@ -412,10 +420,10 @@
           "taxonomy.unresolved": 84
         },
         "baseline": {
-          "schema_revision": "20261129_0054",
+          "schema_revision": "20261205_0055",
           "volume": 420,
           "plan_sha256": "8a1da67623c1f9c77071cf39e9bd0346a72483fa2a71cf5f1438877eb81c8c3f",
-          "canonical_sha256": "b196faf60e289cdac1fa64a7e0abfd895bd1e64172db9f4d73abe97fc27e3e30",
+          "canonical_sha256": "c6a8eef766c29b59cc1ba11ff63dbce53961d14176dc1de3173dff6d014b325c",
           "media_files": 34,
           "media_sha256": "50894e8a2283bf88349875824e1d3615d70d15be2ff43f708038c72a715afb93",
           "scenario_keys_sha256": "f72fe62a3ec0bc139a4f6d18ba730e5218467d8a8fc98699214b38cfc5001971",
@@ -487,6 +495,14 @@
             "external_taxon_links": {
               "rows": 6,
               "sha256": "3a64355b3fd7b1fcbcce15a9b418946436c7f27e4475f7f3a7202740b4d1d24b"
+            },
+            "field_capture_drafts": {
+              "rows": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "field_capture_idempotency": {
+              "rows": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
             },
             "geographic_places": {
               "rows": 294,

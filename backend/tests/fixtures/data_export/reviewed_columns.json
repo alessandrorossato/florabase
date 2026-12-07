@@ -201,6 +201,24 @@
   "scientific_name",
   "taxonomic_status"
  ],
+ "field_capture_drafts": [
+  "captured_on_day",
+  "captured_on_month",
+  "captured_on_precision",
+  "captured_on_year",
+  "completed_record_id",
+  "completed_record_kind",
+  "coordinate_accuracy_m",
+  "created_at",
+  "created_by_user_id",
+  "id",
+  "latitude",
+  "longitude",
+  "notes",
+  "photo_attachment_id",
+  "status",
+  "updated_at"
+ ],
  "geographic_places": [
   "created_at",
   "id",

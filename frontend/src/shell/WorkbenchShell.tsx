@@ -15,7 +15,9 @@ import { OverflowMenu } from "../components/ReferenceUI";
 import { TaskDialog } from "../components/TaskDialog";
 import { ThemeControl } from "../components/ThemeControl";
 import { CommandPalette } from "./CommandPalette";
+import { useServerCapability } from "../mobile/capabilities";
 import { isNativeShell } from "../mobile/runtime";
+import { useOutboxWaitingCount } from "../field-capture/outbox/context";
 import { RecordSheet } from "./RecordSheet";
 import { SavedViewRemoval } from "./SavedViewRemoval";
 import {
@@ -345,6 +347,7 @@ export function WorkbenchShell({
   children: ReactNode;
 }) {
   const routeWorkspace = workspaceOf(section);
+  const outboxWaitingCount = useOutboxWaitingCount();
   // A panel choice lasts until the next navigation; then the panel shows the
   // workspace of the page that was opened.
   const [panelChoice, setPanelChoice] = useState<{
@@ -552,6 +555,11 @@ export function WorkbenchShell({
     tabs.current[next.id]?.focus();
   }
 
+  const hasFieldCapture = useServerCapability("field-capture");
+  const visibleCreateActions = hasFieldCapture
+    ? createActions
+    : createActions.filter(([, href]) => href !== "#/field-capture");
+
   const rawSettingsWorkspace = workspaces.find(
     (item) => item.id === "settings",
   );
@@ -715,7 +723,7 @@ export function WorkbenchShell({
                   className="wb-create"
                   aria-label={t("workbenchShell.create")}
                 >
-                  {createActions.map(([label, href, icon]) => (
+                  {visibleCreateActions.map(([label, href, icon]) => (
                     <a
                       key={href}
                       href={href}
@@ -814,6 +822,9 @@ export function WorkbenchShell({
           >
             <Icon name="journal" shell />
             {t("workbenchShell.record")}
+            {outboxWaitingCount > 0 && (
+              <span className="wb-outbox-badge">{outboxWaitingCount}</span>
+            )}
           </button>
         )}
         {primaryWorkspaces.map((workspace) => {

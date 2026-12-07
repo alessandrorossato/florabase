@@ -3,6 +3,7 @@
  * (`GET /api/v1/system/info`) before allowing mobile device sign-in.
  */
 
+import { REQUIRED_CAPABILITY } from "./capabilities";
 import {
   probeFlorabaseHealth,
   type HealthProbeErrorKind,
@@ -14,7 +15,7 @@ import { mobileCatalog } from "../i18n/catalogs/mobile";
 const t = getT(mobileCatalog);
 
 export const SUPPORTED_API_VERSION = 1;
-export const REQUIRED_CAPABILITY = "device-auth";
+export { REQUIRED_CAPABILITY };
 
 export interface ServerRuntimeConfig {
   mapOnlineEnabled: boolean;

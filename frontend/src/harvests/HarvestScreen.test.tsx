@@ -337,7 +337,7 @@ describe("Atomic Harvest form", () => {
               material_kind: "seed",
               quantity: {
                 kind: "weight",
-                value: "1e-10",
+                value: "0.0000000001",
                 unit: "kg",
                 is_approximate: true,
               },

@@ -23,6 +23,7 @@ from florabase.taxonomy.schemas import (
     TaxonomyLinkWrite,
     TaxonomyNode,
     TaxonomyNodeDetail,
+    TaxonomyRecheckAudit,
     TaxonomyRelated,
     TaxonomyTree,
 )
@@ -62,6 +63,7 @@ def confirm(
     source: WfoSource,
     *,
     method: TaxonomyConfirmMethod | None = None,
+    last_recheck: TaxonomyRecheckAudit | None = None,
 ) -> TaxonomyLink:
     metadata = source.metadata()
     nodes = source.hierarchy([payload.source_taxon_id])
@@ -96,9 +98,12 @@ def confirm(
         classification=classification,
         identity_updated_at=identity.updated_at,
         method=method,
+        last_recheck=last_recheck,
     ).model_dump(mode="json")
     if method is None:
         evidence_payload.pop("method", None)
+    if last_recheck is None:
+        evidence_payload.pop("last_recheck", None)
     link.evidence = evidence_payload
     link.confirmed_at = datetime.now(UTC)
     database.flush()

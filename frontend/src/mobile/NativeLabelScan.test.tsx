@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { AuthContext, type AuthContextValue } from "../auth/context";
 import { acquireTestAuth } from "../test/auth";
 import { NativeScanButton, NativeScanLayer } from "./NativeLabelScan";
+import { scanTargetToPhotoTarget, type ScanTarget } from "./scanActions";
 import { scanSession } from "./scanSession";
 
 const plantId = "0190d2a8-0000-7000-8000-000000000002";
@@ -295,4 +296,218 @@ test("Done or leaving the records ends the bench session", async () => {
   );
   expect(scanSession.get().route).toBeNull();
   expect(screen.queryByRole("region", { name: "Label scanning" })).toBeNull();
+});
+
+test.each([
+  [
+    "plant",
+    `#/plants/${plantId}`,
+    `/api/v1/collection-records/plant/${plantId}/photos/local`,
+  ],
+  [
+    "plant-group",
+    `#/plant-groups/${plantId}`,
+    `/api/v1/collection-records/plant_group/${plantId}/photos/local`,
+  ],
+  [
+    "seed-lot",
+    `#/seeds/${plantId}`,
+    `/api/v1/collection-records/seed_lot/${plantId}/photos/local`,
+  ],
+  [
+    "stored-material",
+    `#/harvests/${plantId}?inventory=${otherId}`,
+    `/api/v1/collection-records/harvest/${plantId}/photos/local`,
+  ],
+] as const)(
+  "post-scan Take photo uploads to the scanned %s record with optional caption",
+  async (_kind, route, expectedUploadPath) => {
+    const uploadedUrls: string[] = [];
+    fetch.mockImplementation((path: string, init?: RequestInit) => {
+      if (init?.method === "POST" && path.endsWith("/photos/local")) {
+        uploadedUrls.push(path);
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              id: "photo-1",
+              attachment_id: "att-1",
+              media_asset_id: "asset-1",
+              display_order: 0,
+              original_filename: "field.jpg",
+              media_type: "image/jpeg",
+              caption: "Bench photo",
+              attribution: null,
+              deletion_pending: false,
+              content_url: "/api/v1/attachments/att-1/content",
+              created_at: "2026-12-05T12:00:00Z",
+              updated_at: "2026-12-05T12:00:00Z",
+            }),
+            { status: 201, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            id: plantId,
+            label: "Scanned specimen",
+          }),
+          { headers: { "Content-Type": "application/json" } },
+        ),
+      );
+    });
+
+    act(() => {
+      scanSession.start(route);
+    });
+    render(
+      <AuthContext.Provider value={auth}>
+        <NativeScanLayer hash={route} onNavigate={vi.fn()} />
+      </AuthContext.Provider>,
+    );
+    const sheet = screen.getByRole("dialog", { name: "Label scanned" });
+    const cameraInput =
+      sheet.querySelector<HTMLInputElement>(
+        'input[type="file"][capture="environment"]',
+      ) ?? undefined;
+    expect(cameraInput).toBeDefined();
+    if (!cameraInput) throw new Error("expected camera input");
+
+    const user = userEvent.setup();
+    const photo = new File(
+      [new Uint8Array([0xff, 0xd8, 0xff, 0xd9])],
+      "field.jpg",
+      {
+        type: "image/jpeg",
+      },
+    );
+    await user.upload(cameraInput, photo);
+    await user.type(
+      within(sheet).getByLabelText("Caption (optional)"),
+      "Bench photo",
+    );
+    await user.click(within(sheet).getByRole("button", { name: "Save photo" }));
+
+    expect(
+      await within(sheet).findByText("Photo added to this record."),
+    ).toBeVisible();
+    expect(uploadedUrls).toEqual([expectedUploadPath]);
+    expect(
+      within(sheet).getByRole("button", { name: "Scan next label" }),
+    ).toBeVisible();
+  },
+);
+
+test("post-scan Take photo retries on upload failure and rejects unsupported targets", async () => {
+  expect(
+    scanTargetToPhotoTarget({
+      kind: "stored-material",
+      noun: "Stored material",
+      recordId: otherId,
+      apiPath: `/api/v1/harvests/${plantId}`,
+    }),
+  ).toBeNull();
+  expect(
+    scanTargetToPhotoTarget({
+      kind: "unknown" as ScanTarget["kind"],
+      noun: "Unknown",
+      recordId: plantId,
+      apiPath: "/api/v1/unknown",
+    }),
+  ).toBeNull();
+
+  let attempt = 0;
+  fetch.mockImplementation((path: string, init?: RequestInit) => {
+    if (init?.method === "POST" && path.endsWith("/photos/local")) {
+      attempt += 1;
+      if (attempt === 1) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ detail: "Unavailable" }), {
+            status: 503,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            id: "photo-1",
+            attachment_id: "att-1",
+            media_asset_id: "asset-1",
+            display_order: 0,
+            original_filename: "field.jpg",
+            media_type: "image/jpeg",
+            caption: null,
+            attribution: null,
+            deletion_pending: false,
+            content_url: "/api/v1/attachments/att-1/content",
+            created_at: "2026-12-05T12:00:00Z",
+            updated_at: "2026-12-05T12:00:00Z",
+          }),
+          { status: 201, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+    }
+    return Promise.resolve(
+      new Response(JSON.stringify({ id: plantId, label: "Bench 3 basil" }), {
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+  });
+
+  act(() => {
+    scanSession.start(`#/plants/${plantId}`);
+  });
+  render(
+    <AuthContext.Provider value={auth}>
+      <NativeScanLayer hash={`#/plants/${plantId}`} onNavigate={vi.fn()} />
+    </AuthContext.Provider>,
+  );
+  const sheet = screen.getByRole("dialog", { name: "Label scanned" });
+  const cameraInput =
+    sheet.querySelector<HTMLInputElement>('input[type="file"]');
+  if (!cameraInput) throw new Error("expected camera input");
+
+  const user = userEvent.setup();
+  const photo = new File(
+    [new Uint8Array([0xff, 0xd8, 0xff, 0xd9])],
+    "field.jpg",
+    {
+      type: "image/jpeg",
+    },
+  );
+  await user.upload(cameraInput, photo);
+  await user.click(within(sheet).getByRole("button", { name: "Save photo" }));
+
+  const retryButton = await within(sheet).findByRole("button", {
+    name: "Retry photo",
+  });
+  await user.click(retryButton);
+  expect(
+    await within(sheet).findByText("Photo added to this record."),
+  ).toBeVisible();
+  expect(attempt).toBe(2);
+});
+
+test("field_capture launcher shortcut navigates to #/field-capture?camera=1", async () => {
+  (globalThis as CapacitorWindow).Capacitor = {
+    isNativePlatform: () => true,
+    Plugins: {
+      QrScanner: {
+        scan,
+        openAppSettings,
+        consumeLaunchAction: () => Promise.resolve({ action: "field_capture" }),
+      },
+    },
+  };
+  const onNavigate = vi.fn();
+  render(
+    <AuthContext.Provider value={auth}>
+      <NativeScanLayer hash="#/dashboard" onNavigate={onNavigate} />
+    </AuthContext.Provider>,
+  );
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(onNavigate).toHaveBeenCalledWith("#/field-capture?camera=1");
 });

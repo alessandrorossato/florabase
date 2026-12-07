@@ -214,18 +214,25 @@ pasted label links, USB scanners).
   required="false"`). Denied once: a message asks to tap Scan again. Permanently denied: the app
   shows **Open Android settings** (app details page) and does not re-prompt in a loop. No camera:
   the user is pointed to typing or pasting the label link.
-- **Entry points:** **Record → Open a label → Scan label**, and the static launcher shortcut
-  **Scan label** (long press on the icon, `res/xml/shortcuts.xml`). The shortcut carries only the
-  fixed action `io.github.alessandrorossato.florabase.SCAN_LABEL`, never a URL or record id; it only
-  opens the scanner. `QrScanActivity` is `exported="false"`. If the app is signed out, the scanner
-  opens right after sign-in. Because `MainActivity` is the exported launcher activity, another app
-  could send the same action and make Florabase show its scanner; the user sees the full-screen
-  camera, and a result can only navigate in-app through `labelRoute()`.
+- **Entry points:** **Record → Open a label → Scan label**, and the static launcher shortcuts
+  (long press on the icon, `res/xml/shortcuts.xml`):
+  - **Scan label** (`io.github.alessandrorossato.florabase.SCAN_LABEL`, data-free): opens the
+    scanner (`QrScanActivity` is `exported="false"`).
+  - **Field capture** (`io.github.alessandrorossato.florabase.FIELD_CAPTURE`, data-free,
+    `FIELD-CAPTURE-001`): opens `#/field-capture?camera=1`, strips `camera=1` with
+    `history.replaceState` after consuming it (so reload/Back do not retry), and shows a
+    full-width, auto-focused **Take photo** button first so one tap opens the camera input.
+  If the app is signed out, either shortcut action is held in `QrScannerPlugin` until sign-in
+  completes. Because `MainActivity` is the exported launcher activity, another app could send the
+  same action; **Scan label** only opens the scanner and navigates in-app through `labelRoute()`,
+  and **Field capture** only opens `#/field-capture`.
 - **Known limit:** for a stored-material label the sheet checks that the Harvest exists, not the
   inventory row; a deleted inventory row under an existing Harvest is reported by the record page.
 - **After a scan:** the record opens with a **Label scanned** sheet (quick actions from the Record
-  sheet's per-record list, without lineage, plus **Move…** for Plants, Plant groups, Seed lots and
-  Stored material, which opens the shared MOVE-001 dated Move dialog) and a **Scan next label** bar
+  sheet's per-record list, without lineage, **Move…** for Plants, Plant groups, Seed lots and
+  Stored material, and **Take photo** for Plants, Plant groups, Seed lots and Harvest-backed Stored
+  material derived from `uploadCollectionPhoto` — opening the camera input with optional caption,
+  Retry on failure, and **Scan next label** on success) and a **Scan next label** bar
   for bench work. The sheet
   reads the record once with the same API as the record page to show its name, and reports a label
   from another instance or a deleted record as *"This label does not match a record on <host>"*.
@@ -268,6 +275,28 @@ pasted label links, USB scanners).
 - **PWA Web Share Target (follow-up):** Receiving shares in the installed browser PWA requires a
   service-worker `POST` handler, which conflicts with the current SW invariants; it is deferred as
   a follow-up.
+
+## Offline field capture outbox (`FIELD-OUTBOX-001`)
+
+- **Shared IndexedDB queue:** Field captures and **Save for later** drafts queue in WebView
+  IndexedDB (`florabase-field-outbox`) with zero native plugins, using the exact same shared code
+  as the PWA. Photo bytes are validated (`<= 25 MiB`, JPEG/PNG/WebP), materialized into standalone
+  `Blob`s in a separate `photos` store inside one atomic transaction, and temporary camera files
+  under `files/Pictures/JPEG_*.jpg` are cleaned up right after commit.
+- **Cold-starting with no signal:** Because Capacitor bundles `frontend/dist` locally, the Android
+  app can be launched (including via the **Field capture** launcher shortcut) or reopened after
+  process death while completely offline. When a saved server URL, a stored bearer token in
+  `SecureTokenStore`, and cached non-secret session/capability metadata exist and
+  `/api/v1/system/info` or `/api/v1/auth/session` fails strictly with a network error (never on
+  `401`, other HTTP errors, or incompatibility), the app enters an `offline` state with the auth
+  request gate locked (`capability.isAuthorized() === false`), allowing only **Field capture** and
+  **Waiting to send** until a live `getSession()` succeeds. Cached metadata is cleared immediately
+  on `401`, sign-out, or server change, while unsent outbox entries are preserved under their
+  original `(serverUrl, userId)` scope and guarded by a confirmation dialog before sign-out or
+  server change.
+- **Local GPS metadata until upload:** Queued photos keep their original EXIF/GPS metadata inside
+  IndexedDB until upload completes and the server strips location metadata losslessly; the local
+  photo `Blob` is deleted immediately once uploaded.
 
 ## Reminders (local Schedule notifications)
 
@@ -382,6 +411,14 @@ It **never** disables TLS verification, never accepts arbitrary self-signed cert
 4. **Verify in Florabase:** Open the Florabase Android app and enter `https://<your-nas-hostname>`. The health check will succeed using your user-installed CA.
 
 If the CA is missing or the leaf cert does not match the hostname, onboarding surfaces a distinct **Certificate not trusted** error pointing back to this guide.
+
+## Field capture location permissions & privacy (`FIELD-CAPTURE-001`)
+
+- **F-Droid clean:** Field capture uses standard `navigator.geolocation` inside the Capacitor WebView (`https://localhost`) with zero Google Play Services and zero `@capacitor/geolocation`.
+- **Manifest permissions:** `AndroidManifest.xml` declares `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION` alongside optional hardware features (`android.hardware.location`, `android.hardware.location.gps`, `required="false"`). `ACCESS_BACKGROUND_LOCATION` is forbidden and enforced by `MobileReleaseContract`.
+- **When requested:** Location is requested only when the user opens **Field capture** (`#/field-capture`) or taps **Use my position** — never at app startup or in the background.
+- **Storage & EXIF:** Coordinates are stored solely on `provenance_sites` in the self-hosted PostgreSQL database. Field-capture photos have EXIF GPS, XMP, and IPTC location metadata stripped losslessly before storage, and derivatives never carry GPS.
+- **Older server compatibility:** The Android app checks `capabilities` from `GET /api/v1/system/info` on startup and refreshes them when returning to the foreground or reconnecting. Against an older server that does not advertise `field-capture`, the app hides Field capture links from **+ New**, **Record**, and the command palette, and opening the **Field capture** launcher shortcut or `#/field-capture` shows a short *"Your Florabase server (<version>) does not support Field capture yet. Update the server to use it."* notice with a **Back to home** button while the rest of the app continues working normally. If a server advertises `field-capture` without `field-capture-drafts`, Field capture works while **Save for later** and **To complete** are hidden (and `#/field-capture/drafts` shows the update-server notice). Post-scan **Take photo** uses the standard photo upload endpoint and remains available. Once the server is upgraded, returning to the app picks up the new capabilities automatically without reinstalling.
 
 ## Debugging tips
 

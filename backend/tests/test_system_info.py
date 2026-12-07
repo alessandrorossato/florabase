@@ -36,7 +36,7 @@ def test_system_info_returns_compatibility_contract_without_secrets() -> None:
         "server_version": __version__,
         "api_version": 1,
         "min_client_version": "0.1.0-beta.8",
-        "capabilities": ["device-auth"],
+        "capabilities": ["device-auth", "field-capture", "field-capture-drafts"],
         "runtime_config": {
             "map_online_enabled": False,
             "map_tile_url": None,
@@ -46,6 +46,46 @@ def test_system_info_returns_compatibility_contract_without_secrets() -> None:
     serialized = response.text.lower()
     for forbidden in ("postgresql", "database", "secret", "origin", "password"):
         assert forbidden not in serialized
+
+
+def test_frontend_checked_capabilities_are_advertised_by_server() -> None:
+    import json
+    import re
+    from pathlib import Path
+    from typing import get_args
+
+    from florabase.api.system import SERVER_CAPABILITIES, ServerCapability
+
+    # Every capability in the OpenAPI enum (other than runtime demo-readonly) must be
+    # advertised in SERVER_CAPABILITIES, and backend/openapi.json must stay in sync.
+    enum_values = set(get_args(ServerCapability))
+    assert enum_values == set(SERVER_CAPABILITIES) | {"demo-readonly"}
+
+    openapi_path = Path(__file__).resolve().parents[1] / "openapi.json"
+    openapi = json.loads(openapi_path.read_text(encoding="utf-8"))
+    openapi_enum = set(
+        openapi["components"]["schemas"]["SystemInfoResponse"]["properties"]["capabilities"][
+            "items"
+        ]["enum"]
+    )
+    assert openapi_enum == enum_values
+
+    # On host checkouts where frontend/ is adjacent to backend/, also verify the
+    # frontend's shared SERVER_CAPABILITIES list directly against the backend tuple.
+    capabilities_ts = (
+        Path(__file__).resolve().parents[2] / "frontend" / "src" / "mobile" / "capabilities.ts"
+    )
+    if capabilities_ts.is_file():
+        source = capabilities_ts.read_text(encoding="utf-8")
+        match = re.search(
+            r"export const SERVER_CAPABILITIES\s*=\s*\[(.*?)\]\s*as const",
+            source,
+            re.DOTALL,
+        )
+        assert match is not None, "SERVER_CAPABILITIES const array not found in capabilities.ts"
+        frontend_capabilities = re.findall(r'"([^"]+)"', match.group(1))
+        assert frontend_capabilities, "SERVER_CAPABILITIES in capabilities.ts must not be empty"
+        assert set(frontend_capabilities) <= set(SERVER_CAPABILITIES)
 
 
 def test_system_info_returns_configured_map_runtime_config() -> None:

@@ -2,6 +2,241 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), and milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-07 — FIELD batch integration (`ci/batch-field`, beta.13)
+
+- Integrated five gated sources on `origin/main` `b5a1d7c5`, in merge order: DEPS-2026-12
+  (`fix/deps-2026-12` `bb0e5936`), TAXONOMY-004 (`feat/taxonomy-004-recheck` `561df71e`),
+  FIELD-CAPTURE-001 (`feat/field-capture-001` `1b7d1ff1`), FIELD-OUTBOX-001
+  (`feat/field-outbox-001` `3979ee15`, stacked on FIELD-CAPTURE-001 and containing the deps merge
+  for `frontend/package.json` and `frontend/pnpm-lock.yaml`) and REHEARSAL-PG-001
+  (`fix/rehearsal-published-postgres` `d5571e52`, release rehearsal reuses the published
+  PostgreSQL image).
+- The first candidate's PR #251 was closed: its required `rehearse` check failed on a PostgreSQL
+  rebuild drift of the already-published `18.6-alpine-florabase.7`, which REHEARSAL-PG-001 fixes.
+- One Alembic migration: `20261205_0055_field_captures` (FIELD-CAPTURE-001: idempotency ledger,
+  `field_capture_drafts`, provenance-site coordinate index).
+- Evidence: [wf-04-batch-field.md](release/evidence/wf-04-batch-field.md); manifest
+  [batch-field.json](release/evidence/batches/batch-field.json).
+
+## 2026-12-07 — Rehearsal reuse of published PostgreSQL image (`fix/rehearsal-published-postgres`)
+
+- On `fix/rehearsal-published-postgres` from `main` `b5a1d7c5` (FIELD batch base; writer
+  `neon-rehearsal-pg`; no product code or migration).
+- Root cause: `scripts/publish-beta-images.py` in rehearsal mode always rebuilt PostgreSQL in a
+  disposable registry and required the rebuilt digest to match `release/inputs.json`, even when the
+  pinned version (`18.6-alpine-florabase.7`, published 2026-12-05 in `v0.1.0-beta.12`) was already
+  published in GHCR. Upstream Alpine package republishes at the same version caused `rehearse` to
+  fail on PRs (e.g. run `47776392105` on batch PR #251).
+- Changes:
+  - `scripts/publish-beta-images.py`: added anonymous pull-only GHCR lookup
+    (`published_postgres_status`) and `copy_published_postgres`. In rehearsal mode, when the pinned
+    PostgreSQL version is already published in GHCR, rehearsal copies it by its pinned
+    `index_digest` into the disposable registry, verifies both `index_digest` and `platform_digest`
+    against `release/inputs.json`, and runs Trivy/SBOM/smoke on those exact bytes without
+    rebuilding. When the version is absent (a new `.N`), rehearsal keeps the existing rebuild and
+    reproducibility gate. GHCR errors, digest mismatches, or missing pinned digests fail closed
+    without falling back to a rebuild.
+  - `scripts/beta_release.py` and `.github/workflows/postgres-reproducibility.yml`: added
+    `postgres-identity --report-drift` (prints drifted digests and `/lib/apk/db/installed` package
+    checksums without failing) and a separate non-required informational workflow
+    `postgres-reproducibility.yml` on `schedule` (weekly) and `workflow_dispatch` so
+    published-identity reproducibility never blocks PRs (`.github/workflows/beta-release-rehearsal.yml`
+    unchanged).
+  - `scripts/test-beta-images.py`: added unit tests covering published-copy (no rebuild),
+    absent-rebuild, GHCR error fail-closed, and published digest mismatch fail-closed.
+  - Docs: updated [postgresql-image.md](security/beta-distribution-001/postgresql-image.md),
+    [release-publication-preflight.md](security/beta-distribution-001/release-publication-preflight.md)
+    (including the operator rule never to add ruleset `bypass_actors`), and
+    [alpine-openssl-busybox-2026-12/README.md](security/beta-security-001/alpine-openssl-busybox-2026-12/README.md).
+
+## 2026-12-06 — Offline outbox for field captures and drafts (`FIELD-OUTBOX-001`)
+
+- On `feat/field-outbox-001` from `feat/field-capture-001` (`1b7d1ff1`; writer
+  `neon-field-outbox-001`; zero backend or schema changes; `FIELD-OUTBOX-001` registered right
+  after `FIELD-CAPTURE-001` in `docs/features.json` as `implemented` and in
+  `docs/release/scope-v1.json` as `best-effort`;
+  [ADR 0019](decisions/0019-field-capture-offline-outbox.md),
+  [guide](features/collection/field-capture.md),
+  [user guide](user-guide/daily-use.md),
+  [mobile](operate/mobile.md),
+  [PWA](operate/pwa.md)).
+- Shared IndexedDB outbox (`frontend/src/field-capture/outbox/{types,db,lock,sender,context,OutboxProvider}.ts[x]`):
+  - Zero-plugin IndexedDB (`florabase-field-outbox` v1) with separate `entries`, `photos` (raw
+    `ArrayBuffer` + MIME reconstructed to `Blob`), `references`, and `meta` stores scoped strictly
+    by `(serverUrl, userId)` and re-checked before every HTTP call; atomic entry+photo write,
+    `navigator.storage.persist()` best-effort, `QuotaExceededError` sent-row prune + retry without
+    losing form state, and `validateImageFile` + `cleanupCapturedPhotoIfNative` integration.
+  - Shared capture/draft sender with Web Locks (`ifAvailable: true`) + atomic IDB lease fallback
+    (45 s TTL) and `BroadcastChannel` sync; crash recovery for stuck `sending` entries (`pending`
+    or `photo_pending`); bounded timeouts (15 s create, 60 s photo) queueing on network/timeout
+    with the same `Idempotency-Key` (never queueing on 4xx); exponential backoff on network/5xx
+    (escalating `503 taxonomy_unavailable` to `needs_attention` after 24 h); `401` pause +
+    same-scope resume; `409`/`422`/`404`/`410` `needs_attention` handling; native missing-capability
+    hold; metadata-only `sent` retention (24 h, max 20/scope, excluded from badges, photo deleted
+    immediately).
+- Offline form, UI, PWA prefetch & Android offline cold start:
+  - `FieldCaptureScreen` loads cached slim references (or free-text empty-list fallback with
+    optional location), scopes `sessionStorage` text drafts by `(serverUrl, userId)`, supports
+    `?outbox=<id>` edit with key rotation, and links to `FieldOutboxScreen` (`#/field-capture/outbox`).
+  - Waiting badges in `FieldCaptureScreen`, `RecordSheet`, and mobile bottom bar **Record**, plus a
+    waiting-drafts banner in `FieldCaptureDraftsScreen`; sign-out, server-change, and forget-server
+    confirm dialogs warn with the unsent count and **Cancel** without deleting unsent entries.
+  - PWA keeps `/sw.js` and `PWA-001` invariants untouched while prefetching Field capture, To
+    complete, and Outbox chunks once signed in. Android supports offline cold start from cached
+    non-secret session/capability metadata strictly on network errors with a locked auth gate
+    (`capability.isAuthorized() === false`), allowing only Field capture and Outbox until live
+    `getSession()` succeeds.
+- Added `fake-indexeddb@6.2.9` as a pinned `devDependency` in `frontend/package.json` +
+  `frontend/pnpm-lock.yaml` (zero production bundle impact) and Vitest suites in
+  `outboxStore.test.ts`, `outboxSender.test.ts`, `FieldCaptureOutbox.test.tsx`, and
+  `offlineAuthAndSignOut.test.tsx`.
+
+## 2026-12-06 — Bulk taxonomy recheck ("Recheck all") (`TAXONOMY-004`)
+
+- On `feat/taxonomy-004-recheck` from `origin/main` `b5a1d7c5` (writer `neon-taxonomy-004`; no
+  Alembic migration; `TAXONOMY-004` registered right after `TAXONOMY-003` in `docs/features.json`
+  as `implemented` and in `docs/release/scope-v1.json` as `best-effort`; documented in
+  [collection-taxonomy.md](features/explore/collection-taxonomy.md)).
+- **Backend**:
+  - Added synchronous `POST /api/v1/taxonomy/recheck/preview` (owner-only) and
+    `POST /api/v1/taxonomy/recheck/apply` (owner + CSRF) in `backend/src/florabase/taxonomy/api.py`,
+    backed by `backend/src/florabase/taxonomy/recheck.py` and schemas in
+    `backend/src/florabase/taxonomy/schemas.py`.
+  - Reuses `florabase.botanical_matching` (`discover_and_classify` + shared
+    `is_synthetic_golden_candidate` extracted in `botanical_matching/classifier.py` and reused by
+    `reference_catalog/bulk.py`), `taxonomy.service.confirm`, and
+    `native_range_enrichment.service.{confirm_link,propose,apply}`.
+  - Produces orthogonal per-identity outcomes (`ok`, `refresh`, `link`, `wcvp`, `review`,
+    `unavailable`) with a 5,000-identity cap (HTTP 409 suggesting `represented` when `"all"`
+    exceeds the cap), stateless 15-minute HMAC confirmation token bound to session, snapshot
+    checksums, and canonical actions, and per-identity commit with canonical lock ordering
+    (`GeographicPlace` before `BotanicalIdentity`).
+  - Preserves existing `evidence.method` on `refresh` while recording `evidence.last_recheck`
+    (`method: "bulk_recheck"`, timestamp, WFO version); writes `method: "bulk_recheck"` only on
+    new `link` confirmations; never mutates names, merges identities, deletes links, or overwrites
+    non-empty native ranges (ADR 0016); reports `wcvp_follow_up_count` after Apply; refused in
+    `FLORABASE_DEMO_READONLY=true`.
+  - Regenerated `backend/openapi.json` and `frontend/src/api/schema.d.ts` (`make api-check` clean).
+- **Frontend**:
+  - Added `frontend/src/taxonomy/TaxonomyRecheckDialog.tsx` and API client helpers in
+    `frontend/src/taxonomy/api.ts` (scope summary, counts, outcome toggles, expandable review list
+    with `#/botanical-identities/<id>?tab=taxonomy` deep links, 250-row client chunking for large
+    collections, and post-apply WCVP follow-up **Recheck again** flow).
+  - Wired **Recheck all** buttons in `frontend/src/taxonomy/TaxonomyScreen.tsx` (`scope:
+    "represented"`) and `frontend/src/settings/DataSourcesScreen.tsx` (`scope: "all"`, when WFO is
+    available), hidden in demo read-only mode, with EN catalog entries in
+    `frontend/src/i18n/locales/en/{taxonomy,settings}.json`.
+- **Tests & checks**:
+  - Backend: `ruff check .`, `ruff format --check .` (545 files), `mypy` (483 files), full unit
+    suite `pytest --ignore=tests/integration` (1,631 passed, 90.10% coverage including new
+    `backend/tests/test_taxonomy_recheck_unit.py`), and PostgreSQL integration tests
+    `./scripts/test-integration.sh` on `test_taxonomy_recheck_integration.py` (3 passed) plus
+    `test_taxonomy.py` and `test_reference_catalog_integration.py` (11 passed).
+  - Frontend: `tsc -b`, `eslint . --max-warnings 0`, `prettier --check .`, and full Vitest suite
+    (187 files / 1,753 tests passed including new
+    `frontend/src/taxonomy/TaxonomyRecheckDialog.test.tsx`).
+  - Repo & contract checks: `make api-check`, `scripts/check-features.py` (225 features),
+    `scripts/check-doc-links.py` (460 docs), `scripts/test-verification-impact.py` (46 passed),
+    `scripts/test-beta-runtime.py` (23 passed), and `git diff --check`.
+  - Registered new test files in `scripts/verification-impact.json`.
+- **Review delta**:
+  - Added optional `identity_ids` subset filtering on `TaxonomyRecheckApplyRequest` (excluded from
+    the HMAC token so chunked apply verifies the full reviewed `actions` list and never re-runs
+    preview mid-apply); on HTTP 409 during chunked apply, the dialog stops, displays partial
+    totals applied so far, and offers a **Recheck again** retry.
+  - Required `identity_name_matches` on every `refresh` in `_evaluate_existing_wfo_link`, routing
+    renamed WFO taxa to `review` (`identity_name_differs`).
+  - Hardened WCVP apply so unexpected native-range apply errors after committing the WCVP link
+    report `status = "applied"` with an explanatory message instead of `failed`; clarified the `ok`
+    outcome wording in [collection-taxonomy.md](features/explore/collection-taxonomy.md).
+  - Measured `preview_recheck` wall time against real WFO 2026-06 + WCVP v16 SQLite: Golden/UAT
+    `smoke` (`n = 22`) 409.8 ms cold / 5.8 ms warm; `comprehensive` (`n = 127`) 64.2 ms cold /
+    17.8 ms warm.
+
+## 2026-12-06 — Dependabot sweep 2026-12 (`fix/deps-2026-12`)
+
+- Consolidated Dependabot PRs #249, #235, and #219 (`setuptools` `84.2.1`, `fastapi` `0.165.0`, `httpx` `0.29.0`, `uvicorn` `0.55.0`, `ruff` `0.17.6`, frontend lint/build/test devDependencies), regenerated all three lockfiles via `make dependency-update`, fixed `EvidenceTiles.test.ts` for `@typescript-eslint/no-unsafe-class-instance-assignment` and two `user-event` 14.6.14 numeric-input expectations, and recorded findings in [dependency-maintenance-baseline.md](develop/dependency-maintenance-baseline.md#dependabot-sweep-2026-12).
+
+## 2026-12-05 — Idempotent field capture (`FIELD-CAPTURE-001`)
+
+- On `feat/field-capture-001` from `origin/main` `b5a1d7c5` (`v0.1.0-beta.12`; writer
+  `neon-field-capture-001`; `FIELD-CAPTURE-001` registered right after `QUICK-ADD-001` in
+  `docs/features.json` as `implemented` and in `docs/release/scope-v1.json` as `best-effort`;
+  [ADR 0018](decisions/0018-field-capture.md),
+  [guide](features/collection/field-capture.md)).
+- Migration `20261205_0055_field_captures.py` (`down_revision = "20261129_0054"`) adds
+  `field_capture_idempotency` (per-user 90-day idempotency ledger with unique `(user_id,
+  idempotency_key)`, expiry index, `record_kind` supporting `'draft'`, and CHECK constraints;
+  excluded from `DATA-EXPORT-001` in `data_export/registry.py`), `field_capture_drafts` (exported in
+  `data_export/registry.py` dropping `created_by_user_id` for `_OWNER`, reviewed in
+  `tests/fixtures/data_export/reviewed_columns.json`), and partial coordinate index
+  `ix_provenance_sites_coordinates`. Golden `smoke` and `comprehensive` baseline pins refreshed
+  for `20261205_0055`.
+- Backend (`backend/src/florabase/field_captures/`, `quick_add/service.py`,
+  `attachments/storage.py`, `collection_photos/primary.py`, `media/service.py`, `core/cors.py`,
+  `main.py`, `api/router.py`):
+  - `POST /api/v1/field-captures` (JSON + required `Idempotency-Key`, allowed in both
+    `CORSMiddleware` and `NativeAppCorsMiddleware`): acquires `pg_advisory_xact_lock` before fresh
+    idempotency lookup (90-day retention, bounded opportunistic pruning, `409` on key/payload
+    conflict, `replayed: boolean` in JSON body), requires client-supplied day-precision
+    `captured_on` (`<= UTC today + 1 day`), resolves identity via shared
+    `quick_add.service.resolve_identity` (including offline exact-match reuse), reuses a nearby
+    `ProvenanceSite` within `min(accuracy, 100 m)` or exact 6-decimal match for manual coordinates
+    (default name `Field site YYYY-MM-DD` / `#N`, never embedding coordinates), attaches an inline
+    ITF2 `W` acquisition, and creates `seed_lot`, `vegetative_lot`, `plant`, or `plant_group`
+    through the existing domain services with matching initial identification and `created_by`
+    side effects.
+  - `POST /api/v1/field-captures/{capture_id}/photo`: idempotent photo attach and primary-photo
+    designation (`404` for unknown/foreign captures, `409 capture_photo_conflict`, and `410
+    capture_record_gone` when the target record was deleted), with lossless location metadata
+    stripping (`exif_strip.py`: JPEG pre-SOS segment rewrite preserving minimal `Orientation`
+    `APP1` in place, dropping `APP2` `MPF\x00` and secondary/trailing data past the primary EOI
+    `FF D9`, keeping byte-identical DCT pixels; WebP RIFF `EXIF`/`XMP ` chunk drop + `VP8X` flag
+    clear; PNG re-encode only when metadata chunks exist). Derivatives carry zero EXIF/GPS.
+  - Save-for-later drafts (`POST/GET /api/v1/field-captures/drafts`, `GET /drafts/{id}`,
+    `POST /drafts/{id}/photo`, `POST /drafts/{id}/complete-new`, `POST /drafts/{id}/attach`,
+    `POST /drafts/{id}/discard`): idempotent open draft creation with client `captured_on` and
+    optional position/notes, lossless EXIF-stripped photo upload with thumbnail URL, `complete-new`
+    inheriting/overriding draft values and moving photo as primary via shared capture logic,
+    `attach` linking to any `uploadCollectionPhoto` `TargetType` without changing provenance or
+    overwriting existing primary, `discard` deleting unreferenced asset/attachment/file, `404` for
+    foreign drafts, and `409` for non-open drafts; `delete_asset` refuses while referenced by an
+    open draft.
+  - Regenerated `backend/openapi.json` and `frontend/src/api/schema.d.ts`.
+- Frontend (`frontend/src/field-capture/`, `frontend/src/i18n/locales/en/{fieldCapture,mobile}.json`,
+  `frontend/src/shell/{RecordSheet.tsx,navigation.ts}`, `frontend/src/components/{Icon.tsx,navigationIcons.ts}`,
+  `frontend/src/mobile/{NativeLabelScan.tsx,qrScanner.ts,scanActions.ts}`, `frontend/src/App.tsx`):
+  - Mobile-first `#/field-capture` and desktop/mobile **To complete** (`#/field-capture/drafts`)
+    screens reachable from the Record sheet and New menu (one UI codebase for PWA and Android
+    WebView, zero native static imports in web bundle): `<input type="file" accept="image/*"
+    capture="environment">`, focused full-width `Take photo` button first when opened with
+    `camera=1` (stripping `camera=1` via `history.replaceState` after consuming), secondary
+    `Save for later` (photo or position, no material/species needed), badge-counted `To complete`
+    link and responsive draft cards with `Create new item`, `Attach to existing record` (search +
+    lazy native label scan), and confirmed `Discard`.
+  - Camera shortcuts addendum (native Android): `"Take photo"` action in post-scan
+    `NativeLabelScan` sheet for OpenAPI-supported targets (`plant`, `plant_group`, `seed_lot`,
+    `harvest`-backed `stored-material`) with optional caption and in-memory retry; launcher
+    shortcut `FIELD_CAPTURE` (`mobile/android/.../shortcuts.xml`, `QrScannerPlugin.java`,
+    `qrScanner.ts`) alongside `SCAN_LABEL`, opening `#/field-capture?camera=1`.
+- Android (`mobile/android/app/src/main/AndroidManifest.xml`, `shortcuts.xml`,
+  `QrScannerPlugin.java`, `scripts/test-beta-runtime.py`, `docs/operate/mobile.md`,
+  `docs/user-guide/{daily-use,finding-things-and-labels}.md`): declared `ACCESS_FINE_LOCATION`,
+  `ACCESS_COARSE_LOCATION`, and optional location hardware features (zero `@capacitor/geolocation`
+  or Play Services); added `FIELD_CAPTURE` launcher shortcut (main + `.debug`) and updated
+  `MobileReleaseContract`.
+- Follow-up: regular record photos, including `MOBILE-006` "Take photo", still keep EXIF GPS on
+  the stored original; a global policy is a later decision.
+- Checks: `make format-check`, `make lint` (`ruff` + `eslint --max-warnings 0`), `make typecheck`
+  (`mypy` 488 files + `tsc -b`), `make api-check`, full backend unit suite (1,638 passed, 4
+  skipped, 975 deselected, 90.09% coverage), full frontend Vitest suite (189 files, 1,773
+  passed), PostgreSQL integration suites `tests/integration/test_field_captures.py` (9 passed,
+  including downgrade/upgrade and real multi-connection concurrency) and `tests/integration/test_data_export.py`
+  (14 passed), `check-features.py` (225 features), `make doc-links` (462 documents), and
+  `make test-beta-runtime` (23 tests). Pending: independent review, host device/emulator check +
+  `exiftool` pass (no `adb`/`emulator`/`exiftool` on this host), and canonical FULL
+  `make feature-verify`.
+
 ## 2026-12-05 — v0.1.0-beta.12 release preparation
 
 - On `docs/release-beta-12` from `origin/main` `7aad81fd` (writer `neon-release-beta12`; no product

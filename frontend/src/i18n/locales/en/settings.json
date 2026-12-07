@@ -87,6 +87,7 @@
   "dataSourcesScreen.perDataset": "Per dataset",
   "dataSourcesScreen.provenanceOnEveryValueWhich": "Provenance on every value: which source, which release, and when it was confirmed.",
   "dataSourcesScreen.publicDomain": "Public domain",
+  "dataSourcesScreen.recheckAll": "Recheck all",
   "dataSourcesScreen.referenceIndexStatus": "Reference index status",
   "dataSourcesScreen.referenceLinksOnBotanicalIdentities": "Reference links on botanical identities and occurrence evidence for one identity at a time",
   "dataSourcesScreen.reversibleBulkInputPreviewValidate": "Reversible bulk input: preview, validate and report before writing, as the CSV import already does.",

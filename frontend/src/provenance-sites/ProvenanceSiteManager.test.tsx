@@ -191,7 +191,7 @@ test("creates, edits, and deletes a path-aware ProvenanceSite", async () => {
   expect(JSON.parse(requestBody(post?.init))).toMatchObject({
     geographic_place_id: world.id,
     latitude: "38.166667",
-    longitude: "13.35",
+    longitude: "13.350000",
     coordinate_accuracy_m: "25.5",
   });
   expect(new Headers(post?.init?.headers).get("X-CSRF-Token")).toBe("csrf");

@@ -1489,6 +1489,170 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/field-captures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Field Capture
+         * @description Create a field-captured material, identity, provenance site and W acquisition atomically.
+         */
+        post: operations["createFieldCapture"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/field-captures/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Field Capture Drafts
+         * @description List open save-for-later drafts for the current owner with thumbnail URLs.
+         */
+        get: operations["listFieldCaptureDrafts"];
+        put?: never;
+        /**
+         * Post Field Capture Draft
+         * @description Create an open save-for-later field capture draft idempotently.
+         */
+        post: operations["createFieldCaptureDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/field-captures/drafts/{draft_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Field Capture Draft Detail
+         * @description Fetch a single field capture draft owned by the current user.
+         */
+        get: operations["getFieldCaptureDraft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/field-captures/drafts/{draft_id}/attach": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Attach Field Capture Draft
+         * @description Attach an open draft's photo to an existing collection record without altering provenance.
+         */
+        post: operations["attachFieldCaptureDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/field-captures/drafts/{draft_id}/complete-new": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Complete Field Capture Draft
+         * @description Complete an open draft as a new material/identity/site/acquisition and move its photo.
+         */
+        post: operations["completeFieldCaptureDraftAsNew"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/field-captures/drafts/{draft_id}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Discard Field Capture Draft
+         * @description Discard an open draft and delete its unreferenced photo.
+         */
+        post: operations["discardFieldCaptureDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/field-captures/drafts/{draft_id}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Field Capture Draft Photo
+         * @description Attach the photo to an open draft idempotently with lossless location stripping.
+         */
+        post: operations["uploadFieldCaptureDraftPhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/field-captures/{capture_id}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Field Capture Photo
+         * @description Attach the field capture photo idempotently with lossless location metadata stripping.
+         */
+        post: operations["attachFieldCapturePhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/geographic-places": {
         parameters: {
             query?: never;
@@ -3735,6 +3899,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/taxonomy/recheck/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Recheck Apply */
+        post: operations["applyTaxonomyRecheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/taxonomy/recheck/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Recheck Preview */
+        post: operations["previewTaxonomyRecheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/vegetative-lots": {
         parameters: {
             query?: never;
@@ -4416,6 +4614,13 @@ export interface components {
             /** Options */
             options: string;
         };
+        /** Body_attachFieldCapturePhoto */
+        Body_attachFieldCapturePhoto: {
+            /** Caption */
+            caption?: string | null;
+            /** File */
+            file: string;
+        };
         /** Body_createAttachment */
         Body_createAttachment: {
             /**
@@ -4469,6 +4674,11 @@ export interface components {
             licence_label?: string | null;
             /** Licence Url */
             licence_url?: string | null;
+        };
+        /** Body_uploadFieldCaptureDraftPhoto */
+        Body_uploadFieldCaptureDraftPhoto: {
+            /** File */
+            file: string;
         };
         /** Body_uploadMediaAsset */
         Body_uploadMediaAsset: {
@@ -5999,6 +6209,274 @@ export interface components {
             propagation_attempt: components["schemas"]["AttemptSetup"];
             source_adjustment: components["schemas"]["SourceAdjustment"];
             vegetative_lot: components["schemas"]["VegetativeLotCreate"];
+        };
+        /**
+         * FieldCaptureDraftAttachRequest
+         * @description Attach a saved draft's photo to an existing collection record.
+         */
+        FieldCaptureDraftAttachRequest: {
+            /**
+             * Target Id
+             * Format: uuid
+             */
+            target_id: string;
+            /**
+             * Target Type
+             * @enum {string}
+             */
+            target_type: "seed_lot" | "sowing" | "plant" | "plant_group" | "event" | "harvest" | "supplier" | "vegetative_lot" | "propagation_attempt";
+        };
+        /** FieldCaptureDraftAttachResponse */
+        FieldCaptureDraftAttachResponse: {
+            /**
+             * Draft Id
+             * Format: uuid
+             */
+            draft_id: string;
+            /** Is Primary */
+            is_primary: boolean;
+            photo: components["schemas"]["LocalPhotoResponse"];
+            /**
+             * Status
+             * @constant
+             */
+            status: "completed";
+            /**
+             * Target Id
+             * Format: uuid
+             */
+            target_id: string;
+            /**
+             * Target Type
+             * @enum {string}
+             */
+            target_type: "seed_lot" | "sowing" | "plant" | "plant_group" | "event" | "harvest" | "supplier" | "vegetative_lot" | "propagation_attempt";
+        };
+        /**
+         * FieldCaptureDraftCompleteNewRequest
+         * @description Complete a saved draft as a new collection item; date, position and notes are overridable.
+         */
+        FieldCaptureDraftCompleteNewRequest: {
+            captured_on?: components["schemas"]["PartialDate"] | null;
+            /** Collector */
+            collector?: string | null;
+            /** Collector Number */
+            collector_number?: string | null;
+            identity: components["schemas"]["QuickAddIdentity"];
+            /** Label */
+            label?: string | null;
+            /** Location Id */
+            location_id?: string | null;
+            /**
+             * Material
+             * @enum {string}
+             */
+            material: "seed_lot" | "vegetative_lot" | "plant" | "plant_group";
+            /** Material Type */
+            material_type?: ("stem_cutting" | "leaf_cutting" | "root_cutting") | null;
+            /** Notes */
+            notes?: string | null;
+            position?: components["schemas"]["FieldCapturePosition"] | null;
+            /** Provenance Site Id */
+            provenance_site_id?: string | null;
+            quantity?: components["schemas"]["PlantGroupQuantity"] | null;
+        };
+        /**
+         * FieldCaptureDraftCreate
+         * @description Save-for-later field capture holding date, optional position, notes, and later a photo.
+         */
+        FieldCaptureDraftCreate: {
+            captured_on: components["schemas"]["PartialDate"];
+            /** Notes */
+            notes?: string | null;
+            position?: components["schemas"]["FieldCaptureDraftPosition"] | null;
+        };
+        /** FieldCaptureDraftListResponse */
+        FieldCaptureDraftListResponse: {
+            /** Items */
+            items: components["schemas"]["FieldCaptureDraftResponse"][];
+            /** Total */
+            total: number;
+        };
+        /** FieldCaptureDraftPhotoResponse */
+        FieldCaptureDraftPhotoResponse: {
+            /**
+             * Attachment Id
+             * Format: uuid
+             */
+            attachment_id: string;
+            /** Content Url */
+            content_url: string;
+            /**
+             * Draft Id
+             * Format: uuid
+             */
+            draft_id: string;
+            /**
+             * Media Asset Id
+             * Format: uuid
+             */
+            media_asset_id: string;
+            /**
+             * Media Type
+             * @enum {string}
+             */
+            media_type: "image/jpeg" | "image/png" | "image/webp";
+            /** Original Filename */
+            original_filename: string;
+            /** Thumbnail Url */
+            thumbnail_url: string;
+        };
+        /**
+         * FieldCaptureDraftPosition
+         * @description Coordinates saved on a draft (full 6-decimal precision, optional GPS accuracy).
+         */
+        FieldCaptureDraftPosition: {
+            /** Coordinate Accuracy M */
+            coordinate_accuracy_m?: number | string | null;
+            /** Latitude */
+            latitude: number | string;
+            /** Longitude */
+            longitude: number | string;
+        };
+        /** FieldCaptureDraftResponse */
+        FieldCaptureDraftResponse: {
+            captured_on: components["schemas"]["PartialDate"];
+            /** Completed Record Id */
+            completed_record_id: string | null;
+            /** Completed Record Kind */
+            completed_record_kind: ("seed_lot" | "sowing" | "plant" | "plant_group" | "event" | "harvest" | "supplier" | "vegetative_lot" | "propagation_attempt") | null;
+            /** Content Url */
+            content_url: string | null;
+            /** Coordinate Accuracy M */
+            coordinate_accuracy_m: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Latitude */
+            latitude: string | null;
+            /** Longitude */
+            longitude: string | null;
+            /** Notes */
+            notes: string | null;
+            /** Photo Attachment Id */
+            photo_attachment_id: string | null;
+            /**
+             * Replayed
+             * @default false
+             */
+            replayed: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "completed" | "discarded";
+            /** Thumbnail Url */
+            thumbnail_url: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * FieldCapturePosition
+         * @description Coordinates captured in the field plus site matching preferences.
+         */
+        FieldCapturePosition: {
+            /** Coordinate Accuracy M */
+            coordinate_accuracy_m?: number | string | null;
+            /** Latitude */
+            latitude: number | string;
+            /** Longitude */
+            longitude: number | string;
+            /**
+             * Reuse Nearby Site
+             * @default true
+             */
+            reuse_nearby_site: boolean;
+            /** Site Name */
+            site_name?: string | null;
+        };
+        /**
+         * FieldCaptureRequest
+         * @description One atomic field capture creating material, identity, provenance site and W acquisition.
+         */
+        FieldCaptureRequest: {
+            captured_on: components["schemas"]["PartialDate"];
+            /** Collector */
+            collector?: string | null;
+            /** Collector Number */
+            collector_number?: string | null;
+            identity: components["schemas"]["QuickAddIdentity"];
+            /** Label */
+            label?: string | null;
+            /** Location Id */
+            location_id?: string | null;
+            /**
+             * Material
+             * @enum {string}
+             */
+            material: "seed_lot" | "vegetative_lot" | "plant" | "plant_group";
+            /** Material Type */
+            material_type?: ("stem_cutting" | "leaf_cutting" | "root_cutting") | null;
+            /** Notes */
+            notes?: string | null;
+            position?: components["schemas"]["FieldCapturePosition"] | null;
+            /** Provenance Site Id */
+            provenance_site_id?: string | null;
+            quantity?: components["schemas"]["PlantGroupQuantity"] | null;
+        };
+        /** FieldCaptureResponse */
+        FieldCaptureResponse: {
+            /** Accession Number */
+            accession_number: string | null;
+            /**
+             * Acquisition Id
+             * Format: uuid
+             */
+            acquisition_id: string;
+            /**
+             * Capture Id
+             * Format: uuid
+             */
+            capture_id: string;
+            /** Identity Created */
+            identity_created: boolean;
+            /** Identity Display Label */
+            identity_display_label: string;
+            /**
+             * Identity Id
+             * Format: uuid
+             */
+            identity_id: string;
+            /** Provenance Site Created */
+            provenance_site_created: boolean;
+            /** Provenance Site Id */
+            provenance_site_id: string | null;
+            /** Provenance Site Name */
+            provenance_site_name: string | null;
+            /**
+             * Record Id
+             * Format: uuid
+             */
+            record_id: string;
+            /**
+             * Record Kind
+             * @enum {string}
+             */
+            record_kind: "seed_lot" | "vegetative_lot" | "plant" | "plant_group";
+            /** Replayed */
+            replayed: boolean;
+            /** Wfo Linked */
+            wfo_linked: boolean;
         };
         /** FullExportSummary */
         FullExportSummary: {
@@ -9270,6 +9748,130 @@ export interface components {
             /** Year */
             year: number;
         };
+        /** RecheckActionItem */
+        RecheckActionItem: {
+            /** Expected Wfo Version */
+            expected_wfo_version?: string | null;
+            /**
+             * Identity Id
+             * Format: uuid
+             */
+            identity_id: string;
+            /**
+             * Identity Updated At
+             * Format: date-time
+             */
+            identity_updated_at: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "refresh" | "link" | "wcvp";
+            /** Target Wcvp Id */
+            target_wcvp_id?: string | null;
+            /** Target Wfo Id */
+            target_wfo_id?: string | null;
+        };
+        /** RecheckApplyEntry */
+        RecheckApplyEntry: {
+            /**
+             * Identity Id
+             * Format: uuid
+             */
+            identity_id: string;
+            /** Message */
+            message?: string | null;
+            /**
+             * Native Range Applied
+             * @default 0
+             */
+            native_range_applied: number;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "refresh" | "link" | "wcvp";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "applied" | "skipped_changed" | "failed";
+        };
+        /** RecheckCandidateHint */
+        RecheckCandidateHint: {
+            /** Accepted Scientific Name */
+            accepted_scientific_name?: string | null;
+            /** Authorship */
+            authorship: string;
+            /** External Id */
+            external_id: string;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "wfo" | "wcvp_v16";
+            /** Rank */
+            rank: string;
+            /** Scientific Name */
+            scientific_name: string;
+            /** Taxonomic Status */
+            taxonomic_status: string;
+        };
+        /** RecheckCounts */
+        RecheckCounts: {
+            /**
+             * Link
+             * @default 0
+             */
+            link: number;
+            /**
+             * Ok
+             * @default 0
+             */
+            ok: number;
+            /**
+             * Refresh
+             * @default 0
+             */
+            refresh: number;
+            /**
+             * Review
+             * @default 0
+             */
+            review: number;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /**
+             * Wcvp
+             * @default 0
+             */
+            wcvp: number;
+        };
+        /** RecheckReviewItem */
+        RecheckReviewItem: {
+            /** Candidates */
+            candidates?: components["schemas"]["RecheckCandidateHint"][];
+            /** Common Name */
+            common_name?: string | null;
+            /** Cultivar Name */
+            cultivar_name?: string | null;
+            /** Display Label */
+            display_label: string;
+            /**
+             * Identity Id
+             * Format: uuid
+             */
+            identity_id: string;
+            /** Reason Code */
+            reason_code: string;
+            /** Reason Sentence */
+            reason_sentence: string;
+            /** Scientific Name */
+            scientific_name: string;
+        };
         /** ReconciliationConflictResponse */
         ReconciliationConflictResponse: {
             /** Colliding Identity Id */
@@ -11002,7 +11604,7 @@ export interface components {
             /** Api Version */
             api_version: number;
             /** Capabilities */
-            capabilities: string[];
+            capabilities: ("device-auth" | "field-capture" | "field-capture-drafts" | "demo-readonly")[];
             /** Min Client Version */
             min_client_version: string;
             runtime_config: components["schemas"]["RuntimeConfigResponse"];
@@ -11164,8 +11766,9 @@ export interface components {
              * Format: date-time
              */
             identity_updated_at: string;
+            last_recheck?: components["schemas"]["TaxonomyRecheckAudit"] | null;
             /** Method */
-            method?: ("manual_confirm" | "catalog_selection") | null;
+            method?: ("manual_confirm" | "catalog_selection" | "bulk_recheck") | null;
             source: components["schemas"]["WfoMetadata"];
             taxon: components["schemas"]["WfoTaxon"];
         };
@@ -11253,6 +11856,111 @@ export interface components {
             node: components["schemas"]["TaxonomyNode"];
             /** Represented Genera */
             represented_genera: components["schemas"]["WfoTaxon"][];
+        };
+        /** TaxonomyRecheckApplyRequest */
+        TaxonomyRecheckApplyRequest: {
+            /** Actions */
+            actions?: components["schemas"]["RecheckActionItem"][];
+            /** Confirmation Token */
+            confirmation_token: string;
+            /** Identity Ids */
+            identity_ids?: string[] | null;
+            /** Outcomes */
+            outcomes?: ("refresh" | "link" | "wcvp")[];
+        };
+        /** TaxonomyRecheckApplyResponse */
+        TaxonomyRecheckApplyResponse: {
+            /**
+             * Applied
+             * @default 0
+             */
+            applied: number;
+            /**
+             * Failed
+             * @default 0
+             */
+            failed: number;
+            /** Results */
+            results?: components["schemas"]["RecheckApplyEntry"][];
+            /**
+             * Skipped Changed
+             * @default 0
+             */
+            skipped_changed: number;
+            /**
+             * Wcvp Follow Up Count
+             * @default 0
+             */
+            wcvp_follow_up_count: number;
+        };
+        /** TaxonomyRecheckAudit */
+        TaxonomyRecheckAudit: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Method
+             * @default bulk_recheck
+             * @constant
+             */
+            method: "bulk_recheck";
+            /** Wfo Version */
+            wfo_version: string;
+        };
+        /** TaxonomyRecheckPreviewRequest */
+        TaxonomyRecheckPreviewRequest: {
+            /** Identity Ids */
+            identity_ids?: string[] | null;
+            /**
+             * Scope
+             * @default represented
+             * @enum {string}
+             */
+            scope: "represented" | "all";
+        };
+        /** TaxonomyRecheckPreviewResponse */
+        TaxonomyRecheckPreviewResponse: {
+            /** Actions */
+            actions?: components["schemas"]["RecheckActionItem"][];
+            /** Confirmation Token */
+            confirmation_token?: string | null;
+            counts: components["schemas"]["RecheckCounts"];
+            /** Review Items */
+            review_items?: components["schemas"]["RecheckReviewItem"][];
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "represented" | "all";
+            /** Source Available */
+            source_available: boolean;
+            /** Source Message */
+            source_message?: string | null;
+            /**
+             * Source Preparing
+             * @default false
+             */
+            source_preparing: boolean;
+            /**
+             * Wcvp Available
+             * @default false
+             */
+            wcvp_available: boolean;
+            /** Wcvp Checksum */
+            wcvp_checksum?: string | null;
+            /**
+             * Wcvp Preparing
+             * @default false
+             */
+            wcvp_preparing: boolean;
+            /** Wcvp Version */
+            wcvp_version?: string | null;
+            /** Wfo Checksum */
+            wfo_checksum?: string | null;
+            /** Wfo Version */
+            wfo_version?: string | null;
         };
         /** TaxonomyRelated */
         TaxonomyRelated: {
@@ -17162,6 +17870,529 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    createFieldCapture: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+                "X-CSRF-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldCaptureRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldCaptureResponse"];
+                };
+            };
+            /** @description Botanical identity, Location or ProvenanceSite not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Idempotency key reused with different payload or concurrent conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid capture payload or missing/invalid Idempotency-Key */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+            /** @description WFO index unavailable for a picked WFO name */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listFieldCaptureDrafts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldCaptureDraftListResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    createFieldCaptureDraft: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+                "X-CSRF-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldCaptureDraftCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldCaptureDraftResponse"];
+                };
+            };
+            /** @description Idempotency key reused with a different draft payload */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid draft payload or missing/invalid Idempotency-Key */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    getFieldCaptureDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldCaptureDraftResponse"];
+                };
+            };
+            /** @description Field capture draft not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    attachFieldCaptureDraft: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldCaptureDraftAttachRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldCaptureDraftAttachResponse"];
+                };
+            };
+            /** @description Draft or target collection record not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Draft not open, has no photo, or duplicate link */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    completeFieldCaptureDraftAsNew: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FieldCaptureDraftCompleteNewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldCaptureResponse"];
+                };
+            };
+            /** @description Draft, botanical identity, location or provenance site not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Draft not open or idempotency key conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid completion payload or missing/invalid Idempotency-Key */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+            /** @description WFO index unavailable for a picked WFO name */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    discardFieldCaptureDraft: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldCaptureDraftResponse"];
+                };
+            };
+            /** @description Field capture draft not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Draft has already been completed or discarded */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    uploadFieldCaptureDraftPhoto: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_uploadFieldCaptureDraftPhoto"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldCaptureDraftPhotoResponse"];
+                };
+            };
+            /** @description Field capture draft not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Draft is not open or a different photo is already attached */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Photo exceeds maximum attachment size */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unsupported image media type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid or malformed image */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    attachFieldCapturePhoto: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                capture_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_attachFieldCapturePhoto"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalPhotoResponse"];
+                };
+            };
+            /** @description Field capture not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A different photo is already attached to this capture */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Captured collection record was deleted before photo arrived */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Photo exceeds maximum attachment size */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unsupported image media type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid or malformed image */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Internal Server Error */
             500: {
@@ -24886,6 +26117,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SystemReferencesResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    applyTaxonomyRecheck: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaxonomyRecheckApplyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxonomyRecheckApplyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    previewTaxonomyRecheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaxonomyRecheckPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxonomyRecheckPreviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description Internal Server Error */

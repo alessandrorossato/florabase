@@ -3,10 +3,12 @@
  * actions reuse `recordContext()` (the Record sheet's own per-record routes); recorded lineage
  * stays on the record page, so the sheet keeps to field actions.
  */
-import type { ContextAction } from "../shell/recordContext";
-import { recordContext } from "../shell/recordContext";
+import type { operations } from "../api/schema";
 import { getT } from "../i18n";
 import { mobileCatalog } from "../i18n/catalogs/mobile";
+import type { PhotoTarget } from "../photos/api";
+import type { ContextAction } from "../shell/recordContext";
+import { recordContext } from "../shell/recordContext";
 const t = getT(mobileCatalog);
 
 export type ScanTargetKind =
@@ -83,4 +85,60 @@ export function scanQuickActions(route: string): ContextAction[] {
 /** Pages a bench session stays on: scanned records and the label composer. */
 export function isScanSessionRoute(hash: string): boolean {
   return /^#\/(plants|plant-groups|seeds|harvests|labels)(\/|\?|$)/.test(hash);
+}
+
+type UploadPhotoTarget =
+  operations["uploadCollectionPhoto"]["parameters"]["path"]["target_type"];
+
+const SUPPORTED_SCAN_PHOTO_TARGETS: Readonly<
+  Record<
+    Extract<
+      UploadPhotoTarget,
+      "plant" | "plant_group" | "seed_lot" | "harvest"
+    >,
+    true
+  >
+> = {
+  plant: true,
+  plant_group: true,
+  seed_lot: true,
+  harvest: true,
+};
+
+/**
+ * Derive the uploadCollectionPhoto target for a scanned record, or null when unsupported.
+ * Stored material resolves to its underlying harvest when the upload enum supports harvests.
+ */
+export function scanTargetToPhotoTarget(
+  scanned: ScanTarget,
+): { target: PhotoTarget; id: string } | null {
+  let candidate: UploadPhotoTarget | null = null;
+  let id = scanned.recordId;
+  switch (scanned.kind) {
+    case "plant":
+      candidate = "plant";
+      break;
+    case "plant-group":
+      candidate = "plant_group";
+      break;
+    case "seed-lot":
+      candidate = "seed_lot";
+      break;
+    case "stored-material":
+      if (scanned.harvestId) {
+        candidate = "harvest";
+        id = scanned.harvestId;
+      }
+      break;
+  }
+  if (
+    !candidate ||
+    !Object.prototype.hasOwnProperty.call(
+      SUPPORTED_SCAN_PHOTO_TARGETS,
+      candidate,
+    )
+  ) {
+    return null;
+  }
+  return { target: candidate, id };
 }
