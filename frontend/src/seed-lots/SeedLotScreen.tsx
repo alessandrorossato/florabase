@@ -32,7 +32,6 @@ import { EditWorkspace } from "../components/EditWorkspace";
 import { FieldLabel } from "../components/FieldLabel";
 import { FormSections } from "../components/FormSections";
 import { MaterialDeleteDialog } from "../components/MaterialDeleteDialog";
-import { OverflowMenu } from "../components/ReferenceUI";
 import { TaskDialog } from "../components/TaskDialog";
 import { LifecycleStatus, StatusBadge } from "../components/WorkspaceUI";
 import "../components/collection-directory.css";
@@ -75,7 +74,6 @@ import {
 import { SavedViews } from "../saved-views/SavedViews";
 import { useDirectoryView } from "../saved-views/useDirectoryView";
 import { RecordAlmanac } from "../timeline/RecordAlmanac";
-import { LineageStrip } from "../lineage/LineageStrip";
 import "./seed-refinement.css";
 
 import {
@@ -98,15 +96,22 @@ import {
   DetailContext,
   DetailHeader,
   DetailPage,
-  DetailTabs,
-  RecordChildCard,
-  RecordDescendants,
-  RecordOverview,
   WorkspaceIntro,
   DetailLoading,
-  SpecimenLabel,
-  SpecimenPlate,
 } from "../components/CollectionUI";
+import {
+  ActivityTimeline,
+  FactsList,
+  IdentificationFact,
+  NotRecordedInline,
+  RecordHeader,
+  RecordTable,
+  RecordTabs,
+  replaceTabInHash,
+  resolveTabAlias,
+  type ActivityEntry,
+  type RecordActionItem,
+} from "../components/detail";
 import { FieldHelp } from "../components/ContextualHelp";
 import { BotanicalName, DirectorySearch } from "../components/ReferenceUI";
 import {
@@ -385,42 +390,92 @@ function RelatedSowings({ sowings }: { sowings: SowingResponse[] | null }) {
     return (
       <DetailEmptyState>{t("seedLotScreen.noSowingsYet")}</DetailEmptyState>
     );
+  const totalSeedsUsed = sowings.reduce((acc, s) => {
+    if (s.quantity?.kind === "seed_count") {
+      const n = Number(s.quantity.value);
+      if (Number.isFinite(n)) return acc + n;
+    }
+    return acc;
+  }, 0);
+  const summary =
+    totalSeedsUsed > 0
+      ? t("seedLotScreen.sowingsTableSummary", {
+          count: sowings.length,
+          used: String(totalSeedsUsed),
+        })
+      : t("seedLotScreen.sowingsTableSummaryNoSeeds", {
+          count: sowings.length,
+        });
+  const statuses = Array.from(new Set(sowings.map((s) => s.lifecycle)));
   return (
-    <div className="record-child-grid">
-      {sowings.map((sowing) => (
-        <RecordChildCard
-          key={sowing.id}
-          kind="Sowing"
-          href={`#/sowings/${sowing.id}`}
-          title={recordName(sowing, t("seedLotScreen.unlabelledSowing"))}
-          status={sowing.lifecycle}
-          statusLabel={
-            sowingLifecycleLabels[sowing.lifecycle] ?? sowing.lifecycle
-          }
-          meta={
-            <>
-              <p>{dateLabel(sowing.sowing_date)}</p>
-              <p>
-                {sowing.quantity
-                  ? `${sowing.quantity.is_approximate ? "~" : ""}${sowing.quantity.value} ${sowing.quantity.kind === "seed_count" ? t("seedLotScreen.seedsUsed") : t("seedLotScreen.used", { value: sowing.quantity.unit ?? "weight" })}`
-                  : t("seedLotScreen.quantityUsedNotRecorded")}
-              </p>
-              <p>
-                {sowing.germinated_count === null
-                  ? t("seedLotScreen.germinationNotRecorded")
-                  : t("seedLotScreen.germinated", {
-                      count: String(sowing.germinated_count),
-                    })}
-              </p>
-              <p>
-                {sowing.location?.display_path ??
-                  t("seedLotScreen.locationNotRecorded")}
-              </p>
-            </>
-          }
-        />
-      ))}
-    </div>
+    <RecordTable
+      summary={summary}
+      rows={sowings}
+      getStatus={(row) => row.lifecycle}
+      statusOptions={
+        statuses.length > 1
+          ? statuses.map((value) => ({
+              value,
+              label: sowingLifecycleLabels[value] ?? value,
+            }))
+          : undefined
+      }
+      columns={[
+        {
+          id: "sowing",
+          header: t("seedLotScreen.columnSowing"),
+          render: (sowing) => (
+            <a href={`#/sowings/${sowing.id}`}>
+              {recordName(sowing, t("seedLotScreen.unlabelledSowing"))}
+            </a>
+          ),
+        },
+        {
+          id: "date",
+          header: t("seedLotScreen.columnDate"),
+          render: (sowing) => dateLabel(sowing.sowing_date),
+        },
+        {
+          id: "used",
+          header: t("seedLotScreen.columnUsed"),
+          render: (sowing) =>
+            sowing.quantity
+              ? `${sowing.quantity.is_approximate ? "~" : ""}${sowing.quantity.value} ${sowing.quantity.kind === "seed_count" ? t("seedLotScreen.seedsUsed") : t("seedLotScreen.used", { value: sowing.quantity.unit ?? "weight" })}`
+              : t("seedLotScreen.quantityUsedNotRecorded"),
+        },
+        {
+          id: "germinated",
+          header: t("seedLotScreen.columnGerminated"),
+          render: (sowing) =>
+            sowing.germinated_count === null ? (
+              <NotRecordedInline
+                variant="record"
+                href={`#/sowings/${sowing.id}?tab=germination`}
+              />
+            ) : (
+              t("seedLotScreen.germinated", {
+                count: String(sowing.germinated_count),
+              })
+            ),
+        },
+        {
+          id: "location",
+          header: t("seedLotScreen.columnLocation"),
+          render: (sowing) =>
+            sowing.location?.display_path ??
+            t("seedLotScreen.locationNotRecorded"),
+        },
+        {
+          id: "status",
+          header: t("seedLotScreen.columnStatus"),
+          render: (sowing) => (
+            <LifecycleStatus state={sowing.lifecycle}>
+              {sowingLifecycleLabels[sowing.lifecycle] ?? sowing.lifecycle}
+            </LifecycleStatus>
+          ),
+        },
+      ]}
+    />
   );
 }
 
@@ -515,98 +570,154 @@ function Detail({
     transaction?.id === lot.order_id ? transaction : null;
   const summarySupplier = linkedTransaction?.supplier ?? lot.supplier;
 
-  const tabOf = (value?: string) =>
-    value && ["overview", "sowings", "photos", "lineage"].includes(value)
-      ? value
-      : "overview";
-  const [tab, setTab] = useState(() => tabOf(initialTab));
+  const seedTabs = [
+    "overview",
+    "sowings",
+    "activity",
+    "photos",
+    "lineage",
+  ] as const;
+  type SeedTab = (typeof seedTabs)[number];
+  const tabOf = (value?: string): SeedTab =>
+    resolveTabAlias(
+      value,
+      seedTabs,
+      { journal: "activity", events: "activity", history: "activity" },
+      "overview",
+    );
+  const [tab, setTab] = useState<SeedTab>(() => tabOf(initialTab));
+  const [showIdHistory, setShowIdHistory] = useState(false);
   const photoCount = usePhotoCount("seed_lot", lot.id, tab);
-  // Follow later route changes on the same mounted record (a link or Record sheet action to
-  // ?tab=lineage while this record is open); useState only reads the first value. Edit
-  // routes are handled by the edit workspace and leave the selected section alone.
   const [lastRouteTab, setLastRouteTab] = useState(initialTab);
   if (lastRouteTab !== initialTab) {
     setLastRouteTab(initialTab);
     if (initialTab !== "edit") setTab(tabOf(initialTab));
   }
+
+  const selectTab = (next: SeedTab) => {
+    setTab(next);
+    replaceTabInHash(next, "overview");
+  };
+
+  const lotTitle = recordName(lot, t("seedLotScreen.unlabelledSeedLot"));
+  const menuActions: RecordActionItem[] = [
+    ...(onMove && lot.lifecycle === "active"
+      ? [
+          {
+            id: "move",
+            label: t("seedLotScreen.move"),
+            onSelect: onMove,
+          },
+        ]
+      : []),
+    ...(onReidentify
+      ? [
+          {
+            id: "reidentify",
+            label: t("seedLotScreen.reIdentify"),
+            onSelect: onReidentify,
+          },
+        ]
+      : []),
+    {
+      id: "print",
+      label: t("seedLotScreen.printLabel"),
+      icon: "print" as const,
+      href: labelComposerHref("seed-lot", lot.id),
+    },
+    {
+      id: "edit",
+      label: t("seedLotScreen.editSeedLot"),
+      icon: "edit" as const,
+      onSelect: (trigger) => {
+        onEdit({ currentTarget: trigger ?? document.activeElement } as never);
+      },
+    },
+  ];
+
+  const provenanceValue =
+    lot.provenance_site?.name ?? lot.material_provenance?.display_path ?? null;
+
+  const activityEntries: ActivityEntry[] = [
+    ...(sowingsForLot ?? []).map((sowing) => {
+      const sortDate = sowing.sowing_date?.year
+        ? `${String(sowing.sowing_date.year)}-${String(sowing.sowing_date.month ?? 1).padStart(2, "0")}-${String(sowing.sowing_date.day ?? 1).padStart(2, "0")}`
+        : sowing.created_at.slice(0, 10);
+      const qty = sowing.quantity
+        ? `${sowing.quantity.is_approximate ? "~" : ""}${sowing.quantity.value}`
+        : t("seedLotScreen.unknown");
+      return {
+        id: `sowing-${sowing.id}`,
+        sortDate,
+        dateLabel: dateLabel(sowing.sowing_date),
+        category: "cultivation" as const,
+        typeLabel: t("seedLotScreen.sowings"),
+        summary: t("seedLotScreen.activitySowed", {
+          qty,
+          name: recordName(sowing, t("seedLotScreen.unlabelledSowing")),
+        }),
+        link: {
+          label: recordName(sowing, t("seedLotScreen.unlabelledSowing")),
+          href: `#/sowings/${sowing.id}`,
+        },
+      };
+    }),
+    {
+      id: `created-${lot.id}`,
+      sortDate: lot.created_at.slice(0, 10),
+      dateLabel: lot.created_at.slice(0, 10),
+      category: "status" as const,
+      typeLabel: t("seedLotScreen.seedLot"),
+      summary: t("seedLotScreen.activityCreated"),
+    },
+  ];
+
+  const matchedIdentity = identities?.find(
+    (item) => item.id === lot.botanical_identity.id,
+  );
+  const hasThumbnail = Boolean(
+    lot.primary_photo ??
+    (matchedIdentity?.compact_cover_kind === "local" ||
+      matchedIdentity?.compact_external_cover_url?.startsWith(
+        "/api/v1/media-assets/",
+      )),
+  );
+  const hasOrigin = Boolean(lot.provenance_site ?? lot.material_provenance);
   return (
     <DetailPage
       as="section"
-      className="seed-detail"
+      className="seed-detail record-detail-shell"
       aria-label={t("seedLotScreen.seedLotDetail")}
     >
-      <Breadcrumbs
-        items={[
+      <RecordHeader
+        breadcrumbs={[
           { label: t("seedLotScreen.collection"), href: "#/dashboard" },
           { label: t("seedLotScreen.seeds"), href: "#/seeds" },
           { label: recordName(lot, t("seedLotScreen.seedLot")) },
         ]}
-      />
-      <DetailHeader
-        label={
-          <SpecimenLabel
-            kind={t("seedLotScreen.seedLot")}
-            name={t("seedLotScreen.currentInventory")}
-            rows={[
-              {
-                label: inventoryLabel(lot),
-                value: quantityLabel(lot),
-                emphasis: true,
-              },
-              {
-                label: t("seedLotScreen.storage"),
-                wide: true,
-                value: lot.location ? (
-                  <a href={`#/locations/${lot.location.id}`}>
-                    {lot.location.display_path}
-                  </a>
-                ) : (
-                  t("seedLotScreen.notRecorded")
-                ),
-              },
-            ]}
-          />
-        }
+        kindLabel={t("seedLotScreen.seedLot")}
+        title={lotTitle}
         headingRef={headingRef}
-        plate={
-          <SpecimenPlate
-            addPhoto={{
-              href: `#/seeds/${lot.id}?tab=photos`,
-              onSelect: () => {
-                setTab("photos");
-              },
-            }}
-          >
+        collapsed={tab !== "overview"}
+        thumbnail={
+          hasThumbnail ? (
             <RecordVisual
               photo={lot.primary_photo}
-              showSource
               label={recordName(lot, t("seedLotScreen.seedLot"))}
-              identity={lot.botanical_identity}
-              kind={"seed"}
+              identity={matchedIdentity ?? lot.botanical_identity}
+              kind="seed"
+              compact
             />
-          </SpecimenPlate>
+          ) : undefined
         }
-        eyebrow={t("seedLotScreen.seedLot")}
-        title={recordName(lot, t("seedLotScreen.unlabelledSeedLot"))}
-        keyFacts={[
-          {
-            label: inventoryLabel(lot).toLowerCase(),
-            value: quantityLabel(lot),
-          },
-          {
-            label: t("seedLotScreen.sowingCountNoun", {
-              count: sowingsForLot?.length ?? 0,
-            }),
-            value: sowingsForLot ? String(sowingsForLot.length) : "…",
-          },
-          {
-            label: t("seedLotScreen.viableUntil"),
-            value: lot.expected_viability_until
-              ? dateLabel(lot.expected_viability_until)
-              : t("seedLotScreen.notRecorded"),
-          },
-        ]}
-        secondary={
+        onAddPhoto={
+          !hasThumbnail
+            ? () => {
+                selectTab("photos");
+              }
+            : undefined
+        }
+        scientificName={
           <a href={`#/identities/${lot.botanical_identity.id}`}>
             <BotanicalName
               label={formatQualifiedName(
@@ -622,21 +733,14 @@ function Detail({
             {lifecycleLabels[lot.lifecycle]}
           </LifecycleStatus>
         }
-        lineage={
-          <LineageStrip
-            currentKind={"seed_lot"}
-            key={lot.updated_at}
-            kind="seed-lots"
-            id={lot.id}
-            current={t("seedLotScreen.thisSeedLot")}
-            fullHref={`#/seeds/${lot.id}?tab=lineage`}
-            onLineageTab={tab === "lineage"}
-            onFull={() => {
-              setTab("lineage");
-            }}
-          />
+        location={
+          lot.location ? (
+            <a href={`#/locations/${lot.location.id}`}>
+              {lot.location.display_path}
+            </a>
+          ) : undefined
         }
-        primaryActions={
+        primaryAction={
           lot.lifecycle === "active" ? (
             <a
               className="button-link"
@@ -646,53 +750,50 @@ function Detail({
             </a>
           ) : undefined
         }
-        secondaryActions={
-          onMove && lot.lifecycle === "active" ? (
-            <ActionButton
-              type="button"
-              className="button--secondary"
-              onClick={onMove}
-            >
-              {t("seedLotScreen.move")}
-            </ActionButton>
-          ) : undefined
+        actions={menuActions}
+        deleteAction={
+          canWrite && onDelete
+            ? {
+                id: "delete",
+                label: t("seedLotScreen.deletePermanently"),
+                danger: true,
+                onSelect: () => {
+                  setConfirmDelete(true);
+                },
+              }
+            : null
         }
-        overflow={
-          <OverflowMenu ariaLabel={t("seedLotScreen.moreSeedLotActions")}>
-            {onReidentify && (
-              <ActionButton
-                type="button"
-                className="button--quiet"
-                onClick={onReidentify}
-              >
-                {t("seedLotScreen.reIdentify")}
-              </ActionButton>
-            )}
-            <ActionLink
-              icon="print"
-              variant="quiet"
-              href={labelComposerHref("seed-lot", lot.id)}
-            >
-              {t("seedLotScreen.printLabel")}
-            </ActionLink>
-            {canWrite && onDelete && (
-              <>
-                <hr className="overflow-separator" />
-                <button
-                  type="button"
-                  className="button--danger"
-                  onClick={() => {
-                    setConfirmDelete(true);
-                  }}
-                >
-                  {t("seedLotScreen.deletePermanently")}
-                </button>
-              </>
-            )}
-          </OverflowMenu>
-        }
-        editLabel={t("seedLotScreen.editSeedLot")}
-        onEdit={onEdit}
+        stats={[
+          {
+            id: "quantity",
+            label: inventoryLabel(lot).toLowerCase(),
+            value: quantityLabel(lot),
+          },
+          {
+            id: "sowings",
+            label: t("seedLotScreen.sowingCountNoun", {
+              count: sowingsForLot?.length ?? 0,
+            }),
+            value: sowingsForLot ? String(sowingsForLot.length) : "…",
+            onClick: () => {
+              selectTab("sowings");
+            },
+          },
+          {
+            id: "viable",
+            label: t("seedLotScreen.viableUntil"),
+            value: lot.expected_viability_until
+              ? dateLabel(lot.expected_viability_until)
+              : t("seedLotScreen.notRecorded"),
+            muted: !lot.expected_viability_until,
+          },
+          {
+            id: "provenance",
+            label: t("seedLotScreen.provenance"),
+            value: provenanceValue ?? t("seedLotScreen.notRecorded"),
+            muted: !provenanceValue,
+          },
+        ]}
       />
       {confirmDelete && onDelete && onDeleted && (
         <MaterialDeleteDialog
@@ -703,7 +804,7 @@ function Detail({
               ? `${name} (${identity})`
               : name;
           })()}
-          recordHref={`#/seed-lots/${lot.id}`}
+          recordHref={`#/seeds/${lot.id}`}
           onDelete={onDelete}
           onDeleted={() => {
             setConfirmDelete(false);
@@ -721,7 +822,7 @@ function Detail({
           </p>
         </div>
       )}
-      <DetailTabs
+      <RecordTabs
         tabs={[
           { id: "overview", label: t("seedLotScreen.overview") },
           {
@@ -729,63 +830,174 @@ function Detail({
             label: t("seedLotScreen.sowings"),
             count: sowingsForLot?.length ?? null,
           },
+          {
+            id: "activity",
+            label: t("seedLotScreen.activity"),
+            count: activityEntries.length,
+          },
           { id: "photos", label: t("seedLotScreen.photos"), count: photoCount },
           { id: "lineage", label: t("seedLotScreen.lineage") },
         ]}
-        selected={tab}
-        onSelect={(next) => {
-          setTab(next);
-          window.history.replaceState(
-            null,
-            "",
-            `#/seeds/${lot.id}?tab=${next}`,
-          );
-        }}
+        activeTab={tab}
+        onSelect={setTab}
       />
       {tab === "overview" && (
         <div
           id="panel-overview"
-          className="detail-tab-panel seed-overview"
+          className="detail-tab-panel seed-overview record-overview-grid"
           role="tabpanel"
           aria-labelledby="tab-overview"
         >
-          <RecordOverview
-            facts={
-              <>
-                <IdentificationCard
-                  kind="seed_lot"
-                  recordId={lot.id}
-                  recordLabel={recordName(
-                    lot,
-                    t("seedLotScreen.unlabelledSeedLot"),
-                  )}
-                  currentIdentityId={lot.botanical_identity_id}
-                  identities={identities}
-                  refreshKey={`${lot.updated_at}:${String(identificationVersion ?? 0)}`}
-                  onRequestReidentify={onReidentify}
-                  onChanged={onIdentificationChanged}
-                  onIdentityCreated={onIdentityCreated}
-                />
-                <MoveHistoryCard
-                  kind="seed_lot"
-                  recordId={lot.id}
-                  refreshKey={lot.updated_at}
-                  onRequestMove={
-                    lot.lifecycle === "active" ? onMove : undefined
-                  }
-                />
-                {lot.cross && (
-                  <section
-                    className="seed-fact-group"
-                    aria-labelledby="seed-overview-cross"
-                  >
-                    <h4 id="seed-overview-cross">{t("seedLotScreen.cross")}</h4>
-                    <p className="seed-fact-lead">
+          <div>
+            <FactsList
+              headingId="seed-overview-details"
+              showEmptySectionsHint={!lot.cross && photoCount === 0}
+              rows={[
+                {
+                  id: "identity",
+                  label: t("seedLotScreen.botanicalIdentity"),
+                  value: (
+                    <IdentificationFact
+                      name={formatQualifiedName(
+                        lot.botanical_identity.display_label,
+                        lot.identification_qualifier,
+                      )}
+                      href={`#/identities/${lot.botanical_identity.id}`}
+                      onReidentify={onReidentify}
+                      onOpenHistory={() => {
+                        setShowIdHistory((v) => !v);
+                      }}
+                    />
+                  ),
+                },
+                {
+                  id: "quantity",
+                  label: inventoryLabel(lot),
+                  value: quantityLabel(lot),
+                },
+                {
+                  id: "supplier",
+                  label: t("seedLotScreen.supplier"),
+                  value: (
+                    <>
+                      {summarySupplier ? (
+                        <a href={`#/suppliers/${summarySupplier.id}`}>
+                          {summarySupplier.name}
+                        </a>
+                      ) : (
+                        t("seedLotScreen.supplierNotRecorded")
+                      )}
+                      {" · "}
+                      {lot.order ? (
+                        <a href={`#/orders/${lot.order.id}`}>
+                          {lot.order.order_reference ??
+                            t("seedLotScreen.purchaseOrder")}
+                        </a>
+                      ) : (
+                        <span className="facts-list__muted">
+                          {t("seedLotScreen.notLinked")}
+                        </span>
+                      )}
+                    </>
+                  ),
+                },
+                {
+                  id: "harvested",
+                  label: t("seedLotScreen.harvested"),
+                  value: lot.harvest_date ? (
+                    dateLabel(lot.harvest_date)
+                  ) : (
+                    <NotRecordedInline
+                      onAction={() => {
+                        onEdit({
+                          currentTarget: document.activeElement,
+                        } as never);
+                      }}
+                    />
+                  ),
+                },
+                {
+                  id: "storage",
+                  label: t("seedLotScreen.storage"),
+                  value: lot.location ? (
+                    <a href={`#/locations/${lot.location.id}`}>
+                      {lot.location.display_path}
+                    </a>
+                  ) : (
+                    <NotRecordedInline onAction={onMove} />
+                  ),
+                },
+                {
+                  id: "acquisition",
+                  label: t("seedLotScreen.acquisition"),
+                  value:
+                    lot.acquisition ||
+                    lot.acquisition_date ||
+                    lot.source_kind !== "unknown" ? (
+                      <>
+                        <span>
+                          {answerForSource(lot.source_kind, lot.acquisition) ===
+                          "wild"
+                            ? WILD_LABEL
+                            : sourceLabels[lot.source_kind]}
+                        </span>
+                        {lot.acquisition_date && (
+                          <>
+                            {" · "}
+                            <span>{dateLabel(lot.acquisition_date)}</span>
+                          </>
+                        )}
+                        {lot.acquisition && (
+                          <>
+                            {" · "}
+                            <AcquisitionFact acquisition={lot.acquisition} />
+                          </>
+                        )}
+                      </>
+                    ) : (
+                      <NotRecordedInline
+                        onAction={() => {
+                          onEdit({
+                            currentTarget: document.activeElement,
+                          } as never);
+                        }}
+                      />
+                    ),
+                },
+                {
+                  id: "origin",
+                  label: t("seedLotScreen.origin"),
+                  hidden: !hasOrigin,
+                  value: (
+                    <>
+                      {lot.provenance_site && (
+                        <a href={`#/geography/${lot.provenance_site.id}`}>
+                          {lot.provenance_site.geographic_place_path
+                            ? `${lot.provenance_site.geographic_place_path} → `
+                            : ""}
+                          {lot.provenance_site.name}
+                        </a>
+                      )}
+                      {lot.provenance_site && lot.material_provenance && " · "}
+                      {lot.material_provenance && (
+                        <a
+                          href={`#/geography?place=${lot.material_provenance.id}`}
+                        >
+                          {lot.material_provenance.display_path}
+                        </a>
+                      )}
+                    </>
+                  ),
+                },
+                {
+                  id: "cross",
+                  label: t("seedLotScreen.cross"),
+                  hidden: !lot.cross,
+                  value: lot.cross ? (
+                    <>
                       {lot.cross.code ? `${lot.cross.code} · ` : ""}
                       {formatPartialDate(lot.cross.occurred_on)} ·{" "}
-                      {crossStatusLabels[lot.cross.status]}
-                    </p>
-                    <p>
+                      {crossStatusLabels[lot.cross.status]} ·{" "}
                       {t("seedLotScreen.pollenParent")}{" "}
                       {lot.cross.pollen_parent_kind &&
                       lot.cross.pollen_parent_id ? (
@@ -802,197 +1014,56 @@ function Detail({
                         (lot.cross.pollen_label ??
                         pollenKindLabels[lot.cross.pollen_kind])
                       )}
-                    </p>
-                  </section>
-                )}
-                <section
-                  className="seed-fact-group"
-                  aria-labelledby="seed-overview-acquisition"
-                >
-                  <h4 id="seed-overview-acquisition">
-                    {t("seedLotScreen.acquisition")}
-                  </h4>
-                  <p className="seed-fact-lead">
-                    {answerForSource(lot.source_kind, lot.acquisition) ===
-                    "wild"
-                      ? WILD_LABEL
-                      : sourceLabels[lot.source_kind]}
-                    {lot.source_detail ? ` — ${lot.source_detail}` : ""}
-                  </p>
-                  <p>
-                    {summarySupplier ? (
-                      <a href={`#/suppliers/${summarySupplier.id}`}>
-                        {summarySupplier.name}
-                      </a>
-                    ) : (
-                      t("seedLotScreen.supplierNotRecorded")
-                    )}
-                  </p>
-                  {lot.order_id && (
-                    <small className="field-help">
-                      {linkedTransaction?.supplier
-                        ? t("seedLotScreen.fromLinkedOrder")
-                        : linkedTransaction
-                          ? t("seedLotScreen.recordedOnThisSeedLotOrder")
-                          : t("seedLotScreen.recordedOnThisSeedLot")}
-                    </small>
-                  )}
-                  <p className="seed-secondary-fact">
-                    {t("seedLotScreen.order")}{" "}
-                    {lot.order ? (
-                      <a href={`#/orders/${lot.order.id}`}>
-                        {lot.order.order_reference ??
-                          t("seedLotScreen.purchaseOrder")}
-                      </a>
-                    ) : (
-                      t("seedLotScreen.notLinked")
-                    )}
-                  </p>
-                  <p className="seed-secondary-fact">
-                    {t("seedLotScreen.accession")}{" "}
-                    <AcquisitionFact acquisition={lot.acquisition} />
-                  </p>
-                </section>
-                <section
-                  className="seed-fact-group seed-origin"
-                  aria-labelledby="seed-overview-source"
-                >
-                  <h4 id="seed-overview-source">{t("seedLotScreen.origin")}</h4>
-                  <p className="seed-fact-lead">
-                    {lot.provenance_site ? (
-                      <a href={`#/geography/${lot.provenance_site.id}`}>
-                        {lot.provenance_site.geographic_place_path
-                          ? `${lot.provenance_site.geographic_place_path} → `
-                          : ""}
-                        {lot.provenance_site.name}
-                      </a>
-                    ) : (
-                      t("seedLotScreen.provenanceSiteNotRecorded")
-                    )}
-                  </p>
-                  <p>
-                    {lot.material_provenance ? (
-                      <a
-                        href={`#/geography?place=${lot.material_provenance.id}`}
-                      >
-                        {lot.material_provenance.display_path}
-                      </a>
-                    ) : (
-                      t("seedLotScreen.materialProvenanceNotRecorded")
-                    )}
-                  </p>
-                </section>
-                <section
-                  className="seed-fact-group seed-dates"
-                  aria-labelledby="seed-overview-dates"
-                >
-                  <h4 id="seed-overview-dates">
-                    {t("seedLotScreen.datesCondition")}
-                  </h4>
-                  <dl>
-                    <div>
-                      <dt>{t("seedLotScreen.acquired")}</dt>
-                      <dd>{dateLabel(lot.acquisition_date)}</dd>
-                    </div>
-                    <div>
-                      <dt>{t("seedLotScreen.harvested")}</dt>
-                      <dd>{dateLabel(lot.harvest_date)}</dd>
-                    </div>
-                    <div>
-                      <dt>{t("seedLotScreen.expectedViability")}</dt>
-                      <dd>{dateLabel(lot.expected_viability_until)}</dd>
-                    </div>
-                  </dl>
-                </section>
-                <RecordDescendants
-                  headingId="seed-overview-descendants"
-                  loading={sowingsForLot === null}
-                  items={
-                    sowingsForLot
-                      ? [
-                          {
-                            label: t("seedLotScreen.countSowingsCount", {
-                              count: sowingsForLot.length,
-                            }),
-                            href: `#/seeds/${lot.id}?tab=sowings`,
-                            onClick: () => {
-                              setTab("sowings");
-                            },
-                          },
-                        ]
-                      : []
-                  }
-                  lineageHref={`#/seeds/${lot.id}?tab=lineage`}
-                  onOpenLineage={() => {
-                    setTab("lineage");
-                  }}
-                />
-                {lot.harvest_conversion_id && (
-                  <div className="seed-overview-conversion">
-                    <ConversionHistory
-                      kind="seed_lot_id"
-                      id={lot.id}
-                      onChanged={onConversionChanged}
-                    />
-                  </div>
-                )}
-                {lot.notes && (
-                  <section
-                    aria-labelledby="seed-overview-notes"
-                    className="seed-fact-group seed-fact-group--notes"
-                  >
-                    <h4 id="seed-overview-notes">{t("seedLotScreen.notes")}</h4>
-                    <p className="preserve-lines">{lot.notes}</p>
-                  </section>
-                )}
-              </>
-            }
-            almanac={
-              <RecordAlmanac
-                kind="seed_lot"
-                id={lot.id}
-                current={lot.lifecycle === "active"}
-                recordedElsewhere={
-                  sowingsForLot === null ? (
-                    t("seedLotScreen.loadingSowingsCapitalized")
-                  ) : sowingsForLot.length > 0 ? (
-                    <>
-                      {t.rich("seedLotScreen.startedFromThisLotOpen", {
-                        length: String(sowingsForLot.length),
-                        value: t("seedLotScreen.sowingsCount", {
-                          count: sowingsForLot.length,
-                        }),
-                        a: (chunks) => (
-                          <a
-                            href={`#/seeds/${lot.id}?tab=sowings`}
-                            onClick={() => {
-                              setTab("sowings");
-                            }}
-                          >
-                            {chunks}
-                          </a>
-                        ),
-                      })}
                     </>
+                  ) : null,
+                },
+                {
+                  id: "notes",
+                  label: t("seedLotScreen.notes"),
+                  value: lot.notes ? (
+                    <span className="preserve-lines">{lot.notes}</span>
                   ) : (
-                    <>
-                      {t.rich("seedLotScreen.noSowingsStartedFromThis", {
-                        a: (chunks) => (
-                          <a
-                            href={`#/seeds/${lot.id}?tab=sowings`}
-                            onClick={() => {
-                              setTab("sowings");
-                            }}
-                          >
-                            {chunks}
-                          </a>
-                        ),
-                      })}
-                    </>
-                  )
-                }
+                    <NotRecordedInline
+                      onAction={() => {
+                        onEdit({
+                          currentTarget: document.activeElement,
+                        } as never);
+                      }}
+                    />
+                  ),
+                },
+              ]}
+            />
+            {showIdHistory && (
+              <IdentificationCard
+                kind="seed_lot"
+                recordId={lot.id}
+                recordLabel={lotTitle}
+                currentIdentityId={lot.botanical_identity_id}
+                identities={identities}
+                refreshKey={`${lot.updated_at}:${String(identificationVersion ?? 0)}`}
+                onRequestReidentify={onReidentify}
+                onChanged={onIdentificationChanged}
+                onIdentityCreated={onIdentityCreated}
               />
-            }
+            )}
+            {lot.harvest_conversion_id && (
+              <div className="seed-overview-conversion">
+                <ConversionHistory
+                  kind="seed_lot_id"
+                  id={lot.id}
+                  onChanged={onConversionChanged}
+                />
+              </div>
+            )}
+          </div>
+          <ActivityTimeline
+            compact
+            entries={activityEntries}
+            planHref="#/schedule"
+            onViewAll={() => {
+              selectTab("activity");
+            }}
           />
         </div>
       )}
@@ -1004,6 +1075,26 @@ function Detail({
           aria-labelledby="tab-sowings"
         >
           <RelatedSowings sowings={sowingsForLot} />
+        </div>
+      )}
+      {tab === "activity" && (
+        <div
+          id="panel-activity"
+          className="detail-tab-panel"
+          role="tabpanel"
+          aria-labelledby="tab-activity"
+        >
+          <ActivityTimeline entries={activityEntries} planHref="#/schedule" />
+          <MoveHistoryCard
+            kind="seed_lot"
+            recordId={lot.id}
+            refreshKey={lot.updated_at}
+          />
+          <RecordAlmanac
+            kind="seed_lot"
+            id={lot.id}
+            current={lot.lifecycle === "active"}
+          />
         </div>
       )}
       {tab === "lineage" && (
@@ -1033,7 +1124,7 @@ function Detail({
             presentation="compact"
             target="seed_lot"
             targetId={lot.id}
-            targetLabel={recordName(lot, t("seedLotScreen.unlabelledSeedLot"))}
+            targetLabel={lotTitle}
             primaryPhoto={lot.primary_photo}
             onPrimaryChanged={onPrimaryChanged}
           />
@@ -3000,7 +3091,7 @@ export function SeedLotScreen({
                             );
                             setSelectedId(null);
                             setAttempt((v) => v + 1);
-                            closeCollectionPage("#/seed-lots");
+                            closeCollectionPage("#/seeds");
                             setSave({
                               status: "success",
                               message: t("seedLotScreen.deleted", { label }),

@@ -28,6 +28,7 @@
   "acquisitionsScreen.deleting": "Deleting…",
   "acquisitionsScreen.edit": "Edit",
   "acquisitionsScreen.editAcquisition": "Edit acquisition",
+  "acquisitionsScreen.emptyHeading": "No acquisitions recorded yet",
   "acquisitionsScreen.itf2Provenance": "ITF2 provenance",
   "acquisitionsScreen.itf2ProvenanceType": "ITF2 provenance type",
   "acquisitionsScreen.link": "Link",

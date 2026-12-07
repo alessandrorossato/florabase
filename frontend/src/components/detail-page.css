@@ -38,7 +38,7 @@
 .app-content .ui-detail-page .detail-header .eyebrow {
   margin: 0;
 }
-.app-content .ui-detail-page .detail-header :is(h2, h3) {
+.app-content .ui-detail-page .detail-header :is(h1, h2, h3) {
   margin: var(--space-1) 0 0;
   font: var(--type-record-title, var(--type-h1));
   letter-spacing: var(--tracking-heading, normal);
@@ -148,7 +148,7 @@
     --detail-plate: 4.5rem;
     gap: var(--space-3);
   }
-  .app-content .ui-detail-page .detail-header :is(h2, h3) {
+  .app-content .ui-detail-page .detail-header :is(h1, h2, h3) {
     font: var(--type-h2);
   }
   .app-content .detail-loading .detail-loading__title {

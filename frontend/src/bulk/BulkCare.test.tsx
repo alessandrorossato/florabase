@@ -324,15 +324,9 @@ test("LocationScreen detail launches Log care for everything here", async () => 
     </AuthContext.Provider>,
   );
 
-  const launcher = await screen.findByRole("button", {
-    name: "Log care for everything here…",
-  });
-  // UI-POLISH-006: primary Create child before secondary Log care, no repeated root subtitle,
-  // no duplicate header scope chips, Overview · Contents tabs, and Almanac in Overview.
-  const actionBar = screen.getByRole("group", { name: "Record actions" });
-  const barButtons = within(actionBar).getAllByRole("button");
-  expect(barButtons[0]).toHaveAccessibleName("Create child");
-  expect(barButtons[1]).toHaveAccessibleName("Log care for everything here…");
+  expect(
+    await screen.findByRole("button", { name: "Create child" }),
+  ).toBeVisible();
   expect(
     screen.getAllByRole("tab").map((tab) => tab.firstChild?.textContent),
   ).toEqual(["Overview", "Contents"]);
@@ -342,7 +336,10 @@ test("LocationScreen detail launches Log care for everything here", async () => 
   expect(
     screen.getByRole("region", { name: "Collection usage" }),
   ).toBeVisible();
-  await user.click(launcher);
+  await user.click(screen.getByRole("button", { name: "Actions" }));
+  await user.click(
+    screen.getByRole("menuitem", { name: "Log care for everything here…" }),
+  );
   expect(
     await screen.findByRole("dialog", { name: "Log care in Bench 2" }),
   ).toBeVisible();

@@ -405,6 +405,7 @@ function currentRoute(): Route {
       section: "cuttings",
       cuttingRoute: id,
       recordId: detailId,
+      tab,
       ...context,
     };
   const geographic = geographyRoute(window.location.hash);
@@ -506,7 +507,9 @@ function WorkspaceLoading() {
     <div className="workspace-route-loading" role="status">
       <span aria-hidden="true" className="workspace-route-loading__eyebrow" />
       <span aria-hidden="true" className="workspace-route-loading__title" />
-      <p>{t("app.loadingWorkspace")}</p>
+      <h1 style={{ font: "var(--type-body)", margin: 0 }}>
+        {t("app.loadingWorkspace")}
+      </h1>
     </div>
   );
 }
@@ -865,6 +868,7 @@ function ApplicationShell({
                   key={window.location.hash.split("?", 1)[0]}
                   route={route.cuttingRoute}
                   id={route.recordId}
+                  tab={route.tab}
                   identityId={route.identityId}
                   sourceId={route.sourceId}
                   sourceType={route.sourceType}

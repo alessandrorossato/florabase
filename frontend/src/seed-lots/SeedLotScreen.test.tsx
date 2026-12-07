@@ -20,6 +20,13 @@ import type { GeographicPlaceResponse } from "../geographic-places/api";
 import "./SeedLotScreen";
 import { openSection as openWorkspaceSection } from "../test/navigation";
 
+async function openEditSeedLot(user: ReturnType<typeof userEvent.setup>) {
+  const actionsBtn = await screen.findByRole("button", { name: "Actions" });
+  await user.click(actionsBtn);
+  await user.click(screen.getByRole("menuitem", { name: "Edit seed lot" }));
+  return actionsBtn;
+}
+
 const identity = {
   id: "01900000-0000-7000-8000-000000000101",
   scientific_name: "Clitoria ternatea",
@@ -206,7 +213,7 @@ async function openSeeds() {
   const user = userEvent.setup();
   render(<App />);
   await openWorkspaceSection(user, "Seeds");
-  await screen.findByRole("heading", { name: "Seeds", level: 2 });
+  await screen.findByRole("heading", { name: "Seeds", level: 1 });
   return user;
 }
 
@@ -438,7 +445,7 @@ test("reselecting Seeds protects an edited form until changes are discarded", as
     }),
   );
   await assertDedicatedDetails();
-  await user.click(screen.getByRole("button", { name: "Edit seed lot" }));
+  await openEditSeedLot(user);
   await user.type(screen.getByLabelText("Lot label"), " changed");
   await openWorkspaceSection(user, "Seeds");
   expect(confirm).toHaveBeenCalledOnce();
@@ -509,9 +516,9 @@ test("inventory and Details distinguish exact, approximate, unknown and exhauste
     }),
   );
   await assertDedicatedDetails();
-  expect(screen.getByLabelText("Current inventory")).toHaveTextContent(
-    "50 seeds",
-  );
+  expect(
+    screen.getByRole("region", { name: "Seed lot detail" }),
+  ).toHaveTextContent("50 seeds");
   await browserBack();
   await waitFor(() => {
     expect(document.querySelector(".ui-directory-records")).toBeInTheDocument();
@@ -585,7 +592,7 @@ test("selection shows complete details without internal identifiers and opens co
     "href",
     `#/sowings?action=start&seedLot=${lot().id}`,
   );
-  await user.click(screen.getByRole("button", { name: "Edit seed lot" }));
+  await openEditSeedLot(user);
   expect(screen.queryByRole("button", { name: "Save changes" })).toBeVisible();
   expect(
     screen.queryByRole("button", { name: "Next" }),
@@ -644,14 +651,12 @@ test("authenticated SeedLot deep link opens existing detail with its label actio
   window.location.hash = `#/seeds/${record.id}`;
   mockApi(directoryHandler([record]));
   render(<App />);
+  const actionsBtn = await screen.findByRole("button", { name: "Actions" });
+  expect(actionsBtn).toBeVisible();
+  await user.click(actionsBtn);
+  expect(screen.getByRole("menuitem", { name: "Edit seed lot" })).toBeVisible();
   expect(
-    await screen.findByRole("button", { name: "Edit seed lot" }),
-  ).toBeVisible();
-  await user.click(
-    screen.getByRole("button", { name: "More seed lot actions" }),
-  );
-  expect(
-    await screen.findByRole("link", { name: "Print label" }),
+    await screen.findByRole("menuitem", { name: "Print label" }),
   ).toHaveAttribute("href", `#/labels?kind=seed-lot&record=${record.id}`);
 });
 
@@ -1342,7 +1347,7 @@ test("ACQUISITION-001 a self-collected lot with its own W acquisition reads as w
   const user = userEvent.setup();
   render(<App />);
   expect(await screen.findByText("Collected in the wild")).toBeVisible();
-  await user.click(screen.getByRole("button", { name: "Edit seed lot" }));
+  await openEditSeedLot(user);
   await openSection(user, "Acquisition");
   expect(
     screen.getByRole("option", { name: "Collected in the wild" }),
@@ -1375,14 +1380,14 @@ test("one PUT supports lost to active and exhausted zero to active positive corr
     await screen.findByRole("button", { name: /Clitoria ternatea/ }),
   );
   await assertDedicatedDetails();
-  await user.click(screen.getByRole("button", { name: "Edit seed lot" }));
+  await openEditSeedLot(user);
   await user.selectOptions(screen.getByLabelText("Lifecycle"), "active");
   await openSection(user, "Seed details");
   await user.click(screen.getByRole("button", { name: "Save changes" }));
   await screen.findByText("Seed lot changes were saved.");
   expect(updates[0]).toMatchObject({ lifecycle: "active", quantity: null });
 
-  await user.click(screen.getByRole("button", { name: "Edit seed lot" }));
+  await openEditSeedLot(user);
   await user.selectOptions(screen.getByLabelText("Lifecycle"), "exhausted");
   await openSection(user, "Inventory");
   await user.clear(screen.getByLabelText("Quantity value"));
@@ -1593,7 +1598,7 @@ test("retired current references remain visible in edit while ordinary retired c
     await screen.findByRole("button", { name: /Clitoria ternatea/ }),
   );
   await assertDedicatedDetails();
-  await user.click(screen.getByRole("button", { name: "Edit seed lot" }));
+  await openEditSeedLot(user);
   await openSection(user, "Acquisition");
   expect(screen.getByRole("combobox", { name: "Supplier" })).toHaveValue(
     supplier.name,
@@ -1709,7 +1714,7 @@ test("update and stale-reference failures retain the editable lot", async () => 
     await screen.findByRole("button", { name: /Clitoria ternatea/ }),
   );
   await assertDedicatedDetails();
-  await user.click(screen.getByRole("button", { name: "Edit seed lot" }));
+  await openEditSeedLot(user);
   await user.clear(screen.getByLabelText("Lot label"));
   await user.type(screen.getByLabelText("Lot label"), "Unsaved correction");
   await openSection(user, "Seed details");
@@ -1745,7 +1750,9 @@ test("desktop direct Details replaces the Seed directory and retains inventory a
     screen.getByRole("button", { name: "Open details Blue packet" }),
   );
   await assertDedicatedDetails();
-  expect(screen.getByLabelText("Current inventory")).toBeInTheDocument();
+  expect(
+    screen.getByRole("region", { name: "Seed lot detail" }),
+  ).toBeInTheDocument();
   expect(
     screen.getByRole("navigation", { name: "Breadcrumb" }),
   ).toHaveTextContent("Seeds");
@@ -1933,9 +1940,9 @@ test("BULK-001 successful move refreshes the directory, clears preview and retai
   setViewportMatches(false);
   await user.click(refreshed);
   await assertDedicatedDetails();
-  expect(screen.getByLabelText("Current inventory")).toHaveTextContent(
-    target.display_path,
-  );
+  expect(
+    screen.getByRole("region", { name: "Seed lot detail" }),
+  ).toHaveTextContent(target.display_path);
 });
 
 const purchaseOrder = {
@@ -1982,9 +1989,7 @@ test.each([
     window.history.replaceState(null, "", `#/seeds/${linked.id}`);
     const user = userEvent.setup();
     render(<App />);
-    await user.click(
-      await screen.findByRole("button", { name: "Edit seed lot" }),
-    );
+    await openEditSeedLot(user);
     await user.clear(screen.getByLabelText("Lot label"));
     await user.type(screen.getByLabelText("Lot label"), "Retained draft");
     await openSection(user, "Seed details");
@@ -2168,9 +2173,7 @@ test("SeedLot selection previews without mutating; Apply updates acquisition onl
   window.history.replaceState(null, "", `#/seeds/${existing.id}`);
   const user = userEvent.setup();
   render(<App />);
-  await user.click(
-    await screen.findByRole("button", { name: "Edit seed lot" }),
-  );
+  await openEditSeedLot(user);
   await user.clear(screen.getByLabelText("Lot label"));
   await user.type(screen.getByLabelText("Lot label"), "Unsaved identity draft");
   await openSection(user, "Acquisition");
@@ -2234,9 +2237,10 @@ test("contextual edit retains Photos underneath, saves from any section and rest
   window.history.replaceState(null, "", `#/seeds/${current.id}?tab=photos`);
   const user = userEvent.setup();
   render(<App />);
-  const trigger = await screen.findByRole("button", { name: "Edit seed lot" });
+  const trigger = await screen.findByRole("button", { name: "Actions" });
   const background = document.querySelector("#panel-photos");
   await user.click(trigger);
+  await user.click(screen.getByRole("menuitem", { name: "Edit seed lot" }));
   const dialog = screen.getByRole("dialog", { name: "Edit Blue packet" });
   expect(document.querySelector("#panel-photos")).toBe(background);
   expect(document.querySelector(".seed-context-page")).toHaveAttribute("inert");
@@ -2278,7 +2282,7 @@ test("contextual edit retains Photos underneath, saves from any section and rest
     "true",
   );
   expect(document.querySelector("#panel-photos")).toBe(background);
-  expect(screen.getByRole("button", { name: "Edit seed lot" })).toHaveFocus();
+  expect(screen.getByRole("button", { name: "Actions" })).toHaveFocus();
   expect(body).toMatchObject({
     supplier_id: supplier.id,
     acquisition_date: { precision: "year", year: 2024 },
@@ -2337,8 +2341,7 @@ test("browser Back closes a clean edit before leaving its detail context", async
   window.history.replaceState(null, "", `#/seeds/${lot().id}`);
   const user = userEvent.setup();
   render(<App />);
-  const trigger = await screen.findByRole("button", { name: "Edit seed lot" });
-  await user.click(trigger);
+  const trigger = await openEditSeedLot(user);
   expect(
     screen.getByRole("dialog", { name: "Edit Blue packet" }),
   ).toBeVisible();
@@ -2371,7 +2374,7 @@ test.each(["tab=edit", "action=edit"])(
     ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(
-      await screen.findByRole("button", { name: "Edit seed lot" }),
+      await screen.findByRole("button", { name: "Actions" }),
     ).toBeVisible();
     expect(window.location.hash).toBe(`#/seeds/${lot().id}`);
   },
@@ -2449,7 +2452,7 @@ test.each(["known", "unknown", "no-order"])(
       ).toHaveValue(2024);
     }
     await user.click(screen.getByRole("button", { name: "Save changes" }));
-    await screen.findByRole("button", { name: "Edit seed lot" });
+    await screen.findByRole("button", { name: "Actions" });
     expect(body).toMatchObject({
       order_id: null,
       source_kind: "purchased",
@@ -2465,9 +2468,7 @@ test("dirty browser Back refuses departure without losing the draft or adding a 
   const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
   const user = userEvent.setup();
   render(<App />);
-  await user.click(
-    await screen.findByRole("button", { name: "Edit seed lot" }),
-  );
+  await openEditSeedLot(user);
   await user.type(screen.getByLabelText("Lot label"), " draft");
   const length = window.history.length;
   act(() => {
@@ -2538,9 +2539,7 @@ test("hash-route departure also closes contextual edit and dirty editor links re
   const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
   const user = userEvent.setup();
   render(<App />);
-  await user.click(
-    await screen.findByRole("button", { name: "Edit seed lot" }),
-  );
+  await openEditSeedLot(user);
   const dialog = screen.getByRole("dialog", { name: "Edit Blue packet" });
   await user.type(within(dialog).getByLabelText("Lot label"), " draft");
   await user.click(within(dialog).getByRole("link", { name: "Seeds" }));
@@ -2558,7 +2557,7 @@ test("hash-route departure also closes contextual edit and dirty editor links re
       screen.queryByRole("dialog", { name: "Edit Blue packet" }),
     ).not.toBeInTheDocument();
   });
-  expect(screen.getByRole("button", { name: "Edit seed lot" })).toHaveFocus();
+  expect(screen.getByRole("button", { name: "Actions" })).toHaveFocus();
 });
 
 test("successful edit closes immediately and restores its explicit invoker even without click focus or history events", async () => {
@@ -2572,8 +2571,9 @@ test("successful edit closes immediately and restores its explicit invoker even 
   window.history.replaceState(null, "", `#/seeds/${current.id}`);
   const user = userEvent.setup();
   render(<App />);
-  const trigger = await screen.findByRole("button", { name: "Edit seed lot" });
+  const trigger = await screen.findByRole("button", { name: "Actions" });
   fireEvent.click(trigger);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Edit seed lot" }));
   const dialog = screen.getByRole("dialog", { name: "Edit Blue packet" });
   const back = vi
     .spyOn(window.history, "back")
@@ -2604,10 +2604,7 @@ test.each([false, true])(
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     const user = userEvent.setup();
     render(<App />);
-    const trigger = await screen.findByRole("button", {
-      name: "Edit seed lot",
-    });
-    await user.click(trigger);
+    const trigger = await openEditSeedLot(user);
     const dialog = screen.getByRole("dialog", { name: "Edit Blue packet" });
     vi.spyOn(dialog, "getBoundingClientRect").mockReturnValue({
       left: 100,
@@ -2683,31 +2680,16 @@ test("Overview keeps current-state facts and Sowings has one canonical start act
     }),
   );
   await assertDedicatedDetails();
-  const inventory = screen.getByLabelText("Current inventory");
-  // The inventory facts now live on the specimen label (no separate At a glance band).
-  expect(
-    screen.getByRole("region", { name: "Seed lot facts" }),
-  ).toContainElement(inventory);
-  expect(
-    within(inventory)
-      .getAllByRole("term")
-      .map((node) => node.textContent),
-  ).toEqual(["Remaining", "Storage"]);
-  expect(within(inventory).getAllByRole("definition")).toHaveLength(2);
+  const detail = screen.getByRole("region", { name: "Seed lot detail" });
   // Lifecycle is stated once, in the record header.
   expect(
     screen.getByRole("heading", { name: "Blue packet" }).closest("header"),
   ).toHaveTextContent("Active");
-  expect(screen.getByRole("region", { name: "Acquisition" })).toHaveTextContent(
-    "Purchased",
-  );
-  expect(screen.getByRole("region", { name: "Origin" })).toHaveTextContent(
-    "Thailand",
-  );
-  expect(inventory).not.toHaveTextContent("Active");
-  expect(inventory).toHaveTextContent("50 seeds");
+  expect(detail).toHaveTextContent("Purchased");
+  expect(detail).toHaveTextContent("Thailand");
+  expect(detail).toHaveTextContent("50 seeds");
   expect(
-    within(inventory).getByRole("link", { name: location.display_path }),
+    within(detail).getAllByRole("link", { name: location.display_path })[0],
   ).toHaveAttribute("href", `#/locations/${location.id}`);
   expect(screen.getByRole("link", { name: supplier.name })).toHaveAttribute(
     "href",
@@ -2719,28 +2701,14 @@ test("Overview keeps current-state facts and Sowings has one canonical start act
   expect(
     screen.getByRole("link", { name: place.display_path }),
   ).toHaveAttribute("href", `#/geography?place=${place.id}`);
-  const dates = screen.getByRole("region", { name: "Dates & condition" });
+  expect(detail).toHaveTextContent("2024");
+  expect(detail).toHaveTextContent("2024-06");
+  expect(detail).toHaveTextContent("2027");
+  expect(detail).toHaveTextContent("Keep dry.");
   expect(
-    within(dates)
-      .getAllByRole("term")
-      .map((node) => node.textContent),
-  ).toEqual(["Acquired", "Harvested", "Expected viability"]);
-  expect(
-    within(dates)
-      .getAllByRole("definition")
-      .map((node) => node.textContent),
-  ).toEqual(["2024", "2024-06", "2027"]);
-  expect(screen.getByRole("region", { name: "Notes" })).toHaveTextContent(
-    "Keep dry.",
-  );
-  const timeline = screen.getByRole("region", { name: "Almanac" });
-  expect(
-    within(timeline).getByRole("region", { name: "Planned" }),
+    within(detail).getByRole("heading", { name: "Activity" }),
   ).toBeVisible();
-  expect(
-    within(timeline).getByRole("region", { name: "Recorded" }),
-  ).toHaveTextContent("1 sowing started from this lot.");
-  expect(timeline).not.toHaveTextContent("Seed lots have no Journal.");
+  expect(detail).toHaveTextContent("Tray A");
   await user.click(screen.getByRole("tab", { name: "Sowings" }));
   expect(await screen.findByRole("link", { name: /Tray A/ })).toHaveAttribute(
     "href",
@@ -2794,7 +2762,7 @@ test("Details empty Sowings and Lineage are plain messages while Photos retains 
       ".detail-empty-message",
     ),
   ).toBeInTheDocument();
-  for (const name of ["Add media", "Link existing", "External"])
+  for (const name of ["Choose file", "Paste image link", "From library"])
     expect(screen.getByRole("button", { name })).toBeVisible();
 });
 
@@ -3003,7 +2971,7 @@ test.each(["list", "gallery"])(
       screen.getByRole("button", { name: "Open details Blue packet" }),
     );
     await assertDedicatedDetails();
-    expect(screen.getByRole("button", { name: "Edit seed lot" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Actions" })).toBeVisible();
   },
 );
 
@@ -3188,7 +3156,7 @@ test("a half-typed acquisition date on an unknown-date lot counts as an unsaved 
     await screen.findByRole("button", { name: /Clitoria ternatea/ }),
   );
   await assertDedicatedDetails();
-  await user.click(screen.getByRole("button", { name: "Edit seed lot" }));
+  await openEditSeedLot(user);
   await openSection(user, "Acquisition");
   const precision = () =>
     screen.getByLabelText("Precision", { selector: "#acquisition-precision" });
@@ -3206,13 +3174,52 @@ test("a half-typed acquisition date on an unknown-date lot counts as an unsaved 
   ).toHaveValue(2024);
   confirm.mockReturnValue(true);
   await user.click(screen.getByRole("button", { name: "Cancel" }));
-  await user.click(
-    await screen.findByRole("button", { name: "Edit seed lot" }),
-  );
+  await openEditSeedLot(user);
   await openSection(user, "Acquisition");
   // The stored unknown date reopens as unknown, not as the discarded fragment.
   expect(precision()).toHaveValue("");
   expect(
     screen.queryByLabelText("Year", { selector: "#acquisition-year" }),
   ).not.toBeInTheDocument();
+});
+
+test("UI-POLISH-008: Seed lot header has single primary action, Actions menu with Delete last, and tab aliases using replaceState", async () => {
+  const record = lot();
+  mockApi(directoryHandler([record]));
+  window.history.replaceState(null, "", `#/seeds/${record.id}?tab=journal`);
+  const user = userEvent.setup();
+  render(<App />);
+  const recordTablist = await screen.findByRole("tablist", {
+    name: "Record sections",
+  });
+  expect(
+    within(recordTablist).getByRole("tab", { name: "Activity" }),
+  ).toHaveAttribute("aria-selected", "true");
+  // Non-overview tab collapses the header (no stat cards shown).
+  expect(
+    document.querySelector(".record-header--collapsed"),
+  ).toBeInTheDocument();
+
+  // Switch back to Overview using replaceState (not pushState).
+  const pushSpy = vi.spyOn(window.history, "pushState");
+  const replaceSpy = vi.spyOn(window.history, "replaceState");
+  await user.click(
+    within(recordTablist).getByRole("tab", { name: "Overview" }),
+  );
+  expect(pushSpy).not.toHaveBeenCalled();
+  expect(replaceSpy).toHaveBeenCalled();
+  expect(document.querySelector(".record-header--collapsed")).toBeNull();
+
+  // Primary action + Actions menu with Move, Re-identify, Print label, Edit, separator, Delete last.
+  expect(screen.getByRole("link", { name: "Start sowing" })).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Actions" }));
+  const items = screen.getAllByRole("menuitem");
+  expect(items.map((el) => el.textContent.trim())).toEqual([
+    "Move…",
+    "Re-identify…",
+    "Print label",
+    "Edit seed lot",
+    "Delete permanently",
+  ]);
+  expect(screen.getByRole("separator")).toBeInTheDocument();
 });

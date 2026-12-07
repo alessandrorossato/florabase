@@ -95,7 +95,7 @@ test("#/settings stays valid as Theme; the Settings workspace lists Theme, Label
   render(<App />);
   await screen.findByRole(
     "heading",
-    { name: "Theme", level: 2 },
+    { name: "Theme", level: 1 },
     { timeout: 5000 },
   );
   expect(window.location.hash).toBe("#/settings");
@@ -133,7 +133,7 @@ test("the former Settings QR address opens the QR destination in Labels and repl
   expect(screen.getByRole("dialog", { name: "QR destination" })).toBeVisible();
   expect(window.location.hash).toBe("#/labels");
   expect(
-    screen.getByRole("heading", { name: "Labels", level: 2 }),
+    screen.getByRole("heading", { name: "Labels", level: 1 }),
   ).toBeVisible();
   const nav = screen.getByRole("navigation", { name: "Primary navigation" });
   expect(within(nav).getByRole("link", { name: "Labels" })).toHaveAttribute(

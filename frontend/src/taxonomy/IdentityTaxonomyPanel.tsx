@@ -30,12 +30,16 @@ export function IdentityTaxonomyPanel({
   identityId,
   updatedAt,
   summary = false,
+  collapseSearch = false,
+  onRecheck,
   onLinkChanged,
   onIdentityRefreshed,
 }: {
   identityId: string;
   updatedAt: string;
   summary?: boolean;
+  collapseSearch?: boolean;
+  onRecheck?: () => void;
   onLinkChanged?: () => void;
   onIdentityRefreshed?: (identity: BotanicalIdentityResponse) => void;
 }) {
@@ -45,6 +49,7 @@ export function IdentityTaxonomyPanel({
     auth.state.status === "authenticated" && capability.isAuthorized();
   const csrfToken = activeCsrfToken(auth.state);
   const [attempt, setAttempt] = useState(0);
+  const [searchOpen, setSearchOpen] = useState(!collapseSearch);
   const [result, setResult] = useState<{
     key: string;
     data?: IdentityTaxonomy;
@@ -115,7 +120,7 @@ export function IdentityTaxonomyPanel({
     link.evidence.source.checksum === data.source?.checksum &&
     link.evidence.source.version === data.source.version &&
     !data.message;
-  const linkUrl = `#/identities/${identityId}?tab=taxonomy`;
+  const linkUrl = `#/identities/${identityId}?tab=reference`;
   async function mutate(remove = false) {
     if (!csrfToken || !data || busy || (!remove && conflict)) return;
     setBusy(true);
@@ -276,20 +281,47 @@ export function IdentityTaxonomyPanel({
           {t("identityTaxonomyPanel.couldNotLoadTaxonomySource")}
         </p>
       )}
-      <button
-        type="button"
-        className="button--secondary"
-        disabled={busy}
-        onClick={() => {
-          setAttempt(attempt + 1);
-          setCandidate(null);
-          setCandidates(null);
-          setSubmitted(null);
-          setError(null);
-        }}
-      >
-        {t("identityTaxonomyPanel.reloadTaxonomy")}
-      </button>
+      <div className="actions">
+        {onRecheck && (
+          <ActionButton
+            icon="refresh"
+            type="button"
+            disabled={busy}
+            onClick={onRecheck}
+          >
+            {t("identityTaxonomyPanel.recheck")}
+          </ActionButton>
+        )}
+        <button
+          type="button"
+          className="button--secondary"
+          disabled={busy}
+          onClick={() => {
+            setAttempt(attempt + 1);
+            setCandidate(null);
+            setCandidates(null);
+            setSubmitted(null);
+            setError(null);
+          }}
+        >
+          {t("identityTaxonomyPanel.reloadTaxonomy")}
+        </button>
+        {collapseSearch && data?.source_available && (
+          <ActionButton
+            icon="search"
+            variant="secondary"
+            type="button"
+            aria-expanded={searchOpen}
+            onClick={() => {
+              setSearchOpen((prev) => !prev);
+            }}
+          >
+            {searchOpen
+              ? t("identityTaxonomyPanel.hideWfoSearch")
+              : t("identityTaxonomyPanel.searchWfoNames")}
+          </ActionButton>
+        )}
+      </div>
       {conflict && (
         <ActionButton
           icon="refresh"
@@ -397,7 +429,7 @@ export function IdentityTaxonomyPanel({
           {!link && (
             <p>{t("identityTaxonomyPanel.noTaxonomySourceIsLinked")}</p>
           )}
-          {data.source_available && (
+          {data.source_available && searchOpen && (
             <form
               onSubmit={(event) => {
                 event.preventDefault();

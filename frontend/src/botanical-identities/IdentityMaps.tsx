@@ -1,18 +1,10 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { ApiError, isExpectedAuthCancellation } from "../auth/api";
 import { useAuth } from "../auth/context";
 import { listBotanicalNativeRanges } from "../botanical-profiles/api";
 import { ExternalBotanicalDataPanel } from "./ExternalBotanicalDataPanel";
 import { getExternalTaxonLink, type BotanicalIdentityResponse } from "./api";
-
-const NativeRange = lazy(() =>
-  import("./IdentityNativeRange").then((m) => ({
-    default: m.IdentityNativeRange,
-  })),
-);
-const Origins = lazy(() =>
-  import("./IdentityOrigins").then((m) => ({ default: m.IdentityOrigins })),
-);
+import type { IdentityMapLayer } from "./identitySections";
 import {
   getCollectionProvenanceMap,
   type ProvenanceMapSite,
@@ -22,48 +14,56 @@ import { getCachedOccurrenceEvidence } from "../occurrence-map/api";
 import { getT } from "../i18n";
 import { botanicalIdentitiesCatalog } from "../i18n/catalogs/botanicalIdentities";
 import { formatNumber } from "../i18n/format";
+
 const t = getT(botanicalIdentitiesCatalog);
 
-type Evidence = "native-range" | "occurrences" | "origins";
+const NativeRange = lazy(() =>
+  import("./IdentityNativeRange").then((m) => ({
+    default: m.IdentityNativeRange,
+  })),
+);
+const Origins = lazy(() =>
+  import("./IdentityOrigins").then((m) => ({ default: m.IdentityOrigins })),
+);
 
 export function IdentityMaps({
   identity,
   csrfToken,
+  initialLayer,
   onEditRange,
+  onLinkGbif,
 }: {
   identity: BotanicalIdentityResponse;
   csrfToken: string;
+  initialLayer?: IdentityMapLayer;
   onEditRange: () => void;
+  onLinkGbif?: () => void;
 }) {
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
-  const [open, setOpen] = useState<Evidence | null>(null);
-  const inspectionHeading = useRef<HTMLHeadingElement>(null);
-  const triggers = useRef<Partial<Record<Evidence, HTMLButtonElement>>>({});
-  useEffect(() => {
-    if (!open) return;
-    const frame = requestAnimationFrame(() => {
-      inspectionHeading.current?.focus({ preventScroll: true });
-      inspectionHeading.current?.scrollIntoView({ block: "start" });
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-    };
-  }, [open]);
+  const [selectedLayer, setSelectedLayer] = useState<IdentityMapLayer | null>(
+    initialLayer ?? null,
+  );
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<{
+    rangeCount: number | null;
     range: string;
+    hasGbifLink: boolean | null;
+    occurrencesCount: number | null;
     occurrences: string;
     failed: boolean;
+    originsCount: number | null;
     origins: string;
     sites?: ProvenanceMapSite[];
     cache: string;
   } | null>(null);
+
   useEffect(() => {
     if (!authorized) return;
     const controller = new AbortController();
+    // R4: Local DB and local cached evidence reads only. Zero remote GBIF calls on mount.
     void Promise.allSettled([
       listBotanicalNativeRanges(identity.id, capability, controller.signal),
       getExternalTaxonLink(identity.id, capability, controller.signal).then(
@@ -101,7 +101,12 @@ export function IdentityMaps({
       ) {
         return;
       }
+      const sites =
+        origins.status === "fulfilled"
+          ? identityOriginSites(origins.value.sites, identity.id)
+          : undefined;
       setStatus({
+        rangeCount: range.status === "fulfilled" ? range.value.length : null,
         range:
           range.status === "fulfilled"
             ? t("identityMaps.structuredRecorded", {
@@ -109,32 +114,29 @@ export function IdentityMaps({
                 value: t("identityMaps.entries", { count: range.value.length }),
               })
             : t("identityMaps.nativeRangeAvailabilityCouldNot"),
+        hasGbifLink:
+          source.status === "fulfilled" ? Boolean(source.value.link) : null,
+        occurrencesCount:
+          source.status === "fulfilled" && source.value.cache?.summary
+            ? source.value.cache.summary.eligible_mapped_records
+            : null,
         occurrences:
           source.status === "fulfilled"
             ? source.value.link
               ? `${source.value.link.provider_display_name}: ${source.value.link.scientific_name}${source.value.link.stale ? t("identityMaps.linkNeedsReview") : t("identityMaps.confirmedReference")}`
               : t("identityMaps.noConfirmedGbifReference")
             : t("identityMaps.occurrenceReferenceCouldNotLoad"),
-        origins:
-          origins.status === "fulfilled"
-            ? (() => {
-                const sites = identityOriginSites(
-                  origins.value.sites,
-                  identity.id,
-                );
-                return t("identityMaps.mappedDirectRecordLinks", {
-                  length: String(sites.length),
-                  value: t("identityMaps.sites", { count: sites.length }),
-                  reduce: String(
-                    sites.reduce((n, site) => n + site.records.length, 0),
-                  ),
-                });
-              })()
-            : t("identityMaps.recordedOriginsCouldNotLoad"),
-        sites:
-          origins.status === "fulfilled"
-            ? identityOriginSites(origins.value.sites, identity.id)
-            : undefined,
+        originsCount: sites ? sites.length : null,
+        origins: sites
+          ? t("identityMaps.mappedDirectRecordLinks", {
+              length: String(sites.length),
+              value: t("identityMaps.sites", { count: sites.length }),
+              reduce: String(
+                sites.reduce((n, site) => n + site.records.length, 0),
+              ),
+            })
+          : t("identityMaps.recordedOriginsCouldNotLoad"),
+        sites,
         cache:
           source.status === "fulfilled" && source.value.link
             ? source.value.cache?.summary
@@ -158,42 +160,85 @@ export function IdentityMaps({
       controller.abort();
     };
   }, [authorized, capability, identity.id, attempt, sessionExpired]);
-  const evidence = [
+
+  const activeLayer: IdentityMapLayer =
+    selectedLayer ??
+    (status && (status.originsCount ?? 0) === 0 && (status.rangeCount ?? 0) > 0
+      ? "native-range"
+      : "origins");
+
+  const layers = [
+    {
+      key: "origins" as const,
+      title: t("identityMaps.collectionOrigins"),
+      count:
+        status?.originsCount !== null && status?.originsCount !== undefined
+          ? String(status.originsCount)
+          : "—",
+      status: status?.origins,
+      href: "#/map",
+      link: t("identityMaps.openCollectionOriginsAllIdentities"),
+    },
     {
       key: "native-range" as const,
       title: t("identityMaps.nativeRange"),
+      count:
+        status?.rangeCount !== null && status?.rangeCount !== undefined
+          ? String(status.rangeCount)
+          : "—",
       status: status?.range,
-      description: t("identityMaps.recordedNativeAreaAssertionsSeparate"),
       href: `#/native-ranges?mode=species&identity=${identity.id}`,
       link: t("identityMaps.openNativeRangesForThis"),
     },
     {
       key: "occurrences" as const,
-      title: t("identityMaps.occurrenceEvidence"),
-      status: status?.occurrences,
-      description: t("identityMaps.observedOccurrencesAreNotNative"),
+      title: t("identityMaps.gbifOccurrences"),
+      count:
+        status?.occurrencesCount !== null &&
+        status?.occurrencesCount !== undefined
+          ? formatNumber(status.occurrencesCount, undefined, "device")
+          : "—",
+      status: status ? `${status.occurrences} · ${status.cache}` : undefined,
       href: `#/species-distribution?identity=${identity.id}`,
       link: t("identityMaps.openOccurrenceEvidenceForThis"),
     },
-    {
-      key: "origins" as const,
-      title: t("identityMaps.collectionOrigins"),
-      status: status?.origins,
-      description: t("identityMaps.directMaterialProvenanceStorageLocations"),
-      href: "#/map",
-      link: t("identityMaps.openCollectionOriginsAllIdentities"),
-    },
   ];
+
+  const active = layers.find((layer) => layer.key === activeLayer) ?? layers[0];
+
   return (
     <div className="identity-geography">
-      <header className="identity-section-heading">
-        <div>
-          <h3>{t("identityMaps.geographicEvidence")}</h3>
-          <p>{t("identityMaps.compareThreeDistinctEvidenceTypes")}</p>
+      <div className="identity-maps-toolbar">
+        <div
+          className="identity-maps-toggles"
+          role="group"
+          aria-label={t("identityMaps.geographicEvidence")}
+        >
+          {layers.map((layer) => (
+            <button
+              key={layer.key}
+              id={`identity-${layer.key}`}
+              type="button"
+              className="identity-maps-toggle"
+              aria-pressed={activeLayer === layer.key}
+              onClick={() => {
+                setSelectedLayer(layer.key);
+              }}
+            >
+              <span>{layer.title}</span>
+              <span className="identity-maps-toggle__count" aria-hidden="true">
+                {layer.count}
+              </span>
+            </button>
+          ))}
         </div>
-      </header>
+        <a className="identity-maps-explore-link" href="#/geography">
+          {t("identityMaps.openInExploreGeography")}
+        </a>
+      </div>
+
       {status?.failed && (
-        <div role="alert">
+        <div role="alert" className="notice notice--error">
           <p>{t("identityMaps.someGeographicAvailabilityInformationIs")}</p>
           <button
             className="button--secondary"
@@ -206,111 +251,82 @@ export function IdentityMaps({
           </button>
         </div>
       )}
-      <div className="identity-evidence-index">
-        {evidence.map((item) => (
-          <section
-            key={item.key}
-            id={`identity-${item.key}`}
-            className="identity-evidence-section"
-            aria-label={item.title}
-          >
-            <header>
-              <h4>{item.title}</h4>
-              <p className="identity-evidence-status">
-                {item.status ?? t("identityMaps.loadingAvailability")}
-              </p>
-            </header>
-            <p>{item.description}</p>
-            {item.key === "occurrences" && (
-              <p className="field-help">{status?.cache}</p>
-            )}
-            {item.key === "origins" && (
-              <p className="field-help">
-                {t("identityMaps.mappedSitesRetainRecordedAccuracy")}
-              </p>
-            )}
-            <div className="actions">
-              <button
-                className="button--secondary"
-                type="button"
-                aria-expanded={open === item.key}
-                aria-controls="identity-geographic-inspection"
-                ref={(element) => {
-                  if (element) triggers.current[item.key] = element;
-                }}
-                onClick={() => {
-                  setOpen(open === item.key ? null : item.key);
-                }}
-              >
-                {open === item.key
-                  ? t("identityMaps.close")
-                  : t("identityMaps.inspect")}{" "}
-                {item.title.toLowerCase()}
-              </button>
-              <a href={item.href}>{item.link}</a>
-              {item.key === "native-range" && (
-                <button
-                  type="button"
-                  className="button--secondary"
-                  onClick={onEditRange}
-                >
-                  {t("identityMaps.editNativeRange")}
-                </button>
-              )}
-            </div>
-            {item.key === "origins" && (
-              <p className="field-help">
-                {t("identityMaps.previewExactIdentityDedicatedWorkspace")}
-              </p>
-            )}
-          </section>
-        ))}
-      </div>
-      {open && (
-        <section
-          id="identity-geographic-inspection"
-          className="identity-map-preview"
-          aria-label={t("identityMaps.inspection", {
-            title:
-              evidence.find((item) => item.key === open)?.title ??
-              t("identityMaps.geographic"),
-          })}
-        >
-          <div className="identity-inspection-heading">
-            <h3 ref={inspectionHeading} tabIndex={-1}>
-              {evidence.find((item) => item.key === open)?.title}
-            </h3>
+
+      <p className="identity-maps-status">
+        <span>{active.status ?? t("identityMaps.loadingAvailability")}</span>
+        {" · "}
+        <a href={active.href}>{active.link}</a>
+        {status?.rangeCount === 0 && (
+          <>
+            {" · "}
             <button
-              className="button--secondary"
               type="button"
-              onClick={() => {
-                setOpen(null);
-                triggers.current[open]?.focus();
-              }}
+              className="facts-list__inline-action"
+              onClick={onEditRange}
             >
-              {t("identityMaps.closeInspection")}
+              {t("identityMaps.addRange")}
             </button>
-          </div>
-          <Suspense
-            fallback={
-              <p role="status">{t("identityMaps.loadingGeographicView")}</p>
-            }
-          >
-            {open === "native-range" ? (
-              <NativeRange id={identity.id} />
-            ) : open === "occurrences" ? (
-              <ExternalBotanicalDataPanel
-                identityId={identity.id}
-                scientificName={identity.scientific_name}
-                csrfToken={csrfToken}
-                view="occurrences"
-              />
+          </>
+        )}
+        {status && status.rangeCount !== null && status.rangeCount > 0 && (
+          <>
+            {" · "}
+            <button
+              type="button"
+              className="facts-list__inline-action"
+              onClick={onEditRange}
+            >
+              {t("identityMaps.editNativeRange")}
+            </button>
+          </>
+        )}
+        {status?.hasGbifLink === false && (
+          <>
+            {" · "}
+            {onLinkGbif ? (
+              <button
+                type="button"
+                className="facts-list__inline-action"
+                onClick={onLinkGbif}
+              >
+                {t("identityMaps.linkGbif")}
+              </button>
             ) : (
-              <Origins id={identity.id} initialSites={status?.sites} />
+              <a
+                className="facts-list__inline-action"
+                href={`#/identities/${identity.id}?tab=reference#identity-source`}
+              >
+                {t("identityMaps.linkGbif")}
+              </a>
             )}
-          </Suspense>
-        </section>
-      )}
+          </>
+        )}
+      </p>
+
+      <section
+        id="identity-geographic-map"
+        className="identity-map-stage"
+        aria-label={active.title}
+      >
+        <Suspense
+          fallback={
+            <p role="status">{t("identityMaps.loadingGeographicView")}</p>
+          }
+        >
+          {activeLayer === "native-range" ? (
+            <NativeRange id={identity.id} />
+          ) : activeLayer === "occurrences" ? (
+            <ExternalBotanicalDataPanel
+              identityId={identity.id}
+              scientificName={identity.scientific_name}
+              csrfToken={csrfToken}
+              view="occurrences"
+            />
+          ) : (
+            <Origins id={identity.id} initialSites={status?.sites} />
+          )}
+        </Suspense>
+      </section>
     </div>
   );
 }

@@ -57,7 +57,7 @@ body:has(.activity-page dialog[open]) {
 .activity-page .page-tools > .directory-context {
   order: 1;
 }
-.activity-page .page-header h2 {
+.activity-page .page-header :is(h1, h2) {
   font: var(--type-h2);
 }
 .activity-source-filters label {

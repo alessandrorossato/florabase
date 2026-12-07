@@ -85,7 +85,7 @@ export function IdentityNativeRange({ id }: { id: string }) {
         </button>
       </div>
     );
-  if (!result?.data)
+  if (!result?.data || !Array.isArray(result.data.territories))
     return (
       <p role="status">{t("identityNativeRange.loadingNativeRangeEvidence")}</p>
     );

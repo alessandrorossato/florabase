@@ -30,21 +30,15 @@ import {
 import { useAuth } from "../auth/context";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import type { DeleteRefusalBlocker } from "../components/deleteRefusal";
+import { DetailPage, DetailLoading } from "../components/CollectionUI";
 import {
-  Breadcrumbs,
-  DetailHeader,
-  DetailPage,
-  DetailLoading,
-  DetailTabs,
-  RecordOverview,
-  SpecimenLabel,
-} from "../components/CollectionUI";
+  FactsList,
+  RecordHeader,
+  RecordTabs,
+  replaceTabInHash,
+} from "../components/detail";
 import { RecordAlmanac } from "../timeline/RecordAlmanac";
-import {
-  DirectorySearch,
-  OverflowMenu,
-  PageHeader,
-} from "../components/ReferenceUI";
+import { DirectorySearch, PageHeader } from "../components/ReferenceUI";
 import { TaskDialog } from "../components/TaskDialog";
 import { useCreationDisclosure } from "../components/useCreationDisclosure";
 import { BulkCareDialog, BulkCareSuccessNotice } from "../bulk/BulkCare";
@@ -1067,77 +1061,20 @@ export function LocationScreen({
             {selected ? (
               <DetailPage
                 aria-label={t("locationScreen.locationDetail")}
-                className="location-detail"
+                className="location-detail record-detail-shell"
               >
-                <Breadcrumbs
-                  items={[
+                <RecordHeader
+                  breadcrumbs={[
                     {
                       label: t("locationScreen.locations"),
                       href: "#/locations",
                     },
                     { label: selected.name },
                   ]}
-                />
-                <DetailHeader
-                  label={
-                    <SpecimenLabel
-                      kind={t("locationScreen.location")}
-                      name={t("locationScreen.locationOverview")}
-                      rows={[
-                        {
-                          label: t("locationScreen.state"),
-                          value: selected.retired_at
-                            ? t("locationScreen.retired")
-                            : t("locationScreen.active"),
-                        },
-                        {
-                          label: t("locationScreen.parent"),
-                          value: selected.parent_id ? (
-                            <a href={`#/locations/${selected.parent_id}`}>
-                              {
-                                locations.find(
-                                  (location) =>
-                                    location.id === selected.parent_id,
-                                )?.name
-                              }
-                            </a>
-                          ) : (
-                            t("locationScreen.rootLocation")
-                          ),
-                        },
-                        {
-                          label: t("locationScreen.children"),
-                          value: locations.filter(
-                            (location) => location.parent_id === selected.id,
-                          ).length,
-                        },
-                      ]}
-                    />
-                  }
-                  eyebrow={t("locationScreen.location")}
-                  keyFacts={[
-                    {
-                      label: t("locationScreen.activePlantRecordsHere"),
-                      value: String(
-                        (selected.direct_usage.plants?.active ?? 0) +
-                          (selected.direct_usage.plant_groups?.active ?? 0),
-                      ),
-                    },
-                    {
-                      label: t("locationScreen.activeSowingsHere"),
-                      value: String(selected.direct_usage.sowings?.active ?? 0),
-                    },
-                    {
-                      label: t("locationScreen.childLocations"),
-                      value: String(
-                        locations.filter(
-                          (location) => location.parent_id === selected.id,
-                        ).length,
-                      ),
-                    },
-                  ]}
+                  kindLabel={t("locationScreen.location")}
                   title={selected.name}
-                  secondary={
+                  collapsed={detailTab !== "overview"}
+                  subtitle={
                     selected.display_path !== selected.name ? (
                       <span className="record-path">
                         {selected.display_path}
@@ -1153,7 +1090,7 @@ export function LocationScreen({
                         : t("locationScreen.active")}
                     </LifecycleStatus>
                   }
-                  primaryActions={
+                  primaryAction={
                     !selected.retired_at ? (
                       <button
                         type="button"
@@ -1169,74 +1106,100 @@ export function LocationScreen({
                       </button>
                     ) : undefined
                   }
-                  secondaryActions={
-                    !selected.retired_at ? (
-                      <button
-                        type="button"
-                        className="button--secondary"
-                        disabled={pending}
-                        onClick={() => {
-                          setCareResult(null);
-                          setCareDialogForId(selected.id);
-                        }}
-                      >
-                        {t("locationScreen.logCareForEverythingHere")}
-                      </button>
-                    ) : undefined
-                  }
-                  editLabel={t("locationScreen.editLocation")}
-                  onEdit={() => {
-                    setEditing(true);
+                  actions={[
+                    ...(!selected.retired_at
+                      ? [
+                          {
+                            id: "care",
+                            label: t("locationScreen.logCareForEverythingHere"),
+                            disabled: pending,
+                            onSelect: () => {
+                              setCareResult(null);
+                              setCareDialogForId(selected.id);
+                            },
+                          },
+                        ]
+                      : []),
+                    {
+                      id: "edit",
+                      label: t("locationScreen.editLocation"),
+                      icon: "edit",
+                      onSelect: (trigger) => {
+                        moreTrigger.current = trigger;
+                        setEditing(true);
+                      },
+                    },
+                    {
+                      id: "retire",
+                      label: selected.retired_at
+                        ? t("locationScreen.reactivateLocation")
+                        : t("locationScreen.retireLocation"),
+                      disabled: pending,
+                      onSelect: () => {
+                        void apply(
+                          () =>
+                            setLocationRetired(
+                              selected.id,
+                              !selected.retired_at,
+                              csrfToken,
+                              capability,
+                            ),
+                          (location) =>
+                            location.retired_at
+                              ? t("locationScreen.wasRetired", {
+                                  display_path: location.display_path,
+                                })
+                              : t("locationScreen.wasReactivated", {
+                                  display_path: location.display_path,
+                                }),
+                        );
+                      },
+                    },
+                  ]}
+                  deleteAction={{
+                    id: "delete",
+                    label: t("locationScreen.deleteLocation"),
+                    danger: true,
+                    disabled: pending,
+                    onSelect: (trigger) => {
+                      moreTrigger.current = trigger;
+                      setDeleteError(null);
+                      setDeleteBlockers([]);
+                      setConfirmingDelete(true);
+                    },
                   }}
-                  overflow={
-                    <OverflowMenu
-                      ariaLabel={t("locationScreen.moreLocationActions")}
-                      triggerRef={moreTrigger}
-                    >
-                      <div className="overflow-actions">
-                        <button
-                          className="button--secondary"
-                          type="button"
-                          disabled={pending}
-                          onClick={() =>
-                            void apply(
-                              () =>
-                                setLocationRetired(
-                                  selected.id,
-                                  !selected.retired_at,
-                                  csrfToken,
-                                  capability,
-                                ),
-                              (location) =>
-                                location.retired_at
-                                  ? t("locationScreen.wasRetired", {
-                                      display_path: location.display_path,
-                                    })
-                                  : t("locationScreen.wasReactivated", {
-                                      display_path: location.display_path,
-                                    }),
-                            )
-                          }
-                        >
-                          {selected.retired_at
-                            ? t("locationScreen.reactivateLocation")
-                            : t("locationScreen.retireLocation")}
-                        </button>
-                        <button
-                          className="button--danger"
-                          type="button"
-                          disabled={pending}
-                          onClick={() => {
-                            setDeleteError(null);
-                            setDeleteBlockers([]);
-                            setConfirmingDelete(true);
-                          }}
-                        >
-                          {t("locationScreen.deleteLocation")}
-                        </button>
-                      </div>
-                    </OverflowMenu>
-                  }
+                  stats={[
+                    {
+                      id: "plants",
+                      label: t("locationScreen.activePlantRecordsHere"),
+                      value: String(
+                        (selected.direct_usage.plants?.active ?? 0) +
+                          (selected.direct_usage.plant_groups?.active ?? 0),
+                      ),
+                      onClick: () => {
+                        setDetailTab("contents");
+                        replaceTabInHash("contents", "overview");
+                      },
+                    },
+                    {
+                      id: "sowings",
+                      label: t("locationScreen.activeSowingsHere"),
+                      value: String(selected.direct_usage.sowings?.active ?? 0),
+                      onClick: () => {
+                        setDetailTab("contents");
+                        replaceTabInHash("contents", "overview");
+                      },
+                    },
+                    {
+                      id: "children",
+                      label: t("locationScreen.childLocations"),
+                      value: String(
+                        locations.filter(
+                          (location) => location.parent_id === selected.id,
+                        ).length,
+                      ),
+                    },
+                  ]}
                 />
                 {selected.retired_at && (
                   <p className="record-empty">
@@ -1251,7 +1214,7 @@ export function LocationScreen({
                     }}
                   />
                 )}
-                <DetailTabs
+                <RecordTabs
                   tabs={[
                     { id: "overview", label: t("locationScreen.overview") },
                     {
@@ -1264,144 +1227,139 @@ export function LocationScreen({
                       ),
                     },
                   ]}
-                  selected={detailTab}
-                  onSelect={(next) => {
-                    setDetailTab(next);
-                    window.history.replaceState(
-                      null,
-                      "",
-                      `#/locations/${selected.id}${next === "overview" ? "" : `?tab=${next}`}`,
-                    );
-                  }}
+                  activeTab={detailTab}
+                  onSelect={setDetailTab}
                 />
                 {detailTab === "overview" && (
                   <div
                     id="panel-overview"
                     role="tabpanel"
                     aria-labelledby="tab-overview"
-                    className="detail-tab-panel"
+                    className="detail-tab-panel record-overview-grid"
                   >
-                    <RecordOverview
-                      facts={
-                        <>
-                          <section
-                            className="record-section"
-                            aria-labelledby="location-hierarchy-title"
-                          >
-                            <h4 id="location-hierarchy-title">
-                              {t("locationScreen.hierarchy")}
-                            </h4>
-                            <dl className="record-facts">
-                              <div>
-                                <dt>{t("locationScreen.parent")}</dt>
-                                <dd>
-                                  {selected.parent_id ? (
-                                    <a
-                                      href={`#/locations/${selected.parent_id}`}
-                                    >
-                                      {locations.find(
-                                        (location) =>
-                                          location.id === selected.parent_id,
-                                      )?.name ??
-                                        t("locationScreen.parentLocation")}
-                                    </a>
-                                  ) : (
-                                    t("locationScreen.rootLocation")
-                                  )}
-                                </dd>
-                              </div>
-                              <div>
-                                <dt>{t("locationScreen.fullPath")}</dt>
-                                <dd>{selected.display_path}</dd>
-                              </div>
-                            </dl>
-                            <h5>
-                              {t("locationScreen.childLocationsLength", {
-                                length: String(
-                                  locations.filter(
-                                    (location) =>
-                                      location.parent_id === selected.id,
-                                  ).length,
-                                ),
-                              })}
-                            </h5>
-                            {locations.some(
-                              (location) => location.parent_id === selected.id,
-                            ) ? (
-                              <ul className="record-link-list">
-                                {locations
-                                  .filter(
-                                    (location) =>
-                                      location.parent_id === selected.id,
-                                  )
-                                  .map((child) => (
-                                    <li key={child.id}>
-                                      <a href={`#/locations/${child.id}`}>
-                                        {child.name}
-                                      </a>
-                                      <span className="record-list-meta">
-                                        {child.usage_scopes
-                                          .map((scope) => scopeLabels[scope])
-                                          .join(" · ")}
-                                        {child.retired_at
-                                          ? t("locationScreen.retiredSuffix")
-                                          : ""}
-                                      </span>
-                                    </li>
-                                  ))}
-                              </ul>
+                    <div>
+                      <FactsList
+                        headingId="location-hierarchy-title"
+                        rows={[
+                          {
+                            id: "state",
+                            label: t("locationScreen.state"),
+                            value: selected.retired_at
+                              ? t("locationScreen.retired")
+                              : t("locationScreen.active"),
+                          },
+                          {
+                            id: "parent",
+                            label: t("locationScreen.parent"),
+                            value: selected.parent_id ? (
+                              <a href={`#/locations/${selected.parent_id}`}>
+                                {locations.find(
+                                  (location) =>
+                                    location.id === selected.parent_id,
+                                )?.name ?? t("locationScreen.parentLocation")}
+                              </a>
                             ) : (
-                              <p className="record-empty">
-                                {t("locationScreen.noChildLocations")}
-                              </p>
-                            )}
-                          </section>
-                          <section className="record-section location-enabled-scopes">
-                            <h4>{t("locationScreen.enabledScopes")}</h4>
-                            <p>
-                              {selected.usage_scopes
-                                .map((scope) => scopeLabels[scope])
-                                .join(" · ")}
-                            </p>
-                            <p className="field-help">
-                              {t(
-                                "locationScreen.explicitAssignmentScopesScopesDo",
-                              )}
-                            </p>
-                          </section>
+                              t("locationScreen.rootLocation")
+                            ),
+                          },
+                          {
+                            id: "full-path",
+                            label: t("locationScreen.fullPath"),
+                            value: selected.display_path,
+                          },
+                          {
+                            id: "scopes",
+                            label: t("locationScreen.enabledScopes"),
+                            value: (
+                              <>
+                                <span>
+                                  {selected.usage_scopes
+                                    .map((scope) => scopeLabels[scope])
+                                    .join(" · ")}
+                                </span>
+                                <span
+                                  className="field-help"
+                                  style={{ display: "block" }}
+                                >
+                                  {t(
+                                    "locationScreen.explicitAssignmentScopesScopesDo",
+                                  )}
+                                </span>
+                              </>
+                            ),
+                          },
+                        ]}
+                      />
+                      <section
+                        className="record-section"
+                        style={{ marginTop: "var(--space-4)" }}
+                      >
+                        <h3>
+                          {t("locationScreen.childLocationsLength", {
+                            length: String(
+                              locations.filter(
+                                (location) =>
+                                  location.parent_id === selected.id,
+                              ).length,
+                            ),
+                          })}
+                        </h3>
+                        {locations.some(
+                          (location) => location.parent_id === selected.id,
+                        ) ? (
+                          <ul className="record-link-list">
+                            {locations
+                              .filter(
+                                (location) =>
+                                  location.parent_id === selected.id,
+                              )
+                              .map((child) => (
+                                <li key={child.id}>
+                                  <a href={`#/locations/${child.id}`}>
+                                    {child.name}
+                                  </a>
+                                  <span className="record-list-meta">
+                                    {child.usage_scopes
+                                      .map((scope) => scopeLabels[scope])
+                                      .join(" · ")}
+                                    {child.retired_at
+                                      ? t("locationScreen.retiredSuffix")
+                                      : ""}
+                                  </span>
+                                </li>
+                              ))}
+                          </ul>
+                        ) : (
+                          <p className="record-empty">
+                            {t("locationScreen.noChildLocations")}
+                          </p>
+                        )}
+                      </section>
+                    </div>
+                    <RecordAlmanac
+                      kind="location"
+                      id={selected.id}
+                      current={!selected.retired_at}
+                      recordedElsewhere={
+                        <>
+                          {t.rich(
+                            "locationScreen.collectionRecordsPlacedHereAre",
+                            {
+                              a: (chunks) => (
+                                <a
+                                  href={`#/locations/${selected.id}?tab=contents`}
+                                  onClick={(event) => {
+                                    event.preventDefault();
+                                    setDetailTab("contents");
+                                    replaceTabInHash("contents", "overview");
+                                  }}
+                                >
+                                  {chunks}
+                                </a>
+                              ),
+                            },
+                          )}
                         </>
-                      }
-                      almanac={
-                        <RecordAlmanac
-                          kind="location"
-                          id={selected.id}
-                          current={!selected.retired_at}
-                          recordedElsewhere={
-                            <>
-                              {t.rich(
-                                "locationScreen.collectionRecordsPlacedHereAre",
-                                {
-                                  a: (chunks) => (
-                                    <a
-                                      href={`#/locations/${selected.id}?tab=contents`}
-                                      onClick={(event) => {
-                                        event.preventDefault();
-                                        setDetailTab("contents");
-                                        window.history.replaceState(
-                                          null,
-                                          "",
-                                          `#/locations/${selected.id}?tab=contents`,
-                                        );
-                                      }}
-                                    >
-                                      {chunks}
-                                    </a>
-                                  ),
-                                },
-                              )}
-                            </>
-                          }
-                        />
                       }
                     />
                   </div>
@@ -1472,6 +1430,7 @@ export function LocationScreen({
       {editing && selected && (
         <TaskDialog
           title={t("locationScreen.editLocation")}
+          returnFocusTo={moreTrigger}
           dismissOnBackdrop
           onClose={() => {
             dismissEdit();

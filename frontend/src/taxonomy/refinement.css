@@ -163,7 +163,7 @@
   height: auto;
   min-height: 0;
 }
-.taxonomy-stage--fullscreen .page-header h2 {
+.taxonomy-stage--fullscreen .page-header :is(h1, h2) {
   font: var(--type-h3);
 }
 .taxonomy-stage--fullscreen .page-header {

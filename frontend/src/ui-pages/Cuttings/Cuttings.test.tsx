@@ -220,8 +220,9 @@ test("undo retains rooting observations only after confirmation", async () => {
   vi.stubGlobal("fetch", fetch);
   show({ route: "attempts", id: "attempt" });
   const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Actions" }));
   await user.click(
-    await screen.findByRole("button", { name: "Undo starting attempt" }),
+    screen.getByRole("menuitem", { name: "Undo starting attempt" }),
   );
   const dialog = within(
     screen.getByRole("dialog", { name: "Undo cutting operation" }),
@@ -293,11 +294,11 @@ test("cuttings directory keeps statuses, long labels, views, and preview usable"
     name: new RegExp(`^${longName}`),
   });
   expect(
-    screen.getByRole("heading", { level: 2, name: "Cuttings" }),
+    screen.getByRole("heading", { level: 1, name: "Cuttings" }),
   ).toBeInTheDocument();
   expect(
     screen
-      .getByRole("heading", { level: 2, name: "Cuttings" })
+      .getByRole("heading", { level: 1, name: "Cuttings" })
       .closest(".page-header"),
   ).toHaveClass("page-header--directory");
   expect(lotPreview.querySelector(".ui-record-summary")).toBeNull();
@@ -390,8 +391,10 @@ test("lot details save corrections with the version of the displayed lot", async
   vi.stubGlobal("fetch", fetch);
   show({ route: "lots", id: "lot" });
   const user = userEvent.setup();
+  const actionsBtn = await screen.findByRole("button", { name: "Actions" });
+  await user.click(actionsBtn);
   await user.click(
-    await screen.findByRole("button", { name: "Edit vegetative lot" }),
+    screen.getByRole("menuitem", { name: "Edit vegetative lot" }),
   );
   const dialog = within(
     screen.getByRole("dialog", { name: "Edit vegetative lot" }),
@@ -412,9 +415,7 @@ test("lot details save corrections with the version of the displayed lot", async
     quantity: null,
   });
   await waitFor(() => {
-    expect(
-      screen.getByRole("button", { name: "Edit vegetative lot" }),
-    ).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Actions" })).toHaveFocus();
   });
 });
 
@@ -461,16 +462,13 @@ test("cutting records use the shared record mask: header, tabs restored from and
   show({ route: "lots", id: "lot" });
   const user = userEvent.setup();
   expect(
-    await screen.findByRole("heading", { level: 2, name: "Bench cuttings" }),
+    await screen.findByRole("heading", { level: 1, name: "Bench cuttings" }),
   ).toBeVisible();
   expect(screen.getByText("Exhausted")).toBeVisible();
   expect(screen.getByRole("tab", { name: "Rooting attempts" })).toHaveAttribute(
     "aria-selected",
     "true",
   );
-  expect(
-    screen.getByRole("heading", { level: 3, name: "Rooting attempts" }),
-  ).toBeVisible();
   expect(screen.getByRole("link", { name: "Perlite trial" })).toHaveAttribute(
     "href",
     "#/cuttings/attempts/attempt",
@@ -478,15 +476,11 @@ test("cutting records use the shared record mask: header, tabs restored from and
   await user.click(screen.getByRole("tab", { name: "Lineage" }));
   expect(window.location.hash).toBe("#/cuttings/lots/lot?tab=lineage");
   expect(
-    screen.getByRole("link", { name: "Explore material ancestry" }),
-  ).toBeVisible();
-  expect(screen.getByRole("link", { name: "Full lineage" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
+    screen.queryByRole("link", { name: "Full lineage" }),
+  ).not.toBeInTheDocument();
   await user.click(screen.getByRole("tab", { name: "Overview" }));
   expect(window.location.hash).toBe("#/cuttings/lots/lot");
-  expect(screen.getByRole("region", { name: "Almanac" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Activity" })).toBeVisible();
   // Part C.1: later route change to ?tab=... on a mounted Cuttings record switches tabs.
   window.history.replaceState(null, "", "#/cuttings/lots/lot?tab=lineage");
   window.dispatchEvent(new HashChangeEvent("hashchange"));
@@ -494,20 +488,22 @@ test("cutting records use the shared record mask: header, tabs restored from and
     "aria-selected",
     "true",
   );
+  // Check Actions menu has Delete permanently last after separator.
+  await user.click(screen.getByRole("button", { name: "Actions" }));
+  const items = screen.getAllByRole("menuitem");
+  expect(items[items.length - 1]).toHaveTextContent("Delete permanently");
+  expect(screen.getByRole("separator")).toBeInTheDocument();
   cleanup();
 
   window.history.replaceState(null, "", "#/cuttings/attempts/attempt");
   show({ route: "attempts", id: "attempt" });
   expect(
-    await screen.findByRole("heading", { level: 2, name: "Perlite trial" }),
+    await screen.findByRole("heading", { level: 1, name: "Perlite trial" }),
   ).toBeVisible();
   expect(
-    screen.getByRole("button", { name: "Log rooting observation" }),
+    screen.getByRole("button", { name: "Establish Plant or group" }),
   ).toBeVisible();
-  expect(
-    screen.getByRole("heading", { level: 3, name: "Rooting overview" }),
-  ).toBeVisible();
-  expect(screen.getByRole("region", { name: "Almanac" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Activity" })).toBeVisible();
   await user.click(screen.getByRole("tab", { name: "Observations" }));
   expect(window.location.hash).toBe(
     "#/cuttings/attempts/attempt?tab=observations",
@@ -725,3 +721,30 @@ test.each([
     else expect(bodies[0]).not.toHaveProperty("acquisition");
   },
 );
+
+test("UI-POLISH-008: Cuttings route tab prop syncs initial tab and tab switches use replaceState", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((path: string) => {
+      if (path === "/api/v1/vegetative-lots/lot")
+        return Promise.resolve(json({ ...lot, attempts: [] }));
+      if (path.endsWith("/lineage"))
+        return Promise.resolve(json({ ancestors: [] }));
+      if (path.startsWith("/api/v1/lineage/"))
+        return Promise.resolve(json(noDescendants));
+      if (path.endsWith("/primary-photo")) return Promise.resolve(json(null));
+      return Promise.resolve(json([]));
+    }),
+  );
+  show({ route: "lots", id: "lot", tab: "lineage" });
+  expect(await screen.findByRole("tab", { name: "Lineage" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  const pushSpy = vi.spyOn(window.history, "pushState");
+  const replaceSpy = vi.spyOn(window.history, "replaceState");
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("tab", { name: "Activity" }));
+  expect(pushSpy).not.toHaveBeenCalled();
+  expect(replaceSpy).toHaveBeenCalled();
+});

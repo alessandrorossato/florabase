@@ -382,9 +382,9 @@ export function SeedLotSowingWizard({ seedLotId }: { seedLotId: string }) {
               stage: String(stage),
             })}
           </p>
-          <h2 id="guided-sowing-title">
+          <h1 id="guided-sowing-title">
             {t("seedLotSowingWizard.startSowing")}
-          </h2>
+          </h1>
           <p>{t("seedLotSowingWizard.recordTheSowingThenChoose")}</p>
         </div>
       </div>

@@ -18,7 +18,7 @@ textarea {
   outline: var(--focus-ring-width) solid var(--focus-ring);
   outline-offset: var(--focus-ring-offset);
 }
-.page-header h2 {
+.page-header :is(h1, h2) {
   font: var(--type-h1);
   letter-spacing: var(--tracking-heading);
 }

@@ -1,5 +1,6 @@
 import "./breadcrumbs.css";
 import { breadcrumbGroups, type BreadcrumbItem } from "./breadcrumbPaths";
+export type { BreadcrumbItem };
 import { getT } from "../i18n";
 import { componentsCatalog } from "../i18n/catalogs/components";
 const t = getT(componentsCatalog);

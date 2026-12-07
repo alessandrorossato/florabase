@@ -233,9 +233,9 @@ export function WorkspaceIntro({
   if (contextOnly)
     return (
       <>
-        <h2 className="sr-only" id={titleId}>
+        <span className="sr-only" id={titleId}>
           {title}
-        </h2>
+        </span>
         {Boolean(actions) && (
           <div className="workspace-context-actions">{actions}</div>
         )}
@@ -276,7 +276,7 @@ export function DetailHeader({
   keyFacts,
   headingRef,
   visual,
-  headingLevel = 3,
+  headingLevel = 1,
   titleId,
   lineage,
   plate,
@@ -295,7 +295,7 @@ export function DetailHeader({
   keyFacts?: KeyFact[];
   headingRef?: RefObject<HTMLHeadingElement | null>;
   visual?: ReactNode;
-  headingLevel?: 2 | 3;
+  headingLevel?: 1 | 2 | 3;
   titleId?: string;
   /** A recorded-lineage strip spanning the header (records with recorded sources). */
   lineage?: ReactNode;
@@ -304,7 +304,7 @@ export function DetailHeader({
   /** Specimen Sheet: the ruled fact block under the plate (SpecimenLabel). */
   label?: ReactNode;
 }) {
-  const Heading = headingLevel === 2 ? "h2" : "h3";
+  const Heading = headingLevel === 1 ? "h1" : headingLevel === 2 ? "h2" : "h3";
   const specimen = Boolean(plate) || Boolean(label);
   const main = (
     <>

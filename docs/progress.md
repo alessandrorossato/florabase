@@ -2,6 +2,39 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), and milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-07 — Record detail pages redesign (`UI-POLISH-008`, `feat/ui-polish-008`)
+
+- Frontend-only redesign of every Collection, Sourcing and Botanical identity detail page on
+  `feat/ui-polish-008` from `origin/main` `f0f26a01` (writer `neon-ui-polish-008`, zero backend
+  or migration changes; registered right after `RECORD-DELETE-001` in `docs/features.json` as
+  `implemented` and `best-effort` in `docs/release/scope-v1.json`).
+- Shared detail grammar (`frontend/src/components/detail/` + `conflictMessages.ts`):
+  - `RecordHeader` & `RecordActions` (inline square photo thumbnail or `Add photo` placeholder,
+    one primary action per record type, one `Actions ▾` menu with `Delete…` last after a separator,
+    single-line collapsed header on non-Overview tabs, no repeated section actions, no header
+    lineage strip).
+  - `RecordTabs` (roving keyboard focus, `window.history.replaceState` on tab switches, legacy tab
+    ID aliases including `RECORD-DELETE-001` blocker deep links).
+  - `FactsList` & `IdentificationFact`, `ActivityTimeline` (50-entry client-side `Show more`),
+    `RecordTable` (dense rows with row `⋯` menus), `LineageChain` (retiring `PropagationPath` and
+    `LineageStrip`), `PhotosDropZone`, and centralized 409 conflict code catalog mapping.
+- R1–R7 compliance across all detail pages:
+  - R1 one-`<h1>`-per-route contract (`WorkbenchShell` brand is non-heading `wb-brand`; verified by
+    `HeadingContract.test.tsx`).
+  - Collection: Seed lot, Sowing (including R5 explicit click + confirm Germination `Align`
+    refreshing header counts), Vegetative lot & Propagation attempt (including `?tab=` route sync),
+    Plant & Plant group (Journal renamed to `Activity` merging events, moves and planned work;
+    deleted dead `plant-back` bar), Harvest (with Converted lots table) and Location.
+  - Sourcing: Order detail (supplier/date/total in header subtitle, no always-visible Remove block,
+    disabled-when-linked Delete in `Actions ▾`) and Acquisitions empty state.
+  - Explore: Botanical identity (`Overview`, `Collection`, `Reference`, `Maps`, `Photos`,
+    `Activity`; R3 scoped `common_name` slot for `NAMES-001` and single-identity TAXONOMY-004
+    `Recheck`; R4 immediate local-data `IdentityMaps` with zero remote GBIF calls on mount).
+  - R7 fixes: `#/seed-lots` → `#/seeds`, `harvest_event_owned` in `EventJournal.tsx`, and dead
+    media/species-distribution CSS deleted.
+- Updated [ui-contract.md](develop/ui-contract.md) and affected [user-guide](user-guide/README.md)
+  pages. Stopped at READY for independent review before canonical `verify-full`.
+
 ## 2026-12-07 — FIELD batch integration (`ci/batch-field`, beta.13)
 
 - Integrated five gated sources on `origin/main` `b5a1d7c5`, in merge order: DEPS-2026-12

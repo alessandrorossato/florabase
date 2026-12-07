@@ -97,7 +97,7 @@ Try recording three entries in a row on the same plant or group:
 2. A `Repotting` or `Flowering` entry choosing **Another date** (with a complete or partial date).
 3. An `Observation` or `Pruning` entry choosing **Date unknown**.
 
-All three appear in the record's **Journal** tab (and in **Activity** → **Journal** across your
+All three appear in the record's **Activity** tab (and in **Activity** → **Journal** across your
 whole collection), clearly showing each entry's exact, partial, or unknown date.
 
 ## Photos and choosing a primary photo
@@ -108,7 +108,7 @@ photo).
 
 ### Upload a photo to a Journal entry
 
-1. On a **Plant** or **Plant group** detail page, open the **Journal** tab.
+1. On a **Plant** or **Plant group** detail page, open the **Activity** tab.
 2. Find the Journal entry you want to illustrate and click **Photos** on that entry's row.
 3. In the entry's photos dialog, click **Add new media**.
 4. Under **Image file**, choose a JPEG, PNG, or WebP image from your device.
@@ -154,9 +154,9 @@ In the Florabase Android app, you can also start from your phone's Gallery or Ph
 
 A **Botanical identity** has one cover image, its representative picture. The
 photos of your seed lots, sowings, plants, groups and harvests stay with those records; the
-**Media** tab lists them under **Collection record photos** with a link to each record.
+**Photos** tab lists them under **Collection record photos** with a link to each record.
 
-1. Open the botanical identity and select the **Media** tab.
+1. Open the botanical identity and select the **Photos** tab.
 2. Click **Set cover image** (or **Change cover** if it already has one).
 3. In the **Set identity cover** dialog, choose where the image comes from:
    - **Upload local image**: choose an **Image file** (JPEG, PNG, or WebP; maximum 25 MiB).
@@ -167,7 +167,7 @@ photos of your seed lots, sowings, plants, groups and harvests stay with those r
 
 To replace the image later, click **Change cover**; to drop it, click **Remove cover**. Removing a
 cover keeps the image in the shared media library. If an external cover has no local copy yet, the
-**Media** tab offers **Save local copy**.
+**Photos** tab offers **Save local copy**.
 
 <!-- TODO(DOC-04 screenshot): Botanical identity Media tab with a cover image, highlight Change cover and Collection record photos -->
 
@@ -195,7 +195,8 @@ and nothing depends on it yet (no offspring, moves, journal entries, harvests, c
 scheduled activities, or extra identifications):
 
 1. Open the record's detail page.
-2. Open the **More** (`…`) menu in the header and choose **Delete permanently**.
+2. Open the **Actions** menu in the header and choose **Delete permanently** (last, after the
+   separator).
 3. Confirm in the dialog. Florabase permanently deletes the record and returns you to its list.
 
 If anything depends on the record, Florabase refuses the delete and lists what blocks it. For a

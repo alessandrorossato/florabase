@@ -9,7 +9,7 @@
 .workspace--dashboard .page-header p {
   margin: 0;
 }
-.workspace--dashboard .page-header h2 {
+.workspace--dashboard .page-header :is(h1, h2) {
   margin: var(--space-1) 0 var(--space-2);
 }
 /* Dashboard uses document scrolling; operational directories retain their pane layouts. */
@@ -201,7 +201,7 @@ body:has(.workspace--dashboard dialog[open]) {
 
 /* Proposal B: one factual strip, media overview and planned work, with expandable history. */
 
-.app-content .workspace--dashboard .page-header h2 {
+.app-content .workspace--dashboard .page-header :is(h1, h2) {
   display: flex;
   align-items: center;
   gap: var(--space-2);

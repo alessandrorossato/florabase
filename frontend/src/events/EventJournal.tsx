@@ -506,7 +506,7 @@ export function EventJournal({
       const conflict = extractApiConflictDetail(error);
       let message = t("eventJournal.florabaseCouldNotDeleteThis");
       if (conflict) {
-        if (conflict.code === "harvest_owned_event")
+        if (conflict.code === "harvest_event_owned")
           message = t("eventJournal.thisEntryCannotBeDeletedHarvest");
         else if (conflict.code === "operation_event_requires_undo")
           message = t("eventJournal.thisEntryCannotBeDeletedOperation");

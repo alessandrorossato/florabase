@@ -672,10 +672,10 @@ test("Sowing detail consumes the stored propagation summary without converting u
   window.location.hash = `/sowings/${sowingId}`;
   const user = userEvent.setup();
   render(<App />);
-  expect(await screen.findByText("1 plant")).toBeInTheDocument();
-  expect(screen.getByText("1 plant group")).toBeInTheDocument();
-  await user.click(screen.getByRole("link", { name: "View lineage" }));
-  await screen.findByRole("heading", { name: "Recorded from this record" });
+  expect(
+    await screen.findByText(/1 plant · 1 plant group/),
+  ).toBeInTheDocument();
+  await user.click(screen.getByRole("tab", { name: "Lineage" }));
   expect(await screen.findByRole("link", { name: /Plant A/ })).toHaveAttribute(
     "href",
     `#/plants/${plantId}?tab=lineage`,

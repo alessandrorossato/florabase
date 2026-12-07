@@ -156,3 +156,29 @@ test("ACQUISITION-001 choosing an acquisition shows the server refusal for deriv
   );
   expect(onChoose).toHaveBeenCalledWith("acq-1");
 });
+
+test("UI-POLISH-008 empty acquisitions list shows a clear heading and direct create CTA", async () => {
+  const fetch = vi.fn((path: string) => {
+    if (path.startsWith("/api/v1/acquisitions?"))
+      return Promise.resolve(
+        json({ items: [], total: 0, offset: 0, limit: 100 }),
+      );
+    return Promise.resolve(json({}));
+  });
+  vi.stubGlobal("fetch", fetch);
+  show();
+  expect(
+    await screen.findByRole("heading", {
+      name: "No acquisitions recorded yet",
+    }),
+  ).toBeVisible();
+  const user = userEvent.setup();
+  const ctaButtons = screen.getAllByRole("button", {
+    name: "New acquisition",
+  });
+  expect(ctaButtons.length).toBeGreaterThanOrEqual(2);
+  await user.click(ctaButtons[ctaButtons.length - 1]);
+  expect(
+    await screen.findByRole("dialog", { name: "New acquisition" }),
+  ).toBeVisible();
+});

@@ -28,7 +28,7 @@ const BLOCKER_DESCRIPTORS: Partial<Record<string, BlockerDescriptor>> = {
   },
   seed_lots: {
     label: (count) => t("materialDelete.blockerSeedLots", { count }),
-    href: () => "#/seed-lots",
+    href: () => "#/seeds",
   },
   vegetative_lots: {
     label: (count) => t("materialDelete.blockerVegetativeLots", { count }),
