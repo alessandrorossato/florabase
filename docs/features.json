@@ -2088,6 +2088,24 @@
       "status": "verified"
     },
     {
+      "id": "TAXONOMY-004",
+      "category": "taxonomy",
+      "description": "Bulk taxonomy recheck (Recheck all) with read-only preview, stateless confirmation token, and commit-per-identity apply",
+      "acceptance_criteria": [
+        "Synchronous owner-only POST /api/v1/taxonomy/recheck/preview reuses florabase.botanical_matching up to 5,000 identities (represented or all scope, failing closed with count and represented-scope hint above 5,000), classifies every identity into ok, refresh, link, wcvp, review (with human sentence and up to 3 candidates) or unavailable, never auto-links fuzzy/homonym/cultivar/synonym/synthetic-Golden records, and returns a stateless session-bound HMAC token",
+        "Owner-only CSRF-protected POST /api/v1/taxonomy/recheck/apply rejects tampered/expired/snapshot-mismatched tokens with 409 and invalid outcomes with 422, refuses FLORABASE_DEMO_READONLY, revalidates updated_at and link versions under canonical lock order, commits per identity (applied, skipped_changed, failed), preserves existing evidence.method on refresh with evidence.last_recheck, links WCVP with empty-only native range apply (ADR 0016), reports wcvp_follow_up_count for newly linked identities, and never mutates names, merges identities, deletes links, or overwrites non-empty native ranges",
+        "Explore -> Taxonomy (represented scope) and Settings -> Data sources (all scope) expose Recheck all (hidden in demo read-only) with an accessible 390 px-safe TaskDialog showing scope, counts, outcome checkboxes, expandable review list with ?tab=taxonomy deep links, Apply N changes, and Recheck again for WCVP follow-ups, using i18n catalogs with zero literal UI strings"
+      ],
+      "dependencies": [
+        "TAXONOMY-003",
+        "CATALOG-001",
+        "BOTANICAL-MATCH-1A",
+        "I18N-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "CATALOG-001",
       "category": "taxonomy",
       "description": "Add a browsable local WFO botanical catalogue with one-click bulk collection add and strictly gated local WCVP enrichment",

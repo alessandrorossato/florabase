@@ -14,15 +14,25 @@ from florabase.auth.dependencies import (
 from florabase.core.config import Settings, get_settings
 from florabase.db.session import get_database_session
 from florabase.explore.schemas import CollectionRecordCategory, RepresentationScope
-from florabase.taxonomy import service
+from florabase.native_range_enrichment.source import WcvpSource
+from florabase.taxonomy import recheck, service
 from florabase.taxonomy.schemas import (
     IdentityTaxonomy,
     TaxonomyLink,
     TaxonomyLinkWrite,
     TaxonomyNodeDetail,
+    TaxonomyRecheckApplyRequest,
+    TaxonomyRecheckApplyResponse,
+    TaxonomyRecheckPreviewRequest,
+    TaxonomyRecheckPreviewResponse,
     TaxonomyTree,
 )
-from florabase.taxonomy.source import SourceUnavailableError, WfoCandidate, WfoSource
+from florabase.taxonomy.source import (
+    SourcePreparingError,
+    SourceUnavailableError,
+    WfoCandidate,
+    WfoSource,
+)
 
 router = APIRouter(tags=["taxonomy"])
 Database = Annotated[Session, Depends(get_database_session, scope="function")]
@@ -36,10 +46,20 @@ def source_dependency(settings: Annotated[Settings, Depends(get_settings)]) -> W
     return WfoSource.from_settings(settings)
 
 
+def wcvp_source_dependency(settings: Annotated[Settings, Depends(get_settings)]) -> WcvpSource:
+    return WcvpSource.from_settings(settings, "16")
+
+
 Source = Annotated[WfoSource, Depends(source_dependency)]
+WcvpDep = Annotated[WcvpSource, Depends(wcvp_source_dependency)]
 
 
 def fail(error: Exception) -> NoReturn:
+    if isinstance(error, SourcePreparingError):
+        raise HTTPException(
+            status_code=503,
+            detail={"code": "taxonomy_preparing", "message": str(error)},
+        ) from error
     status = (
         503
         if isinstance(error, SourceUnavailableError)
@@ -195,4 +215,42 @@ def unlink(identity_id: UUID, version: UUID, database: Database, actor: Writer) 
     try:
         service.unlink(database, identity_id, version)
     except (service.TaxonomyNotFoundError, service.TaxonomyConflictError) as error:
+        fail(error)
+
+
+@router.post(
+    "/taxonomy/recheck/preview",
+    response_model=TaxonomyRecheckPreviewResponse,
+    operation_id="previewTaxonomyRecheck",
+)
+def recheck_preview(
+    payload: TaxonomyRecheckPreviewRequest,
+    database: Database,
+    actor: Reader,
+    source: Source,
+    wcvp_source: WcvpDep,
+) -> TaxonomyRecheckPreviewResponse:
+    require_owner(actor)
+    try:
+        return recheck.preview_recheck(database, payload, source, wcvp_source, actor)
+    except (service.TaxonomyConflictError, SourceUnavailableError) as error:
+        fail(error)
+
+
+@router.post(
+    "/taxonomy/recheck/apply",
+    response_model=TaxonomyRecheckApplyResponse,
+    operation_id="applyTaxonomyRecheck",
+)
+def recheck_apply(
+    payload: TaxonomyRecheckApplyRequest,
+    database: Database,
+    actor: Writer,
+    source: Source,
+    wcvp_source: WcvpDep,
+) -> TaxonomyRecheckApplyResponse:
+    require_owner(actor)
+    try:
+        return recheck.apply_recheck(database, payload, source, wcvp_source, actor)
+    except (service.TaxonomyConflictError, SourceUnavailableError) as error:
         fail(error)

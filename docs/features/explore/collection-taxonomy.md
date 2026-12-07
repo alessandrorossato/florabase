@@ -119,6 +119,44 @@ paths; local metadata reads are constant. No source query per ancestor. Eligible
 identities fail explicitly with a narrow-filter instruction; no silent truncation. Hierarchy depth is
 bounded to 64, fetched union to 100,000 nodes, installed index to 1 GB. The whole source is never shipped.
 
+## Bulk taxonomy recheck (`TAXONOMY-004`)
+
+**Recheck all** is available in **Explore → Taxonomy** (defaulting to represented identities) and in
+**Settings → Data sources** under World Flora Online (defaulting to all active identities, including
+reference-only catalogue entries). It is hidden in read-only demo mode.
+
+Recheck runs in two steps: a read-only **Preview** (`POST /api/v1/taxonomy/recheck/preview`) followed
+by an operator-confirmed **Apply** (`POST /api/v1/taxonomy/recheck/apply`, bound to the preview by a
+stateless session HMAC token). Every checked identity receives one outcome:
+
+- **`ok` (Already resolved):** The identity already has a valid, up-to-date WFO link and nothing
+  can be done automatically for WCVP. Nothing to change.
+- **`refresh` (Refresh outdated WFO links):** The identity is already linked to a WFO taxon that
+  still exists in the current snapshot with the same accepted/synonym status and classification, and
+  only the stored evidence is stale (for example after editing a common name or updating the WFO
+  snapshot). Apply re-confirms the same taxon with fresh evidence, preserves the original confirmation
+  `method`, and records `last_recheck`.
+- **`link` (Link unlinked exact matches):** The identity has no WFO link and the local matcher finds
+  exactly one unambiguous accepted WFO match (never fuzzy matches, homonyms, synonyms, cultivars, or
+  synthetic Golden fixtures). Apply confirms the new WFO link with `method = "bulk_recheck"`. If
+  newly linked identities are also eligible for WCVP, the summary shows how many can now be linked to
+  WCVP and offers **Recheck again**.
+- **`wcvp` (Link missing WCVP records):** The identity's WFO link is already resolved, WCVP v16 is
+  available, and a unique exact WCVP match exists without a confirmed WCVP link (for example clearing
+  a catalogue "Needs review" badge). Apply confirms the WCVP link and applies mapped native ranges
+  only when the identity's native range is currently empty ([ADR 0016](../../decisions/0016-catalog-auto-enrichment.md)).
+- **`review` (Needs manual review):** Anything ambiguous or changed—such as a WFO synonym, homonyms,
+  a name edited since confirmation, a cultivar, a cross-source disagreement, or no match in the
+  installed snapshot. Preview explains why in plain language, lists up to three candidate taxa, and
+  links directly to the identity's Taxonomy panel (`?tab=taxonomy`) so the operator can inspect and
+  confirm or reconcile the name manually ([ADR 0007](../../decisions/0007-accepted-name-reconciliation.md)).
+- **`unavailable`:** The local WFO reference index is missing or still being prepared; Preview
+  reports this once with no rows and no changes can be applied.
+
+Bulk recheck commits **per identity** (so a concurrent edit on one identity marks only that row
+`skipped_changed` without rolling back others) and **never** changes scientific, cultivar, or common
+names, merges identities, deletes links, or overwrites non-empty native ranges.
+
 Migration `20261009_0040` follows `0039`, adds only `wfo_links`. Empty downgrade/reupgrade preserves
 other domain state. Downgrade takes an exclusive writer lock and refuses if confirmed links exist,
 preventing loss of operator review evidence. No migration occurs at app startup.
