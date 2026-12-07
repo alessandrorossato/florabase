@@ -306,19 +306,25 @@ test("germination tab keeps simple and dated totals distinct and supports correc
   await user.type(screen.getByLabelText("Date"), "2026-04-14");
   await user.type(screen.getByLabelText("Newly germinated"), "8");
   await user.click(screen.getByRole("button", { name: "Save observation" }));
-  expect(await screen.findByText("40%")).toBeInTheDocument();
-  // The key facts strip also shows the germinated total; the tab panel keeps its own.
+  expect(await screen.findByText(/40%/)).toBeInTheDocument();
   expect(
     within(screen.getByRole("tabpanel", { name: "Germination" })).getByText(
-      "12",
+      /Recorded total \(12\) differs from dated observations \(8\)/i,
     ),
   ).toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Edit" }));
+  const germPanel = screen.getByRole("tabpanel", { name: "Germination" });
+  await user.click(
+    within(germPanel).getByRole("button", { name: "Observation actions" }),
+  );
+  await user.click(screen.getByRole("menuitem", { name: "Edit" }));
   await user.clear(screen.getByLabelText("Newly germinated"));
   await user.type(screen.getByLabelText("Newly germinated"), "0");
   await user.click(screen.getByRole("button", { name: "Save observation" }));
   expect((await screen.findAllByText("0")).length).toBeGreaterThanOrEqual(2);
-  await user.click(screen.getByRole("button", { name: "Delete" }));
+  await user.click(
+    within(germPanel).getByRole("button", { name: "Observation actions" }),
+  );
+  await user.click(screen.getByRole("menuitem", { name: "Delete" }));
   expect(
     screen.getByText(/simple germinated total will not change/),
   ).toBeInTheDocument();
@@ -454,7 +460,7 @@ test("compact summaries, search fields, lifecycle views, selection, detail, and 
   await user.click(selectedRow);
   await assertDedicatedDetails();
   expect(
-    await screen.findByRole("heading", { name: "Source" }),
+    await screen.findByRole("heading", { name: "Details" }),
   ).toBeInTheDocument();
   expect(screen.getByText("Coco coir")).toBeInTheDocument();
   expect(screen.getByText("20.5–28 °C")).toBeInTheDocument();
@@ -465,17 +471,18 @@ test("compact summaries, search fields, lifecycle views, selection, detail, and 
   expect(
     screen.queryByRole("button", { name: "New sowing" }),
   ).not.toBeInTheDocument();
-  // Action bar contract: 1 primary (Create Plant) + 2 secondaries + Edit + More
-  const actionBar = screen.getByRole("group", { name: "Record actions" });
+  // RecordHeader action contract: 1 primary (Create Plant) + Actions menu
+  expect(screen.getByRole("link", { name: "Create Plant" })).toBeVisible();
+  const actionsBtn = screen.getByRole("button", { name: "Actions" });
+  expect(actionsBtn).toBeVisible();
+  await user.click(actionsBtn);
   expect(
-    within(actionBar).getByRole("link", { name: "Create Plant" }),
+    screen.getByRole("menuitem", { name: "Record germination" }),
   ).toBeVisible();
+  expect(screen.getByRole("menuitem", { name: "Edit Sowing" })).toBeVisible();
   expect(
-    within(actionBar).getByRole("link", { name: "Record germination" }),
+    screen.getByRole("menuitem", { name: "Create Plant group" }),
   ).toBeVisible();
-  expect(
-    within(actionBar).queryByRole("link", { name: "Create Plant group" }),
-  ).not.toBeInTheDocument();
   await user.click(
     within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole(
       "link",
@@ -582,18 +589,16 @@ test("germination progress uses only an exact positive seed-count denominator", 
   await user.click(row("Zero exact seeds"));
   await assertDedicatedDetails();
   expect(
-    await screen.findByRole("heading", { name: "Source" }),
+    await screen.findByRole("heading", { name: "Details" }),
   ).toBeInTheDocument();
   const detail = screen.getByRole("region", {
     name: "Sowing detail and editor",
   });
-  expect(
-    within(detail).getByText("0 germinated · 0 seeds recorded"),
-  ).toBeInTheDocument();
+  expect(within(detail).getByText(/0 germinated/)).toBeInTheDocument();
   expect(within(detail).queryByRole("progressbar")).not.toBeInTheDocument();
   await user.click(within(detail).getByRole("tab", { name: "Germination" }));
   expect(
-    await within(detail).findByText("Simple germinated total"),
+    await within(detail).findByText("No observations yet."),
   ).toBeInTheDocument();
   expect(within(detail).queryByText("50%")).not.toBeInTheDocument();
   expect(
@@ -1050,8 +1055,8 @@ test("the single full editor preserves exact values and failed edits, then chang
     await screen.findByRole("button", { name: /Clitoria ternatea/ }),
   );
   await assertDedicatedDetails();
-  await screen.findByRole("button", { name: "Edit Sowing" });
-  await user.click(screen.getByRole("button", { name: "Edit Sowing" }));
+  await user.click(await screen.findByRole("button", { name: "Actions" }));
+  await user.click(screen.getByRole("menuitem", { name: "Edit Sowing" }));
   expect(screen.getByLabelText("Amount")).toHaveValue("20");
   expect(screen.getByLabelText("Minimum °C")).toHaveValue("20.5");
   await openFormSection(user, "Essentials");
@@ -1277,25 +1282,20 @@ test("propagation paths distinguish direct results from retained extracted indiv
   expect(
     screen.queryByRole("region", { name: "Propagation path" }),
   ).not.toBeInTheDocument();
-  const descendants = await screen.findByRole("region", {
-    name: "Descendants",
-  });
-  expect(descendants).toHaveTextContent("2 plants · 1 plant group");
-  await user.click(
-    within(descendants).getByRole("link", { name: "View lineage" }),
-  );
-  const ancestors = await screen.findByRole("region", { name: "Ancestors" });
+  expect(
+    await screen.findByText(/2 plants · 1 plant group/),
+  ).toBeInTheDocument();
+  await user.click(screen.getByRole("tab", { name: "Lineage" }));
+  const ancestors = await screen.findByLabelText("Ancestors");
   expect(
     within(ancestors).getByRole("link", { name: /Blue packet/ }),
   ).toHaveAttribute("href", `#/seeds/${seedLotId}?tab=lineage`);
-  const recorded = await screen.findByRole("region", {
-    name: "Recorded from this record",
-  });
+  const recorded = await screen.findByLabelText("Derivatives");
   expect(
-    within(recorded).getByRole("link", { name: "Direct specimen" }),
+    within(recorded).getByRole("link", { name: /Direct specimen/ }),
   ).toHaveAttribute("href", "#/plants/direct-plant?tab=lineage");
   expect(
-    within(recorded).getByRole("link", { name: "Original group" }),
+    within(recorded).getByRole("link", { name: /Original group/ }),
   ).toHaveAttribute("href", "#/plant-groups/group-1?tab=lineage");
 });
 
@@ -1416,7 +1416,7 @@ test.each(["tab=edit", "action=edit"])(
     confirm.mockReturnValue(true);
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(
-      await screen.findByRole("button", { name: "Edit Sowing" }),
+      await screen.findByRole("button", { name: "Actions" }),
     ).toBeVisible();
     expect(window.location.hash).toBe(`#/sowings/${sowingId}`);
   },
@@ -1429,8 +1429,9 @@ test.each(["overview", "lineage"])(
     window.history.replaceState(null, "", `#/sowings/${sowingId}?tab=${tab}`);
     const user = userEvent.setup();
     render(<App />);
-    const trigger = await screen.findByRole("button", { name: "Edit Sowing" });
+    const trigger = await screen.findByRole("button", { name: "Actions" });
     await user.click(trigger);
+    await user.click(screen.getByRole("menuitem", { name: "Edit Sowing" }));
     expect(screen.getByRole("dialog", { name: "Edit Sowing" })).toBeVisible();
     act(() => {
       window.history.back();
@@ -1479,8 +1480,9 @@ test("saving Sowing edit retains its detail tab and connected focus trigger acro
   window.history.replaceState(null, "", `#/sowings/${sowingId}?tab=lineage`);
   const user = userEvent.setup();
   render(<App />);
-  const trigger = await screen.findByRole("button", { name: "Edit Sowing" });
+  const trigger = await screen.findByRole("button", { name: "Actions" });
   await user.click(trigger);
+  await user.click(screen.getByRole("menuitem", { name: "Edit Sowing" }));
   const label = screen.getByLabelText("Sowing label");
   await user.clear(label);
   await user.type(label, "Saved correction");
@@ -1586,10 +1588,7 @@ test("old Sowing propagation URL opens the canonical Lineage tab and empty summa
     "true",
   );
   expect(window.location.hash).toBe(`#/sowings/${sowingId}?tab=lineage`);
-  expect(
-    await screen.findByText("Nothing recorded from it yet."),
-  ).toBeVisible();
-  const path = screen.getByRole("region", { name: "Ancestors" });
+  const path = await screen.findByLabelText("Ancestors");
   expect(
     within(path).getByRole("link", { name: /Blue packet/ }),
   ).toHaveAttribute("href", `#/seeds/${seedLotId}?tab=lineage`);
@@ -1619,11 +1618,11 @@ test("Sowing Details offers Undo creation in its header without an inline operat
     await screen.findByRole("button", { name: /Tray A.*Clitoria ternatea/s }),
   );
   await assertDedicatedDetails();
-  const more = screen.getByRole("button", { name: "More record actions" });
-  expect(more.closest(".detail-header")).toBeInTheDocument();
+  const more = screen.getByRole("button", { name: "Actions" });
+  expect(more.closest(".record-header")).toBeInTheDocument();
   expect(screen.queryByText(/Creation operation/)).not.toBeInTheDocument();
   await user.click(more);
-  await user.click(screen.getByRole("button", { name: "Undo creation" }));
+  await user.click(screen.getByRole("menuitem", { name: "Undo creation" }));
   const dialog = screen.getByRole("dialog", { name: "Undo sowing creation" });
   expect(
     await within(dialog).findByText("A descendant depends on this Sowing."),
@@ -1939,4 +1938,127 @@ test("a half-typed date on an unknown-date Sowing counts as an unsaved change", 
   await user.click(trigger);
   expect(screen.getByLabelText("Sowing date precision")).toHaveValue("");
   expect(screen.queryByLabelText("Year")).not.toBeInTheDocument();
+});
+
+test("UI-POLISH-008 R5: germination Align runs only after click + confirm and refreshes header counts", async () => {
+  let current = sowing({ germinated_count: 12 });
+  let putCalls = 0;
+  let lastPutBody: Record<string, unknown> | null = null;
+  mockApi(
+    sowingHandler([current], (path, init) => {
+      if (path === `/api/v1/sowings/${sowingId}/germination`) {
+        return json({
+          sowing_id: sowingId,
+          observations: [
+            {
+              id: "obs-1",
+              sowing_id: sowingId,
+              observed_on: "2026-04-14",
+              newly_germinated_count: 8,
+              notes: null,
+              created_at: "2026-04-14T10:00:00Z",
+              updated_at: "2026-04-14T10:00:00Z",
+            },
+          ],
+          summary: {
+            observed_cumulative_count: 8,
+            observation_count: 1,
+            first_germination_date: "2026-04-14",
+            last_germination_date: "2026-04-14",
+            days_to_first_germination: 10,
+            sown_seed_count: 20,
+            observed_germination_rate: 0.4,
+            t50_days: null,
+            simple_germinated_count: current.germinated_count,
+            cumulative_series: [
+              {
+                observed_on: "2026-04-14",
+                days_since_sowing: 10,
+                newly_germinated_count: 8,
+                cumulative_count: 8,
+                cumulative_rate: 0.4,
+              },
+            ],
+          },
+        });
+      }
+      if (path === `/api/v1/sowings/${sowingId}` && init?.method === "PUT") {
+        putCalls += 1;
+        lastPutBody = body(init);
+        current = sowing({
+          ...current,
+          germinated_count: Number(lastPutBody.germinated_count),
+          updated_at: "2026-04-15T12:00:00Z",
+        });
+        return json(current);
+      }
+      if (
+        path === `/api/v1/sowings/${sowingId}` &&
+        (!init?.method || init.method === "GET")
+      ) {
+        return json(current);
+      }
+      return undefined;
+    }),
+  );
+  window.history.replaceState(
+    null,
+    "",
+    `#/sowings/${sowingId}?tab=germination`,
+  );
+  const user = userEvent.setup();
+  render(<App />);
+  const alignBtn = await screen.findByRole("button", { name: "Align" });
+  expect(putCalls).toBe(0);
+
+  // Cancel leaves backend untouched.
+  await user.click(alignBtn);
+  const confirmDialog = screen.getByRole("dialog", {
+    name: "Align germinated total?",
+  });
+  await user.click(
+    within(confirmDialog).getByRole("button", { name: "Cancel" }),
+  );
+  expect(putCalls).toBe(0);
+
+  // Confirm calls PUT with observedTotal (8) and refreshes header counts.
+  await user.click(alignBtn);
+  const confirmDialog2 = screen.getByRole("dialog", {
+    name: "Align germinated total?",
+  });
+  await user.click(
+    within(confirmDialog2).getByRole("button", { name: "Align total" }),
+  );
+  await waitFor(() => {
+    expect(putCalls).toBe(1);
+  });
+  expect(lastPutBody).toMatchObject({ germinated_count: 8 });
+  // Switch back to Overview and confirm header stat shows aligned count (8).
+  await user.click(screen.getByRole("tab", { name: "Overview" }));
+  expect(await screen.findByText("8")).toBeVisible();
+});
+
+test("UI-POLISH-008: Sowing Actions menu puts Delete last after separator and tab switch uses replaceState", async () => {
+  mockApi(sowingHandler([sowing()]));
+  window.history.replaceState(null, "", `#/sowings/${sowingId}`);
+  const user = userEvent.setup();
+  render(<App />);
+  const actionsBtn = await screen.findByRole("button", { name: "Actions" });
+  await user.click(actionsBtn);
+  const items = screen.getAllByRole("menuitem");
+  const last = items[items.length - 1];
+  expect(last).toHaveTextContent(/Delete/i);
+  expect(screen.getByRole("separator")).toBeInTheDocument();
+
+  const pushSpy = vi.spyOn(window.history, "pushState");
+  const replaceSpy = vi.spyOn(window.history, "replaceState");
+  const recordTablist = screen.getByRole("tablist", {
+    name: "Record sections",
+  });
+  await user.click(
+    within(recordTablist).getByRole("tab", { name: "Activity" }),
+  );
+  expect(pushSpy).not.toHaveBeenCalled();
+  expect(replaceSpy).toHaveBeenCalled();
+  expect(window.location.hash).toBe(`#/sowings/${sowingId}?tab=activity`);
 });

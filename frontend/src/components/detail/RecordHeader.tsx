@@ -1,4 +1,9 @@
-import type { MouseEventHandler, ReactNode, RefObject } from "react";
+import {
+  useRef,
+  type MouseEventHandler,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { Breadcrumbs, type BreadcrumbItem } from "../Breadcrumbs";
 import { Icon, type IconName } from "../Icon";
 import { OverflowMenu } from "../ReferenceUI";
@@ -12,7 +17,7 @@ export interface RecordActionItem {
   id: string;
   label: string;
   icon?: IconName;
-  onSelect?: () => void;
+  onSelect?: (trigger: HTMLButtonElement | null) => void;
   href?: string;
   disabled?: boolean;
   title?: string;
@@ -42,6 +47,7 @@ export function RecordActions({
   actions: RecordActionItem[];
   deleteAction?: RecordActionItem | null;
 }) {
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const hasMenu = actions.length > 0 || Boolean(deleteAction);
   return (
     <div className="record-header__actions">
@@ -50,6 +56,7 @@ export function RecordActions({
         <OverflowMenu
           label={t("detail.actions")}
           ariaLabel={t("detail.actions")}
+          triggerRef={triggerRef}
           triggerContent={
             <>
               <span>{t("detail.actions")}</span>
@@ -66,7 +73,13 @@ export function RecordActions({
                   role="menuitem"
                   className="record-actions__item"
                   title={item.title}
-                  onClick={item.onSelect}
+                  onClick={
+                    item.onSelect
+                      ? () => {
+                          item.onSelect?.(triggerRef.current);
+                        }
+                      : undefined
+                  }
                 >
                   {item.icon && <Icon name={item.icon} />}
                   <span>{item.label}</span>
@@ -79,7 +92,9 @@ export function RecordActions({
                   className="record-actions__item"
                   disabled={item.disabled}
                   title={item.title}
-                  onClick={item.onSelect}
+                  onClick={() => {
+                    item.onSelect?.(triggerRef.current);
+                  }}
                 >
                   {item.icon && <Icon name={item.icon} />}
                   <span>{item.label}</span>
@@ -97,7 +112,9 @@ export function RecordActions({
                   className="record-actions__item record-actions__item--danger button--danger"
                   disabled={deleteAction.disabled}
                   title={deleteAction.title}
-                  onClick={deleteAction.onSelect}
+                  onClick={() => {
+                    deleteAction.onSelect?.(triggerRef.current);
+                  }}
                 >
                   {deleteAction.icon && <Icon name={deleteAction.icon} />}
                   <span>{deleteAction.label || t("detail.delete")}</span>

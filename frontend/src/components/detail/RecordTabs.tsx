@@ -77,7 +77,9 @@ export function RecordTabs<T extends string>({
           >
             <span>{tab.label}</span>
             {typeof tab.count === "number" && (
-              <span className="record-tabs__count">{tab.count}</span>
+              <span className="record-tabs__count" aria-hidden="true">
+                {tab.count}
+              </span>
             )}
           </button>
         );

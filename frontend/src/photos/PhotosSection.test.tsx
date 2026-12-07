@@ -464,9 +464,11 @@ test("compact attached media retains primary, metadata, details and explicit unl
   expect(
     screen.queryByText(/Saved copies load from Florabase/),
   ).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Add media" })).toBeVisible();
-  expect(screen.getByRole("button", { name: "Link existing" })).toBeVisible();
-  expect(screen.getByRole("button", { name: "External" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Choose file" })).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "Paste image link" }),
+  ).toBeVisible();
+  expect(screen.getByRole("button", { name: "From library" })).toBeVisible();
   expect(
     screen.getByRole("link", {
       name: "Open media details for Flowering specimen",

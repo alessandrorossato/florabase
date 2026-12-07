@@ -1,6 +1,7 @@
-import { ActionButton } from "../components/Action";
 import { DetailEmptyState } from "../components/DetailEmptyState";
 import { FieldLabel } from "../components/FieldLabel";
+import { Icon } from "../components/Icon";
+import { OverflowMenu } from "../components/ReferenceUI";
 import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { clearEntryRequest, hasEntryRequest } from "../events/entryRequest";
 
@@ -66,7 +67,14 @@ function errorMessage(error: unknown): string {
   return t("germinationSection.florabaseCouldNotSaveThe");
 }
 
-export function GerminationSection({ sowingId }: { sowingId: string }) {
+export function GerminationSection({
+  sowingId,
+  onAlignTotal,
+}: {
+  sowingId: string;
+  /** R5: Called only after the user explicitly clicks Align and confirms. */
+  onAlignTotal?: (observedTotal: number) => Promise<void>;
+}) {
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
   const authorized =
@@ -75,6 +83,9 @@ export function GerminationSection({ sowingId }: { sowingId: string }) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [alignConfirmOpen, setAlignConfirmOpen] = useState(false);
+  const [aligning, setAligning] = useState(false);
+  const [alignError, setAlignError] = useState("");
   // "?entry=new" (Record sheet, palette) opens the add form once; see entryRequest.ts.
   const [editor, setEditor] = useState<Editor | null>(() =>
     auth.state.status === "authenticated" && hasEntryRequest()
@@ -215,6 +226,21 @@ export function GerminationSection({ sowingId }: { sowingId: string }) {
       </div>
     );
 
+  async function confirmAlign() {
+    if (!onAlignTotal || !detail || aligning) return;
+    setAligning(true);
+    setAlignError("");
+    try {
+      await onAlignTotal(detail.summary.observed_cumulative_count);
+      setAlignConfirmOpen(false);
+      setRetry((value) => value + 1);
+    } catch {
+      setAlignError(t("germinationSection.alignFailed"));
+    } finally {
+      setAligning(false);
+    }
+  }
+
   const summary = detail.summary;
   const positiveExactCount =
     detail.quantity?.kind === "seed_count" &&
@@ -223,6 +249,42 @@ export function GerminationSection({ sowingId }: { sowingId: string }) {
     Number(detail.quantity.value) > 0;
   const exactDate = detail.sowing_date?.precision === "day";
   const canEdit = auth.state.status === "authenticated";
+  const hasDiscrepancy =
+    summary.observed_cumulative_count > 0 &&
+    detail.simple_germinated_count !== summary.observed_cumulative_count;
+
+  const milestones = (() => {
+    const dated = summary.cumulative_series.filter(
+      (pt): pt is typeof pt & { days_since_sowing: number } =>
+        pt.days_since_sowing !== null,
+    );
+    if (dated.length === 0) return [];
+    const atDay = (target: number) => {
+      let best = 0;
+      for (const pt of dated) {
+        if (pt.days_since_sowing <= target) {
+          best = pt.cumulative_germinated_count;
+        }
+      }
+      return best;
+    };
+    const denom = positiveExactCount
+      ? Number(detail.quantity?.value ?? 1)
+      : Math.max(summary.observed_cumulative_count, 1);
+    const points = [
+      { day: 7, count: atDay(7) },
+      { day: 14, count: atDay(14) },
+    ];
+    const lastDay = dated[dated.length - 1].days_since_sowing;
+    if (lastDay > 14) {
+      points.push({ day: lastDay, count: summary.observed_cumulative_count });
+    }
+    return points.map((p) => ({
+      ...p,
+      pct: Math.min(100, Math.round((p.count / Math.max(denom, 1)) * 100)),
+    }));
+  })();
+
   return (
     <section
       className="germination-section"
@@ -230,9 +292,27 @@ export function GerminationSection({ sowingId }: { sowingId: string }) {
     >
       <div className="germination-heading">
         <div>
-          <h3 id="germination-title">{t("germinationSection.germination")}</h3>
+          <h2 id="germination-title">{t("germinationSection.germination")}</h2>
           <p className="field-help">
-            {t("germinationSection.theSimpleTotalIsMaintained")}
+            {positiveExactCount && summary.germination_percentage !== null
+              ? t("germinationSection.summaryWithPercent", {
+                  observed: String(summary.observed_cumulative_count),
+                  sown: detail.quantity?.value ?? "",
+                  percent: decimal(summary.germination_percentage),
+                })
+              : t("germinationSection.summaryObservedOnly", {
+                  observed: String(summary.observed_cumulative_count),
+                })}
+            {summary.days_to_first_germination !== null
+              ? ` · ${t("germinationSection.firstAfterDays", {
+                  days: String(summary.days_to_first_germination),
+                })}`
+              : ""}
+            {summary.last_observation_on
+              ? ` · ${t("germinationSection.lastChecked", {
+                  last_observation_on: summary.last_observation_on,
+                })}`
+              : ""}
           </p>
         </div>
         {canEdit && (
@@ -247,55 +327,100 @@ export function GerminationSection({ sowingId }: { sowingId: string }) {
           </button>
         )}
       </div>
-      <dl className="germination-metrics">
-        <div>
-          <dt>{t("germinationSection.simpleGerminatedTotal")}</dt>
-          <dd>
-            {metric(
-              detail.simple_germinated_count,
-              t("germinationSection.notRecorded"),
-            )}
-          </dd>
+
+      {hasDiscrepancy && (
+        <div
+          className="notice notice--warning"
+          role="status"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "var(--space-3)",
+            flexWrap: "wrap",
+          }}
+        >
+          <span>
+            {detail.simple_germinated_count === null
+              ? t("germinationSection.discrepancyUnsetNotice", {
+                  observed: String(summary.observed_cumulative_count),
+                })
+              : t("germinationSection.discrepancyNotice", {
+                  simple: String(detail.simple_germinated_count),
+                  observed: String(summary.observed_cumulative_count),
+                })}
+          </span>
+          {canEdit && onAlignTotal && (
+            <button
+              type="button"
+              className="button--secondary"
+              onClick={() => {
+                setAlignError("");
+                setAlignConfirmOpen(true);
+              }}
+            >
+              {t("germinationSection.align")}
+            </button>
+          )}
         </div>
-        <div>
-          <dt>{t("germinationSection.observedGerminations")}</dt>
-          <dd>{summary.observed_cumulative_count}</dd>
+      )}
+
+      {milestones.length > 0 && (
+        <div
+          className="germination-mini-chart"
+          aria-label={t("germinationSection.miniChartLabel")}
+          style={{
+            display: "grid",
+            gridTemplateColumns: `repeat(${String(milestones.length)}, minmax(0, 1fr))`,
+            gap: "var(--space-3)",
+            padding: "var(--space-3)",
+            border: "1px solid var(--border)",
+            borderRadius: "var(--radius-normal)",
+            background: "var(--surface)",
+          }}
+        >
+          {milestones.map((m) => (
+            <div
+              key={m.day}
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "var(--space-1)",
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  font: "var(--type-small)",
+                }}
+              >
+                <span>
+                  {t("germinationSection.dayMilestone", { day: String(m.day) })}
+                </span>
+                <strong>{m.count}</strong>
+              </div>
+              <div
+                style={{
+                  height: "6px",
+                  borderRadius: "999px",
+                  background: "var(--surface-subtle)",
+                  overflow: "hidden",
+                }}
+              >
+                <div
+                  style={{
+                    width: `${String(m.pct)}%`,
+                    height: "100%",
+                    background: "var(--primary)",
+                  }}
+                />
+              </div>
+            </div>
+          ))}
         </div>
-        {positiveExactCount && summary.germination_percentage !== null && (
-          <div>
-            <dt>{t("germinationSection.observedGermination")}</dt>
-            <dd>{decimal(summary.germination_percentage)}%</dd>
-          </div>
-        )}
-        {summary.first_germination_on && (
-          <div>
-            <dt>{t("germinationSection.firstGermination")}</dt>
-            <dd>{summary.first_germination_on}</dd>
-          </div>
-        )}
-        {summary.days_to_first_germination !== null && (
-          <div>
-            <dt>{t("germinationSection.daysToFirst")}</dt>
-            <dd>
-              {t("germinationSection.days", {
-                days_to_first_germination: String(
-                  summary.days_to_first_germination,
-                ),
-              })}
-            </dd>
-          </div>
-        )}
-        {positiveExactCount && summary.t50_days !== null && (
-          <div>
-            <dt>{t("germinationSection.timeTo50T50")}</dt>
-            <dd>
-              {t("germinationSection.estimatedDays", {
-                decimal: decimal(summary.t50_days),
-              })}
-            </dd>
-          </div>
-        )}
-      </dl>
+      )}
+
       {summary.observed_cumulative_count === 0 && (
         <p className="field-help">
           {t("germinationSection.addDatedObservationsToSee")}
@@ -311,93 +436,138 @@ export function GerminationSection({ sowingId }: { sowingId: string }) {
           {t("germinationSection.anExactSowingDateIs")}
         </p>
       )}
-      {positiveExactCount &&
-        exactDate &&
-        summary.observed_cumulative_count > 0 &&
-        summary.t50_days === null && (
-          <p className="field-help">
-            {t("germinationSection.theObservedSeriesHasNot")}
-          </p>
-        )}
       <div className="germination-heading">
-        <h4>{t("germinationSection.observationHistory")}</h4>
-        {summary.last_observation_on && (
-          <small>
-            {t("germinationSection.lastChecked", {
-              last_observation_on: summary.last_observation_on,
-            })}
-          </small>
-        )}
+        <h3>{t("germinationSection.observationHistory")}</h3>
       </div>
       {detail.observations.length === 0 ? (
         <DetailEmptyState>
           {t("germinationSection.noObservationsYet")}
         </DetailEmptyState>
       ) : (
-        <table className="germination-history">
-          <thead>
-            <tr>
-              <th scope="col">{t("germinationSection.date")}</th>
-              <th scope="col">{t("germinationSection.new")}</th>
-              <th scope="col">{t("germinationSection.cumulative")}</th>
-              <th scope="col">{t("germinationSection.daysSinceSowing")}</th>
-              <th scope="col">{t("germinationSection.actions")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {detail.observations.map((observation, index) => {
-              const point = summary.cumulative_series[index];
-              return (
-                <tr key={observation.id}>
-                  <th scope="row" data-label="Date">
-                    {observation.observed_on}
-                  </th>
-                  <td data-label="New">{observation.newly_germinated_count}</td>
-                  <td data-label="Cumulative">
-                    {point.cumulative_germinated_count}
-                  </td>
-                  <td data-label="Days since sowing">
-                    {metric(
-                      point.days_since_sowing,
-                      t("germinationSection.notAvailable"),
-                    )}
-                  </td>
-                  <td data-label="Actions" className="germination-actions">
-                    {canEdit && (
-                      <>
-                        <ActionButton
-                          icon="edit"
-                          type="button"
-                          className="button--secondary"
-                          onClick={(event) => {
-                            open(
-                              { kind: "edit", observation },
-                              event.currentTarget,
-                            );
-                          }}
+        <div className="record-table-wrap">
+          <table className="record-table germination-history">
+            <thead>
+              <tr>
+                <th scope="col">{t("germinationSection.date")}</th>
+                <th scope="col">{t("germinationSection.new")}</th>
+                <th scope="col">{t("germinationSection.cumulative")}</th>
+                <th scope="col">{t("germinationSection.daysSinceSowing")}</th>
+                <th scope="col">
+                  <span className="sr-only">
+                    {t("germinationSection.actions")}
+                  </span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {detail.observations.map((observation, index) => {
+                const point = summary.cumulative_series[index];
+                return (
+                  <tr key={observation.id}>
+                    <th scope="row" data-label="Date">
+                      {observation.observed_on}
+                    </th>
+                    <td data-label="New">
+                      {observation.newly_germinated_count}
+                    </td>
+                    <td data-label="Cumulative">
+                      {point.cumulative_germinated_count}
+                    </td>
+                    <td data-label="Days since sowing">
+                      {metric(
+                        point.days_since_sowing,
+                        t("germinationSection.notAvailable"),
+                      )}
+                    </td>
+                    <td data-label="Actions" className="germination-actions">
+                      {canEdit && (
+                        <OverflowMenu
+                          label={t("germinationSection.rowActions")}
+                          ariaLabel={t("germinationSection.rowActions")}
+                          triggerContent={<Icon name="more" />}
                         >
-                          {t("germinationSection.edit")}
-                        </ActionButton>
-                        <button
-                          type="button"
-                          className="button--secondary"
-                          onClick={(event) => {
-                            open(
-                              { kind: "delete", observation },
-                              event.currentTarget,
-                            );
-                          }}
-                        >
-                          {t("germinationSection.delete")}
-                        </button>
-                      </>
-                    )}
-                  </td>
-                </tr>
-              );
+                          <div
+                            className="record-actions__menu-list"
+                            role="menu"
+                          >
+                            <button
+                              type="button"
+                              role="menuitem"
+                              className="record-actions__item"
+                              onClick={(event) => {
+                                open(
+                                  { kind: "edit", observation },
+                                  event.currentTarget,
+                                );
+                              }}
+                            >
+                              {t("germinationSection.edit")}
+                            </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              className="record-actions__item record-actions__item--danger"
+                              onClick={(event) => {
+                                open(
+                                  { kind: "delete", observation },
+                                  event.currentTarget,
+                                );
+                              }}
+                            >
+                              {t("germinationSection.delete")}
+                            </button>
+                          </div>
+                        </OverflowMenu>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {alignConfirmOpen && (
+        <TaskDialog
+          title={t("germinationSection.alignConfirmTitle")}
+          className="context-dialog"
+          onClose={() => {
+            if (!aligning) setAlignConfirmOpen(false);
+          }}
+        >
+          <h3>{t("germinationSection.alignConfirmTitle")}</h3>
+          <p>
+            {t("germinationSection.alignConfirmBody", {
+              observed: String(summary.observed_cumulative_count),
             })}
-          </tbody>
-        </table>
+          </p>
+          {alignError && (
+            <p className="notice notice--error" role="alert">
+              {alignError}
+            </p>
+          )}
+          <div className="actions">
+            <button
+              type="button"
+              className="button--secondary"
+              disabled={aligning}
+              onClick={() => {
+                setAlignConfirmOpen(false);
+              }}
+            >
+              {t("germinationSection.cancel")}
+            </button>
+            <button
+              type="button"
+              disabled={aligning}
+              onClick={() => void confirmAlign()}
+            >
+              {aligning
+                ? t("germinationSection.aligning")
+                : t("germinationSection.alignConfirmButton")}
+            </button>
+          </div>
+        </TaskDialog>
       )}
       {editor && (
         <TaskDialog
