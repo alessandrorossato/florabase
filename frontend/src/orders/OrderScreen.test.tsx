@@ -141,7 +141,7 @@ test("directory exposes exact price, partial date, authoritative count and a hid
   const row = await orderRow();
   expect(
     screen
-      .getByRole("heading", { level: 2, name: "Orders" })
+      .getByRole("heading", { level: 1, name: "Orders" })
       .closest(".page-header"),
   ).toHaveClass("page-header--directory");
   expect(screen.queryByRole("complementary")).not.toBeInTheDocument();

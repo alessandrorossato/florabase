@@ -334,7 +334,7 @@ async function openPlants(waitForReady = true) {
   if (waitForReady) {
     await screen.findByRole(
       "heading",
-      { name: "Plants", level: 2 },
+      { name: "Plants", level: 1 },
       { timeout: 10_000 },
     );
     await waitFor(() => {

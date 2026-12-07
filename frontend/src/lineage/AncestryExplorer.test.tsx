@@ -92,7 +92,7 @@ test("the recorded chain reads oldest first with origin, generations, evidence a
     expect.objectContaining({ capability: auth.capability }),
   );
   expect(
-    screen.getByRole("heading", { level: 2, name: "Second-generation plant" }),
+    screen.getByRole("heading", { level: 1, name: "Second-generation plant" }),
   ).toBeInTheDocument();
   expect(
     screen.getByText(/Purchased\. Independently acquired/),

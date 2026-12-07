@@ -703,7 +703,7 @@ function Detail({
               ? `${name} (${identity})`
               : name;
           })()}
-          recordHref={`#/seed-lots/${lot.id}`}
+          recordHref={`#/seeds/${lot.id}`}
           onDelete={onDelete}
           onDeleted={() => {
             setConfirmDelete(false);
@@ -3000,7 +3000,7 @@ export function SeedLotScreen({
                             );
                             setSelectedId(null);
                             setAttempt((v) => v + 1);
-                            closeCollectionPage("#/seed-lots");
+                            closeCollectionPage("#/seeds");
                             setSave({
                               status: "success",
                               message: t("seedLotScreen.deleted", { label }),

@@ -206,7 +206,7 @@ async function openSeeds() {
   const user = userEvent.setup();
   render(<App />);
   await openWorkspaceSection(user, "Seeds");
-  await screen.findByRole("heading", { name: "Seeds", level: 2 });
+  await screen.findByRole("heading", { name: "Seeds", level: 1 });
   return user;
 }
 

@@ -149,7 +149,7 @@ input:is([type="checkbox"], [type="radio"]) {
   width: 100%;
   min-width: 0;
 }
-.app-content .page-header.page-header--directory .page-identity h2 {
+.app-content .page-header.page-header--directory .page-identity :is(h1, h2) {
   font: var(--type-h2);
   margin: 0;
 }
@@ -257,7 +257,6 @@ input:is([type="checkbox"], [type="radio"]) {
     .form-group-heading,
     .quick-preview h3,
     .native-panel h3,
-    .distribution-selected h3,
     .taxonomy-panel h2
   ) {
   font: var(--type-h3);
@@ -288,7 +287,6 @@ input:is([type="checkbox"], [type="radio"]) {
     .source-choice,
     .order-transaction,
     .native-panel,
-    .distribution-selected,
     .import-workspace__secondary
   ) {
   background: var(--surface);

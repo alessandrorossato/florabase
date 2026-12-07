@@ -581,7 +581,7 @@ test("desktop context panel previews, hides and reopens without remounting the w
     expect(window.location.hash).toBe("#/explore");
     const home = await screen.findByRole("heading", {
       name: "Explore",
-      level: 2,
+      level: 1,
     });
     expect(dashboard).not.toBeInTheDocument();
     // Hiding the panel keeps the workspace mounted and returns focus to the tab.
@@ -606,7 +606,7 @@ test("desktop context panel previews, hides and reopens without remounting the w
     await user.click(explore);
     expect(shell).toHaveClass("wb-shell--collapsed");
     expect(window.location.hash).toBe("#/explore");
-    expect(screen.getByRole("heading", { name: "Explore", level: 2 })).toBe(
+    expect(screen.getByRole("heading", { name: "Explore", level: 1 })).toBe(
       home,
     );
     unmount();
@@ -2735,7 +2735,7 @@ test("Geography navigation loads, filters, and selects broad and country canonic
     ).getByRole("link", { name: "Geography" }),
   ).toHaveAttribute("aria-current", "page");
   expect(
-    await screen.findByRole("heading", { name: "Places", level: 2 }),
+    await screen.findByRole("heading", { name: "Places", level: 1 }),
   ).toBeInTheDocument();
   expect(
     screen.queryByRole("navigation", { name: "Geography views" }),
@@ -3762,7 +3762,7 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
     ).toHaveAttribute("aria-current", "page");
     await screen.findByRole("heading", {
       name: destination,
-      level: 2,
+      level: 1,
     });
     if (destination === "Taxonomy") {
       expect(
@@ -3779,9 +3779,7 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
         screen.getByRole("navigation", { name: "Breadcrumb" }),
       ).toHaveTextContent(categories[index]);
     }
-    expect(
-      screen.getByRole("heading", { name: "Florabase", level: 1 }),
-    ).toBeVisible();
+    expect(screen.getByRole("link", { name: "Florabase" })).toBeVisible();
   }
 });
 
@@ -3823,7 +3821,7 @@ test("workspace tabs support arrow keys and the panel follows activated routes",
     window.dispatchEvent(new HashChangeEvent("hashchange"));
   });
   expect(
-    await screen.findByRole("heading", { name: "Journal", level: 2 }),
+    await screen.findByRole("heading", { name: "Journal", level: 1 }),
   ).toBeVisible();
   expect(activity).toHaveAttribute("aria-selected", "true");
   expect(within(nav).getByRole("link", { name: "Journal" })).toHaveAttribute(

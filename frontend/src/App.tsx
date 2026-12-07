@@ -506,7 +506,9 @@ function WorkspaceLoading() {
     <div className="workspace-route-loading" role="status">
       <span aria-hidden="true" className="workspace-route-loading__eyebrow" />
       <span aria-hidden="true" className="workspace-route-loading__title" />
-      <p>{t("app.loadingWorkspace")}</p>
+      <h1 style={{ font: "var(--type-body)", margin: 0 }}>
+        {t("app.loadingWorkspace")}
+      </h1>
     </div>
   );
 }

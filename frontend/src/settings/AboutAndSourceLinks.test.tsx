@@ -30,7 +30,7 @@ test("About shows the image release, changelog, licence and project links", asyn
   render(<AboutScreen />);
 
   expect(
-    screen.getByRole("heading", { name: "About", level: 2 }),
+    screen.getByRole("heading", { name: "About", level: 1 }),
   ).toBeVisible();
   expect(await screen.findByText("98003b5")).toBeVisible();
   expect(fetchMock).toHaveBeenCalledWith("/release.json", expect.anything());

@@ -560,7 +560,6 @@ function IdentityDetails({
         <DetailHeader
           eyebrow={t("botanicalIdentityScreen.botanicalIdentity")}
           title={<IdentityName identity={identity} />}
-          headingLevel={2}
           titleId="identity-summary-title"
           headingRef={titleRef}
           visual={
@@ -1793,7 +1792,7 @@ export function BotanicalIdentityScreen({
           />
         ) : (
           <div className="empty-state">
-            <h2>{t("botanicalIdentityScreen.botanicalIdentityNotFound")}</h2>
+            <h1>{t("botanicalIdentityScreen.botanicalIdentityNotFound")}</h1>
             <ActionLink icon="back" href="#/identities">
               {t("botanicalIdentityScreen.backToBotanicalIdentities")}
             </ActionLink>

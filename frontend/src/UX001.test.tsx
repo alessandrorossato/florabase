@@ -163,7 +163,7 @@ test("Dashboard is the default workspace with Workbench workspaces and mobile wo
   // Another workspace's tab also opens that workspace's home page.
   expect(window.location.hash).toBe("#/explore");
   expect(
-    await screen.findByRole("heading", { name: "Explore", level: 2 }),
+    await screen.findByRole("heading", { name: "Explore", level: 1 }),
   ).toBeInTheDocument();
   const mobile = screen.getByRole("navigation", {
     name: "Mobile primary navigation",
@@ -549,7 +549,7 @@ test("Botanical reference deep links use compact context and defer collection wo
     `/api/v1/botanical-identities/${identity.id}/cover-image`,
   );
   expect(document.querySelector(".detail-header")).toContainElement(
-    screen.getByRole("heading", { name: identity.display_label, level: 2 }),
+    screen.getByRole("heading", { name: identity.display_label, level: 1 }),
   );
   expect(document.querySelectorAll(".detail-header")).toHaveLength(1);
   expect(requested).not.toContain(

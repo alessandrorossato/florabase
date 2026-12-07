@@ -584,7 +584,7 @@ export function WorkbenchShell({
         aria-label={t("workbenchShell.applicationSidebar")}
       >
         <div className="wb-rail">
-          <h1 className="wb-brand" id="page-title">
+          <div className="wb-brand">
             <a
               href="#/dashboard"
               onClick={(event) => {
@@ -600,7 +600,7 @@ export function WorkbenchShell({
               />
               <span className="wb-brand__name">Florabase</span>
             </a>
-          </h1>
+          </div>
           {!demoReadOnly && (
             <button
               type="button"

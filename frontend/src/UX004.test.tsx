@@ -187,7 +187,7 @@ test("directory covers preserve protected media and keyboard activation opens de
   expect(
     await screen.findByRole("heading", {
       name: identity.display_label,
-      level: 2,
+      level: 1,
     }),
   ).toBeVisible();
   expect(
@@ -210,7 +210,7 @@ test("open details, browser back and forward preserve the directory and dedicate
   );
 
   const title = await screen.findByRole("heading", {
-    level: 2,
+    level: 1,
     name: identity.display_label,
   });
   expect(title).toHaveFocus();
@@ -239,7 +239,7 @@ test("open details, browser back and forward preserve the directory and dedicate
   });
   expect(
     await screen.findByRole("heading", {
-      level: 2,
+      level: 1,
       name: identity.display_label,
     }),
   ).toBeInTheDocument();
@@ -257,7 +257,7 @@ test("mobile identity activation opens full Details without an empty Preview", a
   expect(
     await screen.findByRole("heading", {
       name: identity.display_label,
-      level: 2,
+      level: 1,
     }),
   ).toBeVisible();
   expect(window.location.hash).toBe(`#/identities/${identity.id}`);
@@ -308,7 +308,7 @@ test("Reference is textual, contextual editing returns correctly, and Maps stays
   const user = userEvent.setup();
   render(<App />);
   await screen.findByRole("heading", {
-    level: 2,
+    level: 1,
     name: identity.display_label,
   });
   await user.click(screen.getByRole("button", { name: "Add to collection" }));
@@ -393,7 +393,7 @@ test("identity keeps one canonical Details header and its actions across work ta
   const user = userEvent.setup();
   render(<App />);
   const title = await screen.findByRole("heading", {
-    level: 2,
+    level: 1,
     name: identity.display_label,
   });
   const header = title.closest(".detail-header");
@@ -408,11 +408,11 @@ test("identity keeps one canonical Details header and its actions across work ta
     await screen.findByRole("heading", { name: "Botanical profile" }),
   ).toBeVisible();
   expect(
-    screen.getByRole("heading", { level: 2, name: identity.display_label }),
+    screen.getByRole("heading", { level: 1, name: identity.display_label }),
   ).toBe(title);
   await user.click(screen.getByRole("tab", { name: "History" }));
   expect(
-    screen.getByRole("heading", { level: 2, name: identity.display_label }),
+    screen.getByRole("heading", { level: 1, name: identity.display_label }),
   ).toBe(title);
   expect(document.querySelectorAll(".detail-header")).toHaveLength(1);
 });

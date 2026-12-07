@@ -425,7 +425,7 @@
 .app-content .ui-directory-page .page-header .page-tools {
   flex: 4 1 52rem;
 }
-.app-content .ui-directory-page .page-header h2 {
+.app-content .ui-directory-page .page-header :is(h1, h2) {
   font: var(--type-h2);
   margin: 0 0 var(--space-1);
 }

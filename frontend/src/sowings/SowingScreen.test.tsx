@@ -196,7 +196,7 @@ async function openSowings() {
   const user = userEvent.setup();
   render(<App />);
   await openSection(user, "Sowings");
-  await screen.findByRole("heading", { name: "Sowings", level: 2 });
+  await screen.findByRole("heading", { name: "Sowings", level: 1 });
   return user;
 }
 

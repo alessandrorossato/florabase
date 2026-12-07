@@ -45,6 +45,7 @@ export function PageHeader({
   tools,
   eyebrow = t("referenceUI.collectionReference"),
   directory = false,
+  headingLevel = 1,
 }: {
   title: string;
   titleId: string;
@@ -53,12 +54,14 @@ export function PageHeader({
   tools?: ReactNode;
   eyebrow?: string;
   directory?: boolean;
+  headingLevel?: 1 | 2;
 }) {
   const breadcrumbs = workspaceBreadcrumbs(
     title,
     eyebrow,
     window.location.hash,
   );
+  const Heading = headingLevel === 2 ? "h2" : "h1";
   return (
     <>
       {breadcrumbs && <Breadcrumbs items={breadcrumbs} />}
@@ -67,7 +70,7 @@ export function PageHeader({
       >
         <div className="page-identity">
           {!breadcrumbs && eyebrow && <p className="eyebrow">{eyebrow}</p>}
-          <h2 id={titleId}>{title}</h2>
+          <Heading id={titleId}>{title}</Heading>
           {description && <p>{description}</p>}
         </div>
         {tools && <div className="page-tools">{tools}</div>}

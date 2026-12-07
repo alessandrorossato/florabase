@@ -114,13 +114,13 @@ test.each([
     // The page title is the chosen menu entry.
     await screen.findByRole(
       "heading",
-      { name: label, level: 2 },
+      { name: label, level: 1 },
       { timeout: 5000 },
     );
     expect(
       within(
         screen.getByRole("region", { name: "Workspace content" }),
-      ).getAllByRole("heading", { level: 2 }),
+      ).getAllByRole("heading", { level: 1 }),
     ).toHaveLength(1);
     const sidebar = screen.getByRole("navigation", {
       name: "Primary navigation",

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { ApiError } from "../auth/api";
 import { AuthContext, type AuthContextValue } from "../auth/context";
 import { acquireTestAuth } from "../test/auth";
 import * as eventsApi from "./api";
@@ -513,4 +514,49 @@ test("EventJournal keeps stored and drafted dates stable across kind switches, c
   expect(screen.getByRole("radio", { name: "Date unknown" })).toBeChecked();
   await user.selectOptions(screen.getByLabelText("Entry type"), "repotting");
   expect(screen.getByRole("radio", { name: "Date unknown" })).toBeChecked();
+});
+
+test("EventJournal maps harvest_event_owned 409 conflict on delete (R7)", async () => {
+  const user = userEvent.setup();
+  vi.spyOn(eventsApi, "listEvents").mockResolvedValue([
+    storedEvent(
+      "ev-harvest",
+      { precision: "day", year: 2026, month: 10, day: 7 },
+      "Linked harvest",
+    ),
+  ]);
+  vi.spyOn(eventsApi, "deleteEvent").mockRejectedValue(
+    new ApiError(409, "Conflict", {
+      detail: {
+        code: "harvest_event_owned",
+        message: "raw backend english message",
+      },
+    }),
+  );
+
+  render(
+    <AuthContext.Provider value={auth}>
+      <EventJournal
+        targetKind="plant"
+        targetId="plant-1"
+        targetLabel="Specimen #1"
+        locations={[]}
+        onTargetRefresh={() => Promise.resolve()}
+      />
+    </AuthContext.Provider>,
+  );
+
+  await screen.findByText("Linked harvest");
+  await user.click(screen.getByRole("button", { name: "Delete" }));
+  await user.click(
+    within(screen.getByRole("dialog")).getByRole("button", {
+      name: "Delete entry",
+    }),
+  );
+  expect(
+    await screen.findByText(/belongs to a harvest record/i),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByText("raw backend english message"),
+  ).not.toBeInTheDocument();
 });

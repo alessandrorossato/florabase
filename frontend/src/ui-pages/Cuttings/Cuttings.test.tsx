@@ -293,11 +293,11 @@ test("cuttings directory keeps statuses, long labels, views, and preview usable"
     name: new RegExp(`^${longName}`),
   });
   expect(
-    screen.getByRole("heading", { level: 2, name: "Cuttings" }),
+    screen.getByRole("heading", { level: 1, name: "Cuttings" }),
   ).toBeInTheDocument();
   expect(
     screen
-      .getByRole("heading", { level: 2, name: "Cuttings" })
+      .getByRole("heading", { level: 1, name: "Cuttings" })
       .closest(".page-header"),
   ).toHaveClass("page-header--directory");
   expect(lotPreview.querySelector(".ui-record-summary")).toBeNull();
@@ -461,7 +461,7 @@ test("cutting records use the shared record mask: header, tabs restored from and
   show({ route: "lots", id: "lot" });
   const user = userEvent.setup();
   expect(
-    await screen.findByRole("heading", { level: 2, name: "Bench cuttings" }),
+    await screen.findByRole("heading", { level: 1, name: "Bench cuttings" }),
   ).toBeVisible();
   expect(screen.getByText("Exhausted")).toBeVisible();
   expect(screen.getByRole("tab", { name: "Rooting attempts" })).toHaveAttribute(
@@ -499,7 +499,7 @@ test("cutting records use the shared record mask: header, tabs restored from and
   window.history.replaceState(null, "", "#/cuttings/attempts/attempt");
   show({ route: "attempts", id: "attempt" });
   expect(
-    await screen.findByRole("heading", { level: 2, name: "Perlite trial" }),
+    await screen.findByRole("heading", { level: 1, name: "Perlite trial" }),
   ).toBeVisible();
   expect(
     screen.getByRole("button", { name: "Log rooting observation" }),

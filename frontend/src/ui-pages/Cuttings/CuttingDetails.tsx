@@ -345,9 +345,9 @@ export function LotPage({ id, token }: { id: string; token: string }) {
     <Page titleId="cutting-lot-title" className="cuttings-record">
       {data.state === "loading" && (
         <>
-          <h2 id="cutting-lot-title" className="sr-only">
+          <h1 id="cutting-lot-title" className="sr-only">
             {t("cuttingDetails.vegetativeLot")}
-          </h2>
+          </h1>
           <LoadingState>
             {t("cuttingDetails.loadingVegetativeLot")}
           </LoadingState>
@@ -355,7 +355,7 @@ export function LotPage({ id, token }: { id: string; token: string }) {
       )}
       {data.state === "error" && (
         <>
-          <h2 id="cutting-lot-title">{t("cuttingDetails.vegetativeLot")}</h2>
+          <h1 id="cutting-lot-title">{t("cuttingDetails.vegetativeLot")}</h1>
           <ErrorState onRetry={retry}>{cuttingError(data.error)}</ErrorState>
         </>
       )}
@@ -498,7 +498,6 @@ function LotRecord({
         ]}
       />
       <DetailHeader
-        headingLevel={2}
         titleId="cutting-lot-title"
         eyebrow={t("cuttingDetails.vegetativeLot")}
         title={label}
@@ -1519,7 +1518,6 @@ function AttemptRecord({
         ]}
       />
       <DetailHeader
-        headingLevel={2}
         titleId="cutting-attempt-title"
         eyebrow={t("cuttingDetails.rootingAttempt")}
         title={label}
@@ -1704,9 +1702,9 @@ export function AttemptPage({ id, token }: { id: string; token: string }) {
     <Page titleId="cutting-attempt-title" className="cuttings-record">
       {data.state === "loading" && (
         <>
-          <h2 id="cutting-attempt-title" className="sr-only">
+          <h1 id="cutting-attempt-title" className="sr-only">
             {t("cuttingDetails.rootingAttempt")}
-          </h2>
+          </h1>
           <LoadingState>
             {t("cuttingDetails.loadingRootingAttempt")}
           </LoadingState>
@@ -1714,9 +1712,9 @@ export function AttemptPage({ id, token }: { id: string; token: string }) {
       )}
       {data.state === "error" && (
         <>
-          <h2 id="cutting-attempt-title">
+          <h1 id="cutting-attempt-title">
             {t("cuttingDetails.rootingAttempt")}
-          </h2>
+          </h1>
           <ErrorState onRetry={retry}>{cuttingError(data.error)}</ErrorState>
         </>
       )}
