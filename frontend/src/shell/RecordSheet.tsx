@@ -16,6 +16,7 @@ import { entryHref } from "../events/entryRequest";
 import { isExpectedAuthCancellation, requestJson } from "../auth/api";
 import { useAuth } from "../auth/context";
 import { searchKindLabels, type SearchResponse } from "../collection/searchApi";
+import { useServerCapability } from "../mobile/capabilities";
 import { isNativeShell } from "../mobile/runtime";
 import { labelRoute } from "./labelRoute";
 import { recordContext } from "./recordContext";
@@ -33,6 +34,11 @@ const NativeScanButton = lazy(() =>
 
 // Recording workflows that already have their own routes (as in the Journal's Record menu).
 const workflows = [
+  {
+    label: t("recordSheet.fieldCapture"),
+    href: "#/field-capture",
+    icon: "camera",
+  },
   { label: t("recordSheet.quickAddPlant"), href: "#/quick-add", icon: "add" },
   {
     label: t("recordSheet.recordHarvest"),
@@ -244,6 +250,10 @@ export function RecordSheet({
   returnFocusTo?: RefObject<HTMLElement | null>;
 }) {
   const context = recordContext(hash);
+  const hasFieldCapture = useServerCapability("field-capture");
+  const visibleWorkflows = hasFieldCapture
+    ? workflows
+    : workflows.filter((workflow) => workflow.href !== "#/field-capture");
   const [query, setQuery] = useState("");
   const search = useRecordSearch(query);
   const [label, setLabel] = useState("");
@@ -398,7 +408,7 @@ export function RecordSheet({
         <p className="wb-record__title" aria-hidden="true">
           {t("recordSheet.otherRecording")}
         </p>
-        {workflows.map((workflow) => (
+        {visibleWorkflows.map((workflow) => (
           <a
             key={workflow.href}
             href={workflow.href}

@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel
@@ -11,7 +11,17 @@ from florabase.reference_setup.state import SystemReferencesResponse, get_runtim
 router = APIRouter(prefix="/system", tags=["system"])
 
 API_VERSION = 1
-SERVER_CAPABILITIES: tuple[str, ...] = ("device-auth",)
+ServerCapability = Literal[
+    "device-auth",
+    "field-capture",
+    "field-capture-drafts",
+    "demo-readonly",
+]
+SERVER_CAPABILITIES: tuple[ServerCapability, ...] = (
+    "device-auth",
+    "field-capture",
+    "field-capture-drafts",
+)
 
 
 class RuntimeConfigResponse(BaseModel):
@@ -24,7 +34,7 @@ class SystemInfoResponse(BaseModel):
     server_version: str
     api_version: int
     min_client_version: str
-    capabilities: list[str]
+    capabilities: list[ServerCapability]
     runtime_config: RuntimeConfigResponse
 
 

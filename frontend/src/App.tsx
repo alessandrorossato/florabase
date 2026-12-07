@@ -203,6 +203,20 @@ const QuickAddScreen = lazy(() =>
   }),
 );
 
+const FieldCaptureScreen = lazy(() =>
+  loadWorkspaceChunk(async () => {
+    const module = await import("./field-capture/FieldCaptureScreen");
+    return { default: module.FieldCaptureScreen };
+  }),
+);
+
+const FieldCaptureDraftsScreen = lazy(() =>
+  loadWorkspaceChunk(async () => {
+    const module = await import("./field-capture/FieldCaptureDraftsScreen");
+    return { default: module.FieldCaptureDraftsScreen };
+  }),
+);
+
 const LabelsScreen = lazy(() =>
   loadWorkspaceChunk(async () => {
     const module = await import("./labels/LabelsScreen");
@@ -307,6 +321,9 @@ interface Route {
   seedLotId?: string;
   sowingId?: string;
   creationKind?: "plant" | "group";
+  fieldCaptureCamera?: boolean;
+  fieldCaptureView?: "capture" | "drafts";
+  fieldCaptureDraftId?: string;
   placeId?: string;
   labelKind?: string;
   labelRecord?: string;
@@ -435,6 +452,7 @@ function currentRoute(): Route {
     "account",
     "media",
     "quick-add",
+    "field-capture",
     "reference-catalog",
   ];
   return {
@@ -447,6 +465,16 @@ function currentRoute(): Route {
     labelKind: params.get("kind") ?? undefined,
     labelQr: first === "labels" && params.get("qr") === "edit",
     labelRecord: params.get("record") ?? undefined,
+    fieldCaptureCamera:
+      first === "field-capture" &&
+      id !== "drafts" &&
+      params.get("camera") === "1",
+    fieldCaptureView:
+      first === "field-capture" && id === "drafts" ? "drafts" : "capture",
+    fieldCaptureDraftId:
+      first === "field-capture" && id !== "drafts"
+        ? (params.get("draft") ?? undefined)
+        : undefined,
     ...context,
   };
 }
@@ -809,6 +837,15 @@ function ApplicationShell({
                 <AboutScreen />
               ) : route.section === "quick-add" ? (
                 <QuickAddScreen />
+              ) : route.section === "field-capture" ? (
+                route.fieldCaptureView === "drafts" ? (
+                  <FieldCaptureDraftsScreen />
+                ) : (
+                  <FieldCaptureScreen
+                    cameraPrompt={route.fieldCaptureCamera}
+                    draftId={route.fieldCaptureDraftId}
+                  />
+                )
               ) : route.section === "labels" ? (
                 <LabelsScreen
                   key={`${route.labelKind ?? ""}:${route.labelRecord ?? ""}`}

@@ -173,6 +173,8 @@ def set_primary(
     target: PrimaryTarget,
     target_id: UUID,
     selection: PrimaryPhotoSelection,
+    *,
+    commit: bool = True,
 ) -> PrimaryPhotoResponse:
     _require_target(database, target, target_id, lock=True)
     model = LocalCollectionPhoto if selection.kind == "local" else ExternalImageReference
@@ -207,7 +209,10 @@ def set_primary(
     row.local_collection_photo_id = selection.photo_id if selection.kind == "local" else None
     row.external_image_reference_id = selection.photo_id if selection.kind == "external" else None
     row.updated_at = datetime.now(UTC)
-    database.commit()
+    if commit:
+        database.commit()
+    else:
+        database.flush()
     return PrimaryPhotoResponse(
         kind=selection.kind,
         photo_id=selection.photo_id,

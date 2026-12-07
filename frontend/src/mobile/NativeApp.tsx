@@ -13,6 +13,10 @@ import {
 } from "../provenance-map/config";
 import { onScheduleChanged } from "../schedule/changes";
 import {
+  applyServerCapabilities,
+  resetServerCapabilities,
+} from "./capabilities";
+import {
   cleanupNativeSharedCache,
   registerNativeImageViewerHandler,
   type NativeImageViewerRequest,
@@ -183,6 +187,7 @@ export function NativeApp({
       clearPendingShare(),
     ]).finally(() => {
       setViewerRequest(null);
+      resetServerCapabilities();
       resetMapRuntimeConfig();
       resetAuthTransport();
       setShellState({
@@ -205,6 +210,10 @@ export function NativeApp({
       }
       activeServerUrlRef.current = serverUrl;
       const storedToken = await resolvedTokenStore.get();
+      applyServerCapabilities({
+        capabilities: info.capabilities,
+        serverVersion: info.serverVersion,
+      });
       applyMapRuntimeConfig(info.runtimeConfig);
       configureNativeBearerTransport({
         serverUrl,
@@ -296,6 +305,7 @@ export function NativeApp({
     void boot();
     return () => {
       controller.abort();
+      resetServerCapabilities();
       resetMapRuntimeConfig();
       resetAuthTransport();
     };
@@ -307,6 +317,94 @@ export function NativeApp({
     resolvedReminderCoordinator,
     resolvedUrlStore,
   ]);
+
+  const readyServerUrl =
+    shellState.status === "ready" ? shellState.serverUrl : null;
+
+  // Refresh /api/v1/system/info on foreground resume and reconnect so a server
+  // upgrade is picked up without reinstalling or forcing a full session reload.
+  useEffect(() => {
+    if (readyServerUrl === null) return;
+    const serverUrl = readyServerUrl;
+    let cancelled = false;
+    let inFlight = false;
+
+    const refresh = () => {
+      if (cancelled || inFlight || activeServerUrlRef.current !== serverUrl) {
+        return;
+      }
+      inFlight = true;
+      void checkServerCompatibility(serverUrl, {
+        httpGet,
+        allowDebugHttp,
+        appVersion,
+      })
+        .then((result) => {
+          if (
+            cancelled ||
+            !result.ok ||
+            activeServerUrlRef.current !== serverUrl
+          ) {
+            return;
+          }
+          applyServerCapabilities({
+            capabilities: result.info.capabilities,
+            serverVersion: result.info.serverVersion,
+          });
+          applyMapRuntimeConfig(result.info.runtimeConfig);
+          setShellState((previous) => {
+            if (
+              previous.status !== "ready" ||
+              previous.serverUrl !== serverUrl
+            ) {
+              return previous;
+            }
+            const sameVersion =
+              previous.info.serverVersion === result.info.serverVersion;
+            const sameCapabilities =
+              previous.info.capabilities.length ===
+                result.info.capabilities.length &&
+              previous.info.capabilities.every(
+                (value, index) => value === result.info.capabilities[index],
+              );
+            const sameRuntimeConfig =
+              previous.info.runtimeConfig.mapOnlineEnabled ===
+                result.info.runtimeConfig.mapOnlineEnabled &&
+              previous.info.runtimeConfig.mapTileUrl ===
+                result.info.runtimeConfig.mapTileUrl &&
+              previous.info.runtimeConfig.mapAttribution ===
+                result.info.runtimeConfig.mapAttribution;
+            if (sameVersion && sameCapabilities && sameRuntimeConfig) {
+              return previous;
+            }
+            return {
+              ...previous,
+              info: result.info,
+            };
+          });
+        })
+        .finally(() => {
+          inFlight = false;
+        });
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        refresh();
+      }
+    };
+
+    const unsubResume = subscribeAppResume(refresh);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("online", refresh);
+
+    return () => {
+      cancelled = true;
+      unsubResume();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("online", refresh);
+    };
+  }, [allowDebugHttp, appVersion, httpGet, readyServerUrl]);
 
   if (shellState.status === "booting") {
     return (

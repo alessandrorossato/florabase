@@ -129,6 +129,8 @@ def test_schema_uses_native_types_named_constraints_and_only_one_botanical_table
         "native_range_proposals",
         "native_range_revisions",
         "external_taxon_links",
+        "field_capture_drafts",
+        "field_capture_idempotency",
         "germination_observations",
         "geographic_places",
         "harvests",
