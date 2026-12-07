@@ -41,7 +41,6 @@ import {
   useRecordName,
 } from "../components/recordPresentation";
 import { MaterialDeleteDialog } from "../components/MaterialDeleteDialog";
-import { OverflowMenu } from "../components/ReferenceUI";
 import { TaskDialog } from "../components/TaskDialog";
 import { useRecordDetailFocus } from "../components/useRecordDetailFocus";
 import { useCollectionPageReturnFocus } from "../components/useCollectionPageReturnFocus";
@@ -54,7 +53,7 @@ import { LifecycleStatus, StatusBadge } from "../components/WorkspaceUI";
 import { BotanicalIdentityFilter } from "../harvests/BotanicalIdentityFilter";
 import { labelComposerHref } from "../labels/labelData";
 import { CreationReversal } from "../propagation/CreationReversal";
-import { PotOnLauncher } from "../propagation/PotOnDialog";
+import { PotOnDialog } from "../propagation/PotOnDialog";
 import { SavedViews } from "../saved-views/SavedViews";
 import { useDirectoryView } from "../saved-views/useDirectoryView";
 import { RecordAlmanac } from "../timeline/RecordAlmanac";
@@ -62,15 +61,18 @@ import { JournalScope } from "../events/JournalScope";
 import { JournalEntryCount } from "../events/JournalEntryCount";
 import { useJournalEntryCount } from "../events/useJournalEntryCount";
 import { usePhotoCount } from "../photos/usePhotoCount";
-import { harvestsHref } from "./plantDescendants";
 import { daysLabel, daysSince } from "../components/keyFactValues";
-import { LineageStrip } from "../lineage/LineageStrip";
 import {
-  ancestryKinds,
-  descendantCounts,
-  descendantSummaryLabel,
-  useDirectDescendants,
-} from "../lineage/useRecordedLineage";
+  FactsList,
+  IdentificationFact,
+  NotRecordedInline,
+  RecordHeader,
+  RecordTable,
+  RecordTabs,
+  replaceTabInHash,
+  resolveTabAlias,
+  type RecordActionItem,
+} from "../components/detail";
 import {
   PlantEntryDateField,
   PlantEssentialsFields,
@@ -121,15 +123,9 @@ import {
   Breadcrumbs,
   DetailContext,
   DetailHeader,
-  DetailTabs,
-  RecordDescendants,
-  RecordOverview,
   WorkspaceIntro,
   DetailLoading,
   DetailPage,
-  SpecimenLabel,
-  SpecimenPlate,
-  type SpecimenRow,
 } from "../components/CollectionUI";
 import {
   closeCollectionPage,
@@ -429,30 +425,61 @@ function sowingChoice(sowing: SowingResponse): string {
   return `${sowing.seed_lot.botanical_identity_display_label}${label}${lot} · ${sowing.lifecycle}`;
 }
 
-/** Plant record tabs; inside JournalScope so the Journal count shares the Journal request. */
+const plantDetailTabs = [
+  "overview",
+  "activity",
+  "harvests",
+  "photos",
+  "lineage",
+] as const;
+type PlantDetailTab = (typeof plantDetailTabs)[number];
+const plantTabAliases: Readonly<Record<string, PlantDetailTab>> = {
+  journal: "activity",
+  events: "activity",
+  history: "activity",
+};
+
+interface PlantHarvestItem {
+  id: string;
+  display_title?: string;
+  occurred_on?: PartialDate | null;
+}
+
+/** Plant record tabs; inside JournalScope so the Activity count shares the Journal request. */
 function PlantDetailTabs({
   target,
   id,
+  harvestCount,
   photoCount,
   selected,
   onSelect,
 }: {
   target: "plant" | "group";
   id: string;
+  harvestCount: number | null;
   photoCount: number | null;
-  selected: string;
-  onSelect: (next: string) => void;
+  selected: PlantDetailTab;
+  onSelect: (next: PlantDetailTab) => void;
 }) {
   const journalCount = useJournalEntryCount(target, id);
   return (
-    <DetailTabs
+    <RecordTabs
       tabs={[
         { id: "overview", label: t("plantScreen.overview") },
-        { id: "events", label: t("plantScreen.journal"), count: journalCount },
+        {
+          id: "activity",
+          label: t("plantScreen.activity"),
+          count: journalCount,
+        },
+        {
+          id: "harvests",
+          label: t("plantScreen.harvestsCapitalized"),
+          count: harvestCount,
+        },
         { id: "photos", label: t("plantScreen.photos"), count: photoCount },
         { id: "lineage", label: t("plantScreen.lineage") },
       ]}
-      selected={selected}
+      activeTab={selected}
       onSelect={onSelect}
     />
   );
@@ -470,17 +497,19 @@ function Detail({
   onReturnToList,
   onPrimaryChanged,
   primaryActions,
-  potOnAction,
   extractedPlants,
   initialTab,
-  renderOverflow,
-  moreActions,
-  moreTrigger,
   onMove,
+  onTransfer,
+  onPotOn,
+  onUndoCreation,
   onDelete,
   onDeleted,
 }: {
   onMove?: () => void;
+  onTransfer?: (trigger: HTMLButtonElement | null) => void;
+  onPotOn?: () => void;
+  onUndoCreation?: () => void;
   onDelete?: () => Promise<void>;
   onDeleted?: () => void;
   record: PlantRecord;
@@ -494,12 +523,8 @@ function Detail({
   onReturnToList?: () => void;
   onPrimaryChanged?: (photo: PrimaryPhoto | null) => void;
   primaryActions?: ReactNode;
-  potOnAction?: ReactNode;
   extractedPlants: PlantResponse[];
   initialTab?: string;
-  renderOverflow?: (extraActions: ReactNode) => ReactNode;
-  moreActions?: ReactNode;
-  moreTrigger: RefObject<HTMLButtonElement | null>;
 }) {
   const recordName = useRecordName();
   const auth = useAuth();
@@ -509,10 +534,9 @@ function Detail({
   const canWrite = Boolean(activeCsrfToken(auth.state));
 
   const value = record.value;
-  const [harvestCounts, setHarvestCounts] = useState<{
+  const [harvestState, setHarvestState] = useState<{
     key: string;
-    harvests: number;
-    singleHarvestId: string | null;
+    items: PlantHarvestItem[];
   } | null>(null);
   const offspringKey = `${record.kind}:${value.id}:${value.updated_at}`;
   useEffect(() => {
@@ -520,20 +544,16 @@ function Detail({
     const controller = new AbortController();
     const harvestParam =
       record.kind === "plant" ? "plant_id" : "plant_group_id";
-    void requestJson<{ id?: string }[]>(
+    void requestJson<PlantHarvestItem[]>(
       `/api/v1/harvests?${harvestParam}=${encodeURIComponent(value.id)}`,
       { capability, signal: controller.signal },
     )
       .then((harvestsData) => {
         if (controller.signal.aborted) return;
         const harvestList = Array.isArray(harvestsData) ? harvestsData : [];
-        setHarvestCounts({
+        setHarvestState({
           key: offspringKey,
-          harvests: harvestList.length,
-          singleHarvestId:
-            harvestList.length === 1 && typeof harvestList[0]?.id === "string"
-              ? harvestList[0].id
-              : null,
+          items: harvestList.filter((item) => typeof item.id === "string"),
         });
       })
       .catch((error: unknown) => {
@@ -552,27 +572,14 @@ function Detail({
     sessionExpired,
     value.id,
   ]);
-  // Recorded descendants come from the same children endpoint as the lineage strip, so the
-  // Overview line and the strip always count the same records.
-  // One read, shared with the lineage strip below, so both always show the same counts.
-  const [descendants] = useDirectDescendants(
-    ancestryKinds[record.kind === "plant" ? "plants" : "plant-groups"],
-    value.id,
-    value.updated_at,
-  );
-  const descendantKinds =
-    descendants.status !== "ready"
-      ? []
-      : descendants.value.items.length < descendants.value.total
-        ? null
-        : descendantCounts(descendants.value);
-  const counts = harvestCounts?.key === offspringKey ? harvestCounts : null;
+  const harvests =
+    harvestState?.key === offspringKey ? harvestState.items : null;
   const originatingGroup =
     record.kind === "plant" ? record.value.originating_plant_group : null;
-  const allowedTabs = ["overview", "events", "photos", "lineage"];
-  const tabOf = (value?: string) =>
-    value && allowedTabs.includes(value) ? value : "overview";
-  const [tab, setTab] = useState(() => tabOf(initialTab));
+  const tabOf = (val?: string): PlantDetailTab =>
+    resolveTabAlias(val, plantDetailTabs, plantTabAliases, "overview");
+  const [tab, setTab] = useState<PlantDetailTab>(() => tabOf(initialTab));
+  const [showIdHistory, setShowIdHistory] = useState(false);
   const [crossing, setCrossing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [crossVersion, setCrossVersion] = useState(0);
@@ -582,169 +589,176 @@ function Detail({
     value.id,
     tab,
   );
-  // Follow later route changes on the same mounted record (a link or Record sheet action to
-  // ?tab=lineage while this record is open); useState only reads the first value. Edit
-  // routes are handled by the edit workspace and leave the selected section alone.
   const [lastRouteTab, setLastRouteTab] = useState(initialTab);
   if (lastRouteTab !== initialTab) {
     setLastRouteTab(initialTab);
     if (initialTab !== "edit") setTab(tabOf(initialTab));
   }
+  const selectTab = (next: PlantDetailTab) => {
+    setTab(next);
+    replaceTabInHash(next, "overview");
+  };
   const route = record.kind === "plant" ? "plants" : "plant-groups";
-  // One fact block (the specimen label), replacing At a glance, Managed group and Origin and
-  // provenance. Indirect sources (the Seed lot behind a Sowing) are left to the lineage strip.
-  const specimenRows: SpecimenRow[] = [
-    {
-      label:
-        value.lifecycle === "active"
-          ? t("plantScreen.location")
-          : t("plantScreen.lastRecordedLocation"),
-      value: value.location ? (
-        <a href={`#/locations/${value.location.id}`}>
-          {value.location.display_path}
-        </a>
-      ) : (
-        t("plantScreen.notRecorded")
-      ),
-      unknown: !value.location,
-    },
-    ...(record.kind === "group"
+  const title = recordName(
+    value,
+    record.kind === "plant"
+      ? t("plantScreen.unlabelledPlant")
+      : t("plantScreen.unlabelledPlantGroup"),
+  );
+  const matchedIdentity = identities.find(
+    (item) => item.id === value.botanical_identity.id,
+  );
+  const hasThumbnail = Boolean(
+    value.primary_photo ??
+    (matchedIdentity?.compact_cover_kind === "local" ||
+      matchedIdentity?.compact_external_cover_url?.startsWith(
+        "/api/v1/media-assets/",
+      )),
+  );
+
+  const menuActions: RecordActionItem[] = [
+    ...(record.kind === "group" && value.lifecycle === "active"
       ? [
           {
-            label:
-              value.lifecycle === "active"
-                ? t("plantScreen.currentQuantity")
-                : t("plantScreen.recordedQuantity"),
-            value: quantityLabel(record),
+            id: "record-harvest",
+            label: t("plantScreen.recordHarvest"),
+            href: `#/harvests?action=create&sourceType=plant_group&source=${value.id}`,
           },
         ]
       : []),
-    {
-      label: t("plantScreen.origin"),
-      value: value.originating_propagation_attempt_id ? (
-        <a
-          href={`#/cuttings/attempts/${value.originating_propagation_attempt_id}`}
-        >
-          {t("plantScreen.rootedFromCuttings")}
-        </a>
-      ) : originatingGroup ? (
-        t("plantScreen.extractedFromGroup")
-      ) : value.originating_sowing ? (
-        t("plantScreen.fromSowing")
-      ) : isWildOther(
-          value.direct_origin_kind,
-          value.direct_origin_detail,
-          value.acquisition,
-        ) ? (
-        t("plantScreen.collectedInTheWild")
-      ) : (
-        originLabels[value.direct_origin_kind ?? "unknown"]
-      ),
-      unknown:
-        !value.originating_propagation_attempt_id &&
-        !originatingGroup &&
-        !value.originating_sowing &&
-        (value.direct_origin_kind ?? "unknown") === "unknown",
-    },
-    // The record's own direct source stays here even if lineage cannot load; the
-    // lineage strip adds the rest of the recorded path (for example the Seed lot).
-    ...(originatingGroup
+    ...(canWrite && onMove && value.lifecycle === "active"
       ? [
           {
-            label: t("plantScreen.sourceGroup"),
-            value: (
-              <a href={`#/plant-groups/${originatingGroup.id}`}>
-                {recordName(
-                  originatingGroup,
-                  t("plantScreen.unlabelledPlantGroup"),
-                )}
-              </a>
-            ),
-          },
-          {
-            label: t("plantScreen.groupIdentity"),
-            value: originatingGroup.botanical_identity.display_label,
+            id: "move",
+            label: t("plantScreen.move"),
+            onSelect: onMove,
           },
         ]
-      : value.originating_sowing
-        ? [
-            {
-              label: t("plantScreen.sourceSowing"),
-              value: (
-                <a href={`#/sowings/${value.originating_sowing.id}`}>
-                  {recordName(
-                    value.originating_sowing,
-                    t("plantScreen.unlabelledSowing"),
-                  )}
-                </a>
-              ),
+      : []),
+    ...(canWrite && value.lifecycle !== "reversed"
+      ? [
+          {
+            id: "reidentify",
+            label: t("plantScreen.reIdentify"),
+            onSelect: (trigger: HTMLButtonElement | null) => {
+              onReidentify(trigger ?? document.createElement("button"));
             },
-          ]
-        : []),
-    ...(!originatingGroup &&
-    !value.originating_sowing &&
-    value.direct_origin_kind === "other" &&
-    value.direct_origin_detail
-      ? [
-          {
-            label: t("plantScreen.originDetail"),
-            value: value.direct_origin_detail,
           },
         ]
       : []),
-    ...(!originatingGroup && !value.originating_sowing && value.supplier
+    ...(crossable
       ? [
           {
-            label: t("plantScreen.supplier"),
-            value: (
-              <a href={`#/suppliers/${value.supplier.id}`}>
-                {value.supplier.name}
-              </a>
-            ),
+            id: "cross",
+            label: t("plantScreen.recordACross"),
+            onSelect: () => {
+              setCrossing(true);
+            },
           },
         ]
       : []),
-    ...(!originatingGroup &&
-    !value.originating_sowing &&
-    value.material_provenance
+    ...(value.lifecycle === "active"
       ? [
           {
-            label: t("plantScreen.materialProvenance"),
-            value: value.material_provenance.display_path,
+            id: "take-cuttings",
+            label: t("plantScreen.takeCuttings"),
+            href: `#/cuttings/new?sourceType=${record.kind === "plant" ? "plant" : "plant_group"}&source=${value.id}&identity=${value.botanical_identity_id}`,
           },
         ]
       : []),
-    ...(!originatingGroup && !value.originating_sowing && value.provenance_site
+    ...(record.kind === "group" && value.lifecycle === "active" && onPotOn
       ? [
           {
-            label: t("plantScreen.provenanceSite"),
-            value: (
-              <a href={`#/geography/${value.provenance_site.id}`}>
-                {value.provenance_site.geographic_place_path
-                  ? `${value.provenance_site.geographic_place_path} → `
-                  : ""}
-                {value.provenance_site.name}
-              </a>
-            ),
+            id: "split-plants",
+            label: t("plantScreen.splitIntoPlants"),
+            onSelect: onPotOn,
+          },
+        ]
+      : []),
+    ...(value.lifecycle === "active" && onTransfer
+      ? [
+          {
+            id: "transfer",
+            label:
+              record.kind === "plant"
+                ? t("plantScreen.transfer")
+                : t("plantScreen.transferGroup"),
+            onSelect: onTransfer,
           },
         ]
       : []),
     {
-      label: t("plantScreen.acquisition"),
-      value: <AcquisitionFact acquisition={value.acquisition} />,
-      unknown: !value.acquisition,
+      id: "print",
+      label: t("plantScreen.printLabel"),
+      icon: "print" as const,
+      href: labelComposerHref(
+        record.kind === "plant" ? "plant" : "plant-group",
+        value.id,
+      ),
     },
     {
-      label: t("plantScreen.collectionEntry"),
-      value: dateLabel(value.collection_entry_date),
-      unknown: !value.collection_entry_date,
+      id: "edit",
+      label:
+        record.kind === "plant"
+          ? t("plantScreen.editPlant")
+          : t("plantScreen.editPlantGroup"),
+      icon: "edit" as const,
+      onSelect: (trigger: HTMLButtonElement | null) => {
+        onEdit(trigger ?? document.createElement("button"));
+      },
     },
+    ...(value.originating_sowing_id && onUndoCreation
+      ? [
+          {
+            id: "undo-creation",
+            label:
+              value.lifecycle === "reversed"
+                ? t("plantScreen.creationReversed")
+                : t("plantScreen.undoCreation"),
+            onSelect: onUndoCreation,
+          },
+        ]
+      : []),
   ];
+
+  const originContent = value.originating_propagation_attempt_id ? (
+    <a href={`#/cuttings/attempts/${value.originating_propagation_attempt_id}`}>
+      {t("plantScreen.rootedFromCuttings")}
+    </a>
+  ) : originatingGroup ? (
+    <>
+      <span>{t("plantScreen.extractedFromGroup")}</span>
+      {" · "}
+      <a href={`#/plant-groups/${originatingGroup.id}`}>
+        {recordName(originatingGroup, t("plantScreen.unlabelledPlantGroup"))}
+      </a>
+    </>
+  ) : value.originating_sowing ? (
+    <>
+      <span>{t("plantScreen.fromSowing")}</span>
+      {" · "}
+      <a href={`#/sowings/${value.originating_sowing.id}`}>
+        {recordName(
+          value.originating_sowing,
+          t("plantScreen.unlabelledSowing"),
+        )}
+      </a>
+    </>
+  ) : isWildOther(
+      value.direct_origin_kind,
+      value.direct_origin_detail,
+      value.acquisition,
+    ) ? (
+    <span>{t("plantScreen.collectedInTheWild")}</span>
+  ) : (
+    <span>{originLabels[value.direct_origin_kind ?? "unknown"]}</span>
+  );
+
   return (
     <JournalScope version={value.updated_at}>
-      <DetailPage className="plant-detail">
-        <Breadcrumbs
-          items={[
+      <DetailPage className="plant-detail record-detail-shell">
+        <RecordHeader
+          breadcrumbs={[
             { label: t("plantScreen.collection"), href: "#/dashboard" },
             {
               label: t("plantScreen.plants"),
@@ -764,105 +778,41 @@ function Detail({
                   }
                 : undefined,
             },
-            {
-              label: recordName(
-                value,
-                record.kind === "plant"
-                  ? t("plantScreen.unlabelledPlant")
-                  : t("plantScreen.unlabelledPlantGroup"),
-              ),
-            },
+            { label: title },
           ]}
-        />
-        <DetailHeader
-          headingRef={headingRef}
-          keyFacts={
+          kindLabel={
             record.kind === "plant"
-              ? [
-                  {
-                    label: t("plantScreen.inCollection"),
-                    value: (() => {
-                      const days = daysSince(value.collection_entry_date);
-                      if (days !== null) return daysLabel(days);
-                      return value.collection_entry_date
-                        ? `since ${dateLabel(value.collection_entry_date)}`
-                        : t("plantScreen.dateNotRecorded");
-                    })(),
-                  },
-                  {
-                    label: t("plantScreen.journalEntries"),
-                    value: <JournalEntryCount target="plant" id={value.id} />,
-                  },
-                  {
-                    label: t("plantScreen.harvests"),
-                    value: counts ? String(counts.harvests) : "…",
-                  },
-                ]
-              : [
-                  {
-                    label: t("plantScreen.plantsLowercase"),
-                    value:
-                      quantityLabel(record) ?? t("plantScreen.quantityUnknown"),
-                  },
-                  {
-                    label: t("plantScreen.extracted"),
-                    value: String(extractedPlants.length),
-                  },
-                  {
-                    label: t("plantScreen.journalEntries"),
-                    value: <JournalEntryCount target="group" id={value.id} />,
-                  },
-                  {
-                    label: t("plantScreen.harvests"),
-                    value: counts ? String(counts.harvests) : "…",
-                  },
-                ]
+              ? t("plantScreen.plantCapitalized")
+              : t("plantScreen.plantGroupCapitalized")
           }
-          plate={
-            <SpecimenPlate
-              addPhoto={{
-                href: `#/${route}/${value.id}?tab=photos`,
-                onSelect: () => {
-                  setTab("photos");
-                },
-              }}
-            >
+          title={title}
+          headingRef={headingRef}
+          collapsed={tab !== "overview"}
+          thumbnail={
+            hasThumbnail ? (
               <RecordVisual
                 photo={value.primary_photo}
                 showSource
+                compact
                 label={
                   value.label ??
                   (record.kind === "plant"
                     ? t("plantScreen.plant")
                     : t("plantScreen.plantGroup"))
                 }
-                identity={value.botanical_identity}
+                identity={matchedIdentity ?? value.botanical_identity}
                 kind={record.kind}
               />
-            </SpecimenPlate>
+            ) : undefined
           }
-          label={
-            <SpecimenLabel
-              kind={
-                record.kind === "plant"
-                  ? t("plantScreen.plantCapitalized")
-                  : t("plantScreen.plantGroupCapitalized")
-              }
-              rows={specimenRows}
-            />
+          onAddPhoto={
+            !hasThumbnail
+              ? () => {
+                  selectTab("photos");
+                }
+              : undefined
           }
-          eyebrow={
-            record.kind === "plant"
-              ? t("plantScreen.plantCapitalized")
-              : t("plantScreen.plantGroupCapitalized")
-          }
-          title={recordName(
-            value,
-            record.kind === "plant"
-              ? t("plantScreen.unlabelledPlant")
-              : t("plantScreen.unlabelledPlantGroup"),
-          )}
-          secondary={
+          scientificName={
             <a href={`#/identities/${value.botanical_identity.id}`}>
               {formatQualifiedName(
                 value.botanical_identity.display_label,
@@ -875,30 +825,14 @@ function Detail({
               {lifecycleLabel(record)}
             </LifecycleStatus>
           }
-          lineage={
-            <LineageStrip
-              currentKind={record.kind === "plant" ? "plant" : "plant_group"}
-              key={value.updated_at}
-              kind={record.kind === "plant" ? "plants" : "plant-groups"}
-              id={value.id}
-              current={
-                record.kind === "plant"
-                  ? t("plantScreen.thisPlant")
-                  : t("plantScreen.thisPlantGroup")
-              }
-              fullHref={`#/${route}/${value.id}?tab=lineage`}
-              onLineageTab={tab === "lineage"}
-              descendantsSummary={
-                descendants.status === "ready"
-                  ? descendantSummaryLabel(descendants.value)
-                  : null
-              }
-              onFull={() => {
-                setTab("lineage");
-              }}
-            />
+          location={
+            value.location ? (
+              <a href={`#/locations/${value.location.id}`}>
+                {value.location.display_path}
+              </a>
+            ) : undefined
           }
-          primaryActions={
+          primaryAction={
             record.kind === "plant" ? (
               <a
                 className="button-link"
@@ -907,161 +841,103 @@ function Detail({
               >
                 {t("plantScreen.recordHarvest")}
               </a>
-            ) : value.lifecycle === "active" ? (
+            ) : value.lifecycle === "active" && primaryActions ? (
               primaryActions
-            ) : undefined
-          }
-          secondaryActions={
-            <>
-              {canWrite && onMove && value.lifecycle === "active" && (
-                <button
-                  type="button"
-                  className="button--secondary"
-                  onClick={onMove}
-                >
-                  {t("plantScreen.move")}
-                </button>
-              )}
-              {record.kind === "group" && (
-                <a
-                  className="button-link button--secondary"
-                  data-collection-return="harvest"
-                  href={`#/harvests?action=create&sourceType=plant_group&source=${value.id}`}
-                >
-                  {t("plantScreen.recordHarvest")}
-                </a>
-              )}
-            </>
-          }
-          editLabel={
-            record.kind === "plant"
-              ? t("plantScreen.editPlant")
-              : t("plantScreen.editPlantGroup")
-          }
-          onEdit={(event) => {
-            onEdit(event.currentTarget);
-          }}
-          overflow={
-            renderOverflow ? (
-              renderOverflow(
-                <>
-                  {crossable && (
-                    <button
-                      type="button"
-                      className="button--quiet"
-                      onClick={() => {
-                        setCrossing(true);
-                      }}
-                    >
-                      {t("plantScreen.recordACross")}
-                    </button>
-                  )}
-                  {canWrite && value.lifecycle !== "reversed" && (
-                    <button
-                      type="button"
-                      className="button--quiet"
-                      onClick={(event) => {
-                        onReidentify(event.currentTarget);
-                      }}
-                    >
-                      {t("plantScreen.reIdentify")}
-                    </button>
-                  )}
-                  {record.kind === "plant"
-                    ? value.lifecycle === "active" && (
-                        <a
-                          className="button-link button--quiet"
-                          href={`#/cuttings/new?sourceType=plant&source=${value.id}&identity=${value.botanical_identity_id}`}
-                        >
-                          {t("plantScreen.takeCuttings")}
-                        </a>
-                      )
-                    : value.lifecycle === "active" && potOnAction}
-                  {canWrite && onDelete && (
-                    <>
-                      <hr className="overflow-separator" />
-                      <button
-                        type="button"
-                        className="button--danger"
-                        onClick={() => {
-                          setConfirmDelete(true);
-                        }}
-                      >
-                        {t("plantScreen.deletePermanently")}
-                      </button>
-                    </>
-                  )}
-                </>,
-              )
             ) : (
-              <OverflowMenu
-                ariaLabel={t("plantScreen.moreRecordActions")}
-                triggerRef={moreTrigger}
+              <a
+                className="button-link"
+                data-collection-return="harvest"
+                href={`#/harvests?action=create&sourceType=plant_group&source=${value.id}`}
               >
-                {moreActions}
-                {crossable && (
-                  <button
-                    type="button"
-                    className="button--quiet"
-                    onClick={() => {
-                      setCrossing(true);
-                    }}
-                  >
-                    {t("plantScreen.recordACross")}
-                  </button>
-                )}
-                {canWrite && value.lifecycle !== "reversed" && (
-                  <button
-                    type="button"
-                    className="button--quiet"
-                    onClick={(event) => {
-                      onReidentify(event.currentTarget);
-                    }}
-                  >
-                    {t("plantScreen.reIdentify")}
-                  </button>
-                )}
-                {record.kind === "plant"
-                  ? value.lifecycle === "active" && (
-                      <a
-                        className="button-link button--quiet"
-                        href={`#/cuttings/new?sourceType=plant&source=${value.id}&identity=${value.botanical_identity_id}`}
-                      >
-                        {t("plantScreen.takeCuttings")}
-                      </a>
-                    )
-                  : value.lifecycle === "active" && potOnAction}
-                {canWrite && onDelete && (
-                  <>
-                    <hr className="overflow-separator" />
-                    <button
-                      type="button"
-                      className="button--danger"
-                      onClick={() => {
-                        setConfirmDelete(true);
-                      }}
-                    >
-                      {t("plantScreen.deletePermanently")}
-                    </button>
-                  </>
-                )}
-              </OverflowMenu>
+                {t("plantScreen.recordHarvest")}
+              </a>
             )
+          }
+          actions={menuActions}
+          deleteAction={
+            canWrite && onDelete
+              ? {
+                  id: "delete",
+                  label: t("plantScreen.deletePermanently"),
+                  danger: true,
+                  onSelect: () => {
+                    setConfirmDelete(true);
+                  },
+                }
+              : null
+          }
+          stats={
+            record.kind === "plant"
+              ? [
+                  {
+                    id: "in-collection",
+                    label: t("plantScreen.inCollection"),
+                    value: (() => {
+                      const days = daysSince(value.collection_entry_date);
+                      if (days !== null) return daysLabel(days);
+                      return value.collection_entry_date
+                        ? `since ${dateLabel(value.collection_entry_date)}`
+                        : t("plantScreen.dateNotRecorded");
+                    })(),
+                  },
+                  {
+                    id: "activity",
+                    label: t("plantScreen.activity"),
+                    value: <JournalEntryCount target="plant" id={value.id} />,
+                    onClick: () => {
+                      selectTab("activity");
+                    },
+                  },
+                  {
+                    id: "harvests",
+                    label: t("plantScreen.harvests"),
+                    value: harvests ? String(harvests.length) : "…",
+                    onClick: () => {
+                      selectTab("harvests");
+                    },
+                  },
+                ]
+              : [
+                  {
+                    id: "plants",
+                    label: t("plantScreen.plantsLowercase"),
+                    value:
+                      quantityLabel(record) ?? t("plantScreen.quantityUnknown"),
+                  },
+                  {
+                    id: "extracted",
+                    label: t("plantScreen.extracted"),
+                    value: String(extractedPlants.length),
+                    onClick: () => {
+                      selectTab("lineage");
+                    },
+                  },
+                  {
+                    id: "activity",
+                    label: t("plantScreen.activity"),
+                    value: <JournalEntryCount target="group" id={value.id} />,
+                    onClick: () => {
+                      selectTab("activity");
+                    },
+                  },
+                  {
+                    id: "harvests",
+                    label: t("plantScreen.harvests"),
+                    value: harvests ? String(harvests.length) : "…",
+                    onClick: () => {
+                      selectTab("harvests");
+                    },
+                  },
+                ]
           }
         />
         {confirmDelete && onDelete && onDeleted && (
           <MaterialDeleteDialog
             recordLabel={(() => {
-              const name = recordName(
-                value,
-                record.kind === "plant"
-                  ? t("plantScreen.unlabelledPlant")
-                  : t("plantScreen.unlabelledPlantGroup"),
-              );
               const identity = value.botanical_identity.display_label;
-              return identity && !name.includes(identity)
-                ? `${name} (${identity})`
-                : name;
+              return identity && !title.includes(identity)
+                ? `${title} (${identity})`
+                : title;
             })()}
             recordHref={`#/${route}/${value.id}`}
             onDelete={onDelete}
@@ -1079,12 +955,7 @@ function Detail({
             seedParent={{
               kind: record.kind === "plant" ? "plant" : "plant_group",
               id: value.id,
-              label: recordName(
-                value,
-                record.kind === "plant"
-                  ? t("plantScreen.unlabelledPlant")
-                  : t("plantScreen.unlabelledPlantGroup"),
-              ),
+              label: title,
             }}
             onDone={() => {
               setCrossing(false);
@@ -1098,199 +969,252 @@ function Detail({
         <PlantDetailTabs
           target={record.kind}
           id={value.id}
+          harvestCount={harvests ? harvests.length : null}
           photoCount={photoCount}
           selected={tab}
-          onSelect={(next) => {
-            setTab(next);
-            window.history.replaceState(
-              null,
-              "",
-              `#/${route}/${value.id}?tab=${next}`,
-            );
-          }}
+          onSelect={setTab}
         />
         {tab === "overview" && (
           <div
             id="panel-overview"
-            className="detail-tab-panel"
+            className="detail-tab-panel record-overview-grid"
             role="tabpanel"
             aria-labelledby="tab-overview"
           >
-            <RecordOverview
-              facts={
-                <>
+            <div>
+              <FactsList
+                headingId="plant-overview-details"
+                showEmptySectionsHint={photoCount === 0}
+                rows={[
+                  {
+                    id: "identity",
+                    label: t("plantScreen.botanicalIdentity"),
+                    value: (
+                      <IdentificationFact
+                        name={formatQualifiedName(
+                          value.botanical_identity.display_label,
+                          value.identification_qualifier,
+                        )}
+                        href={`#/identities/${value.botanical_identity.id}`}
+                        onReidentify={
+                          canWrite && value.lifecycle !== "reversed"
+                            ? () => {
+                                onReidentify(document.createElement("button"));
+                              }
+                            : undefined
+                        }
+                        onOpenHistory={() => {
+                          setShowIdHistory((v) => !v);
+                        }}
+                      />
+                    ),
+                  },
+                  {
+                    id: "location",
+                    label:
+                      value.lifecycle === "active"
+                        ? t("plantScreen.location")
+                        : t("plantScreen.lastRecordedLocation"),
+                    value: value.location ? (
+                      <a href={`#/locations/${value.location.id}`}>
+                        {value.location.display_path}
+                      </a>
+                    ) : (
+                      <NotRecordedInline
+                        onAction={
+                          canWrite && value.lifecycle === "active"
+                            ? onMove
+                            : undefined
+                        }
+                      />
+                    ),
+                  },
+                  ...(record.kind === "group"
+                    ? [
+                        {
+                          id: "quantity",
+                          label:
+                            value.lifecycle === "active"
+                              ? t("plantScreen.currentQuantity")
+                              : t("plantScreen.recordedQuantity"),
+                          value: quantityLabel(record),
+                        },
+                      ]
+                    : []),
+                  {
+                    id: "origin",
+                    label: t("plantScreen.origin"),
+                    value: (
+                      <>
+                        {originContent}
+                        {!originatingGroup &&
+                          !value.originating_sowing &&
+                          value.direct_origin_kind === "other" &&
+                          value.direct_origin_detail && (
+                            <> · {value.direct_origin_detail}</>
+                          )}
+                      </>
+                    ),
+                  },
+                  {
+                    id: "supplier",
+                    label: t("plantScreen.supplier"),
+                    hidden:
+                      Boolean(originatingGroup) ||
+                      Boolean(value.originating_sowing) ||
+                      !value.supplier,
+                    value: value.supplier ? (
+                      <a href={`#/suppliers/${value.supplier.id}`}>
+                        {value.supplier.name}
+                      </a>
+                    ) : null,
+                  },
+                  {
+                    id: "provenance",
+                    label: t("plantScreen.materialProvenance"),
+                    hidden:
+                      Boolean(originatingGroup) ||
+                      Boolean(value.originating_sowing) ||
+                      (!value.material_provenance && !value.provenance_site),
+                    value: (
+                      <>
+                        {value.provenance_site && (
+                          <a href={`#/geography/${value.provenance_site.id}`}>
+                            {value.provenance_site.geographic_place_path
+                              ? `${value.provenance_site.geographic_place_path} → `
+                              : ""}
+                            {value.provenance_site.name}
+                          </a>
+                        )}
+                        {value.provenance_site &&
+                          value.material_provenance &&
+                          " · "}
+                        {value.material_provenance?.display_path}
+                      </>
+                    ),
+                  },
+                  {
+                    id: "acquisition",
+                    label: t("plantScreen.acquisition"),
+                    hidden: !value.acquisition,
+                    value: <AcquisitionFact acquisition={value.acquisition} />,
+                  },
+                  {
+                    id: "entry-date",
+                    label: t("plantScreen.collectionEntry"),
+                    value: value.collection_entry_date ? (
+                      dateLabel(value.collection_entry_date)
+                    ) : (
+                      <NotRecordedInline
+                        onAction={() => {
+                          onEdit(document.createElement("button"));
+                        }}
+                      />
+                    ),
+                  },
+                  {
+                    id: "notes",
+                    label: t("plantScreen.notes"),
+                    value: value.notes ? (
+                      <span className="preserve-lines">{value.notes}</span>
+                    ) : (
+                      <NotRecordedInline />
+                    ),
+                  },
+                ]}
+              />
+              {showIdHistory && (
+                <div style={{ marginTop: "var(--space-3)" }}>
                   <IdentificationCard
                     kind={record.kind === "plant" ? "plant" : "plant_group"}
                     recordId={value.id}
-                    recordLabel={recordName(
-                      value,
-                      record.kind === "plant"
-                        ? t("plantScreen.unlabelledPlant")
-                        : t("plantScreen.unlabelledPlantGroup"),
-                    )}
+                    recordLabel={title}
                     currentIdentityId={value.botanical_identity_id}
                     identities={identities}
                     refreshKey={value.updated_at}
                     onChanged={() => {
                       void onEventTargetRefresh();
                     }}
-                    onRequestReidentify={() => {
-                      const fallback = document.activeElement;
-                      if (fallback instanceof HTMLButtonElement)
-                        onReidentify(fallback);
-                    }}
                     onIdentityCreated={onIdentityCreated}
                   />
-                  <MoveHistoryCard
-                    kind={record.kind === "plant" ? "plant" : "plant_group"}
-                    recordId={value.id}
-                    refreshKey={value.updated_at}
-                    onRequestMove={
-                      canWrite && value.lifecycle === "active"
-                        ? onMove
-                        : undefined
-                    }
-                  />
-                  <CrossesCard
-                    kind={record.kind === "plant" ? "plant" : "plant_group"}
-                    recordId={value.id}
-                    refreshKey={`${value.updated_at}:${String(crossVersion)}`}
-                    canWrite={canWrite}
-                    onRequestCross={
-                      crossable
-                        ? () => {
-                            setCrossing(true);
-                          }
-                        : undefined
-                    }
-                  />
-                  <RecordDescendants
-                    headingId="plant-descendants-title"
-                    // A failed children read only drops those counts; the Lineage
-                    // tab reports the failure and offers a retry.
-                    loading={descendants.status === "loading" && !counts}
-                    items={[
-                      // A group's extracted Plants come from its recorded extractions
-                      // (retained and reintegrated ones included), not only the first
-                      // page of children.
-                      ...(record.kind === "group"
-                        ? [
-                            {
-                              label: t(
-                                "plantScreen.countExtractedPlantsCount",
-                                {
-                                  count: extractedPlants.length,
-                                },
-                              ),
-                              href: `#/${route}/${value.id}?tab=lineage`,
-                              onClick: () => {
-                                setTab("lineage");
-                              },
-                            },
-                          ]
-                        : []),
-                      ...(descendantKinds === null &&
-                      descendants.status === "ready"
-                        ? [
-                            {
-                              label: t("plantScreen.recordedFromThis", {
-                                total: String(descendants.value.total),
-                              }),
-                              href: `#/${route}/${value.id}?tab=lineage`,
-                              onClick: () => {
-                                setTab("lineage");
-                              },
-                            },
-                          ]
-                        : []),
-                      ...(descendantKinds
-                        ? descendantKinds
-                            .filter(
-                              ({ kind }) =>
-                                record.kind !== "group" || kind !== "plant",
-                            )
-                            .map(({ kind, label }) => ({
-                              label,
-                              href:
-                                kind === "vegetative_lot"
-                                  ? `#/cuttings?sourceType=${record.kind === "plant" ? "plant" : "plant_group"}&source=${value.id}`
-                                  : `#/${route}/${value.id}?tab=lineage`,
-                              onClick:
-                                kind === "vegetative_lot"
-                                  ? undefined
-                                  : () => {
-                                      setTab("lineage");
-                                    },
-                            }))
-                        : []),
-                      ...(counts
-                        ? [
-                            {
-                              label: t("plantScreen.countHarvestsCount", {
-                                count: counts.harvests,
-                              }),
-                              // No filtered Harvest list exists: one harvest opens directly,
-                              // several open the identity's Harvests, none is plain text.
-                              href: harvestsHref(
-                                counts,
-                                value.botanical_identity_id,
-                              ),
-                            },
-                          ]
-                        : []),
-                    ]}
-                    lineageHref={`#/${route}/${value.id}?tab=lineage`}
-                    onOpenLineage={() => {
-                      setTab("lineage");
-                    }}
-                  />
-                  {value.notes && (
-                    <section
-                      className="plant-fact-group"
-                      aria-labelledby="plant-notes-title"
-                    >
-                      <h4 id="plant-notes-title">{t("plantScreen.notes")}</h4>
-                      <p className="preserve-lines">{value.notes}</p>
-                    </section>
-                  )}
-                </>
-              }
-              almanac={
-                <RecordAlmanac
-                  kind={record.kind === "plant" ? "plant" : "plant_group"}
-                  id={value.id}
-                  current={value.lifecycle === "active"}
-                  journal={{
-                    target: record.kind,
-                    href: `#/${route}/${value.id}?tab=events`,
-                    onOpen: () => {
-                      setTab("events");
-                    },
-                  }}
-                />
-              }
+                </div>
+              )}
+            </div>
+            <RecordAlmanac
+              kind={record.kind === "plant" ? "plant" : "plant_group"}
+              id={value.id}
+              current={value.lifecycle === "active"}
+              journal={{
+                target: record.kind,
+                href: `#/${route}/${value.id}?tab=activity`,
+                onOpen: () => {
+                  selectTab("activity");
+                },
+              }}
             />
           </div>
         )}
-        {tab === "events" && (
+        {tab === "activity" && (
           <div
-            id="panel-events"
+            id="panel-activity"
             className="detail-tab-panel"
             role="tabpanel"
-            aria-labelledby="tab-events"
+            aria-labelledby="tab-activity"
           >
             <EventJournal
               key={`${record.kind}:${value.id}:${value.updated_at}`}
               targetKind={record.kind}
               targetId={value.id}
-              targetLabel={recordName(
-                value,
-                record.kind === "plant"
-                  ? t("plantScreen.unlabelledPlant")
-                  : t("plantScreen.unlabelledPlantGroup"),
-              )}
+              targetLabel={title}
               locations={locations}
               onTargetRefresh={onEventTargetRefresh}
+            />
+            <div style={{ marginTop: "var(--space-4)" }}>
+              <MoveHistoryCard
+                kind={record.kind === "plant" ? "plant" : "plant_group"}
+                recordId={value.id}
+                refreshKey={value.updated_at}
+              />
+            </div>
+            <div style={{ marginTop: "var(--space-4)" }}>
+              <CrossesCard
+                kind={record.kind === "plant" ? "plant" : "plant_group"}
+                recordId={value.id}
+                refreshKey={`${value.updated_at}:${String(crossVersion)}`}
+                canWrite={canWrite}
+              />
+            </div>
+          </div>
+        )}
+        {tab === "harvests" && (
+          <div
+            id="panel-harvests"
+            className="detail-tab-panel"
+            role="tabpanel"
+            aria-labelledby="tab-harvests"
+          >
+            <RecordTable
+              summary={t("plantScreen.countHarvestsCount", {
+                count: harvests?.length ?? 0,
+              })}
+              emptyMessage={t("plantScreen.noHarvestsRecordedYet")}
+              rows={harvests ?? []}
+              columns={[
+                {
+                  id: "title",
+                  header: t("plantScreen.harvestsCapitalized"),
+                  render: (item) => (
+                    <a href={`#/harvests/${item.id}`}>
+                      {item.display_title ?? t("plantScreen.harvestFallback")}
+                    </a>
+                  ),
+                },
+                {
+                  id: "date",
+                  header: t("plantScreen.date"),
+                  render: (item) => dateLabel(item.occurred_on ?? null),
+                },
+              ]}
             />
           </div>
         )}
@@ -1313,19 +1237,40 @@ function Detail({
             />
             {record.kind === "group" && (
               <section aria-label={t("plantScreen.extractionHistory")}>
-                <h4>{t("plantScreen.extractedPlants")}</h4>
+                <h3>{t("plantScreen.extractedPlants")}</h3>
                 {extractedPlants.length ? (
-                  <ul className="plant-related-list">
-                    {extractedPlants.map((plant) => (
-                      <li key={plant.id}>
-                        <a href={`#/plants/${plant.id}?tab=lineage`}>
-                          {recordName(plant, t("plantScreen.unlabelledPlant"))}
-                        </a>
-                        <span>{plant.botanical_identity.display_label}</span>
-                        <span>{plantLifecycleLabels[plant.lifecycle]}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  <RecordTable
+                    rows={extractedPlants}
+                    columns={[
+                      {
+                        id: "name",
+                        header: t("plantScreen.plantCapitalized"),
+                        render: (plant) => (
+                          <a href={`#/plants/${plant.id}?tab=lineage`}>
+                            {recordName(
+                              plant,
+                              t("plantScreen.unlabelledPlant"),
+                            )}
+                          </a>
+                        ),
+                      },
+                      {
+                        id: "identity",
+                        header: t("plantScreen.botanicalIdentity"),
+                        render: (plant) =>
+                          plant.botanical_identity.display_label,
+                      },
+                      {
+                        id: "status",
+                        header: t("plantScreen.status"),
+                        render: (plant) => (
+                          <LifecycleStatus state={plant.lifecycle}>
+                            {plantLifecycleLabels[plant.lifecycle]}
+                          </LifecycleStatus>
+                        ),
+                      },
+                    ]}
+                  />
                 ) : (
                   <DetailEmptyState>
                     {t("plantScreen.noExtractedPlants")}
@@ -1347,12 +1292,7 @@ function Detail({
               key={`${record.kind}:${value.id}`}
               target={record.kind === "plant" ? "plant" : "plant_group"}
               targetId={value.id}
-              targetLabel={recordName(
-                value,
-                record.kind === "plant"
-                  ? t("plantScreen.unlabelledPlant")
-                  : t("plantScreen.unlabelledPlantGroup"),
-              )}
+              targetLabel={title}
               primaryPhoto={value.primary_photo}
               onPrimaryChanged={onPrimaryChanged}
             />
@@ -1488,6 +1428,8 @@ export function PlantScreen({
 
   const [editing, setEditing] = useState(false);
   const [moving, setMoving] = useState<PlantRecord | null>(null);
+  const [potOnOpen, setPotOnOpen] = useState(false);
+  const [reversalOpen, setReversalOpen] = useState(false);
   const [locationCorrection, setLocationCorrection] = useState(false);
   const [creationKind, setCreationKind] = useState<RecordKind | null>(null);
   const [form, setForm] = useState<FormState>(blankForm);
@@ -2109,16 +2051,6 @@ export function PlantScreen({
         aria-labelledby="plants-title"
       >
         <WorkspaceIntro {...plantPage} contextOnly={Boolean(initialId)} />
-        {initialId && (
-          <div className="workspace-context-actions">
-            <a
-              className="button-link button--secondary plant-back"
-              href="#/plants"
-            >
-              {t("plantScreen.backToPlants")}
-            </a>
-          </div>
-        )}
         {initialId ? (
           <DetailLoading
             eyebrow={t("plantScreen.plants")}
@@ -3553,41 +3485,6 @@ export function PlantScreen({
     </EditWorkspace>
   ) : null;
 
-  const maintenanceActions = selected && (
-    <>
-      {selected.value.lifecycle === "active" && (
-        <button
-          type="button"
-          onClick={() => {
-            startTransfer(selected);
-          }}
-        >
-          {selected.kind === "plant"
-            ? t("plantScreen.transfer")
-            : t("plantScreen.transferGroup")}
-        </button>
-      )}
-      {selected.kind === "group" && selected.value.lifecycle === "active" && (
-        <a
-          className="button-link button--secondary"
-          href={`#/cuttings/new?sourceType=plant_group&source=${selected.value.id}&identity=${selected.value.botanical_identity_id}`}
-        >
-          {t("plantScreen.takeCuttings")}
-        </a>
-      )}
-      <ActionLink
-        icon="print"
-        className="button-link button--secondary"
-        href={labelComposerHref(
-          selected.kind === "plant" ? "plant" : "plant-group",
-          selected.value.id,
-        )}
-      >
-        {t("plantScreen.printLabel")}
-      </ActionLink>
-    </>
-  );
-
   return (
     <DirectoryPage
       titleId="plants-title"
@@ -4195,124 +4092,131 @@ export function PlantScreen({
                               </button>
                             ) : undefined
                           }
-                          potOnAction={
-                            selected.kind === "group" ? (
-                              <PotOnLauncher
-                                source={{
-                                  kind: "group",
-                                  group: selected.value,
-                                }}
-                                identities={references.identities}
-                                locations={references.locations}
-                                fallbackFocusTo={detailHeading}
-                                onGroupUpdated={(updatedGroup, created) => {
-                                  const authoritative: PlantRecord = {
-                                    kind: "group",
-                                    value: updatedGroup,
-                                  };
-                                  setDetail({
-                                    status: "ready",
-                                    record: authoritative,
-                                  });
-                                  setCollection((current) =>
-                                    current.status === "ready"
-                                      ? {
-                                          ...current,
-                                          records: [
-                                            ...created.map(
-                                              (plant): PlantRecord => ({
-                                                kind: "plant",
-                                                value: plant,
-                                              }),
-                                            ),
-                                            ...current.records.map((record) =>
-                                              recordKey(record) ===
-                                              recordKey(authoritative)
-                                                ? authoritative
-                                                : record,
-                                            ),
-                                          ],
-                                        }
-                                      : current,
-                                  );
-                                  setReversalRevision((value) => value + 1);
-                                }}
-                              />
-                            ) : undefined
+                          onTransfer={(trigger) => {
+                            recordMoreTrigger.current = trigger;
+                            startTransfer(selected);
+                          }}
+                          onPotOn={
+                            selected.kind === "group"
+                              ? () => {
+                                  setPotOnOpen(true);
+                                }
+                              : undefined
                           }
-                          moreActions={maintenanceActions}
-                          moreTrigger={recordMoreTrigger}
-                          renderOverflow={
+                          onUndoCreation={
                             selected.value.originating_sowing_id
-                              ? (extraActions) => (
-                                  <CreationReversal
-                                    inMoreMenu
-                                    moreActions={
-                                      <>
-                                        {maintenanceActions}
-                                        {extraActions}
-                                      </>
-                                    }
-                                    triggerRef={recordMoreTrigger}
-                                    key={`reversal:${recordKey(selected)}`}
-                                    kind={
-                                      selected.kind === "plant"
-                                        ? "plant"
-                                        : "plant_group"
-                                    }
-                                    id={selected.value.id}
-                                    lifecycle={selected.value.lifecycle}
-                                    revision={`${selected.value.updated_at}:${String(reversalRevision)}`}
-                                    onReversed={(result) => {
-                                      if ("seed_lot" in result) return;
-                                      const authoritative: PlantRecord =
-                                        "plant" in result
-                                          ? {
-                                              kind: "plant",
-                                              value: result.plant,
-                                            }
-                                          : {
-                                              kind: "group",
-                                              value: result.plant_group,
-                                            };
-                                      setDetail({
-                                        status: "ready",
-                                        record: authoritative,
-                                      });
-                                      setCollection((current) =>
-                                        current.status === "ready"
-                                          ? {
-                                              ...current,
-                                              records: current.records.map(
-                                                (record) =>
-                                                  recordKey(record) ===
-                                                  recordKey(authoritative)
-                                                    ? authoritative
-                                                    : record,
-                                              ),
-                                            }
-                                          : current,
-                                      );
-                                      setReferences((current) =>
-                                        current
-                                          ? {
-                                              ...current,
-                                              sowings: current.sowings.map(
-                                                (sowing) =>
-                                                  sowing.id === result.sowing.id
-                                                    ? result.sowing
-                                                    : sowing,
-                                              ),
-                                            }
-                                          : current,
-                                      );
-                                    }}
-                                  />
-                                )
+                              ? () => {
+                                  setReversalOpen(true);
+                                }
                               : undefined
                           }
                           initialTab={initialTab}
                         />
+                        {selected.value.originating_sowing_id && (
+                          <CreationReversal
+                            hideTrigger
+                            open={reversalOpen}
+                            onOpenChange={setReversalOpen}
+                            triggerRef={recordMoreTrigger}
+                            key={`reversal:${recordKey(selected)}`}
+                            kind={
+                              selected.kind === "plant"
+                                ? "plant"
+                                : "plant_group"
+                            }
+                            id={selected.value.id}
+                            lifecycle={selected.value.lifecycle}
+                            revision={`${selected.value.updated_at}:${String(reversalRevision)}`}
+                            onReversed={(result) => {
+                              if ("seed_lot" in result) return;
+                              const authoritative: PlantRecord =
+                                "plant" in result
+                                  ? {
+                                      kind: "plant",
+                                      value: result.plant,
+                                    }
+                                  : {
+                                      kind: "group",
+                                      value: result.plant_group,
+                                    };
+                              setDetail({
+                                status: "ready",
+                                record: authoritative,
+                              });
+                              setCollection((current) =>
+                                current.status === "ready"
+                                  ? {
+                                      ...current,
+                                      records: current.records.map((record) =>
+                                        recordKey(record) ===
+                                        recordKey(authoritative)
+                                          ? authoritative
+                                          : record,
+                                      ),
+                                    }
+                                  : current,
+                              );
+                              setReferences((current) =>
+                                current
+                                  ? {
+                                      ...current,
+                                      sowings: current.sowings.map((sowing) =>
+                                        sowing.id === result.sowing.id
+                                          ? result.sowing
+                                          : sowing,
+                                      ),
+                                    }
+                                  : current,
+                              );
+                            }}
+                          />
+                        )}
+                        {potOnOpen && selected.kind === "group" && (
+                          <PotOnDialog
+                            source={{
+                              kind: "group",
+                              group: selected.value,
+                            }}
+                            identities={references.identities}
+                            locations={references.locations}
+                            fallbackFocusTo={detailHeading}
+                            onClose={() => {
+                              setPotOnOpen(false);
+                            }}
+                            onGroupUpdated={(updatedGroup, created) => {
+                              const authoritative: PlantRecord = {
+                                kind: "group",
+                                value: updatedGroup,
+                              };
+                              setDetail({
+                                status: "ready",
+                                record: authoritative,
+                              });
+                              setCollection((current) =>
+                                current.status === "ready"
+                                  ? {
+                                      ...current,
+                                      records: [
+                                        ...created.map(
+                                          (plant): PlantRecord => ({
+                                            kind: "plant",
+                                            value: plant,
+                                          }),
+                                        ),
+                                        ...current.records.map((record) =>
+                                          recordKey(record) ===
+                                          recordKey(authoritative)
+                                            ? authoritative
+                                            : record,
+                                        ),
+                                      ],
+                                    }
+                                  : current,
+                              );
+                              setReversalRevision((value) => value + 1);
+                            }}
+                          />
+                        )}
                         {selected.kind === "group" &&
                           selected.value.lifecycle !== "active" && (
                             <p className="field-help">

@@ -2194,9 +2194,9 @@ test("location hierarchy renders paths and supports keyboard selection", async (
   expect(
     screen.getAllByText("House → Seed cabinet → Drawer A")[0],
   ).toBeInTheDocument();
-  expect(
-    screen.getByRole("heading", { name: "Enabled scopes" }).parentElement,
-  ).toHaveTextContent("Seed lots");
+  expect(screen.getByRole("region", { name: "Details" })).toHaveTextContent(
+    "Seed lots",
+  );
   await user.click(screen.getByRole("tab", { name: "Contents" }));
   expect(
     screen
@@ -2204,7 +2204,8 @@ test("location hierarchy renders paths and supports keyboard selection", async (
       .some((link) => link.getAttribute("href") === "#/plants"),
   ).toBe(true);
   expect(screen.getAllByText("2 total (1 active)")).toHaveLength(2);
-  await user.click(screen.getByRole("button", { name: "Edit location" }));
+  await user.click(screen.getByRole("button", { name: "Actions" }));
+  await user.click(screen.getByRole("menuitem", { name: "Edit location" }));
   const parent = screen.getByRole("combobox", { name: "Parent location" });
   await user.clear(parent);
   const parentOptions = screen.getByRole("listbox");
@@ -2222,9 +2223,8 @@ test("location hierarchy renders paths and supports keyboard selection", async (
     ),
   );
   await user.click(await screen.findByRole("button", { name: /^House/i }));
-  await user.click(
-    await screen.findByRole("button", { name: "Edit location" }),
-  );
+  await user.click(await screen.findByRole("button", { name: "Actions" }));
+  await user.click(screen.getByRole("menuitem", { name: "Edit location" }));
   const rootParent = screen.getByRole("combobox", { name: "Parent location" });
   await user.clear(rootParent);
   expect(
@@ -2544,9 +2544,8 @@ test("location rename reparent retire and reactivate use hierarchy-aware control
   await user.click(
     await screen.findByRole("button", { name: /^Seed cabinet/i }),
   );
-  await user.click(
-    await screen.findByRole("button", { name: "Edit location" }),
-  );
+  await user.click(await screen.findByRole("button", { name: "Actions" }));
+  await user.click(screen.getByRole("menuitem", { name: "Edit location" }));
   const name = screen.getByLabelText("Name", {
     selector: "#edit-location-name",
   });
@@ -2570,13 +2569,15 @@ test("location rename reparent retire and reactivate use hierarchy-aware control
     parent_id: garden.id,
     usage_scopes: ["plants", "seed_lots"],
   });
-  await user.click(screen.getByLabelText("More location actions"));
-  await user.click(screen.getByRole("button", { name: "Retire location" }));
+  await user.click(screen.getByRole("button", { name: "Actions" }));
+  await user.click(screen.getByRole("menuitem", { name: "Retire location" }));
   expect(
     await screen.findByText(/remains available for historical records/i),
   ).toBeInTheDocument();
-  await user.click(screen.getByLabelText("More location actions"));
-  await user.click(screen.getByRole("button", { name: "Reactivate location" }));
+  await user.click(screen.getByRole("button", { name: "Actions" }));
+  await user.click(
+    screen.getByRole("menuitem", { name: "Reactivate location" }),
+  );
   await waitFor(() => {
     expect(
       screen.queryByText(/remains available for historical records/i),
@@ -2624,8 +2625,8 @@ test("location deletion confirms safe leaves and explains blocked parents", asyn
   });
   const user = await openLocations();
   await user.click(await screen.findByRole("button", { name: /^House/i }));
-  await user.click(await screen.findByLabelText("More location actions"));
-  await user.click(screen.getByRole("button", { name: "Delete location" }));
+  await user.click(await screen.findByRole("button", { name: "Actions" }));
+  await user.click(screen.getByRole("menuitem", { name: "Delete location" }));
   const blockedDialog = screen.getByRole("dialog", { name: "Delete location" });
   await user.click(
     within(blockedDialog).getByRole("button", { name: "Delete location" }),
@@ -2644,8 +2645,8 @@ test("location deletion confirms safe leaves and explains blocked parents", asyn
     ),
   );
   await user.click(await screen.findByRole("button", { name: /^Garden/i }));
-  await user.click(await screen.findByLabelText("More location actions"));
-  await user.click(screen.getByRole("button", { name: "Delete location" }));
+  await user.click(await screen.findByRole("button", { name: "Actions" }));
+  await user.click(screen.getByRole("menuitem", { name: "Delete location" }));
   const confirmDialog = screen.getByRole("dialog", { name: "Delete location" });
   await user.click(
     within(confirmDialog).getByRole("button", { name: "Delete location" }),
@@ -3081,9 +3082,10 @@ test("UX-005 create and edit dialogs remain open under the production StrictMode
   expect(newLocation).toHaveFocus();
   await user.click(await screen.findByRole("button", { name: /^House/i }));
   const editLocation = await screen.findByRole("button", {
-    name: "Edit location",
+    name: "Actions",
   });
   await user.click(editLocation);
+  await user.click(screen.getByRole("menuitem", { name: "Edit location" }));
   await user.keyboard("{Tab}");
   expect(
     screen.getByRole("dialog", { name: "Edit location" }),
@@ -3937,9 +3939,8 @@ test("Location preview edits the complete location and guards dirty Escape and C
   });
   const user = await openLocations();
   await user.click(await screen.findByRole("button", { name: /^House/ }));
-  await user.click(
-    await screen.findByRole("button", { name: "Edit location" }),
-  );
+  await user.click(await screen.findByRole("button", { name: "Actions" }));
+  await user.click(screen.getByRole("menuitem", { name: "Edit location" }));
   const dialog = screen.getByRole("dialog", { name: "Edit location" });
   expect(within(dialog).getByLabelText("Parent location")).toBeVisible();
   const group = within(dialog).getByRole("group", { name: /Used for/ });
@@ -3957,7 +3958,7 @@ test("Location preview edits the complete location and guards dirty Escape and C
   expect(
     screen.queryByRole("dialog", { name: "Edit location" }),
   ).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Edit location" })).toHaveFocus();
+  expect(screen.getByRole("button", { name: "Actions" })).toHaveFocus();
   confirmation.mockRestore();
 });
 
@@ -4077,7 +4078,7 @@ test("Location state defaults to Active, composes with search/scope and keeps re
   expect(
     await screen.findByRole("heading", { name: "Seed cabinet" }),
   ).toBeVisible();
-  expect(screen.getByRole("button", { name: "Edit location" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Actions" })).toBeVisible();
 });
 
 test("Location parent search cannot silently reparent to root and explicit root remains selectable", async () => {
@@ -4099,9 +4100,8 @@ test("Location parent search cannot silently reparent to root and explicit root 
   await user.click(
     await screen.findByRole("button", { name: /^Seed cabinet/ }),
   );
-  await user.click(
-    await screen.findByRole("button", { name: "Edit location" }),
-  );
+  await user.click(await screen.findByRole("button", { name: "Actions" }));
+  await user.click(screen.getByRole("menuitem", { name: "Edit location" }));
   const picker = screen.getByRole("combobox", { name: "Parent location" });
   await user.clear(picker);
   await user.type(picker, "Missing location");

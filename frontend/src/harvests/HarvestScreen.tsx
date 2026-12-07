@@ -9,16 +9,19 @@ import { useAuth } from "../auth/context";
 import { ActionButton } from "../components/Action";
 import {
   Breadcrumbs,
-  DetailTabs,
-  DetailHeader,
-  RecordDescendants,
-  RecordOverview,
   WorkspaceIntro,
   DetailLoading,
   DetailPage,
-  SpecimenLabel,
-  SpecimenPlate,
 } from "../components/CollectionUI";
+import {
+  FactsList,
+  NotRecordedInline,
+  RecordHeader,
+  RecordTable,
+  RecordTabs,
+  replaceTabInHash,
+  resolveTabAlias,
+} from "../components/detail";
 import { LifecycleStatus } from "../components/WorkspaceUI";
 import {
   DirectoryRecordActions,
@@ -31,7 +34,6 @@ import { DirectoryTools } from "../components/DirectoryTools";
 import {
   BotanicalName,
   DirectorySearch,
-  OverflowMenu,
   PageHeader,
 } from "../components/ReferenceUI";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -52,7 +54,6 @@ import { sortDirectory } from "../components/directorySort";
 import { useEditRoute } from "../components/useEditRoute";
 import { formatPartialDate } from "../events/eventData";
 import { LineagePanel } from "../lineage/LineagePanel";
-import { LineageStrip } from "../lineage/LineageStrip";
 import {
   ancestryHref,
   type AncestryChildren,
@@ -264,10 +265,14 @@ export function HarvestScreen({
       setEditor(detail);
     }
   }, [initialTab, detail, initialId]);
-  function openEditor(record: Harvest | "new") {
+  function openEditor(
+    record: Harvest | "new",
+    trigger?: HTMLButtonElement | null,
+  ) {
     setError(null);
     if (record === "new") openCollectionPage("#/harvests?action=create");
     else {
+      if (trigger) moreTrigger.current = trigger;
       directEditHandled.current = true;
       setBackgroundId(initialId);
       setEditor(record);
@@ -275,15 +280,15 @@ export function HarvestScreen({
     }
   }
   const displayId = editor && edit.modal ? backgroundId : initialId;
-  const routeTab: "overview" | "photos" | "lineage" =
-    initialTab === "photos"
-      ? "photos"
-      : initialTab === "lineage"
-        ? "lineage"
-        : "overview";
-  const [detailTab, setDetailTab] = useState<"overview" | "photos" | "lineage">(
-    routeTab,
+  const harvestTabs = ["overview", "lots", "photos", "lineage"] as const;
+  type HarvestTab = (typeof harvestTabs)[number];
+  const routeTab: HarvestTab = resolveTabAlias(
+    initialTab,
+    harvestTabs,
+    { conversions: "lots", "seed-lots": "lots" },
+    "overview",
   );
+  const [detailTab, setDetailTab] = useState<HarvestTab>(routeTab);
   // Each record opens on the tab its route names (a new record or a later ?tab= change).
   const tabRoute = `${initialId ?? ""}:${routeTab}`;
   const [lastTabRoute, setLastTabRoute] = useState(tabRoute);
@@ -291,6 +296,10 @@ export function HarvestScreen({
     setLastTabRoute(tabRoute);
     setDetailTab(routeTab);
   }
+  const selectDetailTab = (next: HarvestTab) => {
+    setDetailTab(next);
+    replaceTabInHash(next, "overview");
+  };
   const [inventoriesState, setInventoriesState] = useState<{
     harvestId: string;
     rows: Inventory[];
@@ -394,9 +403,6 @@ export function HarvestScreen({
     harvestInventories !== null &&
     (!harvestInventories.some((inv) => inv.has_dispositions) ||
       conversionsState?.key === conversionKey);
-  const harvestDescendantsSummary = activeConversions.length
-    ? t("harvestScreen.seedLots", { count: activeConversions.length })
-    : null;
   const activeInventories =
     harvestInventories?.filter((inv) => inv.state === "active") ?? null;
   const harvestPhotoCount = usePhotoCount("harvest", detailId, detailTab);
@@ -716,85 +722,28 @@ export function HarvestScreen({
       )}
       {displayId ? (
         detail?.id === displayId ? (
-          <DetailPage className="harvest-detail">
-            <Breadcrumbs
-              items={[
+          <DetailPage className="harvest-detail record-detail-shell">
+            <RecordHeader
+              breadcrumbs={[
                 { label: t("harvestScreen.collection"), href: "#/dashboard" },
                 { label: t("harvestScreen.harvests"), href: "#/harvests" },
                 { label: detail.display_title },
               ]}
-            />
-            <DetailHeader
-              label={
-                <SpecimenLabel
-                  kind={t("harvestScreen.harvest")}
-                  name={t("harvestScreen.harvestOverview")}
-                  rows={[
-                    {
-                      label: t("harvestScreen.occurrenceDate"),
-                      value: formatPartialDate(detail.occurred_on),
-                    },
-                    {
-                      label: t("harvestScreen.materials"),
-                      value: materialSummary(detail),
-                    },
-                    {
-                      label: t("harvestScreen.source"),
-                      wide: true,
-                      value: (
-                        <a href={sourceHref(detail)}>
-                          {detail.source.display_name}
-                        </a>
-                      ),
-                    },
-                  ]}
-                />
-              }
-              headingRef={detailHeading}
-              eyebrow={t("harvestScreen.harvest")}
+              kindLabel={t("harvestScreen.harvest")}
               title={detail.display_title}
-              keyFacts={[
-                {
-                  label: t("harvestScreen.held"),
-                  value:
-                    activeInventories === null
-                      ? "…"
-                      : activeInventories.length === 1
-                        ? remainingLabel(activeInventories[0])
-                        : activeInventories.length === 0
-                          ? t("harvestScreen.nothingHeld")
-                          : t("harvestScreen.materialsCount", {
-                              count: activeInventories.length,
-                            }),
-                },
-                {
-                  label: t("harvestScreen.materialsCollected", {
-                    count: detail.items.length,
-                  }),
-                  value: String(detail.items.length),
-                },
-                {
-                  label: t("harvestScreen.seedLotsConverted", {
-                    count: activeConversions.length,
-                  }),
-                  value: conversionsReady
-                    ? String(activeConversions.length)
-                    : "…",
-                },
-              ]}
-              plate={
-                <SpecimenPlate
-                  addPhoto={{
-                    href: `#/harvests/${detail.id}?tab=photos`,
-                    onSelect: () => {
-                      setDetailTab("photos");
-                    },
-                  }}
-                >
-                  <Visual harvest={detail} />
-                </SpecimenPlate>
+              headingRef={detailHeading}
+              collapsed={detailTab !== "overview"}
+              thumbnail={
+                detail.primary_photo ? <Visual harvest={detail} /> : undefined
               }
-              secondary={
+              onAddPhoto={
+                !detail.primary_photo
+                  ? () => {
+                      selectDetailTab("photos");
+                    }
+                  : undefined
+              }
+              scientificName={
                 <a
                   href={`#/identities/${detail.source.botanical_identity.id}?tab=harvests`}
                 >
@@ -812,36 +761,12 @@ export function HarvestScreen({
                   {harvestStatus.label}
                 </LifecycleStatus>
               }
-              lineage={
-                <LineageStrip
-                  key={detail.updated_at}
-                  kind={
-                    detail.source.type === "plant" ? "plants" : "plant-groups"
-                  }
-                  id={detail.source.id}
-                  includeSubject
-                  current={t("harvestScreen.thisHarvest")}
-                  currentKind="harvest"
-                  descendantsSummary={harvestDescendantsSummary}
-                  fullHref={`#/harvests/${detail.id}?tab=lineage`}
-                  onLineageTab={detailTab === "lineage"}
-                  onFull={(event) => {
-                    event.preventDefault();
-                    setDetailTab("lineage");
-                    window.history.replaceState(
-                      null,
-                      "",
-                      `#/harvests/${detail.id}?tab=lineage`,
-                    );
-                  }}
-                />
-              }
-              primaryActions={
+              primaryAction={
                 firstActiveInventory ? (
                   <button
                     type="button"
                     onClick={() => {
-                      setDetailTab("overview");
+                      selectDetailTab("overview");
                       setDispositionRequest((current) => ({
                         seq: (current?.seq ?? 0) + 1,
                         inventoryId: firstActiveInventory.id,
@@ -852,30 +777,69 @@ export function HarvestScreen({
                   </button>
                 ) : undefined
               }
-              onEdit={() => {
-                openEditor(detail);
+              actions={[
+                {
+                  id: "edit",
+                  label: t("harvestScreen.editHarvest"),
+                  icon: "edit",
+                  onSelect: (trigger) => {
+                    openEditor(detail, trigger);
+                  },
+                },
+              ]}
+              deleteAction={{
+                id: "delete",
+                label: t("harvestScreen.deleteHarvest"),
+                danger: true,
+                onSelect: (trigger) => {
+                  moreTrigger.current = trigger;
+                  setDeleting(true);
+                },
               }}
-              editLabel={t("harvestScreen.editHarvest")}
-              overflow={
-                <OverflowMenu
-                  ariaLabel={t("harvestScreen.moreHarvestActions")}
-                  triggerRef={moreTrigger}
-                >
-                  <button
-                    type="button"
-                    className="button--danger"
-                    onClick={() => {
-                      setDeleting(true);
-                    }}
-                  >
-                    {t("harvestScreen.deleteHarvest")}
-                  </button>
-                </OverflowMenu>
-              }
+              stats={[
+                {
+                  id: "held",
+                  label: t("harvestScreen.held"),
+                  value:
+                    activeInventories === null
+                      ? "…"
+                      : activeInventories.length === 1
+                        ? remainingLabel(activeInventories[0])
+                        : activeInventories.length === 0
+                          ? t("harvestScreen.nothingHeld")
+                          : t("harvestScreen.materialsCount", {
+                              count: activeInventories.length,
+                            }),
+                },
+                {
+                  id: "materials",
+                  label: t("harvestScreen.materialsCollected", {
+                    count: detail.items.length,
+                  }),
+                  value: String(detail.items.length),
+                },
+                {
+                  id: "seed-lots",
+                  label: t("harvestScreen.seedLotsConverted", {
+                    count: activeConversions.length,
+                  }),
+                  value: conversionsReady
+                    ? String(activeConversions.length)
+                    : "…",
+                  onClick: () => {
+                    selectDetailTab("lots");
+                  },
+                },
+              ]}
             />
-            <DetailTabs
+            <RecordTabs
               tabs={[
                 { id: "overview", label: t("harvestScreen.overview") },
+                {
+                  id: "lots",
+                  label: t("harvestScreen.convertedLots"),
+                  count: conversionsReady ? activeConversions.length : null,
+                },
                 {
                   id: "photos",
                   label: t("harvestScreen.photos"),
@@ -883,86 +847,121 @@ export function HarvestScreen({
                 },
                 { id: "lineage", label: t("harvestScreen.lineage") },
               ]}
-              selected={detailTab}
-              onSelect={(next) => {
-                setDetailTab(next);
-                window.history.replaceState(
-                  null,
-                  "",
-                  `#/harvests/${detail.id}${next === "overview" ? "" : `?tab=${next}`}`,
-                );
-              }}
+              activeTab={detailTab}
+              onSelect={setDetailTab}
             />
             {detailTab === "overview" && (
               <div
                 id="panel-overview"
                 role="tabpanel"
                 aria-labelledby="tab-overview"
+                className="detail-tab-panel record-overview-grid"
+              >
+                <div>
+                  <FactsList
+                    headingId="harvest-overview-details"
+                    showEmptySectionsHint={
+                      harvestPhotoCount === 0 && activeConversions.length === 0
+                    }
+                    rows={[
+                      {
+                        id: "occurred",
+                        label: t("harvestScreen.occurrenceDate"),
+                        value: formatPartialDate(detail.occurred_on),
+                      },
+                      {
+                        id: "materials",
+                        label: t("harvestScreen.materials"),
+                        value: materialSummary(detail),
+                      },
+                      {
+                        id: "source",
+                        label: t("harvestScreen.source"),
+                        value: (
+                          <a href={sourceHref(detail)}>
+                            {detail.source.display_name}
+                          </a>
+                        ),
+                      },
+                      {
+                        id: "notes",
+                        label: t("harvestScreen.notes"),
+                        value: detail.notes ? (
+                          <span className="preserve-lines">{detail.notes}</span>
+                        ) : (
+                          <NotRecordedInline />
+                        ),
+                      },
+                    ]}
+                  />
+                  <div style={{ marginTop: "var(--space-4)" }}>
+                    <StoredMaterialSection
+                      harvest={detail}
+                      dispositionRequest={dispositionRequest}
+                      onInventoriesLoaded={(rows) => {
+                        setInventoriesState({ harvestId: detail.id, rows });
+                      }}
+                    />
+                  </div>
+                </div>
+                <RecordAlmanac
+                  kind="harvest"
+                  id={detail.id}
+                  occurredOn={detail.occurred_on}
+                  eventId={detail.event_id}
+                  sourceHref={sourceHref(detail)}
+                  sourceLabel={detail.source.display_name}
+                  sourceScheduleHref={scheduleHash({
+                    ...defaultState,
+                    target_kind: [detail.source.type],
+                    target_id: detail.source.id,
+                  })}
+                />
+              </div>
+            )}
+            {detailTab === "lots" && (
+              <div
+                id="panel-lots"
+                role="tabpanel"
+                aria-labelledby="tab-lots"
                 className="detail-tab-panel"
               >
-                <RecordOverview
-                  facts={
-                    <>
-                      <StoredMaterialSection
-                        harvest={detail}
-                        dispositionRequest={dispositionRequest}
-                        onInventoriesLoaded={(rows) => {
-                          setInventoriesState({ harvestId: detail.id, rows });
-                        }}
-                      />
-                      <RecordDescendants
-                        headingId="harvest-descendants-title"
-                        items={[
-                          {
-                            label: t("harvestScreen.seedLots", {
-                              count: activeConversions.length,
-                            }),
-                            href: `#/harvests/${detail.id}?tab=lineage`,
-                            onClick: (event) => {
-                              event.preventDefault();
-                              setDetailTab("lineage");
-                              window.history.replaceState(
-                                null,
-                                "",
-                                `#/harvests/${detail.id}?tab=lineage`,
-                              );
-                            },
-                          },
-                        ]}
-                        lineageHref={`#/harvests/${detail.id}?tab=lineage`}
-                        onOpenLineage={(event) => {
-                          event.preventDefault();
-                          setDetailTab("lineage");
-                          window.history.replaceState(
-                            null,
-                            "",
-                            `#/harvests/${detail.id}?tab=lineage`,
-                          );
-                        }}
-                      />
-                      {detail.notes && (
-                        <section className="record-section">
-                          <h4>{t("harvestScreen.notes")}</h4>
-                          <p className="preserve-lines">{detail.notes}</p>
-                        </section>
-                      )}
-                    </>
+                <RecordTable
+                  summary={t("harvestScreen.seedLots", {
+                    count: activeConversions.length,
+                  })}
+                  emptyMessage={t("harvestScreen.noConvertedLotsYet")}
+                  rows={harvestConversions}
+                  getStatus={(conv) =>
+                    conv.status === "reversed" ? "reversed" : "active"
                   }
-                  almanac={
-                    <RecordAlmanac
-                      kind="harvest"
-                      id={detail.id}
-                      occurredOn={detail.occurred_on}
-                      eventId={detail.event_id}
-                      sourceHref={sourceHref(detail)}
-                      sourceLabel={detail.source.display_name}
-                      sourceScheduleHref={scheduleHash({
-                        ...defaultState,
-                        target_kind: [detail.source.type],
-                        target_id: detail.source.id,
-                      })}
-                    />
-                  }
+                  columns={[
+                    {
+                      id: "seed-lot",
+                      header: t("harvestScreen.convertedLots"),
+                      render: (conv) => (
+                        <a href={`#/seeds/${conv.seed_lot_id}`}>
+                          {conv.seed_lot_label ??
+                            t("harvestScreen.seedLotFallback")}
+                        </a>
+                      ),
+                    },
+                    {
+                      id: "status",
+                      header: t("harvestScreen.status"),
+                      render: (conv) => (
+                        <LifecycleStatus
+                          state={
+                            conv.status === "reversed" ? "reversed" : "active"
+                          }
+                        >
+                          {conv.status === "reversed"
+                            ? t("harvestScreen.reversed")
+                            : t("harvestScreen.activeCapitalized")}
+                        </LifecycleStatus>
+                      ),
+                    },
+                  ]}
                 />
               </div>
             )}
@@ -1136,6 +1135,7 @@ export function HarvestScreen({
           sourceId={sourceId}
           modal={edit.modal}
           dismissalRef={dismissalRef}
+          returnFocusTo={moreTrigger}
           onClose={() => {
             edit.close();
           }}
