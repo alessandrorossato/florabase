@@ -225,7 +225,7 @@ export function RecordHeader({
                 {scientificName}
               </span>
             )}
-            {!collapsed && status}
+            {status}
             {!collapsed && location && (
               <span className="record-header__location">{location}</span>
             )}

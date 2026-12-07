@@ -75,12 +75,14 @@ const options = (labels: Record<string, string>) =>
 export function Cuttings({
   route,
   id,
+  tab,
   identityId,
   sourceId,
   sourceType,
 }: {
   route?: string;
   id?: string;
+  tab?: string;
   identityId?: string;
   sourceId?: string;
   sourceType?: "plant" | "plant_group";
@@ -97,9 +99,10 @@ export function Cuttings({
         sourceType={sourceType}
       />
     );
-  if (route === "lots" && id) return <LotPage key={id} id={id} token={token} />;
+  if (route === "lots" && id)
+    return <LotPage key={id} id={id} token={token} initialTab={tab} />;
   if (route === "attempts" && id)
-    return <AttemptPage key={id} id={id} token={token} />;
+    return <AttemptPage key={id} id={id} token={token} initialTab={tab} />;
   return <CuttingsDirectory sourceId={sourceId} sourceType={sourceType} />;
 }
 

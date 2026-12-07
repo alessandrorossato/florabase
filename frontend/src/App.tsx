@@ -405,6 +405,7 @@ function currentRoute(): Route {
       section: "cuttings",
       cuttingRoute: id,
       recordId: detailId,
+      tab,
       ...context,
     };
   const geographic = geographyRoute(window.location.hash);
@@ -867,6 +868,7 @@ function ApplicationShell({
                   key={window.location.hash.split("?", 1)[0]}
                   route={route.cuttingRoute}
                   id={route.recordId}
+                  tab={route.tab}
                   identityId={route.identityId}
                   sourceId={route.sourceId}
                   sourceType={route.sourceType}

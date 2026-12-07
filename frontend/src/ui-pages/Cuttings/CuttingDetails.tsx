@@ -1,39 +1,41 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import type { components } from "../../api/schema";
 import { useAuth } from "../../auth/context";
 import { MaterialDeleteDialog } from "../../components/MaterialDeleteDialog";
+import { DetailPage } from "../../components/CollectionUI";
 import {
-  Breadcrumbs,
-  DetailHeader,
-  DetailPage,
-  DetailTabs,
-  RecordChildCard,
-  RecordDescendants,
-  RecordOverview,
-  SpecimenLabel,
-  SpecimenPlate,
-} from "../../components/CollectionUI";
-import { RecordAlmanac } from "../../timeline/RecordAlmanac";
+  ActivityTimeline,
+  FactsList,
+  IdentificationFact,
+  NotRecordedInline,
+  RecordHeader,
+  RecordTable,
+  RecordTabs,
+  replaceTabInHash,
+  resolveTabAlias,
+  type ActivityEntry,
+  type RecordActionItem,
+} from "../../components/detail";
 import {
   AcquisitionFact,
   LinkedAcquisition,
 } from "../../acquisitions/LinkedAcquisition";
 import { answerForSource } from "../../acquisitions/provenance";
 import { setRecordRoute } from "../../components/recordNavigation";
-import {
-  FormActions,
-  FormSection,
-  OverflowMenu,
-} from "../../components/ReferenceUI";
+import { FormActions, FormSection } from "../../components/ReferenceUI";
 import { TaskDialog } from "../../components/TaskDialog";
 import {
-  EmptyState,
   ErrorState,
   LifecycleStatus,
   LoadingState,
   Page,
 } from "../../components/WorkspaceUI";
-import { LineageStrip } from "../../lineage/LineageStrip";
 import { IdentificationCard } from "../../identifications/IdentificationCard";
 import { ReidentifyDialog } from "../../identifications/ReidentifyDialog";
 import type { LocationResponse } from "../../locations/api";
@@ -118,33 +120,6 @@ function useCuttingPhotos(target: DetailTarget, id: string, lot: Lot) {
   };
 }
 
-function CuttingPlate({
-  photos,
-  label,
-  lot,
-  photosHref,
-  onAddPhoto,
-}: {
-  photos: ReturnType<typeof useCuttingPhotos>;
-  label: string;
-  lot: Lot;
-  photosHref: string;
-  onAddPhoto: () => void;
-}) {
-  return (
-    <SpecimenPlate addPhoto={{ href: photosHref, onSelect: onAddPhoto }}>
-      <RecordVisual
-        photo={photos.own}
-        fallbackPhotos={photos.inherited}
-        showSource
-        kind="cutting"
-        label={label}
-        identity={{ id: lot.botanical_identity_id, display_label: label }}
-      />
-    </SpecimenPlate>
-  );
-}
-
 const lifecycleLabels: Record<string, string> = {
   active: t("cuttingDetails.active"),
   exhausted: t("cuttingDetails.exhausted"),
@@ -160,16 +135,26 @@ function lifecycleLabel(state: string) {
   );
 }
 
-/** Pages within a cutting record, kept in the route and synced on later route changes. */
-function readRouteTab<T extends string>(tabs: readonly T[]): T {
-  const param = new URLSearchParams(
-    window.location.hash.split("?", 2)[1] ?? "",
-  ).get("tab");
-  return tabs.find((item) => item === param) ?? tabs[0];
+/** Pages within a cutting record, kept in the route and synced on later route changes (R6). */
+function readRouteTab<T extends string>(
+  tabs: readonly T[],
+  aliases: Readonly<Record<string, T>>,
+  initialTab?: string,
+): T {
+  const param =
+    new URLSearchParams(window.location.hash.split("?", 2)[1] ?? "").get(
+      "tab",
+    ) ?? initialTab;
+  return resolveTabAlias(param ?? undefined, tabs, aliases, tabs[0]);
 }
 
-function useRecordTab<T extends string>(base: string, tabs: readonly T[]) {
-  const routeTab = readRouteTab(tabs);
+function useRecordTab<T extends string>(
+  base: string,
+  tabs: readonly T[],
+  aliases: Readonly<Record<string, T>>,
+  initialTab?: string,
+) {
+  const routeTab = readRouteTab(tabs, aliases, initialTab);
   const routeKey = `${base}:${routeTab}`;
   const [tab, setTab] = useState<T>(routeTab);
   const [lastRouteKey, setLastRouteKey] = useState(routeKey);
@@ -179,7 +164,7 @@ function useRecordTab<T extends string>(base: string, tabs: readonly T[]) {
   }
   useEffect(() => {
     const sync = () => {
-      const next = readRouteTab(tabs);
+      const next = readRouteTab(tabs, aliases, initialTab);
       setLastRouteKey(`${base}:${next}`);
       setTab(next);
     };
@@ -189,105 +174,22 @@ function useRecordTab<T extends string>(base: string, tabs: readonly T[]) {
       window.removeEventListener("hashchange", sync);
       window.removeEventListener("popstate", sync);
     };
-  }, [base, tabs]);
+  }, [base, tabs, aliases, initialTab]);
   function select(next: T) {
     setTab(next);
     setLastRouteKey(`${base}:${next}`);
-    window.history.replaceState(
-      window.history.state,
-      "",
-      `${base}${next === tabs[0] ? "" : `?tab=${next}`}`,
-    );
+    replaceTabInHash(next, tabs[0]);
   }
   return [tab, select] as const;
 }
 
-function PlanLink({ kind, id }: { kind: DetailTarget; id: string }) {
-  return (
-    <a
-      className="button-link button--secondary"
-      href={`#/schedule?target_kind=${kind}&target_id=${id}&action=create`}
-    >
-      {t("cuttingDetails.scheduleARootingCheck")}
-    </a>
-  );
+function isoDay(primary?: string, fallback?: string): string {
+  return (primary ?? fallback ?? "").slice(0, 10);
 }
 
 function displayAttempt(attempt: Attempt) {
   return (
     attempt.label ?? attempt.substrate ?? t("cuttingDetails.rootingAttempt")
-  );
-}
-
-function LotFacts({ lot }: { lot: Lot }) {
-  return (
-    <dl className="record-facts">
-      <div>
-        <dt>{t("cuttingDetails.source")}</dt>
-        <dd>
-          {answerForSource(lot.source_kind, lot.acquisition) === "wild"
-            ? t("cuttingDetails.collectedInTheWild")
-            : sourceLabels[lot.source_kind]}
-          {lot.source_detail ? ` · ${lot.source_detail}` : ""}
-        </dd>
-      </div>
-      <div>
-        <dt>{t("cuttingDetails.initialQuantity")}</dt>
-        <dd>{countLabel(lot.initial_quantity)}</dd>
-      </div>
-      <div>
-        <dt>{t("cuttingDetails.acquisition")}</dt>
-        <dd>
-          <AcquisitionFact acquisition={lot.acquisition} />
-        </dd>
-      </div>
-      {lot.supplier_id && (
-        <div>
-          <dt>{t("cuttingDetails.supplier")}</dt>
-          <dd>
-            <a href={`#/suppliers/${lot.supplier_id}`}>
-              {t("cuttingDetails.openSupplier")}
-            </a>
-          </dd>
-        </div>
-      )}
-      {lot.order_id && (
-        <div>
-          <dt>{t("cuttingDetails.purchaseOrder")}</dt>
-          <dd>
-            <a href={`#/orders/${lot.order_id}`}>
-              {t("cuttingDetails.openPurchaseOrder")}
-            </a>
-          </dd>
-        </div>
-      )}
-      {lot.material_provenance_place_id && (
-        <div>
-          <dt>{t("cuttingDetails.geographicPlace")}</dt>
-          <dd>
-            <a href={`#/geography?place=${lot.material_provenance_place_id}`}>
-              {t("cuttingDetails.openGeographicPlace")}
-            </a>
-          </dd>
-        </div>
-      )}
-      {lot.provenance_site_id && (
-        <div>
-          <dt>{t("cuttingDetails.provenance")}</dt>
-          <dd>
-            <a href={`#/geography/${lot.provenance_site_id}`}>
-              {t("cuttingDetails.openCollectionSite")}
-            </a>
-          </dd>
-        </div>
-      )}
-      {lot.notes && (
-        <div>
-          <dt>{t("cuttingDetails.notes")}</dt>
-          <dd>{lot.notes}</dd>
-        </div>
-      )}
-    </dl>
   );
 }
 
@@ -332,13 +234,22 @@ function editRequested() {
   );
 }
 
-export function LotPage({ id, token }: { id: string; token: string }) {
+export function LotPage({
+  id,
+  token,
+  initialTab,
+}: {
+  id: string;
+  token: string;
+  initialTab?: string;
+}) {
   const { capability } = useAuth();
   const [data, retry] = useCuttingData<LotDetail>(`${lots}/${id}`, true);
   // Directory rows open Edit through ?action=edit, like the other collection directories.
   const [dialog, setDialog] = useState<
     "start" | "edit" | "reidentify" | "move" | "delete" | undefined
   >(editRequested() ? "edit" : undefined);
+  const editTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [identificationVersion, setIdentificationVersion] = useState(0);
   const lot = data.state === "ready" ? data.value : undefined;
   return (
@@ -363,8 +274,10 @@ export function LotPage({ id, token }: { id: string; token: string }) {
         <LotRecord
           lot={lot}
           id={id}
+          initialTab={initialTab}
           identificationVersion={identificationVersion}
-          onEdit={() => {
+          onEdit={(trigger) => {
+            editTriggerRef.current = trigger;
             setDialog("edit");
           }}
           onStart={() => {
@@ -408,6 +321,7 @@ export function LotPage({ id, token }: { id: string; token: string }) {
           lot={lot}
           lifecycle={lot.lifecycle}
           token={token}
+          returnFocusTo={editTriggerRef}
           onReidentify={() => {
             clearEditRequest();
             setDialog("reidentify");
@@ -461,11 +375,23 @@ export function LotPage({ id, token }: { id: string; token: string }) {
   );
 }
 
-const lotTabs = ["overview", "attempts", "photos", "lineage"] as const;
+const lotTabs = [
+  "overview",
+  "attempts",
+  "activity",
+  "photos",
+  "lineage",
+] as const;
+const lotTabAliases = {
+  journal: "activity",
+  events: "activity",
+  history: "activity",
+} as const;
 
 function LotRecord({
   lot,
   id,
+  initialTab,
   identificationVersion,
   onEdit,
   onStart,
@@ -476,91 +402,132 @@ function LotRecord({
 }: {
   lot: LotDetail;
   id: string;
+  initialTab?: string;
   identificationVersion: number;
-  onEdit: () => void;
+  onEdit: (trigger: HTMLButtonElement | null) => void;
   onStart: () => void;
   onReidentify: () => void;
   onMove: () => void;
   onDelete?: () => void;
   onIdentificationChanged: () => void;
 }) {
-  const [tab, setTab] = useRecordTab(`#/cuttings/lots/${id}`, lotTabs);
+  const [tab, setTab] = useRecordTab(
+    `#/cuttings/lots/${id}`,
+    lotTabs,
+    lotTabAliases,
+    initialTab,
+  );
+  const [showIdHistory, setShowIdHistory] = useState(false);
   const label = lot.label ?? t("cuttingDetails.unlabelledVegetativeLot");
   const photos = useCuttingPhotos("vegetative_lot", id, lot);
   const photoCount = usePhotoCount("vegetative_lot", id, tab);
+  const hasPhoto = Boolean(photos.own ?? photos.inherited.some(Boolean));
+
+  const menuActions: RecordActionItem[] = [
+    ...(lot.lifecycle === "active"
+      ? [
+          {
+            id: "move",
+            label: t("cuttingDetails.move"),
+            onSelect: onMove,
+          },
+        ]
+      : []),
+    ...(lot.lifecycle !== "reversed"
+      ? [
+          {
+            id: "reidentify",
+            label: t("cuttingDetails.reIdentify"),
+            onSelect: onReidentify,
+          },
+        ]
+      : []),
+    ...(lot.lifecycle === "active"
+      ? [
+          {
+            id: "schedule",
+            label: t("cuttingDetails.scheduleARootingCheck"),
+            href: `#/schedule?target_kind=vegetative_lot&target_id=${id}&action=create`,
+          },
+        ]
+      : []),
+    ...(lot.lifecycle !== "reversed"
+      ? [
+          {
+            id: "edit",
+            label: t("cuttingDetails.editVegetativeLot"),
+            icon: "edit" as const,
+            onSelect: (trigger: HTMLButtonElement | null) => {
+              onEdit(trigger);
+            },
+          },
+        ]
+      : []),
+  ];
+
+  const activityEntries: ActivityEntry[] = [
+    ...lot.attempts.map((attempt) => ({
+      id: `attempt-${attempt.id}`,
+      sortDate: attempt.started_on?.year
+        ? `${String(attempt.started_on.year)}-${String(attempt.started_on.month ?? 1).padStart(2, "0")}-${String(attempt.started_on.day ?? 1).padStart(2, "0")}`
+        : isoDay(attempt.created_at, attempt.updated_at),
+      dateLabel: formatPartialDate(attempt.started_on ?? null),
+      category: "cultivation" as const,
+      typeLabel: t("cuttingDetails.rootingAttempt"),
+      summary: `${displayAttempt(attempt)} · ${rootingLabel(attempt)}`,
+      link: {
+        label: displayAttempt(attempt),
+        href: `#/cuttings/attempts/${attempt.id}`,
+      },
+    })),
+    {
+      id: `created-${lot.id}`,
+      sortDate: isoDay(lot.created_at, lot.updated_at),
+      dateLabel: formatPartialDate(lot.taken_on ?? null),
+      category: "status" as const,
+      typeLabel: t("cuttingDetails.vegetativeLot"),
+      summary: t("cuttingDetails.lotRecorded"),
+    },
+  ];
+
+  const sourceText =
+    answerForSource(lot.source_kind, lot.acquisition) === "wild"
+      ? t("cuttingDetails.collectedInTheWild")
+      : sourceLabels[lot.source_kind];
+
   return (
-    <DetailPage as="div" className="cutting-detail">
-      <Breadcrumbs
-        items={[
+    <DetailPage as="div" className="cutting-detail record-detail-shell">
+      <RecordHeader
+        breadcrumbs={[
           { label: t("cuttingDetails.collection"), href: "#/dashboard" },
           { label: t("cuttingDetails.cuttings"), href: "#/cuttings" },
           { label },
         ]}
-      />
-      <DetailHeader
-        titleId="cutting-lot-title"
-        eyebrow={t("cuttingDetails.vegetativeLot")}
+        kindLabel={t("cuttingDetails.vegetativeLot")}
         title={label}
-        keyFacts={[
-          {
-            label: t("cuttingDetails.taken"),
-            value: countLabel(lot.initial_quantity),
-          },
-          {
-            label: t("cuttingDetails.remaining"),
-            value: countLabel(lot.quantity),
-          },
-          {
-            label: t("cuttingDetails.rootingAttemptsCount", {
-              count: lot.attempts.length,
-            }),
-            value: String(lot.attempts.length),
-          },
-        ]}
-        plate={
-          <CuttingPlate
-            photos={photos}
-            label={label}
-            lot={lot}
-            photosHref={`#/cuttings/lots/${id}?tab=photos`}
-            onAddPhoto={() => {
-              setTab("photos");
-            }}
-          />
+        titleId="cutting-lot-title"
+        collapsed={tab !== "overview"}
+        thumbnail={
+          hasPhoto ? (
+            <RecordVisual
+              photo={photos.own}
+              fallbackPhotos={photos.inherited}
+              showSource
+              compact
+              kind="cutting"
+              label={label}
+              identity={{ id: lot.botanical_identity_id, display_label: label }}
+            />
+          ) : undefined
         }
-        label={
-          <SpecimenLabel
-            kind={t("cuttingDetails.cuttings")}
-            name={t("cuttingDetails.currentMaterial")}
-            rows={[
-              {
-                label: t("cuttingDetails.remainingCapitalized"),
-                value: countLabel(lot.quantity),
-                emphasis: true,
-              },
-              {
-                label: t("cuttingDetails.material"),
-                value: materialLabels[lot.material_type],
-              },
-              {
-                label: t("cuttingDetails.takenOn"),
-                value: formatPartialDate(lot.taken_on ?? null),
-              },
-              {
-                label: t("cuttingDetails.location"),
-                wide: true,
-                value: lot.location_id ? (
-                  <a href={`#/locations/${lot.location_id}`}>
-                    {t("cuttingDetails.openHoldingLocation")}
-                  </a>
-                ) : (
-                  t("cuttingDetails.notRecorded")
-                ),
-              },
-            ]}
-          />
+        onAddPhoto={
+          !hasPhoto
+            ? () => {
+                setTab("photos");
+              }
+            : undefined
         }
-        secondary={
+        scientificName={
           <IdentityLink
             id={lot.botanical_identity_id}
             qualifier={lot.identification_qualifier}
@@ -571,79 +538,60 @@ function LotRecord({
             {lifecycleLabel(lot.lifecycle)}
           </LifecycleStatus>
         }
-        lineage={
-          <LineageStrip
-            key={lot.updated_at}
-            kind="vegetative-lots"
-            id={id}
-            current={t("cuttingDetails.thisVegetativeLot")}
-            currentKind="vegetative_lot"
-            fullHref={`#/cuttings/lots/${id}?tab=lineage`}
-            onLineageTab={tab === "lineage"}
-            onFull={(event) => {
-              event.preventDefault();
-              setTab("lineage");
-            }}
-          />
+        location={
+          lot.location_id ? (
+            <a href={`#/locations/${lot.location_id}`}>
+              {t("cuttingDetails.openHoldingLocation")}
+            </a>
+          ) : undefined
         }
-        primaryActions={
+        primaryAction={
           lot.lifecycle === "active" ? (
             <button type="button" onClick={onStart}>
-              {t("cuttingDetails.startRootingAttempt")}
+              {t("cuttingDetails.newAttempt")}
             </button>
           ) : undefined
         }
-        secondaryActions={
-          lot.lifecycle !== "reversed" ? (
-            <>
-              {lot.lifecycle === "active" && (
-                <button
-                  type="button"
-                  className="button--secondary"
-                  onClick={onMove}
-                >
-                  {t("cuttingDetails.move")}
-                </button>
-              )}
-              <button
-                type="button"
-                className="button--secondary"
-                onClick={onReidentify}
-              >
-                {t("cuttingDetails.reIdentify")}
-              </button>
-            </>
-          ) : undefined
+        actions={menuActions}
+        deleteAction={
+          onDelete
+            ? {
+                id: "delete",
+                label: t("cuttingDetails.deletePermanently"),
+                danger: true,
+                onSelect: onDelete,
+              }
+            : null
         }
-        editLabel={t("cuttingDetails.editVegetativeLot")}
-        onEdit={lot.lifecycle !== "reversed" ? onEdit : undefined}
-        overflow={
-          lot.lifecycle === "active" || onDelete ? (
-            <OverflowMenu
-              ariaLabel={t("cuttingDetails.moreVegetativeLotActions")}
-            >
-              {lot.lifecycle === "active" && (
-                <PlanLink kind="vegetative_lot" id={id} />
-              )}
-              {onDelete && (
-                <>
-                  {lot.lifecycle === "active" && (
-                    <hr className="overflow-separator" />
-                  )}
-                  <button
-                    type="button"
-                    className="button--danger"
-                    onClick={onDelete}
-                  >
-                    {t("cuttingDetails.deletePermanently")}
-                  </button>
-                </>
-              )}
-            </OverflowMenu>
-          ) : undefined
-        }
+        stats={[
+          {
+            id: "remaining",
+            label: t("cuttingDetails.remaining"),
+            value: countLabel(lot.quantity),
+          },
+          {
+            id: "taken",
+            label: t("cuttingDetails.taken"),
+            value: countLabel(lot.initial_quantity),
+          },
+          {
+            id: "attempts",
+            label: t("cuttingDetails.rootingAttemptsCount", {
+              count: lot.attempts.length,
+            }),
+            value: String(lot.attempts.length),
+            onClick: () => {
+              setTab("attempts");
+            },
+          },
+          {
+            id: "material",
+            label: t("cuttingDetails.material"),
+            value: materialLabels[lot.material_type],
+          },
+        ]}
       />
-      <DetailTabs
+      <RecordTabs
         tabs={[
           { id: "overview", label: t("cuttingDetails.overview") },
           {
@@ -652,97 +600,192 @@ function LotRecord({
             count: lot.attempts.length,
           },
           {
+            id: "activity",
+            label: t("cuttingDetails.activity"),
+            count: activityEntries.length,
+          },
+          {
             id: "photos",
             label: t("cuttingDetails.photos"),
             count: photoCount,
           },
           { id: "lineage", label: t("cuttingDetails.lineage") },
         ]}
-        selected={tab}
+        activeTab={tab}
         onSelect={setTab}
+        syncHash={false}
       />
       {tab === "overview" && (
         <div
           id="panel-overview"
           role="tabpanel"
           aria-labelledby="tab-overview"
-          className="detail-tab-panel"
+          className="detail-tab-panel record-overview-grid"
         >
-          <RecordOverview
-            facts={
-              <>
+          <div>
+            <FactsList
+              headingId="cutting-lot-facts"
+              showEmptySectionsHint={photoCount === 0}
+              rows={[
+                {
+                  id: "identity",
+                  label: t("cuttingDetails.botanicalIdentity"),
+                  value: (
+                    <IdentificationFact
+                      name={formatQualifiedName(
+                        label,
+                        lot.identification_qualifier,
+                      )}
+                      href={`#/identities/${lot.botanical_identity_id}`}
+                      onReidentify={
+                        lot.lifecycle !== "reversed" ? onReidentify : undefined
+                      }
+                      onOpenHistory={() => {
+                        setShowIdHistory((v) => !v);
+                      }}
+                    />
+                  ),
+                },
+                {
+                  id: "material",
+                  label: t("cuttingDetails.material"),
+                  value: materialLabels[lot.material_type],
+                },
+                {
+                  id: "remaining",
+                  label: t("cuttingDetails.remainingCapitalized"),
+                  value: countLabel(lot.quantity),
+                },
+                {
+                  id: "initial",
+                  label: t("cuttingDetails.initialQuantity"),
+                  value: countLabel(lot.initial_quantity),
+                },
+                {
+                  id: "taken-on",
+                  label: t("cuttingDetails.takenOn"),
+                  value: lot.taken_on ? (
+                    formatPartialDate(lot.taken_on)
+                  ) : (
+                    <NotRecordedInline
+                      onAction={
+                        lot.lifecycle !== "reversed"
+                          ? () => {
+                              onEdit(null);
+                            }
+                          : undefined
+                      }
+                    />
+                  ),
+                },
+                {
+                  id: "source",
+                  label: t("cuttingDetails.source"),
+                  value: (
+                    <>
+                      <span>{sourceText}</span>
+                      {lot.source_detail ? ` · ${lot.source_detail}` : ""}
+                      {lot.acquisition && (
+                        <>
+                          {" · "}
+                          <AcquisitionFact acquisition={lot.acquisition} />
+                        </>
+                      )}
+                    </>
+                  ),
+                },
+                {
+                  id: "location",
+                  label: t("cuttingDetails.location"),
+                  value: lot.location_id ? (
+                    <a href={`#/locations/${lot.location_id}`}>
+                      {t("cuttingDetails.openHoldingLocation")}
+                    </a>
+                  ) : (
+                    <NotRecordedInline
+                      onAction={lot.lifecycle === "active" ? onMove : undefined}
+                    />
+                  ),
+                },
+                {
+                  id: "supplier",
+                  label: t("cuttingDetails.supplier"),
+                  hidden: !lot.supplier_id,
+                  value: lot.supplier_id ? (
+                    <a href={`#/suppliers/${lot.supplier_id}`}>
+                      {t("cuttingDetails.openSupplier")}
+                    </a>
+                  ) : null,
+                },
+                {
+                  id: "order",
+                  label: t("cuttingDetails.purchaseOrder"),
+                  hidden: !lot.order_id,
+                  value: lot.order_id ? (
+                    <a href={`#/orders/${lot.order_id}`}>
+                      {t("cuttingDetails.openPurchaseOrder")}
+                    </a>
+                  ) : null,
+                },
+                {
+                  id: "origin",
+                  label: t("cuttingDetails.provenance"),
+                  hidden:
+                    !lot.material_provenance_place_id &&
+                    !lot.provenance_site_id,
+                  value: (
+                    <>
+                      {lot.provenance_site_id && (
+                        <a href={`#/geography/${lot.provenance_site_id}`}>
+                          {t("cuttingDetails.openCollectionSite")}
+                        </a>
+                      )}
+                      {lot.provenance_site_id &&
+                        lot.material_provenance_place_id &&
+                        " · "}
+                      {lot.material_provenance_place_id && (
+                        <a
+                          href={`#/geography?place=${lot.material_provenance_place_id}`}
+                        >
+                          {t("cuttingDetails.openGeographicPlace")}
+                        </a>
+                      )}
+                    </>
+                  ),
+                },
+                {
+                  id: "notes",
+                  label: t("cuttingDetails.notes"),
+                  value: lot.notes ? (
+                    <span className="preserve-lines">{lot.notes}</span>
+                  ) : (
+                    <NotRecordedInline />
+                  ),
+                },
+              ]}
+            />
+            {showIdHistory && (
+              <div style={{ marginTop: "var(--space-3)" }}>
                 <IdentificationCard
                   kind="vegetative_lot"
                   recordId={id}
                   recordLabel={label}
                   currentIdentityId={lot.botanical_identity_id}
                   refreshKey={`${lot.updated_at}:${String(identificationVersion)}`}
-                  onRequestReidentify={
-                    lot.lifecycle !== "reversed" ? onReidentify : undefined
-                  }
                   onChanged={onIdentificationChanged}
                 />
-                <MoveHistoryCard
-                  kind="vegetative_lot"
-                  recordId={id}
-                  refreshKey={lot.updated_at}
-                  onRequestMove={
-                    lot.lifecycle === "active" ? onMove : undefined
-                  }
-                />
-                <section aria-labelledby="cutting-lot-facts">
-                  <h3 id="cutting-lot-facts">
-                    {t("cuttingDetails.materialAndSource")}
-                  </h3>
-                  <LotFacts lot={lot} />
-                </section>
-                <RecordDescendants
-                  headingId="cutting-lot-descendants"
-                  items={[
-                    {
-                      label: t("cuttingDetails.countRootingAttemptsCount", {
-                        count: lot.attempts.length,
-                      }),
-                      href: `#/cuttings/lots/${id}?tab=attempts`,
-                      onClick: (event) => {
-                        event.preventDefault();
-                        setTab("attempts");
-                      },
-                    },
-                  ]}
-                  lineageHref={`#/cuttings/lots/${id}?tab=lineage`}
-                  onOpenLineage={(event) => {
-                    event.preventDefault();
-                    setTab("lineage");
-                  }}
-                />
-              </>
-            }
-            almanac={
-              <RecordAlmanac
-                kind="vegetative_lot"
-                id={id}
-                current={lot.lifecycle === "active"}
-                recordedElsewhere={
-                  <>
-                    {lot.attempts.length > 0
-                      ? t("cuttingDetails.rootingAttemptsRecorded", {
-                          count: lot.attempts.length,
-                        })
-                      : t("cuttingDetails.noRootingAttemptsRecordedYet")}
-                    <a
-                      href={`#/cuttings/lots/${id}?tab=attempts`}
-                      onClick={(event) => {
-                        event.preventDefault();
-                        setTab("attempts");
-                      }}
-                    >
-                      {t("cuttingDetails.openRootingAttempts")}
-                    </a>
-                  </>
-                }
-              />
-            }
+              </div>
+            )}
+          </div>
+          <ActivityTimeline
+            headingId="cutting-lot-overview-activity"
+            entries={activityEntries}
+            compact
+            showFilters={false}
+            planHref={`#/schedule?target_kind=vegetative_lot&target_id=${id}&action=create`}
+            onViewAll={() => {
+              setTab("activity");
+            }}
           />
         </div>
       )}
@@ -754,29 +797,76 @@ function LotRecord({
           className="detail-tab-panel"
         >
           <section aria-labelledby="cutting-lot-attempts">
-            <h3 id="cutting-lot-attempts">
+            <h2 id="cutting-lot-attempts" className="sr-only">
               {t("cuttingDetails.rootingAttempts")}
-            </h3>
-            {lot.attempts.length ? (
-              <div className="record-child-grid">
-                {lot.attempts.map((attempt) => (
-                  <RecordChildCard
-                    key={attempt.id}
-                    kind="Rooting attempt"
-                    href={`#/cuttings/attempts/${attempt.id}`}
-                    title={displayAttempt(attempt)}
-                    status={attempt.lifecycle}
-                    statusLabel={lifecycleLabel(attempt.lifecycle)}
-                    meta={<p>{rootingLabel(attempt)}</p>}
-                  />
-                ))}
-              </div>
-            ) : (
-              <EmptyState>
-                {t("cuttingDetails.noAttemptsHaveBeenStarted")}
-              </EmptyState>
-            )}
+            </h2>
+            <RecordTable
+              summary={t("cuttingDetails.countRootingAttemptsCount", {
+                count: lot.attempts.length,
+              })}
+              emptyMessage={t("cuttingDetails.noAttemptsHaveBeenStarted")}
+              rows={lot.attempts}
+              getStatus={(attempt) => attempt.lifecycle}
+              statusOptions={[
+                { value: "active", label: t("cuttingDetails.active") },
+                { value: "completed", label: t("cuttingDetails.completed") },
+                { value: "failed", label: t("cuttingDetails.failed") },
+                { value: "abandoned", label: t("cuttingDetails.abandoned") },
+              ]}
+              columns={[
+                {
+                  id: "name",
+                  header: t("cuttingDetails.rootingAttempt"),
+                  render: (attempt) => (
+                    <a href={`#/cuttings/attempts/${attempt.id}`}>
+                      {displayAttempt(attempt)}
+                    </a>
+                  ),
+                },
+                {
+                  id: "status",
+                  header: t("cuttingDetails.status"),
+                  render: (attempt) => (
+                    <LifecycleStatus state={attempt.lifecycle}>
+                      {lifecycleLabel(attempt.lifecycle)}
+                    </LifecycleStatus>
+                  ),
+                },
+                {
+                  id: "rooting",
+                  header: t("cuttingDetails.rooting"),
+                  render: (attempt) => rootingLabel(attempt),
+                },
+                {
+                  id: "started",
+                  header: t("cuttingDetails.startedOn"),
+                  render: (attempt) =>
+                    formatPartialDate(attempt.started_on ?? null),
+                },
+              ]}
+            />
           </section>
+        </div>
+      )}
+      {tab === "activity" && (
+        <div
+          id="panel-activity"
+          role="tabpanel"
+          aria-labelledby="tab-activity"
+          className="detail-tab-panel"
+        >
+          <ActivityTimeline
+            headingId="cutting-lot-activity"
+            entries={activityEntries}
+            planHref={`#/schedule?target_kind=vegetative_lot&target_id=${id}&action=create`}
+          />
+          <div style={{ marginTop: "var(--space-4)" }}>
+            <MoveHistoryCard
+              kind="vegetative_lot"
+              recordId={id}
+              refreshKey={lot.updated_at}
+            />
+          </div>
         </div>
       )}
       {tab === "photos" && (
@@ -814,12 +904,14 @@ function SaveDialog({
   label,
   onSave,
   close,
+  returnFocusTo,
   children,
 }: {
   title: string;
   label: string;
   onSave: () => Promise<void>;
   close: () => void;
+  returnFocusTo?: RefObject<HTMLElement | null>;
   children: ReactNode;
 }) {
   const [busy, setBusy] = useState(false);
@@ -833,7 +925,7 @@ function SaveDialog({
       close();
   }
   return (
-    <TaskDialog title={title} onClose={dismiss}>
+    <TaskDialog title={title} returnFocusTo={returnFocusTo} onClose={dismiss}>
       <h3>{title}</h3>
       <form
         onChange={() => {
@@ -898,6 +990,7 @@ function LotEditDialog({
   lot,
   lifecycle,
   token,
+  returnFocusTo,
   onReidentify,
   onMove,
   close,
@@ -906,6 +999,7 @@ function LotEditDialog({
   lot: Lot;
   lifecycle: Schema["VegetativeLotUpdate"]["lifecycle"];
   token: string;
+  returnFocusTo?: RefObject<HTMLElement | null>;
   onReidentify: () => void;
   onMove: () => void;
   close: () => void;
@@ -941,6 +1035,7 @@ function LotEditDialog({
     <SaveDialog
       title={t("cuttingDetails.editVegetativeLot")}
       label={t("cuttingDetails.saveLot")}
+      returnFocusTo={returnFocusTo}
       close={close}
       onSave={async () => {
         const payload: Schema["VegetativeLotUpdate"] = {
@@ -1478,6 +1573,10 @@ const attemptTabs = [
   "lineage",
 ] as const;
 type AttemptTab = (typeof attemptTabs)[number];
+const attemptTabAliases: Readonly<Record<string, AttemptTab>> = {
+  activity: "observations",
+  journal: "observations",
+};
 
 function AttemptRecord({
   attempt,
@@ -1485,10 +1584,8 @@ function AttemptRecord({
   label,
   tab,
   setTab,
-  primaryActions,
-  secondaryActions,
-  onEdit,
-  overflow,
+  primaryAction,
+  menuActions,
   offspringCount = null,
   children,
 }: {
@@ -1497,10 +1594,8 @@ function AttemptRecord({
   label: string;
   tab: AttemptTab;
   setTab: (tab: AttemptTab) => void;
-  primaryActions?: ReactNode;
-  secondaryActions?: ReactNode;
-  onEdit?: () => void;
-  overflow?: ReactNode;
+  primaryAction?: ReactNode;
+  menuActions: RecordActionItem[];
   /** Established offspring, once the attempt summary has loaded. */
   offspringCount?: number | null;
   children: ReactNode;
@@ -1508,78 +1603,40 @@ function AttemptRecord({
   const lot = attempt.vegetative_lot;
   const photos = useCuttingPhotos("propagation_attempt", id, lot);
   const photoCount = usePhotoCount("propagation_attempt", id, tab);
+  const hasPhoto = Boolean(photos.own ?? photos.inherited.some(Boolean));
   return (
-    <DetailPage as="div" className="cutting-detail">
-      <Breadcrumbs
-        items={[
+    <DetailPage as="div" className="cutting-detail record-detail-shell">
+      <RecordHeader
+        breadcrumbs={[
           { label: t("cuttingDetails.collection"), href: "#/dashboard" },
           { label: t("cuttingDetails.cuttings"), href: "#/cuttings" },
           { label },
         ]}
-      />
-      <DetailHeader
-        titleId="cutting-attempt-title"
-        eyebrow={t("cuttingDetails.rootingAttempt")}
+        kindLabel={t("cuttingDetails.rootingAttempt")}
         title={label}
-        keyFacts={[
-          {
-            label: t("cuttingDetails.struck"),
-            value: countLabel(attempt.quantity),
-          },
-          {
-            label: t("cuttingDetails.rootedLowercase"),
-            value:
-              attempt.rooted_count == null
-                ? t("cuttingDetails.notRecorded")
-                : String(attempt.rooted_count),
-          },
-          {
-            label: t("cuttingDetails.established"),
-            value: offspringCount === null ? "…" : String(offspringCount),
-          },
-        ]}
-        plate={
-          <CuttingPlate
-            photos={photos}
-            label={label}
-            lot={lot}
-            photosHref={`#/cuttings/attempts/${id}?tab=photos`}
-            onAddPhoto={() => {
-              setTab("photos");
-            }}
-          />
+        titleId="cutting-attempt-title"
+        collapsed={tab !== "overview"}
+        thumbnail={
+          hasPhoto ? (
+            <RecordVisual
+              photo={photos.own}
+              fallbackPhotos={photos.inherited}
+              showSource
+              compact
+              kind="cutting"
+              label={label}
+              identity={{ id: lot.botanical_identity_id, display_label: label }}
+            />
+          ) : undefined
         }
-        label={
-          <SpecimenLabel
-            kind={t("cuttingDetails.rootingAttempt")}
-            name={t("cuttingDetails.currentRootingState")}
-            rows={[
-              {
-                label: t("cuttingDetails.rooting"),
-                value: rootingLabel(attempt),
-                emphasis: true,
-              },
-              {
-                label: t("cuttingDetails.startedWith"),
-                value: countLabel(attempt.quantity),
-              },
-              {
-                label: t("cuttingDetails.startedOn"),
-                value: formatPartialDate(attempt.started_on ?? null),
-              },
-              {
-                label: t("cuttingDetails.materialLot"),
-                wide: true,
-                value: (
-                  <a href={`#/cuttings/lots/${attempt.vegetative_lot_id}`}>
-                    {lot.label ?? materialLabels[lot.material_type]}
-                  </a>
-                ),
-              },
-            ]}
-          />
+        onAddPhoto={
+          !hasPhoto
+            ? () => {
+                setTab("photos");
+              }
+            : undefined
         }
-        secondary={
+        scientificName={
           <IdentityLink
             id={lot.botanical_identity_id}
             qualifier={lot.identification_qualifier}
@@ -1590,28 +1647,50 @@ function AttemptRecord({
             {lifecycleLabel(attempt.lifecycle)}
           </LifecycleStatus>
         }
-        lineage={
-          <LineageStrip
-            key={attempt.updated_at}
-            kind="propagation-attempts"
-            id={id}
-            current={t("cuttingDetails.thisRootingAttempt")}
-            currentKind="propagation_attempt"
-            fullHref={`#/cuttings/attempts/${id}?tab=lineage`}
-            onLineageTab={tab === "lineage"}
-            onFull={(event) => {
-              event.preventDefault();
-              setTab("lineage");
-            }}
-          />
+        location={
+          attempt.location_id ? (
+            <a href={`#/locations/${attempt.location_id}`}>
+              {t("cuttingDetails.openRootingLocation")}
+            </a>
+          ) : undefined
         }
-        primaryActions={primaryActions}
-        secondaryActions={secondaryActions}
-        editLabel={t("cuttingDetails.editAttempt")}
-        onEdit={onEdit}
-        overflow={overflow}
+        primaryAction={primaryAction}
+        actions={menuActions}
+        stats={[
+          {
+            id: "struck",
+            label: t("cuttingDetails.struck"),
+            value: countLabel(attempt.quantity),
+          },
+          {
+            id: "rooted",
+            label: t("cuttingDetails.rootedLowercase"),
+            value:
+              attempt.rooted_count == null
+                ? t("cuttingDetails.notRecorded")
+                : String(attempt.rooted_count),
+            muted: attempt.rooted_count == null,
+            onClick: () => {
+              setTab("observations");
+            },
+          },
+          {
+            id: "established",
+            label: t("cuttingDetails.established"),
+            value: offspringCount === null ? "…" : String(offspringCount),
+            onClick: () => {
+              setTab("offspring");
+            },
+          },
+          {
+            id: "material-lot",
+            label: t("cuttingDetails.materialLot"),
+            value: lot.label ?? materialLabels[lot.material_type],
+            href: `#/cuttings/lots/${attempt.vegetative_lot_id}`,
+          },
+        ]}
       />
-      <DetailTabs
+      <RecordTabs
         tabs={[
           { id: "overview", label: t("cuttingDetails.overview") },
           {
@@ -1631,8 +1710,9 @@ function AttemptRecord({
           },
           { id: "lineage", label: t("cuttingDetails.lineage") },
         ]}
-        selected={tab}
+        activeTab={tab}
         onSelect={setTab}
+        syncHash={false}
       />
       {children}
       {tab === "photos" && (
@@ -1665,7 +1745,15 @@ function AttemptRecord({
   );
 }
 
-export function AttemptPage({ id, token }: { id: string; token: string }) {
+export function AttemptPage({
+  id,
+  token,
+  initialTab,
+}: {
+  id: string;
+  token: string;
+  initialTab?: string;
+}) {
   const [data, retry] = useCuttingData<AttemptDetail>(
     `${attempts}/${id}`,
     true,
@@ -1677,7 +1765,12 @@ export function AttemptPage({ id, token }: { id: string; token: string }) {
     editRequested() ? { type: "edit" } : undefined,
   );
   const overview = useRef<HTMLHeadingElement>(null);
-  const [tab, setTab] = useRecordTab(`#/cuttings/attempts/${id}`, attemptTabs);
+  const [tab, setTab] = useRecordTab(
+    `#/cuttings/attempts/${id}`,
+    attemptTabs,
+    attemptTabAliases,
+    initialTab,
+  );
   const attempt = data.state === "ready" ? data.value : undefined;
   const editable = attempt && attempt.lifecycle !== "reversed";
   const active = attempt?.lifecycle === "active";
@@ -1698,6 +1791,90 @@ export function AttemptPage({ id, token }: { id: string; token: string }) {
   const label = attempt
     ? displayAttempt(attempt)
     : t("cuttingDetails.rootingAttempt");
+  const canEstablish = active && attempt.rooted_count !== 0;
+
+  const attemptMenuActions: RecordActionItem[] = attempt
+    ? [
+        ...(editable && canEstablish
+          ? [
+              {
+                id: "observe",
+                label: t("cuttingDetails.logRootingObservation"),
+                onSelect: () => {
+                  setDialog({ type: "observe" });
+                },
+              },
+            ]
+          : []),
+        ...(active
+          ? [
+              {
+                id: "schedule",
+                label: t("cuttingDetails.scheduleARootingCheck"),
+                href: `#/schedule?target_kind=propagation_attempt&target_id=${id}&action=create`,
+              },
+            ]
+          : []),
+        ...(editable
+          ? [
+              {
+                id: "edit",
+                label: t("cuttingDetails.editAttempt"),
+                icon: "edit" as const,
+                onSelect: () => {
+                  setDialog({ type: "edit" });
+                },
+              },
+            ]
+          : []),
+        ...(editable && attempt.operation_receipt_id
+          ? [
+              {
+                id: "undo",
+                label: t("cuttingDetails.undoStartingAttempt"),
+                onSelect: () => {
+                  if (attempt.operation_receipt_id)
+                    setDialog({
+                      type: "undo",
+                      receipt: attempt.operation_receipt_id,
+                    });
+                },
+              },
+            ]
+          : []),
+      ]
+    : [];
+
+  const attemptActivityEntries: ActivityEntry[] = attempt
+    ? [
+        ...attempt.observations.map((obs) => ({
+          id: `obs-${obs.id}`,
+          sortDate: obs.observed_on?.year
+            ? `${String(obs.observed_on.year)}-${String(obs.observed_on.month ?? 1).padStart(2, "0")}-${String(obs.observed_on.day ?? 1).padStart(2, "0")}`
+            : isoDay(attempt.created_at, attempt.updated_at),
+          dateLabel: formatPartialDate(obs.observed_on ?? null),
+          category: "observations" as const,
+          typeLabel: obs.stage.replaceAll("_", " "),
+          summary: `${obs.stage.replaceAll("_", " ")}${
+            obs.rooted_count != null
+              ? t("cuttingDetails.rootedCountRooted", {
+                  rooted_count: String(obs.rooted_count),
+                })
+              : ""
+          }`,
+          notes: obs.notes,
+        })),
+        {
+          id: `created-${attempt.id}`,
+          sortDate: isoDay(attempt.created_at, attempt.updated_at),
+          dateLabel: formatPartialDate(attempt.started_on ?? null),
+          category: "status" as const,
+          typeLabel: t("cuttingDetails.rootingAttempt"),
+          summary: t("cuttingDetails.attemptRecorded"),
+        },
+      ]
+    : [];
+
   return (
     <Page titleId="cutting-attempt-title" className="cuttings-record">
       {data.state === "loading" && (
@@ -1728,8 +1905,8 @@ export function AttemptPage({ id, token }: { id: string; token: string }) {
           }
           tab={tab}
           setTab={setTab}
-          primaryActions={
-            active && attempt.rooted_count !== 0 ? (
+          primaryAction={
+            canEstablish ? (
               <button
                 type="button"
                 onClick={() => {
@@ -1738,13 +1915,9 @@ export function AttemptPage({ id, token }: { id: string; token: string }) {
               >
                 {t("cuttingDetails.establishPlantOrGroup")}
               </button>
-            ) : undefined
-          }
-          secondaryActions={
-            editable ? (
+            ) : editable ? (
               <button
                 type="button"
-                className="button--secondary"
                 onClick={() => {
                   setDialog({ type: "observe" });
                 }}
@@ -1753,166 +1926,136 @@ export function AttemptPage({ id, token }: { id: string; token: string }) {
               </button>
             ) : undefined
           }
-          onEdit={
-            editable
-              ? () => {
-                  setDialog({ type: "edit" });
-                }
-              : undefined
-          }
-          overflow={
-            active ? (
-              <OverflowMenu
-                ariaLabel={t("cuttingDetails.moreRootingAttemptActions")}
-              >
-                <PlanLink kind="propagation_attempt" id={id} />
-              </OverflowMenu>
-            ) : undefined
-          }
+          menuActions={attemptMenuActions}
         >
           {tab === "overview" && (
             <div
               id="panel-overview"
               role="tabpanel"
               aria-labelledby="tab-overview"
-              className="detail-tab-panel"
+              className="detail-tab-panel record-overview-grid"
             >
-              <RecordOverview
-                facts={
-                  <>
-                    <section aria-labelledby="rooting-overview">
-                      <h3 id="rooting-overview" ref={overview} tabIndex={-1}>
-                        {t("cuttingDetails.rootingOverview")}
-                      </h3>
-                      <dl className="record-facts">
-                        {attempt.ended_on && (
-                          <div>
-                            <dt>{t("cuttingDetails.endedOn")}</dt>
-                            <dd>{formatPartialDate(attempt.ended_on)}</dd>
-                          </div>
-                        )}
-                        {attempt.substrate && (
-                          <div>
-                            <dt>{t("cuttingDetails.substrate")}</dt>
-                            <dd>{attempt.substrate}</dd>
-                          </div>
-                        )}
-                        {attempt.hormone_treatment && (
-                          <div>
-                            <dt>{t("cuttingDetails.hormoneTreatment")}</dt>
-                            <dd>{attempt.hormone_treatment}</dd>
-                          </div>
-                        )}
-                        {attempt.container && (
-                          <div>
-                            <dt>{t("cuttingDetails.container")}</dt>
-                            <dd>{attempt.container}</dd>
-                          </div>
-                        )}
-                        {attempt.environment && (
-                          <div>
-                            <dt>{t("cuttingDetails.environment")}</dt>
-                            <dd>{attempt.environment}</dd>
-                          </div>
-                        )}
-                        {attempt.location_id && (
-                          <div>
-                            <dt>{t("cuttingDetails.location")}</dt>
-                            <dd>
-                              <a href={`#/locations/${attempt.location_id}`}>
-                                {t("cuttingDetails.openRootingLocation")}
-                              </a>
-                            </dd>
-                          </div>
-                        )}
-                        {attempt.notes && (
-                          <div>
-                            <dt>{t("cuttingDetails.notes")}</dt>
-                            <dd>{attempt.notes}</dd>
-                          </div>
-                        )}
-                      </dl>
-                      {editable && attempt.operation_receipt_id && (
-                        <p>
-                          <button
-                            type="button"
-                            className="button--secondary"
-                            onClick={() => {
-                              if (attempt.operation_receipt_id)
-                                setDialog({
-                                  type: "undo",
-                                  receipt: attempt.operation_receipt_id,
-                                });
+              <div>
+                <h2
+                  id="rooting-overview"
+                  ref={overview}
+                  tabIndex={-1}
+                  className="sr-only"
+                >
+                  {t("cuttingDetails.rootingOverview")}
+                </h2>
+                <FactsList
+                  headingId="rooting-overview-details"
+                  rows={[
+                    {
+                      id: "material-lot",
+                      label: t("cuttingDetails.materialLot"),
+                      value: (
+                        <a
+                          href={`#/cuttings/lots/${attempt.vegetative_lot_id}`}
+                        >
+                          {attempt.vegetative_lot.label ??
+                            materialLabels[
+                              attempt.vegetative_lot.material_type
+                            ]}
+                        </a>
+                      ),
+                    },
+                    {
+                      id: "rooting",
+                      label: t("cuttingDetails.rooting"),
+                      value: rootingLabel(attempt),
+                    },
+                    {
+                      id: "started",
+                      label: t("cuttingDetails.startedOn"),
+                      value: `${formatPartialDate(attempt.started_on ?? null)} · ${countLabel(attempt.quantity)}`,
+                    },
+                    {
+                      id: "ended",
+                      label: t("cuttingDetails.endedOn"),
+                      hidden: !attempt.ended_on,
+                      value: attempt.ended_on
+                        ? formatPartialDate(attempt.ended_on)
+                        : null,
+                    },
+                    {
+                      id: "substrate",
+                      label: t("cuttingDetails.substrate"),
+                      hidden: !attempt.substrate,
+                      value: attempt.substrate,
+                    },
+                    {
+                      id: "hormone",
+                      label: t("cuttingDetails.hormoneTreatment"),
+                      hidden: !attempt.hormone_treatment,
+                      value: attempt.hormone_treatment,
+                    },
+                    {
+                      id: "container",
+                      label: t("cuttingDetails.container"),
+                      hidden: !attempt.container,
+                      value: attempt.container,
+                    },
+                    {
+                      id: "environment",
+                      label: t("cuttingDetails.environment"),
+                      hidden: !attempt.environment,
+                      value: attempt.environment,
+                    },
+                    {
+                      id: "location",
+                      label: t("cuttingDetails.location"),
+                      value: attempt.location_id ? (
+                        <a href={`#/locations/${attempt.location_id}`}>
+                          {t("cuttingDetails.openRootingLocation")}
+                        </a>
+                      ) : (
+                        <NotRecordedInline />
+                      ),
+                    },
+                    {
+                      id: "offspring",
+                      label: t("cuttingDetails.offspring"),
+                      hidden:
+                        summary.state !== "ready" ||
+                        summary.value.offspring.length === 0,
+                      value:
+                        summary.state === "ready" ? (
+                          <a
+                            href={`#/cuttings/attempts/${id}?tab=offspring`}
+                            onClick={(event) => {
+                              event.preventDefault();
+                              setTab("offspring");
                             }}
                           >
-                            {t("cuttingDetails.undoStartingAttempt")}
-                          </button>
-                        </p>
-                      )}
-                    </section>
-                    <RecordDescendants
-                      headingId="rooting-descendants"
-                      loading={summary.state === "loading"}
-                      error={summary.state === "error"}
-                      items={
-                        summary.state === "ready"
-                          ? [
-                              {
-                                label: t(
-                                  "cuttingDetails.establishedOffspring",
-                                  {
-                                    length: String(
-                                      summary.value.offspring.length,
-                                    ),
-                                  },
-                                ),
-                                href: `#/cuttings/attempts/${id}?tab=offspring`,
-                                onClick: (event) => {
-                                  event.preventDefault();
-                                  setTab("offspring");
-                                },
-                              },
-                            ]
-                          : []
-                      }
-                      lineageHref={`#/cuttings/attempts/${id}?tab=lineage`}
-                      onOpenLineage={(event) => {
-                        event.preventDefault();
-                        setTab("lineage");
-                      }}
-                    />
-                  </>
-                }
-                almanac={
-                  <RecordAlmanac
-                    kind="propagation_attempt"
-                    id={id}
-                    current={active}
-                    recordedElsewhere={
-                      <>
-                        {attempt.observations.length > 0
-                          ? t("cuttingDetails.rootingRecorded", {
-                              length: String(attempt.observations.length),
-                              value: t("cuttingDetails.observationsCount", {
-                                count: attempt.observations.length,
-                              }),
-                            })
-                          : t(
-                              "cuttingDetails.noRootingObservationsRecordedYet",
-                            )}
-                        <a
-                          href={`#/cuttings/attempts/${id}?tab=observations`}
-                          onClick={(event) => {
-                            event.preventDefault();
-                            setTab("observations");
-                          }}
-                        >
-                          {t("cuttingDetails.openObservations")}
-                        </a>
-                      </>
-                    }
-                  />
-                }
+                            {t("cuttingDetails.establishedOffspring", {
+                              length: String(summary.value.offspring.length),
+                            })}
+                          </a>
+                        ) : null,
+                    },
+                    {
+                      id: "notes",
+                      label: t("cuttingDetails.notes"),
+                      value: attempt.notes ? (
+                        <span className="preserve-lines">{attempt.notes}</span>
+                      ) : (
+                        <NotRecordedInline />
+                      ),
+                    },
+                  ]}
+                />
+              </div>
+              <ActivityTimeline
+                headingId="attempt-overview-activity"
+                entries={attemptActivityEntries}
+                compact
+                showFilters={false}
+                planHref={`#/schedule?target_kind=propagation_attempt&target_id=${id}&action=create`}
+                onViewAll={() => {
+                  setTab("observations");
+                }}
               />
             </div>
           )}
@@ -1924,40 +2067,62 @@ export function AttemptPage({ id, token }: { id: string; token: string }) {
               className="detail-tab-panel"
             >
               <section aria-labelledby="rooting-timeline">
-                <h3 id="rooting-timeline">
+                <h2 id="rooting-timeline" className="sr-only">
                   {t("cuttingDetails.rootingObservations")}
-                </h3>
-                {attempt.observations.length ? (
-                  <ol className="lineage-list">
-                    {attempt.observations.map((item) => (
-                      <li key={item.id}>
+                </h2>
+                <RecordTable
+                  summary={t("cuttingDetails.rootingRecorded", {
+                    length: String(attempt.observations.length),
+                    value: t("cuttingDetails.observationsCount", {
+                      count: attempt.observations.length,
+                    }),
+                  })}
+                  emptyMessage={t(
+                    "cuttingDetails.noRootingObservationsRecorded",
+                  )}
+                  rows={attempt.observations}
+                  columns={[
+                    {
+                      id: "date",
+                      header: t("cuttingDetails.observedOn"),
+                      render: (item) =>
+                        formatPartialDate(item.observed_on ?? null),
+                    },
+                    {
+                      id: "stage",
+                      header: t("cuttingDetails.stage"),
+                      render: (item) => (
                         <strong>{item.stage.replaceAll("_", " ")}</strong>
-                        {" · "}
-                        {formatPartialDate(item.observed_on ?? null)}
-                        {item.rooted_count != null &&
-                          t("cuttingDetails.rootedCountRooted", {
-                            rooted_count: String(item.rooted_count),
-                          })}
-                        {item.notes && <p>{item.notes}</p>}
-                        {editable && (
-                          <button
-                            type="button"
-                            className="button--quiet"
-                            onClick={() => {
+                      ),
+                    },
+                    {
+                      id: "rooted",
+                      header: t("cuttingDetails.rooted"),
+                      render: (item) =>
+                        item.rooted_count != null
+                          ? String(item.rooted_count)
+                          : "—",
+                    },
+                    {
+                      id: "notes",
+                      header: t("cuttingDetails.notes"),
+                      render: (item) => item.notes ?? "—",
+                    },
+                  ]}
+                  rowActions={
+                    editable
+                      ? [
+                          {
+                            id: "correct",
+                            label: t("cuttingDetails.correctObservation"),
+                            onSelect: (item) => {
                               setDialog({ type: "observe", observation: item });
-                            }}
-                          >
-                            {t("cuttingDetails.correctObservation")}
-                          </button>
-                        )}
-                      </li>
-                    ))}
-                  </ol>
-                ) : (
-                  <EmptyState>
-                    {t("cuttingDetails.noRootingObservationsRecorded")}
-                  </EmptyState>
-                )}
+                            },
+                          },
+                        ]
+                      : undefined
+                  }
+                />
               </section>
             </div>
           )}
@@ -1969,9 +2134,9 @@ export function AttemptPage({ id, token }: { id: string; token: string }) {
               className="detail-tab-panel"
             >
               <section aria-labelledby="rooting-offspring">
-                <h3 id="rooting-offspring">
+                <h2 id="rooting-offspring" className="sr-only">
                   {t("cuttingDetails.establishedOffspringPlain")}
-                </h3>
+                </h2>
                 {summary.state === "loading" && (
                   <LoadingState>
                     {t("cuttingDetails.loadingOffspring")}
@@ -1982,52 +2147,65 @@ export function AttemptPage({ id, token }: { id: string; token: string }) {
                     {t("cuttingDetails.couldNotLoadOffspring")}
                   </ErrorState>
                 )}
-                {summary.state === "ready" &&
-                  (summary.value.offspring.length ? (
-                    <div className="record-child-grid">
-                      {summary.value.offspring.map((item) => (
-                        <RecordChildCard
-                          key={item.id}
-                          kind={
-                            item.kind === "plant"
-                              ? t("cuttingDetails.plant")
-                              : t("cuttingDetails.plantGroup")
-                          }
-                          href={`#/${item.kind === "plant" ? "plants" : "plant-groups"}/${item.id}`}
-                          title={
-                            item.label ??
-                            (item.kind === "plant"
-                              ? t("cuttingDetails.plant")
-                              : t("cuttingDetails.plantGroup"))
-                          }
-                          status={item.lifecycle}
-                          statusLabel={lifecycleLabel(item.lifecycle)}
-                          actions={
-                            item.lifecycle !== "reversed" &&
-                            item.operation_receipt_id ? (
-                              <button
-                                type="button"
-                                className="button--secondary"
-                                onClick={() => {
-                                  if (item.operation_receipt_id)
-                                    setDialog({
-                                      type: "undo",
-                                      receipt: item.operation_receipt_id,
-                                    });
-                                }}
-                              >
-                                {t("cuttingDetails.undoEstablishment")}
-                              </button>
-                            ) : undefined
-                          }
-                        />
-                      ))}
-                    </div>
-                  ) : (
-                    <EmptyState>
-                      {t("cuttingDetails.noEstablishedOffspring")}
-                    </EmptyState>
-                  ))}
+                {summary.state === "ready" && (
+                  <RecordTable
+                    summary={t("cuttingDetails.establishedOffspring", {
+                      length: String(summary.value.offspring.length),
+                    })}
+                    emptyMessage={t("cuttingDetails.noEstablishedOffspring")}
+                    rows={summary.value.offspring}
+                    getStatus={(item) => item.lifecycle}
+                    columns={[
+                      {
+                        id: "name",
+                        header: t("cuttingDetails.establishedSpecimen"),
+                        render: (item) => (
+                          <a
+                            href={`#/${item.kind === "plant" ? "plants" : "plant-groups"}/${item.id}`}
+                          >
+                            {item.label ??
+                              (item.kind === "plant"
+                                ? t("cuttingDetails.plant")
+                                : t("cuttingDetails.plantGroup"))}
+                          </a>
+                        ),
+                      },
+                      {
+                        id: "kind",
+                        header: t("cuttingDetails.result"),
+                        render: (item) =>
+                          item.kind === "plant"
+                            ? t("cuttingDetails.plant")
+                            : t("cuttingDetails.plantGroup"),
+                      },
+                      {
+                        id: "status",
+                        header: t("cuttingDetails.status"),
+                        render: (item) => (
+                          <LifecycleStatus state={item.lifecycle}>
+                            {lifecycleLabel(item.lifecycle)}
+                          </LifecycleStatus>
+                        ),
+                      },
+                    ]}
+                    rowActions={[
+                      {
+                        id: "undo",
+                        label: t("cuttingDetails.undoEstablishment"),
+                        hidden: (item) =>
+                          item.lifecycle === "reversed" ||
+                          !item.operation_receipt_id,
+                        onSelect: (item) => {
+                          if (item.operation_receipt_id)
+                            setDialog({
+                              type: "undo",
+                              receipt: item.operation_receipt_id,
+                            });
+                        },
+                      },
+                    ]}
+                  />
+                )}
               </section>
             </div>
           )}
