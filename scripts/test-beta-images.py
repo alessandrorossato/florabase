@@ -1220,11 +1220,7 @@ class ReleaseTests(unittest.TestCase):
                 return ""
             return "0"
 
-        real_run = subprocess.run
-
         def execute(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
-            if command[0] == "git":
-                return real_run(command, **kwargs)
             if "--metadata-file" in command:
                 path = Path(command[command.index("--metadata-file") + 1])
                 path.write_text(
@@ -1251,6 +1247,7 @@ class ReleaseTests(unittest.TestCase):
                     patch.dict(os.environ, environment, clear=True),
                     patch.object(sys, "argv", ["publish", "--output", str(target)]),
                     patch.object(publisher, "check_toolchain"),
+                    patch.object(publisher, "require_upgrade_from") as upgrade_guard,
                     patch.object(
                         publisher,
                         "disposable_registry",
@@ -1279,6 +1276,7 @@ class ReleaseTests(unittest.TestCase):
                 ):
                     with self.assertRaisesRegex(ValueError, "fixture gate blocked"):
                         publisher.main()
+                    upgrade_guard.assert_called_once_with(ROOT, inputs(ROOT)["version"])
                     self.assertEqual(
                         read(target / "diagnostics/publication-state.json")["stages"][phase][
                             "status"
@@ -2444,11 +2442,7 @@ class RegistryPreflightTests(unittest.TestCase):
                 raise answer
             return answer
 
-        real_run = subprocess.run
-
-        def execute(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
-            if command[0] == "git":
-                return real_run(command, **kwargs)
+        def execute(command: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
             if command[:3] == ["docker", "buildx", "build"]:
                 raise ValueError("stop at build")
             return subprocess.CompletedProcess(command, 0)
@@ -2457,6 +2451,7 @@ class RegistryPreflightTests(unittest.TestCase):
             patch.dict(os.environ, environment, clear=True),
             patch.object(sys, "argv", ["publish", "--output", str(target)]),
             patch.object(publisher, "check_toolchain"),
+            patch.object(publisher, "require_upgrade_from") as upgrade_guard,
             patch.object(
                 publisher,
                 "disposable_registry",
@@ -2477,6 +2472,7 @@ class RegistryPreflightTests(unittest.TestCase):
             self.assertRaises(ValueError) as raised,
         ):
             publisher.main()
+        upgrade_guard.assert_called_once_with(ROOT, inputs(ROOT)["version"])
         self.raised = str(raised.exception)
         return commands, rebuild, target
 
@@ -2608,6 +2604,7 @@ class SharedPublicationTests(unittest.TestCase):
         with (
             patch.object(publisher, "run", side_effect=cli),
             patch.object(publisher, "check_toolchain"),
+            patch.object(publisher, "require_upgrade_from") as upgrade_guard,
             patch.object(publisher, "disposable_registry", return_value=nullcontext((host, 5055))),
             patch.object(publisher, "pinned_builder", return_value=nullcontext("fixture")),
             patch.object(
@@ -2652,6 +2649,7 @@ class SharedPublicationTests(unittest.TestCase):
                         ROOT, output, upstream_postgres_lookup=lambda _r, _t: None
                     )
                 self.assertEqual(promotion.call_count, 2 if fault == "promotion" else 0)
+            upgrade_guard.assert_called_once_with(ROOT, value["version"])
 
         state = read(output / "diagnostics/publication-state.json")
         self.assertTrue(
@@ -2832,6 +2830,7 @@ class SharedPublicationTests(unittest.TestCase):
 
                 with (
                     patch.object(publisher, "check_toolchain"),
+                    patch.object(publisher, "require_upgrade_from") as upgrade_guard,
                     patch.object(publisher, "run", side_effect=cli),
                     patch.object(publisher, "disposable_registry") as disp_reg,
                     patch.object(publisher, "pinned_builder") as pin_b,
@@ -2848,6 +2847,7 @@ class SharedPublicationTests(unittest.TestCase):
                         publisher.run_pipeline(
                             ROOT, output, upstream_postgres_lookup=upstream_lookup
                         )
+                    upgrade_guard.assert_called_once_with(ROOT, inputs(ROOT)["version"])
                 copy_pg.assert_called_once()
                 build_pg.assert_not_called()
                 state = read(output / "diagnostics/publication-state.json")
@@ -2864,6 +2864,7 @@ class SharedPublicationTests(unittest.TestCase):
                 patch.object(publisher, "copy_published_postgres") as copy_pg,
                 patch.object(publisher, "local_postgres_identity") as build_pg,
                 patch.object(publisher, "check_toolchain"),
+                patch.object(publisher, "require_upgrade_from") as upgrade_guard,
                 patch.object(publisher, "run", side_effect=cli),
                 patch.object(publisher, "disposable_registry") as disp_reg,
                 patch.object(publisher, "pinned_builder") as pin_b,
@@ -2880,6 +2881,7 @@ class SharedPublicationTests(unittest.TestCase):
                     publisher.run_pipeline(
                         ROOT, output, upstream_postgres_lookup=lambda _r, _t: None
                     )
+            upgrade_guard.assert_called_once_with(ROOT, inputs(ROOT)["version"])
             build_pg.assert_called_once()
             copy_pg.assert_not_called()
             state = read(output / "diagnostics/publication-state.json")
@@ -2899,6 +2901,7 @@ class SharedPublicationTests(unittest.TestCase):
                 patch.object(publisher, "copy_published_postgres") as copy_pg,
                 patch.object(publisher, "local_postgres_identity") as build_pg,
                 patch.object(publisher, "check_toolchain"),
+                patch.object(publisher, "require_upgrade_from") as upgrade_guard,
                 patch.object(publisher, "run", side_effect=cli),
                 patch.object(publisher, "disposable_registry") as disp_reg,
                 patch.object(publisher, "lookup_manifest", return_value=None),
@@ -2906,6 +2909,7 @@ class SharedPublicationTests(unittest.TestCase):
                 disp_reg.return_value.__enter__.return_value = ("127.0.0.1:5000", 5000)
                 with self.assertRaisesRegex(ValueError, "HTTP 503"):
                     publisher.run_pipeline(ROOT, output, upstream_postgres_lookup=broken_ghcr)
+            upgrade_guard.assert_called_once_with(ROOT, inputs(ROOT)["version"])
             build_pg.assert_not_called()
             copy_pg.assert_not_called()
             state = read(output / "diagnostics/publication-state.json")
@@ -3095,6 +3099,30 @@ class UpgradeFromGuardTests(unittest.TestCase):
             ".github/workflows/beta-images.yml",
         ):
             self.assertIn("fetch-tags: true", (ROOT / path).read_text(), path)
+
+    def test_run_pipeline_blocks_in_prepare_when_upgrade_from_guard_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary) / "output"
+            with (
+                patch.object(
+                    publisher,
+                    "require_upgrade_from",
+                    side_effect=ValueError("stale upgrade-from"),
+                ) as upgrade_guard,
+                patch.object(publisher, "disposable_registry") as disp_reg,
+                patch.object(publisher, "local_postgres_identity") as build_pg,
+                patch.object(publisher, "build_application_image") as build_app,
+                patch.object(publisher, "promote_image") as promote,
+                self.assertRaisesRegex(ValueError, "stale upgrade-from"),
+            ):
+                publisher.run_pipeline(ROOT, output)
+            upgrade_guard.assert_called_once_with(ROOT, inputs(ROOT)["version"])
+            disp_reg.assert_not_called()
+            build_pg.assert_not_called()
+            build_app.assert_not_called()
+            promote.assert_not_called()
+            state = read(output / "diagnostics/publication-state.json")
+            self.assertEqual(state["stages"]["PREPARE"]["status"], "failed")
 
 
 if __name__ == "__main__":
