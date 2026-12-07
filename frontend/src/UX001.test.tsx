@@ -321,47 +321,23 @@ test("Botanical identity detail is a cross-collection hub without implied lineag
       "tabpanel",
     ),
   ).toHaveAttribute("id", "panel-overview");
-  expect(
-    screen.getByRole("heading", { name: "Botanical summary" }),
-  ).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Sheet" })).toBeInTheDocument();
   expect(
     screen.queryByRole("heading", { name: "Collection snapshot" }),
   ).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Actions" }));
   expect(
-    screen.getByRole("button", { name: "Edit botanical identity" }),
+    screen.getByRole("menuitem", { name: "Edit botanical identity" }),
   ).toBeInTheDocument();
   expect(
-    screen.getByRole("button", { name: "Delete botanical identity" }),
+    screen.getByRole("menuitem", { name: "Delete botanical identity" }),
   ).toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Add to collection" }));
-  expect(screen.getByRole("link", { name: "Add seed lot" })).toHaveAttribute(
-    "href",
-    `#/seeds?action=create&identity=${identity.id}`,
-  );
+  expect(
+    screen.getByRole("menuitem", { name: "Add seed lot" }),
+  ).toHaveAttribute("href", `#/seeds?action=create&identity=${identity.id}`);
 
   await user.keyboard("{Escape}");
-  for (const [name, route] of [
-    ["Seed lots", "seeds"],
-    ["Sowings", "sowings"],
-    ["Plants", "plants"],
-    ["Plant groups", "plants"],
-    ["Harvests", "harvests"],
-  ]) {
-    expect(
-      await screen.findByRole("link", {
-        name: new RegExp(`View all ${name}:`),
-      }),
-    ).toHaveAttribute(
-      "href",
-      expect.stringContaining(`#/${route}?identity_id=${identity.id}`),
-    );
-  }
-  expect(
-    within(
-      screen.getByRole("region", { name: "Workspace content" }),
-    ).queryByRole("tab", { name: "Collection" }),
-  ).toBeNull();
-  await user.click(screen.getByRole("button", { name: "Start sowing" }));
+  await user.click(await screen.findByRole("button", { name: "Start sowing" }));
   const sowingWorkflow = await screen.findByRole("dialog", {
     name: "Start sowing",
   });
@@ -373,7 +349,14 @@ test("Botanical identity detail is a cross-collection hub without implied lineag
   await user.click(
     within(sowingWorkflow).getByRole("button", { name: "Cancel" }),
   );
-  await user.click(screen.getByRole("tab", { name: "Media" }));
+  const sectionTabs = screen.getByRole("tablist", { name: "Record sections" });
+  await user.click(
+    within(sectionTabs).getByRole("tab", { name: "Collection" }),
+  );
+  expect(
+    screen.getByRole("link", { name: "Bloodgood seed lot" }),
+  ).toHaveAttribute("href", "#/seeds/seed-1");
+  await user.click(within(sectionTabs).getByRole("tab", { name: "Photos" }));
   for (const [name, href] of [
     ["Bloodgood seed lot", "#/seeds/seed-1?tab=photos"],
     ["Autumn tray", "#/sowings/sowing-1?tab=photos"],
@@ -385,7 +368,7 @@ test("Botanical identity detail is a cross-collection hub without implied lineag
       href,
     );
   }
-  await user.click(screen.getByRole("tab", { name: "History" }));
+  await user.click(within(sectionTabs).getByRole("tab", { name: "Activity" }));
   expect(screen.getByText(/Strong new growth\./)).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Courtyard maple" })).toHaveAttribute(
     "href",
@@ -504,10 +487,12 @@ test("A Botanical identity tab deep link restores the selected collection view",
   });
   render(<App />);
 
-  expect(await screen.findByRole("tab", { name: "History" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  const sectionTabs = await screen.findByRole("tablist", {
+    name: "Record sections",
+  });
+  expect(
+    within(sectionTabs).getByRole("tab", { name: "Activity" }),
+  ).toHaveAttribute("aria-selected", "true");
   expect(
     await screen.findByText(
       "No events belong to plants or plant groups with this identity.",
@@ -548,10 +533,10 @@ test("Botanical reference deep links use compact context and defer collection wo
   expect(requested).not.toContain(
     `/api/v1/botanical-identities/${identity.id}/cover-image`,
   );
-  expect(document.querySelector(".detail-header")).toContainElement(
+  expect(document.querySelector(".record-header")).toContainElement(
     screen.getByRole("heading", { name: identity.display_label, level: 1 }),
   );
-  expect(document.querySelectorAll(".detail-header")).toHaveLength(1);
+  expect(document.querySelectorAll(".record-header")).toHaveLength(1);
   expect(requested).not.toContain(
     `/api/v1/botanical-identities/${identity.id}/collection`,
   );
@@ -595,9 +580,7 @@ test("Botanical identity empty states require a SeedLot before Sowing and preser
   );
   await user.click(screen.getByRole("button", { name: "Cancel" }));
 
-  expect(
-    await screen.findByRole("link", { name: /Sowings: 0 recorded, 0 active/ }),
-  ).toBeVisible();
+  expect(await screen.findByRole("button", { name: /Sowings/ })).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Add to collection" }));
   expect(screen.getByRole("link", { name: "Add plant" })).toHaveAttribute(
     "href",
@@ -654,8 +637,9 @@ test("Botanical identity edit and guarded deletion stay explicit", async () => {
   render(<App />);
   await screen.findByRole("heading", { name: identity.display_label });
 
+  await user.click(screen.getByRole("button", { name: "Actions" }));
   await user.click(
-    screen.getByRole("button", { name: "Edit botanical identity" }),
+    screen.getByRole("menuitem", { name: "Edit botanical identity" }),
   );
   await user.clear(screen.getByLabelText("Common name"));
   await user.type(
@@ -663,7 +647,7 @@ test("Botanical identity edit and guarded deletion stay explicit", async () => {
     "Japanese laceleaf maple",
   );
   await user.click(screen.getByRole("button", { name: "Save changes" }));
-  expect(await screen.findAllByText("Japanese laceleaf maple")).toHaveLength(1);
+  await screen.findByText("Botanical identity saved.");
 
   await user.click(screen.getByRole("button", { name: "Close editor" }));
   await waitFor(() => {
@@ -671,8 +655,10 @@ test("Botanical identity edit and guarded deletion stay explicit", async () => {
       screen.queryByRole("dialog", { name: "Edit botanical identity" }),
     ).not.toBeInTheDocument();
   });
+  expect(await screen.findAllByText("Japanese laceleaf maple")).toHaveLength(1);
+  await user.click(screen.getByRole("button", { name: "Actions" }));
   await user.click(
-    screen.getByRole("button", { name: "Delete botanical identity" }),
+    screen.getByRole("menuitem", { name: "Delete botanical identity" }),
   );
   expect(screen.getByRole("dialog")).toHaveTextContent(
     "Collection records are never cascaded",

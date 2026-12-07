@@ -322,7 +322,10 @@
 .app-content .ui-directory-records--list .ui-directory-record-actions {
   max-width: 14rem;
 }
-.app-content .ui-directory-page:has(.ui-directory-workspace) .page-header :is(h1, h2),
+.app-content
+  .ui-directory-page:has(.ui-directory-workspace)
+  .page-header
+  :is(h1, h2),
 .app-content :has(.ui-directory-workspace) > .page-header :is(h1, h2) {
   font: var(--type-h2);
   margin: 0;

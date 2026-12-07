@@ -300,7 +300,7 @@ test("each record's Lineage tab opens the explorer centred on it", () => {
   request.mockReturnValue(new Promise(() => undefined));
   renderWithAuth(<LineagePanel kind="plant-groups" id="group" />);
   expect(
-    screen.getByRole("link", { name: "Explore material ancestry" }),
+    screen.getByRole("link", { name: "Open in Explore → Lineage" }),
   ).toHaveAttribute("href", "#/lineage/plant_group/group");
 });
 

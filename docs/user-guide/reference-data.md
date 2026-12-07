@@ -25,8 +25,8 @@ When optional reference sources are available, they enrich **Botanical identitie
 under **Explore**:
 
 - **World Flora Online (WFO)** local snapshot: enables local taxonomy matching, accepted names, and
-  classification browsing in **Explore** → **Taxonomy** and on the **Taxonomy** tab of a
-  **Botanical identity**.
+  classification browsing in **Explore** → **Taxonomy** and on the **Reference** tab of a
+  **Botanical identity** (including single-identity **Recheck**).
 - **Kew WCVP** local native-range index: provides reviewable native-range proposals on a
   **Botanical identity** and in **Explore** → **Geography** → **Native ranges**.
 - **GBIF** online lookup: lets you explicitly search and confirm a GBIF reference link on a

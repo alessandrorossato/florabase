@@ -103,6 +103,7 @@
   "lineagePanel.florabaseCouldNotLoadThe": "Florabase could not load the recorded upstream path.",
   "lineagePanel.florabaseCouldNotLoadWhat": "Florabase could not load what was recorded from this record.",
   "lineagePanel.loadingRecordedLineage": "Loading recorded lineage…",
+  "lineagePanel.openInExploreLineage": "Open in Explore → Lineage",
   "lineagePanel.noRecordedLineage": "No recorded lineage.",
   "lineagePanel.recordedFromIt": "{descendant_count} recorded from it",
   "lineagePanel.retryLineage": "Retry lineage",

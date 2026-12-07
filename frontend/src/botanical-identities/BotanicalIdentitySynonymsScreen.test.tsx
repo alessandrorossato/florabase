@@ -175,7 +175,7 @@ test("directory filters by synonyms, preserves URL query and Saved Views state, 
       level: 1,
     }),
   ).toBeVisible();
-  expect(screen.getByText(/Synonyms & former names:/)).toBeVisible();
+  expect(screen.getByText(/Synonyms & former names/)).toBeVisible();
   const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
   expect(
     within(breadcrumb).getByRole("link", { name: "Botanical identities" }),

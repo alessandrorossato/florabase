@@ -86,7 +86,16 @@ export function LineagePanel({
 
   let body;
   if (upstream.status === "loading" || descendants.status === "loading")
-    body = <p role="status">{t("lineagePanel.loadingRecordedLineage")}</p>;
+    body = (
+      <div className="lineage-chain">
+        <div className="lineage-chain__header">
+          <p role="status">{t("lineagePanel.loadingRecordedLineage")}</p>
+          <a className="lineage-chain__explore" href={explorer}>
+            {t("lineagePanel.openInExploreLineage")}
+          </a>
+        </div>
+      </div>
+    );
   else {
     const responseSubject =
       upstream.status === "ready"

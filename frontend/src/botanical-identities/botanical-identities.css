@@ -1552,3 +1552,79 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* UI-POLISH-008: unified RecordHeader + Maps immediate stage + Collection filters */
+.identity-reference-page .identity-detail-stack.record-detail-shell {
+  display: block;
+}
+.identity-nav-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.identity-maps-toolbar,
+.identity-collection-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.identity-maps-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.identity-maps-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.25rem;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: var(--type-small);
+  cursor: pointer;
+}
+.identity-maps-toggle[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--primary-subtle, var(--surface-subtle));
+  color: var(--primary);
+  font-weight: 600;
+}
+.identity-maps-toggle__count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+.identity-maps-explore-link {
+  font: var(--type-small);
+  margin-inline-start: auto;
+}
+.identity-maps-status {
+  margin: 0 0 var(--space-3);
+  font: var(--type-small);
+  color: var(--text-muted);
+}
+.identity-map-stage {
+  width: 100%;
+}
+.identity-reference-page .detail-tab-panel#panel-activity > h2 {
+  margin: 0 0 var(--space-2);
+  font: var(--type-h2);
+}
+.identity-reference-page #panel-activity .event-feed.journal-feed {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+@media (max-width: 48rem) {
+  .identity-maps-toggle {
+    min-height: 2.75rem;
+  }
+}

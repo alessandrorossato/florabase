@@ -226,7 +226,7 @@ test("Supplier detail exposes compact Photos actions and updates/clears its repr
     thumb,
     expect.objectContaining({ credentials: "same-origin" }),
   );
-  for (const name of ["Add media", "Link existing", "External"])
+  for (const name of ["Choose file", "Paste image link", "From library"])
     expect(await screen.findByRole("button", { name })).toBeVisible();
   await user.click(
     screen.getByRole("button", { name: "Actions for Representative" }),
@@ -362,7 +362,7 @@ test("New supplier uses the full-width creation panel and saves a new record", a
   await user.click(await screen.findByRole("button", { name: "New supplier" }));
   expect(window.location.hash).toBe("#/suppliers?action=create");
   expect(
-    screen.getByRole("heading", { name: "Add supplier", level: 3 }),
+    screen.getByRole("heading", { name: "Add supplier", level: 2 }),
   ).toBeVisible();
   expect(screen.getByLabelText("Name")).toBeRequired();
   expect(

@@ -1,11 +1,5 @@
 import type { ComponentProps } from "react";
-import {
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ApiError, AuthRequestLockedError } from "../auth/api";
@@ -18,15 +12,20 @@ import { acquireTestAuth } from "../test/auth";
 import { IdentityMaps } from "./IdentityMaps";
 import { listBotanicalNativeRanges } from "../botanical-profiles/api";
 import { getExternalTaxonLink, type BotanicalIdentityResponse } from "./api";
-
 import { getCollectionProvenanceMap } from "../provenance-map/api";
-import { getCachedOccurrenceEvidence } from "../occurrence-map/api";
+import {
+  getCachedOccurrenceEvidence,
+  refreshOccurrenceEvidence,
+} from "../occurrence-map/api";
+
 let authenticatedState: AuthState;
 let baseAuth: AuthContextValue;
 const sessionExpired = vi.fn();
+
 function buildAuth(state: AuthState = authenticatedState): AuthContextValue {
   return { ...baseAuth, state, sessionExpired };
 }
+
 function mapsElement(
   props: ComponentProps<typeof IdentityMaps>,
   state: AuthState = authenticatedState,
@@ -37,6 +36,7 @@ function mapsElement(
     </AuthContext.Provider>
   );
 }
+
 vi.mock("../botanical-profiles/api", () => ({
   listBotanicalNativeRanges: vi.fn(),
 }));
@@ -45,6 +45,7 @@ vi.mock("../provenance-map/api", () => ({
 }));
 vi.mock("../occurrence-map/api", () => ({
   getCachedOccurrenceEvidence: vi.fn(),
+  refreshOccurrenceEvidence: vi.fn(),
 }));
 vi.mock("./api", () => ({ getExternalTaxonLink: vi.fn() }));
 vi.mock("./IdentityNativeRange", () => ({
@@ -56,86 +57,97 @@ vi.mock("./IdentityOrigins", () => ({
 vi.mock("./ExternalBotanicalDataPanel", () => ({
   ExternalBotanicalDataPanel: () => <p>Occurrence view mounted</p>,
 }));
+
 const identity = {
   id: "identity",
   scientific_name: "Salvia officinalis",
 } as BotanicalIdentityResponse;
+
 beforeEach(async () => {
   const acquired = await acquireTestAuth({ csrfToken: "csrf" });
   baseAuth = acquired.auth;
   authenticatedState = acquired.auth.state;
 });
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
 });
-test("Maps reads local availability but mounts only the explicitly selected evidence type", async () => {
+
+test("UI-POLISH-008 R4 Maps renders local map immediately on mount with zero remote GBIF calls", async () => {
   vi.mocked(listBotanicalNativeRanges).mockResolvedValue([]);
   vi.mocked(getExternalTaxonLink).mockResolvedValue(null);
   const edit = vi.fn();
+  const linkGbif = vi.fn();
   const user = userEvent.setup();
-  render(mapsElement({ identity, csrfToken: "csrf", onEditRange: edit }));
-  expect(
-    await screen.findByText("0 structured entries recorded"),
-  ).toBeVisible();
-  expect(screen.getByText("No confirmed GBIF reference")).toBeVisible();
-  expect(screen.queryByText(/view mounted/)).toBeNull();
-  expect(
-    screen.getByText("0 mapped sites · 0 direct record links"),
-  ).toBeVisible();
-  expect(getCachedOccurrenceEvidence).not.toHaveBeenCalled();
-  expect(
-    screen.getByRole("link", { name: "Open native ranges for this identity" }),
-  ).toHaveAttribute("href", "#/native-ranges?mode=species&identity=identity");
-  expect(
-    screen.getByRole("link", {
-      name: "Open occurrence evidence for this identity",
+
+  render(
+    mapsElement({
+      identity,
+      csrfToken: "csrf",
+      onEditRange: edit,
+      onLinkGbif: linkGbif,
     }),
-  ).toHaveAttribute("href", "#/species-distribution?identity=identity");
+  );
+
+  // Local origins map renders immediately without clicking an Inspect button.
+  expect(await screen.findByText("Origin view mounted")).toBeVisible();
+  expect(
+    await screen.findByText("0 mapped sites · 0 direct record links"),
+  ).toBeVisible();
+  expect(refreshOccurrenceEvidence).not.toHaveBeenCalled();
+  expect(getCachedOccurrenceEvidence).not.toHaveBeenCalled();
+
+  expect(
+    screen.getByRole("link", { name: "Open in Explore → Geography" }),
+  ).toHaveAttribute("href", "#/geography");
   expect(
     screen.getByRole("link", {
       name: "Open collection origins · all identities",
     }),
   ).toHaveAttribute("href", "#/map");
-  await user.click(
-    screen.getByRole("button", { name: "Inspect native range" }),
-  );
-  expect(await screen.findByText("Native view mounted")).toBeVisible();
-  const inspection = screen.getByRole("region", {
-    name: "Native range inspection",
-  });
-  await waitFor(() => {
-    expect(
-      within(inspection).getByRole("heading", { name: "Native range" }),
-    ).toHaveFocus();
-  });
-  await user.click(screen.getByRole("button", { name: "Close inspection" }));
-  expect(
-    screen.getByRole("button", { name: "Inspect native range" }),
-  ).toHaveFocus();
-  expect(screen.queryByText("Native view mounted")).toBeNull();
-  await user.click(
-    screen.getByRole("button", { name: "Inspect occurrence evidence" }),
-  );
-  expect(await screen.findByText("Occurrence view mounted")).toBeVisible();
-  expect(screen.queryByText("Native view mounted")).toBeNull();
-  await user.click(
-    screen.getByRole("button", { name: "Inspect collection origins" }),
-  );
-  expect(await screen.findByText("Origin view mounted")).toBeVisible();
-  expect(screen.queryByText("Occurrence view mounted")).toBeNull();
-  await user.click(
-    screen.getByRole("button", { name: "Close collection origins" }),
-  );
-  expect(screen.queryByText(/view mounted/)).toBeNull();
-  await user.click(screen.getByRole("button", { name: "Edit native range" }));
+
+  // Inline missing-data actions call handlers directly.
+  await user.click(screen.getByRole("button", { name: "Add range" }));
   expect(edit).toHaveBeenCalledOnce();
+  await user.click(screen.getByRole("button", { name: "Link GBIF" }));
+  expect(linkGbif).toHaveBeenCalledOnce();
+
+  // Switching toggles swaps the full-width map stage.
+  await user.click(screen.getByRole("button", { name: "Native range" }));
+  expect(await screen.findByText("Native view mounted")).toBeVisible();
+  expect(screen.getByText("0 structured entries recorded")).toBeVisible();
+  expect(
+    screen.getByRole("link", { name: "Open native ranges for this identity" }),
+  ).toHaveAttribute("href", "#/native-ranges?mode=species&identity=identity");
+
+  await user.click(screen.getByRole("button", { name: "GBIF occurrences" }));
+  expect(await screen.findByText("Occurrence view mounted")).toBeVisible();
+  expect(
+    screen.getByText(
+      "No confirmed GBIF reference · A confirmed reference is required",
+    ),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("link", {
+      name: "Open occurrence evidence for this identity",
+    }),
+  ).toHaveAttribute("href", "#/species-distribution?identity=identity");
+  expect(refreshOccurrenceEvidence).not.toHaveBeenCalled();
 });
+
 test("unknown availability remains an error and can be retried without falsely reporting absence", async () => {
   vi.mocked(listBotanicalNativeRanges).mockRejectedValue(new Error("offline"));
   vi.mocked(getExternalTaxonLink).mockResolvedValue(null);
   const user = userEvent.setup();
-  render(mapsElement({ identity, csrfToken: "csrf", onEditRange: vi.fn() }));
+  render(
+    mapsElement({
+      identity,
+      csrfToken: "csrf",
+      initialLayer: "native-range",
+      onEditRange: vi.fn(),
+    }),
+  );
   expect(await screen.findByRole("alert")).toHaveTextContent("unavailable");
   expect(screen.queryByText("0 structured entries recorded")).toBeNull();
   vi.mocked(listBotanicalNativeRanges).mockResolvedValue([]);
@@ -170,21 +182,22 @@ test("summary uses only saved occurrence evidence and exact direct provenance me
       },
     ],
   } as never);
+  const user = userEvent.setup();
   render(mapsElement({ identity, csrfToken: "csrf", onEditRange: vi.fn() }));
   expect(
-    await screen.findByText(
-      "123 eligible mapped observations · cache needs review",
-    ),
-  ).toBeVisible();
-  expect(
-    screen.getByText("1 mapped site · 1 direct record links"),
+    await screen.findByText("1 mapped site · 1 direct record links"),
   ).toBeVisible();
   expect(getCachedOccurrenceEvidence).toHaveBeenCalledWith(
     "identity",
     baseAuth.capability,
     expect.any(AbortSignal),
   );
-  expect(screen.queryByText(/view mounted/)).toBeNull();
+  expect(refreshOccurrenceEvidence).not.toHaveBeenCalled();
+
+  await user.click(screen.getByRole("button", { name: "GBIF occurrences" }));
+  expect(
+    screen.getByText(/123 eligible mapped observations · cache needs review/),
+  ).toBeVisible();
 });
 
 test("session recovery suspends summary loads, preserves valid availability without false unavailability, and refreshes on restore", async () => {
@@ -205,20 +218,21 @@ test("session recovery suspends summary loads, preserves valid availability with
   });
 
   const view = render(
-    mapsElement({ identity, csrfToken: "csrf", onEditRange: vi.fn() }),
+    mapsElement({
+      identity,
+      csrfToken: "csrf",
+      initialLayer: "native-range",
+      onEditRange: vi.fn(),
+    }),
   );
 
   expect(
     await screen.findByText("0 structured entries recorded"),
   ).toBeVisible();
-  expect(
-    screen.getByText("42 eligible mapped observations · saved evidence"),
-  ).toBeVisible();
 
   const callsBeforeLock = vi.mocked(listBotanicalNativeRanges).mock.calls
     .length;
 
-  // Enter locked recovery state: effect must suspend without calling protected reads or clobbering valid summary.
   const lockedState: AuthState = {
     status: "unauthenticated",
     retainedIdentity: {
@@ -229,24 +243,33 @@ test("session recovery suspends summary loads, preserves valid availability with
     message: "Your session expired.",
   };
   view.rerender(
-    mapsElement({ identity, csrfToken: "", onEditRange: vi.fn() }, lockedState),
+    mapsElement(
+      {
+        identity,
+        csrfToken: "",
+        initialLayer: "native-range",
+        onEditRange: vi.fn(),
+      },
+      lockedState,
+    ),
   );
   await Promise.resolve();
   expect(vi.mocked(listBotanicalNativeRanges).mock.calls.length).toBe(
     callsBeforeLock,
   );
   expect(screen.getByText("0 structured entries recorded")).toBeVisible();
-  expect(
-    screen.getByText("42 eligible mapped observations · saved evidence"),
-  ).toBeVisible();
   expect(screen.queryByRole("alert")).toBeNull();
 
-  // Even if an active call rejects locally with AuthRequestLockedError or ApiError(401), valid summary stays preserved.
   vi.mocked(listBotanicalNativeRanges).mockRejectedValueOnce(
     new AuthRequestLockedError(),
   );
   view.rerender(
-    mapsElement({ identity, csrfToken: "csrf-2", onEditRange: vi.fn() }),
+    mapsElement({
+      identity,
+      csrfToken: "csrf-2",
+      initialLayer: "native-range",
+      onEditRange: vi.fn(),
+    }),
   );
   await waitFor(() => {
     expect(vi.mocked(listBotanicalNativeRanges).mock.calls.length).toBe(
@@ -256,15 +279,27 @@ test("session recovery suspends summary loads, preserves valid availability with
   expect(screen.getByText("0 structured entries recorded")).toBeVisible();
   expect(screen.queryByRole("alert")).toBeNull();
 
-  // Explicit 401 calls sessionExpired() without clobbering previously valid summary, then unlock refreshes to 1 entry.
   vi.mocked(listBotanicalNativeRanges)
     .mockRejectedValueOnce(new ApiError(401))
     .mockResolvedValueOnce([{ id: "r1" }] as never);
   view.rerender(
-    mapsElement({ identity, csrfToken: "", onEditRange: vi.fn() }, lockedState),
+    mapsElement(
+      {
+        identity,
+        csrfToken: "",
+        initialLayer: "native-range",
+        onEditRange: vi.fn(),
+      },
+      lockedState,
+    ),
   );
   view.rerender(
-    mapsElement({ identity, csrfToken: "csrf-3", onEditRange: vi.fn() }),
+    mapsElement({
+      identity,
+      csrfToken: "csrf-3",
+      initialLayer: "native-range",
+      onEditRange: vi.fn(),
+    }),
   );
   await waitFor(() => {
     expect(sessionExpired).toHaveBeenCalledTimes(1);
@@ -272,12 +307,24 @@ test("session recovery suspends summary loads, preserves valid availability with
   expect(screen.getByText("0 structured entries recorded")).toBeVisible();
   expect(screen.queryByRole("alert")).toBeNull();
 
-  // After reauth cycle completes cleanly, fresh data loads.
   view.rerender(
-    mapsElement({ identity, csrfToken: "", onEditRange: vi.fn() }, lockedState),
+    mapsElement(
+      {
+        identity,
+        csrfToken: "",
+        initialLayer: "native-range",
+        onEditRange: vi.fn(),
+      },
+      lockedState,
+    ),
   );
   view.rerender(
-    mapsElement({ identity, csrfToken: "csrf-4", onEditRange: vi.fn() }),
+    mapsElement({
+      identity,
+      csrfToken: "csrf-4",
+      initialLayer: "native-range",
+      onEditRange: vi.fn(),
+    }),
   );
   expect(await screen.findByText("1 structured entry recorded")).toBeVisible();
   expect(screen.queryByRole("alert")).toBeNull();

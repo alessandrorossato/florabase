@@ -33,10 +33,12 @@ function apiErrorMessage(error: unknown, fallback: string): string {
 
 export function TaxonomyRecheckDialog({
   scope,
+  identityIds,
   onClose,
   onApplied,
 }: {
   scope: RecheckScope;
+  identityIds?: string[];
   onClose: () => void;
   onApplied?: () => void;
 }) {
@@ -46,7 +48,8 @@ export function TaxonomyRecheckDialog({
     auth.state.status === "authenticated" && capability.isAuthorized();
 
   const [runId, setRunId] = useState(0);
-  const requestKey = `${scope}:${String(runId)}`;
+  const identityIdsKey = identityIds ? identityIds.join(",") : "";
+  const requestKey = `${scope}:${identityIdsKey}:${String(runId)}`;
   const [previewState, setPreviewState] = useState<{
     key: string;
     data?: RecheckPreviewResponse;
@@ -68,7 +71,11 @@ export function TaxonomyRecheckDialog({
     if (!authorized) return;
     const controller = new AbortController();
 
-    void previewTaxonomyRecheck({ scope }, capability, controller.signal)
+    void previewTaxonomyRecheck(
+      identityIds ? { scope, identity_ids: identityIds } : { scope },
+      capability,
+      controller.signal,
+    )
       .then((data) => {
         if (controller.signal.aborted) return;
         setPreviewState({ key: requestKey, data });
@@ -90,7 +97,7 @@ export function TaxonomyRecheckDialog({
     return () => {
       controller.abort();
     };
-  }, [authorized, capability, scope, requestKey, sessionExpired]);
+  }, [authorized, capability, identityIds, scope, requestKey, sessionExpired]);
 
   const currentPreview = previewState?.key === requestKey ? previewState : null;
   const loading = authorized && currentPreview === null;

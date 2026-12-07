@@ -28,7 +28,6 @@ import { SavedViews } from "../saved-views/SavedViews";
 import { useDirectoryView } from "../saved-views/useDirectoryView";
 import { IdentityMaps } from "./IdentityMaps";
 import { IdentityMedia } from "./IdentityMedia";
-import { IdentityReferenceSummary } from "./IdentityReferenceSummary";
 import { IdentitySourceAction } from "./IdentitySourceAction";
 import { IdentityTaskLink } from "./IdentityTaskLink";
 import { WfoNameInput } from "./WfoNameInput";
@@ -36,8 +35,10 @@ import "./botanical-identities.css";
 import { identityDirectory } from "./identityNavigation";
 import {
   identityAnchor,
+  identityCollectionFilter,
+  identityMapLayer,
   identitySection,
-  identitySections,
+  type IdentityCollectionFilter,
   type IdentitySection,
 } from "./identitySections";
 
@@ -54,19 +55,26 @@ import {
   extractApiConflictDetail,
   type DeleteRefusalBlocker,
 } from "../components/deleteRefusal";
+import {
+  FactsList,
+  NotRecordedInline,
+  RecordHeader,
+  RecordTable,
+  RecordTabs,
+  type RecordStatItem,
+} from "../components/detail";
 import { BotanicalNativeRangeManager } from "../botanical-profiles/BotanicalNativeRangeManager";
 import { BotanicalProfilePanel } from "../botanical-profiles/BotanicalProfilePanel";
+import {
+  getBotanicalProfile,
+  listBotanicalNativeRanges,
+} from "../botanical-profiles/api";
 import {
   getIdentityCollection,
   type BotanicalIdentityCollectionResponse,
 } from "../collection/api";
-import {
-  Breadcrumbs,
-  DetailHeader,
-  DetailPage,
-  DetailTabs,
-  DetailLoading,
-} from "../components/CollectionUI";
+import { DetailLoading, DetailPage } from "../components/CollectionUI";
+import { LifecycleStatus } from "../components/WorkspaceUI";
 import { FieldHelp } from "../components/ContextualHelp";
 import {
   DirectorySearch,
@@ -82,6 +90,8 @@ import { BotanicalIdentityCover } from "../photos/BotanicalIdentityCover";
 import { PhotoDialog } from "../photos/PhotosSection";
 import { getSystemReferences } from "../settings/api";
 import { IdentityTaxonomyPanel } from "../taxonomy/IdentityTaxonomyPanel";
+import { TaxonomyRecheckDialog } from "../taxonomy/TaxonomyRecheckDialog";
+import { getIdentityTaxonomy, type IdentityTaxonomy } from "../taxonomy/api";
 import { taxonomyReturnHash } from "../taxonomy/state";
 import { ExternalBotanicalDataPanel } from "./ExternalBotanicalDataPanel";
 import { IdentityReconciliationPanel } from "./IdentityReconciliationPanel";
@@ -103,8 +113,12 @@ import {
 } from "./api";
 import { getT } from "../i18n";
 import { botanicalIdentitiesCatalog } from "../i18n/catalogs/botanicalIdentities";
-import { formatDateTime } from "../i18n/format";
+import { formatDateTime, formatPartialDate } from "../i18n/format";
 const t = getT(botanicalIdentitiesCatalog);
+
+function pushHash(hash: string) {
+  window.location.hash = hash;
+}
 
 type DirectoryState =
   | { status: "loading" }
@@ -148,8 +162,22 @@ function IdentityDetails({
   const [tab, setTab] = useState<IdentityTab>(() =>
     identitySection(initialTab),
   );
+  const [collectionFilter, setCollectionFilter] =
+    useState<IdentityCollectionFilter>(() =>
+      identityCollectionFilter(initialTab),
+    );
+  const [mapLayer, setMapLayer] = useState<
+    "origins" | "native-range" | "occurrences" | undefined
+  >(() => identityMapLayer(initialTab));
   const [lastRouteTab, setLastRouteTab] = useState(initialTab);
   const [editorSection, setEditorSection] = useState("identity");
+  const [recheckOpen, setRecheckOpen] = useState(false);
+  const [taxonomyAttempt, setTaxonomyAttempt] = useState(0);
+  const [overviewMeta, setOverviewMeta] = useState<{
+    taxonomy: IdentityTaxonomy | null;
+    description: string | null;
+    nativeRangeCount: number | null;
+  } | null>(null);
   const [collection, setCollection] = useState<
     | { status: "idle" }
     | { status: "loading" }
@@ -160,7 +188,7 @@ function IdentityDetails({
   const [collectionAttempt, setCollectionAttempt] = useState(0);
   const [editing, setEditing] = useState(initialTab === "edit");
   const [saving, setSaving] = useState(false);
-  const editTrigger = useRef<HTMLButtonElement>(null);
+  const editTrigger = useRef<HTMLButtonElement | null>(null);
   const editPanel = useRef<HTMLFormElement>(null);
   const editorContainer = useRef<HTMLElement>(null);
   const sectionStates = useRef<
@@ -231,7 +259,13 @@ function IdentityDetails({
         cultivar_name: identity.cultivar_name ?? "",
         common_name: identity.common_name ?? "",
       });
-    } else if (initialTab !== "edit") setTab(identitySection(initialTab));
+    } else if (initialTab !== "edit") {
+      setTab(identitySection(initialTab));
+      const nextFilter = identityCollectionFilter(initialTab);
+      if (nextFilter !== "all") setCollectionFilter(nextFilter);
+      const nextMapLayer = identityMapLayer(initialTab);
+      if (nextMapLayer) setMapLayer(nextMapLayer);
+    }
   }
 
   const isDirty = () =>
@@ -252,7 +286,13 @@ function IdentityDetails({
       setEditing(false);
       sectionStates.current = {};
       setMutationError(null);
-      if (!edit.modal) selectTab(tab);
+      if (!edit.modal) {
+        const params = new URLSearchParams();
+        if (tab !== "overview") params.set("tab", tab);
+        if (taxonomyReturn) params.set("taxonomy_return", taxonomyReturn);
+        const query = params.toString();
+        pushHash(`#/identities/${identity.id}${query ? `?${query}` : ""}`);
+      }
     },
   });
   useEffect(() => {
@@ -274,7 +314,7 @@ function IdentityDetails({
   useEffect(() => {
     if (
       !authorized ||
-      !["overview", "media", "history"].includes(tab) ||
+      !["overview", "collection", "photos", "activity"].includes(tab) ||
       loadedCollectionIdentity.current === identity.id
     )
       return;
@@ -282,6 +322,7 @@ function IdentityDetails({
     setCollection({ status: "loading" });
     void getIdentityCollection(identity.id, capability, controller.signal)
       .then((value) => {
+        if (!Array.isArray(value.seed_lots)) return;
         loadedCollectionIdentity.current = identity.id;
         setCollection({ status: "ready", value });
       })
@@ -303,6 +344,55 @@ function IdentityDetails({
     identity.id,
     tab,
     collectionAttempt,
+    sessionExpired,
+  ]);
+
+  useEffect(() => {
+    if (!authorized) return;
+    const controller = new AbortController();
+    void Promise.allSettled([
+      getIdentityTaxonomy(identity.id, capability, controller.signal),
+      getBotanicalProfile(identity.id, capability, controller.signal),
+      listBotanicalNativeRanges(identity.id, capability, controller.signal),
+    ]).then(([taxonomy, profile, ranges]) => {
+      if (controller.signal.aborted) return;
+      for (const result of [taxonomy, profile, ranges]) {
+        if (
+          result.status === "rejected" &&
+          result.reason instanceof ApiError &&
+          result.reason.status === 401
+        ) {
+          sessionExpired();
+          return;
+        }
+      }
+      if (
+        [taxonomy, profile, ranges].some(
+          (result) =>
+            result.status === "rejected" &&
+            isExpectedAuthCancellation(result.reason),
+        )
+      )
+        return;
+      setOverviewMeta({
+        taxonomy: taxonomy.status === "fulfilled" ? taxonomy.value : null,
+        description:
+          profile.status === "fulfilled"
+            ? (profile.value.description ?? null)
+            : null,
+        nativeRangeCount:
+          ranges.status === "fulfilled" ? ranges.value.length : null,
+      });
+    });
+    return () => {
+      controller.abort();
+    };
+  }, [
+    authorized,
+    capability,
+    identity.id,
+    identity.updated_at,
+    taxonomyAttempt,
     sessionExpired,
   ]);
 
@@ -407,11 +497,25 @@ function IdentityDetails({
     : "";
   const selectTab = (next: IdentityTab) => {
     setTab(next);
-    const params = new URLSearchParams({ tab: next });
+    const params = new URLSearchParams();
+    if (next !== "overview") params.set("tab", next);
     if (taxonomyReturn) params.set("taxonomy_return", taxonomyReturn);
-    window.location.hash = `#/identities/${identity.id}?${params}`;
+    const query = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      `#/identities/${identity.id}${query ? `?${query}` : ""}`,
+    );
   };
-  const openIdentityEditor = (section = "identity") => {
+  const openCollectionFilter = (kind: IdentityCollectionFilter) => {
+    setCollectionFilter(kind);
+    selectTab("collection");
+  };
+  const openIdentityEditor = (
+    section = "identity",
+    trigger?: HTMLButtonElement | null,
+  ) => {
+    if (trigger) editTrigger.current = trigger;
     setEditorSection(section);
     setEditForm({
       scientific_name: identity.scientific_name,
@@ -424,127 +528,150 @@ function IdentityDetails({
     setEditing(true);
     edit.open(`#/identities/${identity.id}?tab=edit`);
   };
-  const identityActions = (
-    <div className="actions identity-header-actions">
-      <OverflowMenu
-        label={t("botanicalIdentityScreen.addToCollection")}
-        ariaLabel={t("botanicalIdentityScreen.addToCollectionPlain")}
-      >
-        <div className="identity-add-items">
-          <IdentityTaskLink
-            href={`#/seeds?action=create&identity=${identity.id}`}
-          >
-            {t("botanicalIdentityScreen.addSeedLot")}
-          </IdentityTaskLink>
-          <IdentityTaskLink href={`#/cuttings/new?identity=${identity.id}`}>
-            {t("botanicalIdentityScreen.addCuttings")}
-          </IdentityTaskLink>
-          <button
-            type="button"
-            className="button--quiet"
-            onClick={() => {
-              setSourceAction("sowing");
-            }}
-          >
-            {t("botanicalIdentityScreen.startSowing")}
-          </button>
-          <IdentityTaskLink
-            href={`#/plants?action=create&identity=${identity.id}&kind=plant`}
-          >
-            {t("botanicalIdentityScreen.addPlant")}
-          </IdentityTaskLink>
-          <IdentityTaskLink
-            href={`#/plants?action=create&identity=${identity.id}&kind=group`}
-          >
-            {t("botanicalIdentityScreen.addPlantGroup")}
-          </IdentityTaskLink>
-          <button
-            type="button"
-            className="button--quiet"
-            onClick={() => {
-              setSourceAction("harvest");
-            }}
-          >
-            {t("botanicalIdentityScreen.recordHarvest")}
-          </button>
-        </div>
-      </OverflowMenu>
-      <ActionButton
-        aria-label={t("botanicalIdentityScreen.editBotanicalIdentity")}
-        icon="edit"
-        className="button--secondary"
-        ref={editTrigger}
-        type="button"
-        onClick={() => {
-          openIdentityEditor();
-        }}
-      >
-        <span className="identity-edit-label--full">
-          {t("botanicalIdentityScreen.editBotanicalIdentity")}
-        </span>
-        <span className="identity-edit-label--short">
-          {t("botanicalIdentityScreen.edit")}
-        </span>
-      </ActionButton>
-    </div>
+
+  const hasActiveSeed = Boolean(
+    counts?.seed_lots.some((lot) => lot.lifecycle === "active"),
   );
+  const collectionTotal = counts
+    ? counts.seed_lots.length +
+      counts.sowings.length +
+      counts.plants.length +
+      counts.plant_groups.length +
+      counts.harvests.length
+    : undefined;
+  const taxonomyLink = overviewMeta?.taxonomy?.link ?? null;
+  const taxonomyFamily = taxonomyLink?.evidence.classification.find(
+    (taxon) => taxon.rank.toLowerCase() === "family",
+  )?.scientific_name;
+  const taxonomyAuthorship = taxonomyLink?.evidence.taxon.authorship ?? null;
+
+  const headerPrimaryAction = hasActiveSeed ? (
+    <button
+      type="button"
+      onClick={() => {
+        setSourceAction("sowing");
+      }}
+    >
+      {t("botanicalIdentityScreen.startSowing")}
+    </button>
+  ) : (
+    <OverflowMenu
+      label={t("botanicalIdentityScreen.addToCollection")}
+      ariaLabel={t("botanicalIdentityScreen.addToCollectionPlain")}
+    >
+      <div className="identity-add-items">
+        <IdentityTaskLink
+          href={`#/seeds?action=create&identity=${identity.id}`}
+        >
+          {t("botanicalIdentityScreen.addSeedLot")}
+        </IdentityTaskLink>
+        <IdentityTaskLink href={`#/cuttings/new?identity=${identity.id}`}>
+          {t("botanicalIdentityScreen.addCuttings")}
+        </IdentityTaskLink>
+        <button
+          type="button"
+          className="button--quiet"
+          onClick={() => {
+            setSourceAction("sowing");
+          }}
+        >
+          {t("botanicalIdentityScreen.startSowing")}
+        </button>
+        <IdentityTaskLink
+          href={`#/plants?action=create&identity=${identity.id}&kind=plant`}
+        >
+          {t("botanicalIdentityScreen.addPlant")}
+        </IdentityTaskLink>
+        <IdentityTaskLink
+          href={`#/plants?action=create&identity=${identity.id}&kind=group`}
+        >
+          {t("botanicalIdentityScreen.addPlantGroup")}
+        </IdentityTaskLink>
+        <button
+          type="button"
+          className="button--quiet"
+          onClick={() => {
+            setSourceAction("harvest");
+          }}
+        >
+          {t("botanicalIdentityScreen.recordHarvest")}
+        </button>
+      </div>
+    </OverflowMenu>
+  );
+
+  const headerStats: RecordStatItem[] = counts
+    ? [
+        {
+          id: "seeds",
+          label: t("botanicalIdentityScreen.seedLots"),
+          value: String(counts.seed_lots.length),
+          sublabel: t("botanicalIdentityScreen.active", {
+            active: String(
+              counts.seed_lots.filter((r) => r.lifecycle === "active").length,
+            ),
+          }),
+          onClick: () => {
+            openCollectionFilter("seeds");
+          },
+        },
+        {
+          id: "sowings",
+          label: t("botanicalIdentityScreen.sowings"),
+          value: String(counts.sowings.length),
+          sublabel: t("botanicalIdentityScreen.active", {
+            active: String(
+              counts.sowings.filter((r) => r.lifecycle === "active").length,
+            ),
+          }),
+          onClick: () => {
+            openCollectionFilter("sowings");
+          },
+        },
+        {
+          id: "plants",
+          label: t("botanicalIdentityScreen.plants"),
+          value: String(counts.plants.length),
+          sublabel: t("botanicalIdentityScreen.active", {
+            active: String(
+              counts.plants.filter((r) => r.lifecycle === "active").length,
+            ),
+          }),
+          onClick: () => {
+            openCollectionFilter("plants");
+          },
+        },
+        {
+          id: "groups",
+          label: t("botanicalIdentityScreen.plantGroups"),
+          value: String(counts.plant_groups.length),
+          sublabel: t("botanicalIdentityScreen.active", {
+            active: String(
+              counts.plant_groups.filter((r) => r.lifecycle === "active")
+                .length,
+            ),
+          }),
+          onClick: () => {
+            openCollectionFilter("groups");
+          },
+        },
+        {
+          id: "harvests",
+          label: t("botanicalIdentityScreen.harvests"),
+          value: String(counts.harvests.length),
+          onClick: () => {
+            openCollectionFilter("harvests");
+          },
+        },
+      ]
+    : [];
+
   return (
     <DetailPage
       as="section"
       aria-labelledby="identity-summary-title"
-      className={`identity-detail-stack${editing ? " identity-detail-stack--editing" : ""}`}
+      className={`identity-detail-stack record-detail-shell${editing ? " identity-detail-stack--editing" : ""}`}
     >
-      <Breadcrumbs
-        items={[
-          {
-            label: t("botanicalIdentityScreen.botanicalIdentities"),
-            href: directoryHref,
-          },
-          { label: identity.display_label },
-        ]}
-      />
-      {taxonomyReturn && (
-        <a className="identity-taxonomy-return" href={taxonomyReturn}>
-          {t("botanicalIdentityScreen.returnToTaxonomy")}
-        </a>
-      )}
-      {!(editing && !edit.modal) && (
-        <nav
-          aria-label={t("botanicalIdentityScreen.adjacentBotanicalIdentities")}
-          className="identity-record-navigation"
-        >
-          {adjacent.previous ? (
-            <a
-              title={adjacent.previous.display_label}
-              aria-label={t("botanicalIdentityScreen.previousIdentity", {
-                display_label: adjacent.previous.display_label,
-              })}
-              href={`#/identities/${adjacent.previous.id}?tab=${tab}${taxonomyContext}`}
-            >
-              {t("botanicalIdentityScreen.previous")}{" "}
-              <span className="identity-record-navigation__name">
-                · <IdentityName identity={adjacent.previous} />
-              </span>
-            </a>
-          ) : (
-            <span />
-          )}
-          {adjacent.next && (
-            <a
-              title={adjacent.next.display_label}
-              aria-label={t("botanicalIdentityScreen.nextIdentity", {
-                display_label: adjacent.next.display_label,
-              })}
-              href={`#/identities/${adjacent.next.id}?tab=${tab}${taxonomyContext}`}
-            >
-              {t("botanicalIdentityScreen.next")}{" "}
-              <span className="identity-record-navigation__name">
-                · <IdentityName identity={adjacent.next} />
-              </span>
-            </a>
-          )}
-        </nav>
-      )}
       {sourceAction && (
         <IdentitySourceAction
           key={sourceAction}
@@ -556,787 +683,1144 @@ function IdentityDetails({
           }}
         />
       )}
-      <div className="identity-detail-layout">
-        <DetailHeader
-          eyebrow={t("botanicalIdentityScreen.botanicalIdentity")}
-          title={<IdentityName identity={identity} />}
-          titleId="identity-summary-title"
-          headingRef={titleRef}
-          visual={
-            <a
-              className="identity-header-visual"
-              href={`#/identities/${identity.id}?tab=media`}
-              aria-label={t("botanicalIdentityScreen.viewIdentityMedia")}
-            >
-              <IdentityImage identity={identity} />
-            </a>
-          }
-          secondary={
-            identity.common_name ||
-            (identity.synonyms?.length ?? 0) > 0 ||
-            (wcvpReady && identity.needs_enrichment_review) ? (
-              <>
-                {wcvpReady && identity.needs_enrichment_review && (
-                  <p className="identity-header-review-badge">
-                    <span
-                      className="identity-review-badge"
-                      title={t(
-                        "botanicalIdentityScreen.needsEnrichmentReviewHint",
-                      )}
-                    >
-                      {t("botanicalIdentityScreen.needsReview")}
-                    </span>
-                  </p>
-                )}
-                {identity.common_name && (
-                  <p className="entity-common-name">{identity.common_name}</p>
-                )}
-                {identity.synonyms && identity.synonyms.length > 0 && (
-                  <p className="identity-header-synonyms field-help">
-                    {t("botanicalIdentityScreen.synonymsFormerNames")}{" "}
-                    {identity.synonyms.slice(0, 3).map((name, idx) => (
-                      <span key={`${name}-${String(idx)}`}>
-                        {idx > 0 ? ", " : ""}
-                        <em>{name}</em>
-                      </span>
-                    ))}
-                    {identity.synonyms.length > 3
-                      ? t("botanicalIdentityScreen.more", {
-                          value: String(identity.synonyms.length - 3),
-                        })
-                      : ""}
-                  </p>
-                )}
-              </>
-            ) : undefined
-          }
-          primaryActions={
-            !(editing && !edit.modal) ? identityActions : undefined
-          }
+      {recheckOpen && (
+        <TaxonomyRecheckDialog
+          scope="all"
+          identityIds={[identity.id]}
+          onClose={() => {
+            setRecheckOpen(false);
+          }}
+          onApplied={() => {
+            setTaxonomyAttempt((n) => n + 1);
+            void getBotanicalIdentity(identity.id, capability)
+              .then((refreshed) => onSaved(refreshed))
+              .catch(() => undefined);
+          }}
         />
-        <div className="identity-detail-main">
-          {identity.merged_into_id && (
-            <div className="notice" role="status">
-              <p>
-                {t.rich(
-                  "botanicalIdentityScreen.thisBotanicalIdentityHasBeen",
+      )}
+      <RecordHeader
+        breadcrumbs={[
+          {
+            label: t("botanicalIdentityScreen.explore"),
+            href: "#/explore",
+          },
+          {
+            label: t("botanicalIdentityScreen.botanicalIdentities"),
+            href: directoryHref,
+          },
+          { label: identity.display_label },
+        ]}
+        navControls={
+          !(editing && !edit.modal) ? (
+            <div className="identity-nav-controls">
+              {taxonomyReturn && (
+                <a className="identity-taxonomy-return" href={taxonomyReturn}>
+                  {t("botanicalIdentityScreen.returnToTaxonomy")}
+                </a>
+              )}
+              {(adjacent.previous ?? adjacent.next) && (
+                <nav
+                  aria-label={t(
+                    "botanicalIdentityScreen.adjacentBotanicalIdentities",
+                  )}
+                  className="identity-record-navigation"
+                >
+                  {adjacent.previous ? (
+                    <a
+                      title={adjacent.previous.display_label}
+                      aria-label={t(
+                        "botanicalIdentityScreen.previousIdentity",
+                        {
+                          display_label: adjacent.previous.display_label,
+                        },
+                      )}
+                      href={`#/identities/${adjacent.previous.id}?tab=${tab}${taxonomyContext}`}
+                    >
+                      {t("botanicalIdentityScreen.previous")}{" "}
+                      <span className="identity-record-navigation__name">
+                        · <IdentityName identity={adjacent.previous} />
+                      </span>
+                    </a>
+                  ) : (
+                    <span />
+                  )}
+                  {adjacent.next && (
+                    <a
+                      title={adjacent.next.display_label}
+                      aria-label={t("botanicalIdentityScreen.nextIdentity", {
+                        display_label: adjacent.next.display_label,
+                      })}
+                      href={`#/identities/${adjacent.next.id}?tab=${tab}${taxonomyContext}`}
+                    >
+                      {t("botanicalIdentityScreen.next")}{" "}
+                      <span className="identity-record-navigation__name">
+                        · <IdentityName identity={adjacent.next} />
+                      </span>
+                    </a>
+                  )}
+                </nav>
+              )}
+            </div>
+          ) : undefined
+        }
+        kindLabel={t("botanicalIdentityScreen.botanicalIdentity")}
+        title={<IdentityName identity={identity} />}
+        titleId="identity-summary-title"
+        headingRef={titleRef}
+        collapsed={tab !== "overview" && !editing}
+        thumbnail={
+          <a
+            className="identity-header-visual"
+            href={`#/identities/${identity.id}?tab=photos`}
+            aria-label={t("botanicalIdentityScreen.viewIdentityMedia")}
+            onClick={(event) => {
+              event.preventDefault();
+              selectTab("photos");
+            }}
+          >
+            <IdentityImage identity={identity} />
+          </a>
+        }
+        status={
+          wcvpReady && identity.needs_enrichment_review ? (
+            <span
+              className="identity-review-badge"
+              title={t("botanicalIdentityScreen.needsEnrichmentReviewHint")}
+            >
+              {t("botanicalIdentityScreen.needsReview")}
+            </span>
+          ) : taxonomyLink && !taxonomyLink.stale ? (
+            <span className="record-header__meta-chip">
+              {t("botanicalIdentityScreen.wfoLinked")}
+            </span>
+          ) : undefined
+        }
+        subtitle={taxonomyFamily ? <span>{taxonomyFamily}</span> : undefined}
+        primaryAction={
+          !(editing && !edit.modal) ? headerPrimaryAction : undefined
+        }
+        actions={
+          !(editing && !edit.modal)
+            ? [
+                {
+                  id: "add-seed",
+                  label: t("botanicalIdentityScreen.addSeedLot"),
+                  href: `#/seeds?action=create&identity=${identity.id}`,
+                },
+                {
+                  id: "add-cuttings",
+                  label: t("botanicalIdentityScreen.addCuttings"),
+                  href: `#/cuttings/new?identity=${identity.id}`,
+                },
+                {
+                  id: "start-sowing",
+                  label: t("botanicalIdentityScreen.startSowing"),
+                  onSelect: () => {
+                    setSourceAction("sowing");
+                  },
+                },
+                {
+                  id: "add-plant",
+                  label: t("botanicalIdentityScreen.addPlant"),
+                  href: `#/plants?action=create&identity=${identity.id}&kind=plant`,
+                },
+                {
+                  id: "add-group",
+                  label: t("botanicalIdentityScreen.addPlantGroup"),
+                  href: `#/plants?action=create&identity=${identity.id}&kind=group`,
+                },
+                {
+                  id: "record-harvest",
+                  label: t("botanicalIdentityScreen.recordHarvest"),
+                  onSelect: () => {
+                    setSourceAction("harvest");
+                  },
+                },
+                {
+                  id: "recheck-taxonomy",
+                  label: t("botanicalIdentityScreen.recheckTaxonomy"),
+                  icon: "refresh",
+                  onSelect: () => {
+                    setRecheckOpen(true);
+                  },
+                },
+                {
+                  id: "edit",
+                  label: t("botanicalIdentityScreen.editBotanicalIdentity"),
+                  icon: "edit",
+                  onSelect: (trigger) => {
+                    openIdentityEditor("identity", trigger);
+                  },
+                },
+              ]
+            : []
+        }
+        deleteAction={
+          !(editing && !edit.modal)
+            ? {
+                id: "delete",
+                label: t("botanicalIdentityScreen.deleteBotanicalIdentity"),
+                danger: true,
+                onSelect: () => {
+                  setMutationError(null);
+                  setDeleteError(null);
+                  setDeleteBlockers([]);
+                  setConfirmDelete(true);
+                },
+              }
+            : null
+        }
+        stats={headerStats}
+      />
+      <div className="identity-detail-main">
+        {identity.merged_into_id && (
+          <div className="notice" role="status">
+            <p>
+              {t.rich("botanicalIdentityScreen.thisBotanicalIdentityHasBeen", {
+                a: (chunks) => (
+                  <a href={`#/identities/${identity.merged_into_id ?? ""}`}>
+                    {chunks}
+                  </a>
+                ),
+              })}
+            </p>
+          </div>
+        )}
+        {mutationError && !editing && (
+          <div className="notice notice--error" role="alert">
+            {mutationError}
+          </div>
+        )}
+        {editing && (
+          <EditWorkspace
+            modal={edit.modal}
+            title={t("botanicalIdentityScreen.editBotanicalIdentity")}
+            onClose={() => {
+              edit.close();
+            }}
+            returnFocusTo={editTrigger}
+          >
+            <section
+              className="identity-editor"
+              ref={editorContainer}
+              aria-label={t(
+                "botanicalIdentityScreen.editBotanicalIdentityDisplayLabel",
+                { display_label: identity.display_label },
+              )}
+            >
+              <div className="identity-editor-heading">
+                <div>
+                  <p
+                    className="identity-editor-context"
+                    title={identity.display_label}
+                  >
+                    {t("botanicalIdentityScreen.editing")}{" "}
+                    <IdentityName identity={identity} />
+                  </p>
+                  <h3>{t("botanicalIdentityScreen.editBotanicalIdentity")}</h3>
+                </div>
+                <button
+                  type="button"
+                  className="button--secondary"
+                  disabled={saving}
+                  onClick={() => {
+                    edit.close();
+                  }}
+                >
+                  {t("botanicalIdentityScreen.closeEditor")}
+                </button>
+              </div>
+              {mutationError && (
+                <div className="notice notice--error" role="alert">
+                  {mutationError}
+                </div>
+              )}
+              {savedMessage && <p role="status">{savedMessage}</p>}
+              <p className="field-help">
+                {t("botanicalIdentityScreen.eachSectionKeepsItsOwn")}
+              </p>
+              <FormSections
+                initialPanelId={editorSection}
+                mode="edit"
+                error={editErrors.length ? { messages: editErrors } : undefined}
+                errorFields={[
                   {
-                    a: (chunks) => (
-                      <a href={`#/identities/${identity.merged_into_id ?? ""}`}>
-                        {chunks}
-                      </a>
+                    match: /scientific name/i,
+                    selector: "#edit-scientific-name",
+                  },
+                  { match: /cultivar/i, selector: "#edit-cultivar-name" },
+                  { match: /common name/i, selector: "#edit-common-name" },
+                ]}
+                label={t(
+                  "botanicalIdentityScreen.botanicalIdentityEditSections",
+                )}
+                disabled={saving}
+                panels={[
+                  {
+                    id: "identity",
+                    label: t("botanicalIdentityScreen.identity"),
+                    content: (
+                      <div className="field--full">
+                        <form
+                          className="identity-form"
+                          ref={editPanel}
+                          aria-busy={saving}
+                          onSubmit={(event) => void saveEdit(event)}
+                        >
+                          <FormSection
+                            title={t("botanicalIdentityScreen.botanicalName")}
+                          >
+                            <div className="field field--full">
+                              <FieldLabel
+                                required
+                                htmlFor="edit-scientific-name"
+                              >
+                                {t("botanicalIdentityScreen.scientificName")}
+                              </FieldLabel>
+                              <input
+                                aria-invalid={
+                                  Boolean(editFieldError("Scientific name")) ||
+                                  undefined
+                                }
+                                aria-describedby={
+                                  editFieldError("Scientific name")
+                                    ? "edit-identity-help edit-scientific-name-error"
+                                    : "edit-identity-help"
+                                }
+                                id="edit-scientific-name"
+                                disabled={saving}
+                                required
+                                maxLength={255}
+                                value={editForm.scientific_name}
+                                onChange={(event) => {
+                                  const scientificName =
+                                    event.currentTarget.value;
+                                  setEditForm((value) => ({
+                                    ...value,
+                                    scientific_name: scientificName,
+                                  }));
+                                }}
+                              />
+                              <FieldHelp id="edit-identity-help">
+                                {t(
+                                  "botanicalIdentityScreen.thisStableCollectionLocalIdentity",
+                                )}
+                              </FieldHelp>
+                              {editFieldError(
+                                t("botanicalIdentityScreen.scientificName"),
+                              ) && (
+                                <p
+                                  className="field-error"
+                                  id="edit-scientific-name-error"
+                                >
+                                  {editFieldError(
+                                    t("botanicalIdentityScreen.scientificName"),
+                                  )}
+                                </p>
+                              )}
+                            </div>
+                            <div className="field">
+                              <label htmlFor="edit-cultivar-name">
+                                {t("botanicalIdentityScreen.cultivar")}
+                              </label>
+                              <input
+                                id="edit-cultivar-name"
+                                aria-invalid={
+                                  Boolean(editFieldError("Cultivar")) ||
+                                  undefined
+                                }
+                                aria-describedby={
+                                  editFieldError("Cultivar")
+                                    ? "edit-cultivar-name-error"
+                                    : undefined
+                                }
+                                disabled={saving}
+                                maxLength={120}
+                                value={editForm.cultivar_name}
+                                onChange={(event) => {
+                                  const cultivarName =
+                                    event.currentTarget.value;
+                                  setEditForm((value) => ({
+                                    ...value,
+                                    cultivar_name: cultivarName,
+                                  }));
+                                }}
+                              />
+                              {editFieldError(
+                                t("botanicalIdentityScreen.cultivar"),
+                              ) && (
+                                <p
+                                  className="field-error"
+                                  id="edit-cultivar-name-error"
+                                >
+                                  {editFieldError(
+                                    t("botanicalIdentityScreen.cultivar"),
+                                  )}
+                                </p>
+                              )}
+                            </div>
+                            <div className="field">
+                              <label htmlFor="edit-common-name">
+                                {t("botanicalIdentityScreen.commonName")}
+                              </label>
+                              <input
+                                id="edit-common-name"
+                                aria-invalid={
+                                  Boolean(editFieldError("Common name")) ||
+                                  undefined
+                                }
+                                aria-describedby={
+                                  editFieldError("Common name")
+                                    ? "edit-common-name-error"
+                                    : undefined
+                                }
+                                disabled={saving}
+                                maxLength={160}
+                                value={editForm.common_name}
+                                onChange={(event) => {
+                                  const commonName = event.currentTarget.value;
+                                  setEditForm((value) => ({
+                                    ...value,
+                                    common_name: commonName,
+                                  }));
+                                }}
+                              />
+                              {editFieldError(
+                                t("botanicalIdentityScreen.commonName"),
+                              ) && (
+                                <p
+                                  className="field-error"
+                                  id="edit-common-name-error"
+                                >
+                                  {editFieldError(
+                                    t("botanicalIdentityScreen.commonName"),
+                                  )}
+                                </p>
+                              )}
+                            </div>
+                          </FormSection>
+                          <FormActions>
+                            <button
+                              className="button--secondary"
+                              type="button"
+                              disabled={saving}
+                              onClick={() => {
+                                setEditForm({
+                                  scientific_name: identity.scientific_name,
+                                  cultivar_name: identity.cultivar_name ?? "",
+                                  common_name: identity.common_name ?? "",
+                                });
+                                setEditErrors([]);
+                                setMutationError(null);
+                              }}
+                            >
+                              {t(
+                                "botanicalIdentityScreen.resetIdentityChanges",
+                              )}
+                            </button>
+                            <button type="submit" disabled={saving}>
+                              {saving
+                                ? t("botanicalIdentityScreen.saving")
+                                : t("botanicalIdentityScreen.saveChanges")}
+                            </button>
+                          </FormActions>
+                        </form>
+                      </div>
                     ),
                   },
-                )}
-              </p>
-            </div>
-          )}
-          {mutationError && !editing && (
-            <div className="notice notice--error" role="alert">
-              {mutationError}
-            </div>
-          )}
-          {editing && (
-            <EditWorkspace
-              modal={edit.modal}
-              title={t("botanicalIdentityScreen.editBotanicalIdentity")}
-              onClose={() => {
-                edit.close();
-              }}
-              returnFocusTo={editTrigger}
-            >
-              <section
-                className="identity-editor"
-                ref={editorContainer}
-                aria-label={t(
-                  "botanicalIdentityScreen.editBotanicalIdentityDisplayLabel",
-                  { display_label: identity.display_label },
-                )}
-              >
-                <div className="identity-editor-heading">
-                  <div>
-                    <p
-                      className="identity-editor-context"
-                      title={identity.display_label}
-                    >
-                      {t("botanicalIdentityScreen.editing")}{" "}
-                      <IdentityName identity={identity} />
-                    </p>
-                    <h3>
-                      {t("botanicalIdentityScreen.editBotanicalIdentity")}
-                    </h3>
-                  </div>
+                  {
+                    id: "reference",
+                    label: t("botanicalIdentityScreen.reference"),
+                    content: (
+                      <div className="field--full">
+                        <BotanicalProfilePanel
+                          identityId={identity.id}
+                          includeNativeRange={false}
+                          startEditing
+                          onEditStateChange={profileState}
+                        />
+                      </div>
+                    ),
+                  },
+                  {
+                    id: "native-range",
+                    label: t("botanicalIdentityScreen.nativeRange"),
+                    content: (
+                      <div className="field--full">
+                        <BotanicalNativeRangeManager
+                          identityId={identity.id}
+                          onEditStateChange={rangeState}
+                        />
+                      </div>
+                    ),
+                  },
+                  {
+                    id: "media",
+                    label: t("botanicalIdentityScreen.media"),
+                    content: (
+                      <div className="field--full">
+                        <BotanicalIdentityCover
+                          csrfToken={csrfToken}
+                          onEditStateChange={mediaState}
+                          identityId={identity.id}
+                          identityLabel={identity.display_label}
+                        />
+                      </div>
+                    ),
+                  },
+                ]}
+                cancel={null}
+                submit={null}
+              />
+            </section>
+          </EditWorkspace>
+        )}
+        {confirmDelete && (
+          <ConfirmDialog
+            title={t("botanicalIdentityScreen.delete", {
+              display_label: identity.display_label,
+            })}
+            description={t("botanicalIdentityScreen.onlyAnUnusedIdentityCan")}
+            confirmLabel={t("botanicalIdentityScreen.deleteBotanicalIdentity")}
+            pendingLabel={t("botanicalIdentityScreen.deleting")}
+            cancelLabel={t("botanicalIdentityScreen.cancel")}
+            pending={deleting}
+            error={deleteError}
+            blockers={deleteBlockers}
+            onConfirm={() => {
+              void removeIdentity();
+            }}
+            onClose={() => {
+              setConfirmDelete(false);
+            }}
+          />
+        )}
+        {!editing && (
+          <RecordTabs
+            tabs={[
+              {
+                id: "overview" as const,
+                label: t("botanicalIdentityScreen.tabOverview"),
+              },
+              {
+                id: "collection" as const,
+                label: t("botanicalIdentityScreen.tabCollection"),
+                count: collectionTotal,
+              },
+              {
+                id: "reference" as const,
+                label: t("botanicalIdentityScreen.tabReference"),
+              },
+              {
+                id: "maps" as const,
+                label: t("botanicalIdentityScreen.tabMaps"),
+              },
+              {
+                id: "photos" as const,
+                label: t("botanicalIdentityScreen.tabPhotos"),
+              },
+              {
+                id: "activity" as const,
+                label: t("botanicalIdentityScreen.tabActivity"),
+                count: counts?.events.length,
+              },
+            ]}
+            activeTab={tab}
+            onSelect={selectTab}
+          />
+        )}
+        {!editing && (
+          <>
+            {["overview", "collection", "photos", "activity"].includes(tab) &&
+              collection.status === "loading" && (
+                <p role="status">
+                  {t("botanicalIdentityScreen.loadingCollectionContext")}
+                </p>
+              )}
+            {["overview", "collection", "photos", "activity"].includes(tab) &&
+              collection.status === "error" && (
+                <div className="notice notice--error" role="alert">
+                  <p>
+                    {t("botanicalIdentityScreen.florabaseCouldNotLoadThis")}
+                  </p>
                   <button
                     type="button"
-                    className="button--secondary"
-                    disabled={saving}
                     onClick={() => {
-                      edit.close();
+                      setCollectionAttempt((n) => n + 1);
                     }}
                   >
-                    {t("botanicalIdentityScreen.closeEditor")}
+                    {t("botanicalIdentityScreen.retryCollection")}
                   </button>
                 </div>
-                {mutationError && (
-                  <div className="notice notice--error" role="alert">
-                    {mutationError}
-                  </div>
-                )}
-                {savedMessage && <p role="status">{savedMessage}</p>}
-                <p className="field-help">
-                  {t("botanicalIdentityScreen.eachSectionKeepsItsOwn")}
-                </p>
-                <FormSections
-                  initialPanelId={editorSection}
-                  mode="edit"
-                  error={
-                    editErrors.length ? { messages: editErrors } : undefined
-                  }
-                  errorFields={[
-                    {
-                      match: /scientific name/i,
-                      selector: "#edit-scientific-name",
-                    },
-                    { match: /cultivar/i, selector: "#edit-cultivar-name" },
-                    { match: /common name/i, selector: "#edit-common-name" },
-                  ]}
-                  label={t(
-                    "botanicalIdentityScreen.botanicalIdentityEditSections",
-                  )}
-                  disabled={saving}
-                  panels={[
-                    {
-                      id: "identity",
-                      label: t("botanicalIdentityScreen.identity"),
-                      content: (
-                        <div className="field--full">
-                          <form
-                            className="identity-form"
-                            ref={editPanel}
-                            aria-busy={saving}
-                            onSubmit={(event) => void saveEdit(event)}
-                          >
-                            <FormSection
-                              title={t("botanicalIdentityScreen.botanicalName")}
-                            >
-                              <div className="field field--full">
-                                <FieldLabel
-                                  required
-                                  htmlFor="edit-scientific-name"
+              )}
+            {tab === "overview" && (
+              <div
+                id="panel-overview"
+                className="detail-tab-panel"
+                role="tabpanel"
+                aria-labelledby="tab-overview"
+              >
+                <div className="record-overview-grid">
+                  <div className="record-overview-grid__details">
+                    <FactsList
+                      heading={t("botanicalIdentityScreen.sheetHeading")}
+                      headingId="identity-sheet-title"
+                      rows={[
+                        {
+                          id: "name",
+                          label: t("botanicalIdentityScreen.scientificName"),
+                          value: (
+                            <span>
+                              <IdentityName identity={identity} />
+                              {taxonomyAuthorship
+                                ? ` ${taxonomyAuthorship}`
+                                : ""}
+                            </span>
+                          ),
+                        },
+                        {
+                          id: "common-name",
+                          label: t("botanicalIdentityScreen.commonName"),
+                          // R3: scoped slot for NAMES-001 multilingual common names
+                          value: (
+                            <span data-slot="common-names-future">
+                              {identity.common_name ?? (
+                                <NotRecordedInline
+                                  onAction={() => {
+                                    openIdentityEditor("identity");
+                                  }}
+                                />
+                              )}
+                            </span>
+                          ),
+                        },
+                        {
+                          id: "synonyms",
+                          label: t(
+                            "botanicalIdentityScreen.synonymsFormerNames",
+                          ),
+                          value:
+                            identity.synonyms &&
+                            identity.synonyms.length > 0 ? (
+                              <span>
+                                {identity.synonyms.map((name, idx) => (
+                                  <span key={`${name}-${String(idx)}`}>
+                                    {idx > 0 ? ", " : ""}
+                                    <em>{name}</em>
+                                  </span>
+                                ))}
+                              </span>
+                            ) : (
+                              <NotRecordedInline
+                                onAction={() => {
+                                  selectTab("reference");
+                                }}
+                              />
+                            ),
+                        },
+                        {
+                          id: "taxonomy",
+                          label: t("botanicalIdentityScreen.taxonomyLabel"),
+                          value: taxonomyLink ? (
+                            <span>
+                              {taxonomyLink.evidence.taxon.scientific_name}
+                              {taxonomyLink.stale
+                                ? ` · ${t("botanicalIdentityScreen.needsReview")}`
+                                : ` · ${t("botanicalIdentityScreen.wfoLinked")}`}{" "}
+                              ·{" "}
+                              <a
+                                href={`#/taxonomy?taxon=${taxonomyLink.evidence.classification.at(-1)?.source_taxon_id ?? ""}`}
+                              >
+                                {t("botanicalIdentityScreen.viewInTaxonomy")}
+                              </a>
+                            </span>
+                          ) : (
+                            <NotRecordedInline
+                              actionLabel={t(
+                                "botanicalIdentityScreen.linkAction",
+                              )}
+                              onAction={() => {
+                                selectTab("reference");
+                              }}
+                            />
+                          ),
+                        },
+                        {
+                          id: "native-range",
+                          label: t("botanicalIdentityScreen.nativeRange"),
+                          value:
+                            overviewMeta?.nativeRangeCount &&
+                            overviewMeta.nativeRangeCount > 0 ? (
+                              <span>
+                                {t(
+                                  "botanicalIdentityScreen.recordedNativeAreasCount",
+                                  {
+                                    count: overviewMeta.nativeRangeCount,
+                                  },
+                                )}{" "}
+                                ·{" "}
+                                <button
+                                  type="button"
+                                  className="facts-list__inline-action"
+                                  onClick={() => {
+                                    setMapLayer("native-range");
+                                    selectTab("maps");
+                                  }}
                                 >
-                                  {t("botanicalIdentityScreen.scientificName")}
-                                </FieldLabel>
-                                <input
-                                  aria-invalid={
-                                    Boolean(
-                                      editFieldError("Scientific name"),
-                                    ) || undefined
-                                  }
-                                  aria-describedby={
-                                    editFieldError("Scientific name")
-                                      ? "edit-identity-help edit-scientific-name-error"
-                                      : "edit-identity-help"
-                                  }
-                                  id="edit-scientific-name"
-                                  disabled={saving}
-                                  required
-                                  maxLength={255}
-                                  value={editForm.scientific_name}
-                                  onChange={(event) => {
-                                    const scientificName =
-                                      event.currentTarget.value;
-                                    setEditForm((value) => ({
-                                      ...value,
-                                      scientific_name: scientificName,
-                                    }));
-                                  }}
-                                />
-                                <FieldHelp id="edit-identity-help">
-                                  {t(
-                                    "botanicalIdentityScreen.thisStableCollectionLocalIdentity",
-                                  )}
-                                </FieldHelp>
-                                {editFieldError(
-                                  t("botanicalIdentityScreen.scientificName"),
-                                ) && (
-                                  <p
-                                    className="field-error"
-                                    id="edit-scientific-name-error"
-                                  >
-                                    {editFieldError(
-                                      t(
-                                        "botanicalIdentityScreen.scientificName",
-                                      ),
-                                    )}
-                                  </p>
-                                )}
-                              </div>
-                              <div className="field">
-                                <label htmlFor="edit-cultivar-name">
-                                  {t("botanicalIdentityScreen.cultivar")}
-                                </label>
-                                <input
-                                  id="edit-cultivar-name"
-                                  aria-invalid={
-                                    Boolean(editFieldError("Cultivar")) ||
-                                    undefined
-                                  }
-                                  aria-describedby={
-                                    editFieldError("Cultivar")
-                                      ? "edit-cultivar-name-error"
-                                      : undefined
-                                  }
-                                  disabled={saving}
-                                  maxLength={120}
-                                  value={editForm.cultivar_name}
-                                  onChange={(event) => {
-                                    const cultivarName =
-                                      event.currentTarget.value;
-                                    setEditForm((value) => ({
-                                      ...value,
-                                      cultivar_name: cultivarName,
-                                    }));
-                                  }}
-                                />
-                                {editFieldError(
-                                  t("botanicalIdentityScreen.cultivar"),
-                                ) && (
-                                  <p
-                                    className="field-error"
-                                    id="edit-cultivar-name-error"
-                                  >
-                                    {editFieldError(
-                                      t("botanicalIdentityScreen.cultivar"),
-                                    )}
-                                  </p>
-                                )}
-                              </div>
-                              <div className="field">
-                                <label htmlFor="edit-common-name">
-                                  {t("botanicalIdentityScreen.commonName")}
-                                </label>
-                                <input
-                                  id="edit-common-name"
-                                  aria-invalid={
-                                    Boolean(editFieldError("Common name")) ||
-                                    undefined
-                                  }
-                                  aria-describedby={
-                                    editFieldError("Common name")
-                                      ? "edit-common-name-error"
-                                      : undefined
-                                  }
-                                  disabled={saving}
-                                  maxLength={160}
-                                  value={editForm.common_name}
-                                  onChange={(event) => {
-                                    const commonName =
-                                      event.currentTarget.value;
-                                    setEditForm((value) => ({
-                                      ...value,
-                                      common_name: commonName,
-                                    }));
-                                  }}
-                                />
-                                {editFieldError(
-                                  t("botanicalIdentityScreen.commonName"),
-                                ) && (
-                                  <p
-                                    className="field-error"
-                                    id="edit-common-name-error"
-                                  >
-                                    {editFieldError(
-                                      t("botanicalIdentityScreen.commonName"),
-                                    )}
-                                  </p>
-                                )}
-                              </div>
-                            </FormSection>
-                            <FormActions>
+                                  {t("botanicalIdentityScreen.viewOnMap")}
+                                </button>
+                              </span>
+                            ) : (
+                              <NotRecordedInline
+                                onAction={() => {
+                                  openIdentityEditor("native-range");
+                                }}
+                              />
+                            ),
+                        },
+                        {
+                          id: "description",
+                          label: t("botanicalIdentityScreen.descriptionLabel"),
+                          value: overviewMeta?.description ? (
+                            <span>
+                              {overviewMeta.description.length > 220
+                                ? `${overviewMeta.description.slice(0, 220)}…`
+                                : overviewMeta.description}{" "}
+                              ·{" "}
                               <button
-                                className="button--secondary"
                                 type="button"
-                                disabled={saving}
+                                className="facts-list__inline-action"
                                 onClick={() => {
-                                  setEditForm({
-                                    scientific_name: identity.scientific_name,
-                                    cultivar_name: identity.cultivar_name ?? "",
-                                    common_name: identity.common_name ?? "",
-                                  });
-                                  setEditErrors([]);
-                                  setMutationError(null);
+                                  selectTab("reference");
                                 }}
                               >
-                                {t(
-                                  "botanicalIdentityScreen.resetIdentityChanges",
-                                )}
+                                {t("botanicalIdentityScreen.readReference")}
                               </button>
-                              <button type="submit" disabled={saving}>
-                                {saving
-                                  ? t("botanicalIdentityScreen.saving")
-                                  : t("botanicalIdentityScreen.saveChanges")}
-                              </button>
-                            </FormActions>
-                          </form>
-                        </div>
-                      ),
-                    },
-                    {
-                      id: "reference",
-                      label: t("botanicalIdentityScreen.reference"),
-                      content: (
-                        <div className="field--full">
-                          <BotanicalProfilePanel
-                            identityId={identity.id}
-                            includeNativeRange={false}
-                            startEditing
-                            onEditStateChange={profileState}
-                          />
-                        </div>
-                      ),
-                    },
-                    {
-                      id: "native-range",
-                      label: t("botanicalIdentityScreen.nativeRange"),
-                      content: (
-                        <div className="field--full">
-                          <BotanicalNativeRangeManager
-                            identityId={identity.id}
-                            onEditStateChange={rangeState}
-                          />
-                        </div>
-                      ),
-                    },
-                    {
-                      id: "media",
-                      label: t("botanicalIdentityScreen.media"),
-                      content: (
-                        <div className="field--full">
-                          <BotanicalIdentityCover
-                            csrfToken={csrfToken}
-                            onEditStateChange={mediaState}
-                            identityId={identity.id}
-                            identityLabel={identity.display_label}
-                          />
-                        </div>
-                      ),
-                    },
-                  ]}
-                  cancel={null}
-                  submit={null}
-                />
-              </section>
-            </EditWorkspace>
-          )}
-          {confirmDelete && (
-            <ConfirmDialog
-              title={t("botanicalIdentityScreen.delete", {
-                display_label: identity.display_label,
-              })}
-              description={t("botanicalIdentityScreen.onlyAnUnusedIdentityCan")}
-              confirmLabel={t(
-                "botanicalIdentityScreen.deleteBotanicalIdentity",
-              )}
-              pendingLabel={t("botanicalIdentityScreen.deleting")}
-              cancelLabel={t("botanicalIdentityScreen.cancel")}
-              pending={deleting}
-              error={deleteError}
-              blockers={deleteBlockers}
-              onConfirm={() => {
-                void removeIdentity();
-              }}
-              onClose={() => {
-                setConfirmDelete(false);
-              }}
-            />
-          )}
-          {!editing && (
-            <div className="identity-detail-tabs">
-              <DetailTabs
-                tabs={identitySections.map((id) => ({
-                  id,
-                  label: id[0].toUpperCase() + id.slice(1),
-                }))}
-                selected={tab}
-                onSelect={selectTab}
-              />
-            </div>
-          )}
-          {!editing && (
-            <>
-              {["overview", "history", "media"].includes(tab) &&
-                collection.status === "loading" && (
-                  <p role="status">
-                    {t("botanicalIdentityScreen.loadingCollectionContext")}
-                  </p>
-                )}
-              {["overview", "history", "media"].includes(tab) &&
-                collection.status === "error" && (
-                  <div className="notice notice--error" role="alert">
-                    <p>
-                      {t("botanicalIdentityScreen.florabaseCouldNotLoadThis")}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCollectionAttempt((n) => n + 1);
-                      }}
-                    >
-                      {t("botanicalIdentityScreen.retryCollection")}
-                    </button>
-                  </div>
-                )}
-              {tab === "overview" && (
-                <div
-                  id="panel-overview"
-                  className="detail-tab-panel"
-                  role="tabpanel"
-                  aria-labelledby="tab-overview"
-                >
-                  <section
-                    className="identity-linked-records"
-                    id="identity-footprint"
-                    aria-label={t(
-                      "botanicalIdentityScreen.linkedCollectionRecords",
-                    )}
-                  >
-                    <h3>{t("botanicalIdentityScreen.collectionFootprint")}</h3>
-                    <div className="identity-hub-counts">
-                      {counts &&
-                        [
-                          {
-                            kind: "seeds" as const,
-                            label: t("botanicalIdentityScreen.seedLots"),
-                            records: counts.seed_lots,
-                          },
-                          {
-                            kind: "sowings" as const,
-                            label: t("botanicalIdentityScreen.sowings"),
-                            records: counts.sowings,
-                          },
-                          {
-                            kind: "plants" as const,
-                            label: t("botanicalIdentityScreen.plants"),
-                            records: counts.plants,
-                          },
-                          {
-                            kind: "groups" as const,
-                            label: t("botanicalIdentityScreen.plantGroups"),
-                            records: counts.plant_groups,
-                          },
-                          {
-                            kind: "harvests" as const,
-                            label: t("botanicalIdentityScreen.harvests"),
-                            records: counts.harvests,
-                          },
-                        ].map(({ kind, label, records }) => {
-                          const active =
-                            kind === "harvests"
-                              ? null
-                              : records.filter(
-                                  (r) =>
-                                    "lifecycle" in r &&
-                                    r.lifecycle === "active",
-                                ).length;
-                          return (
-                            <a
-                              key={kind}
-                              href={identityDirectory(kind, identity.id)}
-                              aria-label={
-                                active === null
-                                  ? t(
-                                      "botanicalIdentityScreen.viewAllRecorded",
-                                      {
-                                        label,
-                                        recorded: String(records.length),
-                                      },
-                                    )
-                                  : t(
-                                      "botanicalIdentityScreen.viewAllRecordedActive",
-                                      {
-                                        label,
-                                        recorded: String(records.length),
-                                        active: String(active),
-                                      },
-                                    )
-                              }
-                            >
-                              <strong>{records.length}</strong> {label}
-                              {active !== null && (
-                                <small>
-                                  {t("botanicalIdentityScreen.active", {
-                                    active: String(active),
-                                  })}
-                                </small>
+                            </span>
+                          ) : (
+                            <NotRecordedInline
+                              onAction={() => {
+                                openIdentityEditor("reference");
+                              }}
+                            />
+                          ),
+                        },
+                        {
+                          id: "lineage",
+                          label: t("botanicalIdentityScreen.lineageLabel"),
+                          value: (
+                            <a href={identityLineageHref(identity.id)}>
+                              {t(
+                                "botanicalIdentityScreen.exploreTheRecordedLineageOf",
                               )}
                             </a>
-                          );
-                        })}
-                    </div>
-                    <p className="field-help">
-                      {t(
-                        "botanicalIdentityScreen.countsAreRecordsIncludingHistory",
-                      )}
-                    </p>
-                    <a href={identityLineageHref(identity.id)}>
-                      {t("botanicalIdentityScreen.exploreTheRecordedLineageOf")}
-                    </a>
-                  </section>
-                  <div className="identity-overview-facts">
-                    <IdentityReferenceSummary id={identity.id} />
-                    <IdentityTaxonomyPanel
-                      key={`taxonomy-${identity.id}`}
-                      identityId={identity.id}
-                      updatedAt={identity.updated_at}
-                      summary
+                          ),
+                        },
+                      ]}
                     />
+                    <details className="identity-record-metadata">
+                      <summary>
+                        {t("botanicalIdentityScreen.recordMetadata")}
+                      </summary>
+                      <dl>
+                        <dt>{t("botanicalIdentityScreen.created")}</dt>
+                        <dd>
+                          {formatDateTime(
+                            new Date(identity.created_at),
+                            undefined,
+                            "device",
+                          )}
+                        </dd>
+                        <dt>{t("botanicalIdentityScreen.lastUpdated")}</dt>
+                        <dd>
+                          {formatDateTime(
+                            new Date(identity.updated_at),
+                            undefined,
+                            "device",
+                          )}
+                        </dd>
+                      </dl>
+                    </details>
                   </div>
-                  {counts?.events.length === 0 && (
-                    <section className="identity-recent-history">
-                      <h3>{t("botanicalIdentityScreen.recentHistory")}</h3>
-                      <p>
-                        {t("botanicalIdentityScreen.noEventsRecordedForLinked")}
-                      </p>
-                    </section>
-                  )}
-                  {counts && counts.events.length > 0 && (
-                    <section className="identity-recent-history">
-                      <h3>{t("botanicalIdentityScreen.recentHistory")}</h3>
-                      <EventFeed
-                        compact
-                        journal
-                        identityContextId={identity.id}
-                        events={counts.events.slice(0, 4)}
-                      />
-                      <a href={`#/identities/${identity.id}?tab=history`}>
-                        {t("botanicalIdentityScreen.viewFullHistory")}
-                      </a>
-                    </section>
-                  )}
-                  {counts && (
+                  <div className="record-overview-grid__activity">
                     <section
-                      className="identity-next-action identity-hub-section"
-                      aria-label={t(
-                        "botanicalIdentityScreen.suggestedNextAction",
-                      )}
+                      className="identity-recent-history"
+                      aria-labelledby="identity-recent-activity-heading"
                     >
-                      <h3>{t("botanicalIdentityScreen.nextStep")}</h3>
-                      {counts.seed_lots.some(
-                        (lot) => lot.lifecycle === "active",
-                      ) ? (
+                      <h2
+                        id="identity-recent-activity-heading"
+                        className="facts-section__heading"
+                      >
+                        {t("botanicalIdentityScreen.recentActivity")}
+                      </h2>
+                      {counts && counts.events.length > 0 ? (
                         <>
-                          <p>
-                            {t(
-                              "botanicalIdentityScreen.activeSeedMaterialIsAvailable",
-                            )}
-                          </p>
-                          <IdentitySourceAction
-                            identityId={identity.id}
-                            kind="sowing"
+                          <EventFeed
+                            compact
+                            journal
+                            identityContextId={identity.id}
+                            events={counts.events.slice(0, 4)}
                           />
-                        </>
-                      ) : counts.plants.length + counts.plant_groups.length >
-                        0 ? (
-                        <>
-                          <p>
-                            {t(
-                              "botanicalIdentityScreen.recordHarvestedMaterialAgainstIts",
-                            )}
-                          </p>
-                          <IdentitySourceAction
-                            identityId={identity.id}
-                            kind="harvest"
-                          />
+                          <button
+                            type="button"
+                            className="facts-list__inline-action"
+                            onClick={() => {
+                              selectTab("activity");
+                            }}
+                          >
+                            {t("botanicalIdentityScreen.viewAllActivity")}
+                          </button>
                         </>
                       ) : (
-                        <>
-                          <p>
-                            {t("botanicalIdentityScreen.addSeedMaterialOrUse")}
-                          </p>
-                          <IdentityTaskLink
-                            className="button-link button--secondary"
-                            href={`#/seeds?action=create&identity=${identity.id}`}
-                          >
-                            {t("botanicalIdentityScreen.addSeedLot")}
-                          </IdentityTaskLink>
-                        </>
+                        <p className="detail-empty-hint">
+                          {t(
+                            "botanicalIdentityScreen.noEventsRecordedForLinked",
+                          )}
+                        </p>
                       )}
                     </section>
-                  )}
-                  <details className="identity-record-metadata">
-                    <summary>
-                      {t("botanicalIdentityScreen.recordMetadata")}
-                    </summary>
-                    <dl>
-                      <dt>{t("botanicalIdentityScreen.created")}</dt>
-                      <dd>
-                        {formatDateTime(
-                          new Date(identity.created_at),
-                          undefined,
-                          "device",
-                        )}
-                      </dd>
-                      <dt>{t("botanicalIdentityScreen.lastUpdated")}</dt>
-                      <dd>
-                        {formatDateTime(
-                          new Date(identity.updated_at),
-                          undefined,
-                          "device",
-                        )}
-                      </dd>
-                    </dl>
-                  </details>
-                  <section
-                    className="identity-danger-zone"
-                    aria-labelledby="identity-danger-title"
-                  >
-                    <div>
-                      <h3 id="identity-danger-title">
-                        {t("botanicalIdentityScreen.dangerZone")}
-                      </h3>
-                      <p>
-                        {t("botanicalIdentityScreen.onlyAnUnusedIdentityCanBe")}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      className="button--danger"
-                      onClick={() => {
-                        setMutationError(null);
-                        setDeleteError(null);
-                        setDeleteBlockers([]);
-                        setConfirmDelete(true);
-                      }}
-                    >
-                      {t("botanicalIdentityScreen.deleteBotanicalIdentity")}
-                    </button>
-                  </section>
-                </div>
-              )}
-              {tab === "reference" && (
-                <section
-                  id="panel-reference"
-                  className="detail-tab-panel identity-text-reference"
-                  role="tabpanel"
-                  aria-labelledby="tab-reference"
-                >
-                  <BotanicalProfilePanel
-                    identityId={identity.id}
-                    includeNativeRange={false}
-                    onEditRequest={() => {
-                      openIdentityEditor("reference");
-                    }}
-                  />
-                </section>
-              )}
-              {tab === "taxonomy" && (
-                <section
-                  id="panel-taxonomy"
-                  className="detail-tab-panel identity-taxonomy"
-                  role="tabpanel"
-                  aria-labelledby="tab-taxonomy"
-                >
-                  <p className="field-help">
-                    {t(
-                      "botanicalIdentityScreen.theLocalBotanicalIdentityRemains",
-                    )}
-                  </p>
-                  <IdentityTaxonomyPanel
-                    key={`${identity.id}:${identity.updated_at}`}
-                    identityId={identity.id}
-                    updatedAt={identity.updated_at}
-                  />
-                  <IdentityReconciliationPanel
-                    key={`reconciliation-${identity.id}`}
-                    identity={identity}
-                    csrfToken={csrfToken}
-                    onIdentityUpdated={onSaved}
-                  />
-                  <section id="identity-source">
-                    <ExternalBotanicalDataPanel
-                      identityId={identity.id}
-                      csrfToken={csrfToken}
-                      scientificName={identity.scientific_name}
-                      view="source"
-                    />
-                  </section>
-                </section>
-              )}
-              {tab === "maps" && (
-                <section
-                  id="panel-maps"
-                  className="detail-tab-panel"
-                  role="tabpanel"
-                  aria-labelledby="tab-maps"
-                >
-                  <IdentityMaps
-                    identity={identity}
-                    csrfToken={csrfToken}
-                    onEditRange={() => {
-                      openIdentityEditor("native-range");
-                    }}
-                  />
-                </section>
-              )}
-              {tab === "media" && (
-                <section
-                  id="panel-media"
-                  className="detail-tab-panel"
-                  role="tabpanel"
-                  aria-labelledby="tab-media"
-                >
-                  <IdentityMedia
-                    identity={identity}
-                    csrfToken={csrfToken}
-                    collection={counts}
-                  />
-                </section>
-              )}
-              {counts && tab === "history" && (
-                <div
-                  id="panel-history"
-                  className="detail-tab-panel"
-                  role="tabpanel"
-                  aria-labelledby="tab-history"
-                >
-                  <h3>{t("botanicalIdentityScreen.recordedHistory")}</h3>
-                  <p>
-                    {t(
-                      "botanicalIdentityScreen.observationsAndOperationalFactsIncluding",
-                    )}
-                  </p>
-                  <p className="field-help">
-                    {t(
-                      "botanicalIdentityScreen.sowingAndGerminationRecordsRemain",
-                    )}
-                  </p>
-                  <div className="actions">
-                    <a href={identityDirectory("sowings", identity.id)}>
-                      {t("botanicalIdentityScreen.viewAllSowings")}
-                    </a>
-                    <a href={identityDirectory("harvests", identity.id)}>
-                      {t("botanicalIdentityScreen.viewAllHarvests")}
-                    </a>
                   </div>
-                  {counts.events.length ? (
-                    <EventFeed
-                      journal
-                      identityContextId={identity.id}
-                      expandNotes
-                      events={counts.events}
-                    />
-                  ) : (
-                    <div className="detail-empty-message">
-                      <p>
-                        {t("botanicalIdentityScreen.noEventsBelongToPlants")}
-                      </p>
-                    </div>
-                  )}
                 </div>
-              )}
-            </>
-          )}
-        </div>
+              </div>
+            )}
+            {tab === "collection" && counts && (
+              <section
+                id="panel-collection"
+                className="detail-tab-panel identity-collection-panel"
+                role="tabpanel"
+                aria-labelledby="tab-collection"
+              >
+                {(() => {
+                  interface CollectionRow {
+                    id: string;
+                    kind: Exclude<IdentityCollectionFilter, "all">;
+                    kindLabel: string;
+                    title: string;
+                    href: string;
+                    date: string;
+                    lifecycle?: string;
+                  }
+                  const allRows: CollectionRow[] = [
+                    ...counts.seed_lots.map((lot) => ({
+                      id: `seed-${lot.id}`,
+                      kind: "seeds" as const,
+                      kindLabel: t("botanicalIdentityScreen.kindSeedLot"),
+                      title:
+                        lot.label ??
+                        t("identityCollectionHub.unlabelledSeedLot"),
+                      href: `#/seeds/${lot.id}`,
+                      date: lot.acquisition_date
+                        ? formatPartialDate(lot.acquisition_date)
+                        : "—",
+                      lifecycle: lot.lifecycle,
+                    })),
+                    ...counts.sowings.map((sowing) => ({
+                      id: `sowing-${sowing.id}`,
+                      kind: "sowings" as const,
+                      kindLabel: t("botanicalIdentityScreen.kindSowing"),
+                      title:
+                        sowing.label ??
+                        t("identityCollectionHub.unlabelledSowing"),
+                      href: `#/sowings/${sowing.id}`,
+                      date: sowing.sowing_date
+                        ? formatPartialDate(sowing.sowing_date)
+                        : "—",
+                      lifecycle: sowing.lifecycle,
+                    })),
+                    ...counts.plants.map((plant) => ({
+                      id: `plant-${plant.id}`,
+                      kind: "plants" as const,
+                      kindLabel: t("botanicalIdentityScreen.kindPlant"),
+                      title:
+                        plant.label ?? plant.botanical_identity.display_label,
+                      href: `#/plants/${plant.id}`,
+                      date: plant.collection_entry_date
+                        ? formatPartialDate(plant.collection_entry_date)
+                        : "—",
+                      lifecycle: plant.lifecycle,
+                    })),
+                    ...counts.plant_groups.map((group) => ({
+                      id: `group-${group.id}`,
+                      kind: "groups" as const,
+                      kindLabel: t("botanicalIdentityScreen.kindPlantGroup"),
+                      title:
+                        group.label ?? group.botanical_identity.display_label,
+                      href: `#/plant-groups/${group.id}`,
+                      date: group.collection_entry_date
+                        ? formatPartialDate(group.collection_entry_date)
+                        : "—",
+                      lifecycle: group.lifecycle,
+                    })),
+                    ...counts.harvests.map((harvest) => ({
+                      id: `harvest-${harvest.id}`,
+                      kind: "harvests" as const,
+                      kindLabel: t("botanicalIdentityScreen.kindHarvest"),
+                      title:
+                        harvest.display_title ||
+                        t("botanicalIdentityScreen.kindHarvest"),
+                      href: `#/harvests/${harvest.id}`,
+                      date: harvest.occurred_on
+                        ? formatPartialDate(harvest.occurred_on)
+                        : "—",
+                    })),
+                  ];
+                  const filteredRows =
+                    collectionFilter === "all"
+                      ? allRows
+                      : allRows.filter((row) => row.kind === collectionFilter);
+                  const filters: {
+                    id: IdentityCollectionFilter;
+                    label: string;
+                    count: number;
+                  }[] = [
+                    {
+                      id: "all",
+                      label: t("botanicalIdentityScreen.filterAll"),
+                      count: allRows.length,
+                    },
+                    {
+                      id: "seeds",
+                      label: t("botanicalIdentityScreen.seedLots"),
+                      count: counts.seed_lots.length,
+                    },
+                    {
+                      id: "sowings",
+                      label: t("botanicalIdentityScreen.sowings"),
+                      count: counts.sowings.length,
+                    },
+                    {
+                      id: "plants",
+                      label: t("botanicalIdentityScreen.plants"),
+                      count: counts.plants.length,
+                    },
+                    {
+                      id: "groups",
+                      label: t("botanicalIdentityScreen.plantGroups"),
+                      count: counts.plant_groups.length,
+                    },
+                    {
+                      id: "harvests",
+                      label: t("botanicalIdentityScreen.harvests"),
+                      count: counts.harvests.length,
+                    },
+                  ];
+                  return (
+                    <>
+                      <div
+                        className="identity-collection-filters"
+                        role="group"
+                        aria-label={t(
+                          "botanicalIdentityScreen.filterCollectionRecords",
+                        )}
+                      >
+                        {filters.map((item) => (
+                          <button
+                            key={item.id}
+                            type="button"
+                            className="identity-maps-toggle"
+                            aria-pressed={collectionFilter === item.id}
+                            onClick={() => {
+                              setCollectionFilter(item.id);
+                            }}
+                          >
+                            <span>{item.label}</span>
+                            <span
+                              className="identity-maps-toggle__count"
+                              aria-hidden="true"
+                            >
+                              {item.count}
+                            </span>
+                          </button>
+                        ))}
+                        {collectionFilter !== "all" && (
+                          <a
+                            className="identity-maps-explore-link"
+                            href={identityDirectory(
+                              collectionFilter,
+                              identity.id,
+                            )}
+                          >
+                            {t("botanicalIdentityScreen.openInDirectory")}
+                          </a>
+                        )}
+                      </div>
+                      <RecordTable
+                        summary={t(
+                          "botanicalIdentityScreen.collectionTableSummary",
+                          {
+                            count: filteredRows.length,
+                          },
+                        )}
+                        emptyMessage={t(
+                          "botanicalIdentityScreen.noMatchingCollectionRecords",
+                        )}
+                        rows={filteredRows}
+                        columns={[
+                          {
+                            id: "kind",
+                            header: t("botanicalIdentityScreen.columnType"),
+                            render: (row) => row.kindLabel,
+                          },
+                          {
+                            id: "record",
+                            header: t("botanicalIdentityScreen.columnRecord"),
+                            render: (row) => <a href={row.href}>{row.title}</a>,
+                          },
+                          {
+                            id: "date",
+                            header: t("botanicalIdentityScreen.columnDate"),
+                            render: (row) => row.date,
+                          },
+                          {
+                            id: "status",
+                            header: t("botanicalIdentityScreen.columnStatus"),
+                            render: (row) =>
+                              row.lifecycle ? (
+                                <LifecycleStatus state={row.lifecycle}>
+                                  {row.lifecycle}
+                                </LifecycleStatus>
+                              ) : (
+                                "—"
+                              ),
+                          },
+                        ]}
+                      />
+                      <p className="field-help">
+                        {t(
+                          "botanicalIdentityScreen.countsAreRecordsIncludingHistory",
+                        )}
+                      </p>
+                    </>
+                  );
+                })()}
+              </section>
+            )}
+            {tab === "reference" && (
+              <section
+                id="panel-reference"
+                className="detail-tab-panel identity-taxonomy"
+                role="tabpanel"
+                aria-labelledby="tab-reference"
+              >
+                <p className="field-help">
+                  {t(
+                    "botanicalIdentityScreen.theLocalBotanicalIdentityRemains",
+                  )}
+                </p>
+                <IdentityTaxonomyPanel
+                  key={`${identity.id}:${identity.updated_at}:${String(taxonomyAttempt)}`}
+                  identityId={identity.id}
+                  updatedAt={identity.updated_at}
+                  collapseSearch
+                  onRecheck={() => {
+                    setRecheckOpen(true);
+                  }}
+                  onLinkChanged={() => {
+                    setTaxonomyAttempt((n) => n + 1);
+                  }}
+                  onIdentityRefreshed={(refreshed) => {
+                    void onSaved(refreshed);
+                  }}
+                />
+                <IdentityReconciliationPanel
+                  key={`reconciliation-${identity.id}`}
+                  identity={identity}
+                  csrfToken={csrfToken}
+                  onIdentityUpdated={onSaved}
+                />
+                <BotanicalProfilePanel
+                  identityId={identity.id}
+                  includeNativeRange={false}
+                  onEditRequest={() => {
+                    openIdentityEditor("reference");
+                  }}
+                />
+                <section id="identity-source">
+                  <ExternalBotanicalDataPanel
+                    identityId={identity.id}
+                    csrfToken={csrfToken}
+                    scientificName={identity.scientific_name}
+                    view="source"
+                  />
+                </section>
+              </section>
+            )}
+            {tab === "maps" && (
+              <section
+                id="panel-maps"
+                className="detail-tab-panel"
+                role="tabpanel"
+                aria-labelledby="tab-maps"
+              >
+                <IdentityMaps
+                  identity={identity}
+                  csrfToken={csrfToken}
+                  initialLayer={mapLayer}
+                  onEditRange={() => {
+                    openIdentityEditor("native-range");
+                  }}
+                  onLinkGbif={() => {
+                    selectTab("reference");
+                  }}
+                />
+              </section>
+            )}
+            {tab === "photos" && (
+              <section
+                id="panel-photos"
+                className="detail-tab-panel"
+                role="tabpanel"
+                aria-labelledby="tab-photos"
+              >
+                <IdentityMedia
+                  identity={identity}
+                  csrfToken={csrfToken}
+                  collection={counts}
+                />
+              </section>
+            )}
+            {counts && tab === "activity" && (
+              <div
+                id="panel-activity"
+                className="detail-tab-panel"
+                role="tabpanel"
+                aria-labelledby="tab-activity"
+              >
+                <h2>{t("botanicalIdentityScreen.recordedHistory")}</h2>
+                <p>
+                  {t(
+                    "botanicalIdentityScreen.observationsAndOperationalFactsIncluding",
+                  )}
+                </p>
+                <p className="field-help">
+                  {t(
+                    "botanicalIdentityScreen.sowingAndGerminationRecordsRemain",
+                  )}
+                </p>
+                <div className="actions">
+                  <a href={identityDirectory("sowings", identity.id)}>
+                    {t("botanicalIdentityScreen.viewAllSowings")}
+                  </a>
+                  <a href={identityDirectory("harvests", identity.id)}>
+                    {t("botanicalIdentityScreen.viewAllHarvests")}
+                  </a>
+                </div>
+                {counts.events.length ? (
+                  <EventFeed
+                    journal
+                    identityContextId={identity.id}
+                    expandNotes
+                    events={counts.events}
+                  />
+                ) : (
+                  <div className="detail-empty-message">
+                    <p>{t("botanicalIdentityScreen.noEventsBelongToPlants")}</p>
+                  </div>
+                )}
+              </div>
+            )}
+          </>
+        )}
       </div>
     </DetailPage>
   );

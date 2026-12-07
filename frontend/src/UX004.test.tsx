@@ -217,9 +217,19 @@ test("open details, browser back and forward preserve the directory and dedicate
   expect(
     screen.queryByRole("region", { name: "Identity directory" }),
   ).not.toBeInTheDocument();
+  const sectionTabs = screen.getByRole("tablist", { name: "Record sections" });
   expect(
-    screen.getByRole("tablist", { name: "Record sections" }),
-  ).toHaveTextContent("OverviewReferenceTaxonomyMapsMediaHistory");
+    within(sectionTabs)
+      .getAllByRole("tab")
+      .map((tab) => tab.getAttribute("id")),
+  ).toEqual([
+    "tab-overview",
+    "tab-collection",
+    "tab-reference",
+    "tab-maps",
+    "tab-photos",
+    "tab-activity",
+  ]);
   expect(
     screen.getByRole("region", { name: identity.display_label }),
   ).toContainElement(title);
@@ -272,20 +282,21 @@ test("mobile identity activation opens full Details without an empty Preview", a
 test("legacy collection deep links and same-record navigation restore the right accessible panel", async () => {
   setup(`#/identities/${identity.id}?tab=sowings`);
   render(<App />);
-  expect(await screen.findByRole("tab", { name: "Overview" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  const sectionTabs = await screen.findByRole("tablist", {
+    name: "Record sections",
+  });
   expect(
-    await screen.findByRole("region", { name: "Linked collection records" }),
-  ).toHaveTextContent("Sowings");
+    within(sectionTabs).getByRole("tab", { name: "Collection" }),
+  ).toHaveAttribute("aria-selected", "true");
+  expect(
+    await screen.findByRole("button", { name: "Sowings", pressed: true }),
+  ).toBeVisible();
   expect(
     screen.queryByRole("tablist", { name: "Collection sections" }),
   ).toBeNull();
-  expect(screen.getByRole("link", { name: /Plants.*active/ })).toHaveAttribute(
-    "href",
-    expect.stringContaining("identity_id="),
-  );
+  expect(
+    screen.getByRole("link", { name: "Open in directory" }),
+  ).toHaveAttribute("href", expect.stringContaining("identity_id="));
   act(() => {
     window.history.pushState(
       null,
@@ -294,12 +305,11 @@ test("legacy collection deep links and same-record navigation restore the right 
     );
     window.dispatchEvent(new PopStateEvent("popstate"));
   });
-  expect(await screen.findByRole("tab", { name: "History" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
   expect(
-    await screen.findByRole("tabpanel", { name: "History" }),
+    await within(sectionTabs).findByRole("tab", { name: "Activity" }),
+  ).toHaveAttribute("aria-selected", "true");
+  expect(
+    await screen.findByRole("tabpanel", { name: "Activity" }),
   ).toBeInTheDocument();
 });
 
@@ -317,18 +327,16 @@ test("Reference is textual, contextual editing returns correctly, and Maps stays
     `#/plants?action=create&identity=${identity.id}&kind=plant`,
   );
   await user.keyboard("{Escape}");
-  await user.click(screen.getByRole("tab", { name: "Media" }));
+  const sectionTabs = screen.getByRole("tablist", { name: "Record sections" });
+  await user.click(within(sectionTabs).getByRole("tab", { name: "Photos" }));
   await screen.findByRole("button", { name: "Set cover image" });
   await user.click(screen.getByRole("button", { name: "Set cover image" }));
   expect(screen.getByRole("dialog")).toHaveTextContent("Upload image");
   await user.keyboard("{Escape}");
   expect(screen.getByRole("button", { name: "Set cover image" })).toHaveFocus();
-  await user.click(screen.getByRole("tab", { name: "Reference" }));
+  await user.click(within(sectionTabs).getByRole("tab", { name: "Reference" }));
   await screen.findByText("No botanical profile yet.");
   expect(screen.queryByRole("heading", { name: "Native range" })).toBeNull();
-  expect(
-    screen.queryByRole("heading", { name: "External botanical source" }),
-  ).toBeNull();
   expect(
     screen.queryByRole("heading", { name: "Occurrence evidence" }),
   ).toBeNull();
@@ -347,24 +355,22 @@ test("Reference is textual, contextual editing returns correctly, and Maps stays
     within(editor).getByRole("button", { name: "Close editor" }),
   );
   await screen.findByRole("tabpanel", { name: "Reference" });
+  const tabsAfterClose = screen.getByRole("tablist", {
+    name: "Record sections",
+  });
+  await user.click(within(tabsAfterClose).getByRole("tab", { name: "Maps" }));
   expect(
-    screen.getByRole("button", { name: "Edit botanical identity" }),
-  ).toHaveFocus();
-  await user.click(screen.getByRole("tab", { name: "Maps" }));
-  expect(
-    await screen.findByRole("heading", { name: "Geographic evidence" }),
+    await screen.findByRole("group", { name: "Geographic evidence" }),
   ).toBeVisible();
   expect(screen.queryByRole("heading", { name: "Occurrences" })).toBeNull();
-  await user.click(
-    screen.getByRole("button", { name: "Inspect occurrence evidence" }),
-  );
+  await user.click(screen.getByRole("button", { name: "GBIF occurrences" }));
   expect(
     await screen.findByRole("heading", { name: "Occurrences" }),
   ).toBeVisible();
   expect(
     requested.some((path) => /external-taxa\/search|occurrence/.test(path)),
   ).toBe(false);
-  await user.click(screen.getByRole("button", { name: "Edit native range" }));
+  await user.click(screen.getByRole("button", { name: "Add range" }));
   const rangeEditor = await screen.findByRole("dialog", {
     name: "Edit botanical identity",
   });
@@ -396,25 +402,26 @@ test("identity keeps one canonical Details header and its actions across work ta
     level: 1,
     name: identity.display_label,
   });
-  const header = title.closest(".detail-header");
+  const header = title.closest(".record-header");
   expect(header).toBeInTheDocument();
   expect(
     within(header as HTMLElement).getByRole("button", {
-      name: "Edit botanical identity",
+      name: "Actions",
     }),
   ).toBeVisible();
-  await user.click(screen.getByRole("tab", { name: "Reference" }));
+  const sectionTabs = screen.getByRole("tablist", { name: "Record sections" });
+  await user.click(within(sectionTabs).getByRole("tab", { name: "Reference" }));
   expect(
     await screen.findByRole("heading", { name: "Botanical profile" }),
   ).toBeVisible();
   expect(
     screen.getByRole("heading", { level: 1, name: identity.display_label }),
   ).toBe(title);
-  await user.click(screen.getByRole("tab", { name: "History" }));
+  await user.click(within(sectionTabs).getByRole("tab", { name: "Activity" }));
   expect(
     screen.getByRole("heading", { level: 1, name: identity.display_label }),
   ).toBe(title);
-  expect(document.querySelectorAll(".detail-header")).toHaveLength(1);
+  expect(document.querySelectorAll(".record-header")).toHaveLength(1);
 });
 
 test("identity forms use named grouping with existing help and close with predictable focus", async () => {
@@ -471,22 +478,22 @@ test("broken configured external covers fall back inside their directory card", 
   expect(within(card).getByText("Cover unavailable")).toBeInTheDocument();
 });
 
-test("identity Danger zone confirmation focuses Cancel and restores the destructive trigger on Escape", async () => {
+test("identity delete confirmation focuses Cancel and closes cleanly on Escape", async () => {
   setup(`#/identities/${identity.id}`);
   const user = userEvent.setup();
   render(<App />);
-  const trigger = await screen.findByRole("button", {
-    name: "Delete botanical identity",
-  });
-  expect(trigger.closest("section")).toHaveAccessibleName("Danger zone");
-  await user.click(trigger);
+  const actionsButton = await screen.findByRole("button", { name: "Actions" });
+  expect(screen.queryByText("Danger zone")).not.toBeInTheDocument();
+  await user.click(actionsButton);
+  await user.click(
+    screen.getByRole("menuitem", { name: "Delete botanical identity" }),
+  );
   const dialog = screen.getByRole("dialog");
   expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveFocus();
   expect(
     within(dialog).getByRole("button", { name: "Delete botanical identity" }),
   ).toBeVisible();
   await user.keyboard("{Escape}");
-  expect(trigger).toHaveFocus();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 

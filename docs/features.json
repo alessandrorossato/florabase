@@ -3440,6 +3440,22 @@
       "status": "implemented"
     },
     {
+      "id": "UI-POLISH-008",
+      "category": "ui",
+      "description": "Redesign every Collection, Sourcing and Botanical identity record detail page around one shared RecordHeader, Actions menu, FactsList, ActivityTimeline, RecordTable, LineageChain and PhotosDropZone grammar with a strict one-h1-per-route heading hierarchy",
+      "acceptance_criteria": [
+        "WorkbenchShell brand stops using a heading element so every routed page renders exactly one h1 (record, directory or workspace title) and sections start at h2; all detail pages migrate to RecordHeader (one primary action per type, Actions menu with Delete last after a separator, collapsed single-line header on non-Overview tabs, no repeated section actions and no header lineage strip) and RecordTabs using history.replaceState with legacy tab ID aliases preserved",
+        "Overview tabs present FactsList (one-line Identification unless history > 1 or non-unknown basis, inline Not recorded · Add, empty sections hidden behind one quiet hint) beside compact Activity; Plant and Plant group rename Journal to Activity merging journal entries, moves and planned work with 50-entry client-side Show more; Sowing germination replaces 5 KPI boxes with a summary line, mini chart, row menus and explicit click+confirm Align that refreshes header counts; Lineage uses one shared LineageChain (retiring PropagationPath and LineageStrip); Photos uses PhotosDropZone; Order moves supplier/date/total into the header subtitle and removes the always-visible Remove this Order block; Acquisitions polishes its empty state",
+        "Botanical identity uses RecordHeader with Previous/Next navigation, six canonical tabs (Overview, Collection, Reference, Maps, Photos, Activity) with all legacy aliases preserved, a scoped common_name slot ready for NAMES-001, single-identity Taxonomy Recheck via TAXONOMY-004 preview/apply, immediate local-data Maps rendering with zero remote GBIF calls on mount, and central 409 conflict code catalog mapping; #/seed-lots links become #/seeds, EventJournal checks harvest_event_owned, and dead media and species-distribution CSS rules are removed"
+      ],
+      "dependencies": [
+        "RECORD-DELETE-001",
+        "TAXONOMY-004"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "FN-02",
       "category": "ux",
       "description": "Sort the Seeds, Sowings and Plants directories by name and by their own date",
