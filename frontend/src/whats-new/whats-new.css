@@ -1,0 +1,333 @@
+/* WHATS-NEW-001: Post-update highlights popup (desktop TaskDialog, phone bottom sheet). */
+
+.whats-new-dialog {
+  inline-size: min(32rem, calc(100vw - 2rem));
+  max-inline-size: 32rem;
+  max-block-size: min(85dvh, 42rem);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-large);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--elevation-overlay);
+  overflow: hidden;
+}
+
+.whats-new-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.whats-new-dialog::backdrop {
+  background: var(--overlay-backdrop);
+}
+
+.whats-new-dialog__handle {
+  display: none;
+}
+
+.whats-new-dialog__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 1.25rem 1.5rem 0.875rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.whats-new-dialog__heading-group {
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.whats-new-dialog__meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.whats-new-dialog__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  background: var(--primary-subtle);
+  color: var(--primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.whats-new-dialog__date {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.whats-new-dialog__title {
+  margin: 0;
+  font-family: var(--font-botanical);
+  font-size: 1.4rem;
+  line-height: 1.25;
+  color: var(--text);
+}
+
+.whats-new-dialog__close {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-normal);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.whats-new-dialog__close:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.whats-new-dialog__body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.whats-new-dialog__release {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.whats-new-dialog__release + .whats-new-dialog__release {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.whats-new-dialog__release-heading {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.whats-new-dialog__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.whats-new-dialog__item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.whats-new-dialog__bullet {
+  flex: 0 0 auto;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  border-radius: var(--radius-small);
+  background: var(--primary-subtle);
+  color: var(--primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  margin-top: 0.1rem;
+}
+
+.whats-new-dialog__item-copy {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.whats-new-dialog__item-title {
+  margin: 0;
+  font-weight: 600;
+  font-size: 0.95rem;
+  line-height: 1.35;
+  color: var(--text);
+}
+
+.whats-new-dialog__item-body {
+  margin: 0.15rem 0 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.whats-new-dialog__extra,
+.whats-new-dialog__empty {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.whats-new-dialog__optout {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+.whats-new-dialog__checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: 44px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.whats-new-dialog__checkbox input {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  margin: 0;
+  flex: 0 0 auto;
+}
+
+.whats-new-dialog__footer {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 0.875rem 1.5rem;
+  border-top: 1px solid var(--border);
+  background: var(--surface-subtle);
+}
+
+.whats-new-dialog__notes-link {
+  color: var(--primary);
+  font-weight: 600;
+  font-size: 0.875rem;
+  text-decoration: none;
+  min-block-size: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.whats-new-dialog__notes-link:hover {
+  text-decoration: underline;
+}
+
+.whats-new-dialog__confirm {
+  min-block-size: 44px;
+  padding-inline: 1.25rem;
+}
+
+/* Phone (<= 48rem): bottom sheet presentation, zero horizontal overflow at 360px / 390px */
+@media (max-width: 48rem) {
+  .whats-new-dialog {
+    margin: auto 0 0;
+    inline-size: 100%;
+    max-inline-size: 100%;
+    max-block-size: 85dvh;
+    border-inline: 0;
+    border-bottom: 0;
+    border-radius: var(--radius-large) var(--radius-large) 0 0;
+  }
+
+  .whats-new-dialog__handle {
+    display: block;
+    inline-size: 2.25rem;
+    block-size: 0.25rem;
+    border-radius: 999px;
+    background: var(--border-strong);
+    opacity: 0.45;
+    margin: 0.625rem auto 0;
+    flex: 0 0 auto;
+  }
+
+  .whats-new-dialog__header {
+    padding: 0.75rem 1rem 0.75rem;
+  }
+
+  .whats-new-dialog__title {
+    font-size: 1.25rem;
+  }
+
+  .whats-new-dialog__body {
+    padding: 0.875rem 1rem;
+  }
+
+  .whats-new-dialog__footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: var(--space-2);
+    padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .whats-new-dialog__notes-link {
+    justify-content: center;
+  }
+
+  .whats-new-dialog__confirm {
+    inline-size: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .whats-new-dialog {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* Settings -> About controls */
+.whats-new-about-controls {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.whats-new-about-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: 44px;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.whats-new-about-toggle input {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  margin: 0;
+  flex: 0 0 auto;
+}
+
+.whats-new-about-hint {
+  margin: -0.5rem 0 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.whats-new-about-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

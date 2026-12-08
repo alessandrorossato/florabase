@@ -20,6 +20,7 @@ import { useAuth } from "../auth/context";
 import { getConfiguredServerUrl } from "../auth/transport";
 import { Icon } from "../components/Icon";
 import { TaskDialog } from "../components/TaskDialog";
+import { useWhatsNewBlocker } from "../whats-new/deferral";
 // MoveDialog stays inside this native-only lazy chunk (MOBILE-005 extension point).
 import { MoveDialog } from "../move/MoveDialog";
 import { uploadPhoto } from "../photos/api";
@@ -244,6 +245,10 @@ export function NativeScanLayer({
   }, [hash, session.route]);
 
   const target = session.route ? scanTarget(session.route) : null;
+  useWhatsNewBlocker(
+    "native-scan-layer",
+    Boolean(session.route && session.sheetOpen && target) || scanner.busy,
+  );
   const photoTarget = target ? scanTargetToPhotoTarget(target) : null;
   const record = useScannedRecord(session.sheetOpen ? target : null);
   // A Move belongs to the scanned record: a new scan or a closed sheet drops it.

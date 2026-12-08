@@ -2714,6 +2714,22 @@
       "status": "implemented"
     },
     {
+      "id": "WHATS-NEW-001",
+      "category": "ui",
+      "description": "First-launch post-update highlights popup (phone bottom sheet and desktop TaskDialog) with bundled per-release summaries, per-device seen/opt-out storage, non-clash deferral against update banners and native layers, and Settings -> About controls",
+      "acceptance_criteria": [
+        "frontend/src/whats-new/releases.json holds 3-6 plain-language highlights per release plus a link to full release notes/CHANGELOG, pre-filled with a 0.1.0-beta.14 TODO entry for release prep; Android uses getAppVersion() (never server_version) and web/PWA uses the running bundle version",
+        "Fresh install or first sign-in silently seeds lastSeenVersion without opening; multi-version upgrades group newest-first capped at 3 with an earlier-updates note; missing release entries advance silently; demo read-only is suppressed; active UpdateNotice, NativeUpdateBanner, onboarding, share, or scan layers defer the popup",
+        "Per-device seen version and opt-out use @capacitor/preferences on Android and localStorage on web/PWA (zero backend changes or migrations); Settings -> About provides a 'Show \"What's new\" after updates' toggle and a 'View what's new' button",
+        "All UI strings live in frontend/src/i18n/catalogs/whatsNew.ts; phone (<= 48rem) renders a bottom sheet and desktop renders a centred TaskDialog using <h2> with zero horizontal overflow at 390px and 360px; Vitest covers the full state machine and deferral rules and is registered in scripts/verification-impact.json"
+      ],
+      "dependencies": [
+        "ABOUT-001"
+      ],
+      "priority": "P3",
+      "status": "implemented"
+    },
+    {
       "id": "TEST-DATA-001",
       "category": "testing",
       "description": "Deterministic synthetic golden dataset with independent copies for Feature Review, UAT and performance testing",

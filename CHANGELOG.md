@@ -5,6 +5,17 @@ Notable changes to Florabase, newest first. Versions follow the
 [docs/progress.md](docs/progress.md); this file lists what an operator of an installation needs
 to know.
 
+## Unreleased
+
+### Added
+
+- **Post-update "What's new" highlights (`WHATS-NEW-001`):** shows a concise, dismissible
+  highlights popup on the first launch after an upgrade (bottom sheet on phones, centred dialog on
+  desktop), using the installed APK version on Android and the running bundle version on web/PWA.
+  Silent on fresh installs and in read-only demo mode, deferred behind update banners and active
+  share/scan layers, with per-device seen/opt-out storage and a **"Show 'What's new' after
+  updates"** toggle plus **"View what's new"** button in **Settings → About**.
+
 ## v0.1.0-beta.13 — 2026-12-07
 
 Prerelease of the private beta series: changes since `v0.1.0-beta.12`. One database migration

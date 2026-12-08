@@ -2,6 +2,27 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), and milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-08 — Post-update "What's new" highlights popup (`WHATS-NEW-001`, `feat/whats-new-001`)
+
+- Frontend-only implementation on `feat/whats-new-001` from `origin/main` `b7f497b5` (writer
+  `neon-whats-new-001`; zero backend or migration changes; registered right after `ABOUT-001` in
+  `docs/features.json` as `implemented` and `"best-effort"` in `docs/release/scope-v1.json`).
+- Added `frontend/src/whats-new/` (`releases.json` pre-filled with `0.1.0-beta.14` TODO
+  placeholders for release prep, `releases.ts`, `state.ts`, `storage.ts`, `deferral.ts`,
+  `WhatsNewDialog.tsx`, `WhatsNewLayer.tsx`, `whats-new.css`) and i18n catalog
+  `frontend/src/i18n/catalogs/whatsNew.ts` (`locales/en/whatsNew.json`).
+- Version authority: installed APK version (`getAppVersion()`) on Android native (never
+  `server_version`) and running bundle version on web/PWA; per-device seen/opt-out storage via
+  `@capacitor/preferences` on Android and `localStorage` on web/PWA.
+- Deferral blockers wired into `UpdateNotice`, `NativeUpdateBanner`, `NativeShareLayer`, and
+  `NativeScanLayer`; suppressed in `demoReadOnly`; fresh installs seed silently; multi-version
+  upgrades group newest-first capped at 3 inline.
+- Added **"Show 'What's new' after updates"** toggle and **"View what's new"** button in
+  `Settings → About` (`AboutScreen.tsx`), updated
+  [release-publication-preflight.md](security/beta-distribution-001/release-publication-preflight.md)
+  with the `releases.json` release-prep step, added `CHANGELOG.md` Unreleased entry, and
+  registered `frontend/src/whats-new/whatsNew.test.tsx` in `scripts/verification-impact.json`.
+
 ## 2026-12-07 — v0.1.0-beta.13 release preparation
 
 - On `docs/release-beta-13` from `origin/main` `76bc9478` (writer `neon-release-beta13`; no product

@@ -106,6 +106,7 @@
     "frontend/src/workspaces/",
     "frontend/src/timeline/",
     "frontend/src/settings/",
+    "frontend/src/whats-new/",
     "frontend/src/focusModality.ts",
     "frontend/src/i18n/"
   ],
@@ -132,7 +133,8 @@
     "frontend/src/Propagation002.test.tsx",
     "frontend/src/UX001.test.tsx",
     "frontend/src/UX004.test.tsx",
-    "frontend/src/focusModality.test.ts"
+    "frontend/src/focusModality.test.ts",
+    "frontend/src/whats-new/whatsNew.test.tsx"
   ],
   "documentation_prefixes": [
     "docs/"

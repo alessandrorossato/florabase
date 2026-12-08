@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { ActionButton } from "../components/Action";
+import { useWhatsNewBlocker } from "../whats-new/deferral";
 import { compareSemver } from "./semver";
 import { getT } from "../i18n";
 import { mobileCatalog } from "../i18n/catalogs/mobile";
@@ -27,6 +28,7 @@ export function NativeUpdateBanner({
 
   const serverIsNewer = compareSemver(serverVersion, appVersion) === 1;
   const visible = serverIsNewer && !dismissed;
+  useWhatsNewBlocker("native-update-banner", visible);
 
   const message = t("nativeUpdateBanner.yourServerIsRunningFlorabase", {
     serverVersion,
