@@ -426,6 +426,7 @@ const worldPlace = {
   provenance_site_count: 0,
   direct_usage_count: 0,
   native_range_count: 0,
+  supplier_count: 0,
   source_name: "unicode_cldr" as string | null,
   source_version: "48.2.1" as string | null,
   source_code_type: "un_m49" as string | null,

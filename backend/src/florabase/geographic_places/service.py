@@ -13,6 +13,7 @@ from florabase.geographic_places.schemas import GeographicPlaceCreate, Geographi
 from florabase.plants.model import Plant, PlantGroup
 from florabase.provenance_sites.model import ProvenanceSite
 from florabase.seed_lots.model import SeedLot
+from florabase.suppliers.model import Supplier
 
 
 @dataclass(frozen=True)
@@ -27,7 +28,7 @@ class GeographicPlaceNotFoundError(Exception):
 
 def geographic_place_usage(
     database: Session,
-) -> tuple[dict[UUID, int], dict[UUID, int], dict[UUID, int]]:
+) -> tuple[dict[UUID, int], dict[UUID, int], dict[UUID, int], dict[UUID, int]]:
     direct: dict[UUID, int] = {}
     for model in (SeedLot, Plant, PlantGroup, VegetativeLot):
         rows = database.execute(
@@ -54,7 +55,16 @@ def geographic_place_usage(
         )
     ):
         native_ranges[place_id] = count
-    return direct, sites, native_ranges
+    suppliers = {
+        place_id: count
+        for place_id, count in database.execute(
+            select(Supplier.geographic_place_id, func.count())
+            .where(Supplier.geographic_place_id.is_not(None))
+            .group_by(Supplier.geographic_place_id)
+        )
+        if place_id is not None
+    }
+    return direct, sites, native_ranges, suppliers
 
 
 def _all_places(database: Session, *, lock: bool = False) -> list[GeographicPlace]:
@@ -177,7 +187,7 @@ def delete_geographic_place(database: Session, place_id: UUID) -> None:
             "geographic_place_has_children",
             "Move or delete child GeographicPlaces before deleting this place",
         )
-    direct, sites, native_ranges = geographic_place_usage(database)
+    direct, sites, native_ranges, suppliers = geographic_place_usage(database)
     if direct.get(place.id, 0):
         raise GeographicPlaceHierarchyError(
             "geographic_place_in_use",
@@ -192,6 +202,11 @@ def delete_geographic_place(database: Session, place_id: UUID) -> None:
         raise GeographicPlaceHierarchyError(
             "geographic_place_has_native_ranges",
             "Remove botanical native-range references before deleting this place",
+        )
+    if suppliers.get(place.id, 0):
+        raise GeographicPlaceHierarchyError(
+            "geographic_place_has_suppliers",
+            "Remove or reassign dependent Suppliers before deleting this place",
         )
     database.delete(place)
     database.flush()

@@ -6680,6 +6680,11 @@ export interface components {
             /** Source Version */
             source_version: string | null;
             /**
+             * Supplier Count
+             * @default 0
+             */
+            supplier_count: number;
+            /**
              * Updated At
              * Format: date-time
              */

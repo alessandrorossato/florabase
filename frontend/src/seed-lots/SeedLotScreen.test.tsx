@@ -74,6 +74,7 @@ const place = {
   provenance_site_count: 0,
   native_range_count: 0,
   direct_usage_count: 0,
+  supplier_count: 0,
   source_name: "unicode_cldr",
   source_version: "48.2.1",
   source_code_type: "iso_3166_1_alpha_2",

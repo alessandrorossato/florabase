@@ -137,8 +137,11 @@ def get_supplier(database: Session, supplier_id: UUID) -> Supplier | None:
 def list_suppliers(database: Session) -> list[SupplierListResponse]:
     rows = database.execute(_list_statement()).tuples().all()
     photos = primary_summaries(database, "supplier", [row[0].id for row in rows])
-    places = list_geographic_places(database)
-    places_by_id = {place.id: place for place in places}
+    places_by_id = (
+        {place.id: place for place in list_geographic_places(database)}
+        if any(row[0].geographic_place_id is not None for row in rows)
+        else {}
+    )
     return [
         SupplierListResponse(
             **SupplierResponse.from_model(

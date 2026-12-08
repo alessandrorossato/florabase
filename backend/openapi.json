@@ -8328,6 +8328,11 @@
             ],
             "title": "Source Version"
           },
+          "supplier_count": {
+            "default": 0,
+            "title": "Supplier Count",
+            "type": "integer"
+          },
           "updated_at": {
             "format": "date-time",
             "title": "Updated At",

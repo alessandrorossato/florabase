@@ -154,6 +154,7 @@ def test_migration_0055_downgrade_and_upgrade() -> None:
         command.upgrade(alembic_cfg, "20261205_0055")
         assert "field_capture_drafts" in inspect(engine).get_table_names()
     finally:
+        command.upgrade(alembic_cfg, "head")
         engine.dispose()
 
 

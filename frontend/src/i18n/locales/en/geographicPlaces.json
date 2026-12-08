@@ -58,6 +58,7 @@
   "geographyScreen.moreGeographicPlaceActions": "More geographic place actions",
   "geographyScreen.name": "Name",
   "geographyScreen.nativeRanges": "Native ranges",
+  "geographyScreen.suppliers": "Suppliers",
   "geographyScreen.newLocalPlace": "New local place",
   "geographyScreen.newProvenanceSite": "New provenance site",
   "geographyScreen.noGeographicPlacesAvailableCanonical": "No geographic places available. Canonical places must be initialized before adding local children.",
