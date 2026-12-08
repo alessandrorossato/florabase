@@ -9,6 +9,7 @@ from florabase.attachments.model import Attachment
 from florabase.auth.model import AuthSession, LoginThrottle, User
 from florabase.botanical_identities.model import (
     BotanicalIdentity,
+    BotanicalIdentityCommonName,
     BotanicalIdentityName,
     BotanicalIdentityReconciliation,
 )
@@ -65,7 +66,12 @@ autogenerate_plugins = ["alembic.autogenerate.*", "alembic.ext.checkconstraint_b
 # Importing the mapping registers it with the shared metadata used by Alembic.
 assert all(
     model.__table__.metadata is target_metadata
-    for model in (BotanicalIdentity, BotanicalIdentityName, BotanicalIdentityReconciliation)
+    for model in (
+        BotanicalIdentity,
+        BotanicalIdentityCommonName,
+        BotanicalIdentityName,
+        BotanicalIdentityReconciliation,
+    )
 )
 assert ApplicationSettings.__table__.metadata is target_metadata
 assert Attachment.__table__.metadata is target_metadata

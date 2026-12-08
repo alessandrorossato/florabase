@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from florabase.botanical_identities.model import (
     BotanicalIdentity,
+    BotanicalIdentityCommonName,
     BotanicalIdentityName,
     BotanicalIdentityReconciliation,
 )
@@ -31,9 +32,12 @@ from florabase.botanical_identities.schemas import (
 from florabase.botanical_identities.service import (
     UNIQUE_IDENTITY_CONSTRAINT,
     _constraint_name,
+    add_missing_common_names,
+    apply_legacy_common_name_update,
     find_duplicate,
     lock_identity_writes,
     remove_matching_operator_synonyms,
+    sync_common_name_cache,
 )
 from florabase.botanical_profiles.model import (
     PROFILE_FIELDS,
@@ -1180,7 +1184,13 @@ def correct_accepted_name(
 
                 identity.scientific_name = payload.scientific_name
                 identity.cultivar_name = payload.cultivar_name
-                identity.common_name = payload.common_name
+                if payload.common_name is not None:
+                    apply_legacy_common_name_update(
+                        database,
+                        identity,
+                        payload.common_name,
+                        previous_common_name=previous_common_name,
+                    )
                 identity.updated_at = max(now, previous_updated_at + timedelta(microseconds=1))
 
                 # Clean up any operator_synonym that matches the newly applied accepted name
@@ -1253,8 +1263,8 @@ def correct_accepted_name(
                 raise
             identity.scientific_name = previous_scientific_name
             identity.cultivar_name = previous_cultivar_name
-            identity.common_name = previous_common_name
             identity.updated_at = previous_updated_at
+            sync_common_name_cache(database, identity, flush=False)
             colliding = find_duplicate(
                 database, payload.scientific_name, payload.cultivar_name, for_share=True
             )
@@ -1580,6 +1590,38 @@ def merge_duplicate_identity(
                 created_at=now,
             )
         )
+
+    dup_common_names = list(
+        database.scalars(
+            select(BotanicalIdentityCommonName)
+            .where(BotanicalIdentityCommonName.botanical_identity_id == duplicate.id)
+            .order_by(
+                BotanicalIdentityCommonName.is_preferred.desc(),
+                BotanicalIdentityCommonName.language.asc().nulls_last(),
+                BotanicalIdentityCommonName.created_at.asc(),
+                BotanicalIdentityCommonName.id.asc(),
+            )
+        )
+    )
+    if dup_common_names:
+        add_missing_common_names(
+            database,
+            survivor,
+            [
+                (
+                    row.language,
+                    row.name,
+                    cast(Literal["operator", "gbif", "import"], row.source),
+                )
+                for row in dup_common_names
+            ],
+        )
+    if not survivor.authorship and duplicate.authorship:
+        survivor.authorship = duplicate.authorship
+    if not survivor.trade_name and duplicate.trade_name:
+        survivor.trade_name = duplicate.trade_name
+    if not survivor.cultivar_group and duplicate.cultivar_group:
+        survivor.cultivar_group = duplicate.cultivar_group
 
     database.execute(
         update(BotanicalIdentity)

@@ -16,6 +16,8 @@ class SheetImportField(StrEnum):
     SCIENTIFIC_NAME = "scientific_name"
     CULTIVAR_NAME = "cultivar_name"
     COMMON_NAME = "common_name"
+    COMMON_NAMES = "common_names"
+    TRADE_NAME = "trade_name"
     LABEL = "label"
     LOCATION = "location"
     SUPPLIER = "supplier"
@@ -33,13 +35,30 @@ class SheetImportField(StrEnum):
     SOURCE_DETAIL = "source_detail"
     LIFECYCLE = "lifecycle"
     NOTES = "notes"
+    ACCESSION_NUMBER = "accession_number"
+    PROVENANCE_TYPE = "provenance_type"
+    RECEIVED_ON = "received_on"
+    COLLECTOR = "collector"
+    COLLECTOR_NUMBER = "collector_number"
+    PERMIT_REFERENCE = "permit_reference"
 
+
+_ACQUISITION_WIZARD_FIELDS: tuple[SheetImportField, ...] = (
+    SheetImportField.ACCESSION_NUMBER,
+    SheetImportField.PROVENANCE_TYPE,
+    SheetImportField.RECEIVED_ON,
+    SheetImportField.COLLECTOR,
+    SheetImportField.COLLECTOR_NUMBER,
+    SheetImportField.PERMIT_REFERENCE,
+)
 
 ALLOWED_FIELDS_BY_TYPE: dict[SheetImportRecordType, tuple[SheetImportField, ...]] = {
     "plants": (
         SheetImportField.SCIENTIFIC_NAME,
         SheetImportField.CULTIVAR_NAME,
         SheetImportField.COMMON_NAME,
+        SheetImportField.COMMON_NAMES,
+        SheetImportField.TRADE_NAME,
         SheetImportField.LABEL,
         SheetImportField.LOCATION,
         SheetImportField.SUPPLIER,
@@ -48,11 +67,14 @@ ALLOWED_FIELDS_BY_TYPE: dict[SheetImportRecordType, tuple[SheetImportField, ...]
         SheetImportField.DIRECT_ORIGIN_DETAIL,
         SheetImportField.LIFECYCLE,
         SheetImportField.NOTES,
+        *_ACQUISITION_WIZARD_FIELDS,
     ),
     "plant-groups": (
         SheetImportField.SCIENTIFIC_NAME,
         SheetImportField.CULTIVAR_NAME,
         SheetImportField.COMMON_NAME,
+        SheetImportField.COMMON_NAMES,
+        SheetImportField.TRADE_NAME,
         SheetImportField.LABEL,
         SheetImportField.LOCATION,
         SheetImportField.SUPPLIER,
@@ -63,11 +85,14 @@ ALLOWED_FIELDS_BY_TYPE: dict[SheetImportRecordType, tuple[SheetImportField, ...]
         SheetImportField.DIRECT_ORIGIN_DETAIL,
         SheetImportField.LIFECYCLE,
         SheetImportField.NOTES,
+        *_ACQUISITION_WIZARD_FIELDS,
     ),
     "seed-lots": (
         SheetImportField.SCIENTIFIC_NAME,
         SheetImportField.CULTIVAR_NAME,
         SheetImportField.COMMON_NAME,
+        SheetImportField.COMMON_NAMES,
+        SheetImportField.TRADE_NAME,
         SheetImportField.LABEL,
         SheetImportField.LOCATION,
         SheetImportField.SUPPLIER,
@@ -82,6 +107,7 @@ ALLOWED_FIELDS_BY_TYPE: dict[SheetImportRecordType, tuple[SheetImportField, ...]
         SheetImportField.SOURCE_DETAIL,
         SheetImportField.LIFECYCLE,
         SheetImportField.NOTES,
+        *_ACQUISITION_WIZARD_FIELDS,
     ),
 }
 
@@ -117,17 +143,87 @@ _HEADER_SYNONYMS: dict[SheetImportField, frozenset[str]] = {
             "nome comune",
         }
     ),
+    SheetImportField.COMMON_NAMES: frozenset(
+        {
+            "common names",
+            "vernacular names",
+            "nomi comuni",
+            "nomi volgari",
+        }
+    ),
+    SheetImportField.TRADE_NAME: frozenset(
+        {
+            "trade name",
+            "trade designation",
+            "commercial name",
+            "nome commerciale",
+            "marchio",
+        }
+    ),
     SheetImportField.LABEL: frozenset(
         {
             "label",
             "code",
             "tag",
-            "accession",
-            "accession code",
             "id",
             "etichetta",
             "codice",
             "sigla",
+        }
+    ),
+    SheetImportField.ACCESSION_NUMBER: frozenset(
+        {
+            "accession",
+            "accession number",
+            "accession code",
+            "accession no",
+            "accessione",
+            "numero accessione",
+            "codice accessione",
+        }
+    ),
+    SheetImportField.PROVENANCE_TYPE: frozenset(
+        {
+            "provenance type",
+            "itf2 provenance",
+            "tipo provenienza",
+            "provenienza",
+        }
+    ),
+    SheetImportField.RECEIVED_ON: frozenset(
+        {
+            "received on",
+            "received date",
+            "date received",
+            "data ricezione",
+            "ricevuto il",
+        }
+    ),
+    SheetImportField.COLLECTOR: frozenset(
+        {
+            "collector",
+            "collected by",
+            "raccoglitore",
+            "raccolto da",
+        }
+    ),
+    SheetImportField.COLLECTOR_NUMBER: frozenset(
+        {
+            "collector number",
+            "collector no",
+            "collection number",
+            "numero raccoglitore",
+            "numero raccolta",
+        }
+    ),
+    SheetImportField.PERMIT_REFERENCE: frozenset(
+        {
+            "permit",
+            "permit reference",
+            "permit number",
+            "permesso",
+            "riferimento permesso",
+            "autorizzazione",
         }
     ),
     SheetImportField.LOCATION: frozenset(

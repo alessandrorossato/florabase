@@ -221,6 +221,31 @@ def test_delete_blocks_children_and_direct_provenance_references(
     assert status == 409
     assert conflict["detail"]["code"] == "geographic_place_in_use"
 
+    # A supplier referencing a custom place blocks deletion with a 409 conflict.
+    status, _, supplier_place = mutate(
+        authenticated_browser,
+        "POST",
+        "/api/v1/geographic-places",
+        {"name": "Supplier valley", "parent_id": parent["parent_id"], "place_type": "locality"},
+    )
+    assert status == 201
+    status, _, _ = mutate(
+        authenticated_browser,
+        "POST",
+        "/api/v1/suppliers",
+        {
+            "name": "Valley Nursery",
+            "kind": "nursery",
+            "geographic_place_id": supplier_place["id"],
+        },
+    )
+    assert status == 201
+    status, _, conflict = mutate(
+        authenticated_browser, "DELETE", f"/api/v1/geographic-places/{supplier_place['id']}"
+    )
+    assert status == 409
+    assert conflict["detail"]["code"] == "geographic_place_has_suppliers"
+
 
 def test_concurrent_opposite_reparents_cannot_persist_a_cycle(database_engine: Engine) -> None:
     with Session(database_engine) as database:

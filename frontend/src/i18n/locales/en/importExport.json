@@ -218,5 +218,15 @@
   "sheetImportWizard.whatIsEachRow": "What is each row?",
   "sheetImportWizard.whatToDo": "What to do",
   "sheetImportWizard.willBeCreated": "will be created",
-  "sheetImportWizard.yourColumn": "Your column"
+  "sheetImportWizard.yourColumn": "Your column",
+  "api.provenanceSites": "Provenance sites",
+  "api.orders": "Orders",
+  "sheetImportWizard.commonNames": "Common names",
+  "sheetImportWizard.tradeName": "Trade name",
+  "sheetImportWizard.accessionNumber": "Accession number",
+  "sheetImportWizard.provenanceType": "Provenance type (ITF2)",
+  "sheetImportWizard.receivedOn": "Received date",
+  "sheetImportWizard.collector": "Collector",
+  "sheetImportWizard.collectorNumber": "Collector number",
+  "sheetImportWizard.permitReference": "Permit reference"
 }

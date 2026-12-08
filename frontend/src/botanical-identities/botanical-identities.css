@@ -1628,3 +1628,74 @@
     min-height: 2.75rem;
   }
 }
+
+/* NAMES-001: multilingual common names repeatable list, trade name, overview synonyms */
+.common-names-field__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.common-names-field__label {
+  font-weight: 500;
+}
+.common-names-list {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.common-names-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  gap: 0.4rem;
+  align-items: center;
+}
+.common-names-row__star.is-preferred {
+  color: var(--accent);
+}
+.identity-trade-name,
+.identity-common-names-extra {
+  color: var(--text-muted);
+}
+.identity-overview-synonyms {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+.identity-synonym-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.identity-synonym-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.identity-quick-synonym-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+  width: 100%;
+}
+.identity-quick-synonym-form input {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+@media (max-width: 30rem) {
+  .common-names-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .common-names-row input {
+    grid-column: 1 / -1;
+  }
+}

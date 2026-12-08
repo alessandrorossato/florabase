@@ -9,6 +9,12 @@ import {
   listBotanicalIdentities,
   type BotanicalIdentityResponse,
 } from "../botanical-identities/api";
+import { CommonNamesField } from "../botanical-identities/CommonNamesField";
+import {
+  type CommonNameDraft,
+  commonNamesToPayload,
+} from "../botanical-identities/names";
+import { botanicalIdentitiesCatalog } from "../i18n/catalogs/botanicalIdentities";
 import { FieldLabel } from "../components/FieldLabel";
 import { PageHeader } from "../components/ReferenceUI";
 import { ErrorState, LoadingState, Page } from "../components/WorkspaceUI";
@@ -33,6 +39,7 @@ import "./quick-add.css";
 import { getT } from "../i18n";
 import { quickAddCatalog } from "../i18n/catalogs/quickAdd";
 const t = getT(quickAddCatalog);
+const tNames = getT(botanicalIdentitiesCatalog);
 
 type Origin = "unknown" | "purchased" | "gift_exchange";
 type Material = "plant" | "plant_group";
@@ -86,7 +93,10 @@ export function QuickAddScreen() {
   const [name, setName] = useState("");
   const [choice, setChoice] = useState<NameChoice>({ kind: "text" });
   const [cultivar, setCultivar] = useState("");
-  const [commonName, setCommonName] = useState("");
+  const [cultivarGroup, setCultivarGroup] = useState("");
+  const [tradeName, setTradeName] = useState("");
+  const [authorship, setAuthorship] = useState("");
+  const [commonNames, setCommonNames] = useState<CommonNameDraft[]>([]);
   const [material, setMaterial] = useState<Material>("plant");
   const [quantityKind, setQuantityKind] = useState<Quantity>("exact");
   const [count, setCount] = useState("");
@@ -133,6 +143,7 @@ export function QuickAddScreen() {
         return t("quickAddScreen.enterHowManyPlantsThe");
       quantity = { value, is_approximate: quantityKind === "approximate" };
     }
+    const structuredCommonNames = commonNamesToPayload(commonNames);
     return {
       identity:
         choice.kind === "existing"
@@ -141,7 +152,15 @@ export function QuickAddScreen() {
               new: {
                 scientific_name: trimmed,
                 cultivar_name: cultivar.trim() || null,
-                common_name: commonName.trim() || null,
+                common_name: null,
+                ...(cultivarGroup.trim()
+                  ? { cultivar_group: cultivarGroup.trim() }
+                  : {}),
+                ...(tradeName.trim() ? { trade_name: tradeName.trim() } : {}),
+                ...(authorship.trim() ? { authorship: authorship.trim() } : {}),
+                ...(structuredCommonNames.length > 0
+                  ? { common_names: structuredCommonNames }
+                  : {}),
                 wfo:
                   choice.kind === "wfo"
                     ? {
@@ -189,7 +208,10 @@ export function QuickAddScreen() {
         setName("");
         setChoice({ kind: "text" });
         setCultivar("");
-        setCommonName("");
+        setCultivarGroup("");
+        setTradeName("");
+        setAuthorship("");
+        setCommonNames([]);
         setLabel("");
         setCount("");
         setNotes("");
@@ -273,40 +295,85 @@ export function QuickAddScreen() {
                 if (next.kind === "existing") {
                   // Hidden for an existing identity: never send stale text with it.
                   setCultivar("");
-                  setCommonName("");
+                  setCultivarGroup("");
+                  setTradeName("");
+                  setAuthorship("");
+                  setCommonNames([]);
                 }
               }}
             />
           </div>
           {choice.kind !== "existing" && (
-            <div className="quick-add-row">
-              <div className="field">
-                <label htmlFor={ids.cultivar}>
-                  {t("quickAddScreen.cultivar")}
-                </label>
-                <input
-                  id={ids.cultivar}
-                  value={cultivar}
-                  disabled={saving}
-                  onChange={(event) => {
-                    setCultivar(event.currentTarget.value);
-                  }}
-                />
+            <>
+              <div className="quick-add-row">
+                <div className="field">
+                  <label htmlFor={ids.cultivar}>
+                    {t("quickAddScreen.cultivar")}
+                  </label>
+                  <input
+                    id={ids.cultivar}
+                    value={cultivar}
+                    disabled={saving}
+                    onChange={(event) => {
+                      setCultivar(event.currentTarget.value);
+                    }}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor={`${ids.cultivar}-group`}>
+                    {tNames("names.cultivarGroup")}
+                  </label>
+                  <input
+                    id={`${ids.cultivar}-group`}
+                    value={cultivarGroup}
+                    maxLength={120}
+                    placeholder={tNames("names.cultivarGroupPlaceholder")}
+                    disabled={saving}
+                    onChange={(event) => {
+                      setCultivarGroup(event.currentTarget.value);
+                    }}
+                  />
+                </div>
               </div>
-              <div className="field">
-                <label htmlFor={ids.common}>
-                  {t("quickAddScreen.commonName")}
-                </label>
-                <input
-                  id={ids.common}
-                  value={commonName}
-                  disabled={saving}
-                  onChange={(event) => {
-                    setCommonName(event.currentTarget.value);
-                  }}
-                />
+              <div className="quick-add-row">
+                <div className="field">
+                  <label htmlFor={`${ids.cultivar}-trade`}>
+                    {tNames("names.tradeName")}
+                  </label>
+                  <input
+                    id={`${ids.cultivar}-trade`}
+                    value={tradeName}
+                    maxLength={120}
+                    placeholder={tNames("names.tradeNamePlaceholder")}
+                    disabled={saving}
+                    onChange={(event) => {
+                      setTradeName(event.currentTarget.value);
+                    }}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor={`${ids.cultivar}-author`}>
+                    {tNames("names.authorship")}
+                  </label>
+                  <input
+                    id={`${ids.cultivar}-author`}
+                    value={authorship}
+                    maxLength={255}
+                    placeholder={tNames("names.authorshipPlaceholder")}
+                    disabled={saving}
+                    onChange={(event) => {
+                      setAuthorship(event.currentTarget.value);
+                    }}
+                  />
+                </div>
               </div>
-            </div>
+              <CommonNamesField
+                idPrefix={ids.common}
+                value={commonNames}
+                onChange={setCommonNames}
+                disabled={saving}
+              />
+            </>
           )}
           <fieldset className="quick-add-material">
             <legend>{t("quickAddScreen.whatAreYouAdding")}</legend>

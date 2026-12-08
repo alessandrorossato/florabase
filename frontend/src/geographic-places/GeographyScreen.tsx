@@ -1076,6 +1076,10 @@ export function GeographyScreen({
                             label: t("geographyScreen.nativeRanges"),
                             value: selected.native_range_count,
                           },
+                          {
+                            label: t("geographyScreen.suppliers"),
+                            value: selected.supplier_count,
+                          },
                         ]}
                       />
                       {selected.place_kind === "canonical" && (

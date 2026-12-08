@@ -39,6 +39,7 @@ def test_supplier_schema_types_constraints_and_same_name_coexistence(
         "website",
         "email",
         "phone",
+        "geographic_place_id",
         "notes",
         "retired_at",
         "created_at",

@@ -73,6 +73,8 @@ const fieldLabels: Record<SheetField, string> = {
   scientific_name: t("sheetImportWizard.scientificName"),
   cultivar_name: t("sheetImportWizard.cultivar"),
   common_name: t("sheetImportWizard.commonName"),
+  common_names: t("sheetImportWizard.commonNames"),
+  trade_name: t("sheetImportWizard.tradeName"),
   label: t("sheetImportWizard.label"),
   location: t("sheetImportWizard.location"),
   supplier: t("sheetImportWizard.supplier"),
@@ -90,6 +92,12 @@ const fieldLabels: Record<SheetField, string> = {
   source_detail: t("sheetImportWizard.sourceDetail"),
   lifecycle: t("sheetImportWizard.lifecycle"),
   notes: t("sheetImportWizard.notes"),
+  accession_number: t("sheetImportWizard.accessionNumber"),
+  provenance_type: t("sheetImportWizard.provenanceType"),
+  received_on: t("sheetImportWizard.receivedOn"),
+  collector: t("sheetImportWizard.collector"),
+  collector_number: t("sheetImportWizard.collectorNumber"),
+  permit_reference: t("sheetImportWizard.permitReference"),
 };
 
 const outcomeLabels: Record<SheetPreview["rows"][number]["outcome"], string> = {

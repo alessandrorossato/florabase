@@ -7,7 +7,11 @@ from sqlalchemy import Row, Select, case, func, literal, or_, select, union_all
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.selectable import Subquery
 
-from florabase.botanical_identities.model import BotanicalIdentity
+from florabase.botanical_identities.model import (
+    BotanicalIdentity,
+    BotanicalIdentityCommonName,
+)
+from florabase.botanical_identities.schemas import format_identity_display_label
 from florabase.cuttings.model import PropagationAttempt, VegetativeLot
 from florabase.explore.schemas import (
     CollectionIdentity,
@@ -141,9 +145,9 @@ def collection_response(
     living: int,
     scope: RepresentationScope,
 ) -> CollectionIdentity:
-    label = identity.scientific_name
-    if identity.cultivar_name is not None:
-        label += f" \u2018{identity.cultivar_name}\u2019"
+    label = format_identity_display_label(
+        identity.scientific_name, identity.cultivar_name, identity.cultivar_group
+    )
     return CollectionIdentity(
         id=identity.id,
         display_label=label,
@@ -183,20 +187,29 @@ def filtered_projection(
             qualifying = qualifying.where(records.c.living > 0)
         statement = statement.where(qualifying.exists())
     if q.strip():
+        needle = q.strip()
         label = func.concat(
             BotanicalIdentity.scientific_name, " \u2018", BotanicalIdentity.cultivar_name, "\u2019"
         )
         statement = statement.where(
             or_(
                 *[
-                    field.icontains(q.strip(), autoescape=True)
+                    field.icontains(needle, autoescape=True)
                     for field in (
                         BotanicalIdentity.scientific_name,
                         BotanicalIdentity.cultivar_name,
                         BotanicalIdentity.common_name,
+                        BotanicalIdentity.trade_name,
+                        BotanicalIdentity.cultivar_group,
                         label,
                     )
-                ]
+                ],
+                select(BotanicalIdentityCommonName.id)
+                .where(
+                    BotanicalIdentityCommonName.botanical_identity_id == BotanicalIdentity.id,
+                    BotanicalIdentityCommonName.name.icontains(needle, autoescape=True),
+                )
+                .exists(),
             )
         )
     return statement

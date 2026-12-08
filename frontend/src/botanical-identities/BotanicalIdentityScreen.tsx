@@ -93,6 +93,7 @@ import { IdentityTaxonomyPanel } from "../taxonomy/IdentityTaxonomyPanel";
 import { TaxonomyRecheckDialog } from "../taxonomy/TaxonomyRecheckDialog";
 import { getIdentityTaxonomy, type IdentityTaxonomy } from "../taxonomy/api";
 import { taxonomyReturnHash } from "../taxonomy/state";
+import { CommonNamesField } from "./CommonNamesField";
 import { ExternalBotanicalDataPanel } from "./ExternalBotanicalDataPanel";
 import { IdentityReconciliationPanel } from "./IdentityReconciliationPanel";
 import {
@@ -103,15 +104,25 @@ import {
 import {
   conflictExistingId,
   createBotanicalIdentity,
+  createBotanicalIdentitySynonym,
   deleteBotanicalIdentity,
+  deleteBotanicalIdentitySynonym,
   getBotanicalIdentity,
   listBotanicalIdentities,
+  listBotanicalIdentitySynonyms,
   updateBotanicalIdentity,
   validationMessages,
   type BotanicalIdentityCreate,
   type BotanicalIdentityResponse,
+  type IdentityHistoricalNameResponse,
 } from "./api";
-import { getT } from "../i18n";
+import {
+  commonNamesFromIdentity,
+  commonNamesToPayload,
+  preferredCommonName,
+  type CommonNameDraft,
+} from "./names";
+import { activeLocale, getT } from "../i18n";
 import { botanicalIdentitiesCatalog } from "../i18n/catalogs/botanicalIdentities";
 import { formatDateTime, formatPartialDate } from "../i18n/format";
 const t = getT(botanicalIdentitiesCatalog);
@@ -249,8 +260,20 @@ function IdentityDetails({
   const [editForm, setEditForm] = useState({
     scientific_name: identity.scientific_name,
     cultivar_name: identity.cultivar_name ?? "",
-    common_name: identity.common_name ?? "",
+    cultivar_group: identity.cultivar_group ?? "",
+    trade_name: identity.trade_name ?? "",
+    authorship: identity.authorship ?? "",
   });
+  const [editCommonNames, setEditCommonNames] = useState<CommonNameDraft[]>(
+    () => commonNamesFromIdentity(identity),
+  );
+  const [synonymRows, setSynonymRows] = useState<
+    IdentityHistoricalNameResponse[]
+  >([]);
+  const [addingSynonym, setAddingSynonym] = useState(false);
+  const [newSynonymName, setNewSynonymName] = useState("");
+  const [synonymBusy, setSynonymBusy] = useState(false);
+  const [synonymError, setSynonymError] = useState<string | null>(null);
   if (lastRouteTab !== initialTab) {
     setLastRouteTab(initialTab);
     if (initialTab === "edit" && !editing) {
@@ -258,8 +281,11 @@ function IdentityDetails({
       setEditForm({
         scientific_name: identity.scientific_name,
         cultivar_name: identity.cultivar_name ?? "",
-        common_name: identity.common_name ?? "",
+        cultivar_group: identity.cultivar_group ?? "",
+        trade_name: identity.trade_name ?? "",
+        authorship: identity.authorship ?? "",
       });
+      setEditCommonNames(commonNamesFromIdentity(identity));
     } else if (initialTab !== "edit") {
       setTab(identitySection(initialTab));
       const nextFilter = identityCollectionFilter(initialTab);
@@ -272,7 +298,11 @@ function IdentityDetails({
   const isDirty = () =>
     editForm.scientific_name !== identity.scientific_name ||
     editForm.cultivar_name !== (identity.cultivar_name ?? "") ||
-    editForm.common_name !== (identity.common_name ?? "") ||
+    editForm.cultivar_group !== (identity.cultivar_group ?? "") ||
+    editForm.trade_name !== (identity.trade_name ?? "") ||
+    editForm.authorship !== (identity.authorship ?? "") ||
+    JSON.stringify(commonNamesToPayload(editCommonNames)) !==
+      JSON.stringify(commonNamesToPayload(commonNamesFromIdentity(identity))) ||
     Object.values(sectionStates.current).some((state) => state.dirty);
   const edit = useEditRoute({
     routeIsEdit: initialTab === "edit",
@@ -397,6 +427,97 @@ function IdentityDetails({
     sessionExpired,
   ]);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    void listBotanicalIdentitySynonyms(
+      identity.id,
+      undefined,
+      capability,
+      controller.signal,
+    )
+      .then((rows) => {
+        if (!controller.signal.aborted) setSynonymRows(rows);
+      })
+      .catch(() => {
+        // Keep overview usable if synonym list is not loaded.
+      });
+    return () => {
+      controller.abort();
+    };
+  }, [identity.id, identity.updated_at, capability]);
+
+  async function saveQuickSynonym(event: SyntheticEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmed = newSynonymName.trim();
+    if (!trimmed || synonymBusy || !csrfToken) return;
+    setSynonymBusy(true);
+    setSynonymError(null);
+    try {
+      await createBotanicalIdentitySynonym(
+        identity.id,
+        { scientific_name: trimmed },
+        csrfToken,
+        capability,
+      );
+      setNewSynonymName("");
+      setAddingSynonym(false);
+      const refreshed = await getBotanicalIdentity(identity.id, capability);
+      await onSaved(refreshed);
+      const rows = await listBotanicalIdentitySynonyms(
+        identity.id,
+        undefined,
+        capability,
+      );
+      setSynonymRows(rows);
+      setSavedMessage(t("names.synonymSaved"));
+    } catch (error: unknown) {
+      if (isExpectedAuthCancellation(error)) return;
+      if (error instanceof ApiError && error.status === 401) {
+        sessionExpired();
+        return;
+      }
+      setSynonymError(
+        error instanceof ApiError && error.status === 422
+          ? validationMessages(error).join(" ")
+          : t("botanicalIdentityScreen.florabaseCouldNotSaveThis"),
+      );
+    } finally {
+      setSynonymBusy(false);
+    }
+  }
+
+  async function removeQuickSynonym(nameId: string) {
+    if (synonymBusy || !csrfToken) return;
+    setSynonymBusy(true);
+    setSynonymError(null);
+    try {
+      await deleteBotanicalIdentitySynonym(
+        identity.id,
+        nameId,
+        csrfToken,
+        capability,
+      );
+      const refreshed = await getBotanicalIdentity(identity.id, capability);
+      await onSaved(refreshed);
+      const rows = await listBotanicalIdentitySynonyms(
+        identity.id,
+        undefined,
+        capability,
+      );
+      setSynonymRows(rows);
+      setSavedMessage(t("names.synonymRemoved"));
+    } catch (error: unknown) {
+      if (isExpectedAuthCancellation(error)) return;
+      if (error instanceof ApiError && error.status === 401) {
+        sessionExpired();
+        return;
+      }
+      setSynonymError(t("botanicalIdentityScreen.florabaseCouldNotSaveThis"));
+    } finally {
+      setSynonymBusy(false);
+    }
+  }
+
   async function saveEdit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving) return;
@@ -409,7 +530,11 @@ function IdentityDetails({
         {
           scientific_name: editForm.scientific_name,
           cultivar_name: editForm.cultivar_name || null,
-          common_name: editForm.common_name || null,
+          cultivar_group: editForm.cultivar_group || null,
+          trade_name: editForm.trade_name || null,
+          authorship: editForm.authorship || null,
+          common_name: null,
+          common_names: commonNamesToPayload(editCommonNames),
         },
         csrfToken,
         capability,
@@ -418,8 +543,11 @@ function IdentityDetails({
       setEditForm({
         scientific_name: updated.scientific_name,
         cultivar_name: updated.cultivar_name ?? "",
-        common_name: updated.common_name ?? "",
+        cultivar_group: updated.cultivar_group ?? "",
+        trade_name: updated.trade_name ?? "",
+        authorship: updated.authorship ?? "",
       });
+      setEditCommonNames(commonNamesFromIdentity(updated));
       setSavedMessage(t("botanicalIdentityScreen.botanicalIdentitySaved"));
     } catch (error: unknown) {
       if (isExpectedAuthCancellation(error)) return;
@@ -521,8 +649,11 @@ function IdentityDetails({
     setEditForm({
       scientific_name: identity.scientific_name,
       cultivar_name: identity.cultivar_name ?? "",
-      common_name: identity.common_name ?? "",
+      cultivar_group: identity.cultivar_group ?? "",
+      trade_name: identity.trade_name ?? "",
+      authorship: identity.authorship ?? "",
     });
+    setEditCommonNames(commonNamesFromIdentity(identity));
     setMutationError(null);
     setEditErrors([]);
     setSavedMessage(null);
@@ -1061,44 +1192,83 @@ function IdentityDetails({
                               )}
                             </div>
                             <div className="field">
-                              <label htmlFor="edit-common-name">
-                                {t("botanicalIdentityScreen.commonName")}
+                              <label htmlFor="edit-cultivar-group">
+                                {t("names.cultivarGroup")}
                               </label>
                               <input
-                                id="edit-common-name"
-                                aria-invalid={
-                                  Boolean(editFieldError("Common name")) ||
-                                  undefined
-                                }
-                                aria-describedby={
-                                  editFieldError("Common name")
-                                    ? "edit-common-name-error"
-                                    : undefined
-                                }
+                                id="edit-cultivar-group"
                                 disabled={saving}
-                                maxLength={160}
-                                value={editForm.common_name}
+                                maxLength={120}
+                                placeholder={t(
+                                  "names.cultivarGroupPlaceholder",
+                                )}
+                                value={editForm.cultivar_group}
                                 onChange={(event) => {
-                                  const commonName = event.currentTarget.value;
+                                  const cultivarGroup =
+                                    event.currentTarget.value;
                                   setEditForm((value) => ({
                                     ...value,
-                                    common_name: commonName,
+                                    cultivar_group: cultivarGroup,
                                   }));
                                 }}
                               />
-                              {editFieldError(
-                                t("botanicalIdentityScreen.commonName"),
-                              ) && (
-                                <p
-                                  className="field-error"
-                                  id="edit-common-name-error"
-                                >
-                                  {editFieldError(
-                                    t("botanicalIdentityScreen.commonName"),
-                                  )}
-                                </p>
-                              )}
                             </div>
+                            <div className="field">
+                              <label htmlFor="edit-trade-name">
+                                {t("names.tradeName")}
+                              </label>
+                              <input
+                                id="edit-trade-name"
+                                disabled={saving}
+                                maxLength={120}
+                                placeholder={t("names.tradeNamePlaceholder")}
+                                value={editForm.trade_name}
+                                onChange={(event) => {
+                                  const tradeName = event.currentTarget.value;
+                                  setEditForm((value) => ({
+                                    ...value,
+                                    trade_name: tradeName,
+                                  }));
+                                }}
+                              />
+                            </div>
+                            <div className="field">
+                              <label htmlFor="edit-authorship">
+                                {t("names.authorship")}
+                              </label>
+                              <input
+                                id="edit-authorship"
+                                disabled={saving}
+                                maxLength={255}
+                                placeholder={t("names.authorshipPlaceholder")}
+                                value={editForm.authorship}
+                                onChange={(event) => {
+                                  const authorship = event.currentTarget.value;
+                                  setEditForm((value) => ({
+                                    ...value,
+                                    authorship,
+                                  }));
+                                }}
+                              />
+                            </div>
+                            <CommonNamesField
+                              idPrefix="edit-common-name"
+                              value={editCommonNames}
+                              onChange={setEditCommonNames}
+                              disabled={saving}
+                            />
+                            {editFieldError(
+                              t("botanicalIdentityScreen.commonName"),
+                            ) && (
+                              <p
+                                className="field-error"
+                                id="edit-common-name-error"
+                              >
+                                {editFieldError(
+                                  t("botanicalIdentityScreen.commonName"),
+                                )}
+                              </p>
+                            )}
                           </FormSection>
                           <FormActions>
                             <button
@@ -1109,8 +1279,13 @@ function IdentityDetails({
                                 setEditForm({
                                   scientific_name: identity.scientific_name,
                                   cultivar_name: identity.cultivar_name ?? "",
-                                  common_name: identity.common_name ?? "",
+                                  cultivar_group: identity.cultivar_group ?? "",
+                                  trade_name: identity.trade_name ?? "",
+                                  authorship: identity.authorship ?? "",
                                 });
+                                setEditCommonNames(
+                                  commonNamesFromIdentity(identity),
+                                );
                                 setEditErrors([]);
                                 setMutationError(null);
                               }}
@@ -1273,51 +1448,171 @@ function IdentityDetails({
                           value: (
                             <span>
                               <IdentityName identity={identity} />
-                              {taxonomyAuthorship
-                                ? ` ${taxonomyAuthorship}`
-                                : ""}
+                              {(() => {
+                                const author =
+                                  identity.authorship ?? taxonomyAuthorship;
+                                return author ? ` ${author}` : "";
+                              })()}
+                              {identity.trade_name && (
+                                <span className="identity-trade-name">
+                                  {" · "}
+                                  {identity.trade_name}
+                                </span>
+                              )}
                             </span>
                           ),
                         },
                         {
                           id: "common-name",
                           label: t("botanicalIdentityScreen.commonName"),
-                          // R3: scoped slot for NAMES-001 multilingual common names
-                          value: (
-                            <span data-slot="common-names-future">
-                              {identity.common_name ?? (
-                                <NotRecordedInline
-                                  onAction={() => {
-                                    openIdentityEditor("identity");
-                                  }}
-                                />
-                              )}
-                            </span>
-                          ),
+                          // R1: locale-aware common name with common_name cache fallback
+                          value: (() => {
+                            const primary = preferredCommonName(
+                              identity,
+                              activeLocale(),
+                            );
+                            const extras = (identity.common_names ?? []).filter(
+                              (entry) => entry.name !== primary,
+                            );
+                            return (
+                              <span data-slot="common-names-future">
+                                {primary ? (
+                                  <>
+                                    <span>{primary}</span>
+                                    {extras.length > 0 && (
+                                      <span className="identity-common-names-extra">
+                                        {" · "}
+                                        {extras
+                                          .map((entry) =>
+                                            entry.language
+                                              ? `${entry.name} (${entry.language.toUpperCase()})`
+                                              : entry.name,
+                                          )
+                                          .join(", ")}
+                                      </span>
+                                    )}
+                                  </>
+                                ) : (
+                                  <NotRecordedInline
+                                    onAction={() => {
+                                      openIdentityEditor("identity");
+                                    }}
+                                  />
+                                )}
+                              </span>
+                            );
+                          })(),
                         },
                         {
                           id: "synonyms",
                           label: t(
                             "botanicalIdentityScreen.synonymsFormerNames",
                           ),
-                          value:
-                            identity.synonyms &&
-                            identity.synonyms.length > 0 ? (
-                              <span>
-                                {identity.synonyms.map((name, idx) => (
-                                  <span key={`${name}-${String(idx)}`}>
-                                    {idx > 0 ? ", " : ""}
-                                    <em>{name}</em>
-                                  </span>
-                                ))}
-                              </span>
-                            ) : (
-                              <NotRecordedInline
-                                onAction={() => {
-                                  selectTab("reference");
-                                }}
-                              />
-                            ),
+                          value: (
+                            <div className="identity-overview-synonyms">
+                              {synonymRows.length > 0 ? (
+                                <ul className="identity-synonym-chips">
+                                  {synonymRows.map((row) => (
+                                    <li
+                                      key={row.id}
+                                      className="identity-synonym-chip"
+                                    >
+                                      <em>{row.scientific_name}</em>
+                                      {row.status_kind === "operator_synonym" &&
+                                      csrfToken ? (
+                                        <button
+                                          type="button"
+                                          className="ghost small"
+                                          disabled={synonymBusy}
+                                          aria-label={`${t("names.removeSynonym")} ${row.scientific_name}`}
+                                          onClick={() =>
+                                            void removeQuickSynonym(row.id)
+                                          }
+                                        >
+                                          {t("names.removeSynonym")}
+                                        </button>
+                                      ) : null}
+                                    </li>
+                                  ))}
+                                </ul>
+                              ) : identity.synonyms &&
+                                identity.synonyms.length > 0 ? (
+                                <span>
+                                  {identity.synonyms.map((name, idx) => (
+                                    <span key={`${name}-${String(idx)}`}>
+                                      {idx > 0 ? ", " : ""}
+                                      <em>{name}</em>
+                                    </span>
+                                  ))}
+                                </span>
+                              ) : (
+                                <NotRecordedInline
+                                  onAction={() => {
+                                    setAddingSynonym(true);
+                                  }}
+                                />
+                              )}
+                              {csrfToken && !addingSynonym && (
+                                <button
+                                  type="button"
+                                  className="ghost small"
+                                  onClick={() => {
+                                    setAddingSynonym(true);
+                                  }}
+                                >
+                                  {t("names.addSynonym")}
+                                </button>
+                              )}
+                              {addingSynonym && (
+                                <form
+                                  className="identity-quick-synonym-form"
+                                  onSubmit={(event) =>
+                                    void saveQuickSynonym(event)
+                                  }
+                                >
+                                  <input
+                                    type="text"
+                                    maxLength={255}
+                                    value={newSynonymName}
+                                    disabled={synonymBusy}
+                                    placeholder={t("names.synonymPlaceholder")}
+                                    aria-label={t("names.addSynonym")}
+                                    onChange={(event) => {
+                                      setNewSynonymName(
+                                        event.currentTarget.value,
+                                      );
+                                    }}
+                                  />
+                                  <button
+                                    type="submit"
+                                    className="small"
+                                    disabled={
+                                      synonymBusy || !newSynonymName.trim()
+                                    }
+                                  >
+                                    {t("names.saveSynonym")}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="ghost small"
+                                    disabled={synonymBusy}
+                                    onClick={() => {
+                                      setAddingSynonym(false);
+                                      setNewSynonymName("");
+                                      setSynonymError(null);
+                                    }}
+                                  >
+                                    {t("botanicalIdentityScreen.cancel")}
+                                  </button>
+                                </form>
+                              )}
+                              {synonymError && (
+                                <p role="alert" className="field-error">
+                                  {synonymError}
+                                </p>
+                              )}
+                            </div>
+                          ),
                         },
                         {
                           id: "taxonomy",
@@ -2034,6 +2329,9 @@ export function BotanicalIdentityScreen({
     loadAttempt,
   ]);
 
+  const [createCommonNames, setCreateCommonNames] = useState<CommonNameDraft[]>(
+    [],
+  );
   const filteredIdentities = useMemo(() => {
     if (directory.status !== "ready") return [];
     const query = filter.trim().toLocaleLowerCase();
@@ -2043,7 +2341,10 @@ export function BotanicalIdentityScreen({
         identity.display_label,
         identity.scientific_name,
         identity.cultivar_name,
+        identity.cultivar_group,
+        identity.trade_name,
         identity.common_name,
+        ...(identity.common_names?.map((entry) => entry.name) ?? []),
         ...(identity.synonyms ?? []),
       ].some((value) => value?.toLocaleLowerCase().includes(query)),
     );
@@ -2090,14 +2391,26 @@ export function BotanicalIdentityScreen({
     const form = new FormData(event.currentTarget);
     const scientificName = form.get("scientific_name");
     const cultivarName = form.get("cultivar_name");
-    const commonName = form.get("common_name");
+    const cultivarGroup = form.get("cultivar_group");
+    const tradeName = form.get("trade_name");
+    const authorship = form.get("authorship");
+    const structuredCommonNames = commonNamesToPayload(createCommonNames);
     const payload: BotanicalIdentityCreate = {
       scientific_name: typeof scientificName === "string" ? scientificName : "",
       ...(typeof cultivarName === "string" && cultivarName !== ""
         ? { cultivar_name: cultivarName }
         : {}),
-      ...(typeof commonName === "string" && commonName !== ""
-        ? { common_name: commonName }
+      ...(typeof cultivarGroup === "string" && cultivarGroup !== ""
+        ? { cultivar_group: cultivarGroup }
+        : {}),
+      ...(typeof tradeName === "string" && tradeName !== ""
+        ? { trade_name: tradeName }
+        : {}),
+      ...(typeof authorship === "string" && authorship !== ""
+        ? { authorship }
+        : {}),
+      ...(structuredCommonNames.length > 0
+        ? { common_names: structuredCommonNames }
         : {}),
     };
     setCreateState({ status: "submitting" });
@@ -2108,6 +2421,7 @@ export function BotanicalIdentityScreen({
         capability,
       );
       formRef.current?.reset();
+      setCreateCommonNames([]);
       await refreshAndSelect(identity);
       setFilter("");
       setCreateState({
@@ -2474,7 +2788,14 @@ export function BotanicalIdentityScreen({
                             )}
                           </span>
                         }
-                        secondary={identity.common_name}
+                        secondary={
+                          [
+                            preferredCommonName(identity, activeLocale()),
+                            identity.trade_name,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ") || null
+                        }
                         summary={
                           <IdentityCardContext
                             identity={identity}
@@ -2663,29 +2984,52 @@ export function BotanicalIdentityScreen({
                       )}
                     </div>
                     <div className="field">
-                      <label htmlFor="common-name">
-                        {t("botanicalIdentityScreen.commonName")}
+                      <label htmlFor="create-cultivar-group">
+                        {t("names.cultivarGroup")}
                       </label>
                       <input
-                        id="common-name"
-                        aria-invalid={
-                          Boolean(fieldError("Common name")) || undefined
-                        }
-                        aria-describedby={
-                          fieldError("Common name")
-                            ? "common-name-error"
-                            : undefined
-                        }
-                        name="common_name"
-                        maxLength={160}
+                        id="create-cultivar-group"
+                        name="cultivar_group"
+                        maxLength={120}
+                        placeholder={t("names.cultivarGroupPlaceholder")}
                         disabled={pending}
                       />
-                      {fieldError(t("botanicalIdentityScreen.commonName")) && (
-                        <p id="common-name-error" className="field-error">
-                          {fieldError(t("botanicalIdentityScreen.commonName"))}
-                        </p>
-                      )}
                     </div>
+                    <div className="field">
+                      <label htmlFor="create-trade-name">
+                        {t("names.tradeName")}
+                      </label>
+                      <input
+                        id="create-trade-name"
+                        name="trade_name"
+                        maxLength={120}
+                        placeholder={t("names.tradeNamePlaceholder")}
+                        disabled={pending}
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="create-authorship">
+                        {t("names.authorship")}
+                      </label>
+                      <input
+                        id="create-authorship"
+                        name="authorship"
+                        maxLength={255}
+                        placeholder={t("names.authorshipPlaceholder")}
+                        disabled={pending}
+                      />
+                    </div>
+                    <CommonNamesField
+                      idPrefix="create-common-name"
+                      value={createCommonNames}
+                      onChange={setCreateCommonNames}
+                      disabled={pending}
+                    />
+                    {fieldError(t("botanicalIdentityScreen.commonName")) && (
+                      <p id="common-name-error" className="field-error">
+                        {fieldError(t("botanicalIdentityScreen.commonName"))}
+                      </p>
+                    )}
                   </FormSection>
                   <FormActions>
                     <button

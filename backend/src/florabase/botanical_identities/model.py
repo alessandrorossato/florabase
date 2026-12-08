@@ -1,7 +1,17 @@
 from datetime import UTC, datetime
 from uuid import UUID, uuid7
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, Uuid, func
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    String,
+    Uuid,
+    func,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -62,6 +72,24 @@ class BotanicalIdentity(Base):
             name="ck_botanical_identities_common_name_no_control",
         ),
         CheckConstraint(
+            "authorship IS NULL OR (char_length(authorship) BETWEEN 1 AND 255 "
+            "AND authorship = regexp_replace(btrim(authorship), '[[:space:]]+', ' ', 'g') "
+            "AND authorship !~ '[[:cntrl:]]')",
+            name="ck_botanical_identities_authorship",
+        ),
+        CheckConstraint(
+            "trade_name IS NULL OR (char_length(trade_name) BETWEEN 1 AND 120 "
+            "AND trade_name = regexp_replace(btrim(trade_name), '[[:space:]]+', ' ', 'g') "
+            "AND trade_name !~ '[[:cntrl:]]')",
+            name="ck_botanical_identities_trade_name",
+        ),
+        CheckConstraint(
+            "cultivar_group IS NULL OR (char_length(cultivar_group) BETWEEN 1 AND 120 "
+            "AND cultivar_group = regexp_replace(btrim(cultivar_group), '[[:space:]]+', ' ', 'g') "
+            "AND cultivar_group !~ '[[:cntrl:]]')",
+            name="ck_botanical_identities_cultivar_group",
+        ),
+        CheckConstraint(
             "(merged_into_id IS NULL AND merged_at IS NULL) OR "
             "(merged_into_id IS NOT NULL AND merged_at IS NOT NULL AND merged_into_id <> id)",
             name="ck_botanical_identities_merge_state",
@@ -72,6 +100,9 @@ class BotanicalIdentity(Base):
     scientific_name: Mapped[str] = mapped_column(String(255))
     cultivar_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
     common_name: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    authorship: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    trade_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    cultivar_group: Mapped[str | None] = mapped_column(String(120), nullable=True)
     merged_into_id: Mapped[UUID | None] = mapped_column(
         Uuid(),
         ForeignKey("botanical_identities.id", ondelete="RESTRICT"),
@@ -92,6 +123,64 @@ Index(
     unique=True,
     postgresql_nulls_not_distinct=True,
     postgresql_where=BotanicalIdentity.merged_into_id.is_(None),
+)
+
+
+class BotanicalIdentityCommonName(Base):
+    __tablename__ = "botanical_identity_common_names"
+    __table_args__ = (
+        CheckConstraint(
+            "char_length(name) BETWEEN 1 AND 160",
+            name="ck_botanical_identity_common_names_name_length",
+        ),
+        CheckConstraint(
+            "name = regexp_replace(btrim(name), '[[:space:]]+', ' ', 'g')",
+            name="ck_botanical_identity_common_names_name_normalized",
+        ),
+        CheckConstraint(
+            "name !~ '[[:cntrl:]]'",
+            name="ck_botanical_identity_common_names_name_no_control",
+        ),
+        CheckConstraint(
+            "language IS NULL OR language ~ '^[a-z]{2,3}$'",
+            name="ck_botanical_identity_common_names_language",
+        ),
+        CheckConstraint(
+            "source IN ('operator', 'gbif', 'import')",
+            name="ck_botanical_identity_common_names_source",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid(), primary_key=True, default=uuid7)
+    botanical_identity_id: Mapped[UUID] = mapped_column(
+        Uuid(), ForeignKey("botanical_identities.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(160))
+    language: Mapped[str | None] = mapped_column(String(3), nullable=True)
+    is_preferred: Mapped[bool] = mapped_column(
+        Boolean(), default=False, server_default=text("false")
+    )
+    source: Mapped[str] = mapped_column(
+        String(16), default="operator", server_default=text("'operator'")
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+Index(
+    "uq_botanical_identity_common_names_identity_name_lang",
+    BotanicalIdentityCommonName.botanical_identity_id,
+    func.lower(BotanicalIdentityCommonName.name),
+    BotanicalIdentityCommonName.language,
+    unique=True,
+    postgresql_nulls_not_distinct=True,
+)
+Index(
+    "uq_botanical_identity_common_names_preferred",
+    BotanicalIdentityCommonName.botanical_identity_id,
+    BotanicalIdentityCommonName.language,
+    unique=True,
+    postgresql_nulls_not_distinct=True,
+    postgresql_where=BotanicalIdentityCommonName.is_preferred.is_(True),
 )
 
 

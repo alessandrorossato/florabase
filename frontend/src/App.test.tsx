@@ -426,6 +426,7 @@ const worldPlace = {
   provenance_site_count: 0,
   direct_usage_count: 0,
   native_range_count: 0,
+  supplier_count: 0,
   source_name: "unicode_cldr" as string | null,
   source_version: "48.2.1" as string | null,
   source_code_type: "un_m49" as string | null,
@@ -1076,7 +1077,9 @@ test("keyboard creation sends generated-contract fields with CSRF and renders th
     JSON.stringify({
       scientific_name: "Acer palmatum",
       cultivar_name: "Bloodgood",
-      common_name: "Japanese maple",
+      common_names: [
+        { name: "Japanese maple", language: null, is_preferred: true },
+      ],
     }),
   );
   expect(screen.queryByLabelText("Scientific name")).not.toBeInTheDocument();

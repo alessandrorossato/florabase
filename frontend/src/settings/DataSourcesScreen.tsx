@@ -6,6 +6,7 @@ import { ActionButton } from "../components/Action";
 import { PageHeader } from "../components/ReferenceUI";
 import { Page } from "../components/WorkspaceUI";
 import { TaxonomyRecheckDialog } from "../taxonomy/TaxonomyRecheckDialog";
+import { CommonNamesLanguagePanel } from "./CommonNamesLanguagePanel";
 import {
   getSystemReferences,
   type ReferenceSetupIndexStatus,
@@ -239,6 +240,7 @@ export function DataSourcesScreen() {
             </table>
           </div>
         </section>
+        <CommonNamesLanguagePanel />
         <section className="settings-panel" aria-labelledby="sources-standard">
           <h3 id="sources-standard">
             {t("dataSourcesScreen.integrationStandardPlanned")}

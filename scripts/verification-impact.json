@@ -179,9 +179,13 @@
         "backend/tests/integration/test_botanical_identities.py",
         "backend/tests/integration/test_botanical_identity_api.py",
         "backend/tests/integration/test_botanical_identity_migration.py",
+        "backend/tests/integration/test_names_migration.py",
+        "backend/tests/integration/test_names_service.py",
         "backend/tests/integration/test_taxonomy_concurrency.py"
       ],
-      "frontend": [],
+      "frontend": [
+        "frontend/src/settings/CommonNamesLanguagePanel.test.tsx"
+      ],
       "affects": [
         "profile-regression",
         "botany-regression",
@@ -1027,11 +1031,13 @@
         "backend/tests/test_data_export_stream.py",
         "backend/tests/test_import_export.py",
         "backend/tests/test_import_export_api.py",
+        "backend/tests/test_import_export_compat.py",
         "backend/tests/test_import_wizard.py"
       ],
       "integration": [
         "backend/tests/integration/test_data_export.py",
         "backend/tests/integration/test_import_export_api.py",
+        "backend/tests/integration/test_import_export_v2.py",
         "backend/tests/integration/test_import_wizard_api.py"
       ],
       "frontend": [],

@@ -10,6 +10,14 @@ const t = getT(botanicalIdentitiesCatalog);
 
 export type BotanicalIdentityCreate =
   components["schemas"]["BotanicalIdentityCreate"];
+export type BotanicalIdentityCommonNameWrite =
+  components["schemas"]["BotanicalIdentityCommonNameWrite"];
+export type BotanicalIdentityCommonNameResponse =
+  components["schemas"]["BotanicalIdentityCommonNameResponse"];
+export type UnlabelledCommonNamesPreview =
+  components["schemas"]["UnlabelledCommonNamesPreview"];
+export type AssignUnlabelledLanguageResponse =
+  components["schemas"]["AssignUnlabelledLanguageResponse"];
 export type BotanicalIdentityResponse =
   components["schemas"]["BotanicalIdentityResponse"];
 export type BotanicalIdentityUpdate =
@@ -55,7 +63,10 @@ function fieldLabel(location: (string | number)[]): string | null {
   if (field === "scientific_name") return t("api.scientificName");
   if (field === "cultivar_name") return t("api.cultivar");
   if (field === "common_name") return t("api.commonName");
+  if (field === "common_names") return t("commonNames.label");
   if (field === "authorship") return t("api.authorship");
+  if (field === "trade_name") return t("names.tradeName");
+  if (field === "cultivar_group") return t("names.cultivarGroup");
   if (field === "source_citation") return t("api.sourceCitation");
   return null;
 }
@@ -405,6 +416,35 @@ export function deleteBotanicalIdentitySynonym(
       capability,
       method: "DELETE",
       headers: { "X-CSRF-Token": csrfToken },
+    },
+  );
+}
+
+export function previewUnlabelledCommonNames(
+  capability: ProtectedRequestCapability,
+  signal?: AbortSignal,
+): Promise<UnlabelledCommonNamesPreview> {
+  return requestJson("/api/v1/botanical-identities/common-names/unlabelled", {
+    capability,
+    signal,
+  });
+}
+
+export function assignUnlabelledCommonNamesLanguage(
+  language: string,
+  csrfToken: string,
+  capability: ProtectedRequestCapability,
+): Promise<AssignUnlabelledLanguageResponse> {
+  return requestJson(
+    "/api/v1/botanical-identities/common-names/unlabelled/assign-language",
+    {
+      capability,
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-Token": csrfToken,
+      },
+      body: JSON.stringify({ language }),
     },
   );
 }
