@@ -55,11 +55,13 @@ export function WhatsNewLayer({
     void Promise.all([
       resolvedStore.getLastSeenVersion(),
       resolvedStore.getEnabled(),
-    ]).then(async ([lastSeenVersion, enabled]) => {
+      resolvedStore.hasPriorDeviceUse(),
+    ]).then(async ([lastSeenVersion, enabled, hasPriorDeviceUse]) => {
       if (cancelled) return;
       const decision = evaluateWhatsNew({
         runningVersion: resolvedVersion,
         lastSeenVersion,
+        hasPriorDeviceUse: lastSeenVersion === null ? hasPriorDeviceUse : false,
         enabled,
         demoReadOnly,
         deferred: isDeferred,

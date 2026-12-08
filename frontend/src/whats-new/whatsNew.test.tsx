@@ -7,15 +7,22 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import packageJson from "../../package.json";
 import { NativeUpdateBanner } from "../mobile/NativeUpdateBanner";
+import { SERVER_URL_PREFERENCE_KEY } from "../mobile/preferences";
 import { UpdateNotice } from "../pwa/UpdateNotice";
 import { AboutScreen } from "../settings/AboutScreen";
 import { clearWhatsNewBlockers, setWhatsNewBlocker } from "./deferral";
-import type { WhatsNewRelease } from "./releases";
+import {
+  validateShippedReleases,
+  WHATS_NEW_RELEASES,
+  type WhatsNewRelease,
+} from "./releases";
 import {
   evaluateWhatsNew,
   resolveWhatsNewVersion,
   selectWhatsNewReleases,
+  WHATS_NEW_BASELINE_VERSION,
 } from "./state";
 import {
   createWhatsNewStore,
@@ -61,6 +68,7 @@ const SAMPLE_RELEASES: readonly WhatsNewRelease[] = [
 function createMemoryStore(initial?: {
   lastSeenVersion?: string | null;
   enabled?: boolean;
+  priorDeviceUse?: boolean;
 }): WhatsNewStore & {
   lastSeenVersion: string | null;
   enabled: boolean;
@@ -81,6 +89,9 @@ function createMemoryStore(initial?: {
     setEnabled(enabled: boolean) {
       state.enabled = enabled;
       return Promise.resolve();
+    },
+    hasPriorDeviceUse() {
+      return Promise.resolve(initial?.priorDeviceUse ?? false);
     },
   };
   return state;
@@ -494,5 +505,187 @@ describe("WHATS-NEW-001 UI layer, deferral, dismissal & About integration", () =
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();
     });
+  });
+
+  it("web prior-use device without lastSeenVersion seeds baseline and shows beta.14 highlights", async () => {
+    window.localStorage.setItem("florabase.appearance.v1", "dark");
+    const store = createWhatsNewStore({} as typeof globalThis);
+    expect(await store.hasPriorDeviceUse()).toBe(true);
+
+    render(
+      <WhatsNewLayer
+        demoReadOnly={false}
+        runningVersion="0.1.0-beta.14"
+        releases={SAMPLE_RELEASES}
+        store={store}
+      />,
+    );
+
+    await screen.findByRole("dialog", { name: "What's new in Florabase" });
+    expect(screen.getByText("v0.1.0-beta.14")).toBeTruthy();
+  });
+
+  it("web fresh device (or only workbench panel-collapsed key) stays silent", async () => {
+    window.localStorage.setItem(
+      "florabase.workbench.panel-collapsed.v1",
+      "false",
+    );
+    const store = createWhatsNewStore({} as typeof globalThis);
+    expect(await store.hasPriorDeviceUse()).toBe(false);
+
+    render(
+      <WhatsNewLayer
+        demoReadOnly={false}
+        runningVersion="0.1.0-beta.14"
+        releases={SAMPLE_RELEASES}
+        store={store}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(window.localStorage.getItem(WHATS_NEW_LAST_SEEN_KEY)).toBe(
+        "0.1.0-beta.14",
+      );
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("native prior-use device (saved server URL in Preferences) shows beta.14 highlights", async () => {
+    const prefs = new Map<string, string>([
+      [SERVER_URL_PREFERENCE_KEY, "https://flora.example.org"],
+    ]);
+    const fakeGlobal = {
+      Capacitor: {
+        isNativePlatform: () => true,
+        Plugins: {
+          Preferences: {
+            get: ({ key }: { key: string }) =>
+              Promise.resolve({ value: prefs.get(key) ?? null }),
+            set: ({ key, value }: { key: string; value: string }) => {
+              prefs.set(key, value);
+              return Promise.resolve();
+            },
+            remove: ({ key }: { key: string }) => {
+              prefs.delete(key);
+              return Promise.resolve();
+            },
+          },
+        },
+      },
+    } as unknown as typeof globalThis;
+
+    const store = createWhatsNewStore(fakeGlobal);
+    expect(await store.hasPriorDeviceUse()).toBe(true);
+
+    render(
+      <WhatsNewLayer
+        demoReadOnly={false}
+        runningVersion="0.1.0-beta.14"
+        releases={SAMPLE_RELEASES}
+        store={store}
+      />,
+    );
+
+    await screen.findByRole("dialog", { name: "What's new in Florabase" });
+    expect(screen.getByText("v0.1.0-beta.14")).toBeTruthy();
+  });
+
+  it("native fresh device (no saved server URL in Preferences) stays silent", async () => {
+    const prefs = new Map<string, string>();
+    const fakeGlobal = {
+      Capacitor: {
+        isNativePlatform: () => true,
+        Plugins: {
+          Preferences: {
+            get: ({ key }: { key: string }) =>
+              Promise.resolve({ value: prefs.get(key) ?? null }),
+            set: ({ key, value }: { key: string; value: string }) => {
+              prefs.set(key, value);
+              return Promise.resolve();
+            },
+            remove: ({ key }: { key: string }) => {
+              prefs.delete(key);
+              return Promise.resolve();
+            },
+          },
+        },
+      },
+    } as unknown as typeof globalThis;
+
+    const store = createWhatsNewStore(fakeGlobal);
+    expect(await store.hasPriorDeviceUse()).toBe(false);
+
+    render(
+      <WhatsNewLayer
+        demoReadOnly={false}
+        runningVersion="0.1.0-beta.14"
+        releases={SAMPLE_RELEASES}
+        store={store}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(prefs.get(WHATS_NEW_LAST_SEEN_KEY)).toBe("0.1.0-beta.14");
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("demo read-only stays suppressed even on a prior-use device", async () => {
+    window.localStorage.setItem("florabase.appearance.v1", "dark");
+    const store = createWhatsNewStore({} as typeof globalThis);
+
+    render(
+      <WhatsNewLayer
+        demoReadOnly={true}
+        runningVersion="0.1.0-beta.14"
+        releases={SAMPLE_RELEASES}
+        store={store}
+      />,
+    );
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(window.localStorage.getItem(WHATS_NEW_LAST_SEEN_KEY)).toBeNull();
+  });
+});
+
+describe("WHATS-NEW-001 release manifest guard", () => {
+  it("keeps baseline constant pinned to v0.1.0-beta.13", () => {
+    expect(WHATS_NEW_BASELINE_VERSION).toBe("0.1.0-beta.13");
+  });
+
+  it("has no TODO placeholders and 3-6 highlights for every shipped release (<= package.json version)", () => {
+    expect(
+      validateShippedReleases(WHATS_NEW_RELEASES, packageJson.version),
+    ).toEqual([]);
+  });
+
+  it("rejects TODO placeholders and out-of-range highlight counts once version <= packageVersion", () => {
+    const badManifest: readonly WhatsNewRelease[] = [
+      {
+        version: "0.1.0-beta.14",
+        date: "2026-12-08",
+        highlights: [
+          { title: "TODO: fill me", body: "Ready copy." },
+          { title: "Second", body: "Contains todo in body." },
+        ],
+      },
+      {
+        version: "0.1.0-beta.13",
+        date: "2026-12-07",
+        highlights: Array.from({ length: 7 }, (_, i) => ({
+          title: `Item ${String(i + 1)}`,
+          body: "Too many items.",
+        })),
+      },
+    ];
+
+    const problems = validateShippedReleases(badManifest, "0.1.0-beta.14");
+    expect(problems).toEqual([
+      "Release 0.1.0-beta.14 has 2 highlights (expected 3-6)",
+      "Release 0.1.0-beta.14 highlight #1 still contains TODO placeholder",
+      "Release 0.1.0-beta.14 highlight #2 still contains TODO placeholder",
+      "Release 0.1.0-beta.13 has 7 highlights (expected 3-6)",
+    ]);
   });
 });

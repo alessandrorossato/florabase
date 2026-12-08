@@ -18,6 +18,12 @@ import type { WhatsNewRelease } from "./releases";
 
 export const MAX_WHATS_NEW_RELEASES = 3;
 
+/**
+ * Baseline version assumed for devices that already used Florabase before
+ * WHATS-NEW-001 shipped, so upgrading to v0.1.0-beta.14 shows highlights once.
+ */
+export const WHATS_NEW_BASELINE_VERSION = "0.1.0-beta.13";
+
 export interface SelectedWhatsNewReleases {
   readonly releases: readonly WhatsNewRelease[];
   readonly extraCount: number;
@@ -39,6 +45,7 @@ export type WhatsNewDecision =
 export interface EvaluateWhatsNewInput {
   readonly runningVersion: string;
   readonly lastSeenVersion: string | null;
+  readonly hasPriorDeviceUse?: boolean;
   readonly enabled: boolean;
   readonly demoReadOnly: boolean;
   readonly deferred: boolean;
@@ -144,13 +151,19 @@ export function evaluateWhatsNew(
   if (input.deferred) {
     return { action: "defer" };
   }
-  if (input.lastSeenVersion === null) {
+  const effectiveLastSeen =
+    input.lastSeenVersion ??
+    (input.hasPriorDeviceUse === true ? WHATS_NEW_BASELINE_VERSION : null);
+
+  if (effectiveLastSeen === null) {
     return { action: "seed", version: input.runningVersion };
   }
 
-  const cmp = compareSemver(input.runningVersion, input.lastSeenVersion);
+  const cmp = compareSemver(input.runningVersion, effectiveLastSeen);
   if (cmp !== 1) {
-    return { action: "noop" };
+    return input.lastSeenVersion === null
+      ? { action: "seed", version: input.runningVersion }
+      : { action: "noop" };
   }
 
   if (!input.enabled) {
@@ -159,7 +172,7 @@ export function evaluateWhatsNew(
 
   const selected = selectWhatsNewReleases(
     input.releases,
-    input.lastSeenVersion,
+    effectiveLastSeen,
     input.runningVersion,
   );
   if (selected.releases.length === 0) {

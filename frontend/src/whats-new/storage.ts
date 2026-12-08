@@ -4,21 +4,41 @@
  * Zero backend state, zero database migrations.
  */
 
+import { SERVER_URL_PREFERENCE_KEY } from "../mobile/preferences";
 import { getCapacitorGlobal, type CapacitorGlobal } from "../mobile/runtime";
 
 export const WHATS_NEW_LAST_SEEN_KEY = "florabase.whatsNew.lastSeenVersion.v1";
 export const WHATS_NEW_ENABLED_KEY = "florabase.whatsNew.enabled.v1";
+
+/**
+ * Keys excluded from web prior-use detection:
+ * - `florabase.whatsNew.*`: written by WHATS-NEW-001 itself.
+ * - `florabase.workbench.panel-collapsed.v1`: written automatically on first
+ *   WorkbenchShell mount, so it cannot distinguish an existing device from a
+ *   fresh install.
+ *
+ * Pre-existing `florabase.*` keys from earlier releases that DO indicate prior
+ * web/PWA use include `florabase.appearance.v1`, `florabase.directory.*`,
+ * `florabase.map.*`, and `florabase.import.*`.
+ */
+const EXCLUDED_PRIOR_USE_KEYS = new Set<string>([
+  WHATS_NEW_LAST_SEEN_KEY,
+  WHATS_NEW_ENABLED_KEY,
+  "florabase.workbench.panel-collapsed.v1",
+]);
 
 export interface WhatsNewStore {
   getLastSeenVersion(): Promise<string | null>;
   setLastSeenVersion(version: string): Promise<void>;
   getEnabled(): Promise<boolean>;
   setEnabled(enabled: boolean): Promise<void>;
+  hasPriorDeviceUse(): Promise<boolean>;
 }
 
 interface RawKeyValueAdapter {
   get(key: string): Promise<string | null>;
   set(key: string, value: string): Promise<void>;
+  hasPriorDeviceUse(): Promise<boolean>;
 }
 
 const settingsListeners = new Set<() => void>();
@@ -53,6 +73,10 @@ function createCapacitorAdapter(
       async set(key: string, value: string) {
         await plugin.set({ key, value });
       },
+      async hasPriorDeviceUse() {
+        const result = await plugin.get({ key: SERVER_URL_PREFERENCE_KEY });
+        return typeof result.value === "string" && result.value !== "";
+      },
     };
   }
 
@@ -71,6 +95,14 @@ function createCapacitorAdapter(
       },
       async set(key: string, value: string) {
         await nativePromise("Preferences", "set", { key, value });
+      },
+      async hasPriorDeviceUse() {
+        const result = await nativePromise<{ value?: string | null }>(
+          "Preferences",
+          "get",
+          { key: SERVER_URL_PREFERENCE_KEY },
+        );
+        return typeof result.value === "string" && result.value !== "";
       },
     };
   }
@@ -96,6 +128,23 @@ function createLocalStorageAdapter(): RawKeyValueAdapter {
       }
       return Promise.resolve();
     },
+    hasPriorDeviceUse() {
+      try {
+        for (let i = 0; i < window.localStorage.length; i += 1) {
+          const key = window.localStorage.key(i);
+          if (
+            key !== null &&
+            key.startsWith("florabase.") &&
+            !EXCLUDED_PRIOR_USE_KEYS.has(key)
+          ) {
+            return Promise.resolve(true);
+          }
+        }
+      } catch {
+        // Ignore storage access failures.
+      }
+      return Promise.resolve(false);
+    },
   };
 }
 
@@ -115,6 +164,9 @@ function wrapAdapter(adapter: RawKeyValueAdapter): WhatsNewStore {
     async setEnabled(enabled: boolean) {
       await adapter.set(WHATS_NEW_ENABLED_KEY, enabled ? "true" : "false");
       notifyWhatsNewSettingsChanged();
+    },
+    async hasPriorDeviceUse() {
+      return await adapter.hasPriorDeviceUse();
     },
   };
 }
