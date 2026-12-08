@@ -2,6 +2,62 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), and milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-08 — Batch 17a integration (`ci/batch-17a`, beta.14)
+
+- Integrated three reviewed sources on `origin/main` `b7f497b5`, in merge order: NAMES-001 +
+  IMPORT-003 (`feat/names-layouts-001` `554a0343`), MOBILE-UX-001 Phase 1 design docs
+  (`docs/mobile-ux-001` `624d1440`, docs only) and WHATS-NEW-001 (`feat/whats-new-001` `ca5ec17b`,
+  which contains the earlier NAMES-001 tip `32c12e09` for `CHANGELOG.md` and `docs/progress.md`).
+- One Alembic migration: `20261208_0056_botanical_names_and_supplier_place` (NAMES-001: multilingual
+  common names table with NULL-language backfill, `authorship` / `trade_name` / `cultivar_group` on
+  botanical identities, optional `suppliers.geographic_place_id`). ADR 0020.
+- Evidence: [wf-04-batch-17a.md](release/evidence/wf-04-batch-17a.md); manifest
+  [batch-17a.json](release/evidence/batches/batch-17a.json).
+
+## 2026-12-08 — Post-update "What's new" highlights popup (`WHATS-NEW-001`, `feat/whats-new-001`)
+
+- Frontend-only implementation on `feat/whats-new-001` from `origin/main` `b7f497b5` (writer
+  `neon-whats-new-001`; zero backend or migration changes; registered right after `ABOUT-001` in
+  `docs/features.json` as `implemented` and `"best-effort"` in `docs/release/scope-v1.json`).
+- Added `frontend/src/whats-new/` (`releases.json` pre-filled with `0.1.0-beta.14` TODO
+  placeholders for release prep, `releases.ts`, `state.ts`, `storage.ts`, `deferral.ts`,
+  `WhatsNewDialog.tsx`, `WhatsNewLayer.tsx`, `whats-new.css`) and i18n catalog
+  `frontend/src/i18n/catalogs/whatsNew.ts` (`locales/en/whatsNew.json`).
+- Version authority: installed APK version (`getAppVersion()`) on Android native (never
+  `server_version`) and running bundle version on web/PWA; per-device seen/opt-out storage via
+  `@capacitor/preferences` on Android and `localStorage` on web/PWA.
+- Deferral blockers wired into `UpdateNotice`, `NativeUpdateBanner`, `NativeShareLayer`, and
+  `NativeScanLayer`; suppressed in `demoReadOnly`; fresh installs seed silently; multi-version
+  upgrades group newest-first capped at 3 inline.
+- Added **"Show 'What's new' after updates"** toggle and **"View what's new"** button in
+  `Settings → About` (`AboutScreen.tsx`), updated
+  [release-publication-preflight.md](security/beta-distribution-001/release-publication-preflight.md)
+  with the `releases.json` release-prep step, added `CHANGELOG.md` Unreleased entry, and
+  registered `frontend/src/whats-new/whatsNew.test.tsx` in `scripts/verification-impact.json`.
+
+## 2026-12-08 — Botanical names model & additive CSV contract (`NAMES-001`, `IMPORT-003`, `feat/names-layouts-001`)
+
+- Implemented `NAMES-001` and `IMPORT-003` on `feat/names-layouts-001` from `origin/main` `b7f497b5`
+  (writer `neon-names-layouts-001`, batch 17a source; one Alembic migration `20261205_0055` →
+  `20261208_0056_botanical_names_and_supplier_place`, [ADR 0020](decisions/0020-botanical-names-and-csv-compatibility.md)).
+- `NAMES-001`: added `botanical_identity_common_names` with uniqueness and single-preferred-per-language
+  constraints and NULL-language backfill, `botanical_identities.{authorship, trade_name,
+  cultivar_group}`, and `suppliers.geographic_place_id`. Implemented deterministic R1 display cache,
+  R2 non-destructive legacy `common_name` write, D1 one-click unlabelled common-names language
+  assignment in Settings → Data sources, WFO link confirm authorship autofill without staleness, R8
+  Search/Explore matching preserving exact-scientific-name-first ranking, ICNCP display formatting,
+  repeatable common-names UI across create/edit/shared dialog/Quick add, inline operator synonym
+  management on identity pages, and optional Supplier geographic place picker.
+- `IMPORT-003`: split CSV headers into required/optional (missing optional = blank, unknown
+  rejected, pre-IMPORT-003 templates unchanged), added new columns across `botanical-identities`,
+  `suppliers`, `seed-lots`, `plants`, `plant-groups`, added `provenance-sites` and `orders` CSV
+  kinds, verified export → import → export round-trips for all 8 kinds, extended `import_wizard`
+  with acquisition/`common_names`/`trade_name` EN/IT synonyms, and documented Compatibility from 1.0.
+- Registered `NAMES-001` (after `TAXONOMY-002`) and `IMPORT-003` (after `IMPORT-002`) in
+  `docs/features.json` and as `best-effort` in `docs/release/scope-v1.json`; updated data export
+  registry, `reviewed_columns.json`, golden pins, `verification-impact.json`, OpenAPI/schema types,
+  domain model, import-export docs, and `CHANGELOG.md`.
+
 ## 2026-12-07 — v0.1.0-beta.13 release preparation
 
 - On `docs/release-beta-13` from `origin/main` `76bc9478` (writer `neon-release-beta13`; no product

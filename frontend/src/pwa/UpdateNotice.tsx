@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { ActionButton } from "../components/Action";
+import { useWhatsNewBlocker } from "../whats-new/deferral";
 import { watchForNewRelease } from "./releaseWatcher";
 import "./update-notice.css";
 import { getT } from "../i18n";
@@ -36,6 +37,7 @@ export function UpdateNotice({
   );
 
   const visible = available && !dismissed;
+  useWhatsNewBlocker("pwa-update-notice", visible);
 
   return (
     <>

@@ -101,5 +101,7 @@
   "supplierScreen.wasReactivated": "{name} was reactivated.",
   "supplierScreen.wasRetiredHistoricalLinksAre": "{name} was retired. Historical links are preserved.",
   "supplierScreen.wasUpdated": "{name} was updated.",
-  "supplierScreen.website": "Website"
+  "supplierScreen.website": "Website",
+  "supplierScreen.geographicPlace": "Geographic place",
+  "supplierScreen.geographicPlacePlaceholder": "Optional geographic place"
 }

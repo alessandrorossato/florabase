@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from florabase.botanical_identities.model import BotanicalIdentity
+from florabase.botanical_identities.schemas import normalize_optional_text
 from florabase.explore import service as collection
 from florabase.explore.schemas import CollectionRecordCategory, RepresentationScope
 from florabase.taxonomy.model import WfoLink
@@ -87,6 +88,15 @@ def confirm(
         raise TaxonomyConflictError(
             "Identity or taxonomy link changed. Reload and review before confirming."
         )
+    taxon = nodes[payload.source_taxon_id]
+    if identity.authorship is None and taxon.authorship:
+        try:
+            normalized_authorship = normalize_optional_text(taxon.authorship)
+        except ValueError:
+            normalized_authorship = None
+        if normalized_authorship is not None and len(normalized_authorship) <= 255:
+            identity.authorship = normalized_authorship
+            database.flush()
     if link is None:
         link = WfoLink(identity_id=identity_id)
         database.add(link)
@@ -94,7 +104,7 @@ def confirm(
     link.external_id = payload.source_taxon_id
     evidence_payload = TaxonomyEvidence(
         source=metadata,
-        taxon=nodes[payload.source_taxon_id],
+        taxon=taxon,
         classification=classification,
         identity_updated_at=identity.updated_at,
         method=method,

@@ -253,11 +253,13 @@ def test_geographic_usage_and_safe_leaf_delete(monkeypatch: pytest.MonkeyPatch) 
         [(used_id, 6)],
         [(used_id, 4)],
         [(used_id, 5)],
+        [(used_id, 7)],
     ]
-    direct, sites, native_ranges = geographic_service.geographic_place_usage(database)
+    direct, sites, native_ranges, suppliers = geographic_service.geographic_place_usage(database)
     assert direct[used_id] == 12
     assert sites[used_id] == 4
     assert native_ranges[used_id] == 5
+    assert suppliers[used_id] == 7
 
     world = place(name="World", source_code="001", source_code_type="un_m49")
     custom = place(
@@ -293,7 +295,7 @@ def test_geographic_usage_and_safe_leaf_delete(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(
         geographic_service,
         "geographic_place_usage",
-        lambda _: ({custom.id: 1}, {}, {}),
+        lambda _: ({custom.id: 1}, {}, {}, {}),
     )
     with pytest.raises(GeographicPlaceHierarchyError) as retained:
         delete_geographic_place(database, custom.id)
@@ -302,7 +304,7 @@ def test_geographic_usage_and_safe_leaf_delete(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(
         geographic_service,
         "geographic_place_usage",
-        lambda _: ({}, {custom.id: 1}, {}),
+        lambda _: ({}, {custom.id: 1}, {}, {}),
     )
     with pytest.raises(GeographicPlaceHierarchyError) as site_dependency:
         delete_geographic_place(database, custom.id)
@@ -311,13 +313,22 @@ def test_geographic_usage_and_safe_leaf_delete(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(
         geographic_service,
         "geographic_place_usage",
-        lambda _: ({}, {}, {custom.id: 1}),
+        lambda _: ({}, {}, {custom.id: 1}, {}),
     )
     with pytest.raises(GeographicPlaceHierarchyError) as native_range_dependency:
         delete_geographic_place(database, custom.id)
     assert native_range_dependency.value.code == "geographic_place_has_native_ranges"
 
-    monkeypatch.setattr(geographic_service, "geographic_place_usage", lambda _: ({}, {}, {}))
+    monkeypatch.setattr(
+        geographic_service,
+        "geographic_place_usage",
+        lambda _: ({}, {}, {}, {custom.id: 1}),
+    )
+    with pytest.raises(GeographicPlaceHierarchyError) as supplier_dependency:
+        delete_geographic_place(database, custom.id)
+    assert supplier_dependency.value.code == "geographic_place_has_suppliers"
+
+    monkeypatch.setattr(geographic_service, "geographic_place_usage", lambda _: ({}, {}, {}, {}))
     delete_geographic_place(database, custom.id)
     database.delete.assert_called_once_with(custom)
 
@@ -342,7 +353,7 @@ def test_directory_reuses_one_hierarchy_lookup(monkeypatch: pytest.MonkeyPatch) 
     child = place(name="Locality", parent_id=root.id)
     database = MagicMock()
     monkeypatch.setattr(api, "list_geographic_places", lambda _: [root, child])
-    monkeypatch.setattr(api, "geographic_place_usage", lambda _: ({}, {}, {}))
+    monkeypatch.setattr(api, "geographic_place_usage", lambda _: ({}, {}, {}, {}))
     path = MagicMock(wraps=display_path)
     monkeypatch.setattr(api, "display_path", path)
     result = api.list_all(MagicMock(), database)

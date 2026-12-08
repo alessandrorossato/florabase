@@ -7,13 +7,22 @@ python3 scripts/beta_release.py upgrade-from
 make release-preflight-local
 ```
 
-As a release-prep step, update `backend/alembic/release-upgrade-from.json` to the previous
-published release's `version` and Alembic head, and verify it with
-`python3 scripts/beta_release.py upgrade-from`. This guard fails closed (never skips) if Git tags
-are absent, if `version` is not the newest published `v0.1.0-beta.N` tag below
-`release/inputs.json`, or if `alembic_head` differs from the Alembic head at that tag. The same
-guard also runs in `make release-preflight-local`, hosted rehearsal (`beta-release-rehearsal.yml`)
-and protected publication (`beta-images.yml`), whose checkouts fetch Git tags explicitly.
+As a release-prep step:
+
+1. Update `backend/alembic/release-upgrade-from.json` to the previous published release's `version`
+   and Alembic head, and verify it with `python3 scripts/beta_release.py upgrade-from`. This guard
+   fails closed (never skips) if Git tags are absent, if `version` is not the newest published
+   `v0.1.0-beta.N` tag below `release/inputs.json`, or if `alembic_head` differs from the Alembic
+   head at that tag. The same guard also runs in `make release-preflight-local`, hosted rehearsal
+   (`beta-release-rehearsal.yml`) and protected publication (`beta-images.yml`), whose checkouts
+   fetch Git tags explicitly.
+2. Fill the new release's 3–6 plain-language user-facing highlights in
+   `frontend/src/whats-new/releases.json` (no internal feature IDs, migration jargon, or PR
+   numbers) alongside `CHANGELOG.md` and the version bump. The Vitest guard in
+   `frontend/src/whats-new/whatsNew.test.tsx` (`validateShippedReleases`) fails automatically if
+   any entry whose version is `<= frontend/package.json` still contains `TODO` or has fewer than 3
+   or more than 6 highlights. If a patch release has no user-facing entry in `releases.json`,
+   `WHATS-NEW-001` advances `lastSeenVersion` silently without popping up.
 
 Use the default local Docker socket on native Linux/amd64 with Compose and Buildx **v0.38.1**.
 The command prints a new temporary evidence directory. It uses the hash-locked Python tooling,

@@ -5,6 +5,35 @@ Notable changes to Florabase, newest first. Versions follow the
 [docs/progress.md](docs/progress.md); this file lists what an operator of an installation needs
 to know.
 
+## Unreleased
+
+### Added
+
+- **Botanical names model and supplier place (`NAMES-001`):** multilingual common names per
+  botanical identity (`botanical_identity_common_names`) with locale-aware display and
+  deterministic `common_name` cache, editable taxon `authorship` (auto-filled from WFO on link
+  confirm when empty), ICNCP `cultivar_group` and secondary `trade_name` display, inline operator
+  synonym add/remove on botanical identity pages, optional `geographic_place_id` on Suppliers, and
+  expanded Search/Explore matching. See [ADR 0020](docs/decisions/0020-botanical-names-and-csv-compatibility.md).
+- **Additive CSV contract and new import/export kinds (`IMPORT-003`):** per-type CSV imports now
+  distinguish required and optional headers so older templates keep importing unchanged; adds
+  `provenance-sites` and `orders` CSV kinds, `order_ref` and `ACQUISITION-001` columns on
+  collection records, `geographic_place_ref` on suppliers, botanical identity name/synonym/WFO
+  columns, EN/IT wizard header synonyms, and the 1.0 compatibility contract in
+  [docs/features/tools/import-export.md](docs/features/tools/import-export.md).
+- **Post-update "What's new" highlights (`WHATS-NEW-001`):** shows a concise, dismissible
+  highlights popup on the first launch after an upgrade (bottom sheet on phones, centred dialog on
+  desktop), using the installed APK version on Android and the running bundle version on web/PWA.
+  Silent on fresh installs and in read-only demo mode, deferred behind update banners and active
+  share/scan layers, with per-device seen/opt-out storage and a **"Show 'What's new' after
+  updates"** toggle plus **"View what's new"** button in **Settings → About**.
+
+### Upgrade notes
+
+- Migration `20261208_0056_botanical_names_and_supplier_place` migrates existing botanical
+  identity common names as "language unknown" (`language = NULL`). Use **Settings → Data sources →
+  Set language of unlabelled common names** to preview the count and assign a language in one click.
+
 ## v0.1.0-beta.13 — 2026-12-07
 
 Prerelease of the private beta series: changes since `v0.1.0-beta.12`. One database migration

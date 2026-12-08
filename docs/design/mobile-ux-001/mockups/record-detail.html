@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en" data-appearance="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Record Detail on Phone (atop UI-POLISH-008) — MOBILE-UX-001</title>
+  <link rel="stylesheet" href="tokens-shared.css">
+  <script>
+    const params = new URLSearchParams(location.search);
+    const t = params.get("theme");
+    if (t === "dark" || t === "light") document.documentElement.dataset.appearance = t;
+    window.addEventListener("DOMContentLoaded", () => {
+      if (params.get("menu") === "open") {
+        document.getElementById("overflow-sheet").style.display = "flex";
+      }
+    });
+  </script>
+  <style>
+    .detail-hero { display: flex; gap: 12px; align-items: flex-start; }
+    .hero-photo { width: 84px; height: 84px; border-radius: 12px; flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; position: relative; }
+    .photo-add-badge { position: absolute; bottom: -4px; right: -4px; width: 32px; height: 32px; border-radius: 99px; background: var(--primary); color: var(--on-primary); border: 2px solid var(--background); display: flex; align-items: center; justify-content: center; }
+    .seg-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0; }
+    .seg-tab { min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text-muted); font-size: 13.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .seg-tab--on { background: var(--primary-subtle); border-color: var(--primary); color: var(--primary); }
+    .fact-row { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 12px; gap: 12px; }
+    .fact-k { font-size: 12.5px; color: var(--text-muted); flex: 0 0 auto; }
+    .fact-v { font-size: 13.5px; font-weight: 600; text-align: right; }
+  </style>
+</head>
+<body>
+  <div class="phone-screen" role="application" aria-label="Plant record detail on phone">
+    <div class="status-bar"><span>09:41</span><span>5G · 88%</span></div>
+    <!-- Clean native back header (replaces top section strip on detail pages) -->
+    <header class="m-topbar m-topbar--surface">
+      <button class="icon-btn" aria-label="Back to Plants"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
+      <div style="min-width:0;flex:1;">
+        <div class="small muted" style="font-weight:600;">Plants</div>
+      </div>
+      <span class="dep-tag">[008]</span>
+      <button class="icon-btn" aria-label="Take or add photo"><svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></button>
+      <button class="icon-btn" aria-label="More actions"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="19" r="1.5" fill="currentColor"/></svg></button>
+    </header>
+
+    <main class="m-body m-body--tight">
+      <!-- Compact UI-POLISH-008 RecordHeader -->
+      <section class="detail-hero">
+        <div class="hero-photo thumb--photo-1">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Z"/></svg>
+        </div>
+        <div style="min-width:0;flex:1;">
+          <p class="eyebrow">Plant · Active</p>
+          <h1 class="h1-serif" style="font-size:24px;margin-top:2px;">Terrace sage #04</h1>
+          <p class="sci" style="margin:3px 0 6px;font-size:15.5px;color:var(--primary);">Salvia officinalis <span style="font-style:normal;color:var(--text);">'Purpurascens'</span></p>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <span class="badge badge--success"><span class="dot"></span>Active</span>
+            <span class="badge badge--neutral">Bench A</span>
+            <span class="badge badge--neutral mono">372d</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Scrollable segmented control (44px tall, history.replaceState on switch) -->
+      <div class="seg-tabs" role="tablist" aria-label="Record sections">
+        <button class="seg-tab seg-tab--on" role="tab" aria-selected="true">Overview</button>
+        <button class="seg-tab" role="tab">Journal <span class="mono small">6</span></button>
+        <button class="seg-tab" role="tab">Photos <span class="mono small">3</span></button>
+        <button class="seg-tab" role="tab">Lineage</button>
+        <button class="seg-tab" role="tab">Harvests <span class="mono small">1</span></button>
+      </div>
+
+      <!-- UI-POLISH-008 FactsList -->
+      <div class="card-group">
+        <div class="fact-row"><span class="fact-k">Location</span><span class="fact-v">Greenhouse › Bench A</span></div>
+        <div class="fact-row row-divider"><span class="fact-k">Acquired / Started</span><span class="fact-v mono">2025-11-29</span></div>
+        <div class="fact-row row-divider"><span class="fact-k">Source</span><span class="fact-v" style="color:var(--primary);">Sowing #112 ›</span></div>
+        <div class="fact-row row-divider"><span class="fact-k">Last Journal</span><span class="fact-v">Flowering · 2 days ago</span></div>
+      </div>
+
+      <!-- Compact ActivityTimeline preview -->
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <p class="eyebrow">Recent activity</p>
+          <span class="small" style="color:var(--primary);font-weight:600;">All 6 entries ›</span>
+        </div>
+        <div class="card-group">
+          <div class="record-row" style="padding:10px 12px;">
+            <div class="record-row__info">
+              <div style="font-weight:600;font-size:13.5px;">Flowering observed</div>
+              <div class="record-row__sub">First purple spikes opening on south side.</div>
+            </div>
+            <span class="mono small muted">4 Dec</span>
+          </div>
+          <div class="record-row row-divider" style="padding:10px 12px;">
+            <div class="record-row__info">
+              <div style="font-weight:600;font-size:13.5px;">Moved to Bench A</div>
+              <div class="record-row__sub">From Cold frame B</div>
+            </div>
+            <span class="mono small muted">18 Nov</span>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Sticky thumb-reach primary action bar (replaces top button stack) -->
+    <footer class="sticky-cta">
+      <button class="btn btn--primary" style="flex:1;">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+        Add Journal entry
+      </button>
+      <button class="btn" style="flex:0 0 auto;" aria-label="Move plant">Move</button>
+      <button class="icon-btn icon-btn--outlined" aria-label="More actions"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="19" r="1.5" fill="currentColor"/></svg></button>
+    </footer>
+
+    <!-- "..." Menu Bottom Sheet (toggled via ?menu=open; Delete last after separator per 008) -->
+    <div id="overflow-sheet" class="sheet-backdrop" style="display:none;">
+      <section class="sheet" aria-labelledby="more-menu-title">
+        <div class="sheet__handle"></div>
+        <div class="sheet__header">
+          <div>
+            <h2 id="more-menu-title" class="h2-serif" style="font-size:19px;">Terrace sage #04</h2>
+            <div class="small muted">Plant actions · [008]</div>
+          </div>
+          <button class="icon-btn" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+        </div>
+        <div class="sheet__body" style="gap:4px;">
+          <a class="action-item" href="#edit"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Edit plant details</a>
+          <a class="action-item" href="#photo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>Take or add photo</a>
+          <a class="action-item" href="#harvest"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/></svg>Record harvest</a>
+          <a class="action-item" href="#cuttings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20"/></svg>Take cuttings</a>
+          <a class="action-item" href="#reid"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Re-identify species…</a>
+          <a class="action-item" href="#print"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>Print label</a>
+          <div class="row-divider" style="margin:6px 0;"></div>
+          <a class="action-item action-item--danger" href="#delete"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Delete plant…</a>
+        </div>
+      </section>
+    </div>
+  </div>
+</body>
+</html>

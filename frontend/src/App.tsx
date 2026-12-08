@@ -48,6 +48,7 @@ import { useOptionalFieldOutbox } from "./field-capture/outbox/context";
 import { fieldCaptureCatalog } from "./i18n/catalogs/fieldCapture";
 import { WorkbenchShell } from "./shell/WorkbenchShell";
 import { ServerErrorNotice } from "./shell/ServerErrorNotice";
+import { WhatsNewLayer } from "./whats-new/WhatsNewLayer";
 import type { Section } from "./shell/navigation";
 import { isWorkspaceHome, workspaceHomes } from "./shell/navigation";
 import { getT } from "./i18n";
@@ -1015,6 +1016,10 @@ function ApplicationShell({
             }}
           />
         )}
+        <WhatsNewLayer
+          demoReadOnly={demoReadOnly}
+          deferred={isReauthenticationState(state)}
+        />
       </section>
     </WorkbenchShell>
   );

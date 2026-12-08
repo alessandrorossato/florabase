@@ -20,11 +20,13 @@ from florabase.suppliers.schemas import (
     SupplierUpdate,
 )
 from florabase.suppliers.service import (
+    SupplierGeographicPlaceError,
     create_supplier,
     get_supplier,
     get_supplier_detail,
     list_suppliers,
     set_supplier_retired,
+    supplier_place_path,
     update_supplier,
 )
 
@@ -66,9 +68,18 @@ def create(
     database: Annotated[Session, Depends(get_database_session, scope="function")],
 ) -> SupplierResponse:
     require_owner(actor)
-    supplier = create_supplier(database, payload)
+    try:
+        supplier = create_supplier(database, payload)
+    except SupplierGeographicPlaceError as error:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"code": error.code, "message": error.message},
+        ) from error
     response.headers["Location"] = f"/api/v1/suppliers/{supplier.id}"
-    return SupplierResponse.from_model(supplier)
+    return SupplierResponse.from_model(
+        supplier,
+        geographic_place_path=supplier_place_path(database, supplier.geographic_place_id),
+    )
 
 
 @router.get("/{supplier_id}", response_model=SupplierDetailResponse, operation_id="getSupplier")
@@ -88,8 +99,16 @@ def update(
     database: Annotated[Session, Depends(get_database_session, scope="function")],
 ) -> SupplierResponse:
     require_owner(actor)
+    try:
+        updated = update_supplier(database, _require_supplier(database, supplier_id), payload)
+    except SupplierGeographicPlaceError as error:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"code": error.code, "message": error.message},
+        ) from error
     return SupplierResponse.from_model(
-        update_supplier(database, _require_supplier(database, supplier_id), payload)
+        updated,
+        geographic_place_path=supplier_place_path(database, updated.geographic_place_id),
     )
 
 
@@ -104,8 +123,10 @@ def retire(
     database: Annotated[Session, Depends(get_database_session, scope="function")],
 ) -> SupplierResponse:
     require_owner(actor)
+    retired = set_supplier_retired(database, _require_supplier(database, supplier_id), retired=True)
     return SupplierResponse.from_model(
-        set_supplier_retired(database, _require_supplier(database, supplier_id), retired=True)
+        retired,
+        geographic_place_path=supplier_place_path(database, retired.geographic_place_id),
     )
 
 
@@ -120,6 +141,10 @@ def reactivate(
     database: Annotated[Session, Depends(get_database_session, scope="function")],
 ) -> SupplierResponse:
     require_owner(actor)
+    reactivated = set_supplier_retired(
+        database, _require_supplier(database, supplier_id), retired=False
+    )
     return SupplierResponse.from_model(
-        set_supplier_retired(database, _require_supplier(database, supplier_id), retired=False)
+        reactivated,
+        geographic_place_path=supplier_place_path(database, reactivated.geographic_place_id),
     )

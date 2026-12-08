@@ -56,6 +56,7 @@ class SupplierWrite(BaseModel):
     website: str | None = Field(default=None, max_length=2048)
     email: str | None = Field(default=None, max_length=320)
     phone: str | None = Field(default=None, max_length=120)
+    geographic_place_id: UUID | None = None
     notes: str | None = Field(default=None, max_length=20_000)
 
     @field_validator("name", mode="before")
@@ -120,14 +121,31 @@ class SupplierResponse(BaseModel):
     website: str | None
     email: str | None
     phone: str | None
+    geographic_place_id: UUID | None = None
+    geographic_place_path: str | None = None
     notes: str | None
     retired_at: datetime | None
     created_at: datetime
     updated_at: datetime
 
     @classmethod
-    def from_model(cls, supplier: Supplier) -> Self:
-        return cls.model_validate(supplier)
+    def from_model(cls, supplier: Supplier, *, geographic_place_path: str | None = None) -> Self:
+        return cls.model_validate(
+            {
+                "id": supplier.id,
+                "name": supplier.name,
+                "kind": supplier.kind,
+                "website": supplier.website,
+                "email": supplier.email,
+                "phone": supplier.phone,
+                "geographic_place_id": supplier.geographic_place_id,
+                "geographic_place_path": geographic_place_path,
+                "notes": supplier.notes,
+                "retired_at": supplier.retired_at,
+                "created_at": supplier.created_at,
+                "updated_at": supplier.updated_at,
+            }
+        )
 
 
 class SupplierUsageCounts(BaseModel):

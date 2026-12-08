@@ -57,6 +57,7 @@ def test_supplier_payload_normalizes_optional_contact_and_notes() -> None:
         "email": "sales@example.com",
         "phone": "+39 0123 456",
         "notes": "International seller.\nShips seasonally.",
+        "geographic_place_id": None,
     }
 
 

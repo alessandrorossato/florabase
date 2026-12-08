@@ -73,7 +73,11 @@ test("creates the identity from the typed name without submitting the record for
     {
       scientific_name: "Ocimum basilicum",
       cultivar_name: null,
-      common_name: "Basil",
+      cultivar_group: null,
+      trade_name: null,
+      authorship: null,
+      common_name: null,
+      common_names: [{ name: "Basil", language: null, is_preferred: true }],
     },
     "csrf",
     auth.capability,

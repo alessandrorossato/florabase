@@ -1716,6 +1716,25 @@
       "status": "implemented"
     },
     {
+      "id": "IMPORT-003",
+      "category": "transfer",
+      "description": "Make per-type CSV import additive-friendly with required/optional headers, new kinds (provenance-sites, orders), acquisition/name/order columns, wizard mapping synonyms, and 1.0 compatibility contract",
+      "acceptance_criteria": [
+        "Each CSV kind splits columns into required and optional headers: missing optional columns default to blank without altering row-level validation, unknown headers remain rejected, and pre-IMPORT-003 templates still import unchanged",
+        "Botanical identities CSV supports authorship, wfo_id (with non-blocking warnings when WFO is unready or mismatched), pipe-separated operator synonyms, pipe-separated multilingual common_names (additive on Use existing), trade_name, and cultivar_group",
+        "Suppliers CSV supports geographic_place_ref; new CSV kinds provenance-sites and orders (supplier_ref required) work end to end; seed-lots supports order_ref (with ambiguous choice rows) and seed-lots/plants/plant-groups support ACQUISITION-001 fields (refused on derived records, explicit accession numbers never consuming sequences)",
+        "Export writes all new columns with verified export -> import -> export round-trips for all 8 kinds, Excel/CSV wizard maps acquisition fields, common_names, and trade_name with EN/IT synonyms, and docs/features/tools/import-export.md documents the Compatibility from 1.0 contract"
+      ],
+      "dependencies": [
+        "IMPORT-001",
+        "IMPORT-002",
+        "ACQUISITION-001",
+        "NAMES-001"
+      ],
+      "priority": "P1",
+      "status": "implemented"
+    },
+    {
       "id": "LINEAGE-003",
       "category": "lineage",
       "description": "Add visual lineage navigation",
@@ -1915,6 +1934,23 @@
         "TAXONOMY-001"
       ],
       "priority": "P3",
+      "status": "implemented"
+    },
+    {
+      "id": "NAMES-001",
+      "category": "taxonomy",
+      "description": "Add multilingual common names, taxon authorship, ICNCP cultivar group, trade name, inline operator synonym management, and optional supplier geographic place",
+      "acceptance_criteria": [
+        "Migration 20261208_0056 adds botanical_identity_common_names with uniqueness and single-preferred-per-language constraints, backfills existing common_name rows with language = NULL, adds authorship, trade_name, and cultivar_group on botanical_identities, and adds nullable suppliers.geographic_place_id",
+        "botanical_identities.common_name is maintained deterministically independent of request locale, legacy writes with only common_name update the cache-source entry without deleting other names, and Settings provides a one-click previewed bulk language assignment for unlabelled common names",
+        "WFO link confirmation fills empty authorship without marking the link stale, global Search and Explore match trade_name, cultivar_group, and all common names while keeping exact scientific name matches first, and the data export and golden pins include the new schema",
+        "Identity create/edit forms (including shared create dialog and Quick add) support repeatable multilingual common names, trade name, cultivar group, and authorship; identity detail fills the UI-POLISH-008 common-name slot via preferredCommonName(identity, locale), formats ICNCP cultivar groups, allows adding/removing operator synonyms inline, and Supplier forms support the optional geographic place picker"
+      ],
+      "dependencies": [
+        "TAXONOMY-002",
+        "UI-POLISH-008"
+      ],
+      "priority": "P1",
       "status": "implemented"
     },
     {
@@ -2709,6 +2745,22 @@
       "dependencies": [
         "UI-REVIEW-002",
         "RUNTIME-IDLE-001"
+      ],
+      "priority": "P3",
+      "status": "implemented"
+    },
+    {
+      "id": "WHATS-NEW-001",
+      "category": "ui",
+      "description": "First-launch post-update highlights popup (phone bottom sheet and desktop TaskDialog) with bundled per-release summaries, per-device seen/opt-out storage, non-clash deferral against update banners and native layers, and Settings -> About controls",
+      "acceptance_criteria": [
+        "frontend/src/whats-new/releases.json holds 3-6 plain-language highlights per release plus a link to full release notes/CHANGELOG, pre-filled with a 0.1.0-beta.14 TODO entry for release prep; Android uses getAppVersion() (never server_version) and web/PWA uses the running bundle version",
+        "Fresh install or first sign-in silently seeds lastSeenVersion without opening; multi-version upgrades group newest-first capped at 3 with an earlier-updates note; missing release entries advance silently; demo read-only is suppressed; active UpdateNotice, NativeUpdateBanner, onboarding, share, or scan layers defer the popup",
+        "Per-device seen version and opt-out use @capacitor/preferences on Android and localStorage on web/PWA (zero backend changes or migrations); Settings -> About provides a 'Show \"What's new\" after updates' toggle and a 'View what's new' button",
+        "All UI strings live in frontend/src/i18n/catalogs/whatsNew.ts; phone (<= 48rem) renders a bottom sheet and desktop renders a centred TaskDialog using <h2> with zero horizontal overflow at 390px and 360px; Vitest covers the full state machine and deferral rules and is registered in scripts/verification-impact.json"
+      ],
+      "dependencies": [
+        "ABOUT-001"
       ],
       "priority": "P3",
       "status": "implemented"

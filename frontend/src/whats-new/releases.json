@@ -1,0 +1,22 @@
+{
+  "releases": [
+    {
+      "version": "0.1.0-beta.14",
+      "date": "2026-12-08",
+      "highlights": [
+        {
+          "title": "TODO: Fill beta.14 highlight 1 at release prep",
+          "body": "TODO: Plain-language summary of the first user-facing highlight for v0.1.0-beta.14."
+        },
+        {
+          "title": "TODO: Fill beta.14 highlight 2 at release prep",
+          "body": "TODO: Plain-language summary of the second user-facing highlight for v0.1.0-beta.14."
+        },
+        {
+          "title": "TODO: Fill beta.14 highlight 3 at release prep",
+          "body": "TODO: Plain-language summary of the third user-facing highlight for v0.1.0-beta.14."
+        }
+      ]
+    }
+  ]
+}

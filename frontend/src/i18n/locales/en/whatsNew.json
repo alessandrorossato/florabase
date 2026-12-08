@@ -1,0 +1,14 @@
+{
+  "dialogTitle": "What's new in Florabase",
+  "versionTag": "v{version}",
+  "close": "Close",
+  "gotIt": "Got it",
+  "fullReleaseNotes": "Full release notes",
+  "dontShowAfterUpdates": "Don't show after future updates (also in Settings → About)",
+  "moreEarlierUpdatesOne": "Plus 1 earlier update — see full release notes.",
+  "moreEarlierUpdatesMany": "Plus {count} earlier updates — see full release notes.",
+  "noHighlightsYet": "No release highlights are recorded for this build yet. See the full release notes for details.",
+  "settingsToggleLabel": "Show \"What's new\" after updates",
+  "settingsToggleHint": "Applies to this device only.",
+  "viewWhatsNew": "View what's new"
+}

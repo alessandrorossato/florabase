@@ -8,7 +8,7 @@ import time
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -48,7 +48,14 @@ router = APIRouter(tags=["import-export"])
 router.include_router(sheet_import_router)
 router.include_router(data_export_router)
 ImportKind = Literal[
-    "botanical-identities", "suppliers", "locations", "seed-lots", "plants", "plant-groups"
+    "botanical-identities",
+    "suppliers",
+    "locations",
+    "provenance-sites",
+    "orders",
+    "seed-lots",
+    "plants",
+    "plant-groups",
 ]
 
 
@@ -75,6 +82,7 @@ class ImportPreviewRow(BaseModel):
         "conflict",
     ]
     messages: list[str]
+    warnings: list[str] = Field(default_factory=list)
     references: list[str]
     normalized: list[str]
     options: list[ImportDecisionOption]

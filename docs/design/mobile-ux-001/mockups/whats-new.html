@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en" data-appearance="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>What's New Popup (Phone) — WHATS-NEW-001</title>
+  <link rel="stylesheet" href="tokens-shared.css">
+  <script>
+    const t = new URLSearchParams(location.search).get("theme");
+    if (t === "dark" || t === "light") document.documentElement.dataset.appearance = t;
+  </script>
+  <style>
+    .hl-item { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; }
+    .hl-icon { width: 32px; height: 32px; border-radius: 8px; background: var(--primary-subtle); color: var(--primary); display: flex; align-items: center; justify-content: center; flex: 0 0 auto; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="phone-screen" role="application" aria-label="What's new bottom sheet on phone">
+    <div class="status-bar"><span>09:41</span><span>5G · 88%</span></div>
+    <header class="m-topbar"><div class="m-topbar__brand"><span class="m-topbar__title">Today</span></div></header>
+    <main class="m-body" style="opacity:.35;"></main>
+
+    <div class="sheet-backdrop">
+      <section class="sheet" aria-labelledby="wn-title">
+        <div class="sheet__handle"></div>
+        <div class="sheet__header">
+          <div>
+            <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;">
+              <span class="badge badge--success mono">v0.1.0-rc.1</span>
+              <span class="small muted">20 Dec 2026</span>
+              <span class="dep-tag">[none]</span>
+            </div>
+            <h2 id="wn-title" class="h2-serif">What's new in Florabase</h2>
+          </div>
+          <button class="icon-btn" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+        </div>
+
+        <div class="sheet__body" style="gap:4px;">
+          <div class="hl-item">
+            <div class="hl-icon">1</div>
+            <div>
+              <div style="font-weight:600;">One + Record button for everything</div>
+              <div class="small muted">Record sowings, cuttings, harvests, moves, and plant notes in short guided steps.</div>
+            </div>
+          </div>
+          <div class="hl-item row-divider">
+            <div class="hl-icon">2</div>
+            <div>
+              <div style="font-weight:600;">Native phone navigation &amp; 1-tap QR scan</div>
+              <div class="small muted">5-tab bottom bar, compact plant cards, filter bottom sheets, and Android Back support.</div>
+            </div>
+          </div>
+          <div class="hl-item row-divider">
+            <div class="hl-icon">3</div>
+            <div>
+              <div style="font-weight:600;">Offline field capture queue</div>
+              <div class="small muted">Take photos with GPS without signal; captures sync automatically when back online.</div>
+            </div>
+          </div>
+          <div class="hl-item row-divider">
+            <div class="hl-icon">4</div>
+            <div>
+              <div style="font-weight:600;">Post-scan Take photo shortcut</div>
+              <div class="small muted">Scan a plant label and jump straight to Journal entry, camera, or Move.</div>
+            </div>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;padding-top:8px;">
+            <a href="#changelog" style="color:var(--primary);font-weight:600;font-size:13px;text-decoration:none;">Full release notes ↗</a>
+            <span class="small muted">Settings → About to turn off</span>
+          </div>
+        </div>
+
+        <div class="sheet__footer">
+          <button class="btn btn--primary btn--full">Got it</button>
+        </div>
+      </section>
+    </div>
+  </div>
+</body>
+</html>
