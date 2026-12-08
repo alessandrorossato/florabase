@@ -863,6 +863,20 @@ def test_correct_accepted_name_and_merge_duplicate_identity_complete_flows() -> 
             return dup_profile if key == duplicate.id else None
         return None
 
+    from florabase.botanical_identities.model import BotanicalIdentityCommonName
+
+    duplicate.authorship = "L."
+    duplicate.trade_name = "Sunburst"
+    duplicate.cultivar_group = "Cherry Group"
+    dup_cn = BotanicalIdentityCommonName(
+        id=uuid7(),
+        botanical_identity_id=duplicate.id,
+        name="Pomodoro",
+        language="it",
+        is_preferred=True,
+        source="import",
+        created_at=now,
+    )
     merge_db.get.side_effect = get_merge_side_effect
     merge_db.scalar.side_effect = [duplicate, survivor, None, dup_cover]
     merge_db.scalars.side_effect = [
@@ -878,6 +892,9 @@ def test_correct_accepted_name_and_merge_duplicate_identity_complete_flows() -> 
         [ext_link],  # duplicate external links
         [dup_former],  # dup_former_names
         [],  # surv_existing_names
+        [dup_cn],  # dup_common_names
+        [],  # survivor existing common names
+        [dup_cn],  # sync_common_name_cache
     ]
 
     with patch(
@@ -1713,3 +1730,55 @@ def test_common_name_cache_replace_legacy_additive_and_bulk_assign_unit() -> Non
     assert existing_it.is_preferred is True
     assert u2.language == "it"
     assert u2.is_preferred is False
+
+    # F1: 3-tuple per-row source override in add_missing_common_names
+    db11 = MagicMock()
+    db11.scalars.side_effect = [[], []]
+    assert add_missing_common_names(db11, identity, [("de", "Bohne", "gbif")]) == 1
+    added_row = db11.add.call_args.args[0]
+    assert added_row.source == "gbif"
+
+    # B1: omitted authorship/trade_name/cultivar_group/common_name preserved on PUT
+    rich = BotanicalIdentity(
+        id=uuid7(),
+        scientific_name="Brassica oleracea",
+        cultivar_name="Cuor di bue",
+        common_name="Cabbage",
+        authorship="L.",
+        trade_name="Sweet Heart",
+        cultivar_group="Capitata Group",
+        created_at=now,
+        updated_at=now,
+    )
+    db12 = MagicMock()
+    db12.scalar.return_value = rich
+    with patch("florabase.botanical_identities.service.find_duplicate", return_value=None):
+        update_botanical_identity(
+            db12,
+            rich,
+            BotanicalIdentityUpdate.model_validate(
+                {"scientific_name": "Brassica oleracea", "cultivar_name": "Cuor di bue"}
+            ),
+        )
+    assert rich.authorship == "L."
+    assert rich.trade_name == "Sweet Heart"
+    assert rich.cultivar_group == "Capitata Group"
+    assert rich.common_name == "Cabbage"
+    # Explicit null clears optional scalar fields
+    with patch("florabase.botanical_identities.service.find_duplicate", return_value=None):
+        update_botanical_identity(
+            db12,
+            rich,
+            BotanicalIdentityUpdate.model_validate(
+                {
+                    "scientific_name": "Brassica oleracea",
+                    "cultivar_name": "Cuor di bue",
+                    "authorship": None,
+                    "trade_name": None,
+                    "cultivar_group": None,
+                }
+            ),
+        )
+    assert rich.authorship is None
+    assert rich.trade_name is None
+    assert rich.cultivar_group is None

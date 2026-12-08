@@ -237,9 +237,18 @@ def update_botanical_identity(
             target.scientific_name != payload.scientific_name
             or target.cultivar_name != payload.cultivar_name
         )
-        fields = payload.model_dump(exclude={"common_names"})
+        fields_set = payload.model_fields_set
+        dumped = payload.model_dump(exclude={"common_names"})
+        optional_if_omitted = {"authorship", "trade_name", "cultivar_group"}
+        fields = {
+            field: value
+            for field, value in dumped.items()
+            if field != "common_name" and (field not in optional_if_omitted or field in fields_set)
+        }
         previous_state = {field: getattr(target, field) for field in fields}
         previous_common_name = target.common_name
+        update_common_names = "common_names" in fields_set and payload.common_names is not None
+        update_legacy_common_name = not update_common_names and "common_name" in fields_set
         try:
             with database.begin_nested():
                 if name_changed:
@@ -254,12 +263,10 @@ def update_botanical_identity(
                         source_provider="operator",
                     )
                 for field, value in fields.items():
-                    if field == "common_name":
-                        continue
                     setattr(target, field, value)
-                if payload.common_names is not None:
+                if update_common_names and payload.common_names is not None:
                     replace_common_names(database, target, payload.common_names, source="operator")
-                else:
+                elif update_legacy_common_name:
                     apply_legacy_common_name_update(
                         database,
                         target,
@@ -280,6 +287,8 @@ def update_botanical_identity(
                 raise
             for field, value in previous_state.items():
                 setattr(target, field, value)
+            if update_common_names or update_legacy_common_name:
+                target.common_name = previous_common_name
             existing = find_duplicate(
                 database, payload.scientific_name, payload.cultivar_name, for_share=True
             )
@@ -734,11 +743,14 @@ def list_common_names_for_identities(
     return grouped
 
 
-def sync_common_name_cache(database: Session, identity: BotanicalIdentity) -> str | None:
+def sync_common_name_cache(
+    database: Session, identity: BotanicalIdentity, *, flush: bool = True
+) -> str | None:
     rows = _load_identity_common_names(database, identity.id)
     cached = compute_common_name_cache(rows)
     identity.common_name = cached
-    database.flush()
+    if flush:
+        database.flush()
     return cached
 
 
@@ -855,21 +867,28 @@ def apply_legacy_common_name_update(
 def add_missing_common_names(
     database: Session,
     identity: BotanicalIdentity,
-    entries: Sequence[tuple[str | None, str]],
+    entries: Sequence[
+        tuple[str | None, str] | tuple[str | None, str, Literal["operator", "gbif", "import"]]
+    ],
     *,
     source: Literal["operator", "gbif", "import"] = "import",
 ) -> int:
     """R5 additive common-name import: add missing names, never remove or reorder.
 
     First entry per language becomes preferred only if the identity has no preferred entry
-    for that language yet.
+    for that language yet. Each entry may optionally provide a 3rd element overriding ``source``.
     """
     existing = _load_identity_common_names(database, identity.id)
     existing_keys = {(row.name.lower(), row.language) for row in existing}
     preferred_langs = {row.language for row in existing if row.is_preferred}
     base_time = datetime.now(UTC)
     added = 0
-    for offset, (language, name) in enumerate(entries):
+    for offset, item in enumerate(entries):
+        if len(item) == 3:
+            language, name, entry_source = item
+        else:
+            language, name = item
+            entry_source = source
         key = (name.lower(), language)
         if key in existing_keys:
             continue
@@ -880,7 +899,7 @@ def add_missing_common_names(
                 name=name,
                 language=language,
                 is_preferred=is_preferred,
-                source=source,
+                source=entry_source,
                 created_at=base_time + timedelta(microseconds=offset),
             )
         )

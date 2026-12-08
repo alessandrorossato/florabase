@@ -30,7 +30,7 @@ def _normalize_required(value: str) -> str:
     return normalized
 
 
-def _normalize_optional(value: str | None) -> str | None:
+def normalize_optional_text(value: str | None) -> str | None:
     if value is None:
         return None
     normalized = _collapse_whitespace(value)
@@ -42,7 +42,7 @@ def _normalize_optional(value: str | None) -> str | None:
 
 
 def _normalize_cultivar(value: str | None) -> str | None:
-    normalized = _normalize_optional(value)
+    normalized = normalize_optional_text(value)
     if normalized is None or len(normalized) < 2:
         return normalized
     quote_pairs = {
@@ -52,7 +52,7 @@ def _normalize_cultivar(value: str | None) -> str | None:
         ("\u201c", "\u201d"),
     }
     if (normalized[0], normalized[-1]) in quote_pairs:
-        return _normalize_optional(normalized[1:-1])
+        return normalize_optional_text(normalized[1:-1])
     return normalized
 
 
@@ -174,7 +174,7 @@ class BotanicalIdentityCreate(BaseModel):
     def normalize_optional_text(cls, value: object) -> object:
         if value is not None and not isinstance(value, str):
             return value
-        return _normalize_optional(value)
+        return normalize_optional_text(value)
 
     @model_validator(mode="after")
     def validate_common_names(self) -> Self:
@@ -352,7 +352,7 @@ class OperatorSynonymCreate(BaseModel):
     def normalize_optional_fields(cls, value: object) -> object:
         if value is not None and not isinstance(value, str):
             return value
-        return _normalize_optional(value)
+        return normalize_optional_text(value)
 
 
 class OperatorSynonymUpdate(OperatorSynonymCreate):
@@ -484,7 +484,7 @@ class AcceptedNameCorrectionWrite(BotanicalIdentityCreate):
     def normalize_optional_fields(cls, value: object) -> object:
         if value is not None and not isinstance(value, str):
             return value
-        return _normalize_optional(value)
+        return normalize_optional_text(value)
 
 
 class DuplicateIdentityMergeWrite(BaseModel):
@@ -501,4 +501,4 @@ class DuplicateIdentityMergeWrite(BaseModel):
     def normalize_notes(cls, value: object) -> object:
         if value is not None and not isinstance(value, str):
             return value
-        return _normalize_optional(value)
+        return normalize_optional_text(value)

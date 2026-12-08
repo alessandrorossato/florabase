@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from florabase.botanical_identities.model import BotanicalIdentity
-from florabase.botanical_identities.schemas import _normalize_optional
+from florabase.botanical_identities.schemas import normalize_optional_text
 from florabase.explore import service as collection
 from florabase.explore.schemas import CollectionRecordCategory, RepresentationScope
 from florabase.taxonomy.model import WfoLink
@@ -91,7 +91,7 @@ def confirm(
     taxon = nodes[payload.source_taxon_id]
     if identity.authorship is None and taxon.authorship:
         try:
-            normalized_authorship = _normalize_optional(taxon.authorship)
+            normalized_authorship = normalize_optional_text(taxon.authorship)
         except ValueError:
             normalized_authorship = None
         if normalized_authorship is not None and len(normalized_authorship) <= 255:

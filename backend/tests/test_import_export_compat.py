@@ -571,3 +571,65 @@ def test_seed_lot_order_ref_resolution_and_ambiguity() -> None:
     assert rows[4].outcome == "ambiguous_reference"
     assert len(rows[4].options) == 2
     assert rows[5].outcome == "unresolved_reference"
+
+
+def test_n1_wfo_snapshot_change_during_apply_raises_clear_message() -> None:
+    from unittest.mock import patch
+
+    from florabase.import_export.service import CsvFormatError
+    from florabase.taxonomy.service import TaxonomyConflictError
+
+    root = WfoTaxon(
+        source_taxon_id=ROOT,
+        scientific_name="Plantae",
+        authorship="",
+        rank="kingdom",
+        taxonomic_status="accepted",
+        parent_source_taxon_id=CODE,
+        accepted_source_taxon_id=None,
+    )
+    matched = WfoTaxon(
+        source_taxon_id="wfo-0000192576",
+        scientific_name="Phaseolus vulgaris",
+        authorship="L.",
+        rank="species",
+        taxonomic_status="accepted",
+        parent_source_taxon_id=ROOT,
+        accepted_source_taxon_id=None,
+    )
+    source = cast(
+        WfoSource, _StubWfoSource({root.source_taxon_id: root, matched.source_taxon_id: matched})
+    )
+    csv_data = _csv_bytes(
+        ["scientific_name", "wfo_id"],
+        [["Phaseolus vulgaris", "wfo-0000192576"]],
+    )
+    now = datetime.now(UTC)
+    created_identity = BotanicalIdentity(
+        id=uuid7(),
+        scientific_name="Phaseolus vulgaris",
+        cultivar_name=None,
+        common_name=None,
+        created_at=now,
+        updated_at=now,
+    )
+
+    class _ApplyDb(_EmptyDb):
+        def get(self, *_args: Any, **_kwargs: Any) -> None:
+            return None
+
+    with (
+        patch(
+            "florabase.import_export.service.create_botanical_identity",
+            return_value=created_identity,
+        ),
+        patch(
+            "florabase.import_export.service.taxonomy_service.confirm",
+            side_effect=TaxonomyConflictError("stale"),
+        ),
+        pytest.raises(
+            CsvFormatError,
+            match="WFO reference changed since preview, preview again",
+        ),
+    ):
+        service.apply(_session(_ApplyDb()), "botanical-identities", csv_data, wfo_source=source)

@@ -2104,17 +2104,20 @@ def _apply_identity_extras(
     if wfo_link_target is not None and database.get(WfoLink, identity.id) is None:
         wfo_id, checksum = wfo_link_target
         source = wfo_source or WfoSource.from_settings(get_settings())
-        taxonomy_service.confirm(
-            database,
-            identity.id,
-            TaxonomyLinkWrite(
-                source_taxon_id=wfo_id,
-                checksum=checksum,
-                expected_version=None,
-                identity_updated_at=identity.updated_at,
-            ),
-            source,
-        )
+        try:
+            taxonomy_service.confirm(
+                database,
+                identity.id,
+                TaxonomyLinkWrite(
+                    source_taxon_id=wfo_id,
+                    checksum=checksum,
+                    expected_version=None,
+                    identity_updated_at=identity.updated_at,
+                ),
+                source,
+            )
+        except taxonomy_service.TaxonomyConflictError as error:
+            raise CsvFormatError("WFO reference changed since preview, preview again") from error
 
 
 def apply(

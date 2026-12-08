@@ -368,6 +368,16 @@ def read_collection(
     "/{botanical_identity_id}",
     response_model=BotanicalIdentityResponse,
     operation_id="updateBotanicalIdentity",
+    description=(
+        "Update a botanical identity. Optional name-model fields (`authorship`, `trade_name`, "
+        "`cultivar_group`) follow omitted = unchanged semantics: omitting a field preserves its "
+        "current value, while sending explicit `null` clears it. When `common_names` is sent, it "
+        "replaces the identity's common names list. When only legacy `common_name` is sent "
+        "(`common_names` omitted), it updates the display-cache preferred entry (or inserts a "
+        "preferred unlabelled entry if none) without deleting other names. When neither "
+        "`common_name` nor `common_names` is sent, existing common names and cache are left "
+        "unchanged."
+    ),
 )
 def update(
     botanical_identity_id: UUID,

@@ -292,3 +292,227 @@ def test_d2_supplier_geographic_place_create_update_and_paths(database_session: 
         SupplierUpdate(name="Alpine Seeds", kind="nursery", geographic_place_id=None),
     )
     assert updated.geographic_place_id is None
+
+
+def test_b1_put_omitted_fields_preserve_existing_values_and_explicit_null_clears(
+    database_session: Session,
+) -> None:
+    identity = create_botanical_identity(
+        database_session,
+        BotanicalIdentityCreate(
+            scientific_name="Brassica oleracea",
+            cultivar_name="Cuor di bue",
+            authorship="L.",
+            trade_name="Sweet Heart",
+            cultivar_group="Capitata Group",
+            common_names=[
+                BotanicalIdentityCommonNameWrite(name="Cabbage", language="en", is_preferred=True),
+                BotanicalIdentityCommonNameWrite(
+                    name="Cavolo cappuccio", language="it", is_preferred=True
+                ),
+            ],
+        ),
+    )
+
+    # Beta.13 client payload shape: omits authorship, trade_name, cultivar_group, common_names.
+    beta13_payload = BotanicalIdentityUpdate.model_validate(
+        {
+            "scientific_name": "Brassica oleracea",
+            "cultivar_name": "Cuor di bue",
+            "common_name": "Green cabbage",
+        }
+    )
+    update_botanical_identity(database_session, identity, beta13_payload)
+    database_session.refresh(identity)
+    assert identity.authorship == "L."
+    assert identity.trade_name == "Sweet Heart"
+    assert identity.cultivar_group == "Capitata Group"
+    assert identity.common_name == "Green cabbage"
+    rows = list_common_names_for_identities(database_session, [identity.id])[identity.id]
+    assert {(r.language, r.name, r.is_preferred) for r in rows} == {
+        ("en", "Green cabbage", True),
+        ("it", "Cavolo cappuccio", True),
+    }
+
+    # Omitting both common_name and common_names leaves names table and cache untouched,
+    # even for an identity with a single unlabelled preferred row.
+    single = create_botanical_identity(
+        database_session,
+        BotanicalIdentityCreate(scientific_name="Vicia faba", common_name="Broad bean"),
+    )
+    update_botanical_identity(
+        database_session,
+        single,
+        BotanicalIdentityUpdate.model_validate({"scientific_name": "Vicia faba"}),
+    )
+    database_session.refresh(single)
+    assert single.common_name == "Broad bean"
+    assert len(list_common_names_for_identities(database_session, [single.id])[single.id]) == 1
+
+    # Explicit null clears authorship, trade_name, and cultivar_group.
+    update_botanical_identity(
+        database_session,
+        identity,
+        BotanicalIdentityUpdate.model_validate(
+            {
+                "scientific_name": "Brassica oleracea",
+                "cultivar_name": "Cuor di bue",
+                "authorship": None,
+                "trade_name": None,
+                "cultivar_group": None,
+            }
+        ),
+    )
+    database_session.refresh(identity)
+    assert identity.authorship is None
+    assert identity.trade_name is None
+    assert identity.cultivar_group is None
+    assert identity.common_name == "Green cabbage"
+
+
+def test_b2_accepted_name_correction_syncs_common_names_and_rollback(
+    database_session: Session,
+) -> None:
+    from florabase.botanical_identities.reconciliation import (
+        ReconciliationConflictError,
+        correct_accepted_name,
+    )
+    from florabase.botanical_identities.schemas import AcceptedNameCorrectionWrite
+    from florabase.botanical_identities.service import sync_common_name_cache
+
+    identity = create_botanical_identity(
+        database_session,
+        BotanicalIdentityCreate(
+            scientific_name="Lycopersicon esculentum",
+            common_names=[
+                BotanicalIdentityCommonNameWrite(name="Tomato", language="en", is_preferred=True),
+                BotanicalIdentityCommonNameWrite(name="Pomodoro", language="it", is_preferred=True),
+            ],
+        ),
+    )
+    colliding = create_botanical_identity(
+        database_session,
+        BotanicalIdentityCreate(scientific_name="Solanum lycopersicum"),
+    )
+
+    # Colliding correction rolls back cleanly and keeps both table and cache unchanged.
+    with pytest.raises(ReconciliationConflictError):
+        correct_accepted_name(
+            database_session,
+            identity.id,
+            AcceptedNameCorrectionWrite(
+                scientific_name=colliding.scientific_name,
+                common_name="Cherry tomato",
+                source_provider="operator",
+                identity_updated_at=identity.updated_at,
+            ),
+        )
+    database_session.refresh(identity)
+    assert identity.scientific_name == "Lycopersicon esculentum"
+    assert identity.common_name == "Tomato"
+    rows = list_common_names_for_identities(database_session, [identity.id])[identity.id]
+    assert {(r.language, r.name, r.is_preferred) for r in rows} == {
+        ("en", "Tomato", True),
+        ("it", "Pomodoro", True),
+    }
+
+    # Correction with a new common name updates both table and cache consistently.
+    correct_accepted_name(
+        database_session,
+        identity.id,
+        AcceptedNameCorrectionWrite(
+            scientific_name="Solanum pimpinellifolium",
+            common_name="Currant tomato",
+            source_provider="operator",
+            identity_updated_at=identity.updated_at,
+        ),
+    )
+    database_session.refresh(identity)
+    assert identity.scientific_name == "Solanum pimpinellifolium"
+    assert identity.common_name == "Currant tomato"
+    rows = list_common_names_for_identities(database_session, [identity.id])[identity.id]
+    assert {(r.language, r.name, r.is_preferred) for r in rows} == {
+        ("en", "Currant tomato", True),
+        ("it", "Pomodoro", True),
+    }
+    assert sync_common_name_cache(database_session, identity) == "Currant tomato"
+
+    # Correction without a common name leaves existing common names and cache untouched.
+    correct_accepted_name(
+        database_session,
+        identity.id,
+        AcceptedNameCorrectionWrite(
+            scientific_name="Solanum cheesmaniae",
+            common_name=None,
+            source_provider="operator",
+            identity_updated_at=identity.updated_at,
+        ),
+    )
+    database_session.refresh(identity)
+    assert identity.common_name == "Currant tomato"
+    rows = list_common_names_for_identities(database_session, [identity.id])[identity.id]
+    assert {(r.language, r.name, r.is_preferred) for r in rows} == {
+        ("en", "Currant tomato", True),
+        ("it", "Pomodoro", True),
+    }
+
+
+def test_f1_merge_duplicate_identity_adopts_common_names_and_empty_name_fields(
+    database_session: Session,
+) -> None:
+    from florabase.botanical_identities.reconciliation import merge_duplicate_identity
+    from florabase.botanical_identities.schemas import DuplicateIdentityMergeWrite
+    from florabase.botanical_identities.service import add_missing_common_names
+
+    survivor = create_botanical_identity(
+        database_session,
+        BotanicalIdentityCreate(
+            scientific_name="Rosmarinus officinalis",
+            authorship="L.",
+            common_names=[
+                BotanicalIdentityCommonNameWrite(name="Rosemary", language="en", is_preferred=True),
+            ],
+        ),
+    )
+    duplicate = create_botanical_identity(
+        database_session,
+        BotanicalIdentityCreate(
+            scientific_name="Salvia rosmarinus",
+            authorship="Spenn.",
+            trade_name="Tuscan Blue",
+            cultivar_group="Prostratus Group",
+        ),
+    )
+    add_missing_common_names(
+        database_session,
+        duplicate,
+        [
+            ("en", "Rosemary", "operator"),
+            ("en", "Sea dew", "import"),
+            ("it", "Rosmarino", "import"),
+        ],
+    )
+
+    merge_duplicate_identity(
+        database_session,
+        duplicate.id,
+        DuplicateIdentityMergeWrite(
+            survivor_identity_id=survivor.id,
+            duplicate_updated_at=duplicate.updated_at,
+            survivor_updated_at=survivor.updated_at,
+        ),
+    )
+    database_session.refresh(survivor)
+    # Authorship preserved from survivor; empty trade_name and cultivar_group adopted.
+    assert survivor.authorship == "L."
+    assert survivor.trade_name == "Tuscan Blue"
+    assert survivor.cultivar_group == "Prostratus Group"
+
+    rows = list_common_names_for_identities(database_session, [survivor.id])[survivor.id]
+    by_key = {(r.language, r.name): (r.is_preferred, r.source) for r in rows}
+    assert by_key == {
+        ("en", "Rosemary"): (True, "operator"),
+        ("en", "Sea dew"): (False, "import"),
+        ("it", "Rosmarino"): (True, "import"),
+    }
+    assert survivor.common_name == "Rosemary"
