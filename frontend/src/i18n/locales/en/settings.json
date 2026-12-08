@@ -135,5 +135,17 @@
   "qrDestinationDialog.saving": "Saving…",
   "settingsScreen.paletteAndAppearanceForThis": "Palette and appearance for this browser.",
   "settingsScreen.settings": "Settings",
-  "settingsScreen.theme": "Theme"
+  "settingsScreen.theme": "Theme",
+  "commonNamesLanguage.heading": "Set language of unlabelled common names",
+  "commonNamesLanguage.description": "Assign a language tag to existing common names that currently have no language set.",
+  "commonNamesLanguage.previewAction": "Preview unlabelled common names",
+  "commonNamesLanguage.loading": "Checking unlabelled common names…",
+  "commonNamesLanguage.nonePending": "All common names already have a language assigned.",
+  "commonNamesLanguage.previewCount": "{count, plural, one {{count} unlabelled common name} other {{count} unlabelled common names}} across {identities, plural, one {{identities} botanical identity} other {{identities} botanical identities}}.",
+  "commonNamesLanguage.languageLabel": "Language to assign",
+  "commonNamesLanguage.applyAction": "Set language of unlabelled common names",
+  "commonNamesLanguage.applying": "Applying…",
+  "commonNamesLanguage.applied": "Assigned {language} to {updated, plural, one {{updated} common name} other {{updated} common names}}.",
+  "commonNamesLanguage.couldNotLoad": "Could not check unlabelled common names.",
+  "commonNamesLanguage.couldNotApply": "Could not update unlabelled common names. Try again."
 }

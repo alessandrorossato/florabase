@@ -8,7 +8,11 @@ from sqlalchemy.orm import Session, aliased
 
 from florabase.acquisitions.model import Acquisition
 from florabase.attachments.model import Attachment
-from florabase.botanical_identities.model import BotanicalIdentity, BotanicalIdentityName
+from florabase.botanical_identities.model import (
+    BotanicalIdentity,
+    BotanicalIdentityCommonName,
+    BotanicalIdentityName,
+)
 from florabase.botanical_profiles.model import BotanicalProfile
 from florabase.collection_photos.model import MediaAsset
 from florabase.events.model import Event, EventKind
@@ -131,9 +135,12 @@ def _branch(
 ) -> SearchGroup:
     base = statement.subquery()
     total = int(database.scalar(select(func.count()).select_from(base)) or 0)
+    order_columns: list[Any] = [func.lower(base.c.title), base.c.id]
+    if "rank" in base.c:
+        order_columns.insert(0, base.c.rank)
     rows = database.execute(
         select(base.c.id, base.c.title, base.c.context, base.c.route_id, base.c.route_kind)
-        .order_by(func.lower(base.c.title), base.c.id)
+        .order_by(*order_columns)
         .offset(offset)
         .limit(limit)
     )
@@ -577,6 +584,15 @@ def search(
             if query
             else literal(None)
         )
+        identity_rank = (
+            case(
+                (func.lower(BotanicalIdentity.scientific_name) == query.lower(), 0),
+                (BotanicalIdentity.scientific_name.icontains(query, autoescape=True), 1),
+                else_=2,
+            )
+            if query
+            else literal(0)
+        )
         statement = select(
             BotanicalIdentity.id.label("id"),
             _identity_label(BotanicalIdentity).label("title"),
@@ -587,6 +603,7 @@ def search(
             ).label("context"),
             BotanicalIdentity.id.label("route_id"),
             literal("").label("route_kind"),
+            identity_rank.label("rank"),
         ).where(BotanicalIdentity.merged_into_id.is_(None))
         if query:
             statement = statement.where(
@@ -596,6 +613,8 @@ def search(
                         BotanicalIdentity.scientific_name,
                         BotanicalIdentity.cultivar_name,
                         BotanicalIdentity.common_name,
+                        BotanicalIdentity.trade_name,
+                        BotanicalIdentity.cultivar_group,
                     ),
                     select(BotanicalIdentityName.id)
                     .where(
@@ -606,6 +625,12 @@ def search(
                             BotanicalIdentityName.cultivar_name,
                             BotanicalIdentityName.common_name,
                         ),
+                    )
+                    .exists(),
+                    select(BotanicalIdentityCommonName.id)
+                    .where(
+                        BotanicalIdentityCommonName.botanical_identity_id == BotanicalIdentity.id,
+                        _matches(query, BotanicalIdentityCommonName.name),
                     )
                     .exists(),
                 )

@@ -1084,7 +1084,9 @@ test("keyboard creation sends generated-contract fields with CSRF and renders th
     JSON.stringify({
       scientific_name: "Acer palmatum",
       cultivar_name: "Bloodgood",
-      common_name: "Japanese maple",
+      common_names: [
+        { name: "Japanese maple", language: null, is_preferred: true },
+      ],
     }),
   );
   expect(screen.queryByLabelText("Scientific name")).not.toBeInTheDocument();

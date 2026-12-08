@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from uuid import UUID, uuid7
 
-from sqlalchemy import CheckConstraint, DateTime, String, Text, Uuid
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from florabase.db.base import Base
@@ -68,6 +68,12 @@ class Supplier(Base):
     website: Mapped[str | None] = mapped_column(String(2048), nullable=True)
     email: Mapped[str | None] = mapped_column(String(320), nullable=True)
     phone: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    geographic_place_id: Mapped[UUID | None] = mapped_column(
+        Uuid(),
+        ForeignKey("geographic_places.id", ondelete="RESTRICT"),
+        nullable=True,
+        index=True,
+    )
     notes: Mapped[str | None] = mapped_column(Text(), nullable=True)
     retired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)

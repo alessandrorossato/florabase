@@ -29,6 +29,7 @@ _OWNER = "user account id; the owner's display name is exported instead"
 TABLES: tuple[ExportTable, ...] = (
     ExportTable("application_settings"),
     ExportTable("botanical_identities"),
+    ExportTable("botanical_identity_common_names"),
     ExportTable("botanical_identity_names"),
     ExportTable("botanical_identity_reconciliations", {"actor_user_id": _OWNER}),
     ExportTable("botanical_profiles"),

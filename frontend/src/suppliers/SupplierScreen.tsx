@@ -70,6 +70,11 @@ import { useCreationDisclosure } from "../components/useCreationDisclosure";
 import { PhotosSection } from "../photos/PhotosSection";
 import { RecordVisual } from "../photos/RecordVisual";
 import {
+  listGeographicPlaces,
+  type GeographicPlaceResponse,
+} from "../geographic-places/api";
+import { ReferencePicker } from "../seed-lots/ReferencePicker";
+import {
   createSupplier,
   getSupplier,
   listSuppliers,
@@ -107,6 +112,7 @@ interface SupplierFormState {
   website: string;
   email: string;
   phone: string;
+  geographic_place_id: string;
   notes: string;
 }
 
@@ -171,6 +177,7 @@ function blankSupplierForm(): SupplierFormState {
     website: "",
     email: "",
     phone: "",
+    geographic_place_id: "",
     notes: "",
   };
 }
@@ -182,17 +189,26 @@ function supplierFormFrom(supplier: SupplierRecord): SupplierFormState {
     website: supplier.website ?? "",
     email: supplier.email ?? "",
     phone: supplier.phone ?? "",
+    geographic_place_id: supplier.geographic_place_id ?? "",
     notes: supplier.notes ?? "",
   };
 }
 
-function supplierPayloadFrom(form: SupplierFormState): SupplierCreate {
+function supplierPayloadFrom(
+  form: SupplierFormState,
+  includeEmptyPlace = false,
+): SupplierCreate {
   return {
     name: form.name,
     kind: form.kind,
     ...(form.website ? { website: form.website } : {}),
     ...(form.email ? { email: form.email } : {}),
     ...(form.phone ? { phone: form.phone } : {}),
+    ...(form.geographic_place_id
+      ? { geographic_place_id: form.geographic_place_id }
+      : includeEmptyPlace
+        ? { geographic_place_id: null }
+        : {}),
     ...(form.notes ? { notes: form.notes } : {}),
   };
 }
@@ -253,15 +269,34 @@ function SupplierEssentialsFields({
 
 function SupplierContactFields({
   form,
+  places,
   disabled,
   onChange,
 }: {
   form: SupplierFormState;
+  places: GeographicPlaceResponse[];
   disabled: boolean;
   onChange: (patch: Partial<SupplierFormState>) => void;
 }) {
   return (
     <>
+      <div className="field">
+        <ReferencePicker
+          id="supplier-geographic-place"
+          label={t("supplierScreen.geographicPlace")}
+          placeholder={t("supplierScreen.geographicPlacePlaceholder")}
+          value={form.geographic_place_id}
+          disabled={disabled}
+          choices={places.map((place) => ({
+            id: place.id,
+            label: place.display_path,
+            retired: Boolean(place.retired_at),
+          }))}
+          onChange={(id) => {
+            onChange({ geographic_place_id: id });
+          }}
+        />
+      </div>
       <div className="field">
         <label htmlFor="supplier-website">{t("supplierScreen.website")}</label>
         <input
@@ -524,6 +559,12 @@ function SupplierDetail({
                   <dd>{supplier.phone}</dd>
                 </div>
               )}
+              {supplier.geographic_place_path && (
+                <div>
+                  <dt>{t("supplierScreen.geographicPlace")}</dt>
+                  <dd>{supplier.geographic_place_path}</dd>
+                </div>
+              )}
               {supplier.notes && (
                 <div>
                   <dt>{t("supplierScreen.notes")}</dt>
@@ -765,6 +806,7 @@ export function SupplierScreen({
   const [editing, setEditing] = useState(false);
   const [target, setTarget] = useState<SupplierRecord | null>(null);
   const [form, setForm] = useState<SupplierFormState>(blankSupplierForm);
+  const [places, setPlaces] = useState<GeographicPlaceResponse[]>([]);
   const [save, setSave] = useState<SaveState>({ status: "idle" });
   const view = useDirectoryView("suppliers", () => {
     setSelectedId(null);
@@ -796,6 +838,22 @@ export function SupplierScreen({
     close: closeCreation,
   } = useCreationDisclosure();
   const pending = save.status === "saving";
+  useEffect(() => {
+    if (!authorized || (!editing && !creationExpanded)) return;
+    const controller = new AbortController();
+    void listGeographicPlaces(capability, controller.signal)
+      .then((loaded) => {
+        if (!controller.signal.aborted && Array.isArray(loaded)) {
+          setPlaces(loaded);
+        }
+      })
+      .catch(() => {
+        // Optional picker: keep form usable even if places could not load.
+      });
+    return () => {
+      controller.abort();
+    };
+  }, [authorized, editing, creationExpanded, capability]);
   const refreshDirectory = () => {
     setAttempt((value) => value + 1);
   };
@@ -1140,7 +1198,10 @@ export function SupplierScreen({
     setSave({ status: "saving" });
     void (async () => {
       try {
-        const payload: SupplierUpdate = supplierPayloadFrom(values);
+        const payload: SupplierUpdate = supplierPayloadFrom(
+          values,
+          Boolean(target),
+        );
         const supplier = target
           ? await updateSupplier(target.id, payload, csrfToken, capability)
           : await createSupplier(payload, csrfToken, capability);
@@ -1274,6 +1335,7 @@ export function SupplierScreen({
               content: (
                 <SupplierContactFields
                   form={form}
+                  places={places}
                   disabled={pending}
                   onChange={patchForm}
                 />

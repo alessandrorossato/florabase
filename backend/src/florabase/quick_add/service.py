@@ -176,7 +176,7 @@ def quick_add(
         record_id=record_id,
         identity_id=identity_id,
         identity_display_label=format_identity_display_label(
-            identity.scientific_name, identity.cultivar_name
+            identity.scientific_name, identity.cultivar_name, identity.cultivar_group
         ),
         identity_created=created,
         wfo_linked=linked,
