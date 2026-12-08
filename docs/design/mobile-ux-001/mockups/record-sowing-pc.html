@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en" data-appearance="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Step Flow "I sowed" (PC Counterpart) — MOBILE-UX-001</title>
+  <link rel="stylesheet" href="tokens-shared.css">
+  <style>
+    .d-modal-backdrop { position: absolute; inset: 0; background: var(--overlay-backdrop); display: flex; align-items: center; justify-content: center; z-index: 30; }
+    .d-modal { width: 780px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--elevation-overlay); overflow: hidden; display: flex; flex-direction: column; }
+    .d-modal__head { padding: 18px 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+    .d-modal__body { padding: 20px 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 18px 24px; }
+    .d-modal__foot { padding: 14px 24px; border-top: 1px solid var(--border); background: var(--surface-subtle); display: flex; align-items: center; justify-content: space-between; }
+    .rail-dot { width: 44px; height: 44px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: var(--rail-text-muted); }
+    .rail-dot--active { background: var(--primary); color: var(--on-primary); }
+  </style>
+</head>
+<body>
+  <div class="desktop-screen" role="application" aria-label="I sowed desktop counterpart">
+    <aside class="d-rail">
+      <div class="rail-dot" style="background:var(--primary);color:var(--on-primary);font-weight:700;">F</div>
+      <div class="rail-dot rail-dot--active">+</div>
+      <div class="rail-dot">☀</div>
+      <div class="rail-dot">🌿</div>
+      <div class="rail-dot">📓</div>
+      <div class="rail-dot">🌐</div>
+    </aside>
+    <aside class="d-panel">
+      <div class="search-box" style="min-height:38px;"><span>Search</span><span class="mono small" style="margin-left:auto;">Ctrl K</span></div>
+      <div class="eyebrow">You are in</div>
+      <div class="h2-serif">Collection</div>
+      <div class="small muted">Seeds · Sowings · Cuttings · Plants · Harvests · Locations</div>
+    </aside>
+    <main class="d-main">
+      <h1 class="h1-serif">Sowings</h1>
+      <p class="muted">Desktop background remains visible while recording.</p>
+    </main>
+
+    <!-- Bounded Desktop Modal: all core fields visible in 2 columns for keyboard entry -->
+    <div class="d-modal-backdrop">
+      <section class="d-modal" aria-labelledby="pc-sow-title">
+        <div class="d-modal__head">
+          <div>
+            <div class="eyebrow">PC Counterpart · Same ENTRY-FLOW-001 payload <span class="dep-tag">[ENTRY-FLOW]</span></div>
+            <h2 id="pc-sow-title" class="h2-serif" style="font-size:24px;margin-top:2px;">I sowed seeds</h2>
+          </div>
+          <button class="btn" style="min-height:36px;">Close (Esc)</button>
+        </div>
+        <div class="d-modal__body">
+          <div class="field" style="grid-column:1/-1;">
+            <label class="field__label">Seed lot *</label>
+            <div class="field__input"><span><span class="sci">Cyclamen hederifolium</span> · Lot #204 <span class="muted mono">(261 seeds remaining)</span></span><span class="muted">⌘K / Change</span></div>
+          </div>
+          <div class="field">
+            <label class="field__label">Date sown</label>
+            <div class="field__input mono">2026-12-06 <span class="badge badge--success">Today</span></div>
+          </div>
+          <div class="field">
+            <label class="field__label">Seeds used</label>
+            <div class="field__input mono">25 seeds <span class="small muted">Exact</span></div>
+          </div>
+          <div class="field">
+            <label class="field__label">Location (default: last used)</label>
+            <div class="field__select"><span>Greenhouse › Cold frame B</span><span>▾</span></div>
+          </div>
+          <div class="field">
+            <label class="field__label">Container / Label</label>
+            <div class="field__input">Tray 14 — cell B2</div>
+          </div>
+          <div class="field" style="grid-column:1/-1;">
+            <label class="field__label">More details (substrate, stratification, notes)</label>
+            <div class="field__input" style="min-height:64px;align-items:flex-start;padding-top:10px;color:var(--text-muted);">50/50 grit &amp; leaf mould; cold frame until spring…</div>
+          </div>
+        </div>
+        <div class="d-modal__foot">
+          <span class="small muted">PC shows grouped 2-column form for fast Tab/keyboard entry; phone splits into 3 short steps (1–3 fields each).</span>
+          <div style="display:flex;gap:10px;">
+            <button class="btn">Save &amp; sow another</button>
+            <button class="btn btn--primary">Save sowing</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</body>
+</html>

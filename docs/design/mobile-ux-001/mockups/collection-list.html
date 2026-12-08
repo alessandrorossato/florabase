@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en" data-appearance="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Collection List (Cards + Swipe) — MOBILE-UX-001</title>
+  <link rel="stylesheet" href="tokens-shared.css">
+  <script>
+    const t = new URLSearchParams(location.search).get("theme");
+    if (t === "dark" || t === "light") document.documentElement.dataset.appearance = t;
+  </script>
+  <style>
+    .swipe-wrap { display: flex; align-items: stretch; overflow: hidden; background: var(--primary-subtle); }
+    .swipe-content { flex: 1 1 auto; min-width: 0; background: var(--surface); display: flex; align-items: center; gap: 10px; padding: 10px 8px 10px 12px; }
+    .swipe-actions { display: flex; flex: 0 0 auto; }
+    .swipe-btn { width: 64px; border: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; font-weight: 600; color: var(--on-primary); }
+    .swipe-btn--journal { background: var(--primary); }
+    .swipe-btn--move { background: var(--info); color: var(--on-primary); }
+    .chip-strip { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .active-chip { min-height: 30px; padding: 0 9px; border-radius: 999px; background: var(--primary-subtle); color: var(--primary); font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; }
+  </style>
+</head>
+<body>
+  <div class="phone-screen" role="application" aria-label="Collection Plants list on phone">
+    <div class="status-bar"><span>09:41</span><span>5G · 88%</span></div>
+    <header class="m-topbar">
+      <div class="m-topbar__brand">
+        <span style="width:24px;height:24px;border-radius:6px;background:var(--primary);display:inline-flex;align-items:center;justify-content:center;color:var(--on-primary);font-size:13px;font-weight:700;">F</span>
+        <span class="m-topbar__title">Collection</span>
+      </div>
+      <div class="m-topbar__actions">
+        <span class="dep-tag" style="background:rgb(255 255 255/12%);color:var(--rail-text);border-color:transparent;">[none]</span>
+        <button class="icon-btn" aria-label="Select multiple plants"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="6" height="6" rx="1"/><path d="m4.5 8 1.5 1.5L9 6.5M13 8h8M3 15h6v6H3zM13 18h8"/></svg></button>
+        <button class="icon-btn" aria-label="Scan QR label"><svg viewBox="0 0 24 24"><path d="M4 7V4h3M20 7V4h-3M4 17v3h3M20 17v3h-3M7 12h10"/></svg></button>
+      </div>
+    </header>
+
+    <!-- Sub-nav: active pill automatically scrolled into view -->
+    <nav class="subnav" aria-label="Collection sections">
+      <a class="subnav__pill" href="#seeds">Seeds</a>
+      <a class="subnav__pill" href="#sowings">Sowings</a>
+      <a class="subnav__pill subnav__pill--active" aria-current="page" href="#plants">Plants (284)</a>
+      <a class="subnav__pill" href="#cuttings">Cuttings</a>
+      <a class="subnav__pill" href="#harvests">Harvests</a>
+      <a class="subnav__pill" href="#locations">Locations</a>
+    </nav>
+
+    <main class="m-body">
+      <h1 class="eyebrow" style="position:absolute;left:-9999px;">Plants</h1>
+      <!-- Single-row mobile search + Filter & Sort button -->
+      <div class="search-row">
+        <div class="search-box">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <span>Search plants, species…</span>
+        </div>
+        <button class="filter-btn filter-btn--active" aria-label="Filters and sort, 1 active">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M6 12h12M10 18h4"/></svg>
+          <span>Filter</span>
+          <span class="count-pill">1</span>
+        </button>
+      </div>
+
+      <div class="chip-strip">
+        <span class="active-chip">Active ×</span>
+        <span class="small muted" style="margin-left:auto;">284 plants · Name A–Z</span>
+      </div>
+
+      <!-- Compact horizontal rows: 5-6 visible per screen -->
+      <div class="card-group">
+        <!-- Row 1 -->
+        <div class="record-row">
+          <div class="thumb thumb--photo-1"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Z"/></svg></div>
+          <div class="record-row__info">
+            <div class="record-row__title">Terrace sage #04</div>
+            <div class="record-row__sub"><span class="sci">Salvia officinalis</span> 'Purpurascens'</div>
+            <div class="record-row__meta"><span class="badge badge--success"><span class="dot"></span>Active</span><span class="small muted">Bench A · 2d ago</span></div>
+          </div>
+          <button class="icon-btn" aria-label="Actions for Terrace sage #04"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="19" r="1.5" fill="currentColor"/></svg></button>
+        </div>
+
+        <!-- Row 2: Swipe-left revealed quick actions (Journal + Move; accessible alternative is the ... button on every row) -->
+        <div class="swipe-wrap row-divider">
+          <div class="swipe-content">
+            <div class="thumb thumb--photo-2"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Z"/></svg></div>
+            <div class="record-row__info">
+              <div class="record-row__title">Golden mix j0036</div>
+              <div class="record-row__sub"><span class="sci">Achillea millefolium</span></div>
+              <div class="record-row__meta"><span class="badge badge--success"><span class="dot"></span>Active</span><span class="small muted">Frame B</span></div>
+            </div>
+          </div>
+          <div class="swipe-actions" aria-label="Quick swipe actions">
+            <button class="swipe-btn swipe-btn--journal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>Journal</button>
+            <button class="swipe-btn swipe-btn--move"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 5l7 7-7 7"/></svg>Move</button>
+          </div>
+        </div>
+
+        <!-- Row 3 -->
+        <div class="record-row row-divider">
+          <div class="thumb"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 20h10M12 20V10M12 10C12 6 8 4 5 5c0 4 3 6 7 5ZM12 12c0-4 4-6 7-5 0 4-3 6-7 5Z"/></svg></div>
+          <div class="record-row__info">
+            <div class="record-row__title">Woodland cyclamen pot</div>
+            <div class="record-row__sub"><span class="sci">Cyclamen hederifolium</span></div>
+            <div class="record-row__meta"><span class="badge badge--info">Group</span><span class="small muted">Shade house · 12 pots</span></div>
+          </div>
+          <button class="icon-btn" aria-label="Actions for Woodland cyclamen pot"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="19" r="1.5" fill="currentColor"/></svg></button>
+        </div>
+
+        <!-- Row 4 -->
+        <div class="record-row row-divider">
+          <div class="thumb thumb--photo-3"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Z"/></svg></div>
+          <div class="record-row__info">
+            <div class="record-row__title">Alpine gentian #11</div>
+            <div class="record-row__sub"><span class="sci">Gentiana acaulis</span></div>
+            <div class="record-row__meta"><span class="badge badge--warning">Dormant</span><span class="small muted">Cold frame B</span></div>
+          </div>
+          <button class="icon-btn" aria-label="Actions for Alpine gentian #11"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="19" r="1.5" fill="currentColor"/></svg></button>
+        </div>
+
+        <!-- Row 5 -->
+        <div class="record-row row-divider">
+          <div class="thumb"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 20h10M12 20V10"/></svg></div>
+          <div class="record-row__info">
+            <div class="record-row__title">Kitchen rosemary cutting</div>
+            <div class="record-row__sub"><span class="sci">Salvia rosmarinus</span></div>
+            <div class="record-row__meta"><span class="badge badge--success"><span class="dot"></span>Active</span><span class="small muted">South sill</span></div>
+          </div>
+          <button class="icon-btn" aria-label="Actions for Kitchen rosemary cutting"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="19" r="1.5" fill="currentColor"/></svg></button>
+        </div>
+      </div>
+
+      <p class="small muted" style="text-align:center;margin:2px 0;">Swipe left for Journal / Move · Every row has a 44 px <code>⋮</code> button alternative</p>
+    </main>
+
+    <nav class="m-bottombar" aria-label="Primary navigation">
+      <a class="tab-item" href="#today"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg><span>Today</span></a>
+      <a class="tab-item tab-item--active" aria-current="page" href="#collection"><svg viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Z"/></svg><span>Collection</span></a>
+      <a class="tab-item tab-item--record" href="#record"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Record</span></a>
+      <a class="tab-item" href="#activity"><span class="tab-badge">2</span><svg viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg><span>Activity</span></a>
+      <a class="tab-item" href="#more"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/></svg><span>More</span></a>
+    </nav>
+  </div>
+</body>
+</html>

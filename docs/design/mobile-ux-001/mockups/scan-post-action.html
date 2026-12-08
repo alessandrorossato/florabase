@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en" data-appearance="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Scan Label → Act Sheet — MOBILE-UX-001</title>
+  <link rel="stylesheet" href="tokens-shared.css">
+  <script>
+    const t = new URLSearchParams(location.search).get("theme");
+    if (t === "dark" || t === "light") document.documentElement.dataset.appearance = t;
+  </script>
+  <style>
+    .scan-card { display: flex; gap: 12px; align-items: center; padding: 10px 12px; background: var(--surface-subtle); border-radius: 10px; }
+    .bench-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .bench-tile { min-height: 82px; padding: 10px 8px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; font-size: 13px; font-weight: 600; }
+    .bench-tile--primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+  </style>
+</head>
+<body>
+  <div class="phone-screen" role="application" aria-label="Post-scan action bottom sheet">
+    <div class="status-bar"><span>09:42</span><span>5G · 88%</span></div>
+    <header class="m-topbar m-topbar--surface">
+      <button class="icon-btn" aria-label="Back"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
+      <div class="m-topbar__title" style="font-size:18px;">Terrace sage #04</div>
+    </header>
+    <main class="m-body" style="opacity:.3;"></main>
+
+    <!-- Post-scan Bottom Sheet -->
+    <div class="sheet-backdrop">
+      <section class="sheet" aria-labelledby="scan-title">
+        <div class="sheet__handle"></div>
+        <div class="sheet__header">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="badge badge--success">✓ Label scanned</span>
+            <span class="dep-tag">[none] [008]</span>
+          </div>
+          <button class="icon-btn" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+        </div>
+
+        <div class="sheet__body">
+          <!-- Scanned Record Identity -->
+          <div class="scan-card">
+            <div class="thumb thumb--photo-1" style="width:52px;height:52px;">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Z"/></svg>
+            </div>
+            <div style="min-width:0;flex:1;">
+              <h2 id="scan-title" class="h2-serif" style="font-size:19px;">Terrace sage #04</h2>
+              <div class="small muted"><span class="sci">Salvia officinalis</span> · Bench A · Active</div>
+            </div>
+          </div>
+
+          <!-- Top 3 Thumb-Reach Bench Actions -->
+          <div class="bench-actions">
+            <button class="bench-tile bench-tile--primary">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+              <span>Journal entry</span>
+            </button>
+            <button class="bench-tile">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+              <span>Take photo</span>
+            </button>
+            <button class="bench-tile">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+              <span>Move…</span>
+            </button>
+          </div>
+
+          <!-- Secondary Actions -->
+          <div class="card-group">
+            <a class="action-item" href="#open">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="1.8"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+              <span>Open full plant record</span>
+            </a>
+            <a class="action-item row-divider" href="#harvest">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="1.8"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/></svg>
+              <span>Record harvest or cuttings</span>
+            </a>
+            <a class="action-item row-divider" href="#reprint">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="1.8"><polyline points="6 9 6 2 18 2 18 9"/><rect x="6" y="14" width="12" height="8"/></svg>
+              <span>Reprint damaged label</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Persistent Bench-Work Footer -->
+        <div class="sheet__footer">
+          <button class="btn btn--subtle btn--full">
+            <svg viewBox="0 0 24 24"><path d="M4 7V4h3M20 7V4h-3M4 17v3h3M20 17v3h-3M7 12h10"/></svg>
+            Scan next label
+          </button>
+        </div>
+      </section>
+    </div>
+  </div>
+</body>
+</html>

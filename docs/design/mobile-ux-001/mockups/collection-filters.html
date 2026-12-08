@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en" data-appearance="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Filter & Sort Bottom Sheet — MOBILE-UX-001</title>
+  <link rel="stylesheet" href="tokens-shared.css">
+  <script>
+    const t = new URLSearchParams(location.search).get("theme");
+    if (t === "dark" || t === "light") document.documentElement.dataset.appearance = t;
+  </script>
+  <style>
+    .pill-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+    .opt-pill { min-height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; }
+    .opt-pill--on { background: var(--primary-subtle); border-color: var(--primary); color: var(--primary); }
+  </style>
+</head>
+<body>
+  <div class="phone-screen" role="application" aria-label="Filter and Sort bottom sheet">
+    <div class="status-bar"><span>09:41</span><span>5G · 88%</span></div>
+    <header class="m-topbar"><div class="m-topbar__brand"><span class="m-topbar__title">Collection · Plants</span></div></header>
+    <main class="m-body" style="opacity:.35;"></main>
+
+    <div class="sheet-backdrop">
+      <section class="sheet" aria-labelledby="flt-title">
+        <div class="sheet__handle"></div>
+        <div class="sheet__header">
+          <h2 id="flt-title" class="h2-serif">Filter &amp; Sort</h2>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="dep-tag">[none]</span>
+            <button class="icon-btn" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+          </div>
+        </div>
+        <div class="sheet__body">
+          <div class="field">
+            <span class="field__label">Sort order</span>
+            <div class="field__select"><span>Recently updated</span><span>▾</span></div>
+          </div>
+          <div class="field">
+            <span class="field__label">Lifecycle</span>
+            <div class="pill-grid">
+              <span class="opt-pill opt-pill--on">Active</span>
+              <span class="opt-pill">Dormant</span>
+              <span class="opt-pill">Dead / Removed</span>
+              <span class="opt-pill">All</span>
+            </div>
+          </div>
+          <div class="field">
+            <span class="field__label">Record type</span>
+            <div class="pill-grid">
+              <span class="opt-pill opt-pill--on">All</span>
+              <span class="opt-pill">Individual plant</span>
+              <span class="opt-pill">Plant group</span>
+            </div>
+          </div>
+          <div class="field">
+            <span class="field__label">Botanical identity</span>
+            <div class="field__input" style="color:var(--text-muted);">All botanical identities</div>
+          </div>
+          <div class="card" style="background:var(--surface-subtle);padding:10px 12px;display:flex;align-items:center;justify-content:space-between;">
+            <div>
+              <div style="font-weight:600;font-size:13.5px;">Saved views</div>
+              <div class="small muted">Golden plants · Shade house</div>
+            </div>
+            <span style="color:var(--primary);font-weight:600;font-size:13px;">Open ›</span>
+          </div>
+        </div>
+        <div class="sheet__footer">
+          <button class="btn" style="flex:0 0 112px;">Reset</button>
+          <button class="btn btn--primary" style="flex:1;">Show 284 plants</button>
+        </div>
+      </section>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en" data-appearance="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>MOBILE-UX-001 Phase 1 Mockup Gallery</title>
+  <link rel="stylesheet" href="tokens-shared.css">
+  <style>
+    body { padding: 24px; max-width: 1280px; margin: 0 auto; }
+    .top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+    .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+    .tile img { width: 100%; border-radius: 8px; border: 1px solid var(--border); }
+    .links { display: flex; gap: 8px; flex-wrap: wrap; font-size: 12.5px; }
+    .links a { color: var(--primary); font-weight: 600; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div>
+      <p class="eyebrow">MOBILE-UX-001 Phase 1 · Static HTML + PNG Mockups</p>
+      <h1 class="h1-serif">Phone UX Redesign &amp; WHATS-NEW-001</h1>
+    </div>
+    <button class="btn" onclick="const r=document.documentElement;r.dataset.appearance=r.dataset.appearance==='dark'?'light':'dark';">Toggle Light / Dark</button>
+  </div>
+
+  <div class="grid">
+    <article class="tile">
+      <div style="display:flex;justify-content:space-between;align-items:center;"><strong>1. Navigation Model &amp; More Hub</strong><span class="dep-tag">[none]</span></div>
+      <img src="png/navigation-model-phone-light.png" alt="Navigation model phone light">
+      <div class="links"><a href="navigation-model.html">HTML Light</a><a href="navigation-model.html?theme=dark">HTML Dark</a><a href="png/navigation-model-phone-dark.png">PNG Dark</a></div>
+    </article>
+
+    <article class="tile">
+      <div style="display:flex;justify-content:space-between;align-items:center;"><strong>2. Today on Phone</strong><span class="dep-tag">[ENTRY-FLOW]</span></div>
+      <img src="png/today-phone-light.png" alt="Today phone light">
+      <div class="links"><a href="today.html">HTML Light</a><a href="today.html?theme=dark">HTML Dark</a><a href="png/today-phone-dark.png">PNG Dark</a></div>
+    </article>
+
+    <article class="tile">
+      <div style="display:flex;justify-content:space-between;align-items:center;"><strong>3. + Record Sheet</strong><span class="dep-tag">[ENTRY-FLOW]</span></div>
+      <img src="png/record-sheet-phone-light.png" alt="Record sheet phone light">
+      <div class="links"><a href="record-sheet.html">HTML Light</a><a href="record-sheet.html?theme=dark">HTML Dark</a><a href="png/record-sheet-phone-dark.png">PNG Dark</a></div>
+    </article>
+
+    <article class="tile">
+      <div style="display:flex;justify-content:space-between;align-items:center;"><strong>4. "I sowed" Flow (Phone vs PC)</strong><span class="dep-tag">[ENTRY-FLOW]</span></div>
+      <img src="png/record-sowing-phone-light.png" alt="I sowed phone light">
+      <div class="links"><a href="record-sowing-flow.html">Phone HTML</a><a href="png/record-sowing-phone-dark.png">Phone Dark</a><a href="record-sowing-pc.html">PC HTML</a><a href="png/record-sowing-pc-light.png">PC PNG</a></div>
+    </article>
+
+    <article class="tile">
+      <div style="display:flex;justify-content:space-between;align-items:center;"><strong>5. Field Capture &amp; Outbox</strong><span class="dep-tag">[OUTBOX]</span></div>
+      <img src="png/field-capture-outbox-phone-light.png" alt="Field capture outbox light">
+      <div class="links"><a href="field-capture-outbox.html">HTML Light</a><a href="field-capture-outbox.html?theme=dark">HTML Dark</a><a href="png/field-capture-outbox-phone-dark.png">PNG Dark</a></div>
+    </article>
+
+    <article class="tile">
+      <div style="display:flex;justify-content:space-between;align-items:center;"><strong>6. Collection Cards &amp; Swipe</strong><span class="dep-tag">[none]</span></div>
+      <img src="png/collection-list-phone-light.png" alt="Collection list phone light">
+      <div class="links"><a href="collection-list.html">HTML Light</a><a href="collection-list.html?theme=dark">HTML Dark</a><a href="png/collection-list-phone-dark.png">PNG Dark</a></div>
+    </article>
+
+    <article class="tile">
+      <div style="display:flex;justify-content:space-between;align-items:center;"><strong>7. Filter &amp; Sort Bottom Sheet</strong><span class="dep-tag">[none]</span></div>
+      <img src="png/collection-filters-phone-light.png" alt="Filter bottom sheet light">
+      <div class="links"><a href="collection-filters.html">HTML Light</a><a href="collection-filters.html?theme=dark">HTML Dark</a><a href="png/collection-filters-phone-dark.png">PNG Dark</a></div>
+    </article>
+
+    <article class="tile">
+      <div style="display:flex;justify-content:space-between;align-items:center;"><strong>8. Record Detail + "..." Sheet</strong><span class="dep-tag">[008]</span></div>
+      <img src="png/record-detail-phone-light.png" alt="Record detail phone light">
+      <div class="links"><a href="record-detail.html">HTML Light</a><a href="png/record-detail-phone-dark.png">PNG Dark</a><a href="record-detail.html?menu=open">Menu HTML</a><a href="png/record-detail-menu-phone-light.png">Menu PNG</a></div>
+    </article>
+
+    <article class="tile">
+      <div style="display:flex;justify-content:space-between;align-items:center;"><strong>9. Scan Label → Act</strong><span class="dep-tag">[none] [008]</span></div>
+      <img src="png/scan-post-action-phone-light.png" alt="Scan post action light">
+      <div class="links"><a href="scan-post-action.html">HTML Light</a><a href="scan-post-action.html?theme=dark">HTML Dark</a><a href="png/scan-post-action-phone-dark.png">PNG Dark</a></div>
+    </article>
+
+    <article class="tile">
+      <div style="display:flex;justify-content:space-between;align-items:center;"><strong>10. Multi-Plant Journal (CARE-BULK-001)</strong><span class="dep-tag">[none]</span></div>
+      <img src="png/multi-plant-journal-phone-light.png" alt="Multi-plant journal light">
+      <div class="links"><a href="multi-plant-journal.html">Select HTML</a><a href="png/multi-plant-journal-phone-dark.png">PNG Dark</a><a href="multi-plant-journal.html?step=sheet">Sheet HTML</a><a href="png/multi-plant-journal-sheet-phone-light.png">Sheet PNG</a></div>
+    </article>
+
+    <article class="tile">
+      <div style="display:flex;justify-content:space-between;align-items:center;"><strong>11. Overlays &amp; List/Detail States</strong><span class="dep-tag">[none] [008]</span></div>
+      <img src="png/dialogs-and-states-phone-light.png" alt="Dialogs and states light">
+      <div class="links"><a href="dialogs-and-states.html">HTML Light</a><a href="dialogs-and-states.html?theme=dark">HTML Dark</a><a href="png/dialogs-and-states-phone-dark.png">PNG Dark</a></div>
+    </article>
+
+    <article class="tile">
+      <div style="display:flex;justify-content:space-between;align-items:center;"><strong>12. What's New (WHATS-NEW-001)</strong><span class="dep-tag">[none]</span></div>
+      <img src="png/whats-new-phone-light.png" alt="What's new phone light">
+      <div class="links"><a href="whats-new.html">Phone HTML</a><a href="png/whats-new-phone-dark.png">Phone Dark</a><a href="whats-new-desktop.html">Desktop HTML</a><a href="png/whats-new-desktop-light.png">Desktop PNG</a></div>
+    </article>
+  </div>
+</body>
+</html>
