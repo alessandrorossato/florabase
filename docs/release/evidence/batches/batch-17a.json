@@ -1,0 +1,73 @@
+{
+  "base": "b7f497b5720577e7eb05bd6326344348dd826a68",
+  "bootstrap": "b7f497b5720577e7eb05bd6326344348dd826a68",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-17a",
+  "reconciliation": {
+    "docs/progress.md": "Add the batch 17a integration milestone with migration 0056 above the source milestones (WHATS-NEW-001, NAMES-001 + IMPORT-003), which stay newest-first and unchanged.",
+    "docs/release/evidence/wf-04-batch-17a.md": "Record batch 17a source provenance, reviews and gates, the CHANGELOG/progress conflict resolved at the WHATS-NEW-001 source (ca5ec17b), the first candidate's integration failure fixed at NAMES-001 (554a0343), migration 0056 and follow-ups."
+  },
+  "sources": [
+    {
+      "base": "b7f497b5720577e7eb05bd6326344348dd826a68",
+      "branch": "feat/names-layouts-001",
+      "claim": "46d394ba23ed",
+      "commits": [
+        "13be1c214232024b71528e2351542426321ed963",
+        "32c12e0900761ffbdfa2c7d6d2b83071f94f795d",
+        "554a0343429634c87706864bd7426e86f29b619a"
+      ],
+      "evidence": [
+        "docs/decisions/0020-botanical-names-and-csv-compatibility.md"
+      ],
+      "id": "NAMES-001",
+      "merge": "8203f70f74b5819ccb4e5b17b5908c1b74f1ecfe",
+      "resolutions": [],
+      "reviewer": "claude-names-layouts-001-review",
+      "tip": "554a0343429634c87706864bd7426e86f29b619a",
+      "writer": "neon-names-layouts-001"
+    },
+    {
+      "base": "b7f497b5720577e7eb05bd6326344348dd826a68",
+      "branch": "docs/mobile-ux-001",
+      "claim": "cb5aed2f0555",
+      "commits": [
+        "83b52d6cfb6e9cce49c117e12ad60af2c31caf65",
+        "5369b9e7889990abbca3543c4c4c728bc9d62245",
+        "624d144059e6e9c7fc14401162e6e99d8980942f"
+      ],
+      "evidence": [
+        "docs/design/mobile-ux-001/README.md"
+      ],
+      "id": "MOBILE-UX-001",
+      "merge": "2d5c67d0f04ba3df424ba419e1d69275855ac571",
+      "resolutions": [],
+      "reviewer": "claude-mobile-ux-001-review",
+      "tip": "624d144059e6e9c7fc14401162e6e99d8980942f",
+      "writer": "neon-mobile-ux-001"
+    },
+    {
+      "base": "b7f497b5720577e7eb05bd6326344348dd826a68",
+      "branch": "feat/whats-new-001",
+      "claim": "76471d7d4f50",
+      "commits": [
+        "52666bfd64d500af4f798bfd67a0cceb17bf0535",
+        "b7d002e4ec23c798ded519b3c20b977133b164c4",
+        "13be1c214232024b71528e2351542426321ed963",
+        "32c12e0900761ffbdfa2c7d6d2b83071f94f795d",
+        "ca5ec17b876ef945059c501173a58ac69d6ce881"
+      ],
+      "evidence": [
+        "docs/security/beta-distribution-001/release-publication-preflight.md"
+      ],
+      "id": "WHATS-NEW-001",
+      "merge": "b20be2cba913ec4544708db571276e8334113f07",
+      "resolutions": [],
+      "reviewer": "claude-whats-new-001-review",
+      "tip": "ca5ec17b876ef945059c501173a58ac69d6ce881",
+      "writer": "neon-whats-new-001"
+    }
+  ],
+  "summary": "Botanical names, additive CSV contract, what's new popup",
+  "version": 1
+}

@@ -2,6 +2,18 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), and milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-08 — Batch 17a integration (`ci/batch-17a`, beta.14)
+
+- Integrated three reviewed sources on `origin/main` `b7f497b5`, in merge order: NAMES-001 +
+  IMPORT-003 (`feat/names-layouts-001` `554a0343`), MOBILE-UX-001 Phase 1 design docs
+  (`docs/mobile-ux-001` `624d1440`, docs only) and WHATS-NEW-001 (`feat/whats-new-001` `ca5ec17b`,
+  which contains the earlier NAMES-001 tip `32c12e09` for `CHANGELOG.md` and `docs/progress.md`).
+- One Alembic migration: `20261208_0056_botanical_names_and_supplier_place` (NAMES-001: multilingual
+  common names table with NULL-language backfill, `authorship` / `trade_name` / `cultivar_group` on
+  botanical identities, optional `suppliers.geographic_place_id`). ADR 0020.
+- Evidence: [wf-04-batch-17a.md](release/evidence/wf-04-batch-17a.md); manifest
+  [batch-17a.json](release/evidence/batches/batch-17a.json).
+
 ## 2026-12-08 — Post-update "What's new" highlights popup (`WHATS-NEW-001`, `feat/whats-new-001`)
 
 - Frontend-only implementation on `feat/whats-new-001` from `origin/main` `b7f497b5` (writer
