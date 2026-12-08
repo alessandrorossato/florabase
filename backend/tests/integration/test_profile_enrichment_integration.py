@@ -735,7 +735,7 @@ def test_export_registry_headers_for_profile_provenance_tables() -> None:
     ]
 
 
-def test_migration_0055_downgrade_refuses_populated_and_roundtrips_when_empty(
+def test_migration_0057_downgrade_refuses_populated_and_roundtrips_when_empty(
     database_engine: Engine,
     tmp_path: Path,
 ) -> None:
@@ -759,7 +759,7 @@ def test_migration_0055_downgrade_refuses_populated_and_roundtrips_when_empty(
 
     try:
         with pytest.raises(RuntimeError, match="Profile field provenance exists"):
-            command.downgrade(config, "20261129_0054")
+            command.downgrade(config, "20261208_0056")
 
         # Disable immutability trigger only for test cleanup, then test empty downgrade cycle.
         with database_engine.begin() as conn:
@@ -782,7 +782,7 @@ def test_migration_0055_downgrade_refuses_populated_and_roundtrips_when_empty(
             conn.execute(text("DELETE FROM botanical_identity_names"))
             conn.execute(text("DELETE FROM botanical_identities"))
 
-        command.downgrade(config, "20261129_0054")
+        command.downgrade(config, "20261208_0056")
         inspector = inspect(database_engine)
         assert not inspector.has_table("botanical_profile_field_applications")
         assert not inspector.has_table("botanical_profile_field_attributions")

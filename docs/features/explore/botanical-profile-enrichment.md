@@ -43,7 +43,7 @@ online enrichment (`ENRICHMENT-004`) reuses without adding new tables.
 
 ## Generic text-field provenance foundation
 
-Migration `20261205_0055_profile_field_provenance.py` introduces two tables generic across all five
+Migration `20261208_0057_profile_field_provenance.py` introduces two tables generic across all five
 profile text fields (`description`, `origin_distribution`, `cultivation`, `uses`, `warnings`):
 
 1. **`botanical_profile_field_applications`** (immutable, `BEFORE UPDATE OR DELETE` trigger,
