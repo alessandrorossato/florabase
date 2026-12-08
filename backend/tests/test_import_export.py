@@ -139,9 +139,10 @@ def test_csv_bounds_and_exact_templates() -> None:
     header = template_csv("botanical-identities")
     assert next(csv.reader(io.StringIO(header))) == list(IMPORT_COLUMNS["botanical-identities"])
     assert "record_ref" not in header
+    row_line = "Quercus robur" + "," * (len(IMPORT_COLUMNS["botanical-identities"]) - 1)
     with pytest.raises(CsvFormatError, match=str(MAX_ROWS)):
         parse_csv(
-            (header + "\n".join("Quercus robur,," for _ in range(MAX_ROWS + 1))).encode(),
+            (header + "\n".join(row_line for _ in range(MAX_ROWS + 1))).encode(),
             "botanical-identities",
         )
 
@@ -320,6 +321,10 @@ def test_preview_existing_identity_requires_use_existing_and_never_overwrites() 
         "scientific_name": "Phaseolus vulgaris",
         "cultivar_name": "Borlotto",
         "common_name": "Bean",
+        "common_names": None,
+        "authorship": None,
+        "trade_name": None,
+        "cultivar_group": None,
     }
 
 
@@ -342,6 +347,7 @@ def test_preview_supplier_actions_preserve_blank_existing_fields() -> None:
         "website": "https://new.example",
         "email": None,
         "phone": None,
+        "geographic_place_id": None,
         "notes": None,
     }
     current_use = next(option for option in first[0].options if option.action == "use_existing")

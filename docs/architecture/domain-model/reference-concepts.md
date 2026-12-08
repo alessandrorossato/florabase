@@ -15,11 +15,23 @@ than becoming invented placeholders.
 
 A BotanicalIdentity is the stable, installation-wide identity Florabase assigns to material. It has
 an application-generated UUIDv7, required normalized scientific name, optional unquoted cultivar
-name, optional common name, UTC timestamps, and optional duplicate-merge tombstone fields
-(`merged_into_id`, `merged_at`). Scientific name plus cultivar is case-insensitively unique across
-active (`merged_into_id IS NULL`) identities. Deletion is allowed only while an identity is unused,
-unmerged, and has no reconciliation history; references from SeedLots, Plants, or PlantGroups produce
-a domain conflict and no collection record is cascaded.
+name, optional common name display cache (`common_name`), optional `authorship` (≤255; auto-filled
+from WFO evidence on link confirmation when empty, editable thereafter), optional `trade_name`
+(≤120; commercial designation displayed as secondary text), optional `cultivar_group` (≤120; ICNCP
+group displayed between scientific name and quoted cultivar, e.g. `Brassica oleracea Capitata Group
+‘Cuor di bue’`), UTC timestamps, and optional duplicate-merge tombstone fields (`merged_into_id`,
+`merged_at`). Scientific name plus cultivar is case-insensitively unique across active
+(`merged_into_id IS NULL`) identities; `authorship`, `trade_name`, and `cultivar_group` are not
+part of the uniqueness key. Multilingual vernacular names live in `botanical_identity_common_names`
+(`id`, `botanical_identity_id` CASCADE, `name`, nullable lowercase 2–3 letter BCP 47 `language`,
+`is_preferred` with at most one preferred per `(identity, language)` nulls not distinct, `source` in
+`operator | gbif | import`, `created_at`), and `botanical_identities.common_name` is maintained
+deterministically as the first preferred row ordered by `(language NULLS LAST, created_at, id)`,
+else first row, else `NULL` ([ADR 0020](../../decisions/0020-botanical-names-and-csv-compatibility.md),
+`NAMES-001`). `suppliers.geographic_place_id` optionally links a Supplier to a `GeographicPlace`
+(`ON DELETE RESTRICT`). Deletion is allowed only while an identity is unused, unmerged, and has no
+reconciliation history; references from SeedLots, Plants, or PlantGroups produce a domain conflict
+and no collection record is cascaded.
 
 Per [ADR 0007](../../decisions/0007-accepted-name-reconciliation.md) (`TAXONOMY-001`), accepted-name
 reconciliation is advisory until explicit operator confirmation. Inspecting an identity aggregates

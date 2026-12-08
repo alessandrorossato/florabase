@@ -27,6 +27,7 @@ const labels: Record<string, string> = {
   website: t("api.website"),
   email: t("api.email"),
   phone: t("api.phone"),
+  geographic_place_id: t("supplierScreen.geographicPlace"),
   notes: t("api.notes"),
 };
 

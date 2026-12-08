@@ -36,14 +36,26 @@
   "storage_key"
  ],
  "botanical_identities": [
+  "authorship",
   "common_name",
   "created_at",
+  "cultivar_group",
   "cultivar_name",
   "id",
   "merged_at",
   "merged_into_id",
   "scientific_name",
+  "trade_name",
   "updated_at"
+ ],
+ "botanical_identity_common_names": [
+  "botanical_identity_id",
+  "created_at",
+  "id",
+  "is_preferred",
+  "language",
+  "name",
+  "source"
  ],
  "botanical_identity_cover_images": [
   "botanical_identity_id",
@@ -621,6 +633,7 @@
  "suppliers": [
   "created_at",
   "email",
+  "geographic_place_id",
   "id",
   "kind",
   "name",

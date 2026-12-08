@@ -23,6 +23,8 @@ from florabase.botanical_identities.reconciliation import (
 )
 from florabase.botanical_identities.schemas import (
     AcceptedNameCorrectionWrite,
+    AssignUnlabelledLanguageResponse,
+    AssignUnlabelledLanguageWrite,
     BotanicalIdentityCreate,
     BotanicalIdentityResponse,
     BotanicalIdentityUpdate,
@@ -32,6 +34,7 @@ from florabase.botanical_identities.schemas import (
     IdentityReconciliationResponse,
     OperatorSynonymCreate,
     OperatorSynonymUpdate,
+    UnlabelledCommonNamesPreview,
 )
 from florabase.botanical_identities.service import (
     BotanicalIdentityConflictError,
@@ -43,11 +46,14 @@ from florabase.botanical_identities.service import (
     SynonymNotFoundError,
     SynonymValidationError,
     add_operator_synonym,
+    assign_unlabelled_common_names_language,
     create_botanical_identity,
     delete_botanical_identity,
     get_botanical_identity,
     list_botanical_identity_directory,
+    list_common_names_for_identities,
     list_identity_synonyms,
+    preview_unlabelled_common_names,
     remove_operator_synonym,
     update_botanical_identity,
     update_operator_synonym,
@@ -202,10 +208,10 @@ def list_all(
 ) -> list[BotanicalIdentityResponse]:
     directory_rows = list_botanical_identity_directory(database)
     identities = [identity for identity, _, _, _ in directory_rows]
+    identity_ids = [identity.id for identity in identities]
     synonyms_by_id = _synonyms_for_identities(database, identities)
-    needs_review_ids = _enrichment_review_identity_ids(
-        database, [identity.id for identity in identities]
-    )
+    common_names_by_id = list_common_names_for_identities(database, identity_ids)
+    needs_review_ids = _enrichment_review_identity_ids(database, identity_ids)
 
     return [
         BotanicalIdentityResponse.from_model(
@@ -214,6 +220,7 @@ def list_all(
             compact_external_cover_url=compact_external_cover_url,
             collection_counts=counts,
             synonyms=synonyms_by_id.get(botanical_identity.id, []),
+            common_names=common_names_by_id.get(botanical_identity.id, []),
             needs_enrichment_review=botanical_identity.id in needs_review_ids,
         )
         for (
@@ -223,6 +230,39 @@ def list_all(
             counts,
         ) in directory_rows
     ]
+
+
+@router.get(
+    "/common-names/unlabelled",
+    response_model=UnlabelledCommonNamesPreview,
+    operation_id="previewUnlabelledCommonNames",
+    responses={
+        status.HTTP_401_UNAUTHORIZED: {"description": "Authentication required"},
+    },
+)
+def preview_unlabelled(
+    _actor: Annotated[AuthenticatedActor, Depends(require_authenticated_actor)],
+    database: Annotated[Session, Depends(get_database_session, scope="function")],
+) -> UnlabelledCommonNamesPreview:
+    return preview_unlabelled_common_names(database)
+
+
+@router.post(
+    "/common-names/unlabelled/assign-language",
+    response_model=AssignUnlabelledLanguageResponse,
+    operation_id="assignUnlabelledCommonNamesLanguage",
+    responses={
+        status.HTTP_401_UNAUTHORIZED: {"description": "Authentication required"},
+        status.HTTP_403_FORBIDDEN: {"description": "Request forbidden"},
+    },
+)
+def assign_unlabelled_language(
+    payload: AssignUnlabelledLanguageWrite,
+    actor: Annotated[AuthenticatedActor, Depends(require_csrf)],
+    database: Annotated[Session, Depends(get_database_session, scope="function")],
+) -> AssignUnlabelledLanguageResponse:
+    require_owner(actor)
+    return assign_unlabelled_common_names_language(database, payload.language)
 
 
 @router.post(
@@ -262,6 +302,9 @@ def create(
     return BotanicalIdentityResponse.from_model(
         botanical_identity,
         synonyms=_get_identity_synonyms(database, botanical_identity),
+        common_names=list_common_names_for_identities(database, [botanical_identity.id]).get(
+            botanical_identity.id, []
+        ),
     )
 
 
@@ -291,6 +334,9 @@ def read(
     return BotanicalIdentityResponse.from_model(
         botanical_identity,
         synonyms=_get_identity_synonyms(database, botanical_identity),
+        common_names=list_common_names_for_identities(database, [botanical_identity.id]).get(
+            botanical_identity.id, []
+        ),
         needs_enrichment_review=botanical_identity.id
         in _enrichment_review_identity_ids(database, [botanical_identity.id]),
     )
@@ -358,6 +404,7 @@ def update(
     return BotanicalIdentityResponse.from_model(
         updated,
         synonyms=_get_identity_synonyms(database, updated),
+        common_names=list_common_names_for_identities(database, [updated.id]).get(updated.id, []),
         needs_enrichment_review=updated.id
         in _enrichment_review_identity_ids(database, [updated.id]),
     )

@@ -86,7 +86,19 @@ def test_update_corrects_the_same_identity_and_rejects_a_duplicate() -> None:
     payload = BotanicalIdentityUpdate(
         scientific_name="Acer japonicum", common_name="Fullmoon maple"
     )
-    with patch("florabase.botanical_identities.service.find_duplicate", return_value=None):
+
+    def fake_legacy_update(
+        _database: object, target: BotanicalIdentity, common_name: str | None, **_kwargs: object
+    ) -> None:
+        target.common_name = common_name
+
+    with (
+        patch("florabase.botanical_identities.service.find_duplicate", return_value=None),
+        patch(
+            "florabase.botanical_identities.service.apply_legacy_common_name_update",
+            side_effect=fake_legacy_update,
+        ),
+    ):
         assert update_botanical_identity(database, identity, payload) is identity
     assert identity.scientific_name == "Acer japonicum"
     assert identity.common_name == "Fullmoon maple"
@@ -1520,3 +1532,184 @@ def test_operator_synonym_flush_integrity_error_raises_validation_error() -> Non
             OperatorSynonymCreate(scientific_name="Echinopsis lageniformis"),
         )
     assert err.value.code == "duplicate_identity_name"
+
+
+def test_common_name_cache_replace_legacy_additive_and_bulk_assign_unit() -> None:
+    from florabase.botanical_identities.model import BotanicalIdentityCommonName
+    from florabase.botanical_identities.schemas import BotanicalIdentityCommonNameWrite
+    from florabase.botanical_identities.service import (
+        add_missing_common_names,
+        apply_legacy_common_name_update,
+        assign_unlabelled_common_names_language,
+        compute_common_name_cache,
+        preview_unlabelled_common_names,
+        replace_common_names,
+    )
+
+    now = datetime.now(UTC)
+    identity = BotanicalIdentity(
+        id=uuid7(),
+        scientific_name="Phaseolus vulgaris",
+        created_at=now,
+        updated_at=now,
+    )
+
+    assert compute_common_name_cache([]) is None
+    r_null_pref = BotanicalIdentityCommonName(
+        id=uuid7(),
+        botanical_identity_id=identity.id,
+        name="Bean",
+        language=None,
+        is_preferred=True,
+        source="operator",
+        created_at=now,
+    )
+    r_it_pref = BotanicalIdentityCommonName(
+        id=uuid7(),
+        botanical_identity_id=identity.id,
+        name="Fagiolo",
+        language="it",
+        is_preferred=True,
+        source="operator",
+        created_at=now,
+    )
+    r_en_non = BotanicalIdentityCommonName(
+        id=uuid7(),
+        botanical_identity_id=identity.id,
+        name="Kidney bean",
+        language="en",
+        is_preferred=False,
+        source="operator",
+        created_at=now,
+    )
+    assert compute_common_name_cache([r_en_non]) == "Kidney bean"
+    assert compute_common_name_cache([r_null_pref, r_it_pref]) == "Fagiolo"
+
+    db = MagicMock()
+    db.scalars.side_effect = [[r_null_pref, r_it_pref], [r_it_pref]]
+    replace_common_names(
+        db,
+        identity,
+        [
+            BotanicalIdentityCommonNameWrite(name="Fagiolo", language="it", is_preferred=True),
+            BotanicalIdentityCommonNameWrite(name="Haricot", language="fr", is_preferred=True),
+        ],
+    )
+    db.delete.assert_called_once_with(r_null_pref)
+    assert any(
+        isinstance(call.args[0], BotanicalIdentityCommonName) and call.args[0].name == "Haricot"
+        for call in db.add.call_args_list
+    )
+
+    db2 = MagicMock()
+    db2.scalars.side_effect = [[r_it_pref], [r_it_pref]]
+    apply_legacy_common_name_update(db2, identity, "Fagiolino", previous_common_name="Fagiolo")
+    assert r_it_pref.name == "Fagiolino"
+
+    db3 = MagicMock()
+    r_it_alt = BotanicalIdentityCommonName(
+        id=uuid7(),
+        botanical_identity_id=identity.id,
+        name="Fagiolo borlotto",
+        language="it",
+        is_preferred=False,
+        source="operator",
+        created_at=now,
+    )
+    r_it_pref.is_preferred = True
+    db3.scalars.side_effect = [[r_it_pref, r_it_alt], [r_it_alt]]
+    apply_legacy_common_name_update(
+        db3, identity, "Fagiolo borlotto", previous_common_name="Fagiolino"
+    )
+    assert r_it_pref.is_preferred is False
+    assert r_it_alt.is_preferred is True
+
+    db4 = MagicMock()
+    r_null_non = BotanicalIdentityCommonName(
+        id=uuid7(),
+        botanical_identity_id=identity.id,
+        name="Common bean",
+        language=None,
+        is_preferred=False,
+        source="operator",
+        created_at=now,
+    )
+    db4.scalars.side_effect = [[r_null_non], [r_null_non]]
+    apply_legacy_common_name_update(db4, identity, "Common bean", previous_common_name=None)
+    assert r_null_non.is_preferred is True
+
+    db5 = MagicMock()
+    db5.scalars.side_effect = [[], []]
+    apply_legacy_common_name_update(db5, identity, "New bean", previous_common_name=None)
+    db5.add.assert_called_once()
+
+    db6 = MagicMock()
+    r_sole = BotanicalIdentityCommonName(
+        id=uuid7(),
+        botanical_identity_id=identity.id,
+        name="Sole",
+        language=None,
+        is_preferred=True,
+        source="operator",
+        created_at=now,
+    )
+    db6.scalars.side_effect = [[r_sole], []]
+    apply_legacy_common_name_update(db6, identity, None, previous_common_name="Sole")
+    db6.delete.assert_called_once_with(r_sole)
+
+    db7 = MagicMock()
+    db7.scalars.side_effect = [[r_it_alt], [r_it_alt]]
+    added = add_missing_common_names(
+        db7,
+        identity,
+        [("it", "Fagiolo borlotto"), ("it", "Fagiolo nano"), ("en", "Bean")],
+    )
+    assert added == 2
+    assert db7.add.call_count == 2
+
+    db8 = MagicMock()
+    db8.scalar.side_effect = [3, 2]
+    prev = preview_unlabelled_common_names(db8)
+    assert prev.unlabelled_count == 3
+    assert prev.affected_identities == 2
+
+    db9 = MagicMock()
+    db9.scalars.return_value = []
+    empty_res = assign_unlabelled_common_names_language(db9, "it")
+    assert empty_res.updated_count == 0
+
+    db10 = MagicMock()
+    u1 = BotanicalIdentityCommonName(
+        id=uuid7(),
+        botanical_identity_id=identity.id,
+        name="Fagiolo",
+        language=None,
+        is_preferred=True,
+        source="operator",
+        created_at=now,
+    )
+    u2 = BotanicalIdentityCommonName(
+        id=uuid7(),
+        botanical_identity_id=identity.id,
+        name="Fagiolo verde",
+        language=None,
+        is_preferred=True,
+        source="operator",
+        created_at=now,
+    )
+    existing_it = BotanicalIdentityCommonName(
+        id=uuid7(),
+        botanical_identity_id=identity.id,
+        name="Fagiolo",
+        language="it",
+        is_preferred=False,
+        source="operator",
+        created_at=now,
+    )
+    db10.scalars.side_effect = [[u1, u2], [existing_it], [identity], [existing_it, u2]]
+    res = assign_unlabelled_common_names_language(db10, "it")
+    assert res.updated_count == 1
+    assert res.deduplicated_count == 1
+    assert existing_it.is_preferred is True
+    assert u2.language == "it"
+    assert u2.is_preferred is False

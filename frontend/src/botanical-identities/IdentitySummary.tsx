@@ -29,6 +29,14 @@ export function IdentityName({
   return (
     <span className="identity-name">
       <i className="identity-scientific-name">{identity.scientific_name}</i>
+      {identity.cultivar_group && (
+        <>
+          {" "}
+          <span className="identity-cultivar-group">
+            {identity.cultivar_group}
+          </span>
+        </>
+      )}
       {identity.cultivar_name && (
         <>
           {" "}

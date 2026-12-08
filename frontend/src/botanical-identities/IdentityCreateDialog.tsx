@@ -15,6 +15,8 @@ import {
   validationMessages,
   type BotanicalIdentityResponse,
 } from "./api";
+import { CommonNamesField } from "./CommonNamesField";
+import { type CommonNameDraft, commonNamesToPayload } from "./names";
 import { WfoNameInput } from "./WfoNameInput";
 import { getT } from "../i18n";
 import { botanicalIdentitiesCatalog } from "../i18n/catalogs/botanicalIdentities";
@@ -39,6 +41,9 @@ export function IdentityCreateDialog({
   const ids = {
     name: useId(),
     cultivar: useId(),
+    cultivarGroup: useId(),
+    tradeName: useId(),
+    authorship: useId(),
     common: useId(),
     error: useId(),
   };
@@ -50,6 +55,7 @@ export function IdentityCreateDialog({
           ?.querySelector<HTMLElement>("input") ?? null)
       : null,
   );
+  const [commonNames, setCommonNames] = useState<CommonNameDraft[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -65,11 +71,19 @@ export function IdentityCreateDialog({
     setSaving(true);
     setError(null);
     try {
+      const structuredCommonNames = commonNamesToPayload(commonNames);
       const identity = await createBotanicalIdentity(
         {
           scientific_name: value("scientific_name"),
           cultivar_name: value("cultivar_name") || null,
-          common_name: value("common_name") || null,
+          cultivar_group: value("cultivar_group") || null,
+          trade_name: value("trade_name") || null,
+          authorship: value("authorship") || null,
+          common_name: structuredCommonNames.length > 0 ? null : null,
+          common_names:
+            structuredCommonNames.length > 0
+              ? structuredCommonNames
+              : undefined,
         },
         token,
         capability,
@@ -143,11 +157,41 @@ export function IdentityCreateDialog({
           <input id={ids.cultivar} name="cultivar_name" disabled={saving} />
         </div>
         <div className="field">
-          <label htmlFor={ids.common}>
-            {t("identityCreateDialog.commonName")}
-          </label>
-          <input id={ids.common} name="common_name" disabled={saving} />
+          <label htmlFor={ids.cultivarGroup}>{t("names.cultivarGroup")}</label>
+          <input
+            id={ids.cultivarGroup}
+            name="cultivar_group"
+            maxLength={120}
+            placeholder={t("names.cultivarGroupPlaceholder")}
+            disabled={saving}
+          />
         </div>
+        <div className="field">
+          <label htmlFor={ids.tradeName}>{t("names.tradeName")}</label>
+          <input
+            id={ids.tradeName}
+            name="trade_name"
+            maxLength={120}
+            placeholder={t("names.tradeNamePlaceholder")}
+            disabled={saving}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor={ids.authorship}>{t("names.authorship")}</label>
+          <input
+            id={ids.authorship}
+            name="authorship"
+            maxLength={255}
+            placeholder={t("names.authorshipPlaceholder")}
+            disabled={saving}
+          />
+        </div>
+        <CommonNamesField
+          idPrefix={ids.common}
+          value={commonNames}
+          onChange={setCommonNames}
+          disabled={saving}
+        />
         {error && (
           <p role="alert" id={ids.error}>
             {error}

@@ -6,7 +6,7 @@
 Import one file and one record type at a time in **Tools → Import / Export**. The workspace provides a
 blank template, a valid example, and a field guide for each type. Fill the template with UTF-8 CSV,
 validate, review every row and choice, then confirm.
-Suggested order: Botanical identities → Suppliers → Locations → Seed lots → Plants → Plant groups.
+Suggested order: Botanical identities → Suppliers → Locations → Provenance sites → Orders → Seed lots → Plants → Plant groups.
 Each file applies atomically: a failed apply rolls back the entire file. The preview uses read-only
 domain queries and never creates collection records. Apply revalidates against current data and
 accepts only the exact previewed bytes, using a session-bound confirmation valid for 15 minutes.
@@ -301,3 +301,44 @@ below it, marked **Advanced**.
    per-row messages of the shared preview vocabulary. Import stays disabled until every row is ready.
 6. **Import** creates everything in one transaction and lists the created records with links. If the
    collection changed since the preview, nothing is created and the wizard returns to step 4.
+
+## Compatibility from 1.0
+
+Per [ADR 0020](../../decisions/0020-botanical-names-and-csv-compatibility.md) (`IMPORT-003`), the
+per-type CSV contract is additive-friendly from Florabase 1.0 onward:
+
+- **Required vs optional headers**: every CSV kind splits its columns into required headers (whose
+  absence fails validation) and optional headers (whose absence is treated as blank for every row
+  without altering any row-level validation). Unknown and duplicate headers are always rejected.
+  Blank templates and downloadable examples continue emitting every import column.
+  - `botanical-identities`: required `scientific_name`; optional `cultivar_name`, `common_name`,
+    `authorship`, `wfo_id`, `synonyms`, `common_names`, `trade_name`, `cultivar_group`.
+  - `suppliers`: required `name`, `kind`; optional `website`, `email`, `phone`,
+    `geographic_place_ref`, `notes`.
+  - `locations`: required `name`, `usage_scopes`; optional `import_key`, `parent_ref`.
+  - `provenance-sites`: required `name`; optional `geographic_place_ref`, `latitude`, `longitude`,
+    `coordinate_accuracy_m`, `notes`.
+  - `orders`: required `supplier_ref`; optional `ordered_on`, `order_reference`, `total_price`,
+    `currency`, `notes`.
+  - `seed-lots`: required `identity_ref`; optional `label`, `source_kind`, `source_detail`,
+    `producer_plant_ref`, `producer_plant_group_ref`, `supplier_ref`, `order_ref`,
+    `geographic_place_ref`, `provenance_site_ref`, `acquisition_date`, `harvest_date`,
+    `quantity_kind`, `quantity_value`, `quantity_unit`, `quantity_certainty`,
+    `expected_viability_until`, `location_ref`, `lifecycle`, `notes`, `accession_number`,
+    `provenance_type`, `received_on`, `collector`, `collector_number`, `permit_reference`.
+  - `plants`: required `identity_ref`; optional `label`, `direct_origin_kind`,
+    `direct_origin_detail`, `supplier_ref`, `geographic_place_ref`, `provenance_site_ref`,
+    `collection_entry_date`, `location_ref`, `lifecycle`, `notes`, `accession_number`,
+    `provenance_type`, `received_on`, `collector`, `collector_number`, `permit_reference`.
+  - `plant-groups`: required `identity_ref`; optional `label`, `direct_origin_kind`,
+    `direct_origin_detail`, `supplier_ref`, `geographic_place_ref`, `provenance_site_ref`,
+    `collection_entry_date`, `location_ref`, `quantity_value`, `quantity_certainty`, `lifecycle`,
+    `notes`, `accession_number`, `provenance_type`, `received_on`, `collector`,
+    `collector_number`, `permit_reference`.
+- **1.x stability guarantee**: minor 1.x releases may add new optional columns and new enum values.
+  The names, meanings, units, and accepted values of existing columns never change within 1.x.
+  Files created by a newer 1.x release that include newly added columns may be rejected by older
+  releases as unknown headers.
+- **Full data export ZIP excluded**: the full data export ZIP (`DATA-EXPORT-001`) is
+  database-shaped, versioned by its `manifest.json`, and is **not** covered by this CSV
+  compatibility rule.

@@ -9,6 +9,9 @@ from sqlalchemy.sql.selectable import ScalarSelect
 from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.botanical_identities.schemas import BotanicalIdentityResponse
 from florabase.collection_photos.primary import primary_summaries
+from florabase.geographic_places.model import GeographicPlace
+from florabase.geographic_places.service import display_path as place_display_path
+from florabase.geographic_places.service import list_geographic_places
 from florabase.plants.model import Plant, PlantGroup
 from florabase.seed_lots.model import SeedLot
 from florabase.seed_lots.schemas import PartialDate
@@ -89,8 +92,39 @@ def _list_statement() -> Select[tuple[Supplier, int, int, int, int, int, int]]:
     )
 
 
+class SupplierGeographicPlaceError(Exception):
+    def __init__(self, code: str, message: str) -> None:
+        self.code = code
+        self.message = message
+        super().__init__(message)
+
+
+def _require_geographic_place(database: Session, place_id: UUID | None) -> None:
+    if place_id is None:
+        return
+    place = database.get(GeographicPlace, place_id)
+    if place is None:
+        raise SupplierGeographicPlaceError(
+            "geographic_place_not_found", "Geographic place not found"
+        )
+
+
+def supplier_place_path(database: Session, place_id: UUID | None) -> str | None:
+    if place_id is None:
+        return None
+    places = list_geographic_places(database)
+    by_id = {place.id: place for place in places}
+    place = by_id.get(place_id)
+    if place is None:
+        return None
+    return place_display_path(place, by_id)
+
+
 def create_supplier(database: Session, payload: SupplierCreate) -> Supplier:
-    supplier = Supplier(**payload.model_dump(mode="json"))
+    _require_geographic_place(database, payload.geographic_place_id)
+    data = payload.model_dump()
+    data["kind"] = payload.kind.value
+    supplier = Supplier(**data)
     database.add(supplier)
     database.flush()
     return supplier
@@ -103,9 +137,18 @@ def get_supplier(database: Session, supplier_id: UUID) -> Supplier | None:
 def list_suppliers(database: Session) -> list[SupplierListResponse]:
     rows = database.execute(_list_statement()).tuples().all()
     photos = primary_summaries(database, "supplier", [row[0].id for row in rows])
+    places = list_geographic_places(database)
+    places_by_id = {place.id: place for place in places}
     return [
         SupplierListResponse(
-            **SupplierResponse.from_model(supplier).model_dump(),
+            **SupplierResponse.from_model(
+                supplier,
+                geographic_place_path=(
+                    place_display_path(places_by_id[supplier.geographic_place_id], places_by_id)
+                    if supplier.geographic_place_id in places_by_id
+                    else None
+                ),
+            ).model_dump(),
             primary_photo=photos.get(supplier.id),
             usage_counts=_usage_counts(
                 (
@@ -277,7 +320,10 @@ def get_supplier_detail(database: Session, supplier: Supplier) -> SupplierDetail
     )
     return SupplierDetailResponse(
         primary_photo=primary_summaries(database, "supplier", [supplier.id]).get(supplier.id),
-        **SupplierResponse.from_model(supplier).model_dump(),
+        **SupplierResponse.from_model(
+            supplier,
+            geographic_place_path=supplier_place_path(database, supplier.geographic_place_id),
+        ).model_dump(),
         usage_counts=_usage_counts(tuple(count_row)),
         seed_lots=seed_lots,
         plants=plants,
@@ -287,7 +333,10 @@ def get_supplier_detail(database: Session, supplier: Supplier) -> SupplierDetail
 
 
 def update_supplier(database: Session, supplier: Supplier, payload: SupplierUpdate) -> Supplier:
-    for field, value in payload.model_dump(mode="json").items():
+    _require_geographic_place(database, payload.geographic_place_id)
+    data = payload.model_dump()
+    data["kind"] = payload.kind.value
+    for field, value in data.items():
         setattr(supplier, field, value)
     supplier.updated_at = datetime.now(UTC)
     database.flush()

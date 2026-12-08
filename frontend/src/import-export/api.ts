@@ -7,6 +7,8 @@ export const recordTypes = [
   { id: "botanical-identities", label: t("api.botanicalIdentities") },
   { id: "suppliers", label: t("api.suppliers") },
   { id: "locations", label: t("api.locations") },
+  { id: "provenance-sites", label: t("api.provenanceSites") },
+  { id: "orders", label: t("api.orders") },
   { id: "seed-lots", label: t("api.seedLots") },
   { id: "plants", label: t("api.plants") },
   { id: "plant-groups", label: t("api.plantGroups") },
@@ -27,6 +29,7 @@ export interface PreviewRow {
   record: string;
   outcome: PreviewOutcome;
   messages: string[];
+  warnings?: string[];
   references: string[];
   normalized: string[];
   hard_blocker: boolean;

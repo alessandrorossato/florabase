@@ -356,6 +356,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/botanical-identities/common-names/unlabelled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview Unlabelled */
+        get: operations["previewUnlabelledCommonNames"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/botanical-identities/common-names/unlabelled/assign-language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Assign Unlabelled Language */
+        post: operations["assignUnlabelledCommonNamesLanguage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/botanical-identities/from-catalog": {
         parameters: {
             query?: never;
@@ -4072,8 +4106,20 @@ export interface components {
              * @default false
              */
             acknowledge_conflict: boolean;
-            /** Common Name */
+            /** Authorship */
+            authorship?: string | null;
+            /**
+             * Common Name
+             * @description Display cache common name. Legacy write: when common_names is omitted on update, replaces the current cache-source preferred entry's name (or inserts one preferred NULL-language entry if none) without deleting other common names.
+             */
             common_name?: string | null;
+            /**
+             * Common Names
+             * @description Multilingual common names. When provided, replaces the identity's common names and recomputes the common_name display cache.
+             */
+            common_names?: components["schemas"]["BotanicalIdentityCommonNameWrite"][] | null;
+            /** Cultivar Group */
+            cultivar_group?: string | null;
             /** Cultivar Name */
             cultivar_name?: string | null;
             /**
@@ -4099,6 +4145,8 @@ export interface components {
             source_provider: "wfo" | "wcvp" | "gbif" | "operator";
             /** Source Version */
             source_version?: string | null;
+            /** Trade Name */
+            trade_name?: string | null;
         };
         /** AcceptedNameSuggestionResponse */
         AcceptedNameSuggestionResponse: {
@@ -4533,6 +4581,22 @@ export interface components {
             /** Width */
             width: number | null;
         };
+        /** AssignUnlabelledLanguageResponse */
+        AssignUnlabelledLanguageResponse: {
+            /** Affected Identities */
+            affected_identities: number;
+            /** Deduplicated Count */
+            deduplicated_count: number;
+            /** Language */
+            language: string;
+            /** Updated Count */
+            updated_count: number;
+        };
+        /** AssignUnlabelledLanguageWrite */
+        AssignUnlabelledLanguageWrite: {
+            /** Language */
+            language: string;
+        };
         /** AttachmentResponse */
         AttachmentResponse: {
             /** Byte Size */
@@ -4709,20 +4773,59 @@ export interface components {
             /** Sowings */
             sowings: components["schemas"]["SowingResponse"][];
         };
+        /** BotanicalIdentityCommonNameResponse */
+        BotanicalIdentityCommonNameResponse: {
+            /** Is Preferred */
+            is_preferred: boolean;
+            /** Language */
+            language: string | null;
+            /** Name */
+            name: string;
+        };
+        /** BotanicalIdentityCommonNameWrite */
+        BotanicalIdentityCommonNameWrite: {
+            /**
+             * Is Preferred
+             * @default false
+             */
+            is_preferred: boolean;
+            /** Language */
+            language?: string | null;
+            /** Name */
+            name: string;
+        };
         /** BotanicalIdentityCreate */
         BotanicalIdentityCreate: {
-            /** Common Name */
+            /** Authorship */
+            authorship?: string | null;
+            /**
+             * Common Name
+             * @description Display cache common name. Legacy write: when common_names is omitted on update, replaces the current cache-source preferred entry's name (or inserts one preferred NULL-language entry if none) without deleting other common names.
+             */
             common_name?: string | null;
+            /**
+             * Common Names
+             * @description Multilingual common names. When provided, replaces the identity's common names and recomputes the common_name display cache.
+             */
+            common_names?: components["schemas"]["BotanicalIdentityCommonNameWrite"][] | null;
+            /** Cultivar Group */
+            cultivar_group?: string | null;
             /** Cultivar Name */
             cultivar_name?: string | null;
             /** Scientific Name */
             scientific_name: string;
+            /** Trade Name */
+            trade_name?: string | null;
         };
         /** BotanicalIdentityResponse */
         BotanicalIdentityResponse: {
+            /** Authorship */
+            authorship?: string | null;
             collection_counts?: components["schemas"]["IdentityCollectionCounts"] | null;
             /** Common Name */
             common_name: string | null;
+            /** Common Names */
+            common_names?: components["schemas"]["BotanicalIdentityCommonNameResponse"][];
             /** Compact Cover Kind */
             compact_cover_kind?: ("local" | "external") | null;
             /** Compact External Cover Url */
@@ -4732,6 +4835,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Cultivar Group */
+            cultivar_group?: string | null;
             /** Cultivar Name */
             cultivar_name: string | null;
             /** Display Label */
@@ -4751,6 +4856,8 @@ export interface components {
             scientific_name: string;
             /** Synonyms */
             synonyms?: string[];
+            /** Trade Name */
+            trade_name?: string | null;
             /**
              * Updated At
              * Format: date-time
@@ -4769,12 +4876,26 @@ export interface components {
         };
         /** BotanicalIdentityUpdate */
         BotanicalIdentityUpdate: {
-            /** Common Name */
+            /** Authorship */
+            authorship?: string | null;
+            /**
+             * Common Name
+             * @description Display cache common name. Legacy write: when common_names is omitted on update, replaces the current cache-source preferred entry's name (or inserts one preferred NULL-language entry if none) without deleting other common names.
+             */
             common_name?: string | null;
+            /**
+             * Common Names
+             * @description Multilingual common names. When provided, replaces the identity's common names and recomputes the common_name display cache.
+             */
+            common_names?: components["schemas"]["BotanicalIdentityCommonNameWrite"][] | null;
+            /** Cultivar Group */
+            cultivar_group?: string | null;
             /** Cultivar Name */
             cultivar_name?: string | null;
             /** Scientific Name */
             scientific_name: string;
+            /** Trade Name */
+            trade_name?: string | null;
         };
         /** BotanicalNativeRangeCreate */
         BotanicalNativeRangeCreate: {
@@ -7291,6 +7412,8 @@ export interface components {
             references: string[];
             /** Row Number */
             row_number: number;
+            /** Warnings */
+            warnings?: string[];
         };
         /** ImportResultResponse */
         ImportResultResponse: {
@@ -9648,12 +9771,26 @@ export interface components {
         };
         /** QuickAddNewIdentity */
         QuickAddNewIdentity: {
-            /** Common Name */
+            /** Authorship */
+            authorship?: string | null;
+            /**
+             * Common Name
+             * @description Display cache common name. Legacy write: when common_names is omitted on update, replaces the current cache-source preferred entry's name (or inserts one preferred NULL-language entry if none) without deleting other common names.
+             */
             common_name?: string | null;
+            /**
+             * Common Names
+             * @description Multilingual common names. When provided, replaces the identity's common names and recomputes the common_name display cache.
+             */
+            common_names?: components["schemas"]["BotanicalIdentityCommonNameWrite"][] | null;
+            /** Cultivar Group */
+            cultivar_group?: string | null;
             /** Cultivar Name */
             cultivar_name?: string | null;
             /** Scientific Name */
             scientific_name: string;
+            /** Trade Name */
+            trade_name?: string | null;
             wfo?: components["schemas"]["QuickAddWfoChoice"] | null;
         };
         /** QuickAddRequest */
@@ -10745,7 +10882,7 @@ export interface components {
          * SheetImportField
          * @enum {string}
          */
-        SheetImportField: "scientific_name" | "cultivar_name" | "common_name" | "label" | "location" | "supplier" | "collection_entry_date" | "acquisition_date" | "harvest_date" | "expected_viability_until" | "quantity_value" | "quantity_approximate" | "quantity_kind" | "quantity_unit" | "direct_origin_kind" | "direct_origin_detail" | "source_kind" | "source_detail" | "lifecycle" | "notes";
+        SheetImportField: "scientific_name" | "cultivar_name" | "common_name" | "common_names" | "trade_name" | "label" | "location" | "supplier" | "collection_entry_date" | "acquisition_date" | "harvest_date" | "expected_viability_until" | "quantity_value" | "quantity_approximate" | "quantity_kind" | "quantity_unit" | "direct_origin_kind" | "direct_origin_detail" | "source_kind" | "source_detail" | "lifecycle" | "notes" | "accession_number" | "provenance_type" | "received_on" | "collector" | "collector_number" | "permit_reference";
         /** SheetImportIdentityGroup */
         SheetImportIdentityGroup: {
             /**
@@ -11378,6 +11515,8 @@ export interface components {
         SupplierCreate: {
             /** Email */
             email?: string | null;
+            /** Geographic Place Id */
+            geographic_place_id?: string | null;
             kind: components["schemas"]["SupplierKind"];
             /** Name */
             name: string;
@@ -11397,6 +11536,10 @@ export interface components {
             created_at: string;
             /** Email */
             email: string | null;
+            /** Geographic Place Id */
+            geographic_place_id?: string | null;
+            /** Geographic Place Path */
+            geographic_place_path?: string | null;
             /**
              * Id
              * Format: uuid
@@ -11443,6 +11586,10 @@ export interface components {
             created_at: string;
             /** Email */
             email: string | null;
+            /** Geographic Place Id */
+            geographic_place_id?: string | null;
+            /** Geographic Place Path */
+            geographic_place_path?: string | null;
             /**
              * Id
              * Format: uuid
@@ -11521,6 +11668,10 @@ export interface components {
             created_at: string;
             /** Email */
             email: string | null;
+            /** Geographic Place Id */
+            geographic_place_id?: string | null;
+            /** Geographic Place Path */
+            geographic_place_path?: string | null;
             /**
              * Id
              * Format: uuid
@@ -11570,6 +11721,8 @@ export interface components {
         SupplierUpdate: {
             /** Email */
             email?: string | null;
+            /** Geographic Place Id */
+            geographic_place_id?: string | null;
             kind: components["schemas"]["SupplierKind"];
             /** Name */
             name: string;
@@ -12072,6 +12225,13 @@ export interface components {
             occurred_on?: components["schemas"]["PartialDate"] | null;
             /** Recipient */
             recipient?: string | null;
+        };
+        /** UnlabelledCommonNamesPreview */
+        UnlabelledCommonNamesPreview: {
+            /** Affected Identities */
+            affected_identities: number;
+            /** Unlabelled Count */
+            unlabelled_count: number;
         };
         /** UseAllSourceAdjustment */
         UseAllSourceAdjustment: {
@@ -13762,6 +13922,100 @@ export interface operations {
             };
             /** @description Botanical identity already exists */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    previewUnlabelledCommonNames: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnlabelledCommonNamesPreview"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    assignUnlabelledCommonNamesLanguage: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignUnlabelledLanguageWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignUnlabelledLanguageResponse"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -17678,7 +17932,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "botanical-identities" | "suppliers" | "locations" | "seed-lots" | "plants" | "plant-groups";
+                kind: "botanical-identities" | "suppliers" | "locations" | "provenance-sites" | "orders" | "seed-lots" | "plants" | "plant-groups";
             };
             cookie?: never;
         };
@@ -19492,7 +19746,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "botanical-identities" | "suppliers" | "locations" | "seed-lots" | "plants" | "plant-groups";
+                kind: "botanical-identities" | "suppliers" | "locations" | "provenance-sites" | "orders" | "seed-lots" | "plants" | "plant-groups";
             };
             cookie?: never;
         };
@@ -19530,7 +19784,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "botanical-identities" | "suppliers" | "locations" | "seed-lots" | "plants" | "plant-groups";
+                kind: "botanical-identities" | "suppliers" | "locations" | "provenance-sites" | "orders" | "seed-lots" | "plants" | "plant-groups";
             };
             cookie?: never;
         };
@@ -19570,7 +19824,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "botanical-identities" | "suppliers" | "locations" | "seed-lots" | "plants" | "plant-groups";
+                kind: "botanical-identities" | "suppliers" | "locations" | "provenance-sites" | "orders" | "seed-lots" | "plants" | "plant-groups";
             };
             cookie?: never;
         };
@@ -19611,7 +19865,7 @@ export interface operations {
                 "X-CSRF-Token"?: string | null;
             };
             path: {
-                kind: "botanical-identities" | "suppliers" | "locations" | "seed-lots" | "plants" | "plant-groups";
+                kind: "botanical-identities" | "suppliers" | "locations" | "provenance-sites" | "orders" | "seed-lots" | "plants" | "plant-groups";
             };
             cookie?: never;
         };
@@ -19664,7 +19918,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "botanical-identities" | "suppliers" | "locations" | "seed-lots" | "plants" | "plant-groups";
+                kind: "botanical-identities" | "suppliers" | "locations" | "provenance-sites" | "orders" | "seed-lots" | "plants" | "plant-groups";
             };
             cookie?: never;
         };

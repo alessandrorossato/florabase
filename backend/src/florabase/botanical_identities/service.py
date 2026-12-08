@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Literal, cast
 from uuid import UUID
@@ -8,15 +9,19 @@ from sqlalchemy.orm import Session
 
 from florabase.botanical_identities.model import (
     BotanicalIdentity,
+    BotanicalIdentityCommonName,
     BotanicalIdentityName,
     BotanicalIdentityReconciliation,
 )
 from florabase.botanical_identities.schemas import (
+    AssignUnlabelledLanguageResponse,
+    BotanicalIdentityCommonNameWrite,
     BotanicalIdentityCreate,
     BotanicalIdentityUpdate,
     IdentityCollectionCounts,
     OperatorSynonymCreate,
     OperatorSynonymUpdate,
+    UnlabelledCommonNamesPreview,
 )
 from florabase.cuttings.model import PropagationAttempt, VegetativeLot
 from florabase.plants.model import Plant, PlantGroup
@@ -140,6 +145,7 @@ def create_botanical_identity(
     database: Session, payload: BotanicalIdentityCreate
 ) -> BotanicalIdentity:
     lock_identity_writes(database)
+    fields = payload.model_dump(exclude={"common_names"})
     for attempt in range(3):
         existing = find_duplicate(
             database, payload.scientific_name, payload.cultivar_name, for_share=True
@@ -147,11 +153,29 @@ def create_botanical_identity(
         if existing is not None:
             raise BotanicalIdentityConflictError(existing.id)
 
-        botanical_identity = BotanicalIdentity(**payload.model_dump())
+        botanical_identity = BotanicalIdentity(**fields)
         try:
             with database.begin_nested():
                 database.add(botanical_identity)
                 database.flush()
+                if payload.common_names is not None:
+                    replace_common_names(
+                        database,
+                        botanical_identity,
+                        payload.common_names,
+                        source="operator",
+                    )
+                elif payload.common_name is not None:
+                    database.add(
+                        BotanicalIdentityCommonName(
+                            botanical_identity_id=botanical_identity.id,
+                            name=payload.common_name,
+                            language=None,
+                            is_preferred=True,
+                            source="operator",
+                        )
+                    )
+                    database.flush()
             return botanical_identity
         except IntegrityError as error:
             if _constraint_name(error) != UNIQUE_IDENTITY_CONSTRAINT:
@@ -213,7 +237,9 @@ def update_botanical_identity(
             target.scientific_name != payload.scientific_name
             or target.cultivar_name != payload.cultivar_name
         )
-        previous_state = {field: getattr(target, field) for field in payload.model_dump()}
+        fields = payload.model_dump(exclude={"common_names"})
+        previous_state = {field: getattr(target, field) for field in fields}
+        previous_common_name = target.common_name
         try:
             with database.begin_nested():
                 if name_changed:
@@ -227,8 +253,19 @@ def update_botanical_identity(
                         now=datetime.now(UTC),
                         source_provider="operator",
                     )
-                for field, value in payload.model_dump().items():
+                for field, value in fields.items():
+                    if field == "common_name":
+                        continue
                     setattr(target, field, value)
+                if payload.common_names is not None:
+                    replace_common_names(database, target, payload.common_names, source="operator")
+                else:
+                    apply_legacy_common_name_update(
+                        database,
+                        target,
+                        payload.common_name,
+                        previous_common_name=previous_common_name,
+                    )
                 if name_changed:
                     remove_matching_operator_synonyms(
                         database,
@@ -638,3 +675,319 @@ def remove_operator_synonym(
     database.delete(entry)
     identity.updated_at = max(now, identity.updated_at + timedelta(microseconds=1))
     database.flush()
+
+
+def _common_name_sort_key(
+    row: BotanicalIdentityCommonName,
+) -> tuple[bool, bool, str, datetime, UUID]:
+    return (
+        not row.is_preferred,
+        row.language is None,
+        row.language or "",
+        row.created_at,
+        row.id,
+    )
+
+
+def compute_common_name_cache(rows: Sequence[BotanicalIdentityCommonName]) -> str | None:
+    """R1 display cache: first preferred by (language NULLS LAST, created_at, id), else first."""
+    if not rows:
+        return None
+    ordered = sorted(rows, key=_common_name_sort_key)
+    return ordered[0].name
+
+
+def _load_identity_common_names(
+    database: Session, identity_id: UUID
+) -> list[BotanicalIdentityCommonName]:
+    statement = (
+        select(BotanicalIdentityCommonName)
+        .where(BotanicalIdentityCommonName.botanical_identity_id == identity_id)
+        .order_by(
+            BotanicalIdentityCommonName.is_preferred.desc(),
+            BotanicalIdentityCommonName.language.asc().nulls_last(),
+            BotanicalIdentityCommonName.created_at.asc(),
+            BotanicalIdentityCommonName.id.asc(),
+        )
+    )
+    return list(database.scalars(statement))
+
+
+def list_common_names_for_identities(
+    database: Session, identity_ids: Sequence[UUID]
+) -> dict[UUID, list[BotanicalIdentityCommonName]]:
+    if not identity_ids:
+        return {}
+    statement = (
+        select(BotanicalIdentityCommonName)
+        .where(BotanicalIdentityCommonName.botanical_identity_id.in_(identity_ids))
+        .order_by(
+            BotanicalIdentityCommonName.is_preferred.desc(),
+            BotanicalIdentityCommonName.language.asc().nulls_last(),
+            BotanicalIdentityCommonName.created_at.asc(),
+            BotanicalIdentityCommonName.id.asc(),
+        )
+    )
+    grouped: dict[UUID, list[BotanicalIdentityCommonName]] = {}
+    for row in database.scalars(statement):
+        grouped.setdefault(row.botanical_identity_id, []).append(row)
+    return grouped
+
+
+def sync_common_name_cache(database: Session, identity: BotanicalIdentity) -> str | None:
+    rows = _load_identity_common_names(database, identity.id)
+    cached = compute_common_name_cache(rows)
+    identity.common_name = cached
+    database.flush()
+    return cached
+
+
+def replace_common_names(
+    database: Session,
+    identity: BotanicalIdentity,
+    entries: Sequence[BotanicalIdentityCommonNameWrite],
+    *,
+    source: Literal["operator", "gbif", "import"] = "operator",
+) -> None:
+    existing = _load_identity_common_names(database, identity.id)
+    existing_by_key = {(row.name.lower(), row.language): row for row in existing}
+    desired_keys = {(entry.name.lower(), entry.language) for entry in entries}
+
+    # Remove rows no longer present and clear preferred flags first to avoid partial-index clashes.
+    for row in existing:
+        if (row.name.lower(), row.language) not in desired_keys:
+            database.delete(row)
+        elif row.is_preferred:
+            row.is_preferred = False
+    database.flush()
+
+    base_time = datetime.now(UTC)
+    for offset, entry in enumerate(entries):
+        key = (entry.name.lower(), entry.language)
+        if key in existing_by_key:
+            row = existing_by_key[key]
+            row.name = entry.name
+            row.is_preferred = entry.is_preferred
+        else:
+            database.add(
+                BotanicalIdentityCommonName(
+                    botanical_identity_id=identity.id,
+                    name=entry.name,
+                    language=entry.language,
+                    is_preferred=entry.is_preferred,
+                    source=source,
+                    created_at=base_time + timedelta(microseconds=offset),
+                )
+            )
+    database.flush()
+    sync_common_name_cache(database, identity)
+
+
+def apply_legacy_common_name_update(
+    database: Session,
+    identity: BotanicalIdentity,
+    new_common_name: str | None,
+    *,
+    previous_common_name: str | None,
+) -> None:
+    """R2 legacy write when only common_name is sent (common_names omitted)."""
+    rows = _load_identity_common_names(database, identity.id)
+    if new_common_name is not None:
+        preferred = next((row for row in rows if row.is_preferred), None)
+        if preferred is not None:
+            if preferred.name != new_common_name:
+                existing_same = next(
+                    (
+                        row
+                        for row in rows
+                        if row.id != preferred.id
+                        and row.language == preferred.language
+                        and row.name.lower() == new_common_name.lower()
+                    ),
+                    None,
+                )
+                if existing_same is not None:
+                    preferred.is_preferred = False
+                    database.flush()
+                    existing_same.name = new_common_name
+                    existing_same.is_preferred = True
+                else:
+                    preferred.name = new_common_name
+        else:
+            existing_null = next(
+                (
+                    row
+                    for row in rows
+                    if row.language is None and row.name.lower() == new_common_name.lower()
+                ),
+                None,
+            )
+            if existing_null is not None:
+                existing_null.name = new_common_name
+                existing_null.is_preferred = True
+            else:
+                database.add(
+                    BotanicalIdentityCommonName(
+                        botanical_identity_id=identity.id,
+                        name=new_common_name,
+                        language=None,
+                        is_preferred=True,
+                        source="operator",
+                    )
+                )
+        database.flush()
+        sync_common_name_cache(database, identity)
+        return
+
+    # new_common_name is None: only clear if it was the sole unlabelled preferred entry;
+    # never delete other common names.
+    if (
+        previous_common_name is not None
+        and len(rows) == 1
+        and rows[0].language is None
+        and rows[0].is_preferred
+    ):
+        database.delete(rows[0])
+        database.flush()
+    sync_common_name_cache(database, identity)
+
+
+def add_missing_common_names(
+    database: Session,
+    identity: BotanicalIdentity,
+    entries: Sequence[tuple[str | None, str]],
+    *,
+    source: Literal["operator", "gbif", "import"] = "import",
+) -> int:
+    """R5 additive common-name import: add missing names, never remove or reorder.
+
+    First entry per language becomes preferred only if the identity has no preferred entry
+    for that language yet.
+    """
+    existing = _load_identity_common_names(database, identity.id)
+    existing_keys = {(row.name.lower(), row.language) for row in existing}
+    preferred_langs = {row.language for row in existing if row.is_preferred}
+    base_time = datetime.now(UTC)
+    added = 0
+    for offset, (language, name) in enumerate(entries):
+        key = (name.lower(), language)
+        if key in existing_keys:
+            continue
+        is_preferred = language not in preferred_langs
+        database.add(
+            BotanicalIdentityCommonName(
+                botanical_identity_id=identity.id,
+                name=name,
+                language=language,
+                is_preferred=is_preferred,
+                source=source,
+                created_at=base_time + timedelta(microseconds=offset),
+            )
+        )
+        existing_keys.add(key)
+        if is_preferred:
+            preferred_langs.add(language)
+        added += 1
+    if added:
+        database.flush()
+        sync_common_name_cache(database, identity)
+    return added
+
+
+def preview_unlabelled_common_names(database: Session) -> UnlabelledCommonNamesPreview:
+    unlabelled_count = int(
+        database.scalar(
+            select(func.count())
+            .select_from(BotanicalIdentityCommonName)
+            .where(BotanicalIdentityCommonName.language.is_(None))
+        )
+        or 0
+    )
+    affected_identities = int(
+        database.scalar(
+            select(func.count(func.distinct(BotanicalIdentityCommonName.botanical_identity_id)))
+            .select_from(BotanicalIdentityCommonName)
+            .where(BotanicalIdentityCommonName.language.is_(None))
+        )
+        or 0
+    )
+    return UnlabelledCommonNamesPreview(
+        unlabelled_count=unlabelled_count,
+        affected_identities=affected_identities,
+    )
+
+
+def assign_unlabelled_common_names_language(
+    database: Session, language: str
+) -> AssignUnlabelledLanguageResponse:
+    lock_identity_writes(database)
+    unlabelled = list(
+        database.scalars(
+            select(BotanicalIdentityCommonName)
+            .where(BotanicalIdentityCommonName.language.is_(None))
+            .order_by(
+                BotanicalIdentityCommonName.botanical_identity_id.asc(),
+                BotanicalIdentityCommonName.is_preferred.desc(),
+                BotanicalIdentityCommonName.created_at.asc(),
+                BotanicalIdentityCommonName.id.asc(),
+            )
+        )
+    )
+    if not unlabelled:
+        return AssignUnlabelledLanguageResponse(
+            language=language,
+            updated_count=0,
+            deduplicated_count=0,
+            affected_identities=0,
+        )
+
+    identity_ids = sorted({row.botanical_identity_id for row in unlabelled})
+    existing_target = list(
+        database.scalars(
+            select(BotanicalIdentityCommonName).where(
+                BotanicalIdentityCommonName.botanical_identity_id.in_(identity_ids),
+                BotanicalIdentityCommonName.language == language,
+            )
+        )
+    )
+    target_by_key: dict[tuple[UUID, str], BotanicalIdentityCommonName] = {
+        (row.botanical_identity_id, row.name.lower()): row for row in existing_target
+    }
+    has_preferred: set[UUID] = {
+        row.botanical_identity_id for row in existing_target if row.is_preferred
+    }
+
+    updated_count = 0
+    deduplicated_count = 0
+    for row in unlabelled:
+        ident_id = row.botanical_identity_id
+        dup = target_by_key.get((ident_id, row.name.lower()))
+        if dup is not None:
+            if row.is_preferred and ident_id not in has_preferred:
+                dup.is_preferred = True
+                has_preferred.add(ident_id)
+            database.delete(row)
+            deduplicated_count += 1
+            continue
+        if row.is_preferred:
+            if ident_id in has_preferred:
+                row.is_preferred = False
+            else:
+                has_preferred.add(ident_id)
+        row.language = language
+        target_by_key[(ident_id, row.name.lower())] = row
+        updated_count += 1
+
+    database.flush()
+    identities = list(
+        database.scalars(select(BotanicalIdentity).where(BotanicalIdentity.id.in_(identity_ids)))
+    )
+    for identity in identities:
+        sync_common_name_cache(database, identity)
+
+    return AssignUnlabelledLanguageResponse(
+        language=language,
+        updated_count=updated_count,
+        deduplicated_count=deduplicated_count,
+        affected_identities=len(identity_ids),
+    )

@@ -14,8 +14,12 @@ from uuid import UUID, uuid5
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
+from florabase.acquisitions import service as acquisitions_service
 from florabase.botanical_identities.model import BotanicalIdentity
-from florabase.botanical_identities.schemas import BotanicalIdentityCreate
+from florabase.botanical_identities.schemas import (
+    BotanicalIdentityCommonNameWrite,
+    BotanicalIdentityCreate,
+)
 from florabase.botanical_identities.service import create_botanical_identity
 from florabase.import_export.service import (
     COLUMNS,
@@ -27,6 +31,7 @@ from florabase.import_export.service import (
     build_rows,
     identity_label,
     identity_label_from_payload,
+    parse_common_names_cell,
 )
 from florabase.import_wizard.mapping import (
     ALLOWED_FIELDS_BY_TYPE,
@@ -271,6 +276,12 @@ def _extract_rows(
         base: dict[str, str] = dict.fromkeys(COLUMNS[options.record_type], "")
         base["label"] = values.get(SheetImportField.LABEL, "").strip()
         base["lifecycle"] = values.get(SheetImportField.LIFECYCLE, "").strip()
+        base["accession_number"] = values.get(SheetImportField.ACCESSION_NUMBER, "").strip()
+        base["provenance_type"] = values.get(SheetImportField.PROVENANCE_TYPE, "").strip()
+        base["received_on"] = values.get(SheetImportField.RECEIVED_ON, "").strip()
+        base["collector"] = values.get(SheetImportField.COLLECTOR, "").strip()
+        base["collector_number"] = values.get(SheetImportField.COLLECTOR_NUMBER, "").strip()
+        base["permit_reference"] = values.get(SheetImportField.PERMIT_REFERENCE, "").strip()
 
         notes_parts: list[str] = []
         mapped_notes = values.get(SheetImportField.NOTES, "").strip()
@@ -365,8 +376,10 @@ def _resolve_identities(
     sci_col = field_to_col[SheetImportField.SCIENTIFIC_NAME]
     cult_col = field_to_col.get(SheetImportField.CULTIVAR_NAME)
     common_col = field_to_col.get(SheetImportField.COMMON_NAME)
+    common_names_col = field_to_col.get(SheetImportField.COMMON_NAMES)
+    trade_name_col = field_to_col.get(SheetImportField.TRADE_NAME)
 
-    group_meta: dict[str, tuple[str, str | None, str | None]] = {}
+    group_meta: dict[str, tuple[str, str | None, str | None, str | None, str | None]] = {}
     group_counts: dict[str, int] = defaultdict(int)
     for row in extracted:
         if row.identity_key is None:
@@ -375,13 +388,29 @@ def _resolve_identities(
         raw_sci = row.parsed_row.cells[sci_col].text
         raw_cult = row.parsed_row.cells[cult_col].text if cult_col else ""
         raw_common = row.parsed_row.cells[common_col].text if common_col else ""
+        raw_common_names = row.parsed_row.cells[common_names_col].text if common_names_col else ""
+        raw_trade = row.parsed_row.cells[trade_name_col].text if trade_name_col else ""
         _key, norm_sci, norm_cult, _display = _identity_key_and_parts(raw_sci, raw_cult)
         norm_common = _collapse(raw_common) or None
+        norm_common_names = raw_common_names.strip() or None
+        norm_trade = _collapse(raw_trade) or None
         if row.identity_key not in group_meta:
-            group_meta[row.identity_key] = (norm_sci, norm_cult, norm_common)
-        elif group_meta[row.identity_key][2] is None and norm_common is not None:
-            sci_prev, cult_prev, _ = group_meta[row.identity_key]
-            group_meta[row.identity_key] = (sci_prev, cult_prev, norm_common)
+            group_meta[row.identity_key] = (
+                norm_sci,
+                norm_cult,
+                norm_common,
+                norm_common_names,
+                norm_trade,
+            )
+        else:
+            sci_prev, cult_prev, common_prev, cnames_prev, trade_prev = group_meta[row.identity_key]
+            group_meta[row.identity_key] = (
+                sci_prev,
+                cult_prev,
+                common_prev or norm_common,
+                cnames_prev or norm_common_names,
+                trade_prev or norm_trade,
+            )
 
     groups: list[SheetImportIdentityGroup] = []
     creates: dict[str, BotanicalIdentityCreate] = {}
@@ -390,7 +419,7 @@ def _resolve_identities(
     group_errors: dict[str, list[tuple[str, str]]] = {}
     unique_create_tuples: dict[str, PendingReference] = {}
 
-    for key, (sci, cult, common) in group_meta.items():
+    for key, (sci, cult, common, raw_cnames, trade_name) in group_meta.items():
         count = group_counts[key]
         choice = options.choices.identities.get(key)
         exact = existing_by_fold.get(key)
@@ -485,15 +514,35 @@ def _resolve_identities(
             choice.common_name if (choice and choice.common_name is not None) else common
         )
         try:
+            structured_common_names: list[BotanicalIdentityCommonNameWrite] | None = None
+            if raw_cnames:
+                parsed_cnames = parse_common_names_cell(raw_cnames)
+                if chosen_common is not None and not any(
+                    name.lower() == chosen_common.lower() for _lang, name in parsed_cnames
+                ):
+                    parsed_cnames.append((None, chosen_common))
+                preferred_langs: set[str | None] = set()
+                structured_common_names = []
+                for lang, name in parsed_cnames:
+                    is_pref = lang not in preferred_langs
+                    if is_pref:
+                        preferred_langs.add(lang)
+                    structured_common_names.append(
+                        BotanicalIdentityCommonNameWrite(
+                            name=name, language=lang, is_preferred=is_pref
+                        )
+                    )
             validated = BotanicalIdentityCreate.model_validate(
                 {
                     "scientific_name": chosen_sci,
                     "cultivar_name": chosen_cult,
                     "common_name": chosen_common,
+                    "common_names": structured_common_names,
+                    "trade_name": trade_name,
                 }
             )
-        except ValidationError as error:
-            msg = _validation_message(error)
+        except (ValidationError, ValueError) as error:
+            msg = _validation_message(error) if isinstance(error, ValidationError) else str(error)
             group_errors[key] = [("invalid", f"identity: {msg}")]
             groups.append(
                 SheetImportIdentityGroup(
@@ -1305,16 +1354,37 @@ def apply_sheet(
         assert row.payload is not None
         created_obj: Any
         if plan.record_type == "plants":
-            created_obj = create_plant(
-                database, PlantCreate.model_validate(row.payload), actor_user_id=actor_user_id
+            plant_payload = PlantCreate.model_validate(row.payload)
+            created_obj = create_plant(database, plant_payload, actor_user_id=actor_user_id)
+            acquisitions_service.attach_on_create(
+                database,
+                "plant",
+                created_obj,
+                acquisition_id=None,
+                acquisition=plant_payload.acquisition,
+                actor_user_id=actor_user_id,
             )
         elif plan.record_type == "plant-groups":
-            created_obj = create_plant_group(
-                database, PlantGroupCreate.model_validate(row.payload), actor_user_id=actor_user_id
+            group_payload = PlantGroupCreate.model_validate(row.payload)
+            created_obj = create_plant_group(database, group_payload, actor_user_id=actor_user_id)
+            acquisitions_service.attach_on_create(
+                database,
+                "plant_group",
+                created_obj,
+                acquisition_id=None,
+                acquisition=group_payload.acquisition,
+                actor_user_id=actor_user_id,
             )
         else:
-            created_obj = create_seed_lot(
-                database, SeedLotCreate.model_validate(row.payload), actor_user_id=actor_user_id
+            seed_lot_payload = SeedLotCreate.model_validate(row.payload)
+            created_obj = create_seed_lot(database, seed_lot_payload, actor_user_id=actor_user_id)
+            acquisitions_service.attach_on_create(
+                database,
+                "seed_lot",
+                created_obj,
+                acquisition_id=None,
+                acquisition=seed_lot_payload.acquisition,
+                actor_user_id=actor_user_id,
             )
         identity_obj = fresh_refs.ids["identity"][str(created_obj.botanical_identity_id)]
         id_label = identity_label(identity_obj)
