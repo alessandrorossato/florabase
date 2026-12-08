@@ -77,6 +77,15 @@
     <uses-feature
         android:name="android.hardware.camera"
         android:required="false" />
+    <!-- FIELD-CAPTURE-001: WebView navigator.geolocation; requested only on Field capture. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-feature
+        android:name="android.hardware.location"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.location.gps"
+        android:required="false" />
     <!-- Schedule reminders use inexact alarms; strip the plugin's exact-alarm permission. -->
     <uses-permission
         android:name="android.permission.SCHEDULE_EXACT_ALARM"

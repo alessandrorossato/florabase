@@ -14,7 +14,12 @@ NATIVE_APP_CORS_ORIGINS: frozenset[str] = frozenset(
 )
 NATIVE_APP_ALLOW_METHODS: tuple[str, ...] = ("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
 NATIVE_APP_ALLOW_METHODS_SET: frozenset[str] = frozenset(NATIVE_APP_ALLOW_METHODS)
-NATIVE_APP_ALLOW_HEADERS: tuple[str, ...] = ("Authorization", "Content-Type", "X-Request-Id")
+NATIVE_APP_ALLOW_HEADERS: tuple[str, ...] = (
+    "Authorization",
+    "Content-Type",
+    "Idempotency-Key",
+    "X-Request-Id",
+)
 NATIVE_APP_ALLOW_HEADERS_LOWER: frozenset[str] = frozenset(
     header.lower() for header in NATIVE_APP_ALLOW_HEADERS
 )

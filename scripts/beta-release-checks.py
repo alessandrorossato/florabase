@@ -14,6 +14,7 @@ from beta_release import (
     inputs,
     require_release_scope,
     require_remote_release_tag,
+    require_upgrade_from,
     run,
 )
 
@@ -112,6 +113,7 @@ def main() -> None:
         raise ValueError("protected version tag does not select this commit")
     require_remote_release_tag(repo, tag, sha)
     require_release_scope(Path.cwd(), locked["version"])
+    require_upgrade_from(Path.cwd(), locked["version"])
     if not args.identity_only:
         require_cli_policy()
         require_workflow(

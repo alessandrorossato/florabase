@@ -65,7 +65,7 @@ test("Collection lists every sub-section once with grounded counts, views and fi
   get.mockResolvedValue(summary);
   show("collection");
   expect(
-    screen.getByRole("heading", { level: 2, name: "Collection" }),
+    screen.getByRole("heading", { level: 1, name: "Collection" }),
   ).toBeVisible();
   const list = screen.getByRole("list", { name: "Collection sections" });
   expect(

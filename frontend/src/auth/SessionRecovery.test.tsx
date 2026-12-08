@@ -178,10 +178,8 @@ async function openPlantEditDialog(user: ReturnType<typeof userEvent.setup>) {
   await act(async () => {
     await vi.dynamicImportSettled();
   });
-  await user.click(
-    await screen.findByRole("button", { name: "More record actions" }),
-  );
-  await user.click(await screen.findByRole("button", { name: "Edit Plant" }));
+  await user.click(await screen.findByRole("button", { name: "Actions" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Edit Plant" }));
 }
 
 test("reauthentication preserves EditWorkspace Plant draft, traps Escape/Tab, unlocks focus for same user, and leaves zero storage leakage", async () => {
@@ -1001,8 +999,9 @@ test("domain editors beyond PlantScreen (BotanicalIdentityScreen) retain unsaved
   await act(async () => {
     await vi.dynamicImportSettled();
   });
+  await user.click(await screen.findByRole("button", { name: "Actions" }));
   await user.click(
-    await screen.findByRole("button", { name: "Edit botanical identity" }),
+    screen.getByRole("menuitem", { name: "Edit botanical identity" }),
   );
   const commonInput = await screen.findByLabelText("Common name");
   await user.clear(commonInput);

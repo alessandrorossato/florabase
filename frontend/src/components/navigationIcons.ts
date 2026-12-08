@@ -29,5 +29,6 @@ export const navigationIcons = {
   help: "document",
   about: "monitor",
   "quick-add": "add",
+  "field-capture": "camera",
   "reference-catalog": "search",
 } as const satisfies Record<string, IconName>;

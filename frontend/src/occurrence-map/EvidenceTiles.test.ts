@@ -1,7 +1,7 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, expect, test, vi } from "vitest";
-import type { Coords } from "leaflet";
+import { Point, type Coords } from "leaflet";
 import {
   getProtectedAuthEpoch,
   isProtectedRequestAuthorized,
@@ -11,7 +11,12 @@ import { AuthProvider } from "../auth/AuthProvider";
 import { useAuth, type AuthContextValue } from "../auth/context";
 import { acquireTestAuth } from "../test/auth";
 import { EvidenceTiles } from "./EvidenceTiles";
-const coords = { x: 0, y: 0, z: 1 } as Coords;
+
+function tileCoords(x: number, y: number, z: number): Coords {
+  return Object.assign(new Point(x, y), { z });
+}
+
+const coords = tileCoords(0, 0, 1);
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -235,13 +240,13 @@ test("current-epoch tile HTTP 401 notifies auth gate once, cancels sibling retri
     capability,
   );
   // Tile 1 schedules a 503 retry timer; Tile 2 stays in flight; Tile 3 hits 401.
-  layer.createTile({ x: 0, y: 0, z: 1 } as Coords, vi.fn());
+  layer.createTile(tileCoords(0, 0, 1), vi.fn());
   await act(async () => {
     await vi.advanceTimersByTimeAsync(0);
   });
-  layer.createTile({ x: 1, y: 0, z: 1 } as Coords, vi.fn());
+  layer.createTile(tileCoords(1, 0, 1), vi.fn());
   const done401 = vi.fn();
-  layer.createTile({ x: 2, y: 0, z: 1 } as Coords, done401);
+  layer.createTile(tileCoords(2, 0, 1), done401);
   await act(async () => {
     await vi.advanceTimersByTimeAsync(0);
   });
@@ -264,7 +269,7 @@ test("current-epoch tile HTTP 401 notifies auth gate once, cancels sibling retri
 
   // Explicit retry or new tile creation while locked emits zero network requests.
   layer.retryFailed();
-  layer.createTile({ x: 3, y: 0, z: 1 } as Coords, vi.fn());
+  layer.createTile(tileCoords(3, 0, 1), vi.fn());
   expect(callCount).toBe(3);
 
   layer.cancel();
@@ -293,11 +298,8 @@ test("stale-epoch tile 401 and aborted tile 401 never notify auth gate", async (
   const { capability } = harness.getAuth();
 
   const layer = new EvidenceTiles(() => "/tile", vi.fn(), capability);
-  layer.createTile({ x: 0, y: 0, z: 1 } as Coords, vi.fn());
-  const unloadedTile = layer.createTile(
-    { x: 1, y: 0, z: 1 } as Coords,
-    vi.fn(),
-  );
+  layer.createTile(tileCoords(0, 0, 1), vi.fn());
+  const unloadedTile = layer.createTile(tileCoords(1, 0, 1), vi.fn());
   layer.fire("tileunload", { tile: unloadedTile });
 
   // Advance to epoch 2 (lock + same-owner reauthenticate) while epoch 1 tile is in flight.
@@ -358,16 +360,16 @@ test("owner-bound capability resumes same-owner attached layers on unlock but pe
   // Simulate attached Leaflet layer whose onRemove() has NOT run yet across owner switch.
   (aliceLayer as unknown as { attached: boolean }).attached = true;
   const aliceRedraw = vi.spyOn(aliceLayer, "redraw").mockImplementation(() => {
-    aliceLayer.createTile({ x: 2, y: 0, z: 2 } as Coords, vi.fn());
+    aliceLayer.createTile(tileCoords(2, 0, 2), vi.fn());
     return aliceLayer;
   });
 
   // Queue a 503 retry timer then trigger a tile 401.
-  aliceLayer.createTile({ x: 0, y: 0, z: 1 } as Coords, vi.fn());
+  aliceLayer.createTile(tileCoords(0, 0, 1), vi.fn());
   await act(async () => {
     await vi.advanceTimersByTimeAsync(0);
   });
-  aliceLayer.createTile({ x: 1, y: 0, z: 1 } as Coords, vi.fn());
+  aliceLayer.createTile(tileCoords(1, 0, 1), vi.fn());
   await act(async () => {
     await vi.advanceTimersByTimeAsync(0);
   });
@@ -388,11 +390,11 @@ test("owner-bound capability resumes same-owner attached layers on unlock but pe
   ]);
 
   // Expire Alice again cleanly while a 503 timer is pending.
-  aliceLayer.createTile({ x: 0, y: 0, z: 3 } as Coords, vi.fn());
+  aliceLayer.createTile(tileCoords(0, 0, 3), vi.fn());
   await act(async () => {
     await vi.advanceTimersByTimeAsync(0);
   });
-  aliceLayer.createTile({ x: 1, y: 0, z: 3 } as Coords, vi.fn());
+  aliceLayer.createTile(tileCoords(1, 0, 3), vi.fn());
   await act(async () => {
     await vi.advanceTimersByTimeAsync(0);
   });
@@ -413,7 +415,7 @@ test("owner-bound capability resumes same-owner attached layers on unlock but pe
     await vi.advanceTimersByTimeAsync(10000);
   });
   aliceLayer.retryFailed();
-  aliceLayer.createTile({ x: 2, y: 0, z: 4 } as Coords, vi.fn());
+  aliceLayer.createTile(tileCoords(2, 0, 4), vi.fn());
   expect(aliceRedraw).not.toHaveBeenCalled();
   expect(requestedUrls).toHaveLength(callsBeforeOwnerSwitch);
 
@@ -423,7 +425,7 @@ test("owner-bound capability resumes same-owner attached layers on unlock but pe
     vi.fn(),
     bobCapability,
   );
-  bobLayer.createTile({ x: 0, y: 0, z: 1 } as Coords, vi.fn());
+  bobLayer.createTile(tileCoords(0, 0, 1), vi.fn());
   await act(async () => {
     await vi.advanceTimersByTimeAsync(0);
   });

@@ -44,9 +44,11 @@ export function HarvestForm({
   onSaved,
   modal = Boolean(harvest),
   dismissalRef,
+  returnFocusTo,
 }: {
   modal?: boolean;
   dismissalRef?: RefObject<(() => boolean) | null>;
+  returnFocusTo?: RefObject<HTMLElement | null>;
   harvest?: Harvest;
   sourceType?: "plant" | "plant_group";
   sourceId?: string;
@@ -564,6 +566,7 @@ export function HarvestForm({
   return (
     <EditWorkspace
       modal={modal}
+      returnFocusTo={returnFocusTo}
       title={
         harvest ? t("harvestForm.editHarvest") : t("harvestForm.recordHarvest")
       }

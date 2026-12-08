@@ -195,8 +195,10 @@ head `20261110_0047`) followed the same day ([publication record](evidence/beta-
 ([publication record](evidence/beta-8-publication.md)). `v0.1.0-beta.10` (commit `4111ed8`, Alembic
 head `20261125_0050`) was published on 2026-11-27
 ([publication record](evidence/beta-10-publication.md)). `v0.1.0-beta.11` (commit `524da27`,
-Alembic head `20261125_0050`) was published on 2026-11-28 and is the current baseline under this
-rule ([publication record](evidence/beta-11-publication.md)).
+Alembic head `20261125_0050`) was published on 2026-11-28
+([publication record](evidence/beta-11-publication.md)). `v0.1.0-beta.12` (commit `b5a1d7c`,
+Alembic head `20261129_0054`) was published on 2026-12-05 and is the current baseline under this
+rule ([publication record](evidence/beta-12-publication.md)).
 
 ### Core acceptance script (G-CORE)
 

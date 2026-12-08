@@ -47,6 +47,16 @@ whether it is linked to WFO.
 The identity pickers in **New plant or group**, **Create Plant** from a Sowing and **Pot on
 seedlings…** also offer **Create identity “…”** for a name that is not in the list yet.
 
+## Field capture and saving for later
+
+Open **Field capture** (`#/field-capture`, or via **Record** / **+ New**) on mobile or desktop to record wild-collected material in one flow:
+
+- **Complete now:** take or choose a photo, choose **Seeds**, **Cutting**, or **Whole plant**, pick or type a species name, review the GPS position, and click **Save field capture**.
+- **Save for later:** with at least a photo or a position (no species or material required yet), click **Save for later**. Florabase saves the draft immediately and confirms *"Saved. Complete it later from Field capture → To complete."*
+- **To complete:** open **To complete** (`#/field-capture/drafts`) from the badge button at the top of **Field capture** on your phone or computer to review drafts (thumbnail, date, position and accuracy, notes) and choose **Create new item**, **Attach to existing record** (searching by name/label or scanning a QR label in the Android app), or **Discard**. If you saved drafts offline, **To complete** shows how many are waiting to send with a link to **Waiting to send**.
+- **Working offline (`Waiting to send`):** if you have no signal (or a save times out), **Field capture** and **Save for later** save your photo, position, date, and form on your device and confirm *"Saved on this device. It will be sent when you're back online."* Open **Waiting to send** (`#/field-capture/outbox`) from **Field capture** (or follow the count badge on **Record**) to check status, tap **Send now** / **Retry**, **Edit** entries that need attention, or **Discard** them. Unsent entries stay on your device across app restarts and are tied to your server and account (signing out or switching servers warns you with the count rather than deleting them). **Privacy note:** while a photo is waiting on your device, it still contains its original GPS metadata until your server receives it and strips location tags on upload. In the browser PWA, an already-open tab works offline, while reloading or cold-starting without signal shows the offline page (your queued entries stay safe until you reopen online); cold-starting with no signal requires the Android app.
+- **Older servers in the Android app:** if your Android app is connected to an older self-hosted Florabase server that does not support Field capture (or saved drafts) yet, the app hides the unavailable options and shows an update-server notice if opened via shortcut or link; updating your server enables them automatically next time you return to the app.
+
 ## Recording Journal entries on a Plant or Plant group
 
 The **Journal** records observations and care events on an individual **Plant** or a **Plant group**.
@@ -87,7 +97,7 @@ Try recording three entries in a row on the same plant or group:
 2. A `Repotting` or `Flowering` entry choosing **Another date** (with a complete or partial date).
 3. An `Observation` or `Pruning` entry choosing **Date unknown**.
 
-All three appear in the record's **Journal** tab (and in **Activity** → **Journal** across your
+All three appear in the record's **Activity** tab (and in **Activity** → **Journal** across your
 whole collection), clearly showing each entry's exact, partial, or unknown date.
 
 ## Photos and choosing a primary photo
@@ -98,7 +108,7 @@ photo).
 
 ### Upload a photo to a Journal entry
 
-1. On a **Plant** or **Plant group** detail page, open the **Journal** tab.
+1. On a **Plant** or **Plant group** detail page, open the **Activity** tab.
 2. Find the Journal entry you want to illustrate and click **Photos** on that entry's row.
 3. In the entry's photos dialog, click **Add new media**.
 4. Under **Image file**, choose a JPEG, PNG, or WebP image from your device.
@@ -144,9 +154,9 @@ In the Florabase Android app, you can also start from your phone's Gallery or Ph
 
 A **Botanical identity** has one cover image, its representative picture. The
 photos of your seed lots, sowings, plants, groups and harvests stay with those records; the
-**Media** tab lists them under **Collection record photos** with a link to each record.
+**Photos** tab lists them under **Collection record photos** with a link to each record.
 
-1. Open the botanical identity and select the **Media** tab.
+1. Open the botanical identity and select the **Photos** tab.
 2. Click **Set cover image** (or **Change cover** if it already has one).
 3. In the **Set identity cover** dialog, choose where the image comes from:
    - **Upload local image**: choose an **Image file** (JPEG, PNG, or WebP; maximum 25 MiB).
@@ -157,7 +167,7 @@ photos of your seed lots, sowings, plants, groups and harvests stay with those r
 
 To replace the image later, click **Change cover**; to drop it, click **Remove cover**. Removing a
 cover keeps the image in the shared media library. If an external cover has no local copy yet, the
-**Media** tab offers **Save local copy**.
+**Photos** tab offers **Save local copy**.
 
 <!-- TODO(DOC-04 screenshot): Botanical identity Media tab with a cover image, highlight Change cover and Collection record photos -->
 
@@ -185,7 +195,8 @@ and nothing depends on it yet (no offspring, moves, journal entries, harvests, c
 scheduled activities, or extra identifications):
 
 1. Open the record's detail page.
-2. Open the **More** (`…`) menu in the header and choose **Delete permanently**.
+2. Open the **Actions** menu in the header and choose **Delete permanently** (last, after the
+   separator).
 3. Confirm in the dialog. Florabase permanently deletes the record and returns you to its list.
 
 If anything depends on the record, Florabase refuses the delete and lists what blocks it. For a

@@ -172,10 +172,10 @@ test("directory filters by synonyms, preserves URL query and Saved Views state, 
   expect(
     await screen.findByRole("heading", {
       name: /Trichocereus bridgesii/,
-      level: 2,
+      level: 1,
     }),
   ).toBeVisible();
-  expect(screen.getByText(/Synonyms & former names:/)).toBeVisible();
+  expect(screen.getByText(/Synonyms & former names/)).toBeVisible();
   const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
   expect(
     within(breadcrumb).getByRole("link", { name: "Botanical identities" }),

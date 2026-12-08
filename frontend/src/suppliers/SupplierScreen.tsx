@@ -1224,6 +1224,7 @@ export function SupplierScreen({
         />
         <DetailHeader
           eyebrow={t("supplierScreen.supplier")}
+          headingLevel={target && !edit.modal ? 1 : 2}
           title={
             target
               ? t("supplierScreen.edit", { name: target.name })

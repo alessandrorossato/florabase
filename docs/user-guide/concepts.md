@@ -55,10 +55,11 @@ over the years:
 
 Living plants and seed lots often arrive under a nursery label and only reveal their true identity
 when they flower, fruit, or get reviewed by an expert. Every **Plant**, **Plant group**, **Seed
-lot**, and **Vegetative lot** keeps an **Identification** section on its **Overview** tab showing
-the current determination and a collapsible **History** trail.
+lot**, and **Vegetative lot** shows its current identification on a compact line inside **Details**
+on its **Overview** tab, with a collapsible **History** trail whenever there are multiple
+determinations or a recorded basis.
 
-Use **Re-identify…** (from the record header, the **Identification** card, or the edit form) to
+Use **Re-identify…** (from the header **Actions** menu or the **Identity** row in **Details**) to
 record a new determination with its basis (such as *Flowers*, *Morphology*, *Reference key*, or
 *Expert*), optional date, determiner, verification level, and provisional qualifier (`cf.`, `aff.`,
 `sp.`, or `provisional`). Provisional qualifiers appear next to the taxon name on the record (for
@@ -80,9 +81,10 @@ Under **Sourcing**, you can record who provided your material and how it arrived
 
 Under **Activity** (and on individual records), Florabase keeps three distinct timelines:
 
-- **Journal** (`Activity` → `Journal`, or the **Journal** tab on a **Plant** or **Plant group**):
-  what happened to your plants — observations, movements, repotting, flowering, fruiting, pruning,
-  treatments, measurements, transfers, or losses.
+- **Journal** (`Activity` → `Journal`, or the **Activity** tab on a **Plant** or **Plant group**,
+  which merges journal entries, moves, and planned work): what happened to your plants —
+  observations, movements, repotting, flowering, fruiting, pruning, treatments, measurements,
+  transfers, or losses.
 - **History** (`Activity` → `History`): structural collection operations, such as starting a sowing
   from a seed lot, creating plants from a sowing, extracting a plant from a group, or converting
   stored harvest seeds into a seed lot.

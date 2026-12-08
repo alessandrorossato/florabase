@@ -2,20 +2,37 @@
  * MOBILE-005 native label scanning UI. Imported only through React.lazy from native-only
  * branches in RecordSheet and WorkbenchShell, so the web/PWA path never loads it.
  */
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
-import { ApiError, isExpectedAuthCancellation, requestJson } from "../auth/api";
+import {
+  activeCsrfToken,
+  ApiError,
+  isExpectedAuthCancellation,
+  requestJson,
+} from "../auth/api";
 import { useAuth } from "../auth/context";
 import { getConfiguredServerUrl } from "../auth/transport";
 import { Icon } from "../components/Icon";
 import { TaskDialog } from "../components/TaskDialog";
 // MoveDialog stays inside this native-only lazy chunk (MOBILE-005 extension point).
 import { MoveDialog } from "../move/MoveDialog";
+import { uploadPhoto } from "../photos/api";
+import {
+  cleanupCapturedPhotoIfNative,
+  validateImageFile,
+} from "../photos/imageValidation";
+import { rejectionMessage } from "./incomingShare";
 import {
   openAppSettings,
   scanLabel,
   scanMessage,
-  subscribeLaunchScan,
+  subscribeLaunchAction,
   type ScanOutcome,
 } from "./qrScanner";
 import {
@@ -23,6 +40,7 @@ import {
   SCAN_MOVE_KIND,
   scanQuickActions,
   scanTarget,
+  scanTargetToPhotoTarget,
   type ScanTarget,
 } from "./scanActions";
 import { scanSession } from "./scanSession";
@@ -181,7 +199,7 @@ function serverHost(): string {
 
 /**
  * Mounted once in the shell (native only): the quick-action sheet after a scan, the
- * "Scan next label" bar while a bench session is active, and the launcher shortcut.
+ * "Scan next label" bar while a bench session is active, and the launcher shortcuts.
  */
 export function NativeScanLayer({
   hash,
@@ -190,6 +208,12 @@ export function NativeScanLayer({
   hash: string;
   onNavigate: (href: string) => void;
 }) {
+  const auth = useAuth();
+  const { capability, sessionExpired } = auth;
+  const csrfToken = activeCsrfToken(auth.state);
+  const captionId = useId();
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+
   const session = useSyncExternalStore(scanSession.subscribe, scanSession.get);
   const navigate = useRef(onNavigate);
   useEffect(() => {
@@ -204,8 +228,13 @@ export function NativeScanLayer({
   });
   useEffect(
     () =>
-      subscribeLaunchScan(() => {
-        void scanRef.current();
+      subscribeLaunchAction((action) => {
+        if (action === "scan") {
+          void scanRef.current();
+        } else {
+          scanSession.closeSheet();
+          navigate.current("#/field-capture?camera=1");
+        }
       }),
     [],
   );
@@ -215,11 +244,105 @@ export function NativeScanLayer({
   }, [hash, session.route]);
 
   const target = session.route ? scanTarget(session.route) : null;
+  const photoTarget = target ? scanTargetToPhotoTarget(target) : null;
   const record = useScannedRecord(session.sheetOpen ? target : null);
   // A Move belongs to the scanned record: a new scan or a closed sheet drops it.
   const [moving, setMoving] = useState<string | null>(null);
   const movingThis =
     moving !== null && moving === session.route && session.sheetOpen;
+
+  const [photoState, setPhotoState] = useState<{
+    route: string | null;
+    file: File | null;
+    caption: string;
+    saving: boolean;
+    saved: boolean;
+    error: string | null;
+  }>({
+    route: null,
+    file: null,
+    caption: "",
+    saving: false,
+    saved: false,
+    error: null,
+  });
+
+  const activePhoto =
+    photoState.route === session.route
+      ? photoState
+      : {
+          route: session.route,
+          file: null,
+          caption: "",
+          saving: false,
+          saved: false,
+          error: null,
+        };
+
+  function clearStagedPhoto(cleanupFile = true) {
+    if (cleanupFile && activePhoto.file) {
+      cleanupCapturedPhotoIfNative(activePhoto.file);
+    }
+    if (cameraInputRef.current) cameraInputRef.current.value = "";
+    setPhotoState({
+      route: session.route,
+      file: null,
+      caption: "",
+      saving: false,
+      saved: false,
+      error: null,
+    });
+  }
+
+  async function saveTakenPhoto() {
+    if (!photoTarget || !activePhoto.file || !csrfToken || activePhoto.saving) {
+      return;
+    }
+    const fileToUpload = activePhoto.file;
+    setPhotoState((prev) => ({
+      ...prev,
+      route: session.route,
+      saving: true,
+      error: null,
+    }));
+    try {
+      await uploadPhoto(
+        photoTarget.target,
+        photoTarget.id,
+        fileToUpload,
+        {
+          caption: activePhoto.caption,
+          attribution: "",
+          licence_label: "",
+          licence_url: "",
+        },
+        csrfToken,
+        capability,
+      );
+      cleanupCapturedPhotoIfNative(fileToUpload);
+      if (cameraInputRef.current) cameraInputRef.current.value = "";
+      setPhotoState({
+        route: session.route,
+        file: null,
+        caption: "",
+        saving: false,
+        saved: true,
+        error: null,
+      });
+    } catch (error: unknown) {
+      if (isExpectedAuthCancellation(error)) return;
+      if (error instanceof ApiError && error.status === 401) {
+        sessionExpired();
+        return;
+      }
+      setPhotoState((prev) => ({
+        ...prev,
+        route: session.route,
+        saving: false,
+        error: t("nativeLabelScan.photoSaveFailed"),
+      }));
+    }
+  }
 
   if (session.route && session.sheetOpen && target && movingThis) {
     return (
@@ -243,6 +366,7 @@ export function NativeScanLayer({
         title={t("nativeLabelScan.labelScanned")}
         className="wb-sheet wb-record native-scan-sheet"
         onClose={() => {
+          clearStagedPhoto(true);
           scanSession.closeSheet();
         }}
         dismissOnBackdrop
@@ -257,7 +381,9 @@ export function NativeScanLayer({
           <button
             type="button"
             className="button--secondary"
+            disabled={activePhoto.saving}
             onClick={() => {
+              clearStagedPhoto(true);
               scanSession.closeSheet();
             }}
           >
@@ -270,6 +396,64 @@ export function NativeScanLayer({
               serverHost: serverHost(),
             })}
           </p>
+        ) : activePhoto.file ? (
+          <div className="wb-record__group">
+            <p className="field-help">
+              {t("nativeLabelScan.photoSelected", {
+                filename: activePhoto.file.name,
+              })}
+            </p>
+            <div className="field">
+              <label htmlFor={captionId}>
+                {t("nativeLabelScan.photoCaption")}
+              </label>
+              <textarea
+                id={captionId}
+                maxLength={2000}
+                value={activePhoto.caption}
+                disabled={activePhoto.saving}
+                onChange={(event) => {
+                  const nextCaption = event.currentTarget.value;
+                  setPhotoState((prev) => ({
+                    ...prev,
+                    route: session.route,
+                    caption: nextCaption,
+                  }));
+                }}
+              />
+            </div>
+            {activePhoto.error && (
+              <p className="field-error" role="alert">
+                {activePhoto.error}
+              </p>
+            )}
+            <div className="actions">
+              <button
+                type="button"
+                className="button--primary"
+                disabled={activePhoto.saving || !csrfToken}
+                onClick={() => {
+                  void saveTakenPhoto();
+                }}
+              >
+                {activePhoto.saving
+                  ? t("nativeLabelScan.savingPhoto")
+                  : activePhoto.error
+                    ? t("nativeLabelScan.retryPhoto")
+                    : t("nativeLabelScan.savePhoto")}
+              </button>
+              <button
+                type="button"
+                className="button--secondary"
+                disabled={activePhoto.saving}
+                onClick={() => {
+                  clearStagedPhoto(true);
+                }}
+              >
+                {t("nativeLabelScan.cancelPhoto")}
+              </button>
+            </div>
+          </div>
         ) : (
           <nav
             className="wb-record__group"
@@ -302,14 +486,82 @@ export function NativeScanLayer({
               <Icon name="pin" />
               {t("nativeLabelScan.move")}
             </button>
+            {photoTarget && (
+              <>
+                <button
+                  type="button"
+                  className="wb-record__action"
+                  onClick={() => {
+                    cameraInputRef.current?.click();
+                  }}
+                >
+                  <Icon name="camera" />
+                  {t("nativeLabelScan.takePhoto")}
+                </button>
+                <input
+                  ref={cameraInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="sr-only"
+                  tabIndex={-1}
+                  aria-label={t("nativeLabelScan.takePhoto")}
+                  onChange={(event) => {
+                    const picked = event.currentTarget.files?.[0];
+                    if (!picked) return;
+                    const check = validateImageFile(picked);
+                    if (!check.ok) {
+                      cleanupCapturedPhotoIfNative(picked);
+                      event.currentTarget.value = "";
+                      setPhotoState({
+                        route: session.route,
+                        file: null,
+                        caption: "",
+                        saving: false,
+                        saved: false,
+                        error: rejectionMessage(
+                          check.reason === "too_large"
+                            ? "too_large"
+                            : check.reason === "unsupported_type"
+                              ? "unsupported_format"
+                              : "unreadable",
+                        ),
+                      });
+                      return;
+                    }
+                    setPhotoState({
+                      route: session.route,
+                      file: picked,
+                      caption: "",
+                      saving: false,
+                      saved: false,
+                      error: null,
+                    });
+                  }}
+                />
+              </>
+            )}
           </nav>
+        )}
+        {!activePhoto.file && activePhoto.error && (
+          <p className="field-error" role="alert">
+            {activePhoto.error}
+          </p>
+        )}
+        {activePhoto.saved && (
+          <p className="notice notice--success" role="status">
+            {t("nativeLabelScan.photoAdded")}
+          </p>
         )}
         <div className="wb-record__group">
           <button
             type="button"
             className="button--secondary"
-            disabled={scanner.busy}
-            onClick={() => void scanner.scan()}
+            disabled={scanner.busy || activePhoto.saving}
+            onClick={() => {
+              clearStagedPhoto(true);
+              void scanner.scan();
+            }}
           >
             <Icon name="tag" />
             {t("nativeLabelScan.scanNextLabel")}

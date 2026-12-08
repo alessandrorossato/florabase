@@ -14,6 +14,7 @@ import {
   resetMapRuntimeConfig,
 } from "../provenance-map/config";
 import { notifyScheduleChanged } from "../schedule/changes";
+import { hasServerCapability, resetServerCapabilities } from "./capabilities";
 import type { HttpGetFn } from "./healthProbe";
 import { NativeApp } from "./NativeApp";
 import type { ServerUrlStore } from "./preferences";
@@ -87,6 +88,7 @@ const ownerSession = {
 describe("NativeApp device sign-in and Keystore lifecycle", () => {
   afterEach(() => {
     cleanup();
+    resetServerCapabilities();
     resetAuthTransport();
     resetMapRuntimeConfig();
     window.history.replaceState(null, "", "/");
@@ -735,6 +737,121 @@ describe("NativeApp device sign-in and Keystore lifecycle", () => {
       expect(window.location.hash).toBe(
         "#/schedule/12345678-1234-4123-8123-1234567890ab",
       );
+    } finally {
+      delete (globalThis as { Capacitor?: unknown }).Capacitor;
+      window.location.hash = "";
+    }
+  });
+
+  it("refreshes server capabilities on foreground resume and reconnect so a server upgrade takes effect without reinstalling", async () => {
+    const resumeListeners: ((state: CapacitorAppState) => void)[] = [];
+    (globalThis as { Capacitor?: unknown }).Capacitor = {
+      isNativePlatform: () => true,
+      Plugins: {
+        App: {
+          addListener: (
+            eventName: string,
+            listener: (state: CapacitorAppState) => void,
+          ) => {
+            if (eventName === "appStateChange") {
+              resumeListeners.push(listener);
+            }
+            return Promise.resolve({ remove: () => Promise.resolve() });
+          },
+        },
+      },
+    };
+
+    try {
+      let advertisedCapabilities = ["device-auth"];
+      let advertisedVersion = "0.1.0-beta.12";
+      let systemInfoCalls = 0;
+
+      const urlStore = createMemoryUrlStore("https://nas.example.com");
+      const tokenStore = createMemoryTokenStore("opaque-token", "Pixel 9");
+      const httpGet = vi.fn<HttpGetFn>((url) => {
+        if (url === "https://nas.example.com/api/v1/health") {
+          return Promise.resolve({ status: 200, data: { status: "ok" } });
+        }
+        if (url === "https://nas.example.com/api/v1/system/info") {
+          systemInfoCalls += 1;
+          return Promise.resolve({
+            status: 200,
+            data: {
+              server_version: advertisedVersion,
+              api_version: 1,
+              min_client_version: "0.1.0-beta.8",
+              capabilities: advertisedCapabilities,
+            },
+          });
+        }
+        return Promise.resolve({ status: 404, data: "" });
+      });
+
+      vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+        const url = requestUrl(input);
+        if (url === "https://nas.example.com/api/v1/auth/session") {
+          return Promise.resolve(jsonResponse(ownerSession));
+        }
+        if (url.includes("/api/v1/locations")) {
+          return Promise.resolve(jsonResponse([]));
+        }
+        return Promise.resolve(jsonResponse({ items: [], total: 0 }));
+      });
+
+      window.history.replaceState(null, "", "#/field-capture");
+      render(
+        <NativeApp
+          urlStore={urlStore}
+          tokenStore={tokenStore}
+          httpGet={httpGet}
+          appVersion="0.1.0-beta.13"
+        />,
+      );
+
+      // Initially connected to beta.12 -> Field capture shows update-server message
+      expect(
+        await screen.findByText(
+          "Your Florabase server (0.1.0-beta.12) does not support Field capture yet. Update the server to use it.",
+        ),
+      ).toBeVisible();
+      expect(hasServerCapability("field-capture")).toBe(false);
+      expect(systemInfoCalls).toBe(1);
+
+      // Server upgrades to beta.13 with field-capture only; app returns to foreground
+      advertisedVersion = "0.1.0-beta.13";
+      advertisedCapabilities = ["device-auth", "field-capture"];
+      expect(resumeListeners.length).toBeGreaterThan(0);
+      for (const listener of resumeListeners) {
+        listener({ isActive: true });
+      }
+
+      await waitFor(() => {
+        expect(hasServerCapability("field-capture")).toBe(true);
+      });
+      expect(hasServerCapability("field-capture-drafts")).toBe(false);
+      expect(
+        await screen.findByRole("button", { name: "Save field capture" }),
+      ).toBeVisible();
+      expect(
+        screen.queryByRole("button", { name: "Save for later" }),
+      ).toBeNull();
+
+      // Server adds field-capture-drafts; app reconnects (online event)
+      advertisedCapabilities = [
+        "device-auth",
+        "field-capture",
+        "field-capture-drafts",
+      ];
+      window.dispatchEvent(new Event("online"));
+
+      await waitFor(() => {
+        expect(hasServerCapability("field-capture-drafts")).toBe(true);
+      });
+      expect(
+        await screen.findByRole("button", { name: "Save for later" }),
+      ).toBeVisible();
+      expect(systemInfoCalls).toBe(3);
     } finally {
       delete (globalThis as { Capacitor?: unknown }).Capacitor;
       window.location.hash = "";

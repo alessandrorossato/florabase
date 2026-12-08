@@ -4,7 +4,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type MouseEventHandler,
   type RefObject,
   type SyntheticEvent,
 } from "react";
@@ -32,17 +31,20 @@ import {
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useAuth } from "../auth/context";
 import {
-  Breadcrumbs,
-  CollectionCard,
-  DetailHeader,
   DetailPage,
-  DetailTabs,
   WorkspaceIntro,
   DetailLoading,
-  SpecimenLabel,
-  SpecimenPlate,
 } from "../components/CollectionUI";
-import { DetailEmptyState } from "../components/DetailEmptyState";
+import {
+  FactsList,
+  NotRecordedInline,
+  RecordHeader,
+  RecordTable,
+  RecordTabs,
+  replaceTabInHash,
+  resolveTabAlias,
+} from "../components/detail";
+import { LifecycleStatus } from "../components/WorkspaceUI";
 import { DirectoryResults } from "../components/DirectoryResults";
 import { DirectoryTools } from "../components/DirectoryTools";
 import { DirectorySortSelect } from "../components/DirectorySort";
@@ -367,83 +369,58 @@ function OrderDetailView({
   order: OrderDetail;
   initialTab?: string;
   headingRef: RefObject<HTMLHeadingElement | null>;
-  onEdit: MouseEventHandler<HTMLButtonElement>;
+  onEdit: (trigger: HTMLButtonElement | null) => void;
   onLink: () => void;
   onDelete: () => void;
   onLotOffset: (offset: number) => void;
 }) {
-  const [tab, setTab] = useState<OrderTab>(
-    initialTab === "seed-lots" ? "seed-lots" : "overview",
+  const orderTabs = ["overview", "seed-lots"] as const;
+  const [tab, setTab] = useState<OrderTab>(() =>
+    resolveTabAlias(initialTab, orderTabs, { lots: "seed-lots" }, "overview"),
   );
   const hasLinkedLots = order.seed_lots_total > 0;
   const lotOffset = order.seed_lots_offset;
 
   function selectTab(next: OrderTab) {
     setTab(next);
-    window.history.replaceState(null, "", `#/orders/${order.id}?tab=${next}`);
+    replaceTabInHash(next, "overview");
   }
 
   return (
     <DetailPage
       aria-label={t("orderScreen.orderDetail")}
-      className="order-detail collection-detail"
+      className="order-detail collection-detail record-detail-shell"
     >
-      <Breadcrumbs
-        items={[
+      <RecordHeader
+        breadcrumbs={[
           { label: t("orderScreen.sourcing"), href: "#/dashboard" },
           { label: t("orderScreen.orders"), href: "#/orders" },
           { label: orderTitle(order) },
         ]}
-      />
-      <DetailHeader
-        label={
-          <SpecimenLabel
-            kind={t("orderScreen.order")}
-            name={t("orderScreen.currentOrderState")}
-            rows={[
-              {
-                label: t("orderScreen.orderDate"),
-                value: orderDate(order.ordered_on),
-              },
-              { label: t("orderScreen.totalPrice"), value: orderPrice(order) },
-              {
-                label: t("orderScreen.physicalSeedLots"),
-                value: order.seed_lots_total,
-              },
-            ]}
-            note={
-              <p className="field-help">
-                {t("orderScreen.theTotalTransactionPriceIs")}
-              </p>
-            }
-          />
-        }
-        headingRef={headingRef}
-        plate={
-          <SpecimenPlate>
-            <RecordVisual kind="order" label={orderTitle(order)} photo={null} />
-          </SpecimenPlate>
-        }
-        eyebrow={t("orderScreen.purchaseOrder")}
+        kindLabel={t("orderScreen.purchaseOrder")}
         title={orderTitle(order)}
-        secondary={
-          order.supplier ? (
-            <a href={`#/suppliers/${order.supplier.id}`}>
-              {order.supplier.name}
-            </a>
-          ) : (
-            <span>{t("orderScreen.supplierUnknown")}</span>
-          )
-        }
-        status={
-          <span className="order-count">
-            {t("orderScreen.physicalSeed", {
-              seed_lots_total: String(order.seed_lots_total),
-              value: t("orderScreen.lots", { count: order.seed_lots_total }),
-            })}
+        headingRef={headingRef}
+        collapsed={tab !== "overview"}
+        subtitle={
+          <span className="record-header__order-meta">
+            {order.supplier ? (
+              <a href={`#/suppliers/${order.supplier.id}`}>
+                {order.supplier.name}
+              </a>
+            ) : (
+              <span title={t("orderScreen.supplierIsOptionalTheOrder")}>
+                {t("orderScreen.supplierUnknown")}
+              </span>
+            )}
+            {" · "}
+            <span>{orderDate(order.ordered_on)}</span>
+            {" · "}
+            <span title={t("orderScreen.theTotalTransactionPriceIs")}>
+              {orderPrice(order)}
+            </span>
           </span>
         }
-        primaryActions={
+        primaryAction={
           <a
             className="button-link"
             href={`#/seeds?action=create&order=${order.id}`}
@@ -451,113 +428,103 @@ function OrderDetailView({
             {t("orderScreen.addSeedLot")}
           </a>
         }
-        secondaryActions={
-          <button className="button--secondary" type="button" onClick={onLink}>
-            {t("orderScreen.linkExistingSeedLot")}
-          </button>
-        }
-        editLabel={t("orderScreen.editOrder")}
-        onEdit={onEdit}
+        actions={[
+          {
+            id: "link",
+            label: t("orderScreen.linkExistingSeedLot"),
+            onSelect: onLink,
+          },
+          {
+            id: "edit",
+            label: t("orderScreen.editOrder"),
+            icon: "edit",
+            onSelect: (trigger) => {
+              onEdit(trigger);
+            },
+          },
+        ]}
+        deleteAction={{
+          id: "delete",
+          label: t("orderScreen.deleteOrder"),
+          danger: true,
+          disabled: hasLinkedLots,
+          title: hasLinkedLots
+            ? t("orderScreen.unlinkEveryPhysicalSeedLot")
+            : t("orderScreen.onlyOrdersWithoutLinkedSeed"),
+          onSelect: onDelete,
+        }}
       />
-      <DetailTabs
+      <RecordTabs
         tabs={[
           { id: "overview", label: t("orderScreen.overview") },
           {
             id: "seed-lots",
-            label: t("orderScreen.seedLots", {
-              seed_lots_total: String(order.seed_lots_total),
-            }),
+            label: t("orderScreen.seedLotsPlain"),
+            count: order.seed_lots_total,
           },
         ]}
-        selected={tab}
+        activeTab={tab}
         onSelect={selectTab}
       />
       {tab === "overview" && (
         <div
           id="panel-overview"
-          className="detail-tab-panel order-overview collection-overview"
+          className="detail-tab-panel order-overview"
           role="tabpanel"
           aria-labelledby="tab-overview"
         >
-          <section
-            className="order-fact-group"
-            aria-labelledby="order-transaction-title"
-          >
-            <h4 id="order-transaction-title">
-              {t("orderScreen.transactionDetails")}
-            </h4>
-            <dl>
-              <div>
-                <dt>{t("orderScreen.reference")}</dt>
-                <dd>{order.order_reference ?? t("orderScreen.notRecorded")}</dd>
-              </div>
-              <div>
-                <dt>{t("orderScreen.notes")}</dt>
-                <dd className="preserve-lines">
-                  {order.notes ?? t("orderScreen.noNotesRecorded")}
-                </dd>
-              </div>
-            </dl>
-            <p className="field-help">
-              {t("orderScreen.supplierIsOptionalTheOrder")}
-            </p>
-          </section>
-          <section
-            className="order-fact-group"
-            aria-labelledby="order-lots-summary-title"
-          >
-            <h4 id="order-lots-summary-title">
-              {t("orderScreen.physicalSeedLots")}
-            </h4>
-            <p>
-              {hasLinkedLots
-                ? t("orderScreen.distinctLotsRemainIndependentEach", {
-                    count: order.seed_lots_total,
-                  })
-                : t("orderScreen.noPhysicalSeedLotsAre")}
-            </p>
-            {hasLinkedLots && (
-              <p>
-                <button
-                  className="button--quiet"
-                  type="button"
-                  onClick={() => {
-                    selectTab("seed-lots");
-                  }}
-                >
-                  {t("orderScreen.viewPhysicalSeedLots")}
-                </button>
-              </p>
-            )}
-            <p className="field-help">
-              {t("orderScreen.unlinkInSeedlotEditThat")}
-            </p>
-          </section>
-          <section
-            className="order-fact-group order-overview-wide order-danger"
-            aria-labelledby="order-delete-title"
-          >
-            <h4 id="order-delete-title">{t("orderScreen.removeThisOrder")}</h4>
-            <p>
-              {hasLinkedLots
-                ? t("orderScreen.unlinkEveryPhysicalSeedLot")
-                : t("orderScreen.thisRemovesThePurchaseTransaction")}
-            </p>
-            <button
-              className="button--danger order-danger__button"
-              type="button"
-              disabled={hasLinkedLots}
-              aria-describedby="order-delete-help"
-              onClick={onDelete}
-            >
-              {t("orderScreen.deleteOrder")}
-            </button>
-            <p id="order-delete-help" className="field-help">
-              {hasLinkedLots
-                ? t("orderScreen.linkedSeedLotsRetainThis")
-                : t("orderScreen.onlyOrdersWithoutLinkedSeed")}
-            </p>
-          </section>
+          <FactsList
+            headingId="order-transaction-title"
+            rows={[
+              {
+                id: "reference",
+                label: t("orderScreen.reference"),
+                value: order.order_reference ?? (
+                  <NotRecordedInline
+                    onAction={() => {
+                      onEdit(null);
+                    }}
+                  />
+                ),
+              },
+              {
+                id: "lots",
+                label: t("orderScreen.physicalSeedLots"),
+                value: hasLinkedLots ? (
+                  <span title={t("orderScreen.unlinkInSeedlotEditThat")}>
+                    {t("orderScreen.distinctLotsRemainIndependentEach", {
+                      count: order.seed_lots_total,
+                    })}{" "}
+                    ·{" "}
+                    <button
+                      className="facts-list__inline-action"
+                      type="button"
+                      onClick={() => {
+                        selectTab("seed-lots");
+                      }}
+                    >
+                      {t("orderScreen.viewPhysicalSeedLots")}
+                    </button>
+                  </span>
+                ) : (
+                  <span>{t("orderScreen.noPhysicalSeedLotsAre")}</span>
+                ),
+              },
+              {
+                id: "notes",
+                label: t("orderScreen.notes"),
+                value: order.notes ? (
+                  <span className="preserve-lines">{order.notes}</span>
+                ) : (
+                  <NotRecordedInline
+                    onAction={() => {
+                      onEdit(null);
+                    }}
+                  />
+                ),
+              },
+            ]}
+          />
         </div>
       )}
       {tab === "seed-lots" && (
@@ -567,77 +534,86 @@ function OrderDetailView({
           role="tabpanel"
           aria-labelledby="tab-seed-lots"
         >
-          <section
-            className="order-fact-group"
-            aria-labelledby="order-lots-title"
-          >
-            <h4 id="order-lots-title">
+          <section aria-labelledby="order-lots-title">
+            <h2 id="order-lots-title" className="sr-only">
               {t("orderScreen.physicalSeedLotsSeedLotsTotal", {
                 seed_lots_total: String(order.seed_lots_total),
               })}
-            </h4>
-            <p className="field-help">
-              {t("orderScreen.eachLotRemainsIndependentLink")}
-            </p>
-            {order.seed_lots_total === 0 ? (
-              <DetailEmptyState>
-                {t("orderScreen.noSeedLotsLinkedYet")}
-              </DetailEmptyState>
-            ) : (
-              <>
-                <div className="card-grid">
-                  {order.seed_lots.map((lot) => (
-                    <CollectionCard
-                      key={lot.id}
-                      eyebrow={t("orderScreen.seedlot")}
-                      title={seedLotTitle(lot)}
-                      href={`#/seeds/${lot.id}`}
-                    >
-                      <p>
-                        <a href={`#/identities/${lot.botanical_identity.id}`}>
-                          {seedLotTitle(lot) ===
-                          lot.botanical_identity.display_label
-                            ? t("orderScreen.viewBotanicalIdentity")
-                            : lot.botanical_identity.display_label}
-                        </a>
-                      </p>
-                      <p>
-                        {lot.acquisition_date
-                          ? t("orderScreen.acquiredOn", {
-                              date: orderDate(lot.acquisition_date),
-                            })
-                          : t("orderScreen.acquisitionDateUnknown")}{" "}
-                        · {lifecycleLabels[lot.lifecycle] ?? lot.lifecycle}
-                      </p>
-                    </CollectionCard>
-                  ))}
-                </div>
-                <div className="actions">
-                  {lotOffset > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onLotOffset(
-                          Math.max(0, lotOffset - order.seed_lots_limit),
-                        );
-                      }}
-                    >
-                      {t("orderScreen.previousSeedLots")}
-                    </button>
-                  )}
-                  {lotOffset + order.seed_lots.length <
-                    order.seed_lots_total && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onLotOffset(lotOffset + order.seed_lots_limit);
-                      }}
-                    >
-                      {t("orderScreen.nextSeedLots")}
-                    </button>
-                  )}
-                </div>
-              </>
+            </h2>
+            <RecordTable
+              summary={t("orderScreen.physicalSeedLotsSeedLotsTotal", {
+                seed_lots_total: String(order.seed_lots_total),
+              })}
+              emptyMessage={t("orderScreen.noSeedLotsLinkedYet")}
+              rows={order.seed_lots}
+              getStatus={(lot) => lot.lifecycle}
+              columns={[
+                {
+                  id: "lot",
+                  header: t("orderScreen.seedlot"),
+                  render: (lot) => (
+                    <a href={`#/seeds/${lot.id}`}>{seedLotTitle(lot)}</a>
+                  ),
+                },
+                {
+                  id: "identity",
+                  header: t("orderScreen.botanicalIdentity"),
+                  render: (lot) => (
+                    <a href={`#/identities/${lot.botanical_identity.id}`}>
+                      {seedLotTitle(lot) ===
+                      lot.botanical_identity.display_label
+                        ? t("orderScreen.viewBotanicalIdentity")
+                        : lot.botanical_identity.display_label}
+                    </a>
+                  ),
+                },
+                {
+                  id: "acquired",
+                  header: t("orderScreen.acquired"),
+                  render: (lot) =>
+                    lot.acquisition_date
+                      ? orderDate(lot.acquisition_date)
+                      : t("orderScreen.acquisitionDateUnknown"),
+                },
+                {
+                  id: "status",
+                  header: t("orderScreen.status"),
+                  render: (lot) => (
+                    <LifecycleStatus state={lot.lifecycle}>
+                      {lifecycleLabels[lot.lifecycle] ?? lot.lifecycle}
+                    </LifecycleStatus>
+                  ),
+                },
+              ]}
+            />
+            {(lotOffset > 0 ||
+              lotOffset + order.seed_lots.length < order.seed_lots_total) && (
+              <div className="actions" style={{ marginTop: "var(--space-3)" }}>
+                {lotOffset > 0 && (
+                  <button
+                    type="button"
+                    className="button--secondary"
+                    onClick={() => {
+                      onLotOffset(
+                        Math.max(0, lotOffset - order.seed_lots_limit),
+                      );
+                    }}
+                  >
+                    {t("orderScreen.previousSeedLots")}
+                  </button>
+                )}
+                {lotOffset + order.seed_lots.length < order.seed_lots_total && (
+                  <button
+                    type="button"
+                    className="button--secondary"
+                    onClick={() => {
+                      onLotOffset(lotOffset + order.seed_lots_limit);
+                    }}
+                  >
+                    {t("orderScreen.nextSeedLots")}
+                  </button>
+                )}
+              </div>
             )}
           </section>
         </div>
@@ -1233,8 +1209,8 @@ export function OrderScreen({
                 order={detail}
                 initialTab={initialTab}
                 headingRef={detailHeading}
-                onEdit={(event) => {
-                  startEdit(detail, event.currentTarget);
+                onEdit={(trigger) => {
+                  startEdit(detail, trigger);
                 }}
                 onLink={() => {
                   setLinking(true);

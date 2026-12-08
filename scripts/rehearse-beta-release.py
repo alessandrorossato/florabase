@@ -12,7 +12,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from beta_release import inputs, require_release_scope
+from beta_release import inputs, require_release_scope, require_upgrade_from
 
 _publisher_spec = importlib.util.spec_from_file_location(
     "publisher", Path(__file__).with_name("publish-beta-images.py")
@@ -112,6 +112,7 @@ def main() -> None:
             raise ValueError("--hosted requires the repository's GitHub-hosted rehearsal")
         locked = inputs(root, publication=True)
         require_release_scope(root, locked["version"])
+        require_upgrade_from(root, locked["version"])
         candidate = release_candidate(root, args.base, locked["version"])
         print(f"RELEASE CANDIDATE: {'yes' if candidate else 'no (published base version)'}")
         observation = verify_ghcr_read_only(locked, candidate)

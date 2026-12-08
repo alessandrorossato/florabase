@@ -464,9 +464,11 @@ test("compact attached media retains primary, metadata, details and explicit unl
   expect(
     screen.queryByText(/Saved copies load from Florabase/),
   ).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Add media" })).toBeVisible();
-  expect(screen.getByRole("button", { name: "Link existing" })).toBeVisible();
-  expect(screen.getByRole("button", { name: "External" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Choose file" })).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "Paste image link" }),
+  ).toBeVisible();
+  expect(screen.getByRole("button", { name: "From library" })).toBeVisible();
   expect(
     screen.getByRole("link", {
       name: "Open media details for Flowering specimen",
@@ -857,5 +859,69 @@ test("Take photo uses environment capture input and refuses unsupported types an
     expect(
       fetchMock.mock.calls.some(([u]) => urlOf(u).endsWith("/photos/local")),
     ).toBe(true);
+  });
+});
+
+test("compact drop zone validates dropped photos, preselects the dropped file, notifies on multiple drops, and uploads it on save", async () => {
+  const fetchMock = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation((input, init) => {
+      const url = requestPath(input);
+      if (url.endsWith("/photos/local") && init?.method === "POST") {
+        return Promise.resolve(json(photos[0], 201));
+      }
+      return Promise.resolve(json([]));
+    });
+
+  const user = userEvent.setup();
+  const { container } = render(
+    <AuthContext.Provider value={auth}>
+      <PhotosSection
+        target="seed_lot"
+        targetId={targetId}
+        targetLabel="Packet #1"
+        presentation="compact"
+      />
+    </AuthContext.Provider>,
+  );
+
+  await screen.findByText(/Drag photos here/i);
+  const dropzone = container.querySelector<HTMLElement>(".photos-dropzone");
+  if (!dropzone) throw new Error("Expected compact PhotosDropZone");
+
+  // Invalid file is rejected without opening the dialog
+  const invalid = new File(["heic"], "bad.heic", { type: "image/heic" });
+  fireEvent.drop(dropzone, { dataTransfer: { files: [invalid] } });
+  expect(screen.getByRole("alert")).toHaveTextContent(/JPEG, PNG, and WebP/i);
+  expect(
+    screen.queryByRole("dialog", { name: "Add new media" }),
+  ).not.toBeInTheDocument();
+
+  // Multiple valid files: selects first, shows notice about the rest, opens editor
+  const first = new File(["jpg-1"], "packet-front.jpg", { type: "image/jpeg" });
+  const second = new File(["jpg-2"], "packet-back.jpg", { type: "image/jpeg" });
+  fireEvent.drop(dropzone, { dataTransfer: { files: [first, second] } });
+
+  const dialog = await screen.findByRole("dialog", { name: "Add new media" });
+  expect(
+    within(dialog).getByText("Selected photo: packet-front.jpg"),
+  ).toBeVisible();
+  expect(
+    screen.getByText(/Selected packet-front\.jpg\. 1 other dropped file/i),
+  ).toBeVisible();
+
+  await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+  await waitFor(() => {
+    const uploadCall = fetchMock.mock.calls.find(
+      ([input, init]) =>
+        requestPath(input).endsWith("/photos/local") && init?.method === "POST",
+    );
+    expect(uploadCall).toBeDefined();
+    const body = uploadCall?.[1]?.body;
+    expect(body).toBeInstanceOf(FormData);
+    const uploaded = (body as FormData).get("file");
+    expect(uploaded).toBeInstanceOf(File);
+    expect((uploaded as File).name).toBe("packet-front.jpg");
   });
 });

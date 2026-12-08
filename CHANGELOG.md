@@ -5,6 +5,64 @@ Notable changes to Florabase, newest first. Versions follow the
 [docs/progress.md](docs/progress.md); this file lists what an operator of an installation needs
 to know.
 
+## v0.1.0-beta.13 — 2026-12-07
+
+Prerelease of the private beta series: changes since `v0.1.0-beta.12`. One database migration
+(Alembic `20261129_0054` → `20261205_0055`: `20261205_0055_field_captures`), applied automatically
+on start. PostgreSQL stays `18.6-alpine-florabase.7` (unchanged), and `compose.yaml` is unchanged
+(still `:latest` tags). Take `compose.yaml` from the `v0.1.0-beta.13` tag, not from `main`.
+
+**Upgrading from `v0.1.0-beta.12`:** take a paired backup first (this release applies 1 database
+migration), then run an update (pull and redeploy) in your Compose manager; it pulls the new
+`:latest` `backend` and `frontend` images. Because the Alembic revision changes, the first start
+writes and verifies an automatic pre-upgrade dump and applies 1 migration. This release fixes the
+`v0.1.0-beta.12` upgrade-guard issue (`release-upgrade-from.json` now matches `v0.1.0-beta.12` /
+`20261129_0054`); **anyone who used the temporary bind-mount of `release-upgrade-from.json` must
+remove it before upgrading**. Your existing `compose.yaml` keeps working unchanged, and no new host
+folders, volume mounts or settings are required. Android: update the app from the GitHub Release
+(Obtainium with prereleases included), and **update the server first** — older servers hide the
+field features in the app.
+
+### Added
+
+- **Field capture and drafts (`FIELD-CAPTURE-001`):** record new material in the field with a
+  photo, GPS coordinates and date, save unfinished entries with **Save for later** to finish in
+  **To complete**, launch directly from the Android **Field capture** shortcut, or use **Take
+  photo** after a QR label scan. `/api/v1/system/info` now advertises server capabilities so the
+  Android app hides field features on older servers. Location metadata is removed from photos when
+  the server receives them. See [docs/features/collection/field-capture.md](docs/features/collection/field-capture.md).
+- **Offline capture queue (`FIELD-OUTBOX-001`):** **Waiting to send** queues field captures and
+  drafts locally when offline and sends them automatically once connectivity returns. The offline
+  queue works in the Android app and in an already-open browser tab only.
+- **Bulk taxonomy recheck (`TAXONOMY-004`):** **Recheck all** rechecks botanical identities in bulk
+  against your local reference index, alongside single-species **Recheck** on botanical identity
+  detail pages.
+
+### Changed
+
+- **Redesigned record detail pages (`UI-POLISH-008`):** Collection, Sourcing and Botanical identity
+  detail pages are redesigned with a compact header, a single **Actions** menu (with the delete
+  buttons moved inside **Actions**), structured **Overview / Activity / Photos / …** tabs, a photos
+  drop zone, single-species **Recheck**, and a **Maps** tab that loads local data without remote
+  calls on open. The **Journal** tab is renamed **Activity**; old `?tab=` links still work.
+- **Dependency updates (`DEPS-2026-12`):** updated backend dependencies (FastAPI, uvicorn, httpx,
+  ruff, setuptools) and frontend development dependencies (Dependabot #249, #235, #219).
+- **Release rehearsal (`REHEARSAL-PG-001`):** the release rehearsal now reuses the already-published
+  PostgreSQL image (`18.6-alpine-florabase.7`) instead of rebuilding it on every PR, paired with a
+  weekly informational reproducibility workflow.
+
+### Fixed
+
+- **Upgrade guard declaration:** updated `backend/alembic/release-upgrade-from.json` to
+  `0.1.0-beta.12` (`20261129_0054`) so upgrades from `v0.1.0-beta.12` are accepted automatically,
+  and added a fail-closed release guard (`beta_release.py upgrade-from`) in preflight, rehearsal
+  and publication so it cannot go stale again.
+
+### Security
+
+- **Photo location metadata stripped (`FIELD-CAPTURE-001`):** location metadata (GPS EXIF) is
+  removed from photos when the server receives them.
+
 ## v0.1.0-beta.12 — 2026-12-05
 
 Prerelease of the private beta series: changes since `v0.1.0-beta.11`. Four database migrations

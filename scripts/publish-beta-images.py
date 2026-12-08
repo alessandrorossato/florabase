@@ -38,10 +38,12 @@ from beta_release import (
     prepare_release_assets,
     promote_image,
     read,
+    registry_record,
     release_asset_inventory,
     release_attestation_inputs,
     release_finalization_inputs,
     require_remote_release_tag,
+    require_upgrade_from,
     run,
     run_artifact_smoke,
     run_smoke_process,
@@ -65,19 +67,28 @@ MANIFEST_MEDIA_TYPES = (
 ABSENT_CODES = {"MANIFEST_UNKNOWN", "NAME_UNKNOWN"}
 
 
-def registry_token(repository: str, actor: str, secret: str, actions: str = "pull,push") -> str:
-    """Exchange the workflow credential for a registry token scoped to this repository.
+def registry_token(
+    repository: str, actor: str = "", secret: str = "", actions: str = "pull,push"
+) -> str:
+    """Exchange credentials (or anonymous pull-only scope) for a registry token.
 
     The pull,push scope is the one a push itself requests, so a package that does not exist yet
     is still authorized; the token is only used for read requests here.
     """
+    if bool(actor) != bool(secret):
+        raise ValueError("registry credentials require both actor and secret")
+    if not actor and actions != "pull":
+        raise ValueError("anonymous registry token requests are restricted to pull scope")
     query = urllib.parse.urlencode(
         {"service": REGISTRY, "scope": "repository:" + repository + ":" + actions}
     )
-    basic = base64.b64encode((actor + ":" + secret).encode()).decode()
+    headers: dict[str, str] = {}
+    if actor:
+        basic = base64.b64encode((actor + ":" + secret).encode()).decode()
+        headers["Authorization"] = "Basic " + basic
     request = urllib.request.Request(
         "https://" + REGISTRY + "/token?" + query,
-        headers={"Authorization": "Basic " + basic},
+        headers=headers,
     )
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
@@ -99,8 +110,8 @@ def registry_token(repository: str, actor: str, secret: str, actions: str = "pul
 def published_digest(
     repository: str,
     tag: str,
-    actor: str,
-    secret: str,
+    actor: str = "",
+    secret: str = "",
     actions: str = "pull,push",
 ) -> str | None:
     """Return the published index/manifest digest, or None only for a definite absence.
@@ -108,7 +119,9 @@ def published_digest(
     Every other outcome (authorization, availability, network, malformed or inconsistent
     responses) raises, so an ambiguous lookup can never be mistaken for an unpublished tag.
     """
-    if not re.fullmatch(r"[a-z0-9_./-]+", repository) or not re.fullmatch(r"[\w.-]+", tag):
+    if not re.fullmatch(r"[a-z0-9_./-]+", repository) or not re.fullmatch(
+        r"(?:[\w.-]+|sha256:[a-f0-9]{64})", tag
+    ):
         raise ValueError("invalid registry reference")
     token = registry_token(repository, actor, secret, actions)
     return lookup_manifest("https://" + REGISTRY, repository, tag, token)
@@ -312,6 +325,75 @@ def inspect_versions(lookup: RegistryLookup, version: str, pg: dict[str, Any]) -
     return published is not None
 
 
+def published_postgres_status(lookup: RegistryLookup, pg: dict[str, Any]) -> bool:
+    """Check whether the pinned PostgreSQL version is already published in GHCR.
+
+    Returns False only on a definite absence of the version tag. Any registry/network
+    error, digest mismatch, or missing pinned digest fails closed.
+    """
+    pg_repo = pg["repository"].removeprefix(REGISTRY + "/")
+    tag_digest = lookup(pg_repo, pg["version"])
+    if tag_digest is None:
+        return False
+    if tag_digest != pg["index_digest"]:
+        raise ValueError(
+            f"published PostgreSQL tag {pg['version']} digest {tag_digest} "
+            f"differs from pinned {pg['index_digest']}"
+        )
+    by_digest = lookup(pg_repo, pg["index_digest"])
+    if by_digest is None:
+        raise ValueError(
+            f"pinned PostgreSQL digest {pg['index_digest']} not found in {REGISTRY} "
+            f"while {pg['version']} is published"
+        )
+    if by_digest != pg["index_digest"]:
+        raise ValueError(
+            f"published PostgreSQL digest {by_digest} differs from pinned {pg['index_digest']}"
+        )
+    return True
+
+
+def copy_published_postgres(
+    source: str, destination: str, pg: dict[str, Any], registry_host: str
+) -> None:
+    """Copy a published PostgreSQL index by digest into a disposable registry and verify pins."""
+    subprocess.run(
+        [
+            "docker",
+            "buildx",
+            "imagetools",
+            "create",
+            "--prefer-index=false",
+            "--tag",
+            destination,
+            source,
+        ],
+        check=True,
+    )
+    copied = json.loads(
+        run(
+            "docker",
+            "buildx",
+            "imagetools",
+            "inspect",
+            destination,
+            "--format",
+            "{{json .Manifest}}",
+        )
+    )
+    if copied.get("digest") != pg["index_digest"]:
+        raise ValueError(
+            f"copied PostgreSQL index digest {copied.get('digest')} != pinned {pg['index_digest']}"
+        )
+    dest_repo = destination.rsplit(":", 1)[0]
+    record = registry_record(
+        f"{dest_repo}@{pg['index_digest']}", "linux/amd64", registry_host=registry_host
+    )
+    for field in ("index_digest", "platform_digest"):
+        if record[field] != pg[field]:
+            raise ValueError(f"published PostgreSQL {field} {record[field]} != pinned {pg[field]}")
+
+
 def copy_smoke_artifact(root: Path, artifact: Path, manifest_path: Path) -> None:
     artifact.mkdir()
     for name in (
@@ -381,6 +463,7 @@ def run_pipeline(
     output: Path,
     remote_lookup: RegistryLookup | None = None,
     remote_gate: Callable[[], None] | None = None,
+    upstream_postgres_lookup: RegistryLookup | None = None,
 ) -> Publication:
     """Share the full pre-promotion path. Without protected callbacks, all writes are local."""
     publication = Publication(output)
@@ -390,6 +473,7 @@ def run_pipeline(
     with ExitStack() as resources:
         with publication.stage("PREPARE"):
             locked = inputs(root, publication=True)
+            require_upgrade_from(root, locked["version"])
             sha = run("git", "rev-parse", "HEAD")
             if run("git", "status", "--porcelain"):
                 raise ValueError("release preparation requires a clean source tree")
@@ -410,6 +494,7 @@ def run_pipeline(
                 )
             assets.mkdir()
             check_toolchain()
+        rehearsal_postgres_published = False
         with publication.stage("VALIDATE"):
             if remote_lookup is None:
                 host, _ = resources.enter_context(disposable_registry(root))
@@ -418,24 +503,44 @@ def run_pipeline(
                     return lookup_manifest("http://" + host, repository, tag)
 
                 lookup: RegistryLookup = local_lookup
+                pg_lookup = upstream_postgres_lookup or (
+                    lambda repository, ref: published_digest(repository, ref, actions="pull")
+                )
             else:
                 host = REGISTRY
                 lookup = remote_lookup
+                pg_lookup = None
             if remote_gate is not None:
                 remote_gate()
             postgres_published = inspect_versions(lookup, version, pg)
             if remote_lookup is None and postgres_published:
-                raise ValueError(
-                    "disposable registry must exercise first-time PostgreSQL publication"
-                )
-            state.update(registry=host, postgres_preexisting=postgres_published)
+                raise ValueError("disposable registry must start without a PostgreSQL version tag")
+            if remote_lookup is None and pg_lookup is not None:
+                rehearsal_postgres_published = published_postgres_status(pg_lookup, pg)
+            state.update(
+                registry=host,
+                postgres_preexisting=postgres_published,
+                postgres_published_upstream=rehearsal_postgres_published
+                if remote_lookup is None
+                else postgres_published,
+            )
 
         with publication.stage("CANDIDATES"):
             builder = resources.enter_context(pinned_builder(locked["buildkit"], host))
             pg_repository = host + "/" + pg["repository"].removeprefix(REGISTRY + "/")
-            if not postgres_published:
-                # Both modes build into a separate scratch registry, prove the pin, then copy
-                # the exact index to a candidate tag in the destination registry.
+            if remote_lookup is None and rehearsal_postgres_published:
+                # Rehearsal of an already-published PostgreSQL version copies the exact
+                # published index by digest into the disposable registry and verifies both
+                # pinned digests without rebuilding.
+                copy_published_postgres(
+                    f"{pg['repository']}@{pg['index_digest']}",
+                    pg_repository + ":candidate-" + builder,
+                    pg,
+                    host,
+                )
+            elif not postgres_published:
+                # Unpublished PostgreSQL version: build into a separate scratch registry, prove
+                # the pin, then copy the exact index to a candidate tag in the destination.
                 with disposable_registry(root) as (_, port):
                     local_postgres_identity(
                         root,

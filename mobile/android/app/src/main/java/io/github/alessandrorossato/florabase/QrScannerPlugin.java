@@ -30,16 +30,17 @@ import com.getcapacitor.annotation.PermissionCallback;
 )
 public class QrScannerPlugin extends Plugin {
 
-    /** Fixed launcher-shortcut action: opens the scanner, never carries a URL or data. */
+    /** Fixed launcher-shortcut actions: never carry a URL or data. */
     static final String ACTION_SCAN_LABEL = "io.github.alessandrorossato.florabase.SCAN_LABEL";
+    static final String ACTION_FIELD_CAPTURE = "io.github.alessandrorossato.florabase.FIELD_CAPTURE";
 
-    private boolean pendingLaunchScan = false;
+    private String pendingLaunchAction = null;
 
     @Override
     public void load() {
         Activity activity = getActivity();
-        if (activity != null && takeScanAction(activity.getIntent())) {
-            // Do not re-trigger the scanner if the activity is recreated with the same intent.
+        if (activity != null && takeLaunchAction(activity.getIntent()) != null) {
+            // Do not re-trigger the shortcut action if the activity is recreated with the same intent.
             activity.setIntent(new Intent(Intent.ACTION_MAIN));
         }
     }
@@ -47,28 +48,37 @@ public class QrScannerPlugin extends Plugin {
     @Override
     protected void handleOnNewIntent(Intent intent) {
         super.handleOnNewIntent(intent);
-        if (takeScanAction(intent)) {
+        String action = takeLaunchAction(intent);
+        if (action != null) {
             JSObject data = new JSObject();
-            data.put("action", "scan");
+            data.put("action", action);
             notifyListeners("launchAction", data);
         }
     }
 
-    private boolean takeScanAction(Intent intent) {
-        if (intent != null && ACTION_SCAN_LABEL.equals(intent.getAction())) {
-            pendingLaunchScan = true;
-            return true;
+    private String takeLaunchAction(Intent intent) {
+        if (intent == null) {
+            return null;
         }
-        return false;
+        String intentAction = intent.getAction();
+        if (ACTION_SCAN_LABEL.equals(intentAction)) {
+            pendingLaunchAction = "scan";
+            return "scan";
+        }
+        if (ACTION_FIELD_CAPTURE.equals(intentAction)) {
+            pendingLaunchAction = "field_capture";
+            return "field_capture";
+        }
+        return null;
     }
 
-    /** Returns {action: "scan"} once after the "Scan label" shortcut opened the app, else {}. */
+    /** Returns {action: "scan" | "field_capture"} once after a launcher shortcut opened the app, else {}. */
     @PluginMethod
     public void consumeLaunchAction(PluginCall call) {
         JSObject result = new JSObject();
-        if (pendingLaunchScan) {
-            pendingLaunchScan = false;
-            result.put("action", "scan");
+        if (pendingLaunchAction != null) {
+            result.put("action", pendingLaunchAction);
+            pendingLaunchAction = null;
         }
         call.resolve(result);
     }

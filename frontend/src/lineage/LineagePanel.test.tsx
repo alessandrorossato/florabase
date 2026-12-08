@@ -84,20 +84,21 @@ afterEach(() => {
 test("recorded ancestry keeps reversed ancestors explicit and correctly linked", async () => {
   serve(() => Promise.resolve(extracted));
   renderWithAuth(<LineagePanel kind="plants" id="extracted" />);
-  const path = await screen.findByRole("list", {
-    name: "Recorded upstream path",
-  });
-  const nodes = within(path).getAllByRole("listitem");
-  expect(nodes).toHaveLength(4);
-  expect(within(nodes[2]).getByText(/^reversed$/i)).toBeInTheDocument();
-  expect(within(nodes[1]).getByText(/^reversed$/i)).toBeInTheDocument();
-  expect(within(nodes[0]).getByText("exhausted")).toBeInTheDocument();
+  const ancestors = await screen.findByLabelText("Ancestors");
+  const links = within(ancestors).getAllByRole("link");
+  expect(links).toHaveLength(3);
+  expect(within(links[0]).getByText("exhausted")).toBeInTheDocument();
+  expect(within(links[1]).getByText(/^reversed$/i)).toBeInTheDocument();
+  expect(within(links[2]).getByText(/^reversed$/i)).toBeInTheDocument();
+  expect(links[2]).toHaveAttribute(
+    "href",
+    "#/plant-groups/original?tab=lineage",
+  );
+  const current = screen.getByLabelText("This record");
+  expect(within(current).getByText("Individual")).toBeInTheDocument();
   expect(
-    within(nodes[2]).getByRole("link", { name: /Original group/ }),
-  ).toHaveAttribute("href", "#/plant-groups/original?tab=lineage");
-  expect(
-    within(nodes[3]).getByRole("link", { name: /This Plant.*Individual/ }),
-  ).toHaveAttribute("aria-current", "page");
+    current.querySelector('[aria-current="location"]'),
+  ).toBeInTheDocument();
   expect(
     screen.queryByText(/How this path is recorded/),
   ).not.toBeInTheDocument();
@@ -163,10 +164,9 @@ test.each([false, true])(
       expect(
         await screen.findByRole("link", { name: /Original group/ }),
       ).toHaveAttribute("href", "#/plant-groups/original?tab=lineage");
-      expect(screen.getAllByRole("listitem")).toHaveLength(2);
       expect(
-        screen.getByRole("link", { name: /This Seed lot/ }),
-      ).toHaveAttribute("aria-current", "page");
+        within(screen.getByLabelText("This record")).getByText(/This Seed lot/),
+      ).toBeInTheDocument();
     } else {
       expect(await screen.findByText("No recorded lineage.")).toBeVisible();
       expect(screen.queryByRole("list")).not.toBeInTheDocument();
@@ -196,19 +196,17 @@ test.each(["plant", "plant_group"] as const)(
         id="extracted"
       />,
     );
-    const list = await screen.findByRole("list", {
-      name: "Recorded upstream path",
-    });
-    const nodes = within(list).getAllByRole("listitem");
-    expect(nodes.map((n) => n.textContent)).toEqual([
+    const ancestors = await screen.findByLabelText("Ancestors");
+    const links = within(ancestors).getAllByRole("link");
+    expect(links.map((n) => n.textContent)).toEqual([
       expect.stringContaining("Packet"),
       expect.stringContaining("Original sowing"),
-      expect.stringContaining("Current record"),
     ]);
-    expect(within(nodes[2]).getByRole("link")).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    const current = screen.getByLabelText("This record");
+    expect(current).toHaveTextContent("Current record");
+    expect(
+      current.querySelector('[aria-current="location"]'),
+    ).toBeInTheDocument();
     expect(
       screen.queryByText("Same botanical identity"),
     ).not.toBeInTheDocument();
@@ -231,31 +229,17 @@ test("a Seed lot that starts its line shows what was recorded from it", async ()
     [sowing("s0", "Spring tray", 2), sowing("s1", "Autumn tray", 0)],
   );
   renderWithAuth(<LineagePanel kind="seed-lots" id="packet" />);
-  const next = await screen.findByRole("region", {
-    name: "Recorded from this record",
-  });
+  const next = await screen.findByLabelText("Derivatives");
   expect(
-    within(next).getByRole("heading", {
-      level: 4,
-      name: "Recorded from this record",
-    }),
-  ).toBeVisible();
-  expect(
-    screen.getByText("No recorded source: this record starts its line."),
+    within(screen.getByLabelText("Ancestors")).getByText("Origin not recorded"),
   ).toBeVisible();
   expect(screen.queryByText("No recorded lineage.")).not.toBeInTheDocument();
-  const items = within(next).getAllByRole("listitem");
+  const items = within(next).getAllByRole("link");
   expect(items).toHaveLength(2);
-  expect(within(items[0]).getByText("sown as")).toBeVisible();
-  expect(
-    within(items[0]).getByRole("link", { name: "Spring tray" }),
-  ).toHaveAttribute("href", "#/sowings/s0?tab=lineage");
-  expect(
-    within(items[0]).getByRole("link", { name: "2 recorded from it" }),
-  ).toHaveAttribute("href", "#/lineage/sowing/s0");
-  expect(
-    within(items[1]).queryByText(/recorded from it/),
-  ).not.toBeInTheDocument();
+  expect(items[0]).toHaveTextContent(/Spring tray/);
+  expect(items[0]).toHaveAttribute("href", "#/sowings/s0?tab=lineage");
+  expect(items[0]).toHaveTextContent(/2 recorded from it/);
+  expect(items[1]).not.toHaveTextContent(/recorded from it/);
   expect(request).toHaveBeenCalledWith(
     "/api/v1/lineage/seed_lot/packet/children?offset=0&limit=25",
     expect.objectContaining({ signal: expect.any(AbortSignal) as unknown }),
@@ -284,19 +268,15 @@ test("a failed descendants request keeps the loaded upstream path and retries on
         : Promise.resolve(page([sowingNode(1)])),
   );
   renderWithAuth(<LineagePanel kind="plants" id="extracted" />);
-  expect(
-    await screen.findByRole("list", { name: "Recorded upstream path" }),
-  ).toBeVisible();
+  expect(await screen.findByLabelText("Ancestors")).toBeVisible();
   expect(screen.getByRole("alert")).toHaveTextContent(
     "could not load what was recorded from this record",
   );
   fail = false;
   screen.getByRole("button", { name: "Retry recorded descendants" }).click();
-  expect(await screen.findByRole("link", { name: "Tray 1" })).toBeVisible();
+  expect(await screen.findByRole("link", { name: /Tray 1/ })).toBeVisible();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-  expect(
-    screen.getByRole("list", { name: "Recorded upstream path" }),
-  ).toBeVisible();
+  expect(screen.getByLabelText("Ancestors")).toBeVisible();
 });
 
 test("more descendants than the first page point to the explorer", async () => {
@@ -313,6 +293,6 @@ test("more descendants than the first page point to the explorer", async () => {
   renderWithAuth(<LineagePanel kind="plants" id="extracted" />);
   expect(await screen.findByText(/Showing 25 of 31/)).toBeVisible();
   expect(
-    screen.getAllByRole("link", { name: "Explore material ancestry" })[1],
+    screen.getByRole("link", { name: "Explore material ancestry" }),
   ).toHaveAttribute("href", "#/lineage/plant/extracted");
 });

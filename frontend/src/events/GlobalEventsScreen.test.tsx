@@ -75,7 +75,7 @@ afterEach(() => {
 test("Journal uses compact header and toolbar with authored content and source links", async () => {
   mount();
   expect(
-    screen.getByRole("heading", { name: "Journal", level: 2 }),
+    screen.getByRole("heading", { name: "Journal", level: 1 }),
   ).toBeVisible();
   const toolbar = screen.getByRole("group", { name: "Journal toolbar" });
   expect(

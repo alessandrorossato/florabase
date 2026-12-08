@@ -1247,6 +1247,7 @@ class ReleaseTests(unittest.TestCase):
                     patch.dict(os.environ, environment, clear=True),
                     patch.object(sys, "argv", ["publish", "--output", str(target)]),
                     patch.object(publisher, "check_toolchain"),
+                    patch.object(publisher, "require_upgrade_from") as upgrade_guard,
                     patch.object(
                         publisher,
                         "disposable_registry",
@@ -1275,6 +1276,7 @@ class ReleaseTests(unittest.TestCase):
                 ):
                     with self.assertRaisesRegex(ValueError, "fixture gate blocked"):
                         publisher.main()
+                    upgrade_guard.assert_called_once_with(ROOT, inputs(ROOT)["version"])
                     self.assertEqual(
                         read(target / "diagnostics/publication-state.json")["stages"][phase][
                             "status"
@@ -2449,6 +2451,7 @@ class RegistryPreflightTests(unittest.TestCase):
             patch.dict(os.environ, environment, clear=True),
             patch.object(sys, "argv", ["publish", "--output", str(target)]),
             patch.object(publisher, "check_toolchain"),
+            patch.object(publisher, "require_upgrade_from") as upgrade_guard,
             patch.object(
                 publisher,
                 "disposable_registry",
@@ -2469,6 +2472,7 @@ class RegistryPreflightTests(unittest.TestCase):
             self.assertRaises(ValueError) as raised,
         ):
             publisher.main()
+        upgrade_guard.assert_called_once_with(ROOT, inputs(ROOT)["version"])
         self.raised = str(raised.exception)
         return commands, rebuild, target
 
@@ -2600,6 +2604,7 @@ class SharedPublicationTests(unittest.TestCase):
         with (
             patch.object(publisher, "run", side_effect=cli),
             patch.object(publisher, "check_toolchain"),
+            patch.object(publisher, "require_upgrade_from") as upgrade_guard,
             patch.object(publisher, "disposable_registry", return_value=nullcontext((host, 5055))),
             patch.object(publisher, "pinned_builder", return_value=nullcontext("fixture")),
             patch.object(
@@ -2636,12 +2641,15 @@ class SharedPublicationTests(unittest.TestCase):
 
             commands.side_effect = docker_only
             if fault is None:
-                publisher.run_pipeline(ROOT, output)
+                publisher.run_pipeline(ROOT, output, upstream_postgres_lookup=lambda _r, _t: None)
                 self.assertEqual(promotion.call_count, 6)
             else:
                 with self.assertRaises(ValueError):
-                    publisher.run_pipeline(ROOT, output)
+                    publisher.run_pipeline(
+                        ROOT, output, upstream_postgres_lookup=lambda _r, _t: None
+                    )
                 self.assertEqual(promotion.call_count, 2 if fault == "promotion" else 0)
+            upgrade_guard.assert_called_once_with(ROOT, value["version"])
 
         state = read(output / "diagnostics/publication-state.json")
         self.assertTrue(
@@ -2801,6 +2809,320 @@ class SharedPublicationTests(unittest.TestCase):
             )
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("dev tools in runtime image: pytest", result.stderr)
+
+    def test_rehearsal_published_postgres_copies_without_rebuild(self) -> None:
+        pg = read(ROOT / "release/inputs.json")["postgresql"]
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary) / "output"
+            with (
+                patch.object(publisher, "copy_published_postgres") as copy_pg,
+                patch.object(publisher, "local_postgres_identity") as build_pg,
+            ):
+                # Rehearsal mode (remote_lookup=None) with published GHCR digest
+                # uses copy_published_postgres and never rebuilds.
+                def upstream_lookup(_repo: str, _ref: str) -> str | None:
+                    return str(pg["index_digest"])
+
+                # Intercept after CANDIDATES by failing at SCAN/SMOKE pull so we
+                # exercise VALIDATE + CANDIDATES without needing Docker.
+                def cli(*args: str) -> str:
+                    return {"rev-parse": "0" * 40, "status": "", "show": "1762387200"}[args[1]]
+
+                with (
+                    patch.object(publisher, "check_toolchain"),
+                    patch.object(publisher, "require_upgrade_from") as upgrade_guard,
+                    patch.object(publisher, "run", side_effect=cli),
+                    patch.object(publisher, "disposable_registry") as disp_reg,
+                    patch.object(publisher, "pinned_builder") as pin_b,
+                    patch.object(publisher, "lookup_manifest", return_value=None),
+                    patch.object(
+                        publisher,
+                        "build_application_image",
+                        side_effect=RuntimeError("stop-after-pg"),
+                    ),
+                ):
+                    disp_reg.return_value.__enter__.return_value = ("127.0.0.1:5000", 5000)
+                    pin_b.return_value.__enter__.return_value = "beta-test"
+                    with self.assertRaisesRegex(RuntimeError, "stop-after-pg"):
+                        publisher.run_pipeline(
+                            ROOT, output, upstream_postgres_lookup=upstream_lookup
+                        )
+                    upgrade_guard.assert_called_once_with(ROOT, inputs(ROOT)["version"])
+                copy_pg.assert_called_once()
+                build_pg.assert_not_called()
+                state = read(output / "diagnostics/publication-state.json")
+                self.assertTrue(state["postgres_published_upstream"])
+
+    def test_rehearsal_absent_postgres_rebuilds_and_compares(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary) / "output"
+
+            def cli(*args: str) -> str:
+                return {"rev-parse": "0" * 40, "status": "", "show": "1762387200"}[args[1]]
+
+            with (
+                patch.object(publisher, "copy_published_postgres") as copy_pg,
+                patch.object(publisher, "local_postgres_identity") as build_pg,
+                patch.object(publisher, "check_toolchain"),
+                patch.object(publisher, "require_upgrade_from") as upgrade_guard,
+                patch.object(publisher, "run", side_effect=cli),
+                patch.object(publisher, "disposable_registry") as disp_reg,
+                patch.object(publisher, "pinned_builder") as pin_b,
+                patch.object(publisher, "lookup_manifest", return_value=None),
+                patch.object(
+                    publisher,
+                    "build_application_image",
+                    side_effect=RuntimeError("stop-after-pg"),
+                ),
+            ):
+                disp_reg.return_value.__enter__.return_value = ("127.0.0.1:5000", 5000)
+                pin_b.return_value.__enter__.return_value = "beta-test"
+                with self.assertRaisesRegex(RuntimeError, "stop-after-pg"):
+                    publisher.run_pipeline(
+                        ROOT, output, upstream_postgres_lookup=lambda _r, _t: None
+                    )
+            upgrade_guard.assert_called_once_with(ROOT, inputs(ROOT)["version"])
+            build_pg.assert_called_once()
+            copy_pg.assert_not_called()
+            state = read(output / "diagnostics/publication-state.json")
+            self.assertFalse(state["postgres_published_upstream"])
+
+    def test_rehearsal_ghcr_error_fails_closed_without_rebuild(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary) / "output"
+
+            def broken_ghcr(_repo: str, _ref: str) -> str | None:
+                raise ValueError("cannot determine whether ghcr.io exists (HTTP 503)")
+
+            def cli(*args: str) -> str:
+                return {"rev-parse": "0" * 40, "status": "", "show": "1762387200"}[args[1]]
+
+            with (
+                patch.object(publisher, "copy_published_postgres") as copy_pg,
+                patch.object(publisher, "local_postgres_identity") as build_pg,
+                patch.object(publisher, "check_toolchain"),
+                patch.object(publisher, "require_upgrade_from") as upgrade_guard,
+                patch.object(publisher, "run", side_effect=cli),
+                patch.object(publisher, "disposable_registry") as disp_reg,
+                patch.object(publisher, "lookup_manifest", return_value=None),
+            ):
+                disp_reg.return_value.__enter__.return_value = ("127.0.0.1:5000", 5000)
+                with self.assertRaisesRegex(ValueError, "HTTP 503"):
+                    publisher.run_pipeline(ROOT, output, upstream_postgres_lookup=broken_ghcr)
+            upgrade_guard.assert_called_once_with(ROOT, inputs(ROOT)["version"])
+            build_pg.assert_not_called()
+            copy_pg.assert_not_called()
+            state = read(output / "diagnostics/publication-state.json")
+            self.assertEqual(state["stages"]["VALIDATE"]["status"], "failed")
+
+    def test_rehearsal_published_postgres_digest_mismatch_fails_closed(self) -> None:
+        pg = read(ROOT / "release/inputs.json")["postgresql"]
+        wrong = "sha256:" + "f" * 64
+        # Case 1: version tag points to a different digest
+        with self.assertRaisesRegex(ValueError, "differs from pinned"):
+            publisher.published_postgres_status(lambda _r, _t: wrong, pg)
+        # Case 2: version tag matches, but pinned digest lookup returns None
+        with self.assertRaisesRegex(ValueError, "not found in ghcr.io"):
+            publisher.published_postgres_status(
+                lambda _r, ref: pg["index_digest"] if ref == pg["version"] else None, pg
+            )
+        # Case 3: copy_published_postgres rejects platform_digest mismatch
+        with (
+            patch.object(publisher.subprocess, "run"),
+            patch.object(publisher, "run", return_value=json.dumps({"digest": pg["index_digest"]})),
+            patch.object(
+                publisher,
+                "registry_record",
+                return_value={
+                    "reference": f"127.0.0.1:5000/repo@{pg['index_digest']}",
+                    "index_digest": pg["index_digest"],
+                    "platform_digest": wrong,
+                    "platform": "linux/amd64",
+                },
+            ),
+            self.assertRaisesRegex(ValueError, "platform_digest"),
+        ):
+            publisher.copy_published_postgres(
+                f"{pg['repository']}@{pg['index_digest']}",
+                "127.0.0.1:5000/repo:candidate-test",
+                pg,
+                "127.0.0.1:5000",
+            )
+
+    def test_postgres_reproducibility_workflow_is_informational_and_isolated(self) -> None:
+        workflow = (ROOT / ".github/workflows/postgres-reproducibility.yml").read_text()
+        self.assertIn("schedule:", workflow)
+        self.assertIn("workflow_dispatch:", workflow)
+        self.assertNotIn("pull_request:", workflow)
+        self.assertNotIn("push:", workflow)
+        self.assertNotIn("continue-on-error", workflow)
+        self.assertIn("--report-drift", workflow)
+
+
+class UpgradeFromGuardTests(unittest.TestCase):
+    def _init_repo(self, root: Path) -> None:
+        def git(*args: str) -> None:
+            subprocess.run(
+                ["git", "-C", str(root), *args],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+
+        git("init", "-b", "main")
+        git("config", "user.email", "test@localhost")
+        git("config", "user.name", "Test")
+        versions = root / "backend/alembic/versions"
+        versions.mkdir(parents=True)
+
+        # Commit 1 -> v0.1.0-beta.9 (head 20261101_0001)
+        (versions / "20261101_0001_init.py").write_text(
+            'revision: str = "20261101_0001"\ndown_revision: str | None = None\n'
+        )
+        git("add", ".")
+        git("commit", "-m", "beta.9")
+        git("tag", "-a", "v0.1.0-beta.9", "-m", "v0.1.0-beta.9")
+
+        # Commit 2 -> v0.1.0-beta.10 (head 20261110_0002) - tests numeric sorting (10 > 9)
+        (versions / "20261110_0002_second.py").write_text(
+            'revision: str = "20261110_0002"\ndown_revision: str | None = "20261101_0001"\n'
+        )
+        git("add", ".")
+        git("commit", "-m", "beta.10")
+        git("tag", "-a", "v0.1.0-beta.10", "-m", "v0.1.0-beta.10")
+
+        # Commit 3 -> v0.1.0-beta.12 (head 20261129_0054)
+        (versions / "20261129_0054_acquisitions.py").write_text(
+            'revision: str = "20261129_0054"\ndown_revision: str | None = "20261110_0002"\n'
+        )
+        git("add", ".")
+        git("commit", "-m", "beta.12")
+        git("tag", "-a", "v0.1.0-beta.12", "-m", "v0.1.0-beta.12")
+
+        # Commit 4 -> next migration (head 20261205_0055), not yet tagged
+        (versions / "20261205_0055_field_captures.py").write_text(
+            'revision: str = "20261205_0055"\ndown_revision: str | None = "20261129_0054"\n'
+        )
+        (root / "backend/alembic/release-upgrade-from.json").write_text(
+            json.dumps({"version": "0.1.0-beta.12", "alembic_head": "20261129_0054"}) + "\n"
+        )
+        git("add", ".")
+        git("commit", "-m", "beta.13 prep")
+
+    def test_accepts_matching_previous_beta_and_ignores_current_or_newer_tags(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self._init_repo(root)
+
+            result = beta_release.require_upgrade_from(root, "0.1.0-beta.13")
+            self.assertEqual(
+                result,
+                {
+                    "version": "0.1.0-beta.12",
+                    "tag": "v0.1.0-beta.12",
+                    "alembic_head": "20261129_0054",
+                },
+            )
+
+            # Even after v0.1.0-beta.13 is tagged on main, ordinary PRs at 0.1.0-beta.13 still
+            # compare against the newest tag strictly below 0.1.0-beta.13 (v0.1.0-beta.12).
+            subprocess.run(
+                ["git", "-C", str(root), "tag", "-a", "v0.1.0-beta.13", "-m", "v0.1.0-beta.13"],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(
+                beta_release.require_upgrade_from(root, "0.1.0-beta.13")["tag"],
+                "v0.1.0-beta.12",
+            )
+
+            # Numeric ordering: for 0.1.0-beta.11, newest tag below is beta.10 (not beta.9).
+            (root / "backend/alembic/release-upgrade-from.json").write_text(
+                json.dumps({"version": "0.1.0-beta.10", "alembic_head": "20261110_0002"}) + "\n"
+            )
+            self.assertEqual(
+                beta_release.require_upgrade_from(root, "0.1.0-beta.11")["tag"],
+                "v0.1.0-beta.10",
+            )
+
+            # 1.0.0-rc.1 compares against the newest published beta tag below it (beta.13).
+            (root / "backend/alembic/release-upgrade-from.json").write_text(
+                json.dumps({"version": "0.1.0-beta.13", "alembic_head": "20261205_0055"}) + "\n"
+            )
+            self.assertEqual(
+                beta_release.require_upgrade_from(root, "1.0.0-rc.1")["tag"],
+                "v0.1.0-beta.13",
+            )
+
+    def test_rejects_stale_version_or_mismatched_alembic_head(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self._init_repo(root)
+            upgrade_file = root / "backend/alembic/release-upgrade-from.json"
+
+            upgrade_file.write_text(
+                json.dumps({"version": "0.1.0-beta.6", "alembic_head": "20261110_0047"}) + "\n"
+            )
+            with self.assertRaisesRegex(ValueError, "does not match previous release tag"):
+                beta_release.require_upgrade_from(root, "0.1.0-beta.13")
+
+            upgrade_file.write_text(
+                json.dumps({"version": "0.1.0-beta.12", "alembic_head": "20261110_0002"}) + "\n"
+            )
+            with self.assertRaisesRegex(ValueError, "does not match Alembic head"):
+                beta_release.require_upgrade_from(root, "0.1.0-beta.13")
+
+            upgrade_file.unlink()
+            with self.assertRaisesRegex(ValueError, "missing upgrade-from declaration"):
+                beta_release.require_upgrade_from(root, "0.1.0-beta.13")
+
+    def test_fails_closed_when_tags_are_absent(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            subprocess.run(
+                ["git", "-C", str(root), "init", "-b", "main"],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            (root / "backend/alembic").mkdir(parents=True)
+            (root / "backend/alembic/release-upgrade-from.json").write_text(
+                json.dumps({"version": "0.1.0-beta.12", "alembic_head": "20261129_0054"}) + "\n"
+            )
+            with self.assertRaisesRegex(ValueError, "requires published v0.1.0-beta.N tags"):
+                beta_release.require_upgrade_from(root, "0.1.0-beta.13")
+
+    def test_release_workflows_fetch_tags_explicitly(self) -> None:
+        for path in (
+            ".github/workflows/beta-release-rehearsal.yml",
+            ".github/workflows/beta-images.yml",
+        ):
+            self.assertIn("fetch-tags: true", (ROOT / path).read_text(), path)
+
+    def test_run_pipeline_blocks_in_prepare_when_upgrade_from_guard_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary) / "output"
+            with (
+                patch.object(
+                    publisher,
+                    "require_upgrade_from",
+                    side_effect=ValueError("stale upgrade-from"),
+                ) as upgrade_guard,
+                patch.object(publisher, "disposable_registry") as disp_reg,
+                patch.object(publisher, "local_postgres_identity") as build_pg,
+                patch.object(publisher, "build_application_image") as build_app,
+                patch.object(publisher, "promote_image") as promote,
+                self.assertRaisesRegex(ValueError, "stale upgrade-from"),
+            ):
+                publisher.run_pipeline(ROOT, output)
+            upgrade_guard.assert_called_once_with(ROOT, inputs(ROOT)["version"])
+            disp_reg.assert_not_called()
+            build_pg.assert_not_called()
+            build_app.assert_not_called()
+            promote.assert_not_called()
+            state = read(output / "diagnostics/publication-state.json")
+            self.assertEqual(state["stages"]["PREPARE"]["status"], "failed")
 
 
 if __name__ == "__main__":

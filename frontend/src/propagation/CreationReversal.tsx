@@ -54,6 +54,9 @@ export function CreationReversal({
   inMoreMenu = false,
   moreActions,
   triggerRef,
+  open: controlledOpen,
+  onOpenChange,
+  hideTrigger = false,
 }: {
   kind: Kind;
   id: string;
@@ -63,13 +66,21 @@ export function CreationReversal({
   inMoreMenu?: boolean;
   moreActions?: ReactNode;
   triggerRef?: RefObject<HTMLButtonElement | null>;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  hideTrigger?: boolean;
 }) {
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
   const titleId = useId();
-  const [open, setOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const open = controlledOpen ?? uncontrolledOpen;
+  const setOpen = (next: boolean) => {
+    if (controlledOpen === undefined) setUncontrolledOpen(next);
+    onOpenChange?.(next);
+  };
   const internalTrigger = useRef<HTMLButtonElement>(null);
   const trigger = triggerRef ?? internalTrigger;
   const [eligibility, setEligibility] = useState<Eligibility | null>(null);
@@ -171,7 +182,7 @@ export function CreationReversal({
 
   return (
     <>
-      {inMoreMenu ? (
+      {hideTrigger ? null : inMoreMenu ? (
         <OverflowMenu
           ariaLabel={t("creationReversal.moreRecordActions")}
           triggerRef={trigger}

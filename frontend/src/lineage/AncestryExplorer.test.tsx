@@ -92,7 +92,7 @@ test("the recorded chain reads oldest first with origin, generations, evidence a
     expect.objectContaining({ capability: auth.capability }),
   );
   expect(
-    screen.getByRole("heading", { level: 2, name: "Second-generation plant" }),
+    screen.getByRole("heading", { level: 1, name: "Second-generation plant" }),
   ).toBeInTheDocument();
   expect(
     screen.getByText(/Purchased\. Independently acquired/),
@@ -300,7 +300,7 @@ test("each record's Lineage tab opens the explorer centred on it", () => {
   request.mockReturnValue(new Promise(() => undefined));
   renderWithAuth(<LineagePanel kind="plant-groups" id="group" />);
   expect(
-    screen.getByRole("link", { name: "Explore material ancestry" }),
+    screen.getByRole("link", { name: "Open in Explore → Lineage" }),
   ).toHaveAttribute("href", "#/lineage/plant_group/group");
 });
 

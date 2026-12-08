@@ -20,6 +20,7 @@ import {
   isPresentationRetainedState,
 } from "../auth/api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { PhotosDropZone } from "../components/detail";
 import { TaskDialog } from "../components/TaskDialog";
 import { OverflowMenu } from "../components/ReferenceUI";
 import { saveLocalCopy } from "../media/api";
@@ -569,59 +570,94 @@ export function PhotosSection({
       className={`photos-section${presentation === "compact" ? " photos-section--compact" : ""}`}
       aria-labelledby={headingId}
     >
-      <div className="photos-heading">
-        <div>
-          {presentation !== "compact" && (
+      {presentation === "compact" ? (
+        <>
+          <h4 id={headingId} className="sr-only">
+            {t("photosSection.photos")}
+          </h4>
+          <PhotosDropZone
+            onFilesDropped={(files) => {
+              if (files.length === 0) return;
+              const dropped = files[0];
+              const check = validateImageFile(dropped);
+              if (!check.ok) {
+                setError(validationMessage(check.reason));
+                return;
+              }
+              if (capturedFile) {
+                cleanupCapturedPhotoIfNative(capturedFile);
+              }
+              setCapturedFile(dropped);
+              setError(null);
+              setNotice(
+                files.length > 1
+                  ? t("photosSection.multipleDroppedNotice", {
+                      filename: dropped.name,
+                      count: files.length - 1,
+                    })
+                  : null,
+              );
+              setEditor("local");
+            }}
+            onChooseFile={() => {
+              if (capturedFile) {
+                cleanupCapturedPhotoIfNative(capturedFile);
+                setCapturedFile(null);
+              }
+              setEditor("local");
+              setError(null);
+            }}
+            onPasteLink={() => {
+              setEditor("external");
+              setError(null);
+            }}
+            onFromLibrary={() => {
+              setLinking(true);
+            }}
+          />
+        </>
+      ) : (
+        <div className="photos-heading">
+          <div>
             <p className="eyebrow">
               {target === "supplier"
                 ? t("photosSection.supplierImagery")
                 : t("photosSection.collectionEvidence")}
             </p>
-          )}
-          <h4
-            id={headingId}
-            className={presentation === "compact" ? "sr-only" : undefined}
-          >
-            {t("photosSection.photos")}
-          </h4>
+            <h4 id={headingId}>{t("photosSection.photos")}</h4>
+          </div>
+          <div className="actions">
+            <button
+              type="button"
+              onClick={() => {
+                setEditor("local");
+                setError(null);
+              }}
+            >
+              {t("photosSection.addNewMedia")}
+            </button>
+            <button
+              className="button--secondary"
+              type="button"
+              onClick={() => {
+                setLinking(true);
+              }}
+            >
+              {t("photosSection.linkExistingMedia")}
+            </button>
+            <button
+              className="button--secondary"
+              type="button"
+              onClick={() => {
+                setEditor("external");
+                setError(null);
+              }}
+            >
+              {t("photosSection.addExternalImage")}
+            </button>
+          </div>
         </div>
-        <div className="actions">
-          <button
-            type="button"
-            onClick={() => {
-              setEditor("local");
-              setError(null);
-            }}
-          >
-            {presentation === "compact"
-              ? t("photosSection.addMedia")
-              : t("photosSection.addNewMedia")}
-          </button>
-          <button
-            className="button--secondary"
-            type="button"
-            onClick={() => {
-              setLinking(true);
-            }}
-          >
-            {presentation === "compact"
-              ? t("photosSection.linkExisting")
-              : t("photosSection.linkExistingMedia")}
-          </button>
-          <button
-            className="button--secondary"
-            type="button"
-            onClick={() => {
-              setEditor("external");
-              setError(null);
-            }}
-          >
-            {presentation === "compact"
-              ? t("photosSection.external")
-              : t("photosSection.addExternalImage")}
-          </button>
-        </div>
-      </div>
+      )}
       {presentation !== "compact" && (
         <p className="field-help">
           {t("photosSection.uploadedPhotosAndSavedLocal")}

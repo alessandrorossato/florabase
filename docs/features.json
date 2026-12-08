@@ -2088,6 +2088,24 @@
       "status": "verified"
     },
     {
+      "id": "TAXONOMY-004",
+      "category": "taxonomy",
+      "description": "Bulk taxonomy recheck (Recheck all) with read-only preview, stateless confirmation token, and commit-per-identity apply",
+      "acceptance_criteria": [
+        "Synchronous owner-only POST /api/v1/taxonomy/recheck/preview reuses florabase.botanical_matching up to 5,000 identities (represented or all scope, failing closed with count and represented-scope hint above 5,000), classifies every identity into ok, refresh, link, wcvp, review (with human sentence and up to 3 candidates) or unavailable, never auto-links fuzzy/homonym/cultivar/synonym/synthetic-Golden records, and returns a stateless session-bound HMAC token",
+        "Owner-only CSRF-protected POST /api/v1/taxonomy/recheck/apply rejects tampered/expired/snapshot-mismatched tokens with 409 and invalid outcomes with 422, refuses FLORABASE_DEMO_READONLY, revalidates updated_at and link versions under canonical lock order, commits per identity (applied, skipped_changed, failed), preserves existing evidence.method on refresh with evidence.last_recheck, links WCVP with empty-only native range apply (ADR 0016), reports wcvp_follow_up_count for newly linked identities, and never mutates names, merges identities, deletes links, or overwrites non-empty native ranges",
+        "Explore -> Taxonomy (represented scope) and Settings -> Data sources (all scope) expose Recheck all (hidden in demo read-only) with an accessible 390 px-safe TaskDialog showing scope, counts, outcome checkboxes, expandable review list with ?tab=taxonomy deep links, Apply N changes, and Recheck again for WCVP follow-ups, using i18n catalogs with zero literal UI strings"
+      ],
+      "dependencies": [
+        "TAXONOMY-003",
+        "CATALOG-001",
+        "BOTANICAL-MATCH-1A",
+        "I18N-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "CATALOG-001",
       "category": "taxonomy",
       "description": "Add a browsable local WFO botanical catalogue with one-click bulk collection add and strictly gated local WCVP enrichment",
@@ -3422,6 +3440,22 @@
       "status": "implemented"
     },
     {
+      "id": "UI-POLISH-008",
+      "category": "ui",
+      "description": "Redesign every Collection, Sourcing and Botanical identity record detail page around one shared RecordHeader, Actions menu, FactsList, ActivityTimeline, RecordTable, LineageChain and PhotosDropZone grammar with a strict one-h1-per-route heading hierarchy",
+      "acceptance_criteria": [
+        "WorkbenchShell brand stops using a heading element so every routed page renders exactly one h1 (record, directory or workspace title) and sections start at h2; all detail pages migrate to RecordHeader (one primary action per type, Actions menu with Delete last after a separator, collapsed single-line header on non-Overview tabs, no repeated section actions and no header lineage strip) and RecordTabs using history.replaceState with legacy tab ID aliases preserved",
+        "Overview tabs present FactsList (one-line Identification unless history > 1 or non-unknown basis, inline Not recorded · Add, empty sections hidden behind one quiet hint) beside compact Activity; Plant and Plant group rename Journal to Activity merging journal entries, moves and planned work with 50-entry client-side Show more; Sowing germination replaces 5 KPI boxes with a summary line, mini chart, row menus and explicit click+confirm Align that refreshes header counts; Lineage uses one shared LineageChain (retiring PropagationPath and LineageStrip); Photos uses PhotosDropZone; Order moves supplier/date/total into the header subtitle and removes the always-visible Remove this Order block; Acquisitions polishes its empty state",
+        "Botanical identity uses RecordHeader with Previous/Next navigation, six canonical tabs (Overview, Collection, Reference, Maps, Photos, Activity) with all legacy aliases preserved, a scoped common_name slot ready for NAMES-001, single-identity Taxonomy Recheck via TAXONOMY-004 preview/apply, immediate local-data Maps rendering with zero remote GBIF calls on mount, and central 409 conflict code catalog mapping; #/seed-lots links become #/seeds, EventJournal checks harvest_event_owned, and dead media and species-distribution CSS rules are removed"
+      ],
+      "dependencies": [
+        "RECORD-DELETE-001",
+        "TAXONOMY-004"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "FN-02",
       "category": "ux",
       "description": "Sort the Seeds, Sowings and Plants directories by name and by their own date",
@@ -3537,6 +3571,42 @@
         "TAXONOMY-001",
         "REF-SETUP-001",
         "UI-REVIEW-002"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
+      "id": "FIELD-CAPTURE-001",
+      "category": "collection",
+      "description": "Idempotent mobile-first field capture creating a wild-collected SeedLot, VegetativeLot, Plant or PlantGroup with botanical identity, nearby ProvenanceSite reuse, ITF2 W acquisition, and lossless GPS-stripped photo attachment across PWA and Android app",
+      "acceptance_criteria": [
+        "POST /api/v1/field-captures requires client-supplied day-precision captured_on and Idempotency-Key (90-day per-user ledger with lock-then-lookup concurrency), atomically creates or reuses the botanical identity (via shared quick_add helper, including offline exact-match reuse), reuses a nearby ProvenanceSite within min(accuracy, 100 m) or exact 6-decimal match for manual coordinates (naming new sites 'Field site YYYY-MM-DD' without coordinates), attaches a W acquisition, and creates the material record with the same history and identification side effects as normal create endpoints",
+        "POST /api/v1/field-captures/{capture_id}/photo attaches the photo idempotently as the primary photo, returns 404 for unknown/foreign captures and 410 (capture_record_gone) when the target record was deleted, and losslessly strips location metadata from stored JPEG/WebP originals (preserving JPEG pixels and Orientation, and dropping APP2 MPF and trailing data after EOI) while keeping derivatives GPS-free",
+        "Single mobile-first Field capture screen (#/field-capture) in Record sheet and Create menu works in PWA and Android WebView using navigator.geolocation (no @capacitor/geolocation or Play Services), supports Seeds, Cutting (stem/leaf/root), and Whole plant (single/group), handles denied/unavailable/low-accuracy (>100 m) states, offers best-effort EXIF GPS fallback, handles 409 idempotency_key_conflict with explicit key rotation, preserves saved records on photo failure with Retry photo (except non-retryable 409/410), adds a data-free Field capture launcher shortcut (opening #/field-capture?camera=1 with a full-width auto-focused Take photo button and stripping camera=1 via history.replaceState) and post-scan Take photo action in NativeLabelScan, and updates MobileReleaseContract",
+        "Save-for-later drafts (table field_capture_drafts exported in data_export/registry.py, endpoints under /api/v1/field-captures/drafts for idempotent create, lossless EXIF-stripped photo upload, open draft listing with thumbnail, complete-new moving photo as primary, attach to any uploadCollectionPhoto target without altering provenance or overwriting primary, discard deleting unreferenced photo, 404/409 enforcement) and desktop/mobile To complete UI (#/field-capture/drafts with badge count, Create new item, Attach to existing record with search and native label scan, and confirmed Discard)"
+      ],
+      "dependencies": [
+        "QUICK-ADD-001",
+        "ACQUISITION-001",
+        "I18N-001",
+        "MOBILE-005"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
+      "id": "FIELD-OUTBOX-001",
+      "category": "collection",
+      "description": "Shared IndexedDB offline outbox for field captures and save-for-later drafts across PWA and Android app with atomic photo Blob persistence, single-sender locking, crash recovery, offline reference caching, Android offline cold start, and sign-out/server-change safety guards",
+      "acceptance_criteria": [
+        "Shared zero-plugin IndexedDB outbox (florabase-field-outbox v1 with separate entries, photos, references, and meta stores) scopes all records by (serverUrl, userId), re-checks scope before every HTTP call, validates photos (JPEG/PNG/WebP <= 25 MiB) and materializes photo Blobs atomically before temp-file cleanup, requests navigator.storage.persist() best-effort, handles QuotaExceededError by pruning sent rows once without losing form state, and keeps web/PWA isolation intact with zero @capacitor/* dependencies",
+        "Queues field captures and save-for-later drafts on offline or live network/timeout failures (preserving idempotencyKey and step-2 photo_pending remoteId) without ever queueing on 4xx, recovers stuck sending entries under a Web Locks / atomic IDB lease single-sender lock with BroadcastChannel sync, backs off on network/5xx (escalating 503 taxonomy_unavailable after 24h), pauses on 401 until same-scope reauth, moves 409/422/404/410 to needs_attention with Edit or Discard/Discard photo, holds entries on missing native capabilities, and retains metadata-only sent rows for 24h (max 20/scope, excluded from badges)",
+        "Field capture opens and saves offline using cached slim references or empty-list free-text fallback with optional location, scopes sessionStorage text drafts by (serverUrl, userId), shows Waiting to send (N) UI (#/field-capture/outbox) with Send now, Retry, Edit, and confirmed Discard plus badges in Field capture, Record sheet, mobile bottom bar, and a waiting drafts banner in To complete; sign-out, server change, and forget-server warn with the unsent count and Cancel without deleting unsent entries",
+        "PWA keeps sw.js and PWA-001 invariants unchanged while prefetching Field capture, To complete, and Outbox chunks once signed in; Android supports offline cold start from cached non-secret session/capability metadata strictly on network errors with a locked auth gate (capability.isAuthorized() === false), allowing only Field capture and Outbox until live getSession() succeeds and clearing cached metadata on 401, sign-out, and server change; ADR 0019 and user/mobile/PWA docs record offline behavior and local GPS metadata retention until upload"
+      ],
+      "dependencies": [
+        "FIELD-CAPTURE-001",
+        "MOBILE-006"
       ],
       "priority": "P2",
       "status": "implemented"

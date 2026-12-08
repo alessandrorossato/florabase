@@ -184,22 +184,21 @@ describe("Harvest directory and detail", () => {
     ).toHaveAttribute("href", "#/plants/plant-1?tab=events&event=event-1");
     expect(screen.getByText("Picked ripe fruit")).toBeVisible();
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
-    expect(screen.getByText("Harvest image placeholder")).toBeVisible();
+    expect(screen.getByRole("button", { name: /Add photo/ })).toBeVisible();
     // Photos live in their own record tab, like every collection detail.
     await user.click(screen.getByRole("tab", { name: "Photos" }));
     await user.click(
       screen.getByRole("button", { name: "Set primary test image" }),
     );
+    await user.click(screen.getByRole("tab", { name: "Overview" }));
     const updatedImage = await screen.findByRole("img");
     expect(updatedImage.getAttribute("src")).toMatch(/^blob:/);
     expect(globalThis.fetch).toHaveBeenCalledWith(
       "/safe-harvest.jpg",
       expect.objectContaining({ credentials: "same-origin" }),
     );
-    await user.click(
-      screen.getByRole("button", { name: "More harvest actions" }),
-    );
-    await user.click(screen.getByRole("button", { name: "Delete harvest" }));
+    await user.click(screen.getByRole("button", { name: "Actions" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete harvest" }));
     expect(
       screen.getByRole("dialog", { name: "Delete harvest" }),
     ).toHaveTextContent("Linked media remain in the Media library");
@@ -337,7 +336,7 @@ describe("Atomic Harvest form", () => {
               material_kind: "seed",
               quantity: {
                 kind: "weight",
-                value: "1e-10",
+                value: "0.0000000001",
                 unit: "kg",
                 is_approximate: true,
               },
@@ -591,8 +590,9 @@ it("guards browser Back with the same dirty draft and restores the detail Edit t
   window.history.replaceState(null, "", "#/harvests/harvest-1");
   wrap(<HarvestScreen initialId="harvest-1" />);
   const user = userEvent.setup();
-  const edit = await screen.findByRole("button", { name: "Edit harvest" });
-  await user.click(edit);
+  const actions = await screen.findByRole("button", { name: "Actions" });
+  await user.click(actions);
+  await user.click(screen.getByRole("menuitem", { name: "Edit harvest" }));
   await user.type(await screen.findByLabelText("Label"), " corrected");
   const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
   act(() => {
@@ -615,7 +615,7 @@ it("guards browser Back with the same dirty draft and restores the detail Edit t
       screen.queryByRole("dialog", { name: "Edit harvest" }),
     ).not.toBeInTheDocument();
   });
-  expect(edit).toHaveFocus();
+  expect(actions).toHaveFocus();
   confirm.mockRestore();
 });
 
@@ -623,8 +623,9 @@ it("saves contextual corrections and restores focus to the retained detail actio
   window.history.replaceState(null, "", "#/harvests/harvest-1");
   wrap(<HarvestScreen initialId="harvest-1" />);
   const user = userEvent.setup();
-  const edit = await screen.findByRole("button", { name: "Edit harvest" });
-  await user.click(edit);
+  const actions = await screen.findByRole("button", { name: "Actions" });
+  await user.click(actions);
+  await user.click(screen.getByRole("menuitem", { name: "Edit harvest" }));
   await user.type(await screen.findByLabelText("Label"), " corrected");
   await user.click(screen.getByRole("button", { name: "Save harvest" }));
   await screen.findByText("Harvest saved.");
@@ -640,7 +641,7 @@ it("saves contextual corrections and restores focus to the retained detail actio
   expect(
     screen.queryByRole("dialog", { name: "Edit harvest" }),
   ).not.toBeInTheDocument();
-  expect(edit).toHaveFocus();
+  expect(actions).toHaveFocus();
 });
 
 it("Harvest deletion opens on Cancel and retains pending and failed confirmation", async () => {
@@ -654,17 +655,17 @@ it("Harvest deletion opens on Cancel and retains pending and failed confirmation
   );
   wrap(<HarvestScreen initialId={harvest.id} />);
   const more = await screen.findByRole("button", {
-    name: "More harvest actions",
+    name: "Actions",
   });
   await user.click(more);
-  await user.click(screen.getByRole("button", { name: "Delete harvest" }));
+  await user.click(screen.getByRole("menuitem", { name: "Delete harvest" }));
   let dialog = screen.getByRole("dialog", { name: "Delete harvest" });
   expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveFocus();
   await user.keyboard("{Enter}");
   expect(api.deleteHarvest).not.toHaveBeenCalled();
   expect(more).toHaveFocus();
   await user.click(more);
-  await user.click(screen.getByRole("button", { name: "Delete harvest" }));
+  await user.click(screen.getByRole("menuitem", { name: "Delete harvest" }));
   dialog = screen.getByRole("dialog", { name: "Delete harvest" });
   const confirm = within(dialog).getByRole("button", {
     name: "Delete harvest and Event",
@@ -924,29 +925,26 @@ it("Harvest detail shows status chip, Record disposition primary action when hel
   expect(
     await screen.findByRole("heading", { name: harvest.display_title }),
   ).toBeVisible();
-  expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
-    "Overview",
-    "Photos",
-    "Lineage",
-  ]);
-  const actionBar = screen.getByRole("group", { name: "Record actions" });
   expect(
-    await within(actionBar).findByRole("button", {
+    screen.getAllByRole("tab").map((tab) => tab.firstChild?.textContent),
+  ).toEqual(["Overview", "Converted lots", "Photos", "Lineage"]);
+  expect(
+    await screen.findByRole("button", {
       name: "Record disposition",
     }),
   ).toBeVisible();
-  expect(screen.getByRole("link", { name: "Full lineage" })).toHaveAttribute(
-    "href",
-    `#/harvests/${harvest.id}?tab=lineage`,
-  );
+  expect(
+    screen.queryByRole("link", { name: "Full lineage" }),
+  ).not.toBeInTheDocument();
   expect(screen.getByRole("region", { name: "Almanac" })).toBeVisible();
   expect(screen.getByRole("table")).toBeVisible();
   await user.click(screen.getByRole("tab", { name: "Lineage" }));
-  expect(
-    await screen.findByRole("link", { name: "Explore material ancestry" }),
-  ).toBeVisible();
-  expect(screen.getByRole("link", { name: "Full lineage" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
+  expect(window.location.hash).toBe(`#/harvests/${harvest.id}?tab=lineage`);
+  await user.click(screen.getByRole("button", { name: "Actions" }));
+  const items = screen.getAllByRole("menuitem");
+  expect(items.map((el) => el.textContent.trim())).toEqual([
+    "Edit harvest",
+    "Delete harvest",
+  ]);
+  expect(screen.getByRole("separator")).toBeInTheDocument();
 });

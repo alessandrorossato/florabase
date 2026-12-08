@@ -141,7 +141,7 @@ test("directory exposes exact price, partial date, authoritative count and a hid
   const row = await orderRow();
   expect(
     screen
-      .getByRole("heading", { level: 2, name: "Orders" })
+      .getByRole("heading", { level: 1, name: "Orders" })
       .closest(".page-header"),
   ).toHaveClass("page-header--directory");
   expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
@@ -351,21 +351,28 @@ test("detail dashboard keeps partial dates, exact totals and independent seed lo
     "href",
     `#/seeds?action=create&order=${id}`,
   );
+  expect(screen.queryByText("Remove this Order")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Actions" }));
   expect(
-    screen.getByRole("button", { name: "Link existing seed lot" }),
+    screen.getByRole("menuitem", { name: "Link existing seed lot" }),
   ).toBeVisible();
-  expect(screen.getByRole("button", { name: "Delete Order" })).toBeDisabled();
+  const deleteItem = screen.getByRole("menuitem", { name: "Delete Order" });
+  expect(deleteItem).toBeDisabled();
+  expect(deleteItem).toHaveAttribute(
+    "title",
+    "Unlink every physical seed lot before deleting this transaction.",
+  );
+  await user.keyboard("{Escape}");
   expect(screen.getByText("Known purchase")).toBeVisible();
 
-  await user.click(screen.getByRole("tab", { name: "Seed lots (2)" }));
+  await user.click(screen.getByRole("tab", { name: "Seed lots" }));
   expect(await screen.findByRole("link", { name: "Packet A" })).toHaveAttribute(
     "href",
     `#/seeds/${detail.seed_lots[0]?.id ?? ""}`,
   );
   expect(screen.getByRole("link", { name: "Packet B" })).toBeVisible();
-  expect(screen.getAllByText("Acquisition date unknown · Active")).toHaveLength(
-    2,
-  );
+  expect(screen.getAllByText("Acquisition date unknown")).toHaveLength(2);
+  expect(screen.getAllByText("Active")).toHaveLength(2);
   expect(orderPrice({ total_price: null, currency: null })).toBe(
     "Price unknown",
   );
@@ -374,8 +381,9 @@ test("detail dashboard keeps partial dates, exact totals and independent seed lo
 test("edit preserves values and reports domain conflicts inside the modal", async () => {
   const user = userEvent.setup();
   mount(id);
-  const edit = await screen.findByRole("button", { name: "Edit Order" });
-  await user.click(edit);
+  await screen.findByRole("heading", { name: "REF-1" });
+  await user.click(screen.getByRole("button", { name: "Actions" }));
+  await user.click(screen.getByRole("menuitem", { name: "Edit Order" }));
   expect(screen.getByLabelText("Total price")).toHaveValue("42.5000");
   vi.mocked(saveOrder).mockRejectedValueOnce(
     new ApiError(409, null, {
@@ -452,7 +460,8 @@ test("unreferenced Order deletion requires explicit confirmation; server refusal
   mount(id);
   expect(await screen.findByText("Price unknown")).toBeVisible();
   expect(screen.getByText("Date unknown")).toBeVisible();
-  await user.click(screen.getByRole("button", { name: "Delete Order" }));
+  await user.click(screen.getByRole("button", { name: "Actions" }));
+  await user.click(screen.getByRole("menuitem", { name: "Delete Order" }));
   expect(deleteOrder).not.toHaveBeenCalled();
   vi.mocked(deleteOrder).mockRejectedValueOnce(
     new ApiError(409, null, {
@@ -546,8 +555,10 @@ test("Order detail links an existing physical lot through shared preview and ref
     seed_lot: null,
   });
   mount(id);
+  await screen.findByRole("heading", { name: "REF-1" });
+  await userEvent.click(screen.getByRole("button", { name: "Actions" }));
   await userEvent.click(
-    await screen.findByRole("button", { name: "Link existing seed lot" }),
+    screen.getByRole("menuitem", { name: "Link existing seed lot" }),
   );
   await userEvent.click(
     await screen.findByRole("button", { name: /Eligible packet/ }),
@@ -856,7 +867,9 @@ test("an incomplete Order date blocks saving and is never sent; a stored date sa
 test("editing an Order without touching its month-precision date sends it unchanged", async () => {
   const user = userEvent.setup();
   mount(id);
-  await user.click(await screen.findByRole("button", { name: "Edit Order" }));
+  await screen.findByRole("heading", { name: "REF-1" });
+  await user.click(screen.getByRole("button", { name: "Actions" }));
+  await user.click(screen.getByRole("menuitem", { name: "Edit Order" }));
   expect(screen.getByLabelText("Order date precision")).toHaveValue("month");
   expect(screen.getByLabelText("Month")).toHaveValue(10);
   await user.click(screen.getByRole("button", { name: "Save changes" }));
@@ -924,4 +937,32 @@ test("Sort by asks the server for the chosen order from the first page and round
       "name_desc",
     );
   });
+});
+
+test("UI-POLISH-008 Order detail tab switching uses replaceState and supports legacy lots alias", async () => {
+  const user = userEvent.setup();
+  const replaceSpy = vi.spyOn(window.history, "replaceState");
+  const pushSpy = vi.spyOn(window.history, "pushState");
+  window.history.replaceState(null, "", `#/orders/${id}`);
+  replaceSpy.mockClear();
+  pushSpy.mockClear();
+
+  const { unmount } = mount(id);
+  expect(await screen.findByRole("heading", { name: "REF-1" })).toBeVisible();
+  await user.click(screen.getByRole("tab", { name: "Seed lots" }));
+  expect(replaceSpy).toHaveBeenCalledWith(
+    null,
+    "",
+    `#/orders/${id}?tab=seed-lots`,
+  );
+  expect(pushSpy).not.toHaveBeenCalled();
+
+  unmount();
+  mount(id, "lots");
+  expect(await screen.findByRole("tab", { name: "Seed lots" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  replaceSpy.mockRestore();
+  pushSpy.mockRestore();
 });

@@ -54,11 +54,6 @@
   margin: 0;
   font: var(--type-h3);
 }
-.distribution-browser__heading > .directory-results {
-  margin: 0;
-  font: var(--type-small);
-  color: var(--text-muted);
-}
 .distribution-identities {
   list-style: none;
   margin: 0;
@@ -166,12 +161,6 @@
   align-content: center;
   cursor: pointer;
   font: var(--type-strong);
-}
-.species-distribution .occurrence-cautions {
-  background: var(--surface-subtle);
-  border-inline-start: 2px solid var(--border-strong);
-  padding: var(--space-3);
-  font: var(--type-small);
 }
 .species-distribution .detail-list > div {
   display: block;

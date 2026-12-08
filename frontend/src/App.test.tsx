@@ -319,7 +319,7 @@ test("direct supplier creation route opens the full-width supplier form", async 
     await vi.dynamicImportSettled();
   });
   expect(
-    await screen.findByRole("heading", { name: "Add supplier", level: 3 }),
+    await screen.findByRole("heading", { name: "Add supplier", level: 2 }),
   ).toBeVisible();
   expect(screen.getByLabelText("Name")).toBeRequired();
   expect(
@@ -523,9 +523,10 @@ test("restores an existing session and recovers CSRF without a password", async 
   const sidebar = screen.getByRole("complementary", {
     name: "Application sidebar",
   });
+  expect(within(sidebar).getByText("Florabase")).toBeInTheDocument();
   expect(
-    within(sidebar).getByRole("heading", { name: "Florabase" }),
-  ).toBeInTheDocument();
+    within(sidebar).queryByRole("heading", { name: "Florabase" }),
+  ).not.toBeInTheDocument();
   expect(
     within(sidebar).getByRole("button", { name: "Sign out" }),
   ).toBeInTheDocument();
@@ -581,7 +582,7 @@ test("desktop context panel previews, hides and reopens without remounting the w
     expect(window.location.hash).toBe("#/explore");
     const home = await screen.findByRole("heading", {
       name: "Explore",
-      level: 2,
+      level: 1,
     });
     expect(dashboard).not.toBeInTheDocument();
     // Hiding the panel keeps the workspace mounted and returns focus to the tab.
@@ -606,7 +607,7 @@ test("desktop context panel previews, hides and reopens without remounting the w
     await user.click(explore);
     expect(shell).toHaveClass("wb-shell--collapsed");
     expect(window.location.hash).toBe("#/explore");
-    expect(screen.getByRole("heading", { name: "Explore", level: 2 })).toBe(
+    expect(screen.getByRole("heading", { name: "Explore", level: 1 })).toBe(
       home,
     );
     unmount();
@@ -1589,8 +1590,9 @@ test("structured native ranges distinguish paths and support add and remove with
     throw new Error(`unexpected request: ${path}`);
   });
   const user = await createSelectedIdentity();
+  await user.click(screen.getByRole("button", { name: "Actions" }));
   await user.click(
-    screen.getByRole("button", { name: "Edit botanical identity" }),
+    screen.getByRole("menuitem", { name: "Edit botanical identity" }),
   );
   const editor = await screen.findByRole("dialog", {
     name: "Edit botanical identity",
@@ -1670,8 +1672,9 @@ test("native-range loading failure is explicit and retryable", async () => {
     throw new Error(`unexpected request: ${path}`);
   });
   const user = await createSelectedIdentity();
+  await user.click(screen.getByRole("button", { name: "Actions" }));
   await user.click(
-    screen.getByRole("button", { name: "Edit botanical identity" }),
+    screen.getByRole("menuitem", { name: "Edit botanical identity" }),
   );
   const editor = await screen.findByRole("dialog", {
     name: "Edit botanical identity",
@@ -1715,7 +1718,7 @@ test("primary navigation switches accessibly to the empty supplier directory", a
     screen.queryByRole("dialog", { name: "Add supplier" }),
   ).not.toBeInTheDocument();
   expect(
-    screen.getByRole("heading", { name: "Add supplier", level: 3 }),
+    screen.getByRole("heading", { name: "Add supplier", level: 2 }),
   ).toBeVisible();
   expect(screen.getByLabelText("Name")).toBeRequired();
   expect(screen.getByLabelText("Kind").tagName).toBe("SELECT");
@@ -2106,7 +2109,7 @@ test("supplier validation, forbidden saves, and session expiry are explicit", as
   expect(await screen.findByRole("alert")).toHaveTextContent(/check website/i);
   expect(screen.getByLabelText("Name")).toHaveValue("Source");
   expect(
-    screen.getByRole("heading", { name: "Add supplier", level: 3 }),
+    screen.getByRole("heading", { name: "Add supplier", level: 2 }),
   ).toBeVisible();
   status = 403;
   await user.click(screen.getByRole("button", { name: "Add supplier" }));
@@ -2194,9 +2197,9 @@ test("location hierarchy renders paths and supports keyboard selection", async (
   expect(
     screen.getAllByText("House → Seed cabinet → Drawer A")[0],
   ).toBeInTheDocument();
-  expect(
-    screen.getByRole("heading", { name: "Enabled scopes" }).parentElement,
-  ).toHaveTextContent("Seed lots");
+  expect(screen.getByRole("region", { name: "Details" })).toHaveTextContent(
+    "Seed lots",
+  );
   await user.click(screen.getByRole("tab", { name: "Contents" }));
   expect(
     screen
@@ -2204,7 +2207,8 @@ test("location hierarchy renders paths and supports keyboard selection", async (
       .some((link) => link.getAttribute("href") === "#/plants"),
   ).toBe(true);
   expect(screen.getAllByText("2 total (1 active)")).toHaveLength(2);
-  await user.click(screen.getByRole("button", { name: "Edit location" }));
+  await user.click(screen.getByRole("button", { name: "Actions" }));
+  await user.click(screen.getByRole("menuitem", { name: "Edit location" }));
   const parent = screen.getByRole("combobox", { name: "Parent location" });
   await user.clear(parent);
   const parentOptions = screen.getByRole("listbox");
@@ -2222,9 +2226,8 @@ test("location hierarchy renders paths and supports keyboard selection", async (
     ),
   );
   await user.click(await screen.findByRole("button", { name: /^House/i }));
-  await user.click(
-    await screen.findByRole("button", { name: "Edit location" }),
-  );
+  await user.click(await screen.findByRole("button", { name: "Actions" }));
+  await user.click(screen.getByRole("menuitem", { name: "Edit location" }));
   const rootParent = screen.getByRole("combobox", { name: "Parent location" });
   await user.clear(rootParent);
   expect(
@@ -2544,9 +2547,8 @@ test("location rename reparent retire and reactivate use hierarchy-aware control
   await user.click(
     await screen.findByRole("button", { name: /^Seed cabinet/i }),
   );
-  await user.click(
-    await screen.findByRole("button", { name: "Edit location" }),
-  );
+  await user.click(await screen.findByRole("button", { name: "Actions" }));
+  await user.click(screen.getByRole("menuitem", { name: "Edit location" }));
   const name = screen.getByLabelText("Name", {
     selector: "#edit-location-name",
   });
@@ -2570,13 +2572,15 @@ test("location rename reparent retire and reactivate use hierarchy-aware control
     parent_id: garden.id,
     usage_scopes: ["plants", "seed_lots"],
   });
-  await user.click(screen.getByLabelText("More location actions"));
-  await user.click(screen.getByRole("button", { name: "Retire location" }));
+  await user.click(screen.getByRole("button", { name: "Actions" }));
+  await user.click(screen.getByRole("menuitem", { name: "Retire location" }));
   expect(
     await screen.findByText(/remains available for historical records/i),
   ).toBeInTheDocument();
-  await user.click(screen.getByLabelText("More location actions"));
-  await user.click(screen.getByRole("button", { name: "Reactivate location" }));
+  await user.click(screen.getByRole("button", { name: "Actions" }));
+  await user.click(
+    screen.getByRole("menuitem", { name: "Reactivate location" }),
+  );
   await waitFor(() => {
     expect(
       screen.queryByText(/remains available for historical records/i),
@@ -2624,8 +2628,8 @@ test("location deletion confirms safe leaves and explains blocked parents", asyn
   });
   const user = await openLocations();
   await user.click(await screen.findByRole("button", { name: /^House/i }));
-  await user.click(await screen.findByLabelText("More location actions"));
-  await user.click(screen.getByRole("button", { name: "Delete location" }));
+  await user.click(await screen.findByRole("button", { name: "Actions" }));
+  await user.click(screen.getByRole("menuitem", { name: "Delete location" }));
   const blockedDialog = screen.getByRole("dialog", { name: "Delete location" });
   await user.click(
     within(blockedDialog).getByRole("button", { name: "Delete location" }),
@@ -2644,8 +2648,8 @@ test("location deletion confirms safe leaves and explains blocked parents", asyn
     ),
   );
   await user.click(await screen.findByRole("button", { name: /^Garden/i }));
-  await user.click(await screen.findByLabelText("More location actions"));
-  await user.click(screen.getByRole("button", { name: "Delete location" }));
+  await user.click(await screen.findByRole("button", { name: "Actions" }));
+  await user.click(screen.getByRole("menuitem", { name: "Delete location" }));
   const confirmDialog = screen.getByRole("dialog", { name: "Delete location" });
   await user.click(
     within(confirmDialog).getByRole("button", { name: "Delete location" }),
@@ -2735,7 +2739,7 @@ test("Geography navigation loads, filters, and selects broad and country canonic
     ).getByRole("link", { name: "Geography" }),
   ).toHaveAttribute("aria-current", "page");
   expect(
-    await screen.findByRole("heading", { name: "Places", level: 2 }),
+    await screen.findByRole("heading", { name: "Places", level: 1 }),
   ).toBeInTheDocument();
   expect(
     screen.queryByRole("navigation", { name: "Geography views" }),
@@ -3081,9 +3085,10 @@ test("UX-005 create and edit dialogs remain open under the production StrictMode
   expect(newLocation).toHaveFocus();
   await user.click(await screen.findByRole("button", { name: /^House/i }));
   const editLocation = await screen.findByRole("button", {
-    name: "Edit location",
+    name: "Actions",
   });
   await user.click(editLocation);
+  await user.click(screen.getByRole("menuitem", { name: "Edit location" }));
   await user.keyboard("{Tab}");
   expect(
     screen.getByRole("dialog", { name: "Edit location" }),
@@ -3102,7 +3107,7 @@ test("UX-005 create and edit dialogs remain open under the production StrictMode
   });
   await user.click(newSupplier);
   expect(
-    screen.getByRole("heading", { name: "Add supplier", level: 3 }),
+    screen.getByRole("heading", { name: "Add supplier", level: 2 }),
   ).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Cancel" }));
   await waitFor(() => {
@@ -3762,7 +3767,7 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
     ).toHaveAttribute("aria-current", "page");
     await screen.findByRole("heading", {
       name: destination,
-      level: 2,
+      level: 1,
     });
     if (destination === "Taxonomy") {
       expect(
@@ -3779,9 +3784,7 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
         screen.getByRole("navigation", { name: "Breadcrumb" }),
       ).toHaveTextContent(categories[index]);
     }
-    expect(
-      screen.getByRole("heading", { name: "Florabase", level: 1 }),
-    ).toBeVisible();
+    expect(screen.getByRole("link", { name: "Florabase" })).toBeVisible();
   }
 });
 
@@ -3823,7 +3826,7 @@ test("workspace tabs support arrow keys and the panel follows activated routes",
     window.dispatchEvent(new HashChangeEvent("hashchange"));
   });
   expect(
-    await screen.findByRole("heading", { name: "Journal", level: 2 }),
+    await screen.findByRole("heading", { name: "Journal", level: 1 }),
   ).toBeVisible();
   expect(activity).toHaveAttribute("aria-selected", "true");
   expect(within(nav).getByRole("link", { name: "Journal" })).toHaveAttribute(
@@ -3872,16 +3875,16 @@ test("Native ranges edit link opens the existing native-range Reference module d
   });
   render(<App />);
   expect(
-    await screen.findByRole("button", { name: "Edit native range" }),
+    await screen.findByRole("button", { name: "Add range" }),
   ).toBeVisible();
   expect(
     screen.getByRole("tab", { name: "Maps", selected: true }),
   ).toBeVisible();
   expect(
-    screen.getByRole("heading", { name: "Native range", level: 4 }),
+    screen.getByRole("button", { name: "Native range", pressed: true }),
   ).toBeVisible();
   expect(
-    await screen.findByText("0 mapped sites · 0 direct record links"),
+    await screen.findByText("0 structured entries recorded"),
   ).toBeVisible();
 });
 
@@ -3899,6 +3902,11 @@ test("Botanical source deep link opens Reference source locally and survives rel
       return jsonResponse([botanicalIdentity]);
     if (path.endsWith("/external-taxon-link")) return jsonResponse(null);
     if (path.endsWith("/profile/native-ranges")) return jsonResponse([]);
+    if (path.endsWith("/profile"))
+      return jsonResponse({ detail: "not found" }, 404);
+    if (path.endsWith("/taxonomy")) return jsonResponse(null);
+    if (path.endsWith("/reconciliation")) return jsonResponse(null, 404);
+    if (path.endsWith("/collection")) return jsonResponse({});
     throw new Error(`Unexpected request: ${path} ${init?.method ?? "GET"}`);
   });
 
@@ -3910,7 +3918,7 @@ test("Botanical source deep link opens Reference source locally and survives rel
       { timeout: 10000 },
     );
     expect(
-      await screen.findByRole("tab", { name: "Taxonomy" }),
+      await screen.findByRole("tab", { name: "Reference" }),
     ).toHaveAttribute("aria-selected", "true");
     expect(
       screen.getByRole("heading", { name: "External botanical source" }),
@@ -3939,9 +3947,8 @@ test("Location preview edits the complete location and guards dirty Escape and C
   });
   const user = await openLocations();
   await user.click(await screen.findByRole("button", { name: /^House/ }));
-  await user.click(
-    await screen.findByRole("button", { name: "Edit location" }),
-  );
+  await user.click(await screen.findByRole("button", { name: "Actions" }));
+  await user.click(screen.getByRole("menuitem", { name: "Edit location" }));
   const dialog = screen.getByRole("dialog", { name: "Edit location" });
   expect(within(dialog).getByLabelText("Parent location")).toBeVisible();
   const group = within(dialog).getByRole("group", { name: /Used for/ });
@@ -3959,7 +3966,7 @@ test("Location preview edits the complete location and guards dirty Escape and C
   expect(
     screen.queryByRole("dialog", { name: "Edit location" }),
   ).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Edit location" })).toHaveFocus();
+  expect(screen.getByRole("button", { name: "Actions" })).toHaveFocus();
   confirmation.mockRestore();
 });
 
@@ -4079,7 +4086,7 @@ test("Location state defaults to Active, composes with search/scope and keeps re
   expect(
     await screen.findByRole("heading", { name: "Seed cabinet" }),
   ).toBeVisible();
-  expect(screen.getByRole("button", { name: "Edit location" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Actions" })).toBeVisible();
 });
 
 test("Location parent search cannot silently reparent to root and explicit root remains selectable", async () => {
@@ -4101,9 +4108,8 @@ test("Location parent search cannot silently reparent to root and explicit root 
   await user.click(
     await screen.findByRole("button", { name: /^Seed cabinet/ }),
   );
-  await user.click(
-    await screen.findByRole("button", { name: "Edit location" }),
-  );
+  await user.click(await screen.findByRole("button", { name: "Actions" }));
+  await user.click(screen.getByRole("menuitem", { name: "Edit location" }));
   const picker = screen.getByRole("combobox", { name: "Parent location" });
   await user.clear(picker);
   await user.type(picker, "Missing location");
@@ -4329,9 +4335,12 @@ test("identity edit opens a contextual native workspace, saves without losing an
   const user = userEvent.setup();
   render(<App />);
   const trigger = await screen.findByRole("button", {
-    name: "Edit botanical identity",
+    name: "Actions",
   });
   await user.click(trigger);
+  await user.click(
+    screen.getByRole("menuitem", { name: "Edit botanical identity" }),
+  );
   const dialog = await screen.findByRole("dialog", {
     name: "Edit botanical identity",
   });
@@ -4373,10 +4382,10 @@ test("identity edit opens a contextual native workspace, saves without losing an
     );
   });
   expect(trigger).toHaveFocus();
-  expect(screen.getByRole("tab", { name: "Overview" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  const sectionTabs = screen.getByRole("tablist", { name: "Record sections" });
+  expect(
+    within(sectionTabs).getByRole("tab", { name: "Collection" }),
+  ).toHaveAttribute("aria-selected", "true");
 });
 
 test("Taxonomy return context survives identity tabs and contextual editing", async () => {
@@ -4399,8 +4408,9 @@ test("Taxonomy return context survives identity tabs and contextual editing", as
       "taxonomy_return",
     ),
   ).toBe(taxonomyReturn);
+  await user.click(screen.getByRole("button", { name: "Actions" }));
   await user.click(
-    screen.getByRole("button", { name: "Edit botanical identity" }),
+    screen.getByRole("menuitem", { name: "Edit botanical identity" }),
   );
   const dialog = screen.getByRole("dialog", {
     name: "Edit botanical identity",
@@ -4441,27 +4451,28 @@ test("identity name save conflict preserves the editor and field values", async 
   expect(screen.getByLabelText("Common name")).toHaveValue("Japanese maple");
 });
 
-test("identity delete is isolated in Danger zone, confirmed, and reports retained relationships", async () => {
+test("identity delete lives last in Actions menu, requires confirmation, and reports retained relationships", async () => {
   window.history.replaceState(null, "", `#/identities/${botanicalIdentity.id}`);
   const writes = identityVisualFixture();
   const user = userEvent.setup();
   render(<App />);
-  const deleteButton = await screen.findByRole("button", {
+  const actionsButton = await screen.findByRole("button", { name: "Actions" });
+  expect(screen.queryByText("Danger zone")).not.toBeInTheDocument();
+  await user.click(actionsButton);
+  const deleteItem = screen.getByRole("menuitem", {
     name: "Delete botanical identity",
   });
-  expect(deleteButton.closest("section")).toHaveAccessibleName("Danger zone");
-  expect(
-    screen.queryByRole("button", { name: "More botanical identity actions" }),
-  ).not.toBeInTheDocument();
-  await user.click(deleteButton);
+  await user.click(deleteItem);
   const dialog = screen.getByRole("dialog", {
     name: `Delete ${botanicalIdentity.display_label}?`,
   });
   expect(writes).toEqual([]);
   await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
   expect(writes).toEqual([]);
-  expect(deleteButton).toHaveFocus();
-  await user.click(deleteButton);
+  await user.click(actionsButton);
+  await user.click(
+    screen.getByRole("menuitem", { name: "Delete botanical identity" }),
+  );
   await user.click(
     within(screen.getByRole("dialog")).getByRole("button", {
       name: "Delete botanical identity",
@@ -4479,7 +4490,7 @@ test("legacy native-range URLs restore the Maps page across reload", async () =>
   identityVisualFixture();
   const view = render(<App />);
   expect(
-    await screen.findByRole("heading", { name: "Native range", level: 4 }),
+    await screen.findByRole("button", { name: "Native range", pressed: true }),
   ).toBeVisible();
   expect(
     screen.queryByRole("tablist", { name: "Reference sections" }),
@@ -4488,7 +4499,7 @@ test("legacy native-range URLs restore the Maps page across reload", async () =>
   view.unmount();
   render(<App />);
   expect(
-    await screen.findByRole("heading", { name: "Native range", level: 4 }),
+    await screen.findByRole("button", { name: "Native range", pressed: true }),
   ).toBeVisible();
   expect(screen.getByRole("tab", { name: "Maps" })).toHaveAttribute(
     "aria-selected",
@@ -4506,36 +4517,22 @@ test.each(["seeds", "sowings", "plants", "harvests", "events"])(
     );
     identityVisualFixture();
     render(<App />);
-    await screen.findByRole("button", { name: "Edit botanical identity" });
-    if (tab === "events")
+    await screen.findByRole("button", { name: "Actions" });
+    if (tab === "events") {
+      expect(
+        screen.getByRole("tab", { name: "Activity", selected: true }),
+      ).toBeVisible();
       await screen.findByText(/No events belong to plants or plant groups/);
-    else {
+    } else {
       expect(
-        await screen.findByRole("region", {
-          name: "Linked collection records",
-        }),
+        screen.getByRole("tab", { name: "Collection", selected: true }),
       ).toBeVisible();
       expect(
-        screen.getByRole("tab", { name: "Overview", selected: true }),
+        await screen.findByText("No matching collection records."),
       ).toBeVisible();
-      for (const label of [
-        "Seed lots",
-        "Sowings",
-        "Plants",
-        "Plant groups",
-        "Harvests",
-      ]) {
-        expect(
-          await screen.findByRole("link", {
-            name: new RegExp(`View all ${label}: 0 recorded`),
-          }),
-        ).toHaveAttribute("href", expect.stringContaining("identity_id="));
-      }
       expect(
-        within(
-          screen.getByRole("region", { name: "Workspace content" }),
-        ).queryByRole("tab", { name: "Collection" }),
-      ).toBeNull();
+        screen.getByRole("link", { name: "Open in directory" }),
+      ).toHaveAttribute("href", expect.stringContaining("identity_id="));
       await waitFor(() => {
         expect(
           screen.queryByText("Loading collection context…"),
@@ -4577,22 +4574,24 @@ test("narrow identity activation opens dedicated Details and Back restores row f
 });
 
 test.each([
-  ["collection", "Overview"],
-  ["seeds", "Overview"],
-  ["sowings", "Overview"],
-  ["plants", "Overview"],
-  ["harvests", "Overview"],
-  ["events", "History"],
+  ["collection", "Collection"],
+  ["seeds", "Collection"],
+  ["sowings", "Collection"],
+  ["plants", "Collection"],
+  ["harvests", "Collection"],
+  ["events", "Activity"],
   ["profile", "Reference"],
-  ["source", "Taxonomy"],
+  ["source", "Reference"],
   ["native-range", "Maps"],
   ["occurrences", "Maps"],
   ["overview", "Overview"],
   ["reference", "Reference"],
-  ["taxonomy", "Taxonomy"],
+  ["taxonomy", "Reference"],
   ["maps", "Maps"],
-  ["media", "Media"],
-  ["history", "History"],
+  ["media", "Photos"],
+  ["photos", "Photos"],
+  ["history", "Activity"],
+  ["activity", "Activity"],
 ])(
   "identity section URL %s resolves to %s without changing the legacy address",
   async (route, selected) => {
@@ -4606,14 +4605,14 @@ test.each([
     expect(
       within(main)
         .getAllByRole("tab")
-        .map((t) => t.textContent),
+        .map((t) => t.getAttribute("id")),
     ).toEqual([
-      "Overview",
-      "Reference",
-      "Taxonomy",
-      "Maps",
-      "Media",
-      "History",
+      "tab-overview",
+      "tab-collection",
+      "tab-reference",
+      "tab-maps",
+      "tab-photos",
+      "tab-activity",
     ]);
     expect(
       within(main).getByRole("tab", { name: selected, selected: true }),
@@ -4627,10 +4626,12 @@ test.each([
   },
 );
 
-test("identity section keyboard navigation retains browser Back and Forward boundaries", async () => {
+test("identity section keyboard navigation uses roving focus and replaceState history (R6)", async () => {
   const overviewHash = `#/identities/${botanicalIdentity.id}`;
-  const historyHash = `${overviewHash}?tab=history`;
+  const activityHash = `${overviewHash}?tab=activity`;
   window.history.replaceState(null, "", overviewHash);
+  const replaceSpy = vi.spyOn(window.history, "replaceState");
+  const pushSpy = vi.spyOn(window.history, "pushState");
   identityVisualFixture();
   const user = userEvent.setup();
   render(<App />);
@@ -4639,33 +4640,25 @@ test("identity section keyboard navigation retains browser Back and Forward boun
     name: "Overview",
     selected: true,
   });
+  replaceSpy.mockClear();
+  pushSpy.mockClear();
   overview.focus();
   await user.keyboard("{End}");
   await waitFor(() => {
-    expect(window.location.hash).toBe(historyHash);
+    expect(window.location.hash).toBe(activityHash);
   });
+  expect(replaceSpy).toHaveBeenCalledWith(null, "", activityHash);
+  expect(pushSpy).not.toHaveBeenCalled();
   expect(
-    await screen.findByRole("tab", { name: "History", selected: true }),
+    await screen.findByRole("tab", { name: "Activity", selected: true }),
   ).toHaveFocus();
-  expect(window.location.hash).toContain("tab=history");
-  act(() => {
-    window.history.back();
-  });
+  await user.keyboard("{Home}");
   await waitFor(() => {
     expect(window.location.hash).toBe(overviewHash);
   });
   expect(
     await screen.findByRole("tab", { name: "Overview", selected: true }),
-  ).toBeVisible();
-  act(() => {
-    window.history.forward();
-  });
-  await waitFor(() => {
-    expect(window.location.hash).toBe(historyHash);
-  });
-  expect(
-    await screen.findByRole("tab", { name: "History", selected: true }),
-  ).toBeVisible();
+  ).toHaveFocus();
   await user.click(screen.getByRole("button", { name: "Add to collection" }));
   const menu = screen.getByRole("group", { name: "Add to collection menu" });
   const first = within(menu).getByRole("link", { name: "Add seed lot" });
@@ -4683,6 +4676,8 @@ test("identity section keyboard navigation retains browser Back and Forward boun
   expect(
     screen.getByRole("button", { name: "Add to collection" }),
   ).toHaveFocus();
+  replaceSpy.mockRestore();
+  pushSpy.mockRestore();
 });
 
 test("Workbench New menu keeps all creation destinations and labels with distinct decorative icons", async () => {

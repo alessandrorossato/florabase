@@ -341,12 +341,12 @@ export function SowingDescendantWizard({
       <div className="workspace-intro">
         <div>
           <p className="eyebrow">{t("sowingDescendantWizard.sowing")}</p>
-          <h2 id="descendant-title">
+          <h1 id="descendant-title">
             {t("sowingDescendantWizard.create")}{" "}
             {kind === "plant"
               ? t("sowingDescendantWizard.plant")
               : t("sowingDescendantWizard.plantGroup")}
-          </h2>
+          </h1>
           <p>
             {t("sowingDescendantWizard.from")}{" "}
             <strong>

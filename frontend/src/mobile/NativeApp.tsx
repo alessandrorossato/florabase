@@ -7,11 +7,25 @@ import {
   configureNativeBearerTransport,
   resetAuthTransport,
 } from "../auth/transport";
+import { ConfirmDialog } from "../components/ConfirmDialog";
+import { dispatchOutboxResumeEvent } from "../field-capture/outbox/context";
+import {
+  clearCachedReferencesForServer,
+  clearOfflineSessionMeta,
+  countWaitingOutboxEntriesForServer,
+  loadReadyOfflineSessionMeta,
+  updateOfflineSessionServerInfo,
+} from "../field-capture/outbox/db";
+import { fieldCaptureCatalog } from "../i18n/catalogs/fieldCapture";
 import {
   applyMapRuntimeConfig,
   resetMapRuntimeConfig,
 } from "../provenance-map/config";
 import { onScheduleChanged } from "../schedule/changes";
+import {
+  applyServerCapabilities,
+  resetServerCapabilities,
+} from "./capabilities";
 import {
   cleanupNativeSharedCache,
   registerNativeImageViewerHandler,
@@ -44,6 +58,7 @@ import {
 import { getT } from "../i18n";
 import { mobileCatalog } from "../i18n/catalogs/mobile";
 const t = getT(mobileCatalog);
+const tFieldCapture = getT(fieldCaptureCatalog);
 
 type NativeShellState =
   | { status: "booting" }
@@ -139,6 +154,10 @@ export function NativeApp({
   });
   const [viewerRequest, setViewerRequest] =
     useState<NativeImageViewerRequest | null>(null);
+  const [confirmServerChange, setConfirmServerChange] = useState<{
+    serverUrl: string;
+    waitingCount: number;
+  } | null>(null);
   const activeServerUrlRef = useRef<string | null>(null);
   const shellReadyRef = useRef(false);
   const pendingDeepLinkRef = useRef<string | null>(null);
@@ -177,12 +196,16 @@ export function NativeApp({
     };
   }, [resolvedReminderCoordinator]);
 
-  const handleChangeServer = useCallback((currentUrl: string) => {
+  const executeChangeServer = useCallback((currentUrl: string) => {
     void Promise.allSettled([
       clearNativeBearerToken(),
       clearPendingShare(),
+      clearOfflineSessionMeta(currentUrl),
+      clearCachedReferencesForServer(currentUrl),
     ]).finally(() => {
+      setConfirmServerChange(null);
       setViewerRequest(null);
+      resetServerCapabilities();
       resetMapRuntimeConfig();
       resetAuthTransport();
       setShellState({
@@ -193,18 +216,51 @@ export function NativeApp({
     });
   }, []);
 
+  const handleChangeServer = useCallback(
+    (currentUrl: string) => {
+      void countWaitingOutboxEntriesForServer(currentUrl)
+        .then((waitingCount) => {
+          if (waitingCount > 0) {
+            setConfirmServerChange({ serverUrl: currentUrl, waitingCount });
+            return;
+          }
+          executeChangeServer(currentUrl);
+        })
+        .catch(() => {
+          executeChangeServer(currentUrl);
+        });
+    },
+    [executeChangeServer],
+  );
+
   const activateServer = useCallback(
-    async (serverUrl: string, info: SystemInfo) => {
+    async (
+      serverUrl: string,
+      info: SystemInfo,
+      options: { fromOfflineCache?: boolean } = {},
+    ) => {
       if (
         activeServerUrlRef.current !== null &&
         activeServerUrlRef.current !== serverUrl
       ) {
+        const previousUrl = activeServerUrlRef.current;
         await resolvedTokenStore.clear();
         await resolvedReminderCoordinator.clearOnTrustLoss();
         await clearPendingShare().catch(() => undefined);
+        await clearOfflineSessionMeta(previousUrl).catch(() => undefined);
+        await clearCachedReferencesForServer(previousUrl).catch(
+          () => undefined,
+        );
       }
       activeServerUrlRef.current = serverUrl;
       const storedToken = await resolvedTokenStore.get();
+      if (!options.fromOfflineCache) {
+        void updateOfflineSessionServerInfo(serverUrl, info);
+      }
+      applyServerCapabilities({
+        capabilities: info.capabilities,
+        serverVersion: info.serverVersion,
+      });
       applyMapRuntimeConfig(info.runtimeConfig);
       configureNativeBearerTransport({
         serverUrl,
@@ -218,6 +274,7 @@ export function NativeApp({
         onTrustLost: async () => {
           await resolvedReminderCoordinator.clearOnTrustLoss();
           await clearPendingShare().catch(() => undefined);
+          await clearOfflineSessionMeta(serverUrl).catch(() => undefined);
         },
       });
       setShellState((previous) => ({
@@ -274,8 +331,37 @@ export function NativeApp({
       );
       if (isAborted()) return;
       if (!compatibility.ok) {
-        if (compatibility.kind !== "unreachable") {
+        if (compatibility.kind === "unreachable") {
+          // Ruling #4 & #10: cold start offline using cached non-secret session & server metadata
+          // ONLY when a bearer token is already stored and /system/info failed with a network error.
+          const [storedToken, cachedMeta] = await Promise.all([
+            resolvedTokenStore.get(),
+            loadReadyOfflineSessionMeta(validation.normalizedUrl),
+          ]);
+          if (isAborted()) return;
+          if (
+            storedToken !== null &&
+            storedToken !== "" &&
+            cachedMeta !== null
+          ) {
+            await activateServer(
+              validation.normalizedUrl,
+              {
+                serverVersion: cachedMeta.serverVersion,
+                apiVersion: cachedMeta.apiVersion,
+                minClientVersion: cachedMeta.minClientVersion,
+                capabilities: [...cachedMeta.capabilities],
+                runtimeConfig: { ...cachedMeta.runtimeConfig },
+              },
+              { fromOfflineCache: true },
+            );
+            return;
+          }
+        } else {
           await resolvedReminderCoordinator.clearOnTrustLoss();
+          await clearOfflineSessionMeta(validation.normalizedUrl).catch(
+            () => undefined,
+          );
           if (isAborted()) return;
         }
         setShellState({
@@ -296,6 +382,7 @@ export function NativeApp({
     void boot();
     return () => {
       controller.abort();
+      resetServerCapabilities();
       resetMapRuntimeConfig();
       resetAuthTransport();
     };
@@ -305,8 +392,101 @@ export function NativeApp({
     appVersion,
     httpGet,
     resolvedReminderCoordinator,
+    resolvedTokenStore,
     resolvedUrlStore,
   ]);
+
+  const readyServerUrl =
+    shellState.status === "ready" ? shellState.serverUrl : null;
+
+  // Refresh /api/v1/system/info on foreground resume and reconnect so a server
+  // upgrade is picked up without reinstalling or forcing a full session reload.
+  useEffect(() => {
+    if (readyServerUrl === null) return;
+    const serverUrl = readyServerUrl;
+    let cancelled = false;
+    let inFlight = false;
+
+    const refresh = () => {
+      if (cancelled || inFlight || activeServerUrlRef.current !== serverUrl) {
+        return;
+      }
+      inFlight = true;
+      void checkServerCompatibility(serverUrl, {
+        httpGet,
+        allowDebugHttp,
+        appVersion,
+      })
+        .then((result) => {
+          if (
+            cancelled ||
+            !result.ok ||
+            activeServerUrlRef.current !== serverUrl
+          ) {
+            return;
+          }
+          void updateOfflineSessionServerInfo(serverUrl, result.info);
+          applyServerCapabilities({
+            capabilities: result.info.capabilities,
+            serverVersion: result.info.serverVersion,
+          });
+          applyMapRuntimeConfig(result.info.runtimeConfig);
+          setShellState((previous) => {
+            if (
+              previous.status !== "ready" ||
+              previous.serverUrl !== serverUrl
+            ) {
+              return previous;
+            }
+            const sameVersion =
+              previous.info.serverVersion === result.info.serverVersion;
+            const sameCapabilities =
+              previous.info.capabilities.length ===
+                result.info.capabilities.length &&
+              previous.info.capabilities.every(
+                (value, index) => value === result.info.capabilities[index],
+              );
+            const sameRuntimeConfig =
+              previous.info.runtimeConfig.mapOnlineEnabled ===
+                result.info.runtimeConfig.mapOnlineEnabled &&
+              previous.info.runtimeConfig.mapTileUrl ===
+                result.info.runtimeConfig.mapTileUrl &&
+              previous.info.runtimeConfig.mapAttribution ===
+                result.info.runtimeConfig.mapAttribution;
+            if (sameVersion && sameCapabilities && sameRuntimeConfig) {
+              return previous;
+            }
+            return {
+              ...previous,
+              info: result.info,
+            };
+          });
+        })
+        .finally(() => {
+          inFlight = false;
+        });
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        refresh();
+      }
+    };
+
+    const unsubResume = subscribeAppResume(() => {
+      refresh();
+      dispatchOutboxResumeEvent();
+    });
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("online", refresh);
+
+    return () => {
+      cancelled = true;
+      unsubResume();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("online", refresh);
+    };
+  }, [allowDebugHttp, appVersion, httpGet, readyServerUrl]);
 
   if (shellState.status === "booting") {
     return (
@@ -337,6 +517,10 @@ export function NativeApp({
         onForgetServer={() => {
           void resolvedReminderCoordinator.clearOnTrustLoss();
           void clearPendingShare().catch(() => undefined);
+          if (shellState.initialServerUrl) {
+            void clearOfflineSessionMeta(shellState.initialServerUrl);
+            void clearCachedReferencesForServer(shellState.initialServerUrl);
+          }
         }}
       />
     );
@@ -357,6 +541,22 @@ export function NativeApp({
       />
       {viewerRequest !== null && (
         <NativeImageViewer request={viewerRequest} onClose={closeImageViewer} />
+      )}
+      {confirmServerChange !== null && (
+        <ConfirmDialog
+          title={tFieldCapture("fieldCaptureOutbox.serverChangeTitle")}
+          description={tFieldCapture("fieldCaptureOutbox.serverChangeWarning", {
+            count: confirmServerChange.waitingCount,
+            serverUrl: confirmServerChange.serverUrl,
+          })}
+          confirmLabel={tFieldCapture("fieldCaptureOutbox.serverChangeConfirm")}
+          onConfirm={() => {
+            executeChangeServer(confirmServerChange.serverUrl);
+          }}
+          onClose={() => {
+            setConfirmServerChange(null);
+          }}
+        />
       )}
     </>
   );

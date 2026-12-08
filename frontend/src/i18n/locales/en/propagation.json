@@ -136,8 +136,6 @@
   "potOnDialog.willCreate": "Will create {parsedCount} {noun}{labelPart}{locationPart}; {sowingClause}.",
   "potOnDialog.willCreate1PlantGroup": "Will create 1 Plant group of {parsedCount}{labelPart}{locationPart}; {sowingClause}.",
   "potOnDialog.willCreateParsedCountNounLabel": "Will create {parsedCount} {noun}{labelPart}{locationPart}; {groupClause}.",
-  "propagationPath.propagationPath": "Propagation path",
-  "propagationPath.reversed": "Reversed",
   "seedLotSowingWizard.aNewSowingWillBe": "A new Sowing will be recorded for",
   "seedLotSowingWizard.about": "About ",
   "seedLotSowingWizard.aboutQuantity": "About {value} {unit}",

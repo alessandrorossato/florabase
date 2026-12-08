@@ -180,9 +180,9 @@ test("identity History lists linked recorded events once, newest first, with Har
   const view = render(<App />);
   await vi.dynamicImportSettled();
 
-  const panel = await screen.findByRole("tabpanel", { name: "History" });
+  const panel = await screen.findByRole("tabpanel", { name: "Activity" });
   expect(
-    within(panel).getByRole("heading", { name: "Recorded history", level: 3 }),
+    within(panel).getByRole("heading", { name: "Recorded history", level: 2 }),
   ).toBeVisible();
   expect(
     within(panel).getByText(
@@ -242,7 +242,7 @@ test("identity History lists linked recorded events once, newest first, with Har
   render(<App />);
   await vi.dynamicImportSettled();
 
-  const emptyPanel = await screen.findByRole("tabpanel", { name: "History" });
+  const emptyPanel = await screen.findByRole("tabpanel", { name: "Activity" });
   expect(
     within(emptyPanel).getByText(
       "No events belong to plants or plant groups with this identity.",

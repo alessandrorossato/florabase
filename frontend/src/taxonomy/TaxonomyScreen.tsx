@@ -20,6 +20,7 @@ import { TreeExplorer } from "./TreeExplorer";
 
 import { TaxonomyKpis } from "./TaxonomyKpis";
 import { TaxonomyFilters } from "./TaxonomyFilters";
+import { TaxonomyRecheckDialog } from "./TaxonomyRecheckDialog";
 import { facetTree } from "./facets";
 import { TaskDialog } from "../components/TaskDialog";
 import { OverflowMenu } from "../components/ReferenceUI";
@@ -259,6 +260,7 @@ function CollectionTree({
   refresh,
   fullscreen,
   toggleFullscreen,
+  onOpenRecheck,
 }: {
   data: Tree;
   state: TaxonomyState;
@@ -266,6 +268,7 @@ function CollectionTree({
   refresh: () => void;
   fullscreen: boolean;
   toggleFullscreen: () => void;
+  onOpenRecheck?: () => void;
 }) {
   const allRanks = state.ranks === "all";
   const [detailsOpen, setDetailsOpen] = useState(true);
@@ -419,6 +422,15 @@ function CollectionTree({
               : t("taxonomyScreen.localIdentities")}{" "}
             <span>{unresolved.length}</span>
           </button>
+          {onOpenRecheck && (
+            <button
+              type="button"
+              className="taxonomy-recheck-trigger"
+              onClick={onOpenRecheck}
+            >
+              {t("taxonomyScreen.recheckAll")}
+            </button>
+          )}
         </div>
         {!reviewing && state.view === "tree" ? (
           <TreeExplorer
@@ -774,6 +786,9 @@ export function TaxonomyScreen() {
   const { capability, sessionExpired } = auth;
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
+  const demoReadOnly =
+    auth.state.status === "authenticated" && auth.state.session.demo_readonly;
+  const [recheckOpen, setRecheckOpen] = useState(false);
   const fullscreenHost = useRef<HTMLDivElement>(null);
   const nativeFullscreen = useRef(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -1198,6 +1213,13 @@ export function TaxonomyScreen() {
               update={update}
               fullscreen={fullscreen}
               toggleFullscreen={toggleFullscreen}
+              onOpenRecheck={
+                demoReadOnly
+                  ? undefined
+                  : () => {
+                      setRecheckOpen(true);
+                    }
+              }
               refresh={() => {
                 setAttempt((value) => value + 1);
               }}
@@ -1205,6 +1227,17 @@ export function TaxonomyScreen() {
           </>
         )}
       </TaskDialog>
+      {recheckOpen && !demoReadOnly && (
+        <TaxonomyRecheckDialog
+          scope="represented"
+          onClose={() => {
+            setRecheckOpen(false);
+          }}
+          onApplied={() => {
+            setAttempt((value) => value + 1);
+          }}
+        />
+      )}
     </div>
   );
 }

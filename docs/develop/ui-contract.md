@@ -97,7 +97,9 @@ ActivityPageHeader composes that slot with the existing Dashboard toolbar and na
 Identity and tools use flexible bases and wrapping: wide layouts share one row, tools wrap as available
 space shrinks, and mobile places identity first. Search retains a practical basis and fills remaining
 space; buttons remain compact. Available width, including actual browser zoom, drives adaptation.
-The shell owns the brand h1; page titles are h2, sections h3, subordinate headings h4.
+The shell brand (`wb-brand`) is non-heading text/link; every routed page renders **exactly one `<h1>`**
+for its record, directory, or workspace title, with top-level sections starting at `<h2>` and
+subsections at `<h3>` (UI-POLISH-008).
 `Page`, `SectionHeader`, `Metric`, `StatusBadge`, `EmptyState`, `LoadingState`, `ErrorState`
 are the small immediate vocabulary in WorkspaceUI. A source badge uses StatusBadge with literal
 Journal/History text, not a separate styling system. Existing StatStrip, FormSection/FormActions,
@@ -109,10 +111,27 @@ Rows use meaningful links, metadata and source labels; partial dates retain thei
 Empty sections remain visible with factual explanations. Loading does not show fabricated zeros;
 errors offer retry and authentication expiry returns to the existing session flow.
 
-Record pages use `DetailPage` with `DetailHeader`: 32px title, 22px below 48rem. `DetailLoading` holds
-that structure without record data and never replaces an error or not-found state. `DetailSummary`
-takes typed metrics, omits absent values and keeps meaningful zero. Directory headers declare
-`directory` so their heading holds from first render.
+Record detail pages use `DetailPage` with the shared `frontend/src/components/detail/` primitives
+(UI-POLISH-008):
+- **`RecordHeader` & `RecordActions`**: breadcrumb trail, inline square photo thumbnail (or matching
+  `Add photo` placeholder), small-caps kind label, `<h1>` title (32px desktop, 22px below 48rem),
+  scientific name + status chip on one line, current location below, one primary action chosen per
+  record type, and one **`Actions ▾`** menu containing all secondary actions with **`Delete…`** last
+  after a separator (`button--danger` style). Actions in `Actions ▾` are never repeated inside
+  sections; on non-Overview tabs the header collapses to one line. No lineage strip appears in the
+  header.
+- **`RecordTabs`**: roving-focus tab bar that updates the hash via `window.history.replaceState`
+  (never pushing extra browser history entries) and preserves legacy tab IDs as aliases.
+- **`FactsList` & `IdentificationFact`**: two-column desktop Overview (Details beside compact
+  Activity), collapsing Identification to one line unless history has > 1 determination or a
+  non-unknown basis, hiding empty sections behind one muted hint, and offering inline
+  `Not recorded · Add` for missing single values.
+- **`ActivityTimeline`**, **`RecordTable`**, **`LineageChain`**, **`PhotosDropZone`**: unified
+  chronological Activity list (50-entry client-side `Show more` paging), dense record tables with
+  row `⋯` menus, one horizontal ancestors → record → derivatives Lineage chain, and a three-source
+  photo drop zone with 4:3 grid.
+`DetailLoading` holds the header structure without record data and never replaces an error or
+not-found state. Directory headers declare `directory` so their heading holds from first render.
 
 ## Page archetypes
 

@@ -13,7 +13,7 @@ afterEach(() => {
 
 test("Help explains key ideas and links every workspace destination", () => {
   render(<HelpScreen />);
-  expect(screen.getByRole("heading", { name: "Help", level: 2 })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Help", level: 1 })).toBeVisible();
   const explore = screen.getByRole("region", { name: "Explore" });
   expect(
     within(explore).getByRole("link", { name: "Lineage" }),

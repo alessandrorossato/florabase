@@ -105,3 +105,15 @@ instead of the 2026-12-04 pin (`sha256:cf0e898f…` / `sha256:979631ed…`).
   (`BETA_IMAGE_SMOKE_PASSED`, `LOCAL_BETA_CANDIDATE_PASSED`) on `VulnerabilityDB.UpdatedAt:
   2026-12-05T07:03:35.145195347Z` with zero HIGH, CRITICAL, or secret findings across `postgresql`,
   `backend`, and `frontend`; no `apk` pin is superseded.
+
+## 2026-12-07 drift note (published `.7` unchanged)
+
+On 2026-12-07, `Non-publishing Florabase release rehearsal / rehearse` (run `47776392105` on batch
+PR #251) failed because rebuilding `18.6-alpine-florabase.7` drifted again to index
+`sha256:1dc27bdb…` / platform `sha256:0beb2529…` against the published pin `sha256:a91ddb87…`
+(`v0.1.0-beta.12`, published 2026-12-05). Because `18.6-alpine-florabase.7` is already published in
+GHCR at `sha256:a91ddb879b29152e3881724389f7c4e77aeedb5af2a12385b92214ea72792fc8`, re-pinning `.7`
+is not allowed; `fix/rehearsal-published-postgres` updates rehearsal mode to copy and verify the
+published GHCR image by digest instead of rebuilding it, and moves published-identity
+reproducibility checks to the separate informational workflow
+`.github/workflows/postgres-reproducibility.yml` (weekly + manual; rehearsal workflow unchanged).

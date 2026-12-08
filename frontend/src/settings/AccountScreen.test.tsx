@@ -91,7 +91,7 @@ test("Account validates, clears submitted fields, updates CSRF, and releases the
   complete(json({ csrf_token: "new-token" }));
   expect(await screen.findByText("Password changed.")).toBeVisible();
   await user.click(theme);
-  await screen.findByRole("heading", { name: "Theme", level: 2 });
+  await screen.findByRole("heading", { name: "Theme", level: 1 });
   expect(confirm).toHaveBeenCalledTimes(1);
   await user.click(screen.getByRole("button", { name: "Sign out" }));
   const logout = fetch.mock.calls.find(([input]) =>

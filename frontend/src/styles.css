@@ -2069,17 +2069,6 @@ button:disabled {
   margin-top: 0;
 }
 
-.occurrence-summary {
-  display: grid;
-  min-width: 0;
-  gap: 1rem;
-  margin-top: 1rem;
-}
-
-.occurrence-map-layout {
-  min-width: 0;
-}
-
 .occurrence-density-map {
   width: 100%;
   min-height: 28rem;
@@ -2108,16 +2097,6 @@ button:disabled {
     #eeab79,
     #ffebaa
   );
-}
-
-.occurrence-cautions {
-  padding: 1rem;
-  border-left: 0.3rem solid var(--warning);
-  background: var(--warning-subtle);
-}
-
-.occurrence-cautions p:last-child {
-  margin-bottom: 0;
 }
 
 .screen-heading,
@@ -2562,7 +2541,7 @@ button:disabled {
   gap: var(--space-6);
   margin-block: var(--space-8);
 }
-.page-header h2,
+.page-header :is(h1, h2),
 .entity-title {
   font: 400 clamp(2rem, 3vw, 3rem)/1.12 var(--font-editorial);
   margin: var(--space-2) 0 var(--space-4);
@@ -2670,9 +2649,6 @@ button:disabled {
 .identity-image svg {
   width: 75%;
   max-height: 12rem;
-}
-.identity-image--external {
-  background: var(--color-external);
 }
 .quick-preview {
   padding: var(--space-4);
@@ -5159,7 +5135,7 @@ button:disabled {
     flex: none;
     margin: 0 0 1rem;
   }
-  .page-header h2,
+  .page-header :is(h1, h2),
   .workspace-intro h2,
   .screen-heading h2 {
     margin: 0.15rem 0 0.25rem;
@@ -7476,15 +7452,6 @@ button:disabled {
   gap: 1rem;
   flex: 1;
 }
-.media-filters {
-  display: grid;
-  grid-template-columns: minmax(12rem, 2fr) repeat(3, minmax(8rem, 1fr));
-  gap: 0.8rem;
-  align-items: end;
-}
-.media-filters .field {
-  min-width: 0;
-}
 .media-directory-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem);
@@ -7653,9 +7620,6 @@ button:disabled {
   .media-directory-layout .quick-preview {
     display: none;
   }
-  .media-filters {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 @media (max-width: 48rem) {
   .media-workspace {
@@ -7676,9 +7640,6 @@ button:disabled {
   }
   .media-grid .media-image {
     height: 9rem;
-  }
-  .media-filters {
-    grid-template-columns: minmax(0, 1fr);
   }
   .media-link-list .actions {
     width: 100%;
