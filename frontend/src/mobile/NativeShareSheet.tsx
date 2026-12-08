@@ -15,6 +15,7 @@ import { useAuth } from "../auth/context";
 import { getConfiguredServerUrl } from "../auth/transport";
 import { Icon } from "../components/Icon";
 import { TaskDialog } from "../components/TaskDialog";
+import { useWhatsNewBlocker } from "../whats-new/deferral";
 import { uploadPhoto, type PhotoTarget } from "../photos/api";
 import { validateImageFile } from "../photos/imageValidation";
 import {
@@ -135,6 +136,8 @@ export function NativeShareLayer({ onNavigate }: NativeShareLayerProps) {
       setOutcome(incoming);
     });
   }, [authorized]);
+
+  useWhatsNewBlocker("native-share-layer", authorized && outcome !== null);
 
   if (!authorized || outcome === null) return null;
 

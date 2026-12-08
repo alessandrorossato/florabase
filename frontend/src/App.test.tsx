@@ -666,16 +666,24 @@ test("keyboard login succeeds, clears the password, and stores no token", async 
   expect(
     await screen.findByText("Signed in as Florabase Owner"),
   ).toBeInTheDocument();
-  expect(localStorage.length).toBe(1);
-  // Only the Workbench panel presentation preference is stored; no credential.
-  expect(localStorage.key(0)).toBe("florabase.workbench.panel-collapsed.v1");
+  const storedKeys = Array.from({ length: localStorage.length }, (_, i) =>
+    localStorage.key(i),
+  ).sort();
+  // Only non-secret UI preferences are stored (Workbench panel state and What's New version); no credential.
+  expect(storedKeys).toEqual([
+    "florabase.whatsNew.lastSeenVersion.v1",
+    "florabase.workbench.panel-collapsed.v1",
+  ]);
   expect(localStorage.getItem("florabase.workbench.panel-collapsed.v1")).toBe(
     "false",
   );
   expect(sessionStorage.length).toBe(0);
   expect(storageWrite.mock.calls.length).toBeGreaterThan(0);
-  for (const call of storageWrite.mock.calls) {
-    expect(call).toEqual(["florabase.workbench.panel-collapsed.v1", "false"]);
+  for (const [key] of storageWrite.mock.calls) {
+    expect([
+      "florabase.workbench.panel-collapsed.v1",
+      "florabase.whatsNew.lastSeenVersion.v1",
+    ]).toContain(key);
   }
   const loginRequest = requests.find(({ path }) => path.endsWith("/login"));
   expect(loginRequest?.init?.credentials).toBe("same-origin");

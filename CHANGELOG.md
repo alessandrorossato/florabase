@@ -21,8 +21,14 @@ to know.
   collection records, `geographic_place_ref` on suppliers, botanical identity name/synonym/WFO
   columns, EN/IT wizard header synonyms, and the 1.0 compatibility contract in
   [docs/features/tools/import-export.md](docs/features/tools/import-export.md).
+- **Post-update "What's new" highlights (`WHATS-NEW-001`):** shows a concise, dismissible
+  highlights popup on the first launch after an upgrade (bottom sheet on phones, centred dialog on
+  desktop), using the installed APK version on Android and the running bundle version on web/PWA.
+  Silent on fresh installs and in read-only demo mode, deferred behind update banners and active
+  share/scan layers, with per-device seen/opt-out storage and a **"Show 'What's new' after
+  updates"** toggle plus **"View what's new"** button in **Settings → About**.
 
-### Upgrade note
+### Upgrade notes
 
 - Migration `20261208_0056_botanical_names_and_supplier_place` migrates existing botanical
   identity common names as "language unknown" (`language = NULL`). Use **Settings → Data sources →
