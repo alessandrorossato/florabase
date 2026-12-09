@@ -46,6 +46,13 @@
     unavailable), and **Replace with my own text** pre-save clear + undo in `BotanicalProfilePanel`.
   - Updated `backend/openapi.json`, `frontend/src/api/schema.d.ts`, `scripts/verification-impact.json`,
     and refreshed golden dataset baselines (`smoke` and `comprehensive`) for `20261208_0057`.
+- Completed by writer `claude-botany-003` after a 2026-12-09 operator takeover: unit test for the
+  enrichment write path, Replace guards and empty-only fill (unit coverage 90.10%, gate 90%); docs-only
+  scope record (MOBILE-001..005 and BOTANY-003 `post-1.0` -> `best-effort`, `scope-v1.md` section 4
+  deferred list, roadmap "Delivered since" table). No `THIRD-PARTY-NOTICES.md` change: BOTANY-003
+  reads only the already-listed Kew WCVP index.
+- Checks run: unit suite (1676 passed, 4 skipped), `ruff check`, `ruff format --check`, `mypy`,
+  `scripts/check-features.py`, `scripts/check-doc-links.py`. Canonical FULL still pending.
 
 ## 2026-12-08 — Batch 17a integration (`ci/batch-17a`, beta.14)
 

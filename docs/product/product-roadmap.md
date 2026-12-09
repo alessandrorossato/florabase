@@ -40,11 +40,20 @@ is in the feature reconciliation.
 | Synonyms and name history | TAXONOMY-002 |
 | Measurements (height) | MEASUREMENT-001 |
 | Phenology | PHENOLOGY-001 |
-| Vegetative propagation / cuttings | CUTTING-001, to be finished and certified for 1.0 |
+| Vegetative propagation / cuttings | CUTTING-001 (`implemented`; certification on RC images) |
 | PWA installability | PWA-001 |
+| QR labels + mobile quick capture (theme 10) | MOBILE-005, FIELD-CAPTURE-001, MOBILE-006 |
+| Acquisition / receiving (theme 11, provenance part) | ACQUISITION-001 |
+| Reminders (theme 12, local Schedule digests) | MOBILE-004 |
+| Portable data (theme 13, collection export) | DATA-EXPORT-001 |
+| Android app and offline field capture queue | MOBILE-001, MOBILE-002, MOBILE-003, FIELD-OUTBOX-001 |
+| Multilingual common names and cultivar names | NAMES-001 |
+| Local WCVP profile enrichment | BOTANY-003 |
 
 Further measurement quantities, and the propagation extension cases (division, offsets, layering,
-grafting), remain post-1.0.
+grafting), remain post-1.0. What is left of themes 10 to 13 stays below: QR actions beyond field
+capture, receiving lines on Orders, calendar (ICS) export and recurring reminders, and a full
+restorable TRANSFER-001 import.
 
 ## Post-1.0 themes
 
@@ -57,10 +66,10 @@ IDs. The theme numbers are those of the earlier roadmap.
 | 7 | Recurring care plans | Builds on SCHEDULE-001/002 |
 | 8 | Plant health / issue workflow | Reuses Journal, Schedule and History |
 | 9 | Contextual entity timelines | Reuses HISTORY-001 semantics |
-| 10 | QR labels + mobile quick capture | LABEL-001 baseline |
-| 11 | Acquisition / receiving / reconciliation | ORDER-001 and Supplier baseline |
-| 12 | Calendar export / reminders | REMINDER-001 |
-| 13 | Portable export enhancements | TRANSFER-001 |
+| 10 | QR labels + mobile quick capture | Partly delivered (MOBILE-005, FIELD-CAPTURE-001); LABEL-001 baseline |
+| 11 | Acquisition / receiving / reconciliation | Partly delivered (ACQUISITION-001); ORDER-001 and Supplier baseline |
+| 12 | Calendar export / reminders | Partly delivered (MOBILE-004 local digests); REMINDER-001 |
+| 13 | Portable export enhancements | Partly delivered (DATA-EXPORT-001); TRANSFER-001 |
 | 14 | User-imported phylogeny | Separate future source and import contract |
 
 A later Dashboard review may reassess operational value after real use; configurable modules and
