@@ -845,3 +845,228 @@ def test_enrichment_preview_apply_and_api_error_mapping_unit(tmp_path: Path) -> 
         ):
             profile_api.apply_enrichment(ident_id, req, actor, db_api, settings)
         assert caught.value.status_code == expected_status
+
+
+def test_enrichment_apply_replace_and_empty_fill_success_paths_unit(tmp_path: Path) -> None:
+    """Covers the write path, Replace guards, and empty-only fill outcomes without PostgreSQL."""
+    from datetime import UTC, datetime
+    from unittest.mock import MagicMock, patch
+    from uuid import uuid7
+
+    from florabase.botanical_identities.model import BotanicalIdentity
+    from florabase.botanical_profiles import enrichment as enrichment_mod
+    from florabase.botanical_profiles.enrichment import (
+        ProfileEnrichmentConflictError,
+        apply_profile_field_enrichment,
+        apply_wcvp_origin_distribution_if_empty,
+    )
+    from florabase.botanical_profiles.model import (
+        BotanicalProfile,
+        BotanicalProfileFieldAttribution,
+    )
+    from florabase.botanical_profiles.schemas import ProfileFieldApplyRequest
+    from florabase.native_range_enrichment.model import WcvpLink
+    from florabase.native_range_enrichment.service import identity_snapshot
+
+    wcvp_path = tmp_path / "wcvp-v16.sqlite"
+    meta = SourceMetadata.for_release("16", TEST_TIMESTAMP)
+    build_index(
+        wcvp_path,
+        [
+            _row("2616153", "Acer palmatum", powo_id="927504-1", geographic_area="Japan"),
+            _row("2640812", "Annona cherimola", powo_id="927235-1", geographic_area=""),
+        ],
+        [],
+        meta,
+    )
+    src = WcvpSource(wcvp_path, "16")
+    settings = Settings(
+        database_url="postgresql+psycopg://u:p@203.0.113.10:5432/florabase",
+        wcvp_v16_snapshot_path=wcvp_path,
+        wcvp_v16_require_seal=False,
+    )
+    ident_id = uuid7()
+    now = datetime.now(UTC)
+    identity = BotanicalIdentity(
+        id=ident_id, scientific_name="Acer palmatum", created_at=now, updated_at=now
+    )
+
+    def make_link(
+        external_id: str = "2616153", source: dict[str, object] | None = None
+    ) -> WcvpLink:
+        return WcvpLink(
+            identity_id=ident_id,
+            version=uuid7(),
+            external_id=external_id,
+            taxon={},
+            source=meta.model_dump(mode="json") if source is None else source,
+            identity_snapshot=identity_snapshot(identity),
+            confirmed_at=now,
+        )
+
+    def request(
+        link: WcvpLink, action: str, current_hash: str | None, record: str = "2616153"
+    ) -> ProfileFieldApplyRequest:
+        return ProfileFieldApplyRequest.model_validate(
+            {
+                "field": "origin_distribution",
+                "provider": "wcvp",
+                "action": action,
+                "expected_current_hash": current_hash,
+                "expected_link_version": link.version,
+                "expected_source_record_id": record,
+                "expected_source_checksum": meta.checksum,
+            }
+        )
+
+    def db_for(link: WcvpLink, profile: BotanicalProfile | None, attr: object = None) -> MagicMock:
+        db = MagicMock()
+        db.scalar.side_effect = [identity, profile]
+
+        def get(model: object, key: object, **_: object) -> object:
+            if model is WcvpLink:
+                return link
+            if model is BotanicalProfileFieldAttribution:
+                return attr
+            if model is BotanicalProfile:
+                return BotanicalProfile(botanical_identity_id=ident_id)
+            return None
+
+        db.get.side_effect = get
+        db.execute.return_value.all.return_value = []
+        return db
+
+    existing_text = "Somewhere else"
+    existing_hash = hash_profile_text(existing_text)
+
+    # The response wrapper is mocked: these cases exercise the write path, not serialisation.
+    with (
+        patch.object(enrichment_mod, "build_profile_response", return_value=MagicMock()),
+        patch.object(enrichment_mod, "ProfileFieldApplyResponse", MagicMock()),
+    ):
+        # Apply onto an existing empty profile row creates a fresh attribution.
+        link = make_link()
+        empty_profile = BotanicalProfile(botanical_identity_id=ident_id, origin_distribution=None)
+        db = db_for(link, empty_profile)
+        apply_profile_field_enrichment(
+            db,
+            ident_id,
+            request(link, "apply", None),
+            settings,
+            actor_user_id=None,
+            source_override=src,
+        )
+        assert empty_profile.origin_distribution == "Japan"
+        assert any(
+            isinstance(call.args[0], BotanicalProfileFieldAttribution)
+            for call in db.add.call_args_list
+        )
+
+        # Apply with no profile row upserts it.
+        link = make_link()
+        db = db_for(link, None)
+        apply_profile_field_enrichment(
+            db,
+            ident_id,
+            request(link, "apply", None),
+            settings,
+            actor_user_id=None,
+            source_override=src,
+        )
+        assert db.execute.called
+
+        # Replace updates an existing attribution in place and clears ``modified``.
+        link = make_link()
+        attr = BotanicalProfileFieldAttribution(
+            botanical_identity_id=ident_id,
+            field="origin_distribution",
+            application_id=uuid7(),
+            modified=True,
+            updated_at=now,
+        )
+        filled = BotanicalProfile(botanical_identity_id=ident_id, origin_distribution=existing_text)
+        db = db_for(link, filled, attr)
+        apply_profile_field_enrichment(
+            db,
+            ident_id,
+            request(link, "replace", existing_hash),
+            settings,
+            actor_user_id=None,
+            source_override=src,
+        )
+        assert filled.origin_distribution == "Japan"
+        assert attr.modified is False
+
+    # Conflict guards: stale snapshot, wrong record, stale hash, apply vs replace, empty source.
+    guard_cases: list[tuple[WcvpLink, BotanicalProfile | None, str, str | None, str]] = [
+        (make_link(source={"stale": True}), None, "apply", None, "2616153"),
+        (make_link(), None, "apply", None, "9999999"),
+        (make_link(), None, "apply", "0" * 64, "2616153"),
+        (
+            make_link(),
+            BotanicalProfile(botanical_identity_id=ident_id, origin_distribution=existing_text),
+            "apply",
+            existing_hash,
+            "2616153",
+        ),
+        (make_link(), None, "replace", None, "2616153"),
+        (make_link("2640812"), None, "apply", None, "2640812"),
+    ]
+    for link, profile, action, current, record in guard_cases:
+        with pytest.raises(ProfileEnrichmentConflictError):
+            apply_profile_field_enrichment(
+                db_for(link, profile),
+                ident_id,
+                request(link, action, current, record),
+                settings,
+                actor_user_id=None,
+                source_override=src,
+            )
+
+    # Linked identity whose snapshot no longer matches.
+    stale_identity_link = make_link()
+    stale_identity_link.identity_snapshot = {"scientific_name": "Other"}
+    with pytest.raises(ProfileEnrichmentConflictError):
+        apply_profile_field_enrichment(
+            db_for(stale_identity_link, None),
+            ident_id,
+            request(stale_identity_link, "apply", None),
+            settings,
+            actor_user_id=None,
+            source_override=src,
+        )
+
+    # Empty-only fill outcomes.
+    assert (
+        apply_wcvp_origin_distribution_if_empty(
+            db_for(make_link(), None), ident_id, src, actor_user_id=None
+        )
+        == "applied"
+    )
+    assert (
+        apply_wcvp_origin_distribution_if_empty(
+            db_for(make_link("2640812"), None), ident_id, src, actor_user_id=None
+        )
+        == "not_available"
+    )
+    assert (
+        apply_wcvp_origin_distribution_if_empty(
+            db_for(make_link(source={"stale": True}), None), ident_id, src, actor_user_id=None
+        )
+        == "failed"
+    )
+    assert (
+        apply_wcvp_origin_distribution_if_empty(
+            db_for(stale_identity_link, None), ident_id, src, actor_user_id=None
+        )
+        == "failed"
+    )
+    assert (
+        apply_wcvp_origin_distribution_if_empty(
+            db_for(make_link(), None),
+            ident_id,
+            WcvpSource(tmp_path / "missing.sqlite", "16"),
+            actor_user_id=None,
+        )
+        == "failed"
+    )
