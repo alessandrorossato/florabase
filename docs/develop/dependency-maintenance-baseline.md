@@ -132,11 +132,25 @@ permanent freezes. No current pin/lockfile or runtime range changes with this po
 
 Both `backend-minor-patches` and `frontend-minor-patches` retain minor/patch grouping and weekly
 scheduling; ignored versions are filtered per dependency and unrelated useful updates remain
-eligible. Docker automation remains unchanged. GitHub's
+eligible. GitHub's
 [options reference](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#ignore)
 defines the native version-range syntax and ignore filtering. The repository check uses the
 existing pinned YAML parser, validates names/ranges/groups and delivered contracts, and runs with
 `make test-dependabot-policy` through Quality and `make workflow-check`.
+
+## Dependabot coverage
+
+Dependabot watches every manifest the release ships from: `pip /backend`, `npm /frontend`,
+`docker` in `/backend`, `/frontend` and `/postgres`, `github-actions /` (actions pinned by SHA),
+`npm /mobile` (Capacitor), `gradle /mobile/android` (AGP and the Gradle wrapper) and
+`pip /release` (`release/requirements.txt`), all weekly with minor/patch grouped. The Android PR
+build workflow builds the APK on any `mobile/` proposal before it can merge.
+
+Dependabot PRs are signal-only: fold them into one `make dependency-update` sweep instead of
+merging them one by one. pip proposals touch only `pyproject.toml`, not the hashed locks, so the
+sweep regenerates `requirements.lock` and `requirements-dev.lock`. A Docker base-image bump fails
+the `beta_release.py` "base image identity drift" check until `release/inputs.json` `base_images`
+and the PostgreSQL identity are updated in the same sweep.
 
 ## Bot proposals and post-delivery cleanup
 
@@ -165,7 +179,7 @@ weekly run for compatible updates. Closure alone never substitutes for the sourc
 | react-refresh / Prettier          | 0.5.7 / 3.9.9            |
 | jsdom / Node declarations         | 30.0.1 / 24.13.3         |
 | Leaflet declarations / user-event | 1.9.22 / 14.6.7 (PR #86) |
-| Python image / supported Python   | 3.14.7 / `>=3.12,<3.15`  |
+| Python image / supported Python   | 3.14.7 / `>=3.14,<3.15`  |
 | FastAPI / Uvicorn                 | 0.162.0 / 0.54.0         |
 | SQLAlchemy / Alembic              | 2.0.57 / 1.20.1          |
 | psycopg / binary                  | 3.3.8 / 3.3.8            |

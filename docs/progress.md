@@ -2,6 +2,22 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), and milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-09 — Android PR build and Dependabot coverage (`ci/android-pr-build`, batch 17b)
+
+- New `.github/workflows/mobile-android-pr.yml`: on PRs touching `mobile/**`,
+  `frontend/src/mobile/**`, `frontend/package.json` or `frontend/pnpm-lock.yaml` it builds the
+  frontend, type-checks `mobile/`, runs `cap sync android` and `./gradlew assembleDebug` (JDK 21
+  temurin, SHA-pinned actions, no signing, no secrets). Path-filtered, so signal only and never a
+  required check (recorded in `verification-and-gates.md`).
+- `.github/dependabot.yml` now covers `docker` in `/backend`, `/frontend`, `/postgres` (the old `/`
+  entry matched no Dockerfile), `github-actions /`, `npm /mobile`, `gradle /mobile/android` and
+  `pip /release`, all weekly with minor/patch grouped; `scripts/test-dependabot-policy.mjs` asserts
+  the exact seven entries. Baseline doc records the signal-only sweep and the base-image drift step.
+- `backend/pyproject.toml` `requires-python = ">=3.14,<3.15"` (code uses `uuid.uuid7`; lock headers
+  unchanged). Removed stale `golden_prefixes` `scripts/attachment_artifacts.py` and `backend/uv.lock`.
+- Checks: `make test-verification-impact`, `make workflow-check` (includes the Dependabot policy),
+  `make doc-links`, `python3 scripts/check-features.py`. The workflow itself first runs on the batch PR.
+
 ## 2026-12-08 — Batch 17a integration (`ci/batch-17a`, beta.14)
 
 - Integrated three reviewed sources on `origin/main` `b7f497b5`, in merge order: NAMES-001 +
