@@ -166,7 +166,7 @@ class AttachmentStorage:
                 with suppress(OSError):
                     path.unlink(missing_ok=True)
 
-    async def store_upload(self, upload: UploadFile) -> StoredUpload:
+    def store_upload(self, upload: UploadFile) -> StoredUpload:
         filename = normalize_filename(upload.filename)
         claimed_media_type = upload.content_type
         if claimed_media_type not in SUPPORTED_MEDIA_TYPES:
@@ -176,7 +176,7 @@ class AttachmentStorage:
 
         try:
             with self.temporary_file() as (stream, temporary_path):
-                byte_size, digest = await self._stream(upload, stream)
+                byte_size, digest = self._stream(upload, stream)
                 media_type = self._validate_image(stream, claimed_media_type)
                 storage_key = self.new_storage_key()
                 destination = self._prepare_destination(storage_key)
@@ -195,7 +195,7 @@ class AttachmentStorage:
                     path=destination,
                 )
         finally:
-            await upload.close()
+            upload.file.close()
 
     def store_bytes(
         self,
@@ -245,10 +245,10 @@ class AttachmentStorage:
                 path=destination,
             )
 
-    async def _stream(self, upload: UploadFile, stream: BinaryIO) -> tuple[int, str]:
+    def _stream(self, upload: UploadFile, stream: BinaryIO) -> tuple[int, str]:
         byte_size = 0
         digest = hashlib.sha256()
-        while chunk := await upload.read(CHUNK_SIZE):
+        while chunk := upload.file.read(CHUNK_SIZE):
             byte_size += len(chunk)
             if byte_size > self.max_bytes:
                 raise AttachmentStorageError(

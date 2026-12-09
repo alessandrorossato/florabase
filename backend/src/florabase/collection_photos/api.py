@@ -271,7 +271,7 @@ def get_botanical_identity_cover_thumbnail(
     status_code=status.HTTP_201_CREATED,
     operation_id="setLocalBotanicalIdentityCoverImage",
 )
-async def set_local_botanical_identity_cover_image(
+def set_local_botanical_identity_cover_image(
     botanical_identity_id: UUID,
     response: Response,
     actor: Annotated[AuthenticatedActor, Depends(require_csrf)],
@@ -281,7 +281,7 @@ async def set_local_botanical_identity_cover_image(
 ) -> LocalCoverResponse:
     require_owner(actor)
     try:
-        result = await set_local_identity_cover(database, storage, botanical_identity_id, file)
+        result = set_local_identity_cover(database, storage, botanical_identity_id, file)
     except AttachmentStorageError as error:
         raise attachment_http_error(error) from error
     except CollectionPhotoError as error:
@@ -361,7 +361,7 @@ def list_collection_photos(
     status_code=status.HTTP_201_CREATED,
     operation_id="uploadCollectionPhoto",
 )
-async def upload_collection_photo(
+def upload_collection_photo(
     target_type: TargetType,
     target_id: UUID,
     response: Response,
@@ -391,7 +391,7 @@ async def upload_collection_photo(
             },
         ) from error
     try:
-        result = await upload_local_photo(
+        result = upload_local_photo(
             database, storage, target_type, target_id, file, metadata, asset_metadata
         )
     except AttachmentStorageError as error:

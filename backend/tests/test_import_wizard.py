@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import io
 import zipfile
 from collections.abc import Sequence
@@ -663,13 +662,13 @@ def test_confirmation_token_binds_session_file_options_preview_digest_and_ttl(
 
 
 def test_upload_size_limit_and_invalid_options_errors() -> None:
-    async def run() -> None:
+    def run() -> None:
         upload = UploadFile(file=io.BytesIO(b"x" * (MAX_BYTES + 1)), filename="huge.csv")
         with pytest.raises(HTTPException) as exc:
-            await wizard_api._read_upload(upload)
+            wizard_api._read_upload(upload)
         assert exc.value.status_code == 413
 
-    asyncio.run(run())
+    run()
     with pytest.raises(HTTPException) as bad_json:
         wizard_api._parse_options("{not-json")
     assert bad_json.value.status_code == 422
@@ -1021,8 +1020,8 @@ def test_apply_sheet_unit_paths_and_api_handlers(monkeypatch: pytest.MonkeyPatch
     actor = _actor()
     options_json = options.model_dump_json()
 
-    async def exercise_api() -> None:
-        resp_inspect = await wizard_api.inspect_sheet_import(
+    def exercise_api() -> None:
+        resp_inspect = wizard_api.inspect_sheet_import(
             file=UploadFile(file=io.BytesIO(data), filename="plants.csv"),
             actor=actor,
             record_type="plants",
@@ -1030,7 +1029,7 @@ def test_apply_sheet_unit_paths_and_api_handlers(monkeypatch: pytest.MonkeyPatch
         assert resp_inspect.row_count == 2
 
         with pytest.raises(HTTPException) as bad_inspect:
-            await wizard_api.inspect_sheet_import(
+            wizard_api.inspect_sheet_import(
                 file=UploadFile(file=io.BytesIO(b""), filename="empty.csv"),
                 actor=actor,
                 record_type="plants",
@@ -1040,7 +1039,7 @@ def test_apply_sheet_unit_paths_and_api_handlers(monkeypatch: pytest.MonkeyPatch
         # Preview on fresh_db, verify apply succeeds on matching state, and fails with 409
         # when collection state changes after preview (M1).
         fresh_db = _FakeDatabase()
-        resp_preview = await wizard_api.preview_sheet_import(
+        resp_preview = wizard_api.preview_sheet_import(
             file=UploadFile(file=io.BytesIO(data), filename="plants.csv"),
             options=options_json,
             actor=actor,
@@ -1062,7 +1061,7 @@ def test_apply_sheet_unit_paths_and_api_handlers(monkeypatch: pytest.MonkeyPatch
             ]
         )
         with pytest.raises(HTTPException) as drift_exc:
-            await wizard_api.apply_sheet_import(
+            wizard_api.apply_sheet_import(
                 file=UploadFile(file=io.BytesIO(data), filename="plants.csv"),
                 options=options_json,
                 actor=actor,
@@ -1086,7 +1085,7 @@ def test_apply_sheet_unit_paths_and_api_handlers(monkeypatch: pytest.MonkeyPatch
             )
 
         with pytest.raises(HTTPException) as bad_preview:
-            await wizard_api.preview_sheet_import(
+            wizard_api.preview_sheet_import(
                 file=UploadFile(file=io.BytesIO(b""), filename="empty.csv"),
                 options=options_json,
                 actor=actor,
@@ -1096,7 +1095,7 @@ def test_apply_sheet_unit_paths_and_api_handlers(monkeypatch: pytest.MonkeyPatch
 
         # Missing/bad confirmation token -> 409
         with pytest.raises(HTTPException) as bad_token:
-            await wizard_api.apply_sheet_import(
+            wizard_api.apply_sheet_import(
                 file=UploadFile(file=io.BytesIO(data), filename="plants.csv"),
                 options=options_json,
                 actor=actor,
@@ -1106,7 +1105,7 @@ def test_apply_sheet_unit_paths_and_api_handlers(monkeypatch: pytest.MonkeyPatch
         assert bad_token.value.status_code == 409
 
         # Successful apply against matching state commits DB
-        resp_apply = await wizard_api.apply_sheet_import(
+        resp_apply = wizard_api.apply_sheet_import(
             file=UploadFile(file=io.BytesIO(data), filename="plants.csv"),
             options=options_json,
             actor=actor,
@@ -1123,7 +1122,7 @@ def test_apply_sheet_unit_paths_and_api_handlers(monkeypatch: pytest.MonkeyPatch
         )
         err_db = _FakeDatabase()
         with pytest.raises(HTTPException) as conflict_exc:
-            await wizard_api.apply_sheet_import(
+            wizard_api.apply_sheet_import(
                 file=UploadFile(file=io.BytesIO(data), filename="plants.csv"),
                 options=options_json,
                 actor=actor,
@@ -1133,4 +1132,4 @@ def test_apply_sheet_unit_paths_and_api_handlers(monkeypatch: pytest.MonkeyPatch
         assert conflict_exc.value.status_code == 409
         assert err_db.rolled_back is True
 
-    asyncio.run(exercise_api())
+    exercise_api()

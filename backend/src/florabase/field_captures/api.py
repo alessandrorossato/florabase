@@ -242,7 +242,7 @@ def get_field_capture_draft_detail(
         422: {"description": "Invalid or malformed image"},
     },
 )
-async def post_field_capture_draft_photo(
+def post_field_capture_draft_photo(
     draft_id: UUID,
     database: Database,
     actor: Writer,
@@ -252,7 +252,7 @@ async def post_field_capture_draft_photo(
     """Attach the photo to an open draft idempotently with lossless location stripping."""
     require_owner(actor)
     try:
-        return await attach_field_capture_draft_photo(
+        return attach_field_capture_draft_photo(
             database,
             storage,
             draft_id=draft_id,
@@ -377,7 +377,7 @@ def post_discard_field_capture_draft(
         422: {"description": "Invalid or malformed image"},
     },
 )
-async def post_field_capture_photo(
+def post_field_capture_photo(
     capture_id: UUID,
     database: Database,
     actor: Writer,
@@ -389,7 +389,7 @@ async def post_field_capture_photo(
     require_owner(actor)
     normalized_caption = " ".join(caption.split()) if caption else None
     try:
-        return await attach_field_capture_photo(
+        return attach_field_capture_photo(
             database,
             storage,
             capture_id=capture_id,

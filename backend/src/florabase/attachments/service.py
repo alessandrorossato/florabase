@@ -18,10 +18,10 @@ class AttachmentOperationError(Exception):
     message: str
 
 
-async def create_attachment(
+def create_attachment(
     database: Session, storage: AttachmentStorage, upload: UploadFile
 ) -> Attachment:
-    stored = await storage.store_upload(upload)
+    stored = storage.store_upload(upload)
     attachment = Attachment(
         id=uuid7(),
         storage_key=stored.storage_key,
