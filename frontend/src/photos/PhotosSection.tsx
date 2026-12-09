@@ -32,6 +32,7 @@ import {
   validateImageFile,
   type ImageValidationError,
 } from "./imageValidation";
+import { resizePhoto } from "./resizePhoto";
 import {
   clearPrimaryPhoto,
   createExternalImage,
@@ -382,11 +383,12 @@ export function PhotosSection({
     setError(null);
     try {
       if (editor === "local") {
-        const file = capturedFile ?? fileInput.current?.files?.[0];
-        if (!file) {
+        const chosen = capturedFile ?? fileInput.current?.files?.[0];
+        if (!chosen) {
           setError(t("photosSection.chooseAJpegPngOr"));
           return;
         }
+        const file = await resizePhoto(chosen);
         const check = validateImageFile(file);
         if (!check.ok) {
           setError(validationMessage(check.reason));

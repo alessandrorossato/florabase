@@ -2,6 +2,29 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), and milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-09 — Photo size on the device and uploads off the event loop (`PHOTO-RESIZE-001`, batch 17b)
+
+- Settings → Media → **This device**: "Photo size when taking or adding photos" (Original, Large
+  4096 px, Standard 2560 px default, Small 1600 px), per device in `localStorage`. Shared helper
+  `frontend/src/photos/resizePhoto.ts` (no new dependency) decodes with EXIF orientation, re-encodes
+  JPEG 0.85 (transparent PNG stays PNG), keeps photos that already fit, falls back to the original on
+  any decode/encode failure. Applied when chosen in Field capture / Save for later / outbox edit
+  (with "Preparing photo…", GPS fallback read from the original), post-scan Take photo, and before
+  validation in record photo upload and Share to Florabase. Sample 4000×3000 JPEG (q92, Pillow proxy
+  for the browser encoder): 3.86 MiB → 1.34 MiB at 2560 px.
+- FIELD-OUTBOX-001 follow-ups: an outbox entry whose record exists (`remoteId`) edits photo only with
+  an explanatory note; the user guide says sign-out is unavailable offline.
+- Code-audit fix: photo/attachment/media/collection-photo/field-capture/sheet-import upload handlers
+  are plain `def` endpoints reading the spooled upload synchronously; CSV import runs parse + DB in
+  one `run_in_threadpool` call. New `test_upload_event_loop.py` proves `/api/v1/health` answers while
+  a slow image validation runs. External-botany endpoints stay async (their slow part is HTTP).
+- Registered `PHOTO-RESIZE-001` after `FIELD-OUTBOX-001` (`implemented`, `best-effort`). ADR 0019 §6,
+  user guide and `docs/operate/mobile.md` updated.
+- Checks: backend ruff/format/mypy, `pytest -m "not integration"` (1667 passed, coverage 90.01%),
+  focused integration (attachments, media copies, shared/supplier media, field captures, CSV and
+  sheet import, primary photo: 77 passed); frontend tsc, eslint, prettier, Vitest (1864 passed),
+  build, `make api-check`, `make test-beta-runtime`, `check-features.py`, `make doc-links`.
+
 ## 2026-12-08 — Batch 17a integration (`ci/batch-17a`, beta.14)
 
 - Integrated three reviewed sources on `origin/main` `b7f497b5`, in merge order: NAMES-001 +

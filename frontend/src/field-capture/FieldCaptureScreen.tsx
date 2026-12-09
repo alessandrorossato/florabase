@@ -33,6 +33,7 @@ import {
   cleanupCapturedPhotoIfNative,
   validateImageFile,
 } from "../photos/imageValidation";
+import { resizePhoto } from "../photos/resizePhoto";
 import { QuickAddNameField, type NameChoice } from "../quick-add/NameField";
 import { localDay } from "../schedule/calendar";
 import type { PartialDate } from "../seed-lots/api";
@@ -389,6 +390,7 @@ export function FieldCaptureScreen({
   const [attempt, setAttempt] = useState(0);
 
   const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
   const [photoValidationError, setPhotoValidationError] = useState<
     string | null
@@ -876,9 +878,20 @@ export function FieldCaptureScreen({
     };
   }, [photoPreviewUrl]);
 
-  function handlePhotoChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.currentTarget.files?.[0] ?? null;
+  async function handlePhotoChange(event: ChangeEvent<HTMLInputElement>) {
+    const chosen = event.currentTarget.files?.[0] ?? null;
     setPhotoValidationError(null);
+    // Read GPS from the original: the resized copy carries no EXIF.
+    const originalGps = chosen ? readPhotoExifGps(chosen) : null;
+    let file = chosen;
+    if (chosen) {
+      setPreparingPhoto(true);
+      try {
+        file = await resizePhoto(chosen);
+      } finally {
+        setPreparingPhoto(false);
+      }
+    }
     if (file) {
       const check = validateImageFile(file);
       if (!check.ok) {
@@ -902,11 +915,9 @@ export function FieldCaptureScreen({
     setPhotoFile(file);
     setPhotoPreviewUrl(file ? URL.createObjectURL(file) : null);
     setExifFallback(null);
-    if (file) {
-      void readPhotoExifGps(file).then((coords) => {
-        if (coords) setExifFallback(coords);
-      });
-    }
+    void originalGps?.then((coords) => {
+      if (coords) setExifFallback(coords);
+    });
   }
 
   function removePhoto() {
@@ -1461,9 +1472,12 @@ export function FieldCaptureScreen({
   const busy =
     phase === "saving" ||
     phase === "saving_draft" ||
-    phase === "uploading_photo";
+    phase === "uploading_photo" ||
+    preparingPhoto;
   const hasDraftPosition =
     latitude.trim().length > 0 && longitude.trim().length > 0;
+  // The record already exists on the server: only its photo can still change (FIELD-OUTBOX-001).
+  const photoOnlyEdit = editingOutbox?.remoteId !== undefined;
   const canSaveForLater = !busy && (Boolean(photoFile) || hasDraftPosition);
 
   if (!hasFieldCapture) {
@@ -1574,7 +1588,9 @@ export function FieldCaptureScreen({
             aria-label={t("fieldCaptureScreen.takeOrChoosePhoto")}
             className="field-capture-file-input"
             disabled={busy}
-            onChange={handlePhotoChange}
+            onChange={(event) => {
+              void handlePhotoChange(event);
+            }}
           />
         )}
 
@@ -1807,6 +1823,9 @@ export function FieldCaptureScreen({
               role="status"
             >
               <p>{t("fieldCaptureOutbox.editingOutboxNotice")}</p>
+              {photoOnlyEdit && (
+                <p>{t("fieldCaptureOutbox.photoOnlyEditNotice")}</p>
+              )}
               {editingOutbox.lastError && (
                 <p>{editingOutbox.lastError.message}</p>
               )}
@@ -1882,6 +1901,11 @@ export function FieldCaptureScreen({
                     {t("fieldCaptureScreen.takeOrChoosePhoto")}
                   </label>
                 ) : null}
+                {preparingPhoto && (
+                  <p className="field-help" role="status">
+                    {t("fieldCaptureScreen.preparingPhoto")}
+                  </p>
+                )}
                 <p className="field-help">
                   {t("fieldCaptureScreen.photoHelp")}
                 </p>
@@ -1895,132 +1919,80 @@ export function FieldCaptureScreen({
             )}
           </section>
 
-          {/* 2. What are you taking? */}
-          <fieldset className="field-capture-card">
-            <legend className="field-capture-card__title">
-              {t("fieldCaptureScreen.whatAreYouTaking")}
-            </legend>
-            <div className="field-capture-segmented" role="radiogroup">
-              {(
-                [
-                  ["seeds", t("fieldCaptureScreen.seeds")],
-                  ["cutting", t("fieldCaptureScreen.cutting")],
-                  ["whole_plant", t("fieldCaptureScreen.wholePlant")],
-                ] as const
-              ).map(([value, caption]) => (
-                <label
-                  key={value}
-                  className={
-                    topChoice === value
-                      ? "field-capture-choice field-capture-choice--active"
-                      : "field-capture-choice"
-                  }
-                >
-                  <input
-                    type="radio"
-                    name="field-capture-material"
-                    value={value}
-                    checked={topChoice === value}
-                    disabled={busy}
-                    onChange={() => {
-                      setTopChoice(value);
-                    }}
-                  />
-                  <span>{caption}</span>
-                </label>
-              ))}
-            </div>
-
-            {topChoice === "cutting" && (
-              <div className="field-capture-suboptions">
-                <fieldset className="field-capture-inline-group">
-                  <legend>{t("fieldCaptureScreen.cuttingType")}</legend>
+          {!photoOnlyEdit && (
+            <>
+              {/* 2. What are you taking? */}
+              <fieldset className="field-capture-card">
+                <legend className="field-capture-card__title">
+                  {t("fieldCaptureScreen.whatAreYouTaking")}
+                </legend>
+                <div className="field-capture-segmented" role="radiogroup">
                   {(
                     [
-                      ["stem_cutting", t("fieldCaptureScreen.stemCutting")],
-                      ["leaf_cutting", t("fieldCaptureScreen.leafCutting")],
-                      ["root_cutting", t("fieldCaptureScreen.rootCutting")],
+                      ["seeds", t("fieldCaptureScreen.seeds")],
+                      ["cutting", t("fieldCaptureScreen.cutting")],
+                      ["whole_plant", t("fieldCaptureScreen.wholePlant")],
                     ] as const
                   ).map(([value, caption]) => (
-                    <label key={value}>
+                    <label
+                      key={value}
+                      className={
+                        topChoice === value
+                          ? "field-capture-choice field-capture-choice--active"
+                          : "field-capture-choice"
+                      }
+                    >
                       <input
                         type="radio"
-                        name="field-capture-cutting-type"
+                        name="field-capture-material"
                         value={value}
-                        checked={cuttingType === value}
+                        checked={topChoice === value}
                         disabled={busy}
                         onChange={() => {
-                          setCuttingType(value);
+                          setTopChoice(value);
                         }}
                       />
-                      {caption}
+                      <span>{caption}</span>
                     </label>
                   ))}
-                </fieldset>
-                <div className="field">
-                  <label htmlFor={ids.count}>
-                    {t("fieldCaptureScreen.cuttingCount")}
-                  </label>
-                  <input
-                    id={ids.count}
-                    type="number"
-                    inputMode="numeric"
-                    min={1}
-                    step={1}
-                    disabled={busy}
-                    value={count}
-                    onChange={(event) => {
-                      setCount(event.currentTarget.value);
-                    }}
-                  />
                 </div>
-              </div>
-            )}
 
-            {topChoice === "whole_plant" && (
-              <div className="field-capture-suboptions">
-                <fieldset className="field-capture-inline-group">
-                  <legend>{t("fieldCaptureScreen.plantKind")}</legend>
-                  <label>
-                    <input
-                      type="radio"
-                      name="field-capture-whole-plant"
-                      value="plant"
-                      checked={wholePlantMode === "plant"}
-                      disabled={busy}
-                      onChange={() => {
-                        setWholePlantMode("plant");
-                      }}
-                    />
-                    {t("fieldCaptureScreen.singlePlant")}
-                  </label>
-                  <label>
-                    <input
-                      type="radio"
-                      name="field-capture-whole-plant"
-                      value="plant_group"
-                      checked={wholePlantMode === "plant_group"}
-                      disabled={busy}
-                      onChange={() => {
-                        setWholePlantMode("plant_group");
-                      }}
-                    />
-                    {t("fieldCaptureScreen.groupOfPlants")}
-                  </label>
-                </fieldset>
-                {wholePlantMode === "plant_group" && (
-                  <div className="field-capture-group-count">
+                {topChoice === "cutting" && (
+                  <div className="field-capture-suboptions">
+                    <fieldset className="field-capture-inline-group">
+                      <legend>{t("fieldCaptureScreen.cuttingType")}</legend>
+                      {(
+                        [
+                          ["stem_cutting", t("fieldCaptureScreen.stemCutting")],
+                          ["leaf_cutting", t("fieldCaptureScreen.leafCutting")],
+                          ["root_cutting", t("fieldCaptureScreen.rootCutting")],
+                        ] as const
+                      ).map(([value, caption]) => (
+                        <label key={value}>
+                          <input
+                            type="radio"
+                            name="field-capture-cutting-type"
+                            value={value}
+                            checked={cuttingType === value}
+                            disabled={busy}
+                            onChange={() => {
+                              setCuttingType(value);
+                            }}
+                          />
+                          {caption}
+                        </label>
+                      ))}
+                    </fieldset>
                     <div className="field">
-                      <FieldLabel required htmlFor={ids.count}>
-                        {t("fieldCaptureScreen.howManyPlants")}
-                      </FieldLabel>
+                      <label htmlFor={ids.count}>
+                        {t("fieldCaptureScreen.cuttingCount")}
+                      </label>
                       <input
                         id={ids.count}
                         type="number"
                         inputMode="numeric"
                         min={1}
                         step={1}
-                        required
                         disabled={busy}
                         value={count}
                         onChange={(event) => {
@@ -2028,216 +2000,272 @@ export function FieldCaptureScreen({
                         }}
                       />
                     </div>
-                    <label className="field-capture-checkbox">
-                      <input
-                        type="checkbox"
-                        checked={quantityKind === "approximate"}
-                        disabled={busy}
-                        onChange={(event) => {
-                          setQuantityKind(
-                            event.currentTarget.checked
-                              ? "approximate"
-                              : "exact",
-                          );
-                        }}
-                      />
-                      {t("fieldCaptureScreen.approximateCount")}
-                    </label>
                   </div>
                 )}
-              </div>
-            )}
-          </fieldset>
 
-          {/* 3. Species */}
-          <section
-            className="field-capture-card"
-            aria-label={t("fieldCaptureScreen.species")}
-          >
-            <h2 className="field-capture-card__title">
-              {t("fieldCaptureScreen.species")}
-            </h2>
-            <QuickAddNameField
-              identities={references.identities}
-              capability={capability}
-              value={name}
-              choice={choice}
-              disabled={busy}
-              onChange={(nextValue, nextChoice) => {
-                setName(nextValue);
-                setChoice(nextChoice);
-              }}
-            />
-            {choice.kind !== "existing" && (
-              <div className="field-capture-two-col">
-                <div className="field">
-                  <label htmlFor={ids.cultivar}>
-                    {t("fieldCaptureScreen.cultivar")}
-                  </label>
-                  <input
-                    id={ids.cultivar}
-                    type="text"
-                    disabled={busy}
-                    value={cultivar}
-                    onChange={(event) => {
-                      setCultivar(event.currentTarget.value);
-                    }}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor={ids.common}>
-                    {t("fieldCaptureScreen.commonName")}
-                  </label>
-                  <input
-                    id={ids.common}
-                    type="text"
-                    disabled={busy}
-                    value={commonName}
-                    onChange={(event) => {
-                      setCommonName(event.currentTarget.value);
-                    }}
-                  />
-                </div>
-              </div>
-            )}
-          </section>
+                {topChoice === "whole_plant" && (
+                  <div className="field-capture-suboptions">
+                    <fieldset className="field-capture-inline-group">
+                      <legend>{t("fieldCaptureScreen.plantKind")}</legend>
+                      <label>
+                        <input
+                          type="radio"
+                          name="field-capture-whole-plant"
+                          value="plant"
+                          checked={wholePlantMode === "plant"}
+                          disabled={busy}
+                          onChange={() => {
+                            setWholePlantMode("plant");
+                          }}
+                        />
+                        {t("fieldCaptureScreen.singlePlant")}
+                      </label>
+                      <label>
+                        <input
+                          type="radio"
+                          name="field-capture-whole-plant"
+                          value="plant_group"
+                          checked={wholePlantMode === "plant_group"}
+                          disabled={busy}
+                          onChange={() => {
+                            setWholePlantMode("plant_group");
+                          }}
+                        />
+                        {t("fieldCaptureScreen.groupOfPlants")}
+                      </label>
+                    </fieldset>
+                    {wholePlantMode === "plant_group" && (
+                      <div className="field-capture-group-count">
+                        <div className="field">
+                          <FieldLabel required htmlFor={ids.count}>
+                            {t("fieldCaptureScreen.howManyPlants")}
+                          </FieldLabel>
+                          <input
+                            id={ids.count}
+                            type="number"
+                            inputMode="numeric"
+                            min={1}
+                            step={1}
+                            required
+                            disabled={busy}
+                            value={count}
+                            onChange={(event) => {
+                              setCount(event.currentTarget.value);
+                            }}
+                          />
+                        </div>
+                        <label className="field-capture-checkbox">
+                          <input
+                            type="checkbox"
+                            checked={quantityKind === "approximate"}
+                            disabled={busy}
+                            onChange={(event) => {
+                              setQuantityKind(
+                                event.currentTarget.checked
+                                  ? "approximate"
+                                  : "exact",
+                              );
+                            }}
+                          />
+                          {t("fieldCaptureScreen.approximateCount")}
+                        </label>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </fieldset>
 
-          {/* 4. Position */}
-          <PositionCard
-            status={positionStatus}
-            latitude={latitude}
-            longitude={longitude}
-            accuracyM={accuracyM}
-            isManual={isManualPosition}
-            exifFallback={exifFallback}
-            disabled={busy}
-            onRequestPosition={fetchPosition}
-            onManualChange={(nextLat, nextLon) => {
-              setLatitude(nextLat);
-              setLongitude(nextLon);
-              setAccuracyM(null);
-              setIsManualPosition(true);
-              setPositionStatus("ready");
-            }}
-            onUseExif={(coords) => {
-              setLatitude(coords.latitude);
-              setLongitude(coords.longitude);
-              setAccuracyM(null);
-              setIsManualPosition(true);
-              setPositionStatus("ready");
-            }}
-            onClear={() => {
-              setLatitude("");
-              setLongitude("");
-              setAccuracyM(null);
-              setIsManualPosition(false);
-              setPositionStatus("idle");
-            }}
-          />
+              {/* 3. Species */}
+              <section
+                className="field-capture-card"
+                aria-label={t("fieldCaptureScreen.species")}
+              >
+                <h2 className="field-capture-card__title">
+                  {t("fieldCaptureScreen.species")}
+                </h2>
+                <QuickAddNameField
+                  identities={references.identities}
+                  capability={capability}
+                  value={name}
+                  choice={choice}
+                  disabled={busy}
+                  onChange={(nextValue, nextChoice) => {
+                    setName(nextValue);
+                    setChoice(nextChoice);
+                  }}
+                />
+                {choice.kind !== "existing" && (
+                  <div className="field-capture-two-col">
+                    <div className="field">
+                      <label htmlFor={ids.cultivar}>
+                        {t("fieldCaptureScreen.cultivar")}
+                      </label>
+                      <input
+                        id={ids.cultivar}
+                        type="text"
+                        disabled={busy}
+                        value={cultivar}
+                        onChange={(event) => {
+                          setCultivar(event.currentTarget.value);
+                        }}
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor={ids.common}>
+                        {t("fieldCaptureScreen.commonName")}
+                      </label>
+                      <input
+                        id={ids.common}
+                        type="text"
+                        disabled={busy}
+                        value={commonName}
+                        onChange={(event) => {
+                          setCommonName(event.currentTarget.value);
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
+              </section>
 
-          {/* 5. Optional details */}
-          <details className="field-capture-card field-capture-optional">
-            <summary className="field-capture-card__title">
-              {t("fieldCaptureScreen.optionalDetails")}
-            </summary>
-            <div className="field-capture-optional__body">
-              <PartialDateField
-                id={ids.date}
-                label={t("fieldCaptureScreen.captureDate")}
-                value={capturedOn}
+              {/* 4. Position */}
+              <PositionCard
+                status={positionStatus}
+                latitude={latitude}
+                longitude={longitude}
+                accuracyM={accuracyM}
+                isManual={isManualPosition}
+                exifFallback={exifFallback}
                 disabled={busy}
-                onChange={setCapturedOn}
+                onRequestPosition={fetchPosition}
+                onManualChange={(nextLat, nextLon) => {
+                  setLatitude(nextLat);
+                  setLongitude(nextLon);
+                  setAccuracyM(null);
+                  setIsManualPosition(true);
+                  setPositionStatus("ready");
+                }}
+                onUseExif={(coords) => {
+                  setLatitude(coords.latitude);
+                  setLongitude(coords.longitude);
+                  setAccuracyM(null);
+                  setIsManualPosition(true);
+                  setPositionStatus("ready");
+                }}
+                onClear={() => {
+                  setLatitude("");
+                  setLongitude("");
+                  setAccuracyM(null);
+                  setIsManualPosition(false);
+                  setPositionStatus("idle");
+                }}
               />
-              <div className="field-capture-two-col">
-                <div className="field">
-                  <label htmlFor={ids.collector}>
-                    {t("fieldCaptureScreen.collector")}
-                  </label>
-                  <input
-                    id={ids.collector}
-                    type="text"
-                    placeholder={currentUserName}
+
+              {/* 5. Optional details */}
+              <details className="field-capture-card field-capture-optional">
+                <summary className="field-capture-card__title">
+                  {t("fieldCaptureScreen.optionalDetails")}
+                </summary>
+                <div className="field-capture-optional__body">
+                  <PartialDateField
+                    id={ids.date}
+                    label={t("fieldCaptureScreen.captureDate")}
+                    value={capturedOn}
                     disabled={busy}
-                    value={collector}
-                    onChange={(event) => {
-                      setCollector(event.currentTarget.value);
-                    }}
+                    onChange={setCapturedOn}
                   />
-                </div>
-                <div className="field">
-                  <label htmlFor={ids.collectorNumber}>
-                    {t("fieldCaptureScreen.collectorNumber")}
-                  </label>
-                  <input
-                    id={ids.collectorNumber}
-                    type="text"
+                  <div className="field-capture-two-col">
+                    <div className="field">
+                      <label htmlFor={ids.collector}>
+                        {t("fieldCaptureScreen.collector")}
+                      </label>
+                      <input
+                        id={ids.collector}
+                        type="text"
+                        placeholder={currentUserName}
+                        disabled={busy}
+                        value={collector}
+                        onChange={(event) => {
+                          setCollector(event.currentTarget.value);
+                        }}
+                      />
+                    </div>
+                    <div className="field">
+                      <label htmlFor={ids.collectorNumber}>
+                        {t("fieldCaptureScreen.collectorNumber")}
+                      </label>
+                      <input
+                        id={ids.collectorNumber}
+                        type="text"
+                        disabled={busy}
+                        value={collectorNumber}
+                        onChange={(event) => {
+                          setCollectorNumber(event.currentTarget.value);
+                        }}
+                      />
+                    </div>
+                  </div>
+                  <div className="field">
+                    <label htmlFor={ids.siteName}>
+                      {t("fieldCaptureScreen.siteNameOverride")}
+                    </label>
+                    <input
+                      id={ids.siteName}
+                      type="text"
+                      placeholder={t("fieldCaptureScreen.siteNamePlaceholder")}
+                      disabled={busy}
+                      value={siteName}
+                      onChange={(event) => {
+                        setSiteName(event.currentTarget.value);
+                      }}
+                    />
+                  </div>
+                  <ReferencePicker
+                    label={t("fieldCaptureScreen.collectionLocation")}
+                    value={locationId}
                     disabled={busy}
-                    value={collectorNumber}
-                    onChange={(event) => {
-                      setCollectorNumber(event.currentTarget.value);
-                    }}
+                    choices={locationsForScope(
+                      references.locations,
+                      material === "seed_lot" ? "seed_lots" : "plants",
+                    ).map((loc) => ({
+                      id: loc.id,
+                      label: loc.display_path,
+                      retired: Boolean(loc.retired_at),
+                    }))}
+                    onChange={setLocationId}
                   />
+                  <div className="field">
+                    <label htmlFor={ids.label}>
+                      {t("fieldCaptureScreen.label")}
+                    </label>
+                    <input
+                      id={ids.label}
+                      type="text"
+                      disabled={busy}
+                      value={label}
+                      onChange={(event) => {
+                        setLabel(event.currentTarget.value);
+                      }}
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor={ids.notes}>
+                      {t("fieldCaptureScreen.notes")}
+                    </label>
+                    <textarea
+                      id={ids.notes}
+                      rows={3}
+                      disabled={busy}
+                      value={notes}
+                      onChange={(event) => {
+                        setNotes(event.currentTarget.value);
+                      }}
+                    />
+                  </div>
                 </div>
-              </div>
-              <div className="field">
-                <label htmlFor={ids.siteName}>
-                  {t("fieldCaptureScreen.siteNameOverride")}
-                </label>
-                <input
-                  id={ids.siteName}
-                  type="text"
-                  placeholder={t("fieldCaptureScreen.siteNamePlaceholder")}
-                  disabled={busy}
-                  value={siteName}
-                  onChange={(event) => {
-                    setSiteName(event.currentTarget.value);
-                  }}
-                />
-              </div>
-              <ReferencePicker
-                label={t("fieldCaptureScreen.collectionLocation")}
-                value={locationId}
-                disabled={busy}
-                choices={locationsForScope(
-                  references.locations,
-                  material === "seed_lot" ? "seed_lots" : "plants",
-                ).map((loc) => ({
-                  id: loc.id,
-                  label: loc.display_path,
-                  retired: Boolean(loc.retired_at),
-                }))}
-                onChange={setLocationId}
-              />
-              <div className="field">
-                <label htmlFor={ids.label}>
-                  {t("fieldCaptureScreen.label")}
-                </label>
-                <input
-                  id={ids.label}
-                  type="text"
-                  disabled={busy}
-                  value={label}
-                  onChange={(event) => {
-                    setLabel(event.currentTarget.value);
-                  }}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor={ids.notes}>
-                  {t("fieldCaptureScreen.notes")}
-                </label>
-                <textarea
-                  id={ids.notes}
-                  rows={3}
-                  disabled={busy}
-                  value={notes}
-                  onChange={(event) => {
-                    setNotes(event.currentTarget.value);
-                  }}
-                />
-              </div>
-            </div>
-          </details>
+              </details>
+            </>
+          )}
 
           {error && (
             <div
