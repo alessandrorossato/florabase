@@ -24,6 +24,9 @@
   focused integration (attachments, media copies, shared/supplier media, field captures, CSV and
   sheet import, primary photo: 77 passed); frontend tsc, eslint, prettier, Vitest (1864 passed),
   build, `make api-check`, `make test-beta-runtime`, `check-features.py`, `make doc-links`.
+- Review fix (F1): Media → Add / Take photo (`MediaEditor`) now resizes before validation and
+  upload too; `MediaScreen.test.tsx` asserts the resized file is uploaded. Frontend gate re-run:
+  `tsc -b`, `eslint .`, `prettier --check .`, Vitest 201 files / 1864 tests, `pnpm build`.
 
 ## 2026-12-08 — Batch 17a integration (`ci/batch-17a`, beta.14)
 
