@@ -34,6 +34,8 @@ TABLES: tuple[ExportTable, ...] = (
     ExportTable("botanical_identity_reconciliations", {"actor_user_id": _OWNER}),
     ExportTable("botanical_profiles"),
     ExportTable("botanical_profile_native_ranges"),
+    ExportTable("botanical_profile_field_applications", {"applied_by_user_id": _OWNER}),
+    ExportTable("botanical_profile_field_attributions"),
     ExportTable(
         "external_taxon_links",
         dict.fromkeys(

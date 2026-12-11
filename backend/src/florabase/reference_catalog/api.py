@@ -266,6 +266,12 @@ def add_from_catalog(
 ) -> BulkCatalogAddResponse:
     require_owner(actor)
     try:
-        return bulk.bulk_add_from_catalog(database, payload, wfo_source, wcvp_source)
+        return bulk.bulk_add_from_catalog(
+            database,
+            payload,
+            wfo_source,
+            wcvp_source,
+            actor_user_id=actor.user_id,
+        )
     except SourceUnavailableError as error:
         _fail(error)

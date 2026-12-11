@@ -98,6 +98,33 @@
   "previous_scientific_name",
   "source_provider"
  ],
+ "botanical_profile_field_applications": [
+  "action",
+  "applied_at",
+  "applied_by_user_id",
+  "applied_value_hash",
+  "attribution_text",
+  "botanical_identity_id",
+  "field",
+  "id",
+  "language",
+  "licence_label",
+  "licence_url",
+  "previous_value_hash",
+  "provider",
+  "retrieved_at",
+  "source_checksum",
+  "source_record_id",
+  "source_url",
+  "source_version"
+ ],
+ "botanical_profile_field_attributions": [
+  "application_id",
+  "botanical_identity_id",
+  "field",
+  "modified",
+  "updated_at"
+ ],
  "botanical_profile_native_ranges": [
   "botanical_profile_id",
   "created_at",

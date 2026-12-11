@@ -30,7 +30,9 @@ WCVP_V16_FILENAME: Final = "index.sqlite"
 WFO_EXPECTED_ARCHIVE_BYTES: Final = 132_643_291
 WFO_EXPECTED_INDEX_BYTES: Final = 413_069_312
 WCVP_V16_EXPECTED_ARCHIVE_BYTES: Final = 88_179_649
-WCVP_V16_EXPECTED_INDEX_BYTES: Final = 952_799_232
+# Measured WCVP v16 v2 index (with geographic_area, lifeform_description, climate_description):
+# 978,141,184 bytes; rounded up slightly for free-space headroom.
+WCVP_V16_EXPECTED_INDEX_BYTES: Final = 980_000_000
 FREE_SPACE_HEADROOM: Final = 1.2
 RETRY_INTERVAL_SECONDS: Final[float] = 6.0 * 3600.0
 

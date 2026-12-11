@@ -453,13 +453,22 @@ export function ReferenceCatalogScreen() {
 
   const entryOutcomeText = (entry: BulkCatalogAddEntry): string => {
     if (entry.status === "created") {
-      if (
+      const hasRange =
         entry.native_range_status === "applied" &&
-        entry.applied_place_count > 0
-      ) {
+        entry.applied_place_count > 0;
+      const hasOrigin = entry.origin_distribution_status === "applied";
+      if (hasRange && hasOrigin) {
+        return t("catalogScreen.resultCreatedWithRangeAndOrigin", {
+          count: entry.applied_place_count,
+        });
+      }
+      if (hasRange) {
         return t("catalogScreen.resultCreatedWithRange", {
           count: entry.applied_place_count,
         });
+      }
+      if (hasOrigin) {
+        return t("catalogScreen.resultCreatedWithOrigin");
       }
       return t("catalogScreen.resultCreated");
     }

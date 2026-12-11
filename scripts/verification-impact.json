@@ -246,12 +246,14 @@
       "backend": [
         "backend/tests/test_botanical_native_range.py",
         "backend/tests/test_botanical_profile_schemas.py",
-        "backend/tests/test_botanical_profile_service.py"
+        "backend/tests/test_botanical_profile_service.py",
+        "backend/tests/test_profile_enrichment.py"
       ],
       "integration": [
         "backend/tests/integration/test_botanical_native_range_migration.py",
         "backend/tests/integration/test_botanical_profile_api.py",
-        "backend/tests/integration/test_botanical_profile_migration.py"
+        "backend/tests/integration/test_botanical_profile_migration.py",
+        "backend/tests/integration/test_profile_enrichment_integration.py"
       ],
       "frontend": [],
       "affects": [

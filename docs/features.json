@@ -541,23 +541,21 @@
     {
       "id": "BOTANY-003",
       "category": "botany",
-      "description": "Botanical profile enrichment",
+      "description": "Local WCVP botanical profile enrichment and text-field provenance foundation",
       "acceptance_criteria": [
-        "Only explicitly reviewed source records may propose description: WFO / Flora of China remains blocked pending secure current verification, while Kew SEPASAL / Flora Zambesiaca TaxKey/NoteKey/BiblKey 78/104262/5701, 624/98287/5701 and 1152/98358/5701 are approved under CC BY 4.0; these three records are insufficient coverage for general enrichment. Kew WCVP geographic_area may propose origin_distribution. Fixed backend retrieval and exact provider-specific identity confirmation never modify profile or identity data during retrieval",
-        "Empty fields require explicit Apply, while populated fields require Current vs Proposed review and concrete Replace confirmation; unrelated profile fields and operator-managed structured native ranges remain unchanged",
-        "Typed relational append-only application history retains field, nullable previous value, applied value, provider, dataset, exact record/reference, licence, attribution, retrieval time, release fingerprint and application time/operator where available",
-        "Field-specific current provenance identifies the enrichment application without string comparison; manual edits clear only the edited field association while preserving history, and equivalent current value/source evidence avoids duplicate application rows",
-        "Transactional apply rejects stale destination or proposal/source-version review; refresh, failure, disappearance, cache expiry and source-link changes preserve canonical applied text and historical evidence",
-        "Accessible responsive Profile review exposes proposals, concrete confirmation, current attribution and field-level history with reviewed licence/reference credit; any source outside the exact approved records requires its own source review and secure retrieval, without TLS bypass or unreviewed source paths",
-        "After successful independent identity creation an optional botanical-information review and Skip are available; existing identities support explicit later trusted-source checks without recreation",
-        "Missing optional local sources leave ordinary startup and manual profile editing usable; descriptions and geographic_area text are never fabricated from taxonomy, occurrences, structured native assertions or drawing geometry"
+        "Local Kew WCVP SQLite index retains geographic_area, lifeform_description, and climate_description for both v15 and v16 with verified schema contract/seal and safe automatic (auto mode) or in-place CLI (manual/off) upgrade without mutating PostgreSQL records",
+        "For an identity with a confirmed WCVP link, verbatim normalized geographic_area proposes BotanicalProfile.origin_distribution (resolving synonym links to the accepted taxon; empty source values report not_available rather than absent): empty fields require explicit Apply, populated fields require Current vs Proposed review and explicit Replace, and Keep makes no write",
+        "Catalogue creation (POST /api/v1/botanical-identities/from-catalog) fills empty origin_distribution alongside native ranges when WCVP is auto_eligible and the 'Fill from local reference data' option is enabled, recording identical field provenance (ADR 0016 amendment)",
+        "Botanical identity Reference view shows display-only Life form and Climate traits from the local WCVP index with Kew WCVP and CC BY 3.0 source links, never copies them into profile prose, and hides them when WCVP is not installed or not linked",
+        "Generic relational field provenance (immutable botanical_profile_field_applications + mutable botanical_profile_field_attributions across all five profile text fields) enforces optimistic stale checks on Apply, preserves attribution with modified=true on manual edit (recomputed against applied_value_hash), clears attribution only on field clear or explicit 'Replace with my own text' (rejecting verbatim hash clear with 422), maintains consistency across PUT, merge, and delete, and exports both tables in full data export",
+        "Accessible responsive Profile review (including 390 px TaskDialog) shows inline field attribution source lines and operates with zero runtime network calls; demo read-only hides/refuses Apply while keeping display-only traits visible"
       ],
       "dependencies": [
         "BOTANY-002",
         "PROFILE-002"
       ],
       "priority": "P1",
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "id": "SUPPLIER-001",

@@ -181,34 +181,37 @@ replaceable source indexes and later manual range edits; it is not collection op
 A monotonic range revision plus locked identity/link/source/geography checks reject stale Apply.
 Applied evidence restricts identity deletion. See [the contract](../../features/explore/native-range-enrichment.md).
 
-### Approved BOTANY-003 contract — not implemented
+### Local WCVP profile enrichment & text-field provenance (`BOTANY-003`)
 
-The operator approved WFO / Flora of China general descriptions for `description` and Kew WCVP
-`geographic_area` for `origin_distribution`; all other profile fields and structured native ranges
-remain excluded. Retrieval must remain advisory, require exact provider-specific source confirmation,
-and never create or edit a profile. Empty destinations require explicit Apply; populated destinations
-require Current vs Proposed review and concrete Replace confirmation.
+BOTANY-003 extends the local WCVP SQLite index (`v16` default, `v15` manual CLI) to retain
+`geographic_area`, `lifeform_description`, and `climate_description` without altering `wcvp_links`
+JSONB or PostgreSQL records. For a confirmed `WcvpLink` (resolving synonyms to the accepted taxon),
+`geographic_area` proposes verbatim normalized text for `BotanicalProfile.origin_distribution`
+(empty → Apply; populated → Current vs Proposed with explicit Replace; empty source value →
+`not_available`), and `POST /api/v1/botanical-identities/from-catalog` fills empty
+`origin_distribution` under the narrow [ADR 0016 amendment](../../decisions/0016-catalog-auto-enrichment.md#amendment-2026-12-05--empty-only-origin_distribution-auto-fill-botany-003).
+`lifeform_description` and `climate_description` are read at request time as display-only Reference
+traits with Kew WCVP and CC BY 3.0 attribution and are never copied into PostgreSQL.
 
-The approved persistence requirement is typed, append-only applied-value history retaining nullable
-previous value, applied value and exact source/license/reference/release/application evidence. A
-field-specific association with an application distinguishes current imported content from manual
-content. Editing that field clears its association while preserving history; editing unrelated fields
-does not clear it. Mutable retrieval cache and source links cannot replace this durable evidence.
-Apply must reject stale destination state and stale proposals rather than overwrite intervening edits.
+Two relational tables provide generic provenance across all five `BotanicalProfile` text fields
+(reused by future `ENRICHMENT-004` online providers):
 
-These structures and behaviors are not present in the implemented model. A fresh 2026-10-09
-[source re-audit](../../features/explore/botanical-profile-enrichment-sources.md) reproduced secure WFO acquisition failure
-on the host, existing backend images and the freshly built worktree backend. The issuing intermediate
-is still absent from the observed served chain. A separate Kew SEPASAL review approved exactly three
-Flora Zambesiaca description records. That narrow source GO is insufficient coverage for general
-description enrichment. WCVP v15 geographic text remains a suitable candidate;
-structured range proposals do not provide text application history or text revision safety.
-No trust exception or placeholder implementation was introduced. The existing operator-authored
-profile model above remains authoritative. See [the approved complete contract](../../features/explore/botanical-profile-enrichment.md).
+- **`botanical_profile_field_applications`** (immutable append-only history, `BEFORE UPDATE OR DELETE`
+  trigger, `botanical_identity_id` `ON DELETE RESTRICT` blocking identity deletion like
+  `native_range_applications`): stores `field`, `provider` (`'wcvp'`), `source_record_id`,
+  `source_version`, `source_checksum`, `retrieved_at`, `applied_at`, `applied_value_hash`,
+  `previous_value_hash`, `action` (`apply`/`replace`), `licence_label`, `licence_url`,
+  `attribution_text`, `source_url`, `language`, and `applied_by_user_id`.
+- **`botanical_profile_field_attributions`** (mutable current state, PK `(botanical_identity_id, field)`,
+  FK `botanical_profiles` `ON DELETE CASCADE`): points to `application_id` with `modified` boolean.
+  Manual edits via `PUT /profile` keep attribution and recompute `modified` against
+  `applied_value_hash`; clearing a field or explicitly choosing **Replace with my own text**
+  (`clear_attribution_fields`, rejecting verbatim text hashes with `422`) removes the active
+  attribution while preserving immutable history. Duplicate-identity merges copy active attributions
+  for copied fields to the survivor. Both tables are exported in full data export.
 
-Cultivation, uses and warnings remain manual pending BOTANY-004's exact field/source GO.
-SEPASAL is an approved source for only those three description records; it is not an imported domain
-source.
+Cultivation, uses, and warnings remain manual pending `BOTANY-004`; online descriptions/media stay
+in `ENRICHMENT-004`. See [the BOTANY-003 contract](../../features/explore/botanical-profile-enrichment.md).
 
 ### Collection taxonomy
 

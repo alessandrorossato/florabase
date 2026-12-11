@@ -35,13 +35,8 @@ def test_put_profile_handles_missing_parent_empty_create_and_final_clear() -> No
     database = MagicMock()
     identity_id = uuid7()
 
-    with (
-        patch(
-            "florabase.botanical_profiles.service.botanical_identity_exists",
-            return_value=False,
-        ),
-        pytest.raises(BotanicalIdentityNotFoundError),
-    ):
+    database.scalar.side_effect = [None]
+    with pytest.raises(BotanicalIdentityNotFoundError):
         put_botanical_profile(database, identity_id, BotanicalProfilePut(description="Reference"))
 
     database.scalar.side_effect = [
@@ -93,40 +88,26 @@ def test_clearing_profile_text_preserves_profile_with_structured_data() -> None:
 def test_put_profile_uses_postgresql_upsert_for_create_and_update() -> None:
     database = MagicMock()
     identity_id = uuid7()
+    identity = BotanicalIdentity(id=identity_id, scientific_name="Acer palmatum")
     persisted = BotanicalProfile(botanical_identity_id=identity_id, uses="Ornamental")
     database.scalars.return_value.one.return_value = persisted
+    database.execute.return_value.all.return_value = []
 
-    with (
-        patch(
-            "florabase.botanical_profiles.service.botanical_identity_exists",
-            return_value=True,
-        ),
-        patch("florabase.botanical_profiles.service.get_botanical_profile", return_value=None),
-    ):
-        created = put_botanical_profile(
-            database, identity_id, BotanicalProfilePut(uses="Ornamental")
-        )
+    database.scalar.side_effect = [identity, None]
+    created = put_botanical_profile(database, identity_id, BotanicalProfilePut(uses="Ornamental"))
     assert created == PutProfileResult(profile=persisted, created=True)
     assert database.scalars.call_count == 1
 
-    with (
-        patch(
-            "florabase.botanical_profiles.service.botanical_identity_exists",
-            return_value=True,
-        ),
-        patch(
-            "florabase.botanical_profiles.service.get_botanical_profile",
-            return_value=persisted,
-        ),
-    ):
-        updated = put_botanical_profile(
-            database, identity_id, BotanicalProfilePut(description="Updated")
-        )
+    database.scalar.side_effect = [identity, persisted]
+    updated = put_botanical_profile(
+        database, identity_id, BotanicalProfilePut(description="Updated")
+    )
     assert updated == PutProfileResult(profile=persisted, created=False)
 
 
 def test_profile_api_maps_read_and_put_outcomes() -> None:
     database = MagicMock()
+    database.execute.return_value.all.return_value = []
     actor = MagicMock(spec=AuthenticatedActor)
     actor.owner = True
     identity_id = uuid7()
