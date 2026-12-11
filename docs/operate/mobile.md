@@ -51,7 +51,7 @@ What this target runs:
 
 1. `make mobile-sync MOBILE_DEBUG_HTTP=true`:
    - Builds `frontend/dist` inside the repository's quality frontend container with `VITE_MOBILE_ALLOW_DEBUG_HTTP=true` (enabling local debug HTTP URLs such as `http://10.0.2.2:5173`).
-   - Runs `cd mobile && pnpm install --frozen-lockfile && pnpm exec cap sync android` from the `mobile/` package directory (so Corepack resolves the pinned `pnpm@11.19.0` from `mobile/package.json`) to copy `frontend/dist` and register Capacitor plugins (`@capacitor/app`, `@capacitor/filesystem`, `@capacitor/local-notifications`, `@capacitor/preferences`, `@capacitor/share`).
+   - Runs `cd mobile && pnpm install --frozen-lockfile && pnpm exec cap sync android` from the `mobile/` package directory (so Corepack resolves the pinned `pnpm@11.19.0` from `mobile/package.json`) to copy `frontend/dist` and register Capacitor plugins (`@capacitor/app`, `@capacitor/filesystem`, `@capacitor/haptics`, `@capacitor/local-notifications`, `@capacitor/preferences`, `@capacitor/share`, `@capacitor/status-bar`).
 2. Runs `./gradlew assembleDebug` inside `mobile/android/`.
 
 Output APK path (gitignored):
@@ -304,6 +304,32 @@ pasted label links, USB scanners).
   `localStorage`, applies to Field capture, Save for later, outbox edits, post-scan **Take photo**,
   record photo uploads and **Share to Florabase**, and falls back to the original file if the
   WebView cannot decode or encode the photo. A photo that already fits is uploaded unchanged.
+
+## Phone navigation, Back and system bars (`MOBILE-UX-001`)
+
+At phone width (the Android app and the PWA alike) the bottom bar has five slots: **Today**,
+**Collection**, a centre **Record** button (it opens the Record sheet), **Activity** and **More**.
+More is a bottom sheet with your account, Appearance, Reminders (Android app), every Explore,
+Sourcing and Settings page, and Sign out. The compact header shows where you are plus **Search**
+and **Scan** (the native scanner in the app, the Record sheet scanner on the web). Directory
+toolbars are one row: search and **Filter & sort**, which opens a bottom sheet with view, sort,
+filters and saved views. Desktop layouts are unchanged.
+
+- **Android Back** closes an open menu first, then the topmost sheet or dialog (unsaved-change
+  guards still ask), then goes back; after a deep link it goes to Today, and on Today a second
+  Back within two seconds leaves the app.
+- **Status bar:** `@capacitor/status-bar` 8.0.4 follows the header colour of the active palette
+  and light/dark appearance; the PWA updates `<meta name="theme-color">` the same way.
+- **Haptics:** `@capacitor/haptics` 8.0.2 gives one light tap on Record and on a decoded scan. It
+  never vibrates with *Reduce motion* turned on. It adds the normal install-time
+  `android.permission.VIBRATE` to the merged manifest (allowlisted in `make test-beta-runtime`).
+- Both plugins are MIT-licensed, use only Android framework APIs and pull in no Google Play
+  Services; `frontend/package.json` still has no `@capacitor/*` package (they are reached
+  through `window.Capacitor.Plugins` in `frontend/src/mobile/runtime.ts`).
+- **First boot without signal:** when the app has never cached the server's metadata and cannot
+  reach it, it shows **Can’t reach your server** with **Retry** and **Change server** instead of
+  the setup screen. With a stored sign-in and cached metadata it still starts offline
+  (`FIELD-OUTBOX-001`).
 
 ## Reminders (local Schedule notifications)
 

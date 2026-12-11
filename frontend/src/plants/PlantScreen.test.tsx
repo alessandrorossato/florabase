@@ -2,7 +2,10 @@ import { clearReference, pickReference } from "../test/referencePicker";
 import { browserBack, browserForward } from "../test/history";
 import { openFormSection } from "../test/formSections";
 import { createMediaQueryList } from "../test/mediaQuery";
-import { selectDirectoryFilter } from "../test/directoryFilters";
+import {
+  directoryControls,
+  selectDirectoryFilter,
+} from "../test/directoryFilters";
 import {
   act,
   cleanup,
@@ -339,6 +342,10 @@ function setViewportMatches(matches: boolean) {
   vi.spyOn(window, "matchMedia").mockImplementation((query) =>
     createMediaQueryList(query, matches),
   );
+  // Layouts that follow the viewport (MOBILE-UX-001 phone toolbar) re-read it on resize.
+  act(() => {
+    window.dispatchEvent(new Event("resize"));
+  });
 }
 
 async function openPlants(waitForReady = true) {
@@ -557,7 +564,9 @@ test("FN-02 Plants sort by name and collection-entry date", async () => {
     screen
       .getAllByText(/^(Bay|Cedar|Apple seedlings)$/)
       .map((node) => node.textContent);
-  const sort = screen.getByRole("combobox", { name: "Sort by" });
+  const sort = (await directoryControls(user)).getByRole("combobox", {
+    name: "Sort by",
+  });
   await user.selectOptions(sort, "name");
   expect(labels()).toEqual(["Apple seedlings", "Bay", "Cedar"]);
   await user.selectOptions(sort, "name_desc");

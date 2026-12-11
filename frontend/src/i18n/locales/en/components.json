@@ -1,4 +1,5 @@
 {
+  "bottomSheet.close": "Close",
   "breadcrumbPaths.activity": "Activity",
   "breadcrumbPaths.application": "Application",
   "breadcrumbPaths.collection": "Collection",
@@ -80,6 +81,8 @@
   "directoryTools.close": "Close",
   "directoryTools.closeFilters": "Close {name} filters",
   "directoryTools.done": "Done",
+  "directoryTools.filterAndSort": "Filter & sort{value}",
+  "directoryTools.filterAndSortPlain": "Filter & sort",
   "directoryTools.filters": "Filters{value}",
   "directoryTools.filtersApplyAsYouChoose": "Filters apply as you choose. Search stays unchanged.",
   "directoryTools.filtersPlain": "Filters",

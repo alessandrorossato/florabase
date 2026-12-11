@@ -95,6 +95,8 @@ export function DemoExperience({ onNavigate }: DemoExperienceProps) {
     if (!tourOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        // Claim the Escape so Android Back (MOBILE-UX-001) only closes the tour.
+        event.preventDefault();
         dismissTour();
       }
     };

@@ -4107,6 +4107,29 @@
       ],
       "priority": "P2",
       "status": "implemented"
+    },
+    {
+      "id": "MOBILE-UX-001",
+      "category": "mobile",
+      "description": "Phone navigation shell and phone directories (MOBILE-UX-001 Phase 2 slices a and b): 5-slot bottom bar with centre Record and a More hub, compact 52 px header with Search and Scan, shared BottomSheet primitive, Android Back dismissal stack, status bar theme sync, light haptics, scroll restoration, a first-boot Can't reach your server screen, and one-row directory toolbars with a Filter & sort bottom sheet; frontend and Capacitor plugins only, desktop layout unchanged",
+      "acceptance_criteria": [
+        "At <= 48rem the bottom bar has exactly Today, Collection, + Record (opens the existing Record sheet until ENTRY-FLOW-001 adds #/record), Activity and More; More is current on Explore, Sourcing and Settings pages and opens a BottomSheet with the account, Appearance, Reminders (Android app), every Explore, Sourcing and Settings destination, and Sign out; #/quick-add and #/field-capture highlight Collection",
+        "The phone header is 52 px with the current workspace title, Search (command palette) and Scan (native scanner in the Android app, Record sheet scan on the web); the section strip is hidden on Today and record pages and scrolls the current pill into view; a page that renders [data-phone-action-bar] replaces the bottom bar; the desktop rail and panel are unchanged",
+        "components/BottomSheet.tsx builds on TaskDialog (focus trap, Escape, backdrop) with a drag handle, swipe-down to close, a Close button, a scrolling body and a sticky footer; sheet titles are <h2>",
+        "Android Back (mobile/backButton.ts, @capacitor/app) closes the open menu or popover, then the topmost sheet or dialog through its own cancel path, then goes back in history (Today after a deep link), and on Today asks once before leaving the app; the web keeps the browser Back",
+        "@capacitor/status-bar 8.0.4 follows the header colour of the active palette and appearance (PWA: meta theme-color); @capacitor/haptics 8.0.2 gives one light tap on the Record button and a decoded scan, never with reduced motion or on the web; both MIT and free of Google Play Services; frontend/package.json keeps zero @capacitor/* packages",
+        "Back in history restores the scroll position the page was left at; forward navigation still starts at the top",
+        "First boot with no signal and nothing cached shows Can't reach your server with Retry and Change server instead of the onboarding error; a stored token with cached metadata still starts offline (FIELD-OUTBOX-001)",
+        "At <= 48rem directory toolbars are one row (search and Filter & sort with the active filter count); view, sort, filters and saved views move into a Filter & sort BottomSheet with Reset and Done; list rows are compact cards with >= 44 px controls",
+        "Vitest covers the phone shell, BottomSheet, the Back stack, status bar and haptics bridges, the unreachable screen and the phone directory toolbar, registered in scripts/verification-impact.json; make test-beta-runtime and make mobile-android-debug pass; a device pass checks 360 and 390 px for horizontal overflow"
+      ],
+      "dependencies": [
+        "MOBILE-006",
+        "UI-POLISH-008",
+        "FIELD-OUTBOX-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
     }
   ]
 }

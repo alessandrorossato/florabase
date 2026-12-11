@@ -163,6 +163,8 @@ const shapes = {
     </>
   ),
   filter: <path d="M3 4h18l-7 8v7l-4 2v-9Z" />,
+  // Viewfinder corners: scan a label's QR code (MOBILE-UX-001 phone header).
+  scan: <path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16" />,
   "saved-views": (
     <>
       <path d="M6 3h12v18l-6-4-6 4Z" />

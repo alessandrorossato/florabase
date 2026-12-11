@@ -493,7 +493,9 @@ describe("NativeApp device sign-in and Keystore lifecycle", () => {
         reminderCoordinator={offlineCoordinator}
       />,
     );
-    expect(await screen.findByText(/Server unreachable/i)).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { name: "Can’t reach your server" }),
+    ).toBeVisible();
     expect(offlineCoordinator.clearOnTrustLoss).not.toHaveBeenCalled();
     unmountOffline();
 
@@ -856,5 +858,70 @@ describe("NativeApp device sign-in and Keystore lifecycle", () => {
       delete (globalThis as { Capacitor?: unknown }).Capacitor;
       window.location.hash = "";
     }
+  });
+
+  it("first boot with no signal and nothing cached shows Can’t reach your server with Retry and Change server", async () => {
+    const user = userEvent.setup();
+    let online = false;
+    const httpGet = vi.fn<HttpGetFn>((url) => {
+      if (!online) return Promise.reject(new Error("Network down"));
+      if (url.endsWith("/api/v1/health"))
+        return Promise.resolve({ status: 200, data: { status: "ok" } });
+      return Promise.resolve({
+        status: 200,
+        data: {
+          server_version: "0.1.0-beta.9",
+          api_version: 1,
+          min_client_version: "0.1.0-beta.8",
+          capabilities: ["device-auth"],
+        },
+      });
+    });
+    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      Promise.resolve(jsonResponse({ detail: "Unauthorized" }, 401)),
+    );
+    render(
+      <NativeApp
+        allowDebugHttp={false}
+        urlStore={createMemoryUrlStore("https://nas.example.com")}
+        tokenStore={createMemoryTokenStore(null)}
+        httpGet={httpGet}
+        appVersion="0.1.0-beta.9"
+      />,
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Can’t reach your server" }),
+    ).toBeVisible();
+    expect(screen.getByText(/https:\/\/nas\.example\.com/)).toBeVisible();
+
+    // Change server opens onboarding with the saved address filled in.
+    await user.click(screen.getByRole("button", { name: "Change server" }));
+    expect(
+      await screen.findByDisplayValue("https://nas.example.com"),
+    ).toBeVisible();
+    cleanup();
+
+    online = false;
+    render(
+      <NativeApp
+        allowDebugHttp={false}
+        urlStore={createMemoryUrlStore("https://nas.example.com")}
+        tokenStore={createMemoryTokenStore(null)}
+        httpGet={httpGet}
+        appVersion="0.1.0-beta.9"
+      />,
+    );
+    await screen.findByRole("heading", { name: "Can’t reach your server" });
+    const calls = httpGet.mock.calls.length;
+    online = true;
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => {
+      expect(httpGet.mock.calls.length).toBeGreaterThan(calls);
+    });
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("heading", { name: "Can’t reach your server" }),
+      ).not.toBeInTheDocument();
+    });
   });
 });

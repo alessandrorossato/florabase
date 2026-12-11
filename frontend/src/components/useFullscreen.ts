@@ -36,8 +36,14 @@ export function useFullscreen<T extends HTMLElement = HTMLElement>() {
         }
     const leave = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
-      const target = event.target as HTMLElement | null;
-      if (target?.closest("input, textarea, select, [contenteditable]")) return;
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        target.closest("input, textarea, select, [contenteditable]")
+      )
+        return;
+      // Claim the Escape so Android Back (MOBILE-UX-001) stops here instead of also navigating.
+      event.preventDefault();
       setChanges((value) => value + 1);
       setActive(false);
     };

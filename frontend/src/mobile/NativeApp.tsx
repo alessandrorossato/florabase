@@ -62,6 +62,8 @@ const tFieldCapture = getT(fieldCaptureCatalog);
 
 type NativeShellState =
   | { status: "booting" }
+  // MOBILE-UX-001: first boot with no signal and nothing cached to start offline from.
+  | { status: "unreachable"; serverUrl: string }
   | {
       status: "onboarding";
       initialServerUrl: string | null;
@@ -152,6 +154,8 @@ export function NativeApp({
   const [shellState, setShellState] = useState<NativeShellState>({
     status: "booting",
   });
+  // Retry on the "Can't reach your server" screen runs the boot again.
+  const [bootAttempt, setBootAttempt] = useState(0);
   const [viewerRequest, setViewerRequest] =
     useState<NativeImageViewerRequest | null>(null);
   const [confirmServerChange, setConfirmServerChange] = useState<{
@@ -357,6 +361,11 @@ export function NativeApp({
             );
             return;
           }
+          setShellState({
+            status: "unreachable",
+            serverUrl: validation.normalizedUrl,
+          });
+          return;
         } else {
           await resolvedReminderCoordinator.clearOnTrustLoss();
           await clearOfflineSessionMeta(validation.normalizedUrl).catch(
@@ -390,6 +399,7 @@ export function NativeApp({
     activateServer,
     allowDebugHttp,
     appVersion,
+    bootAttempt,
     httpGet,
     resolvedReminderCoordinator,
     resolvedTokenStore,
@@ -497,6 +507,45 @@ export function NativeApp({
           <p aria-live="polite" className="notice">
             {t("nativeApp.connectingToYourServer")}
           </p>
+        </section>
+      </main>
+    );
+  }
+
+  if (shellState.status === "unreachable") {
+    const { serverUrl } = shellState;
+    return (
+      <main className="mobile-onboarding">
+        <section aria-labelledby="mobile-unreachable-title" className="card">
+          <p className="eyebrow">{t("nativeApp.florabaseAndroid")}</p>
+          <h1 id="mobile-unreachable-title">
+            {t("nativeApp.cantReachYourServer")}
+          </h1>
+          <p>{t("nativeApp.cantReachYourServerDetail", { serverUrl })}</p>
+          <div className="actions">
+            <button
+              type="button"
+              onClick={() => {
+                setShellState({ status: "booting" });
+                setBootAttempt((value) => value + 1);
+              }}
+            >
+              {t("nativeApp.retry")}
+            </button>
+            <button
+              type="button"
+              className="button--secondary"
+              onClick={() => {
+                setShellState({
+                  status: "onboarding",
+                  initialServerUrl: serverUrl,
+                  initialError: null,
+                });
+              }}
+            >
+              {t("nativeApp.changeServer")}
+            </button>
+          </div>
         </section>
       </main>
     );

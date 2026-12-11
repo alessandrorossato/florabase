@@ -1,7 +1,11 @@
 import { browserBack, browserForward } from "../test/history";
 import { openFormSection } from "../test/formSections";
 import { createMediaQueryList } from "../test/mediaQuery";
-import { selectDirectoryFilter } from "../test/directoryFilters";
+import {
+  directoryControls,
+  selectDirectoryFilter,
+  withDirectoryControls,
+} from "../test/directoryFilters";
 import {
   act,
   fireEvent,
@@ -206,6 +210,10 @@ function setViewportMatches(matches: boolean) {
   vi.spyOn(window, "matchMedia").mockImplementation((query) =>
     createMediaQueryList(query, matches),
   );
+  // Layouts that follow the viewport (MOBILE-UX-001 phone toolbar) re-read it on resize.
+  act(() => {
+    window.dispatchEvent(new Event("resize"));
+  });
 }
 
 async function openSeeds() {
@@ -386,7 +394,9 @@ test("FN-02 Seeds sort by name and date survives pagination and the URL", async 
   expect(first()).toHaveTextContent("Lot 07");
   expect(list).toBeInTheDocument();
 
-  const sort = screen.getByRole("combobox", { name: "Sort by" });
+  const sort = (await directoryControls(user)).getByRole("combobox", {
+    name: "Sort by",
+  });
   await user.selectOptions(sort, "name_desc");
   expect(window.location.hash).toContain("sort=name_desc");
   expect(first()).toHaveTextContent("Lot 25");
@@ -2894,7 +2904,9 @@ test("Seeds List/Gallery keeps canonical filters, Details history and bulk choic
   mockApi(directoryHandler([lot()]));
   const user = await openSeeds();
   setViewportMatches(false);
-  expect(await screen.findByRole("button", { name: "Gallery" })).toBeVisible();
+  await withDirectoryControls(user, async (scope) => {
+    expect(await scope.findByRole("button", { name: "Gallery" })).toBeVisible();
+  });
   await selectDirectoryFilter(user, "Lifecycle", "all");
   await user.type(screen.getByLabelText("Search seed inventory"), "Blue");
   await user.click(
@@ -2907,7 +2919,9 @@ test("Seeds List/Gallery keeps canonical filters, Details history and bulk choic
   await waitFor(() => {
     expect(document.querySelector(".ui-directory-records")).toBeInTheDocument();
   });
-  await user.click(screen.getByRole("button", { name: "Gallery" }));
+  await withDirectoryControls(user, async (scope) => {
+    await user.click(scope.getByRole("button", { name: "Gallery" }));
+  });
   expect(screen.getByLabelText("Search seed inventory")).toHaveValue("Blue");
   expect(window.location.hash).toContain("lifecycle=all");
   expect(

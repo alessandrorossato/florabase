@@ -2,7 +2,9 @@ import { Icon } from "./Icon";
 import { ActionButton, IconButton } from "./Action";
 import { useId, useState, type ReactNode } from "react";
 import { DirectorySearch } from "./ReferenceUI";
+import { BottomSheet } from "./BottomSheet";
 import { TaskDialog } from "./TaskDialog";
+import { usePhoneWidth } from "./usePhoneWidth";
 import { getT } from "../i18n";
 import { componentsCatalog } from "../i18n/catalogs/components";
 const t = getT(componentsCatalog);
@@ -44,17 +46,40 @@ export function DirectoryTools({
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
+  // MOBILE-UX-001: on a phone the toolbar is one row (search and Filter & sort); view, sort,
+  // filters and saved views move into a bottom sheet.
+  const phone = usePhoneWidth();
+  const phoneSheet =
+    phone && [presentation, sort, filters, savedViews].some(Boolean);
+  const filterCount = activeFilters.length
+    ? ` (${String(activeFilters.length)})`
+    : "";
   return (
     <>
       <div
-        className="directory-tools"
+        className={`directory-tools${phoneSheet ? " directory-tools--phone" : ""}`}
         role="group"
         aria-label={t("directoryTools.toolbar", { name })}
       >
         {search}
-        {presentation}
-        {sort}
-        {filters && (
+        {phoneSheet && (
+          <ActionButton
+            icon="filter"
+            type="button"
+            className="button--secondary directory-tools__phone-filter"
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            aria-controls={open ? id : undefined}
+            onClick={() => {
+              setOpen(true);
+            }}
+          >
+            {t("directoryTools.filterAndSort", { value: filterCount })}
+          </ActionButton>
+        )}
+        {!phoneSheet && presentation}
+        {!phoneSheet && sort}
+        {filters && !phoneSheet && (
           <ActionButton
             icon="filter"
             type="button"
@@ -66,14 +91,10 @@ export function DirectoryTools({
               setOpen(true);
             }}
           >
-            {t("directoryTools.filters", {
-              value: activeFilters.length
-                ? ` (${String(activeFilters.length)})`
-                : "",
-            })}
+            {t("directoryTools.filters", { value: filterCount })}
           </ActionButton>
         )}
-        {savedViews}
+        {!phoneSheet && savedViews}
         {actions}
       </div>
       {surfaces}
@@ -105,7 +126,48 @@ export function DirectoryTools({
           ))}
         </div>
       )}
-      {open && (
+      {open && phoneSheet && (
+        <BottomSheet
+          id={id}
+          title={t("directoryTools.filterAndSortPlain")}
+          className="directory-filter-sheet"
+          onClose={() => {
+            setOpen(false);
+          }}
+          footer={
+            <>
+              {activeFilters.length > 0 && onReset && (
+                <button
+                  type="button"
+                  className="button--secondary"
+                  onClick={onReset}
+                >
+                  {t("directoryTools.resetFilters")}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                }}
+              >
+                {t("directoryTools.done")}
+              </button>
+            </>
+          }
+        >
+          <div className="directory-filter-fields">
+            {presentation}
+            {sort}
+            {filters}
+            {savedViews}
+          </div>
+          <p className="field-help">
+            {t("directoryTools.filtersApplyAsYouChoose")}
+          </p>
+        </BottomSheet>
+      )}
+      {open && !phoneSheet && (
         <TaskDialog
           id={id}
           title={t("directoryTools.nameFilters", { name })}
