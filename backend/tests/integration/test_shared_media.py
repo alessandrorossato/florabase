@@ -1,6 +1,5 @@
 """Live PostgreSQL proof of reuse, retention, relational guards and bounded reads."""
 
-import asyncio
 from io import BytesIO
 from pathlib import Path
 from uuid import uuid7
@@ -120,16 +119,14 @@ def test_local_reuse_stores_one_original_and_one_derivative_cover_guard(
             headers=Headers({"content-type": "image/png"}),
         )
         storage = AttachmentStorage(tmp_path)
-        asset = asyncio.run(
-            service.upload_asset(
-                database,
-                storage,
-                upload,
-                AssetMetadataWrite(attribution="Gardener"),
-                target="plant",
-                target_id=a.id,
-                caption="Plant A",
-            )
+        asset = service.upload_asset(
+            database,
+            storage,
+            upload,
+            AssetMetadataWrite(attribution="Gardener"),
+            target="plant",
+            target_id=a.id,
+            caption="Plant A",
         )
         asset_id = asset.id
         first = database.scalar(

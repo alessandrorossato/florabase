@@ -466,7 +466,7 @@ def test_field_captures_api_routing_and_error_mapping(
                 updated_at=now,
             )
 
-            async def _ok_photo(*_a: Any, **_kw: Any) -> LocalPhotoResponse:
+            def _ok_photo(*_a: Any, **_kw: Any) -> LocalPhotoResponse:
                 return photo_resp
 
             monkeypatch.setattr(field_captures_api, "attach_field_capture_photo", _ok_photo)
@@ -482,7 +482,7 @@ def test_field_captures_api_routing_and_error_mapping(
                 (CollectionPhotoError("photo_target_not_found", "missing"), 409),
             ):
 
-                async def _fail_photo(*_a: Any, _exc: Exception = p_exc, **_kw: Any) -> Any:
+                def _fail_photo(*_a: Any, _exc: Exception = p_exc, **_kw: Any) -> Any:
                     raise _exc
 
                 monkeypatch.setattr(field_captures_api, "attach_field_capture_photo", _fail_photo)
@@ -651,8 +651,7 @@ def test_create_field_capture_unit_all_materials_replay_and_conflict(
     assert conflict.value.status == 409
 
 
-@pytest.mark.anyio
-async def test_attach_field_capture_photo_unit_branches(
+def test_attach_field_capture_photo_unit_branches(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     from starlette.datastructures import Headers
@@ -678,7 +677,7 @@ async def test_attach_field_capture_photo_unit_branches(
     db_missing = MagicMock()
     db_missing.scalar.return_value = None
     with pytest.raises(FieldCaptureError) as not_found:
-        await attach_field_capture_photo(
+        attach_field_capture_photo(
             db_missing, storage, capture_id=uuid7(), actor=actor, upload=_upload(jpeg)
         )
     assert not_found.value.status == 404
@@ -700,7 +699,7 @@ async def test_attach_field_capture_photo_unit_branches(
     db_draft_row = MagicMock()
     db_draft_row.scalar.return_value = draft_ledger
     with pytest.raises(FieldCaptureError) as draft_not_found:
-        await attach_field_capture_photo(
+        attach_field_capture_photo(
             db_draft_row, storage, capture_id=draft_ledger.id, actor=actor, upload=_upload(jpeg)
         )
     assert draft_not_found.value.status == 404
@@ -723,7 +722,7 @@ async def test_attach_field_capture_photo_unit_branches(
     db_gone.scalar.return_value = row
     db_gone.get.return_value = None
     with pytest.raises(FieldCaptureError) as gone:
-        await attach_field_capture_photo(
+        attach_field_capture_photo(
             db_gone, storage, capture_id=row.id, actor=actor, upload=_upload(jpeg)
         )
     assert gone.value.status == 410
@@ -747,18 +746,18 @@ async def test_attach_field_capture_photo_unit_branches(
     monkeypatch.setattr(field_captures_service, "create_link", lambda *_a, **_kw: fake_link)
     monkeypatch.setattr(field_captures_service, "set_primary", lambda *_a, **_kw: MagicMock())
 
-    resp1 = await attach_field_capture_photo(
+    resp1 = attach_field_capture_photo(
         db_ok, storage, capture_id=row.id, actor=actor, upload=_upload(jpeg)
     )
     assert resp1.id == fake_link.id
 
-    resp2 = await attach_field_capture_photo(
+    resp2 = attach_field_capture_photo(
         db_ok, storage, capture_id=row.id, actor=actor, upload=_upload(jpeg)
     )
     assert resp2.id == resp1.id
 
     with pytest.raises(FieldCaptureError) as photo_conflict:
-        await attach_field_capture_photo(
+        attach_field_capture_photo(
             db_ok,
             storage,
             capture_id=row.id,
@@ -955,7 +954,7 @@ def test_draft_api_routing_and_error_mapping(
             monkeypatch.setattr(field_captures_api, "get_field_capture_draft", _raise_not_found)
             assert client.get(f"/api/v1/field-captures/drafts/{draft_id}").status_code == 404
 
-            async def _ok_draft_photo(*_a: Any, **_kw: Any) -> FieldCaptureDraftPhotoResponse:
+            def _ok_draft_photo(*_a: Any, **_kw: Any) -> FieldCaptureDraftPhotoResponse:
                 return draft_photo
 
             monkeypatch.setattr(
@@ -969,7 +968,7 @@ def test_draft_api_routing_and_error_mapping(
                 == 201
             )
 
-            async def _bad_draft_photo(*_a: Any, **_kw: Any) -> Any:
+            def _bad_draft_photo(*_a: Any, **_kw: Any) -> Any:
                 raise AttachmentStorageError("invalid_image", "bad")
 
             monkeypatch.setattr(
@@ -1064,8 +1063,7 @@ def test_draft_api_routing_and_error_mapping(
             app.dependency_overrides.pop(dep, None)
 
 
-@pytest.mark.anyio
-async def test_draft_service_unit_branches(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_draft_service_unit_branches(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     from starlette.datastructures import Headers
 
     from florabase.attachments.model import Attachment, AttachmentState
@@ -1143,7 +1141,7 @@ async def test_draft_service_unit_branches(monkeypatch: pytest.MonkeyPatch, tmp_
     )
     db_photo = MagicMock()
     db_photo.scalar.side_effect = [draft_row, existing_ledger]
-    uploaded = await attach_field_capture_draft_photo(
+    uploaded = attach_field_capture_draft_photo(
         db_photo, storage, draft_id=draft_row.id, actor=actor, upload=_upload(jpeg)
     )
     assert draft_row.photo_attachment_id == uploaded.attachment_id
@@ -1162,7 +1160,7 @@ async def test_draft_service_unit_branches(monkeypatch: pytest.MonkeyPatch, tmp_
     db_closed = MagicMock()
     db_closed.scalar.return_value = closed_draft
     with pytest.raises(FieldCaptureError) as err_not_open:
-        await attach_field_capture_draft_photo(
+        attach_field_capture_draft_photo(
             db_closed, storage, draft_id=closed_draft.id, actor=actor, upload=_upload(jpeg)
         )
     assert err_not_open.value.status == 409

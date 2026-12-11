@@ -34,6 +34,7 @@
   "nativeLabelScan.photoCaption": "Caption (optional)",
   "nativeLabelScan.photoSaveFailed": "Could not save this photo. Check your connection and retry.",
   "nativeLabelScan.photoSelected": "Selected photo: {filename}",
+  "nativeLabelScan.preparingPhoto": "Preparing photo…",
   "nativeLabelScan.quickActionsForThis": "Quick actions for this {noun}",
   "nativeLabelScan.retryPhoto": "Retry photo",
   "nativeLabelScan.savePhoto": "Save photo",

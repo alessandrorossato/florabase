@@ -53,10 +53,10 @@ _MAX_OPTIONS_BYTES = 1024 * 1024
 _TOKEN_TTL_SECONDS = 900
 
 
-async def _read_upload(upload: UploadFile, *, limit: int = MAX_BYTES) -> bytes:
+def _read_upload(upload: UploadFile, *, limit: int = MAX_BYTES) -> bytes:
     chunks = bytearray()
     while True:
-        chunk = await upload.read(_UPLOAD_CHUNK)
+        chunk = upload.file.read(_UPLOAD_CHUNK)
         if not chunk:
             break
         if len(chunks) + len(chunk) > limit:
@@ -129,7 +129,7 @@ def _parse_options(raw_options: str) -> SheetImportOptions:
     response_model=SheetImportInspectResponse,
     operation_id="inspectSheetImport",
 )
-async def inspect_sheet_import(
+def inspect_sheet_import(
     file: Annotated[UploadFile, File()],
     actor: Annotated[AuthenticatedActor, Depends(require_authenticated_actor)],
     record_type: Annotated[SheetImportRecordType, Form()] = "plants",
@@ -137,7 +137,7 @@ async def inspect_sheet_import(
     header_row: Annotated[int | None, Form(ge=1, le=10)] = None,
 ) -> SheetImportInspectResponse:
     require_owner(actor)
-    data = await _read_upload(file)
+    data = _read_upload(file)
     try:
         return inspect_sheet(
             data,
@@ -155,14 +155,14 @@ async def inspect_sheet_import(
     response_model=SheetImportPreviewResponse,
     operation_id="previewSheetImport",
 )
-async def preview_sheet_import(
+def preview_sheet_import(
     file: Annotated[UploadFile, File()],
     options: Annotated[str, Form()],
     actor: Annotated[AuthenticatedActor, Depends(require_authenticated_actor)],
     database: Annotated[Session, Depends(get_database_session, scope="function")],
 ) -> SheetImportPreviewResponse:
     require_owner(actor)
-    data = await _read_upload(file)
+    data = _read_upload(file)
     parsed_options = _parse_options(options)
     try:
         plan = build_preview_plan(database, data, parsed_options, filename=file.filename)
@@ -177,7 +177,7 @@ async def preview_sheet_import(
     response_model=SheetImportApplyResponse,
     operation_id="applySheetImport",
 )
-async def apply_sheet_import(
+def apply_sheet_import(
     file: Annotated[UploadFile, File()],
     options: Annotated[str, Form()],
     actor: Annotated[AuthenticatedActor, Depends(require_csrf)],
@@ -185,7 +185,7 @@ async def apply_sheet_import(
     confirmation_token: Annotated[str | None, Header(alias="X-Import-Confirmation")] = None,
 ) -> SheetImportApplyResponse:
     require_owner(actor)
-    data = await _read_upload(file)
+    data = _read_upload(file)
     parsed_options = _parse_options(options)
     confirmed_digest = (
         _verify_confirmation_token(actor, data, parsed_options, confirmation_token)

@@ -1,4 +1,3 @@
-import asyncio
 from io import BytesIO
 from pathlib import Path
 
@@ -62,7 +61,7 @@ def test_external_snapshot_lifecycle_retains_identity_links_primary_and_covers(
         database.add(cover)
         database.commit()
         before = service.asset_detail(database, asset_id)
-        asyncio.run(copies.save_copy(database, storage, asset_id, refresh=False))
+        copies.save_copy(database, storage, asset_id, refresh=False)
         saved = service.read_asset(database, asset_id)
         assert saved.id == asset_id
         assert saved.kind == "external"
@@ -93,10 +92,10 @@ def test_external_snapshot_lifecycle_retains_identity_links_primary_and_covers(
         assert directory[0][2].startswith("/api/v1/media-assets/")
         assert service.list_assets(database).items[0].content_url == saved.content_url
         with pytest.raises(service.MediaError, match="already saved"):
-            asyncio.run(copies.save_copy(database, storage, asset_id, refresh=False))
+            copies.save_copy(database, storage, asset_id, refresh=False)
         database.rollback()
         payload = png("red")
-        asyncio.run(copies.save_copy(database, storage, asset_id, refresh=True))
+        copies.save_copy(database, storage, asset_id, refresh=True)
         refreshed = service.asset_detail(database, asset_id)
         assert refreshed.links == before.links
         assert refreshed.covers == before.covers
@@ -117,7 +116,7 @@ def test_external_snapshot_lifecycle_retains_identity_links_primary_and_covers(
 
         monkeypatch.setattr(copies, "fetch_image", failed)
         with pytest.raises(ExternalFetchError):
-            asyncio.run(copies.save_copy(database, storage, asset_id, refresh=True))
+            copies.save_copy(database, storage, asset_id, refresh=True)
         database.rollback()
         assert service.read_asset(database, asset_id).content_url == refreshed.content_url
         assert new_path.read_bytes() == payload
@@ -131,7 +130,7 @@ def test_external_snapshot_lifecycle_retains_identity_links_primary_and_covers(
         assert primary_summaries(database, "plant", [plant.id])[plant.id].thumbnail_url is None
         assert service.require_asset(database, asset_id).image_url == before.image_url
         monkeypatch.setattr(copies, "fetch_image", lambda *_args: (payload, "image/png"))
-        asyncio.run(copies.save_copy(database, storage, asset_id, refresh=False))
+        copies.save_copy(database, storage, asset_id, refresh=False)
         service.unlink(database, link_id)
         database.delete(cover)
         database.commit()
@@ -149,11 +148,11 @@ def test_invalid_refresh_retains_snapshot(
     with Session(bind=database_connection, join_transaction_mode="create_savepoint") as database:
         asset = external(database)
         monkeypatch.setattr(copies, "fetch_image", lambda *_args: (png(), "image/png"))
-        asyncio.run(copies.save_copy(database, storage, asset.id, refresh=False))
+        copies.save_copy(database, storage, asset.id, refresh=False)
         before = service.read_asset(database, asset.id)
         monkeypatch.setattr(copies, "fetch_image", lambda *_args: (invalid, "image/png"))
         with pytest.raises(AttachmentStorageError):
-            asyncio.run(copies.save_copy(database, storage, asset.id, refresh=True))
+            copies.save_copy(database, storage, asset.id, refresh=True)
         database.rollback()
         assert service.read_asset(database, asset.id).content_url == before.content_url
         assert len([path for path in storage.objects.rglob("*") if path.is_file()]) == 1
@@ -166,7 +165,7 @@ def test_cleanup_marker_cannot_alias_the_active_snapshot(
     monkeypatch.setattr(copies, "fetch_image", lambda *_args: (png(), "image/png"))
     with Session(bind=database_connection, join_transaction_mode="create_savepoint") as database:
         asset = external(database)
-        asyncio.run(copies.save_copy(database, storage, asset.id, refresh=False))
+        copies.save_copy(database, storage, asset.id, refresh=False)
         current = service.require_asset(database, asset.id).attachment_id
         assert current is not None
         asset.copy_cleanup_attachment_id = current
@@ -264,7 +263,7 @@ def test_copy_mutations_serialize_with_refresh(
         asset_id = external(database).id
         monkeypatch.setattr(copies, "fetch_image", lambda *_args: (png(), "image/png"))
         if first_action == "refresh":
-            asyncio.run(copies.save_copy(database, storage, asset_id, refresh=False))
+            copies.save_copy(database, storage, asset_id, refresh=False)
     entered = threading.Event()
     release = threading.Event()
     calls: list[int] = []
@@ -282,9 +281,7 @@ def test_copy_mutations_serialize_with_refresh(
 
     def refreshing() -> None:
         with Session(database_engine) as database:
-            asyncio.run(
-                copies.save_copy(database, storage, asset_id, refresh=first_action == "refresh")
-            )
+            copies.save_copy(database, storage, asset_id, refresh=first_action == "refresh")
 
     def competing() -> str:
         with Session(database_engine) as database:
@@ -298,9 +295,7 @@ def test_copy_mutations_serialize_with_refresh(
                 elif second == "remove":
                     copies.remove_copy(database, storage, asset_id)
                 else:
-                    asyncio.run(
-                        copies.save_copy(database, storage, asset_id, refresh=second == "refresh")
-                    )
+                    copies.save_copy(database, storage, asset_id, refresh=second == "refresh")
                 return "done"
             except service.MediaError as error:
                 return error.code
@@ -358,7 +353,7 @@ def test_remove_cleanup_failure_is_durable_and_retryable(
     with Session(bind=database_connection, join_transaction_mode="create_savepoint") as database:
         asset = external(database)
         asset_id = asset.id
-        asyncio.run(copies.save_copy(database, storage, asset_id, refresh=False))
+        copies.save_copy(database, storage, asset_id, refresh=False)
         original_delete = storage.delete_file
 
         def unavailable(_key: str) -> bool:
@@ -388,11 +383,11 @@ def test_pixel_bomb_refresh_retains_valid_copy(
     monkeypatch.setattr(copies, "fetch_image", lambda *_args: (payload, "image/png"))
     with Session(bind=database_connection, join_transaction_mode="create_savepoint") as database:
         asset_id = external(database).id
-        asyncio.run(copies.save_copy(database, storage, asset_id, refresh=False))
+        copies.save_copy(database, storage, asset_id, refresh=False)
         before = service.read_asset(database, asset_id)
         monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 100)
         with pytest.raises(AttachmentStorageError, match="safe decoding limit"):
-            asyncio.run(copies.save_copy(database, storage, asset_id, refresh=True))
+            copies.save_copy(database, storage, asset_id, refresh=True)
         database.rollback()
         assert service.read_asset(database, asset_id).content_url == before.content_url
         assert len([path for path in storage.objects.rglob("*") if path.is_file()]) == 1
@@ -407,7 +402,7 @@ def test_refresh_database_failure_keeps_old_copy(
     monkeypatch.setattr(copies, "fetch_image", lambda *_args: (png(), "image/png"))
     with Session(bind=database_connection, join_transaction_mode="create_savepoint") as database:
         asset_id = external(database).id
-        asyncio.run(copies.save_copy(database, storage, asset_id, refresh=False))
+        copies.save_copy(database, storage, asset_id, refresh=False)
         before = service.read_asset(database, asset_id)
         monkeypatch.setattr(copies, "fetch_image", lambda *_args: (png("red"), "image/png"))
         commit = database.commit
@@ -417,7 +412,7 @@ def test_refresh_database_failure_keeps_old_copy(
 
         monkeypatch.setattr(database, "commit", failed)
         with pytest.raises(SQLAlchemyError):
-            asyncio.run(copies.save_copy(database, storage, asset_id, refresh=True))
+            copies.save_copy(database, storage, asset_id, refresh=True)
         monkeypatch.setattr(database, "commit", commit)
         assert service.read_asset(database, asset_id).content_url == before.content_url
         assert len([path for path in storage.objects.rglob("*") if path.is_file()]) == 1
@@ -436,7 +431,7 @@ def test_external_snapshot_downgrade_is_guarded(
     monkeypatch.setattr(copies, "fetch_image", lambda *_args: (png(), "image/png"))
     with Session(database_engine) as database:
         asset_id = external(database).id
-        asyncio.run(copies.save_copy(database, storage, asset_id, refresh=False))
+        copies.save_copy(database, storage, asset_id, refresh=False)
     try:
         with pytest.raises(RuntimeError, match="Remove external local copies"):
             command.downgrade(config, "20261001_0027")

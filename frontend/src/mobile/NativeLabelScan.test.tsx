@@ -8,6 +8,15 @@ import { NativeScanButton, NativeScanLayer } from "./NativeLabelScan";
 import { scanTargetToPhotoTarget, type ScanTarget } from "./scanActions";
 import { scanSession } from "./scanSession";
 
+// PHOTO-RESIZE-001: the post-scan Take photo stages the resized copy.
+vi.mock("../photos/resizePhoto", () => ({
+  resizePhoto: vi.fn((file: File) =>
+    Promise.resolve(
+      new File(["resized"], `resized-${file.name}`, { type: file.type }),
+    ),
+  ),
+}));
+
 const plantId = "0190d2a8-0000-7000-8000-000000000002";
 const otherId = "0190d2a8-0000-7000-8000-000000000009";
 type CapacitorWindow = typeof globalThis & { Capacitor?: unknown };
@@ -382,6 +391,9 @@ test.each([
       },
     );
     await user.upload(cameraInput, photo);
+    expect(
+      await within(sheet).findByText("Selected photo: resized-field.jpg"),
+    ).toBeVisible();
     await user.type(
       within(sheet).getByLabelText("Caption (optional)"),
       "Bench photo",

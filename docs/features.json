@@ -3662,6 +3662,25 @@
       "status": "implemented"
     },
     {
+      "id": "PHOTO-RESIZE-001",
+      "category": "collection",
+      "description": "Per-device photo size setting (Settings -> Media -> This device) that shrinks photos on the device before they are validated, uploaded or queued offline, plus FIELD-OUTBOX-001 review follow-ups and upload/import endpoints moved off the event loop",
+      "acceptance_criteria": [
+        "Settings -> Media shows a 'This device' section with 'Photo size when taking or adding photos': Original, Large (4096 px), Standard (2560 px, default) and Small (1600 px); stored in localStorage with try/catch and the default on any failure; no server setting, migration or API change; strings in the settings locale file",
+        "One shared helper (frontend/src/photos/resizePhoto.ts, no new dependency) decodes with createImageBitmap(imageOrientation: from-image) falling back to <img>, scales the longest side to the limit on OffscreenCanvas or canvas and encodes JPEG quality 0.85 (a PNG with transparency stays PNG), keeps the original bytes when the photo already fits, and silently falls back to the original on decode or encode failure; re-encoding drops EXIF including GPS",
+        "Field capture, Save for later and outbox edit photos are resized when chosen with a 'Preparing photo…' state (EXIF GPS fallback still read from the original); the post-scan Take photo, the collection photo upload and Share to Florabase resize before validation and upload; existing native temp-file cleanup is unchanged",
+        "Editing an outbox entry whose record already exists (remoteId set) shows only the photo controls with the note 'The record already exists; you can only replace or remove the photo.'; the user guide says sign-out is unavailable while the app is offline",
+        "Photo, attachment, media, collection-photo, field-capture and sheet-import upload handlers are plain def endpoints that read the spooled upload synchronously and CSV import runs its parse and database section in one run_in_threadpool call, so validation, fsync and database work leave the event loop with one Session per thread; a test proves /api/v1/health answers while a slow image validation is in progress",
+        "Vitest covers the helper (2560 px scaling, orientation decode option, unchanged small JPEG, PNG alpha, decode and encode fallback, Original), the setting (default, persistence, storage failure) and that field capture, Save for later, outbox enqueue and post-scan Take photo receive the resized file; ADR 0019, the user guide and docs/operate/mobile.md describe the setting"
+      ],
+      "dependencies": [
+        "FIELD-OUTBOX-001",
+        "MOBILE-006"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "BRAND-01",
       "category": "frontend",
       "description": "Integrate the approved Florabase logo and application icons",

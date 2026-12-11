@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from florabase.auth.dependencies import (
     AuthenticatedActor,
@@ -225,6 +226,13 @@ async def preview_import(
     require_owner(actor)
     _kind(kind)
     data = await _read_csv(request)
+    # Parsing and the database work run off the event loop, in one thread for the one Session.
+    return await run_in_threadpool(_preview_import, kind, data, actor, database)
+
+
+def _preview_import(
+    kind: ImportKind, data: bytes, actor: AuthenticatedActor, database: Session
+) -> ImportPreviewResponse:
     try:
         rows = preview(database, kind, data)
     except CsvFormatError as error:
@@ -260,8 +268,22 @@ async def apply_import(
     require_owner(actor)
     _kind(kind)
     raw = await _read_csv(request, limit=3 * 1024 * 1024)
+    is_json = request.headers.get("content-type", "").startswith("application/json")
+    return await run_in_threadpool(
+        _apply_import, kind, raw, is_json, actor, database, confirmation_token
+    )
+
+
+def _apply_import(
+    kind: ImportKind,
+    raw: bytes,
+    is_json: bool,
+    actor: AuthenticatedActor,
+    database: Session,
+    confirmation_token: str | None,
+) -> ImportResultResponse:
     decisions: dict[str, dict[str, str]] = {}
-    if request.headers.get("content-type", "").startswith("application/json"):
+    if is_json:
         try:
             envelope = ImportApplyEnvelope.model_validate_json(raw)
             data = base64.b64decode(envelope.csv_base64, validate=True)
