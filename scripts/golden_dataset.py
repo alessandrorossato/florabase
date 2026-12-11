@@ -287,22 +287,20 @@ def generated_asset(
     database: Session, storage: AttachmentStorage, payload: dict[str, Any], ledger: dict[str, Any]
 ) -> MediaAsset:
     content, filename, media_type = generated_upload(payload)
-    row: MediaAsset = asyncio.run(
-        v4.media.upload_asset(
-            database,
-            storage,
-            UploadFile(
-                file=io.BytesIO(content),
-                filename=filename,
-                headers=Headers({"content-type": media_type}),
-            ),
-            AssetMetadataWrite(
-                title=payload["title"],
-                attribution="Repository-generated geometric fixture",
-                licence_label="CC0-1.0",
-            ),
-            commit=False,
-        )
+    row: MediaAsset = v4.media.upload_asset(
+        database,
+        storage,
+        UploadFile(
+            file=io.BytesIO(content),
+            filename=filename,
+            headers=Headers({"content-type": media_type}),
+        ),
+        AssetMetadataWrite(
+            title=payload["title"],
+            attribution="Repository-generated geometric fixture",
+            licence_label="CC0-1.0",
+        ),
+        commit=False,
     )
     attachment = database.get(Attachment, row.attachment_id)
     assert attachment is not None
@@ -532,17 +530,15 @@ def local_cover(
 ) -> Any:
     content, filename, media_type = generated_upload(payload)
     identity = payload["identity_id"]
-    asyncio.run(
-        set_local_identity_cover(
-            database,
-            storage,
-            identity,
-            UploadFile(
-                file=io.BytesIO(content),
-                filename=filename,
-                headers=Headers({"content-type": media_type}),
-            ),
-        )
+    set_local_identity_cover(
+        database,
+        storage,
+        identity,
+        UploadFile(
+            file=io.BytesIO(content),
+            filename=filename,
+            headers=Headers({"content-type": media_type}),
+        ),
     )
     return database.scalars(
         select(BotanicalIdentityCoverImage).where(
@@ -559,11 +555,7 @@ def media_copy(
     fetch = media_copies.fetch_image
     media_copies.fetch_image = lambda _url, _limit: (content, media_type)
     try:
-        asyncio.run(
-            media_copies.save_copy(
-                database, storage, payload["asset_id"], refresh=payload["refresh"]
-            )
-        )
+        media_copies.save_copy(database, storage, payload["asset_id"], refresh=payload["refresh"])
     finally:
         media_copies.fetch_image = fetch
 

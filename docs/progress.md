@@ -27,6 +27,9 @@
 - Review fix (F1): Media → Add / Take photo (`MediaEditor`) now resizes before validation and
   upload too; `MediaScreen.test.tsx` asserts the resized file is uploaded. Frontend gate re-run:
   `tsc -b`, `eslint .`, `prettier --check .`, Vitest 201 files / 1864 tests, `pnpm build`.
+- Batch 17b FULL fix: the upload handlers are synchronous now, so the golden, review v5 and UAT
+  fixture scripts call `upload_asset`, `set_local_identity_cover` and `save_copy` directly instead of
+  through `asyncio.run` (the integration stage failed with "an awaitable is required").
 
 ## 2026-12-08 — Batch 17a integration (`ci/batch-17a`, beta.14)
 

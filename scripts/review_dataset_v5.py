@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import asyncio
 import fcntl
 import hashlib
 import io
@@ -278,10 +277,8 @@ def apply_node(
                 filename=photo["file"],
                 headers=Headers({"content-type": "image/jpeg"}),
             )
-            row = asyncio.run(
-                v4.media.upload_asset(
-                    database, storage, upload, v4.AssetMetadataWrite(**metadata), commit=False
-                )
+            row = v4.media.upload_asset(
+                database, storage, upload, v4.AssetMetadataWrite(**metadata), commit=False
             )
             attachment = database.get(Attachment, row.attachment_id)
             assert attachment is not None

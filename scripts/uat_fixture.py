@@ -1825,18 +1825,16 @@ def seed(database: Session, root: Path) -> dict[str, Any]:
     storage = AttachmentStorage(root)
     local = remember(
         "asset:local",
-        asyncio.run(
-            media.upload_asset(
-                database,
-                storage,
-                image_upload(),
-                AssetMetadataWrite(
-                    title="Preview — Synthetic leaf illustration",
-                    attribution="Repository-generated geometric fixture",
-                    licence_label="CC0",
-                ),
-                commit=False,
-            )
+        media.upload_asset(
+            database,
+            storage,
+            image_upload(),
+            AssetMetadataWrite(
+                title="Preview — Synthetic leaf illustration",
+                attribution="Repository-generated geometric fixture",
+                licence_label="CC0",
+            ),
+            commit=False,
         ),
     )
     remember(
