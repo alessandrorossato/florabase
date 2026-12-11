@@ -3709,6 +3709,19 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
       mobileReachable.push("Today");
       continue;
     }
+    if (button.textContent === "More") {
+      // MOBILE-UX-001: Explore and Sourcing (and Settings) live behind More.
+      const more = screen.getByRole("dialog", { name: "More" });
+      for (const group of ["Explore", "Sourcing"])
+        mobileReachable.push(
+          ...within(within(more).getByRole("navigation", { name: group }))
+            .getAllByRole("link")
+            .filter((link) => link.classList.contains("navigation-link"))
+            .map((link) => link.textContent),
+        );
+      await user.click(within(more).getByRole("button", { name: "Close" }));
+      continue;
+    }
     const workspaceSlug = button.textContent.toLowerCase();
     expect(window.location.hash).toBe(`#/${workspaceSlug}`);
     expect(

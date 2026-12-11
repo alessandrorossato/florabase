@@ -105,6 +105,22 @@ export interface CapacitorAppBridge {
     eventName: "appStateChange",
     listenerFunc: (state: CapacitorAppState) => void,
   ): Promise<CapacitorPluginListenerHandle> | CapacitorPluginListenerHandle;
+  addListener(
+    eventName: "backButton",
+    listenerFunc: (event: { canGoBack: boolean }) => void,
+  ): Promise<CapacitorPluginListenerHandle> | CapacitorPluginListenerHandle;
+  exitApp?: () => Promise<void>;
+}
+
+/** MOBILE-UX-001: `@capacitor/status-bar` (MIT, no Google Play Services). */
+export interface CapacitorStatusBarBridge {
+  setStyle(options: { style: "DARK" | "LIGHT" | "DEFAULT" }): Promise<void>;
+  setBackgroundColor(options: { color: string }): Promise<void>;
+}
+
+/** MOBILE-UX-001: `@capacitor/haptics` (MIT, Android Vibrator; no Google Play Services). */
+export interface CapacitorHapticsBridge {
+  impact(options: { style: "LIGHT" | "MEDIUM" | "HEAVY" }): Promise<void>;
 }
 
 export type LocalNotificationPermissionState =
@@ -179,6 +195,8 @@ export interface CapacitorGlobal {
     WebPrint?: CapacitorWebPrintBridge;
     QrScanner?: CapacitorQrScannerBridge;
     IncomingShare?: CapacitorIncomingShareBridge;
+    StatusBar?: CapacitorStatusBarBridge;
+    Haptics?: CapacitorHapticsBridge;
   };
   nativePromise?: <T = unknown>(
     pluginName: string,

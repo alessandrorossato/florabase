@@ -1,8 +1,10 @@
 import {
+  Fragment,
   lazy,
   Suspense,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -10,13 +12,19 @@ import {
   type ReactNode,
 } from "react";
 
+import { useAppearance } from "../appearance/theme";
+import { BottomSheet } from "../components/BottomSheet";
 import { Icon } from "../components/Icon";
 import { OverflowMenu } from "../components/ReferenceUI";
 import { TaskDialog } from "../components/TaskDialog";
 import { ThemeControl } from "../components/ThemeControl";
 import { CommandPalette } from "./CommandPalette";
 import { useServerCapability } from "../mobile/capabilities";
+import { installBackButton } from "../mobile/backButton";
+import { lightHaptic } from "../mobile/haptics";
 import { isNativeShell } from "../mobile/runtime";
+import { requestNativeScan } from "../mobile/scanRequest";
+import { syncSystemBars } from "../mobile/systemBars";
 import { useOutboxWaitingCount } from "../field-capture/outbox/context";
 import { RecordSheet } from "./RecordSheet";
 import { SavedViewRemoval } from "./SavedViewRemoval";
@@ -25,7 +33,7 @@ import {
   currentLink,
   destinationOfHash,
   isWorkspaceHome,
-  primaryWorkspaces,
+  phoneBarWorkspaces,
   sectionOfHash,
   workspaceOf,
   workspaces,
@@ -404,13 +412,16 @@ export function WorkbenchShell({
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [recordOpen, setRecordOpen] = useState(false);
   const recordReturn = useRef<HTMLElement | null>(null);
-  const [sheet, setSheet] = useState<"account" | "saved-views" | null>(null);
+  const [sheet, setSheet] = useState<"more" | "saved-views" | null>(null);
+  const moreTrigger = useRef<HTMLButtonElement>(null);
   const searchTrigger = useRef<HTMLButtonElement>(null);
   const railSearch = useRef<HTMLButtonElement>(null);
   const mobileSearch = useRef<HTMLButtonElement>(null);
   const paletteReturn = useRef<HTMLElement | null>(null);
   const tabs = useRef<Record<string, HTMLButtonElement | null>>({});
   const sidebar = useRef<HTMLElement>(null);
+  const rail = useRef<HTMLDivElement>(null);
+  const strip = useRef<HTMLElement>(null);
   const bottombar = useRef<HTMLElement>(null);
   const panel =
     workspaces.find((item) => item.id === panelId) ?? routeWorkspace;
@@ -464,6 +475,93 @@ export function WorkbenchShell({
       root.style.removeProperty("--wb-obscured-bottom");
     };
   }, []);
+
+  // MOBILE-UX-001: the status bar (Android) and theme-color (PWA) follow the header colour.
+  const { palette, effectiveAppearance } = useAppearance();
+  useEffect(() => {
+    syncSystemBars(rail.current);
+  }, [palette, effectiveAppearance]);
+
+  // MOBILE-UX-001: Android Back closes the innermost layer, then goes back, then exits.
+  const [exitHint, setExitHint] = useState(false);
+  useEffect(() => {
+    if (!isNativeShell()) return;
+    let timer: number | undefined;
+    const uninstall = installBackButton(() => {
+      setExitHint(true);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        setExitHint(false);
+      }, 2000);
+    });
+    return () => {
+      uninstall();
+      window.clearTimeout(timer);
+    };
+  }, []);
+
+  // MOBILE-UX-001: the phone section strip scrolls the current page's pill into view.
+  useLayoutEffect(() => {
+    const container = strip.current;
+    const current = container
+      ?.querySelector('.wb-links [aria-current="page"]')
+      ?.closest(".wb-links > li")
+      ?.querySelector<HTMLElement>(".wb-link");
+    if (
+      !container ||
+      !current ||
+      container.scrollWidth <= container.clientWidth
+    )
+      return;
+    const box = container.getBoundingClientRect();
+    const pill = current.getBoundingClientRect();
+    container.scrollLeft +=
+      pill.left + pill.width / 2 - (box.left + box.width / 2);
+  }, [hash, panelId]);
+
+  // MOBILE-UX-001 scroll restoration: Back returns to where the page was left. Positions are
+  // kept for this session only; forward navigation still starts at the top (App).
+  const scrollPositions = useRef(new Map<string, number>());
+  const scrolledHash = useRef(hash);
+  const poppedHistory = useRef(false);
+  useEffect(() => {
+    const record = () => {
+      scrollPositions.current.set(scrolledHash.current, window.scrollY);
+    };
+    const popped = () => {
+      poppedHistory.current = true;
+    };
+    window.addEventListener("scroll", record, { passive: true });
+    window.addEventListener("popstate", popped);
+    return () => {
+      window.removeEventListener("scroll", record);
+      window.removeEventListener("popstate", popped);
+    };
+  }, []);
+  useLayoutEffect(() => {
+    scrolledHash.current = hash;
+    const target = scrollPositions.current.get(hash) ?? 0;
+    const restore = poppedHistory.current && target > 0;
+    poppedHistory.current = false;
+    if (!restore) return;
+    // The page loads its records asynchronously; wait (up to 2 s) until it is tall enough.
+    let attempts = 0;
+    let timer: number | undefined;
+    const attempt = () => {
+      const room =
+        document.documentElement.scrollHeight - window.innerHeight >= target;
+      if (room || attempts >= 40) {
+        window.scrollTo(0, target);
+        return;
+      }
+      attempts += 1;
+      timer = window.setTimeout(attempt, 50);
+    };
+    attempt();
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [hash]);
 
   useEffect(() => {
     try {
@@ -560,12 +658,6 @@ export function WorkbenchShell({
     ? createActions
     : createActions.filter(([, href]) => href !== "#/field-capture");
 
-  const rawSettingsWorkspace = workspaces.find(
-    (item) => item.id === "settings",
-  );
-  const settingsWorkspace = rawSettingsWorkspace
-    ? filterWorkspaceForDemo(rawSettingsWorkspace, demoReadOnly)
-    : undefined;
   const visiblePanel = filterWorkspaceForDemo(panel, demoReadOnly);
   const workspaceSavedViews = savedViews.filter(
     (view) => view.workspace === visiblePanel.id,
@@ -573,17 +665,28 @@ export function WorkbenchShell({
   const accountLabel = demoReadOnly
     ? `${signedInAs} (read-only)`
     : t("workbenchShell.signedInAs", { signedInAs });
+  // MOBILE-UX-001 phone bar: Today, Collection, Record, Activity and More (everything else).
+  const barWorkspaces = workspaces.filter((workspace) =>
+    phoneBarWorkspaces.includes(workspace.id),
+  );
+  const moreWorkspaces = workspaces
+    .filter((workspace) => !phoneBarWorkspaces.includes(workspace.id))
+    .map((workspace) => filterWorkspaceForDemo(workspace, demoReadOnly));
+  const inMore = !phoneBarWorkspaces.includes(routeWorkspace.id);
+  // Today and record pages have no section strip on a phone (their header says where you are).
+  const noStrip = section === "dashboard" || recordPagePattern.test(hash);
+  const canScan = isNativeShell() || !demoReadOnly;
 
   return (
     <div
-      className={`application-shell wb-shell${collapsed ? " wb-shell--collapsed" : ""}`}
+      className={`application-shell wb-shell${collapsed ? " wb-shell--collapsed" : ""}${noStrip ? " wb-shell--no-strip" : ""}`}
     >
       <aside
         ref={sidebar}
         className="wb-sidebar"
         aria-label={t("workbenchShell.applicationSidebar")}
       >
-        <div className="wb-rail">
+        <div className="wb-rail" ref={rail}>
           <div className="wb-brand">
             <a
               href="#/dashboard"
@@ -600,6 +703,9 @@ export function WorkbenchShell({
               />
               <span className="wb-brand__name">Florabase</span>
             </a>
+            <span className="wb-mobile-title" aria-hidden="true">
+              {routeWorkspace.label}
+            </span>
           </div>
           {!demoReadOnly && (
             <button
@@ -678,17 +784,20 @@ export function WorkbenchShell({
             >
               <Icon name="search" shell />
             </button>
-            <button
-              type="button"
-              className="wb-icon-button"
-              aria-label={t("workbenchShell.accountAndSettings")}
-              aria-haspopup="dialog"
-              onClick={() => {
-                setSheet("account");
-              }}
-            >
-              <Icon name="settings" shell />
-            </button>
+            {canScan && (
+              <button
+                type="button"
+                className="wb-icon-button"
+                aria-label={t("workbenchShell.scanLabel")}
+                onClick={(event) => {
+                  // The Android app scans natively; the web scans in the Record sheet.
+                  if (isNativeShell()) requestNativeScan();
+                  else openRecord(event.currentTarget);
+                }}
+              >
+                <Icon name="scan" shell />
+              </button>
+            )}
           </div>
         </div>
 
@@ -749,6 +858,7 @@ export function WorkbenchShell({
             <p className="wb-panel__summary">{panel.summary}</p>
           </header>
           <nav
+            ref={strip}
             className="wb-sections"
             aria-label={t("workbenchShell.primaryNavigation")}
           >
@@ -811,43 +921,61 @@ export function WorkbenchShell({
         aria-label={t("workbenchShell.mobilePrimaryNavigation")}
         className="wb-bottombar"
       >
-        {!demoReadOnly && (
-          <button
-            type="button"
-            className="wb-bottombar__record"
-            aria-haspopup="dialog"
-            onClick={(event) => {
-              openRecord(event.currentTarget);
-            }}
-          >
-            <Icon name="journal" shell />
-            {t("workbenchShell.record")}
-            {outboxWaitingCount > 0 && (
-              <span className="wb-outbox-badge">{outboxWaitingCount}</span>
-            )}
-          </button>
-        )}
-        {primaryWorkspaces.map((workspace) => {
+        {barWorkspaces.map((workspace, index) => {
           const targetHref =
             workspace.id === "today" ? "#/dashboard" : `#/${workspace.id}`;
           return (
-            <button
-              key={workspace.id}
-              type="button"
-              aria-current={
-                workspace.id === routeWorkspace.id ? "page" : undefined
-              }
-              onClick={() => {
-                setSheet(null);
-                setPanelChoice(null);
-                onNavigate(targetHref);
-              }}
-            >
-              <Icon name={workspace.icon} shell />
-              {workspace.label}
-            </button>
+            <Fragment key={workspace.id}>
+              {/* The centre slot: Record opens the Record sheet. */}
+              {index === 2 && !demoReadOnly && (
+                <button
+                  type="button"
+                  className="wb-bottombar__record"
+                  aria-haspopup="dialog"
+                  onClick={(event) => {
+                    lightHaptic();
+                    openRecord(event.currentTarget);
+                  }}
+                >
+                  <Icon name="add" shell />
+                  {t("workbenchShell.record")}
+                  {outboxWaitingCount > 0 && (
+                    <span className="wb-outbox-badge">
+                      {outboxWaitingCount}
+                    </span>
+                  )}
+                </button>
+              )}
+              <button
+                type="button"
+                aria-current={
+                  workspace.id === routeWorkspace.id ? "page" : undefined
+                }
+                onClick={() => {
+                  setSheet(null);
+                  setPanelChoice(null);
+                  onNavigate(targetHref);
+                }}
+              >
+                <Icon name={workspace.icon} shell />
+                {workspace.label}
+              </button>
+            </Fragment>
           );
         })}
+        <button
+          type="button"
+          ref={moreTrigger}
+          aria-current={inMore ? "page" : undefined}
+          aria-haspopup="dialog"
+          aria-expanded={sheet === "more"}
+          onClick={() => {
+            setSheet("more");
+          }}
+        >
+          <Icon name="more" shell />
+          {t("workbenchShell.more")}
+        </button>
       </nav>
 
       {sheet === "saved-views" && workspaceSavedViews.length > 0 && (
@@ -925,40 +1053,17 @@ export function WorkbenchShell({
         />
       )}
 
-      {sheet === "account" && settingsWorkspace && (
-        <TaskDialog
-          title={t("workbenchShell.accountAndSettings")}
-          className="wb-sheet"
+      {sheet === "more" && (
+        <BottomSheet
+          title={t("workbenchShell.more")}
+          className="wb-more"
+          returnFocusTo={moreTrigger}
           onClose={() => {
             setSheet(null);
           }}
-          dismissOnBackdrop
           dismissOnRouteChange
-        >
-          <div className="wb-sheet__header">
-            <h2>{t("workbenchShell.accountAndSettings")}</h2>
-            <button
-              type="button"
-              className="button--secondary"
-              onClick={() => {
-                setSheet(null);
-              }}
-            >
-              {t("workbenchShell.close")}
-            </button>
-          </div>
-          <p className="wb-account">{accountLabel}</p>
-          <nav aria-label={t("workbenchShell.settingsSections")}>
-            <WorkspaceLinks
-              workspace={settingsWorkspace}
-              section={section}
-              hash={hash}
-              follow={follow}
-            />
-          </nav>
-          <div className="wb-panel__footer-actions">
-            <ThemeControl />
-            {!demoReadOnly && (
+          footer={
+            !demoReadOnly && (
               <button
                 type="button"
                 className="button--secondary wb-sign-out"
@@ -969,9 +1074,52 @@ export function WorkbenchShell({
                   ? t("workbenchShell.signingOut")
                   : t("workbenchShell.signOut")}
               </button>
+            )
+          }
+        >
+          <p className="wb-account">{accountLabel}</p>
+          <div className="wb-more__quick">
+            <section
+              className="wb-more__tile"
+              aria-label={t("workbenchShell.appearance")}
+            >
+              <ThemeControl />
+            </section>
+            {isNativeShell() && !demoReadOnly && (
+              <a
+                className="wb-more__tile"
+                href="#/account"
+                onClick={(event) => {
+                  follow(event, "#/account");
+                }}
+              >
+                <Icon name="calendar" />
+                {t("workbenchShell.reminders")}
+              </a>
             )}
           </div>
-        </TaskDialog>
+          {moreWorkspaces.map((workspace) => (
+            <nav
+              key={workspace.id}
+              className="wb-more__group"
+              aria-label={workspace.label}
+            >
+              <h3 className="wb-more__title">{workspace.label}</h3>
+              <WorkspaceLinks
+                workspace={workspace}
+                section={section}
+                hash={hash}
+                follow={follow}
+              />
+            </nav>
+          ))}
+        </BottomSheet>
+      )}
+
+      {exitHint && (
+        <p className="wb-exit-hint" role="status">
+          {t("workbenchShell.pressBackAgainToExit")}
+        </p>
       )}
 
       {isNativeShell() && (
