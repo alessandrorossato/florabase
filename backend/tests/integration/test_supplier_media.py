@@ -1,6 +1,5 @@
 """Supplier media is explicit, reusable and bounded; acquisitions never inherit imagery."""
 
-import asyncio
 from io import BytesIO
 from pathlib import Path
 from uuid import uuid7
@@ -45,17 +44,15 @@ def test_supplier_media_explicit_primary_retention_and_no_inheritance(
         if kind == "local":
             stream = BytesIO()
             Image.new("RGB", (640, 320), "green").save(stream, "PNG")
-            asset = asyncio.run(
-                service.upload_asset(
-                    db,
-                    storage,
-                    UploadFile(
-                        filename="source.png",
-                        file=BytesIO(stream.getvalue()),
-                        headers=Headers({"content-type": "image/png"}),
-                    ),
-                    AssetMetadataWrite(),
-                )
+            asset = service.upload_asset(
+                db,
+                storage,
+                UploadFile(
+                    filename="source.png",
+                    file=BytesIO(stream.getvalue()),
+                    headers=Headers({"content-type": "image/png"}),
+                ),
+                AssetMetadataWrite(),
             )
         else:
             asset = external(db)
@@ -207,17 +204,15 @@ def test_supplier_filters_unique_paginated_composed_and_bounded(
         # Mixed local/external primaries exercise the maximum four-query directory path.
         stream = BytesIO()
         Image.new("RGB", (640, 320), "green").save(stream, "PNG")
-        local = asyncio.run(
-            service.upload_asset(
-                db,
-                AttachmentStorage(tmp_path),
-                UploadFile(
-                    filename="local-primary.png",
-                    file=BytesIO(stream.getvalue()),
-                    headers=Headers({"content-type": "image/png"}),
-                ),
-                AssetMetadataWrite(title="Local representative"),
-            )
+        local = service.upload_asset(
+            db,
+            AttachmentStorage(tmp_path),
+            UploadFile(
+                filename="local-primary.png",
+                file=BytesIO(stream.getvalue()),
+                headers=Headers({"content-type": "image/png"}),
+            ),
+            AssetMetadataWrite(title="Local representative"),
         )
         local_link = service.create_link(db, "supplier", suppliers[0].id, local.id, LinkWrite())
         set_primary(

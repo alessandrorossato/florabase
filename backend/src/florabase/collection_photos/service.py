@@ -150,7 +150,7 @@ def list_photos(
     return sorted(combined, key=lambda item: (item.display_order, item.created_at, item.id))
 
 
-async def upload_local_photo(
+def upload_local_photo(
     database: Session,
     storage: AttachmentStorage,
     target_type: TargetType,
@@ -163,7 +163,7 @@ async def upload_local_photo(
     from florabase.media.service import upload_asset
 
     try:
-        asset = await upload_asset(
+        asset = upload_asset(
             database,
             storage,
             upload,
@@ -460,7 +460,7 @@ def render_identity_cover_thumbnail(path: Path) -> bytes:
         ) from error
 
 
-async def set_local_identity_cover(
+def set_local_identity_cover(
     database: Session, storage: AttachmentStorage, botanical_identity_id: UUID, upload: UploadFile
 ) -> LocalCoverResponse:
     from florabase.media.schemas import AssetMetadataWrite
@@ -468,7 +468,7 @@ async def set_local_identity_cover(
 
     require_botanical_identity(database, botanical_identity_id, lock=True)
     row = get_identity_cover(database, botanical_identity_id, lock=True)
-    asset = await upload_asset(database, storage, upload, AssetMetadataWrite(), commit=False)
+    asset = upload_asset(database, storage, upload, AssetMetadataWrite(), commit=False)
     new_attachment = database.get(Attachment, asset.attachment_id)
     assert new_attachment is not None
     new_storage_key = new_attachment.storage_key

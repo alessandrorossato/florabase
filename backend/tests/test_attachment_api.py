@@ -1,8 +1,7 @@
-import asyncio
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import cast
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import MagicMock
 from uuid import uuid7
 
 import pytest
@@ -107,13 +106,13 @@ def test_content_route_maps_storage_inconsistency(monkeypatch: pytest.MonkeyPatc
 
 def test_create_route_returns_metadata_and_maps_failures(monkeypatch: pytest.MonkeyPatch) -> None:
     item = attachment()
-    create_mock = AsyncMock(return_value=item)
+    create_mock = MagicMock(return_value=item)
     monkeypatch.setattr(api, "create_attachment", create_mock)
     response = Response()
     actor = MagicMock(owner=True)
     upload = MagicMock(spec=UploadFile)
 
-    result = asyncio.run(api.create(response, upload, actor, MagicMock(), MagicMock()))
+    result = api.create(response, upload, actor, MagicMock(), MagicMock())
     assert result.id == item.id
     assert response.headers["location"] == f"/api/v1/attachments/{item.id}"
 
@@ -121,13 +120,11 @@ def test_create_route_returns_metadata_and_maps_failures(monkeypatch: pytest.Mon
         "attachment_metadata_write_failed", "unavailable"
     )
     with pytest.raises(HTTPException) as caught:
-        asyncio.run(api.create(Response(), upload, actor, MagicMock(), MagicMock()))
+        api.create(Response(), upload, actor, MagicMock(), MagicMock())
     assert caught.value.status_code == 503
 
     with pytest.raises(HTTPException) as forbidden:
-        asyncio.run(
-            api.create(Response(), upload, MagicMock(owner=False), MagicMock(), MagicMock())
-        )
+        api.create(Response(), upload, MagicMock(owner=False), MagicMock(), MagicMock())
     assert forbidden.value.status_code == 403
 
 

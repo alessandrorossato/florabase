@@ -31,6 +31,16 @@ vi.mock("../locations/api", async (importOriginal) => {
 vi.mock("./geolocation", () => ({
   requestCurrentPosition: vi.fn(),
 }));
+// PHOTO-RESIZE-001: queued photos are the resized copy, not the camera original.
+vi.mock("../photos/resizePhoto", () => ({
+  resizePhoto: vi.fn((file: File) =>
+    Promise.resolve(
+      file.type === "image/jpeg"
+        ? new File(["resized"], file.name, { type: file.type })
+        : file,
+    ),
+  ),
+}));
 vi.mock("./exifGps", () => ({
   readPhotoExifGps: vi.fn(() => Promise.resolve(null)),
 }));
@@ -215,6 +225,7 @@ describe("FIELD-OUTBOX-001 UI flows", () => {
     expect(stored[0].kind).toBe("capture");
     expect(stored[0].status).toBe("pending");
     expect(stored[0].photo?.filename).toBe("aloe.jpg");
+    expect(stored[0].photo?.sizeBytes).toBe("resized".length);
   });
 
   it("queues on live network failure with same idempotency key, but never queues on 422", async () => {
@@ -351,6 +362,69 @@ describe("FIELD-OUTBOX-001 UI flows", () => {
       expect(dialog).not.toBeInTheDocument();
     });
     expect(screen.queryByText("Agave parryi")).toBeNull();
+  });
+
+  it("edits an entry whose record already exists with photo controls only", async () => {
+    await enqueueOutboxEntry({
+      id: "e-photo",
+      serverUrl: SCOPE.serverUrl,
+      userId: SCOPE.userId,
+      kind: "capture",
+      idempotencyKey: "idem-photo",
+      payload: {
+        material: "seed_lot",
+        identity: {
+          new: {
+            scientific_name: "Aloe vera",
+            cultivar_name: null,
+            common_name: null,
+            wfo: null,
+          },
+        },
+        captured_on: { precision: "day", year: 2026, month: 12, day: 6 },
+        position: null,
+        collector: null,
+        collector_number: null,
+        material_type: null,
+        quantity: null,
+        label: null,
+        location_id: null,
+        notes: null,
+      },
+      displaySpeciesName: "Aloe vera",
+      remoteId: "remote-1",
+      status: "needs_attention",
+      createdAt: "2026-12-06T10:00:00.000Z",
+      updatedAt: "2026-12-06T10:00:00.000Z",
+      attempts: 1,
+      nextAttemptAt: null,
+      lastError: {
+        kind: "validation",
+        status: 422,
+        code: "invalid_image",
+        message: "The photo could not be read.",
+      },
+    });
+
+    render(
+      <AuthContext.Provider value={makeAuth("authenticated")}>
+        <FieldOutboxProvider>
+          <FieldCaptureScreen outboxId="e-photo" />
+        </FieldOutboxProvider>
+      </AuthContext.Provider>,
+    );
+
+    expect(
+      await screen.findByText(
+        "The record already exists; you can only replace or remove the photo.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/take or choose photo/i)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("combobox", { name: /scientific name/i }),
+    ).toBeNull();
+    expect(screen.queryByText(/what are you taking/i)).toBeNull();
+    expect(screen.queryByText(/optional details/i)).toBeNull();
   });
 
   it("shows waiting draft banner in To complete when an offline draft is queued (Ruling #7)", async () => {

@@ -1,6 +1,7 @@
 import { FieldLabel } from "../components/FieldLabel";
 import { useRef, useState, type SyntheticEvent } from "react";
 import { PhotoDialog } from "../photos/PhotosSection";
+import { resizePhoto } from "../photos/resizePhoto";
 import {
   cleanupCapturedPhotoIfNative,
   validateImageFile,
@@ -81,11 +82,13 @@ export function MediaEditor({
         setCreatedReference(result);
         result = await saveLocalCopy(result.id, token, capability);
       } else {
-        const file = capturedFile ?? fileInput.current?.files?.[0];
-        if (!(file instanceof File) || file.size === 0) {
+        const chosen = capturedFile ?? fileInput.current?.files?.[0];
+        if (!(chosen instanceof File) || chosen.size === 0) {
           setError(t("mediaEditor.chooseAJpegPngOr"));
           return;
         }
+        // PHOTO-RESIZE-001: the device photo size applies here too (Media → Add / Take photo).
+        const file = await resizePhoto(chosen);
         const check = validateImageFile(file);
         if (!check.ok) {
           setError(validationMessage(check.reason));
