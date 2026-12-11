@@ -24,6 +24,9 @@
 - Checks: `tsc -b`, `eslint .`, `prettier --check .`, Vitest 204 files / 1876 tests, `pnpm build`,
   `make test-beta-runtime` (also against the merged debug manifest), `make test-verification-impact`,
   `make doc-links`, `scripts/check-features.py`, `make mobile-android-debug` (BUILD SUCCESSFUL).
+- Review fix (F1): fullscreen map/diagram (`useFullscreen`) and the demo tour now `preventDefault()`
+  the Escape they use, so Android Back only leaves fullscreen / closes the tour instead of also
+  navigating; covered in `mobile/backButton.test.ts` (Vitest 1877 tests after the fix).
 - Not done here: a real-data visual pass at 360 / 390 px (no DEV session in the browser pane) and the
   on-device pass (Back, status bar, haptics, safe areas); the plan's optional swipe-left row actions
   and pull-to-refresh are not implemented.

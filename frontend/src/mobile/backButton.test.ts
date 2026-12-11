@@ -112,3 +112,26 @@ test("the Android listener shows the hint, then exits on a quick second press", 
 test("the web and PWA keep the browser's own Back", () => {
   expect(installBackButton(vi.fn())).toBeTypeOf("function");
 });
+
+test("Back on a fullscreen map leaves fullscreen and does not also navigate", async () => {
+  const { renderHook, act } = await import("@testing-library/react");
+  const { useFullscreen } = await import("../components/useFullscreen");
+  const frame = document.createElement("div");
+  document.body.append(frame);
+  const { result } = renderHook(() => useFullscreen());
+  act(() => {
+    result.current.setFrame(frame);
+    result.current.toggle();
+  });
+  expect(result.current.active).toBe(true);
+  const back = vi
+    .spyOn(window.history, "back")
+    .mockImplementation(() => undefined);
+  let outcome: string | undefined;
+  act(() => {
+    outcome = press(true);
+  });
+  expect(outcome).toBe("dismissed");
+  expect(result.current.active).toBe(false);
+  expect(back).not.toHaveBeenCalled();
+});
