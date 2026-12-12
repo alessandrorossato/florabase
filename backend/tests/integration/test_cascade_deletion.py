@@ -262,6 +262,21 @@ def test_harvest_conversions_restore_only_when_safe_and_follow_their_plant(
         assert inventory.quantity_value == 7
         assert db.get(Disposition, blocked_disposition) is not None
 
+        # Reversed: the stock is already back; the compensated disposition goes with the lot.
+        undone = conversions.create(db, inventory.id, conversion_payload())
+        undone_lot, undone_disposition = undone.seed_lot_id, undone.disposition_id
+        conversions.reverse(db, undone.id)
+        db.refresh(inventory)
+        assert inventory.quantity_value == 7
+        preview = delete_preview(db, "seed_lot", undone_lot)
+        assert preview.detached == []
+        cascade_delete(db, "seed_lot", undone_lot, preview.preview_token)
+        _check_deferred(db)
+        db.refresh(inventory)
+        assert inventory.quantity_value == 7
+        assert db.get(Disposition, undone_disposition) is None
+        # The blocked conversion's earlier ledger can still be evaluated (no orphan disposition).
+
         # Deleting the harvested plant removes its harvest, stock and remaining conversion.
         last_lot = conversions.create(db, inventory.id, conversion_payload()).seed_lot_id
         harvest = db.get(Harvest, inventory.harvest_id)

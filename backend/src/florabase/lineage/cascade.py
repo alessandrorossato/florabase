@@ -11,6 +11,7 @@ import json
 import logging
 from collections import defaultdict
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Annotated, Literal
 from uuid import UUID
@@ -19,6 +20,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import Table, delete, func, select, update
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from florabase.acquisitions.model import Acquisition
@@ -266,7 +268,7 @@ def _children(
     ]
 
 
-def _plan(database: Session, root_table: str, root_id: UUID) -> _Plan:
+def _plan(database: Session, root_table: str, root_id: UUID, *, lock: bool = False) -> _Plan:
     plan = _Plan()
     plan.deleted[root_table].add(root_id)
     frontier: dict[str, set[UUID]] = {root_table: {root_id}}
@@ -286,14 +288,18 @@ def _plan(database: Session, root_table: str, root_id: UUID) -> _Plan:
         frontier = found
     for cross_id in plan.deleted.get("crosses", set()):
         plan.pollen_detach.pop(cross_id, None)
-    _plan_conversions(database, plan)
+    _plan_conversions(database, plan, lock=lock)
     _plan_media(database, plan)
     _plan_drafts(database, plan)
     return plan
 
 
-def _plan_conversions(database: Session, plan: _Plan) -> None:
-    """R3: a seed-lot-only delete restores harvest stock only when reversal would be safe."""
+def _plan_conversions(database: Session, plan: _Plan, *, lock: bool = False) -> None:
+    """R3: a seed-lot-only delete restores harvest stock only when reversal would be safe.
+
+    An already reversed conversion takes its (already compensated) disposition with it. With
+    ``lock`` the inventory rows are locked, so the restore cannot overwrite a concurrent change.
+    """
     from florabase.harvests import conversion_service
     from florabase.harvests.conversion_model import HarvestSeedLotConversion
 
@@ -302,7 +308,10 @@ def _plan_conversions(database: Session, plan: _Plan) -> None:
         assert conversion is not None
         if plan.has("harvest_material_inventory", conversion.inventory_id):
             continue
-        *_, eligibility = conversion_service.evaluate(database, conversion_id, lock=False)
+        if conversion.status == "reversed":
+            plan.deleted["harvest_material_dispositions"].add(conversion.disposition_id)
+            continue
+        *_, eligibility = conversion_service.evaluate(database, conversion_id, lock=lock)
         if eligibility.status == "safe":
             plan.deleted["harvest_material_dispositions"].add(conversion.disposition_id)
             plan.restore_inventory[conversion.disposition_id] = conversion.inventory_id
@@ -364,6 +373,12 @@ def _label_href(database: Session, table: str, row_id: UUID) -> tuple[str, str |
 
     kind = PRIMARY_TABLES.get(table)
     if kind is None:
+        if table == "crosses":
+            from florabase.crosses.model import Cross
+
+            cross = database.get(Cross, row_id)
+            if cross is not None and cross.code:
+                return cross.code, None
         return f"{table.replace('_', ' ').capitalize()} · {str(row_id)[-8:]}", None
     model = _primary_model(table)
     record = database.get(model, row_id)
@@ -487,6 +502,8 @@ def _kept_acquisitions(database: Session, plan: _Plan) -> list[CascadeKeptAcquis
 
 def _parent_side_effects(database: Session, plan: _Plan) -> bool:
     """R5: a deleted record consumed quantity from a parent that survives the cascade."""
+    if plan.kept_conversions:
+        return True  # harvest stock stays consumed by a seed lot that no longer exists
     for table, (column, parent_table) in _ORIGIN_COLUMNS.items():
         ids = plan.deleted.get(table)
         if not ids:
@@ -581,6 +598,21 @@ def _delete_order(database: Session, plan: _Plan) -> list[tuple[str, set[UUID]]]
     return layers
 
 
+def _surviving_crosses(database: Session, plan: _Plan) -> set[UUID]:
+    """Crosses that lose a seed lot but stay: their harvested status is refreshed (R3)."""
+    lots = plan.deleted.get("seed_lots")
+    if not lots:
+        return set()
+    rows = _table("seed_lots")
+    return {
+        cross_id
+        for cross_id in database.scalars(
+            select(rows.c.cross_id).where(rows.c.id.in_(lots), rows.c.cross_id.is_not(None))
+        )
+        if not plan.has("crosses", cross_id)
+    }
+
+
 def _apply_detaches(database: Session, plan: _Plan) -> None:
     from florabase.crosses.model import Cross
     from florabase.harvests import inventory_service as stock
@@ -600,6 +632,7 @@ def _apply_detaches(database: Session, plan: _Plan) -> None:
         assert inventory is not None
         inventory.state = disposition.before_state
         stock.set_quantity(inventory, stock.quantity(disposition, "before_quantity"))
+        inventory.updated_at = datetime.now(UTC)
     if plan.drafts:
         database.execute(
             update(FieldCaptureDraft)
@@ -618,7 +651,7 @@ def cascade_delete(
     caller removes their files only after commit (R8).
     """
     table = _lock_root(database, kind, record_id)
-    plan = _plan(database, table, record_id)
+    plan = _plan(database, table, record_id, lock=True)
     totals = _totals(plan)
     if plan.primary_count() > CASCADE_CAP:
         raise CascadeConflictError(
@@ -632,10 +665,17 @@ def cascade_delete(
             "The records changed since the preview was shown; refresh the preview.",
             totals,
         )
+    surviving_crosses = _surviving_crosses(database, plan)
     _apply_detaches(database, plan)
     for layer_table, ids in _delete_order(database, plan):
         rows = _table(layer_table)
         database.execute(delete(rows).where(rows.c.id.in_(ids)))
+    if surviving_crosses:
+        from florabase.crosses.service import refresh_status
+
+        database.flush()
+        for cross_id in sorted(surviving_crosses):
+            refresh_status(database, cross_id)
     if plan.orphan_assets:
         from florabase.attachments.model import Attachment, AttachmentState
 
@@ -699,6 +739,20 @@ def cascade_delete_response(
     """``DELETE ...?cascade=true``: commit, then remove orphaned media files (R8)."""
     try:
         result, assets = cascade_delete(database, kind, record_id, preview_token or "")
+    except DBAPIError as error:
+        # A writer outside the lineage lock added a child mid-delete (23503) or deadlocked
+        # (40P01): nothing was applied, so ask for a fresh preview.
+        if getattr(error.orig, "sqlstate", None) not in {"23503", "40P01"}:
+            raise
+        database.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail={
+                "code": "delete_preview_stale",
+                "message": "The records changed during the delete; refresh the preview.",
+                "totals": None,
+            },
+        ) from error
     except CascadeConflictError as error:
         raise HTTPException(
             status.HTTP_409_CONFLICT,

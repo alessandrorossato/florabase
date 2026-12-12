@@ -127,7 +127,7 @@ def test_cascade_delete_refuses_cap_and_stale_tokens(monkeypatch: pytest.MonkeyP
     root = uuid7()
     plan.deleted["seed_lots"].add(root)
     monkeypatch.setattr(cascade, "_lock_root", lambda *_args, **_kw: "seed_lots")
-    monkeypatch.setattr(cascade, "_plan", lambda *_args: plan)
+    monkeypatch.setattr(cascade, "_plan", lambda *_args, **_kwargs: plan)
     database = cast(Session, MagicMock())
     with pytest.raises(CascadeConflictError) as stale:
         cascade.cascade_delete(database, "seed_lot", root, "v1:other")
@@ -236,7 +236,7 @@ def test_plan_walks_the_registry_and_detaches_surviving_pollen_crosses(
 
     monkeypatch.setattr(cascade, "_children", fake_children)
     for helper in ("_plan_conversions", "_plan_media", "_plan_drafts"):
-        monkeypatch.setattr(cascade, helper, lambda *_: None)
+        monkeypatch.setattr(cascade, helper, lambda *_a, **_k: None)
     plan = cascade._plan(MagicMock(), "plants", plant)
     assert plan.deleted["events"] == {event}
     assert plan.discovered_from[("events", event)] == ("plants", plant)
@@ -246,12 +246,17 @@ def test_plan_walks_the_registry_and_detaches_surviving_pollen_crosses(
 def test_plan_conversions_restore_only_safe_reversals(monkeypatch: pytest.MonkeyPatch) -> None:
     from florabase.harvests import conversion_service
 
-    safe, blocked, covered = uuid7(), uuid7(), uuid7()
-    inventory, disposition, covered_inventory = uuid7(), uuid7(), uuid7()
+    safe, blocked, covered, reversed_ = uuid7(), uuid7(), uuid7(), uuid7()
+    inventory, disposition, covered_inventory, compensated = (uuid7() for _ in range(4))
     rows = {
-        safe: SimpleNamespace(inventory_id=inventory, disposition_id=disposition),
-        blocked: SimpleNamespace(inventory_id=uuid7(), disposition_id=uuid7()),
-        covered: SimpleNamespace(inventory_id=covered_inventory, disposition_id=uuid7()),
+        safe: SimpleNamespace(inventory_id=inventory, disposition_id=disposition, status="applied"),
+        blocked: SimpleNamespace(inventory_id=uuid7(), disposition_id=uuid7(), status="applied"),
+        covered: SimpleNamespace(
+            inventory_id=covered_inventory, disposition_id=uuid7(), status="applied"
+        ),
+        reversed_: SimpleNamespace(
+            inventory_id=uuid7(), disposition_id=compensated, status="reversed"
+        ),
     }
     database = MagicMock()
     database.get.side_effect = lambda _model, row_id: rows[row_id]
@@ -268,7 +273,8 @@ def test_plan_conversions_restore_only_safe_reversals(monkeypatch: pytest.Monkey
     plan.deleted["harvest_material_inventory"].add(covered_inventory)
     cascade._plan_conversions(database, plan)
     assert plan.restore_inventory == {disposition: inventory}
-    assert plan.deleted["harvest_material_dispositions"] == {disposition}
+    # A reversed conversion's disposition goes with it; its stock was already given back.
+    assert plan.deleted["harvest_material_dispositions"] == {disposition, compensated}
     assert plan.kept_conversions == {blocked}
 
 
@@ -309,6 +315,8 @@ def test_plan_drafts_and_parent_side_effects() -> None:
     assert cascade._parent_side_effects(database, plan) is True
     plan.deleted["seed_lots"].add(seed_lot)
     assert cascade._parent_side_effects(database, plan) is False
+    plan.kept_conversions.add(uuid7())
+    assert cascade._parent_side_effects(database, plan) is True
 
 
 def test_preview_tree_detached_and_kept_acquisitions(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -377,7 +385,7 @@ def test_lock_root_and_preview_assemble_the_response(monkeypatch: pytest.MonkeyP
 
     plan = _Plan()
     plan.deleted["plants"].add(record)
-    monkeypatch.setattr(cascade, "_plan", lambda *_: plan)
+    monkeypatch.setattr(cascade, "_plan", lambda *_a, **_k: plan)
     monkeypatch.setattr(cascade, "_label_href", lambda *_: ("Plant", "#/plants/x"))
     monkeypatch.setattr(cascade, "_is_reversible_creation", lambda *_: True)
     monkeypatch.setattr(cascade, "_parent_side_effects", lambda *_: False)
@@ -410,7 +418,7 @@ def test_cascade_delete_detaches_deletes_and_marks_orphan_media(
     database.get.side_effect = lambda _model, row_id: rows[row_id]
     restored: list[Any] = []
     monkeypatch.setattr(cascade, "lock_lineage_writes", lambda _db: None)
-    monkeypatch.setattr(cascade, "_plan", lambda *_: plan)
+    monkeypatch.setattr(cascade, "_plan", lambda *_a, **_k: plan)
     monkeypatch.setattr(cascade, "_delete_order", lambda *_: [("plants", {record})])
     monkeypatch.setattr(inventory_service, "quantity", lambda _row, _field: 10)
     monkeypatch.setattr(
@@ -428,3 +436,40 @@ def test_cascade_delete_detaches_deletes_and_marks_orphan_media(
     assert "material_record_cascade_deleted" in caplog.text
     # crosses, drafts, the delete layer, media assets and attachments
     assert database.execute.call_count == 5
+
+
+def test_surviving_crosses_and_cross_labels() -> None:
+    kept, gone = uuid7(), uuid7()
+    plan = _Plan()
+    database = MagicMock()
+    assert cascade._surviving_crosses(database, plan) == set()
+    plan.deleted["seed_lots"].add(uuid7())
+    plan.deleted["crosses"].add(gone)
+    database.scalars.return_value = [kept, gone]
+    assert cascade._surviving_crosses(database, plan) == {kept}
+    database.get.return_value = SimpleNamespace(code="X-12")
+    assert cascade._label_href(database, "crosses", kept) == ("X-12", None)
+
+
+def test_response_maps_concurrent_fk_and_deadlock_errors_to_stale(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from sqlalchemy.exc import DBAPIError
+
+    def failing(state: str) -> Any:
+        def run(*_args: object) -> Any:
+            raise DBAPIError("DELETE", {}, cast(Any, SimpleNamespace(sqlstate=state)))
+
+        return run
+
+    database = MagicMock()
+    for state in ("23503", "40P01"):
+        monkeypatch.setattr(cascade, "cascade_delete", failing(state))
+        with pytest.raises(HTTPException) as raised:
+            cascade.cascade_delete_response(database, MagicMock(), "plant", uuid7(), "v1:x")
+        assert raised.value.status_code == 409
+        assert cast(dict[str, Any], raised.value.detail)["code"] == "delete_preview_stale"
+    monkeypatch.setattr(cascade, "cascade_delete", failing("22001"))
+    with pytest.raises(DBAPIError):
+        cascade.cascade_delete_response(database, MagicMock(), "plant", uuid7(), "v1:x")
+    database.commit.assert_not_called()

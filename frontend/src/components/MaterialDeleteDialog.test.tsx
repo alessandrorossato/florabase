@@ -258,7 +258,11 @@ describe("MaterialDeleteDialog cascade preview", () => {
     expect(confirm).toBeDisabled();
     const input = screen.getByLabelText("Type SL-042 to confirm");
     expect(input).toHaveAttribute("autocapitalize", "off");
-    await user.type(input, " sl-042 ");
+    await user.type(input, "SL");
+    expect(confirm).toBeDisabled();
+    await user.clear(input);
+    // Punctuation and case do not matter: "sl042" confirms "SL-042".
+    await user.type(input, " sl042 ");
     expect(confirm).toBeEnabled();
     await user.click(confirm);
     expect(onDeleted).toHaveBeenCalledTimes(1);

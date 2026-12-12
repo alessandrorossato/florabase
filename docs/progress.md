@@ -22,7 +22,19 @@
   diamond detach, acquisition kept and bulk care undo R4; cap; R3 conversions safe/blocked and
   harvest deletion; API preview, stale 409 and shared/unshared media), Vitest `src/components`
   (160 passed). Full `make check` EXIT 0 (backend coverage 90.18%, Vitest 1905 passed) and full
-  `make test-integration` (1026 passed); independent review and batch FULL pending.
+  `make test-integration` (1026 passed).
+- Independent review (`claude-review-17d-delete`): PASS WITH NITS. Fixed: an already reversed
+  conversion now takes its compensated disposition with it (integration-tested); the delete
+  re-plans harvest restores with locked inventory (`evaluate(lock=True)`) so a concurrent
+  disposition cannot be overwritten; crosses that lose a seed lot but stay get
+  `refresh_status`; FK races (23503) and deadlocks (40P01) answer `409 delete_preview_stale`;
+  a kept conversion raises the parent-quantity warning; cross labels use the cross code; the
+  type-to-confirm compares letters and digits only (phone keyboards). Also in this change: the
+  provenance-site delete uses the house `ConfirmDialog` instead of `window.confirm`
+  (R12-adjacent UI consistency). Left: the 409 body is not a separate OpenAPI model; no result
+  toast; "Reverse instead" is a hint, not an action. After the fixes: `make check` EXIT 0 (backend
+  coverage 90.17%), integration `test_cascade_deletion.py`, `test_harvest_seed_conversion.py`,
+  `test_crosses.py` (58 passed). Batch FULL pending.
 
 ## 2026-12-12 — Batch 17c integration (`ci/batch-17c`)
 

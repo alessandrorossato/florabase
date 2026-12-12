@@ -116,6 +116,10 @@ export function MaterialDeleteDialog({
   );
 }
 
+function confirmKey(value: string): string {
+  return value.toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+}
+
 function useFailureHandling(onClose: () => void) {
   const { sessionExpired } = useAuth();
   /** True when the failure was handled and needs no inline message. */
@@ -241,8 +245,9 @@ function CascadeDelete({
   const [stale, setStale] = useState(false);
   const { totals } = preview;
   const label = preview.root.label;
+  // Letters and digits only: a fallback label such as "Seed lot · 1a2b3c4d" stays typeable on a phone.
   const matches =
-    typed.trim().toLocaleLowerCase() === label.trim().toLocaleLowerCase();
+    confirmKey(typed) !== "" && confirmKey(typed) === confirmKey(label);
   const emptied = preview.kept_acquisitions.filter(
     (item) => item.remaining_linked === 0,
   );
