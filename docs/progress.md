@@ -31,7 +31,8 @@
   lock the settings row; empty native-range proposals are not kept; Settings shows a loading line;
   the identity Sources panel remounts per identity version. Left as nits: Recheck all counts a
   WFO-excluded identity as ok; bulk WCVP off reports `source_unavailable`; "Refresh all sources"
-  reloads only the taxonomy panel.
+  reloads only the taxonomy panel. Re-review of the fixes: WCVP review also keeps cross-source
+  disagreement reasons (`cross_source_*`) in review.
   Batch FULL pending.
 
 ## 2026-12-12 — Batch 17c integration (`ci/batch-17c`)

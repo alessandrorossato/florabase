@@ -146,6 +146,7 @@ def test_wcvp_source_outcomes(monkeypatch: pytest.MonkeyPatch) -> None:
             _preview(),
             _preview(review="wfo_status_changed"),
             _preview(["refresh"]),
+            _preview(review="cross_source_status_divergence"),
             _preview(review="wcvp_homonym_ambiguity"),
             _preview(["wcvp"]),
         ]
@@ -157,6 +158,10 @@ def test_wcvp_source_outcomes(monkeypatch: pytest.MonkeyPatch) -> None:
     # A WFO link waiting for review or refresh is not reported as a WCVP result.
     assert source.run(context, IDENTITY) == SourceResult("not_found", "taxonomy_link_missing")
     assert source.run(context, IDENTITY) == SourceResult("not_found", "taxonomy_link_missing")
+    # WFO and WCVP disagree: a doubtful case stays in review with its plain reason.
+    assert source.run(context, IDENTITY) == SourceResult(
+        "needs_review", "cross_source_status_divergence", "Plain reason."
+    )
     assert source.run(context, IDENTITY).status == "needs_review"
     assert source.run(context, IDENTITY).status == "failed"
     monkeypatch.setattr(registry, "preview_recheck", lambda *_a, **_k: _preview(["wcvp"]))

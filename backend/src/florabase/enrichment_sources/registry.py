@@ -95,7 +95,9 @@ def _apply(
 
 
 def _review(
-    preview: TaxonomyRecheckPreviewResponse, no_match: set[str], prefix: str = ""
+    preview: TaxonomyRecheckPreviewResponse,
+    no_match: set[str],
+    prefix: str | tuple[str, ...] = "",
 ) -> SourceResult | None:
     item = next(
         (entry for entry in preview.review_items if entry.reason_code.startswith(prefix)), None
@@ -173,7 +175,7 @@ class WcvpLocalSource:
             )
             applied = _apply(context, preview, ["wcvp"], wcvp)
             if applied is None:
-                wcvp_review = _review(preview, {"wcvp_no_match"}, "wcvp_")
+                wcvp_review = _review(preview, {"wcvp_no_match"}, ("wcvp_", "cross_source_"))
                 if wcvp_review is not None:
                     return wcvp_review
                 # The WFO link itself needs review or a refresh first; WCVP was not consulted.
