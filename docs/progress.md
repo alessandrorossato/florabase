@@ -36,6 +36,29 @@
   The schema inventory test (`test_botanical_identities.py`) now lists `personal_access_tokens`;
   full `make test-integration` on the trial merge had 1 failure there (1021 passed).
 
+## 2026-12-12 — Phone record details and post-scan sheet (`MOBILE-UX-001` slice c, `feat/mobile-ux-001-c`)
+
+- Frontend only, from `origin/main` `9874c037` (writer `claude-mobile-ux-c`); no backend, API or
+  migration change. Batch 17c source.
+- `RecordHeader` at <= 48rem: one `← parent` link (still `nav "Breadcrumb"`) replaces the trail;
+  the primary action and Actions move to a fixed `record-cta-bar` with `data-phone-action-bar`, so
+  the bottom bar hides (slice a rule); Actions opens a `BottomSheet` (menu items, Delete last after
+  a divider). `RecordTabs` keeps the current tab in view horizontally without scrolling the page;
+  tabs, Add photo and `PhotosDropZone` buttons get 44 px phone targets. Desktop is unchanged.
+- Post-scan sheet: Add Journal entry, Take photo, Move…, Scan next pinned in that order; Print
+  label below. `recordContext` links the canonical `?tab=activity`.
+- Share sheet: record search debounced (180 ms, like the command palette); the unwired
+  `onStartFieldCapture` prop is replaced by a "New field capture with this photo" button (shown
+  when the server offers field capture) that hands the photo to `FieldCaptureScreen` in memory
+  (`field-capture/sharedPhoto.ts`).
+- Independent review (PASS with should-fix items, fixed): the shared photo also reaches an
+  already open Field capture screen (subscriber), skips a leftover text draft, and the CTA bar
+  scrolls with the page on short phone viewports (<= 30rem tall), like the bottom bar.
+- Checks: `tsc -b`, `eslint . --max-warnings 0`, `prettier --check .`, full frontend Vitest suite
+  (207 files, 1,899 passed), including the new `components/detail/RecordDetailPhone.test.tsx`,
+  share-sheet, post-scan and Field capture hand-off cases. Pending: device pass at 360/390 px and
+  the batch 17c FULL.
+
 ## 2026-12-12 — Batch 17b integration (`ci/batch-17b2`)
 
 - Integrated five reviewed sources on `origin/main` `15dcb2c4`, in merge order: Alpine SQLite pin

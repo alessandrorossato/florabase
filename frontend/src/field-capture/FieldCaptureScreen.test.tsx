@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../auth/api";
@@ -25,6 +25,7 @@ import {
   type FieldCaptureResponse,
   type LocalPhotoResponse,
 } from "./api";
+import { handOffSharedPhoto, takeSharedPhoto } from "./sharedPhoto";
 import { FieldCaptureScreen } from "./FieldCaptureScreen";
 import { requestCurrentPosition } from "./geolocation";
 
@@ -161,6 +162,47 @@ afterEach(() => {
 });
 
 describe("FieldCaptureScreen", () => {
+  it.each(["before the screen opens", "while the screen is open"])(
+    "a photo shared %s is attached to the new capture (MOBILE-UX-001 c)",
+    async (when) => {
+      window.sessionStorage.clear();
+      const user = userEvent.setup();
+      const photo = new File([new Uint8Array([0xff, 0xd8])], "shared.jpg", {
+        type: "image/jpeg",
+      });
+      if (when === "before the screen opens") handOffSharedPhoto(photo);
+      renderScreen();
+      const nameInput = await screen.findByRole("combobox", {
+        name: /scientific name/i,
+      });
+      if (when === "while the screen is open") {
+        act(() => {
+          handOffSharedPhoto(photo);
+        });
+        await waitFor(() => {
+          expect(
+            document.querySelector('img[src="blob:preview"]'),
+          ).not.toBeNull();
+        });
+      }
+      await user.type(nameInput, "Iris pallida");
+      await user.click(
+        screen.getByRole("button", { name: /save field capture/i }),
+      );
+      await waitFor(() => {
+        expect(attachFieldCapturePhoto).toHaveBeenCalledWith(
+          "cap-001",
+          resizedFrom(photo),
+          expect.any(String),
+          auth.capability,
+          undefined,
+          expect.any(AbortSignal),
+        );
+      });
+      expect(takeSharedPhoto()).toBeNull();
+    },
+  );
+
   it("submits a PWA capture with photo and GPS, then rotates Idempotency-Key on Capture another", async () => {
     const user = userEvent.setup();
     renderScreen();

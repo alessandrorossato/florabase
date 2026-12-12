@@ -16,6 +16,7 @@ import { getConfiguredServerUrl } from "../auth/transport";
 import { Icon } from "../components/Icon";
 import { TaskDialog } from "../components/TaskDialog";
 import { useWhatsNewBlocker } from "../whats-new/deferral";
+import { handOffSharedPhoto } from "../field-capture/sharedPhoto";
 import { uploadPhoto, type PhotoTarget } from "../photos/api";
 import { validateImageFile } from "../photos/imageValidation";
 import { resizePhoto } from "../photos/resizePhoto";
@@ -36,6 +37,7 @@ import {
   scanMessage,
   type ScanOutcome,
 } from "./qrScanner";
+import { useServerCapability } from "./capabilities";
 import { scanTarget, type ScanTarget } from "./scanActions";
 import "./native-share.css";
 import { getT } from "../i18n";
@@ -103,6 +105,8 @@ function scanTargetToPhotoTarget(
     : null;
 }
 
+const SEARCH_DEBOUNCE_MS = 180;
+
 function buildSearchUrl(query: string): string {
   const params = new URLSearchParams();
   params.set("q", query);
@@ -115,11 +119,6 @@ function buildSearchUrl(query: string): string {
 
 export interface NativeShareLayerProps {
   onNavigate: (href: string) => void;
-  /**
-   * FIELD-CAPTURE-001 extension point (hidden until wired): allows starting a field capture
-   * directly from an incoming shared photo once FIELD-CAPTURE-001 lands.
-   */
-  onStartFieldCapture?: (file: File) => void;
 }
 
 export function NativeShareLayer({ onNavigate }: NativeShareLayerProps) {
@@ -220,6 +219,7 @@ function NativeShareSheetBody({
   const [scanError, setScanError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const hasFieldCapture = useServerCapability("field-capture");
 
   const trimmedQuery = query.trim();
   const activeSearch =
@@ -236,36 +236,40 @@ function NativeShareSheetBody({
   useEffect(() => {
     if (trimmedQuery.length < 2) return;
     const controller = new AbortController();
-    void requestJson<SearchResponse>(buildSearchUrl(trimmedQuery), {
-      capability,
-      signal: controller.signal,
-    })
-      .then((response) => {
-        if (controller.signal.aborted) return;
-        const collected: (SearchHit & { kind: ShareSearchTarget })[] = [];
-        for (const group of response.groups) {
-          for (const item of group.items) {
-            if (isShareSearchTarget(item.kind)) {
-              collected.push(item as SearchHit & { kind: ShareSearchTarget });
+    // Debounced like the command palette: one search per pause in typing, not per keystroke.
+    const timer = window.setTimeout(() => {
+      void requestJson<SearchResponse>(buildSearchUrl(trimmedQuery), {
+        capability,
+        signal: controller.signal,
+      })
+        .then((response) => {
+          if (controller.signal.aborted) return;
+          const collected: (SearchHit & { kind: ShareSearchTarget })[] = [];
+          for (const group of response.groups) {
+            for (const item of group.items) {
+              if (isShareSearchTarget(item.kind)) {
+                collected.push(item as SearchHit & { kind: ShareSearchTarget });
+              }
             }
           }
-        }
-        setSearchResult({
-          query: trimmedQuery,
-          status: "ready",
-          hits: collected,
+          setSearchResult({
+            query: trimmedQuery,
+            status: "ready",
+            hits: collected,
+          });
+        })
+        .catch((error: unknown) => {
+          if (controller.signal.aborted || isExpectedAuthCancellation(error))
+            return;
+          if (error instanceof ApiError && error.status === 401) {
+            onSessionExpired();
+            return;
+          }
+          setSearchResult({ query: trimmedQuery, status: "error", hits: [] });
         });
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted || isExpectedAuthCancellation(error))
-          return;
-        if (error instanceof ApiError && error.status === 401) {
-          onSessionExpired();
-          return;
-        }
-        setSearchResult({ query: trimmedQuery, status: "error", hits: [] });
-      });
+    }, SEARCH_DEBOUNCE_MS);
     return () => {
+      window.clearTimeout(timer);
       controller.abort();
     };
   }, [capability, onSessionExpired, trimmedQuery]);
@@ -317,6 +321,22 @@ function NativeShareSheetBody({
     } finally {
       setScanning(false);
     }
+  }
+
+  async function startFieldCapture() {
+    if (saving) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      handOffSharedPhoto(await loadSharedFile(share));
+    } catch {
+      setSaveError(t("nativeShareSheet.couldNotReadSharedFile"));
+      setSaving(false);
+      return;
+    }
+    await clearPendingShare(share.id).catch(() => undefined);
+    onDone();
+    onNavigate("#/field-capture");
   }
 
   async function handleSubmit(event: SyntheticEvent<HTMLFormElement>) {
@@ -405,6 +425,20 @@ function NativeShareSheetBody({
           <p className="field-help">{formatByteSize(share.sizeBytes)}</p>
         </div>
       </div>
+
+      {hasFieldCapture && (
+        <div className="actions">
+          <button
+            type="button"
+            className="button--secondary"
+            disabled={saving}
+            onClick={() => void startFieldCapture()}
+          >
+            <Icon name="camera" />
+            {t("nativeShareSheet.startFieldCapture")}
+          </button>
+        </div>
+      )}
 
       <form onSubmit={(event) => void handleSubmit(event)}>
         <h3 className="native-share-sheet__subheading">

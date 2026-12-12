@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent } from "react";
+import { useEffect, useRef, type KeyboardEvent } from "react";
 import { getT } from "../../i18n";
 import { componentsCatalog } from "../../i18n/catalogs/components";
 import { replaceTabInHash } from "./tabRouting";
@@ -31,6 +31,22 @@ export function RecordTabs<T extends string>({
   ariaLabel?: string;
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const listRef = useRef<HTMLDivElement>(null);
+  const activeIndex = tabs.findIndex((tab) => tab.id === activeTab);
+
+  // A phone shows the tabs as one scrolling row: keep the current tab in view horizontally
+  // without scrolling the page (scrollIntoView would move it vertically too).
+  useEffect(() => {
+    const list = listRef.current;
+    const tab = refs.current[activeIndex];
+    if (!list || !tab) return;
+    const listBox = list.getBoundingClientRect();
+    const tabBox = tab.getBoundingClientRect();
+    if (tabBox.left < listBox.left)
+      list.scrollLeft -= listBox.left - tabBox.left;
+    else if (tabBox.right > listBox.right)
+      list.scrollLeft += tabBox.right - listBox.right;
+  }, [activeIndex]);
 
   function activate(id: T) {
     if (syncHash) replaceTabInHash(id, defaultTab);
@@ -52,7 +68,12 @@ export function RecordTabs<T extends string>({
   }
 
   return (
-    <div className="record-tabs" role="tablist" aria-label={ariaLabel}>
+    <div
+      ref={listRef}
+      className="record-tabs"
+      role="tablist"
+      aria-label={ariaLabel}
+    >
       {tabs.map((tab, idx) => {
         const selected = tab.id === activeTab;
         return (

@@ -78,6 +78,11 @@ import {
   type OutboxScope,
 } from "./outbox/types";
 import { PositionCard, type PositionStatus } from "./PositionCard";
+import {
+  hasSharedPhoto,
+  subscribeSharedPhoto,
+  takeSharedPhoto,
+} from "./sharedPhoto";
 import "./field-capture.css";
 
 const t = getT(fieldCaptureCatalog);
@@ -363,8 +368,9 @@ export function FieldCaptureScreen({
     notes: useId(),
   };
 
+  // A shared photo starts a fresh capture instead of joining a leftover text draft.
   const [initialDraft] = useState<StoredDraft | null>(() =>
-    draftId || outboxId ? null : loadDraft(storageKey),
+    draftId || outboxId || hasSharedPhoto() ? null : loadDraft(storageKey),
   );
   const [idempotencyKey, setIdempotencyKey] = useState(
     () => initialDraft?.idempotencyKey ?? newIdempotencyKey(),
@@ -879,7 +885,10 @@ export function FieldCaptureScreen({
   }, [photoPreviewUrl]);
 
   async function handlePhotoChange(event: ChangeEvent<HTMLInputElement>) {
-    const chosen = event.currentTarget.files?.[0] ?? null;
+    await acceptPhoto(event.currentTarget.files?.[0] ?? null);
+  }
+
+  async function acceptPhoto(chosen: File | null) {
     setPhotoValidationError(null);
     // Read GPS from the original: the resized copy carries no EXIF.
     const originalGps = chosen ? readPhotoExifGps(chosen) : null;
@@ -919,6 +928,19 @@ export function FieldCaptureScreen({
       if (coords) setExifFallback(coords);
     });
   }
+
+  // A photo shared into the Android app goes to a new capture (never a draft or outbox edit),
+  // on mount or, when this screen is already open, as soon as it is handed off.
+  useEffect(() => {
+    if (draftId || outboxId) return;
+    const take = () => {
+      const shared = takeSharedPhoto();
+      if (shared) void acceptPhoto(shared);
+    };
+    take();
+    return subscribeSharedPhoto(take);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a stale preview URL is revoked by its own effect
+  }, [draftId, outboxId]);
 
   function removePhoto() {
     if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);

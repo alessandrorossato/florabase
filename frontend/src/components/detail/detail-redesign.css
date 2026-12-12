@@ -158,7 +158,8 @@
   min-width: 13rem;
 }
 
-.record-actions__menu-list .record-actions__item {
+.record-actions__menu-list .record-actions__item,
+.record-actions-sheet__list .record-actions__item {
   width: 100%;
   justify-content: flex-start;
   text-align: start;
@@ -176,11 +177,13 @@
   cursor: pointer;
 }
 
-.record-actions__menu-list .record-actions__item:hover:not(:disabled) {
+.record-actions__menu-list .record-actions__item:hover:not(:disabled),
+.record-actions-sheet__list .record-actions__item:hover:not(:disabled) {
   background: var(--surface-hover);
 }
 
-.record-actions__menu-list .record-actions__item:disabled {
+.record-actions__menu-list .record-actions__item:disabled,
+.record-actions-sheet__list .record-actions__item:disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }
@@ -191,11 +194,13 @@
   margin: var(--space-1) 0;
 }
 
-.record-actions__menu-list .record-actions__item--danger {
+.record-actions__menu-list .record-actions__item--danger,
+.record-actions-sheet__list .record-actions__item--danger {
   color: var(--danger);
 }
 
-.record-actions__menu-list .record-actions__item--danger:hover:not(:disabled) {
+.record-actions__menu-list .record-actions__item--danger:hover:not(:disabled),
+.record-actions-sheet__list .record-actions__item--danger:hover:not(:disabled) {
   background: var(--danger-subtle);
 }
 
@@ -713,6 +718,85 @@
 
 /* Responsive: phone <= 48rem (390px target) */
 @media (max-width: 48rem) {
+  /* MOBILE-UX-001 (c): Back bar instead of breadcrumbs. */
+  .record-header__backbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .record-header__back {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: 44px;
+    min-inline-size: 44px;
+    padding-inline-end: var(--space-2);
+    color: var(--text);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  /* Sticky thumb-reach CTA bar; it replaces the bottom tab bar (workbench.css). */
+  .record-cta-bar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 30;
+    display: flex;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3)
+      calc(var(--space-2) + env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+  }
+
+  .application-shell > .app-content:has(.record-cta-bar) {
+    padding-block-end: calc(5rem + env(safe-area-inset-bottom));
+  }
+
+  .record-cta-bar > :first-child:not(.record-cta-bar__more) {
+    flex: 1 1 auto;
+  }
+
+  .record-cta-bar button,
+  .record-cta-bar a {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+
+  .record-actions-sheet__list {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .record-actions-sheet__list .record-actions__item {
+    min-block-size: 44px;
+  }
+
+  .record-actions-sheet__list .record-actions__separator {
+    inline-size: 100%;
+    border: 0;
+  }
+
+  /* Segmented, scrolling tab row with 44 px targets. */
+  .record-tabs {
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+  }
+
+  .record-tabs__tab {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+    scroll-snap-align: start;
+  }
+
+  .record-header__add-photo,
+  .photos-dropzone__actions button {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+
   .record-header__main {
     flex-direction: column;
     gap: var(--space-3);
@@ -765,5 +849,17 @@
   .lineage-chain__arrow {
     align-self: center;
     transform: rotate(90deg);
+  }
+}
+
+/* Short phone viewports (for example 320x200 at 400% zoom): like the shell's bottom bar,
+   the CTA bar follows the content instead of covering a third of the screen. */
+@media (max-width: 48rem) and (max-height: 30rem) {
+  .record-cta-bar {
+    position: static;
+  }
+
+  .application-shell > .app-content:has(.record-cta-bar) {
+    padding-block-end: var(--space-4);
   }
 }

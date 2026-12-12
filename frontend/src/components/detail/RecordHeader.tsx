@@ -1,12 +1,15 @@
 import {
   useRef,
+  useState,
   type MouseEventHandler,
   type ReactNode,
   type RefObject,
 } from "react";
+import { BottomSheet } from "../BottomSheet";
 import { Breadcrumbs, type BreadcrumbItem } from "../Breadcrumbs";
 import { Icon, type IconName } from "../Icon";
 import { OverflowMenu } from "../ReferenceUI";
+import { usePhoneWidth } from "../usePhoneWidth";
 import { getT } from "../../i18n";
 import { componentsCatalog } from "../../i18n/catalogs/components";
 import "./detail-redesign.css";
@@ -48,7 +51,16 @@ export function RecordActions({
   deleteAction?: RecordActionItem | null;
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const phone = usePhoneWidth();
   const hasMenu = actions.length > 0 || Boolean(deleteAction);
+  if (phone)
+    return (
+      <PhoneRecordActions
+        primaryAction={primaryAction}
+        actions={actions}
+        deleteAction={deleteAction}
+      />
+    );
   return (
     <div className="record-header__actions">
       {primaryAction}
@@ -129,6 +141,149 @@ export function RecordActions({
 }
 
 /**
+ * MOBILE-UX-001 (c): on a phone the primary action and the Actions menu move to a sticky
+ * thumb-reach bar that replaces the bottom tab bar (`data-phone-action-bar`); the menu opens
+ * as a BottomSheet with Delete last after a divider.
+ */
+function PhoneRecordActions({
+  primaryAction,
+  actions,
+  deleteAction,
+}: {
+  primaryAction?: ReactNode;
+  actions: RecordActionItem[];
+  deleteAction?: RecordActionItem | null;
+}) {
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const hasMenu = actions.length > 0 || Boolean(deleteAction);
+  if (!primaryAction && !hasMenu) return null;
+  const select = (item: RecordActionItem) => {
+    setOpen(false);
+    item.onSelect?.(triggerRef.current);
+  };
+  const close = () => {
+    setOpen(false);
+  };
+  return (
+    <div className="record-cta-bar" data-phone-action-bar="">
+      {primaryAction}
+      {hasMenu && (
+        <button
+          ref={triggerRef}
+          type="button"
+          className="button--secondary record-cta-bar__more"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-label={t("detail.actions")}
+          onClick={() => {
+            setOpen(true);
+          }}
+        >
+          <Icon name="more" />
+        </button>
+      )}
+      {open && (
+        <BottomSheet
+          title={t("detail.actions")}
+          onClose={close}
+          className="record-actions-sheet"
+        >
+          <div className="record-actions-sheet__list" role="menu">
+            {actions.map((item) =>
+              item.href ? (
+                <a
+                  key={item.id}
+                  href={item.href}
+                  role="menuitem"
+                  className="record-actions__item"
+                  title={item.title}
+                  onClick={() => {
+                    select(item);
+                  }}
+                >
+                  {item.icon && <Icon name={item.icon} />}
+                  <span>{item.label}</span>
+                </a>
+              ) : (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="menuitem"
+                  className="record-actions__item"
+                  disabled={item.disabled}
+                  title={item.title}
+                  onClick={() => {
+                    select(item);
+                  }}
+                >
+                  {item.icon && <Icon name={item.icon} />}
+                  <span>{item.label}</span>
+                </button>
+              ),
+            )}
+            {deleteAction && (
+              <>
+                {actions.length > 0 && (
+                  <hr className="record-actions__separator" role="separator" />
+                )}
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="record-actions__item record-actions__item--danger button--danger"
+                  disabled={deleteAction.disabled}
+                  title={deleteAction.title}
+                  onClick={() => {
+                    select(deleteAction);
+                  }}
+                >
+                  {deleteAction.icon && <Icon name={deleteAction.icon} />}
+                  <span>{deleteAction.label || t("detail.delete")}</span>
+                </button>
+              </>
+            )}
+          </div>
+        </BottomSheet>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Phone detail bar: one "← Parent" link replaces the breadcrumb trail (MOBILE-UX-001 c). The
+ * system Back (Android Back, browser Back) still walks history and restores scroll.
+ */
+function PhoneBackBar({
+  breadcrumbs,
+  navControls,
+}: {
+  breadcrumbs: BreadcrumbItem[];
+  navControls?: ReactNode;
+}) {
+  const parent = breadcrumbs
+    .slice(0, -1)
+    .reverse()
+    .find((item) => item.href);
+  return (
+    <div className="record-header__backbar">
+      {parent?.href && (
+        <nav aria-label={t("breadcrumbs.breadcrumb")}>
+          <a
+            href={parent.href}
+            className="record-header__back"
+            onClick={parent.onClick}
+          >
+            <span aria-hidden="true">←</span>
+            <span>{parent.label}</span>
+          </a>
+        </nav>
+      )}
+      {navControls}
+    </div>
+  );
+}
+
+/**
  * Unified record detail header (UI-POLISH-008):
  * - Breadcrumb + inline square/4:3 thumbnail (or Add photo button)
  * - Kind eyebrow, single <h1> title, scientific name + status chip + location
@@ -174,11 +329,15 @@ export function RecordHeader({
   navControls?: ReactNode;
 }) {
   const titleText = typeof title === "string" ? title : kindLabel;
+  const phone = usePhoneWidth();
   return (
     <header
       className={`record-header${collapsed ? " record-header--collapsed" : ""}`}
     >
-      {breadcrumbs && breadcrumbs.length > 0 && (
+      {phone && breadcrumbs && breadcrumbs.length > 0 && (
+        <PhoneBackBar breadcrumbs={breadcrumbs} navControls={navControls} />
+      )}
+      {!phone && breadcrumbs && breadcrumbs.length > 0 && (
         <div
           style={{
             display: "flex",

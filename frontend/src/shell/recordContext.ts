@@ -42,7 +42,7 @@ export function recordContext(hash: string): RecordContext | null {
       actions: [
         {
           label: t("recordContext.addJournalEntry"),
-          href: entryHref(`${base}?tab=events`),
+          href: entryHref(`${base}?tab=activity`),
           icon: "journal",
         },
         { ...lineage, href: `${base}?tab=lineage` },

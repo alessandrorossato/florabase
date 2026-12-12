@@ -11,6 +11,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { AuthContext, type AuthContextValue } from "../auth/context";
 import { acquireTestAuth } from "../test/auth";
 import { SHARE_SEARCH_TARGETS } from "./incomingShare";
+import { takeSharedPhoto } from "../field-capture/sharedPhoto";
 import { NativeShareLayer } from "./NativeShareSheet";
 
 const scanLabelMock = vi.hoisted(() => vi.fn());
@@ -432,4 +433,84 @@ test("cancelling the share sheet deletes the staged cache file", async () => {
   await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
   expect(clearPendingShare).toHaveBeenCalledWith({ id: stagedId });
   expect(screen.queryByRole("dialog", { name: "Add shared photo" })).toBeNull();
+});
+
+test("starts a new field capture with the shared photo (MOBILE-UX-001 c)", async () => {
+  const { clearPendingShare } = installSharePlugin({
+    id: stagedId,
+    filePath: stagedPath,
+    filename: "field-shot.jpg",
+    mimeType: "image/jpeg",
+    sizeBytes: 1024,
+  });
+  vi.spyOn(globalThis, "fetch").mockImplementation((input) =>
+    Promise.resolve(
+      urlOf(input) === previewUrl
+        ? new Response(new Blob(["jpeg"], { type: "image/jpeg" }))
+        : new Response(JSON.stringify({}), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+    ),
+  );
+  const onNavigate = vi.fn();
+  const user = userEvent.setup();
+  render(
+    <AuthContext.Provider value={auth}>
+      <NativeShareLayer onNavigate={onNavigate} />
+    </AuthContext.Provider>,
+  );
+  const dialog = await screen.findByRole("dialog", {
+    name: "Add shared photo",
+  });
+  await user.click(
+    within(dialog).getByRole("button", {
+      name: "New field capture with this photo",
+    }),
+  );
+  await waitFor(() => {
+    expect(onNavigate).toHaveBeenCalledWith("#/field-capture");
+  });
+  expect(clearPendingShare).toHaveBeenCalledWith({ id: stagedId });
+  const handed = takeSharedPhoto();
+  expect(handed?.name).toBe("field-shot.jpg");
+  expect(takeSharedPhoto()).toBeNull();
+});
+
+test("record search waits for a pause in typing before it asks the server", async () => {
+  installSharePlugin({
+    id: stagedId,
+    filePath: stagedPath,
+    filename: "basil.jpg",
+    mimeType: "image/jpeg",
+    sizeBytes: 1024,
+  });
+  const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    new Response(JSON.stringify({ groups: [], total: 0 }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    }),
+  );
+  const user = userEvent.setup();
+  render(
+    <AuthContext.Provider value={auth}>
+      <NativeShareLayer onNavigate={vi.fn()} />
+    </AuthContext.Provider>,
+  );
+  const dialog = await screen.findByRole("dialog", {
+    name: "Add shared photo",
+  });
+  await user.type(within(dialog).getByLabelText("Find a record"), "basil");
+  await waitFor(() => {
+    expect(
+      fetchMock.mock.calls.filter(([input]) =>
+        urlOf(input).startsWith("/api/v1/search"),
+      ),
+    ).toHaveLength(1);
+  });
+  expect(
+    fetchMock.mock.calls
+      .map(([input]) => urlOf(input))
+      .filter((url) => url.startsWith("/api/v1/search")),
+  ).toEqual([expect.stringContaining("q=basil")]);
 });
