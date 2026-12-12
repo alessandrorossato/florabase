@@ -295,7 +295,7 @@ def test_create_start_update_observe_and_establish_cutting_records() -> None:
     assert split.vegetative_lot.quantity == spare.quantity
     assert split.propagation_attempt.quantity is None
     free_lot = api.create_lot(payload.vegetative_lot, None, database)
-    assert api.delete_lot(free_lot.id, None, database).status_code == 204
+    assert api.delete_lot(free_lot.id, None, database, MagicMock()).status_code == 204
 
 
 def test_cutting_directory_and_detail_routes_preserve_observations_and_unknown_counts() -> None:
@@ -401,7 +401,7 @@ def test_cutting_lot_route_reports_missing_and_conflict_with_no_commit() -> None
     database.get.return_value = None
     database.scalar.return_value = None
     with pytest.raises(HTTPException) as missing:
-        api.delete_lot(uuid7(), None, database)
+        api.delete_lot(uuid7(), None, database, MagicMock())
     assert missing.value.status_code == 404
     with pytest.raises(HTTPException) as bad_scope, api._domain_errors():
         raise LocationIntegrityError("location_scope_not_supported", "Scope not enabled")

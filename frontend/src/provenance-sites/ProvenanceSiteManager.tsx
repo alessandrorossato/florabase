@@ -26,6 +26,7 @@ import {
   QuickPreview,
   StatStrip,
 } from "../components/ReferenceUI";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { TaskDialog } from "../components/TaskDialog";
 import type { GeographicPlaceResponse } from "../geographic-places/api";
 import {
@@ -125,6 +126,7 @@ export function ProvenanceSiteManager({
     [message, validationField],
   );
   const [pending, setPending] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [editing, setEditing] = useState(startCreating);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -452,14 +454,27 @@ export function ProvenanceSiteManager({
                         className="button--danger"
                         disabled={pending}
                         onClick={() => {
-                          if (
-                            !window.confirm(
-                              t("provenanceSiteManager.delete", {
-                                name: selected.name,
-                              }),
-                            )
-                          )
-                            return;
+                          setConfirmingDelete(true);
+                        }}
+                      >
+                        {t("provenanceSiteManager.deleteProvenanceSite")}
+                      </button>
+                    </OverflowMenu>
+                    {confirmingDelete && (
+                      <ConfirmDialog
+                        title={t("provenanceSiteManager.deleteProvenanceSite")}
+                        description={t("provenanceSiteManager.delete", {
+                          name: selected.name,
+                        })}
+                        confirmLabel={t(
+                          "provenanceSiteManager.deleteProvenanceSite",
+                        )}
+                        pending={pending}
+                        onClose={() => {
+                          setConfirmingDelete(false);
+                        }}
+                        onConfirm={() => {
+                          setConfirmingDelete(false);
                           setPending(true);
                           void deleteProvenanceSite(
                             selected.id,
@@ -499,10 +514,8 @@ export function ProvenanceSiteManager({
                               setPending(false);
                             });
                         }}
-                      >
-                        {t("provenanceSiteManager.deleteProvenanceSite")}
-                      </button>
-                    </OverflowMenu>
+                      />
+                    )}
                   </div>
                   <dl className="record-facts">
                     <div>

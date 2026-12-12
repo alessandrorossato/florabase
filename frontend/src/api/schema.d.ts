@@ -2801,6 +2801,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plant-groups/{record_id}/delete-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview */
+        get: operations["getPlantGroupDeletePreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plant-groups/{record_id}/identifications": {
         parameters: {
             query?: never;
@@ -3022,6 +3039,23 @@ export interface paths {
         put?: never;
         /** Transfer One Plant */
         post: operations["transferPlant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plants/{record_id}/delete-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview */
+        get: operations["getPlantDeletePreview"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3621,6 +3655,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/seed-lots/{record_id}/delete-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview */
+        get: operations["getSeedLotDeletePreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/seed-lots/{record_id}/identifications": {
         parameters: {
             query?: never;
@@ -3807,6 +3858,23 @@ export interface paths {
         put?: never;
         /** Create */
         post: operations["createSowing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sowings/{record_id}/delete-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview */
+        get: operations["getSowingDeletePreview"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4206,6 +4274,23 @@ export interface paths {
         put?: never;
         /** Start Attempt */
         post: operations["startRootingAttempt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vegetative-lots/{record_id}/delete-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview */
+        get: operations["getVegetativeLotDeletePreview"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5609,6 +5694,81 @@ export interface components {
              */
             kind: "seed_lot" | "sowing" | "plant" | "plant_group" | "harvest_inventory" | "vegetative_lot";
         };
+        /** CascadeDeleteResult */
+        CascadeDeleteResult: {
+            /** Deleted Count */
+            deleted_count: number;
+            /** Detached Count */
+            detached_count: number;
+            /** Media Files Deleted */
+            media_files_deleted: number;
+        };
+        /** CascadeDetached */
+        CascadeDetached: {
+            /** Href */
+            href: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "pollen_parent_cleared" | "harvest_stock_restored" | "harvest_conversion_removed" | "field_capture_draft_discarded";
+        };
+        /** CascadeKeptAcquisition */
+        CascadeKeptAcquisition: {
+            /** Href */
+            href: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** Remaining Linked */
+            remaining_linked: number;
+        };
+        /** CascadeNode */
+        CascadeNode: {
+            /** Children */
+            children: components["schemas"]["CascadeNode"][];
+            /** Href */
+            href: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+        };
+        /** CascadeTotals */
+        CascadeTotals: {
+            /** By Kind */
+            by_kind: {
+                [key: string]: number;
+            };
+            /** Detached */
+            detached: number;
+            /** Media Files Deleted */
+            media_files_deleted: number;
+            /** Media Links Unlinked */
+            media_links_unlinked: number;
+            /** Primary Records Deleted */
+            primary_records_deleted: number;
+            /** Rows Deleted */
+            rows_deleted: number;
+        };
         /** CatalogPageResponse */
         CatalogPageResponse: {
             /** Items */
@@ -6028,6 +6188,25 @@ export interface components {
             photos?: components["schemas"]["DashboardPhoto"][];
             /** Recent Events */
             recent_events: components["schemas"]["EventResponse"][];
+        };
+        /** DeletePreviewResponse */
+        DeletePreviewResponse: {
+            /** Cap Limit */
+            cap_limit: number;
+            /** Detached */
+            detached: components["schemas"]["CascadeDetached"][];
+            /** Exceeds Cap */
+            exceeds_cap: boolean;
+            /** Kept Acquisitions */
+            kept_acquisitions: components["schemas"]["CascadeKeptAcquisition"][];
+            /** Parent Side Effects Warning */
+            parent_side_effects_warning: boolean;
+            /** Preview Token */
+            preview_token: string;
+            /** Reverse Instead */
+            reverse_instead: boolean;
+            root: components["schemas"]["CascadeNode"];
+            totals: components["schemas"]["CascadeTotals"];
         };
         /** DeviceSessionCreateRequest */
         DeviceSessionCreateRequest: {
@@ -19334,6 +19513,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Replayed capture's record was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Invalid capture payload or missing/invalid Idempotency-Key */
             422: {
                 headers: {
@@ -22814,8 +23000,11 @@ export interface operations {
     };
     deletePlantGroup: {
         parameters: {
-            query?: never;
+            query?: {
+                cascade?: boolean;
+            };
             header?: {
+                "X-Delete-Preview-Token"?: string | null;
                 "X-CSRF-Token"?: string | null;
             };
             path: {
@@ -22825,6 +23014,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CascadeDeleteResult"];
+                };
+            };
             /** @description Successful Response */
             204: {
                 headers: {
@@ -23103,6 +23301,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlantGroupTransferResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    getPlantGroupDeletePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletePreviewResponse"];
                 };
             };
             /** @description Validation Error */
@@ -23646,8 +23884,11 @@ export interface operations {
     };
     deletePlant: {
         parameters: {
-            query?: never;
+            query?: {
+                cascade?: boolean;
+            };
             header?: {
+                "X-Delete-Preview-Token"?: string | null;
                 "X-CSRF-Token"?: string | null;
             };
             path: {
@@ -23657,6 +23898,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CascadeDeleteResult"];
+                };
+            };
             /** @description Successful Response */
             204: {
                 headers: {
@@ -23929,6 +24179,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlantTransferResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    getPlantDeletePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletePreviewResponse"];
                 };
             };
             /** @description Validation Error */
@@ -26057,6 +26347,46 @@ export interface operations {
             };
         };
     };
+    getSeedLotDeletePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletePreviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
     listSeedLotIdentifications: {
         parameters: {
             query?: never;
@@ -26401,8 +26731,11 @@ export interface operations {
     };
     deleteSeedLot: {
         parameters: {
-            query?: never;
+            query?: {
+                cascade?: boolean;
+            };
             header?: {
+                "X-Delete-Preview-Token"?: string | null;
                 "X-CSRF-Token"?: string | null;
             };
             path: {
@@ -26412,6 +26745,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CascadeDeleteResult"];
+                };
+            };
             /** @description Successful Response */
             204: {
                 headers: {
@@ -26754,6 +27096,46 @@ export interface operations {
             };
         };
     };
+    getSowingDeletePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletePreviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
     listSowingMoves: {
         parameters: {
             query?: never;
@@ -26968,8 +27350,11 @@ export interface operations {
     };
     deleteSowing: {
         parameters: {
-            query?: never;
+            query?: {
+                cascade?: boolean;
+            };
             header?: {
+                "X-Delete-Preview-Token"?: string | null;
                 "X-CSRF-Token"?: string | null;
             };
             path: {
@@ -26979,6 +27364,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CascadeDeleteResult"];
+                };
+            };
             /** @description Successful Response */
             204: {
                 headers: {
@@ -27957,8 +28351,11 @@ export interface operations {
     };
     deleteVegetativeLot: {
         parameters: {
-            query?: never;
+            query?: {
+                cascade?: boolean;
+            };
             header?: {
+                "X-Delete-Preview-Token"?: string | null;
                 "X-CSRF-Token"?: string | null;
             };
             path: {
@@ -27968,6 +28365,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CascadeDeleteResult"];
+                };
+            };
             /** @description Successful Response */
             204: {
                 headers: {
@@ -28068,6 +28474,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AttemptTransitionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    getVegetativeLotDeletePreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletePreviewResponse"];
                 };
             };
             /** @description Validation Error */

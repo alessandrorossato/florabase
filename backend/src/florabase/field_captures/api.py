@@ -137,6 +137,7 @@ def _run_capture_operation(
         409: {
             "description": "Idempotency key reused with different payload or concurrent conflict"
         },
+        410: {"description": "Replayed capture's record was deleted"},
         422: {"description": "Invalid capture payload or missing/invalid Idempotency-Key"},
         503: {"description": "WFO index unavailable for a picked WFO name"},
     },

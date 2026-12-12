@@ -38,6 +38,40 @@
   `make golden-dataset-comprehensive-check` 29 passed.
   Batch FULL pending.
 
+## 2026-12-12 — Previewed cascade deletion (`RECORD-DELETE-002`, `feat/record-delete-002`)
+
+- On `origin/main` `2ceec91c` plus the approved design note (writer `claude-record-delete-002`). New
+  `florabase.lineage.cascade`: `GET .../{id}/delete-preview` and `DELETE ...?cascade=true` with
+  `X-Delete-Preview-Token` for plants, plant groups, seed lots, sowings and cutting lots. The impact
+  walk follows `CASCADE_REGISTRY` (every FK into a deletable table, contract-tested); pollen crosses
+  are detached, harvest stock is restored only when the conversion reversal is safe, completed field
+  capture drafts are discarded, unshared photo files are removed after commit, acquisitions stay.
+  Cap 100 primary records, `v1:` sha256 token, children-first delete in one transaction under
+  `lock_lineage_writes`. A replayed field capture of a deleted record now answers
+  `410 capture_record_gone` (R7). The plain DELETE contract of RECORD-DELETE-001 is unchanged.
+- The detail-page delete dialog loads the preview: no dependents keeps the one-step confirmation;
+  otherwise it shows the impact tree, updated and kept items, Reverse / Undo and parent-quantity
+  hints, and needs the record label typed. ADR 0023. No migration. No result toast (navigation after
+  delete is unchanged).
+- Checks: backend ruff, mypy, `tests/test_cascade_deletion.py` + `tests/test_material_deletion.py`
+  (16 passed), integration `test_cascade_deletion.py` (4 passed: multi-generation tree with cross
+  diamond detach, acquisition kept and bulk care undo R4; cap; R3 conversions safe/blocked and
+  harvest deletion; API preview, stale 409 and shared/unshared media), Vitest `src/components`
+  (160 passed). Full `make check` EXIT 0 (backend coverage 90.18%, Vitest 1905 passed) and full
+  `make test-integration` (1026 passed).
+- Independent review (`claude-review-17d-delete`): PASS WITH NITS. Fixed: an already reversed
+  conversion now takes its compensated disposition with it (integration-tested); the delete
+  re-plans harvest restores with locked inventory (`evaluate(lock=True)`) so a concurrent
+  disposition cannot be overwritten; crosses that lose a seed lot but stay get
+  `refresh_status`; FK races (23503) and deadlocks (40P01) answer `409 delete_preview_stale`;
+  a kept conversion raises the parent-quantity warning; cross labels use the cross code; the
+  type-to-confirm compares letters and digits only (phone keyboards). Also in this change: the
+  provenance-site delete uses the house `ConfirmDialog` instead of `window.confirm`
+  (R12-adjacent UI consistency). Left: the 409 body is not a separate OpenAPI model; no result
+  toast; "Reverse instead" is a hint, not an action. After the fixes: `make check` EXIT 0 (backend
+  coverage 90.17%), integration `test_cascade_deletion.py`, `test_harvest_seed_conversion.py`,
+  `test_crosses.py` (58 passed). Batch FULL pending.
+
 ## 2026-12-12 — Batch 17c integration (`ci/batch-17c`)
 
 - Integrated four reviewed sources on `origin/main` `9874c037`, in merge order: API-001

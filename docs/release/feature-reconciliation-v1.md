@@ -162,6 +162,7 @@ operator can close them with a one-line acceptance record.
 | MAP-002 | `verified` | 1.0 baseline | progress.md:3871 |  |
 | SUPPLIER-002 | `verified` | 1.0 baseline | progress.md:4069 |  |
 | SUPPLIER-003 | `verified` | 1.0 baseline | progress.md:2155 · `supplier-003-handoff.md` | Depends on unverified: ATTACHMENT-005. |
+| RECORD-DELETE-002 | `implemented` | Best-effort | progress.md 2026-12-12 | Previewed cascade deletion ([ADR 0023](../decisions/0023-previewed-cascade-deletion.md)). |
 | IMPORT-001 | `implemented` | PRE-1.0 certify | progress.md:3527, 3538, 3555, 3584 | Operator UAT on real collection data outstanding. Carries the CSV contract promised by decision 4. |
 | LINEAGE-003 | `implemented` | PRE-1.0 certify | progress.md:364 | Delivered in #167; "pending canonical verification" at the feature record. |
 | ENRICHMENT-001 | `verified` | 1.0 baseline | progress.md:1477, 1498 · `enrichment-001-handoff.md` |  |
