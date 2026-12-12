@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Use the already pinned OpenAPI toolchain's YAML parser; no new dependency or bot emulator.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 
@@ -23,19 +23,55 @@ const pkg = JSON.parse(
 );
 const pins = { ...pkg.dependencies, ...pkg.devDependencies };
 assert.equal(config.version, 2);
-assert.equal(config.updates.length, 3);
-const rules = Object.fromEntries(
-  config.updates.map((rule) => [rule["package-ecosystem"], rule]),
+assert.equal(config.updates.length, 7);
+const byKey = Object.fromEntries(
+  config.updates.map((rule) => [
+    `${rule["package-ecosystem"]} ${rule.directory ?? rule.directories.join(",")}`,
+    rule,
+  ]),
 );
-assert.deepEqual(Object.keys(rules).sort(), ["docker", "npm", "pip"]);
+assert.deepEqual(Object.keys(byKey).sort(), [
+  "docker /backend,/frontend,/postgres",
+  "github-actions /",
+  "gradle /mobile/android",
+  "npm /frontend",
+  "npm /mobile",
+  "pip /backend",
+  "pip /release",
+]);
 for (const rule of config.updates) {
   assert.deepEqual(rule.schedule, { interval: "weekly" });
   assert.equal(rule["open-pull-requests-limit"], undefined);
   assert.equal(rule.allow, undefined);
+  assert.equal(Object.keys(rule.groups).length, 1);
+  assert.deepEqual(Object.values(rule.groups)[0], {
+    "update-types": ["minor", "patch"],
+  });
 }
+const rules = {
+  pip: byKey["pip /backend"],
+  npm: byKey["npm /frontend"],
+  docker: byKey["docker /backend,/frontend,/postgres"],
+};
 assert.equal(rules.pip.directory, "/backend");
 assert.equal(rules.npm.directory, "/frontend");
-assert.equal(rules.docker.directory, "/");
+assert.equal(rules.docker.directory, undefined);
+for (const directory of rules.docker.directories)
+  assert.ok(existsSync(path.join(root, directory.slice(1), "Dockerfile")));
+assert.ok(existsSync(path.join(root, "mobile/pnpm-lock.yaml")));
+assert.ok(
+  existsSync(
+    path.join(root, "mobile/android/gradle/wrapper/gradle-wrapper.properties"),
+  ),
+);
+assert.ok(existsSync(path.join(root, "release/requirements.txt")));
+for (const key of [
+  "github-actions /",
+  "npm /mobile",
+  "gradle /mobile/android",
+  "pip /release",
+])
+  assert.equal(byKey[key].ignore, undefined);
 assert.deepEqual(rules.pip.groups, {
   "backend-minor-patches": { "update-types": ["minor", "patch"] },
 });

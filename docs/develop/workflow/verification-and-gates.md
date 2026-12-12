@@ -153,6 +153,11 @@ staged/committed changes masked by unstaged reverts are classified conservativel
 too when using such unusual combinations, since removing transient impact invalidates the stored
 plan.
 
+The `Mobile Android PR build` workflow (`.github/workflows/mobile-android-pr.yml`) builds an unsigned
+debug APK on pull requests that touch `mobile/**`, `frontend/src/mobile/**` or the frontend manifest
+and lockfile. It is path-filtered, so it is signal only and must never become a required check: a
+path-filtered workflow does not report on unrelated PRs and would block them.
+
 Protected GitHub `quality`, `integration`, `build`, and `rehearse` remain stable, independent jobs
 with no job-level conditions or workflow path filters. Each independently validates the platform PR
 merge SHA and both exact parents, then recomputes the complete-tree impact plan:

@@ -1,0 +1,66 @@
+name: Mobile Android PR build
+
+# Signal only, never a required check: path-filtered workflows do not report on unrelated PRs
+# (docs/develop/workflow/verification-and-gates.md). Unsigned debug build, no secrets.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "mobile/**"
+      - "frontend/src/mobile/**"
+      - "frontend/package.json"
+      - "frontend/pnpm-lock.yaml"
+      - ".github/workflows/mobile-android-pr.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: florabase-mobile-android-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  android-debug-build:
+    name: android-debug-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out pull request
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Node 24
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24.19.0"
+
+      - name: Install Android SDK Platform 36 and Build-Tools 36.0.0
+        run: |
+          set -euo pipefail
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Build frontend assets, type-check and sync Capacitor Android shell
+        env:
+          COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+          VITE_MOBILE_ALLOW_DEBUG_HTTP: "false"
+        run: |
+          set -euo pipefail
+          corepack enable
+          (cd frontend && pnpm install --frozen-lockfile && pnpm build)
+          (cd mobile && pnpm install --frozen-lockfile && pnpm exec tsc --noEmit && pnpm exec cap sync android)
+
+      - name: Build unsigned debug APK
+        run: |
+          set -euo pipefail
+          cd mobile/android && ./gradlew --no-daemon assembleDebug
+          test -f app/build/outputs/apk/debug/app-debug.apk
