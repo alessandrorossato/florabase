@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from florabase import __version__
 from florabase.api.router import api_router
+from florabase.api.stability import install_stability_openapi
 from florabase.attachments.storage import AttachmentStorage
 from florabase.auth.demo_readonly import (
     DEMO_STARTUP_WARNING,
@@ -68,6 +69,7 @@ def create_app() -> FastAPI:
         application.add_middleware(DemoReadOnlyMiddleware)
     application.add_middleware(RequestIdMiddleware)
     application.include_router(api_router)
+    install_stability_openapi(application)
     return application
 
 

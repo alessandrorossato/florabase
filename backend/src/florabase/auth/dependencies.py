@@ -6,17 +6,27 @@ from uuid import UUID
 from fastapi import Depends, Header, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
+from florabase.api.stability import STABLE_READ_OPERATIONS, is_stable_operation
 from florabase.auth.demo_readonly import (
     SAFE_HTTP_METHODS,
     raise_demo_readonly,
     resolve_demo_actor,
 )
-from florabase.auth.model import AuthSession
+from florabase.auth.model import AuthSession, PersonalAccessToken
 from florabase.auth.service import (
     InvalidCredentialsError,
+    LoginThrottledError,
     SessionTransport,
     resolve_session,
     verify_csrf,
+)
+from florabase.auth.tokens import (
+    check_token_throttle,
+    failure_key,
+    is_personal_access_token,
+    record_token_failure,
+    record_token_use,
+    resolve_token,
 )
 from florabase.core.config import CookieMode, Settings, get_settings
 from florabase.db.session import get_database_session
@@ -32,7 +42,8 @@ class AuthenticatedActor:
     login_name: str
     display_name: str | None
     owner: bool
-    session: AuthSession
+    # A personal access token stands in for the session: callers only read .id and .token_digest.
+    session: AuthSession | PersonalAccessToken
     transport: SessionTransport = "cookie"
 
 
@@ -68,6 +79,47 @@ def _extract_bearer_token(auth_headers: list[str]) -> str | None:
     return token
 
 
+def _token_actor(
+    request: Request, database: Session, settings: Settings, raw_token: str
+) -> AuthenticatedActor:
+    key = failure_key(request.client.host if request.client else None)
+    try:
+        check_token_throttle(database, key)
+    except LoginThrottledError as error:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed token attempts",
+            headers={"Retry-After": str(error.retry_after), **BEARER_CHALLENGE},
+        ) from error
+    try:
+        user, token = resolve_token(database, raw_token)
+    except (InvalidCredentialsError, UnicodeEncodeError) as exc:
+        record_token_failure(database, key, settings)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required",
+            headers=BEARER_CHALLENGE,
+        ) from exc
+    route = request.scope.get("route")
+    operation_id = getattr(route, "operation_id", None)
+    # Tokens reach only the declared stable API; a read token only its read operations.
+    if not is_stable_operation(operation_id) or (
+        token.scope == "read" and operation_id not in STABLE_READ_OPERATIONS
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Not available to this API token"
+        )
+    record_token_use(database, token)
+    return AuthenticatedActor(
+        user_id=user.id,
+        login_name=user.login_name,
+        display_name=user.display_name,
+        owner=user.owner,
+        session=token,
+        transport="token",
+    )
+
+
 def require_authenticated_actor(
     request: Request,
     database: Annotated[Session, Depends(get_database_session, scope="function")],
@@ -97,6 +149,8 @@ def require_authenticated_actor(
                 detail="Authentication required",
                 headers=BEARER_CHALLENGE,
             )
+        if is_personal_access_token(raw_bearer):
+            return _token_actor(request, database, settings, raw_bearer)
         try:
             user, auth_session = resolve_session(
                 database, raw_bearer, settings, expected_transport="bearer"
@@ -162,12 +216,13 @@ def require_csrf(
 ) -> AuthenticatedActor:
     if settings.demo_readonly:
         raise_demo_readonly()
-    if actor.transport == "bearer":
-        # Bearer tokens are not ambient browser credentials, so CSRF and Origin checks do not apply.
+    if actor.transport != "cookie":
+        # Bearer and API tokens are not ambient browser credentials: no CSRF or Origin checks.
         return actor
     require_origin(request, settings)
     if csrf_token is None:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Request forbidden")
+    assert isinstance(actor.session, AuthSession)
     try:
         valid = verify_csrf(actor.session, csrf_token)
     except UnicodeEncodeError:

@@ -55,7 +55,11 @@ def validate_password(password: str) -> str:
 
 
 def new_token() -> str:
-    return secrets.token_urlsafe(TOKEN_BYTES)
+    token = secrets.token_urlsafe(TOKEN_BYTES)
+    # "fbt_" marks personal access tokens; a session token must never look like one.
+    while token.startswith("fbt_"):
+        token = secrets.token_urlsafe(TOKEN_BYTES)
+    return token
 
 
 def token_digest(token: str) -> bytes:

@@ -5,10 +5,10 @@ from datetime import UTC, datetime, timedelta
 from typing import Literal
 from uuid import UUID
 
-from sqlalchemy import delete, or_, select, text
+from sqlalchemy import delete, or_, select, text, update
 from sqlalchemy.orm import Session
 
-from florabase.auth.model import AuthSession, LoginThrottle, User
+from florabase.auth.model import AuthSession, LoginThrottle, PersonalAccessToken, User
 from florabase.auth.security import (
     dummy_password_hash,
     new_token,
@@ -64,7 +64,7 @@ class InvalidDeviceLabelError(Exception):
     pass
 
 
-SessionTransport = Literal["cookie", "bearer"]
+SessionTransport = Literal["cookie", "bearer", "token"]
 
 
 @dataclass(frozen=True)
@@ -490,6 +490,13 @@ def reset_owner_password(database: Session, login: str, password: str) -> None:
     now = utc_now()
     _replace_password(user, encoded, now)
     _revoke_sessions(sessions, now)
+    # Offline recovery assumes compromise: API tokens go too (an online change keeps them).
+    database.execute(
+        update(PersonalAccessToken)
+        .where(PersonalAccessToken.user_id == user.id, PersonalAccessToken.revoked_at.is_(None))
+        .values(revoked_at=now)
+        .execution_options(synchronize_session=False)
+    )
     for throttle in (login_throttle, change_throttle):
         if throttle is not None:
             database.delete(throttle)
