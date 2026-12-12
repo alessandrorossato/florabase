@@ -82,18 +82,21 @@ def _extract_bearer_token(auth_headers: list[str]) -> str | None:
 def _token_actor(
     request: Request, database: Session, settings: Settings, raw_token: str
 ) -> AuthenticatedActor:
-    key = failure_key(request.client.host if request.client else None)
-    try:
-        check_token_throttle(database, key)
-    except LoginThrottledError as error:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Too many failed token attempts",
-            headers={"Retry-After": str(error.retry_after), **BEARER_CHALLENGE},
-        ) from error
     try:
         user, token = resolve_token(database, raw_token)
     except (InvalidCredentialsError, UnicodeEncodeError) as exc:
+        # Only failures meet the throttle: behind the bundled proxy every client shares one
+        # host, so a stale token must not lock valid tokens out (256-bit secrets need no
+        # brute-force gate on the success path).
+        key = failure_key(request.client.host if request.client else None)
+        try:
+            check_token_throttle(database, key)
+        except LoginThrottledError as error:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many failed token attempts",
+                headers={"Retry-After": str(error.retry_after), **BEARER_CHALLENGE},
+            ) from error
         record_token_failure(database, key, settings)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

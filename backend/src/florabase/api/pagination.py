@@ -69,7 +69,7 @@ def _decode(cursor: str) -> tuple[UUID, int]:
         anchor, position = UUID(data["a"]), data["p"]
         if type(position) is not int or position < 0:
             raise ValueError
-    except binascii.Error, ValueError, TypeError, KeyError, UnicodeDecodeError:
+    except binascii.Error, ValueError, TypeError, KeyError, AttributeError, UnicodeDecodeError:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid cursor") from None
     return anchor, position
 

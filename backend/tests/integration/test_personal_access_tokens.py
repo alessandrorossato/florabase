@@ -189,12 +189,15 @@ def test_password_change_keeps_tokens_unless_asked_and_offline_reset_revokes(
 def test_failed_token_lookups_back_off_per_client(
     client: TestClient, database_engine: Engine
 ) -> None:
+    valid = _create(client, _login(client), scope="read")["token"]
     bogus = "fbt_" + "x" * 43
     for _ in range(3):
         assert _as_token(client, "GET", "/api/v1/plants", bogus).status_code == 401
     throttled = _as_token(client, "GET", "/api/v1/plants", bogus)
     assert throttled.status_code == 429
     assert int(throttled.headers["retry-after"]) >= 1
+    # Behind the bundled proxy every client shares one host: a valid token is never throttled.
+    assert _as_token(client, "GET", "/api/v1/plants", valid).status_code == 200
     with Session(database_engine) as database:
         # The key fits login_throttles.login_name (String 64, no format CHECK).
         assert database.get(LoginThrottle, "pat:testclient") is not None
@@ -265,6 +268,12 @@ def test_stable_list_cursor_pagination_keeps_array_body_and_order(
         assert len(second.json()) == 50  # cursor without limit uses the default page size
 
         assert _as_token(client, "GET", "/api/v1/suppliers?cursor=bm9wZQ", token).status_code == 400
+        # {"a":1,"p":0}: a non-string anchor is a bad cursor, not a server error.
+        bad_anchor = "eyJhIjoxLCJwIjowfQ"
+        assert (
+            _as_token(client, "GET", f"/api/v1/suppliers?cursor={bad_anchor}", token).status_code
+            == 400
+        )
         assert _as_token(client, "GET", "/api/v1/suppliers?limit=201", token).status_code == 422
     finally:
         with database_engine.begin() as connection:

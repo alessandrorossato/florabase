@@ -39,9 +39,11 @@ CSRF, and device sessions ([ADR 0011](0011-mobile-device-sessions.md)) belong to
 6. **Password changes.** An online password change keeps tokens unless the owner ticks *Also
    revoke all API tokens*; offline `reset_password` revokes every token.
 7. **Side effects outside the request.** `last_used_at` is refreshed at most every five minutes in
-   a separate short transaction that skips a locked row; failed lookups are recorded in
-   `login_throttles` under `pat:<client address>` in their own transaction, so a `401` rollback
-   cannot erase them.
+   a separate short transaction that skips a locked row. Failed lookups are recorded in
+   `login_throttles` under `pat:<client address>` and committed on the request's own connection
+   before the `401`, so no second pooled connection is needed per failure. Only failed lookups
+   meet the throttle: behind the bundled proxy every client shares one address, so the bucket
+   is effectively shared, and a stale token must not lock valid tokens out.
 8. **Pagination.** The nine stable lists keep their JSON array body (installed Android apps bundle
    the frontend and read arrays). `limit` (1–200) and `cursor` page them; the next cursor travels
    in `X-Next-Cursor` and `Link: rel="next"`. Without either parameter the whole list is returned.

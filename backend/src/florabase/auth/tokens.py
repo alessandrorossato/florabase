@@ -158,6 +158,10 @@ def record_token_use(database: Session, token: PersonalAccessToken) -> None:
 
     A short separate transaction keeps the token row out of the request's locks; a concurrent
     refresh holding the row is skipped rather than waited for.
+
+    shortcut: the side transaction borrows a second pooled connection at most once per token
+    every 5 minutes; a burst of first uses can wait on the pool. Move it to a background task
+    if token clients ever run many parallel requests.
     """
     now = utc_now()
     if token.last_used_at is not None and token.last_used_at > now - LAST_USED_RESOLUTION:
@@ -196,12 +200,18 @@ def check_token_throttle(database: Session, key: str) -> None:
 
 
 def record_token_failure(database: Session, key: str, settings: Settings) -> None:
-    """Persist a failed lookup in its own transaction: the request itself rolls back on 401."""
+    """Persist a failed lookup on the request's own connection and commit it.
+
+    Nothing else has run in the request transaction yet, and a second pooled connection per
+    failing request would let a flood of bad tokens exhaust the pool.
+    """
     try:
-        with _side_session(database) as side, side.begin():
-            set_auth_timeouts(side)
-            _lock_throttle_key(side, LOGIN_THROTTLE_NAMESPACE, key)
-            throttle = _locked_throttle(side, key)
-            _record_bucket_failure(side, key, throttle, utc_now(), settings)
+        database.rollback()
+        set_auth_timeouts(database)
+        _lock_throttle_key(database, LOGIN_THROTTLE_NAMESPACE, key)
+        throttle = _locked_throttle(database, key)
+        _record_bucket_failure(database, key, throttle, utc_now(), settings)
+        database.commit()
     except SQLAlchemyError:
+        database.rollback()
         logger.warning("personal_access_token_failure_not_recorded")

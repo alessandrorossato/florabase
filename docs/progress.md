@@ -26,8 +26,10 @@
   `make api-check`, full backend unit suite (1,685 passed, 4 skipped), full frontend Vitest suite
   (207 files, 1,893 passed), integration `test_personal_access_tokens.py` (8 passed),
   `test_device_sessions.py` (11 passed), `test_golden_dataset.py` (35 passed),
-  `check-features.py` (234 features), `make doc-links`, `test-verification-impact.py`. Pending:
-  independent review and the batch 17c FULL.
+  `check-features.py` (234 features), `make doc-links`, `test-verification-impact.py`.
+- Independent review (FAIL, fixed): only failed lookups meet the throttle, a non-string cursor
+  anchor answers 400, and failures are committed on the request connection instead of a second
+  pooled one. Pending: re-review and the batch 17c FULL.
 
 ## 2026-12-12 — Batch 17b integration (`ci/batch-17b2`)
 
