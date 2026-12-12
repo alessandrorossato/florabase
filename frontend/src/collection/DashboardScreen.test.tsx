@@ -21,7 +21,10 @@ import { localDay } from "../schedule/state";
 const expired = vi.fn();
 let auth: AuthContextValue;
 const get = vi.hoisted(() => vi.fn());
-vi.mock("./api", () => ({ getDashboard: get }));
+vi.mock("./api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./api")>()),
+  getDashboard: get,
+}));
 function mountOverview(ui = <DashboardOverview />) {
   return render(<AuthContext.Provider value={auth}>{ui}</AuthContext.Provider>);
 }
@@ -418,4 +421,25 @@ test("Record reuses the launcher's workflow links and adds Journal and Schedule 
   expect(
     screen.getByRole("link", { name: "Botanical identities: 0" }),
   ).toHaveAttribute("href", "#/species-distribution?scope=current");
+});
+
+test("a revisit paints the last summary at once and a failed quiet re-read keeps it", async () => {
+  get.mockResolvedValue(empty);
+  mountOverview();
+  expect(
+    await screen.findByRole("heading", { name: "Collection snapshot" }),
+  ).toBeInTheDocument();
+  cleanup();
+  get.mockRejectedValue(new Error("offline"));
+  mountOverview();
+  expect(
+    screen.getByRole("heading", { name: "Collection snapshot" }),
+  ).toBeInTheDocument();
+  await waitFor(() => {
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+  expect(
+    screen.getByRole("heading", { name: "Collection snapshot" }),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/could not load Today/i)).toBeNull();
 });
