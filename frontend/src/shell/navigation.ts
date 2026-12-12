@@ -222,11 +222,26 @@ export const primaryWorkspaces = workspaces.filter(
   (workspace) => workspace.id !== "settings",
 );
 
+/** MOBILE-UX-001 phone bottom bar: these sit in the bar, the rest behind More. */
+export const phoneBarWorkspaces: readonly WorkspaceId[] = [
+  "today",
+  "collection",
+  "activity",
+];
+
+/** Pages reached from a create action rather than a menu, with their owning workspace. */
+const workspaceOfTask: Partial<Record<Section, WorkspaceId>> = {
+  "reference-catalog": "explore",
+  // MOBILE-UX-001 audit: these highlighted Today although their breadcrumb says Collection.
+  "quick-add": "collection",
+  "field-capture": "collection",
+};
+
 export function workspaceOf(section: Section): Workspace {
-  if (section === "reference-catalog") {
+  const owner = workspaceOfTask[section];
+  if (owner) {
     return (
-      workspaces.find((workspace) => workspace.id === "explore") ??
-      workspaces[0]
+      workspaces.find((workspace) => workspace.id === owner) ?? workspaces[0]
     );
   }
   return (

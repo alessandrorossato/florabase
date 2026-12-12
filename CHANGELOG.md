@@ -9,6 +9,12 @@ to know.
 
 ### Added
 
+- **Local WCVP profile enrichment & field provenance (`BOTANY-003`):** reviewable **Origin &
+  distribution** proposals from local Kew WCVP (`geographic_area`), empty-only catalogue auto-fill
+  under **Fill from local reference data** ([ADR 0016](docs/decisions/0016-catalog-auto-enrichment.md)),
+  display-only **Reference traits** (**Life form** and **Climate**) on the Reference tab, and
+  generic relational text-field provenance (`botanical_profile_field_applications` and
+  `botanical_profile_field_attributions`, exported in full data export).
 - **Botanical names model and supplier place (`NAMES-001`):** multilingual common names per
   botanical identity (`botanical_identity_common_names`) with locale-aware display and
   deterministic `common_name` cache, editable taxon `authorship` (auto-filled from WFO on link
@@ -30,6 +36,18 @@ to know.
 
 ### Upgrade notes
 
+- **Local Kew WCVP index rebuild (`BOTANY-003`):** to store `geographic_area`,
+  `lifeform_description`, and `climate_description`, the local WCVP SQLite index layout is bumped
+  (no PostgreSQL records change). Rebuilding a prior index of the same release preserves its
+  retrieval metadata, so existing confirmed WCVP links and applied native ranges stay valid without
+  re-confirming.
+  - With `FLORABASE_REFERENCES_SETUP=auto` (default): after upgrading, Florabase re-downloads Kew
+    WCVP once (~88 MB) and rebuilds the index (~25 s build / ~53 s total on desktop; a NAS may be
+    slower and take a few minutes); native ranges and the catalogue's WCVP step show **preparing**
+    meanwhile.
+  - With `FLORABASE_REFERENCES_SETUP=off` or a custom snapshot path (v16 or v15): rebuild in place
+    with `docker compose exec backend python -m florabase.native_range_enrichment.snapshot <path> --version 16`
+    (or `--version 15`, adding `--archive <wcvp.zip>` for offline rebuilds).
 - Migration `20261208_0056_botanical_names_and_supplier_place` migrates existing botanical
   identity common names as "language unknown" (`language = NULL`). Use **Settings → Data sources →
   Set language of unlabelled common names** to preview the count and assign a language in one click.

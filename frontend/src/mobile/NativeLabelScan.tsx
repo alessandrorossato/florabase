@@ -28,6 +28,8 @@ import {
   cleanupCapturedPhotoIfNative,
   validateImageFile,
 } from "../photos/imageValidation";
+import { lightHaptic } from "./haptics";
+import { resizePhoto } from "../photos/resizePhoto";
 import { rejectionMessage } from "./incomingShare";
 import {
   openAppSettings,
@@ -44,6 +46,7 @@ import {
   scanTargetToPhotoTarget,
   type ScanTarget,
 } from "./scanActions";
+import { SCAN_REQUEST_EVENT } from "./scanRequest";
 import { scanSession } from "./scanSession";
 import "./native-scan.css";
 import { getT } from "../i18n";
@@ -66,6 +69,7 @@ function useScanner(onRoute: (route: string) => void) {
     setBusy(true);
     setOutcome(null);
     const result = await scanLabel();
+    if (result.kind === "route") lightHaptic();
     if (!mounted.current) {
       if (result.kind === "route") {
         scanSession.start(result.route);
@@ -227,6 +231,14 @@ export function NativeScanLayer({
   useEffect(() => {
     scanRef.current = scanner.scan;
   });
+  // MOBILE-UX-001: the phone header's Scan button.
+  useEffect(() => {
+    const scan = () => void scanRef.current();
+    window.addEventListener(SCAN_REQUEST_EVENT, scan);
+    return () => {
+      window.removeEventListener(SCAN_REQUEST_EVENT, scan);
+    };
+  }, []);
   useEffect(
     () =>
       subscribeLaunchAction((action) => {
@@ -283,6 +295,8 @@ export function NativeScanLayer({
           saved: false,
           error: null,
         };
+
+  const [preparingPhoto, setPreparingPhoto] = useState(false);
 
   function clearStagedPhoto(cleanupFile = true) {
     if (cleanupFile && activePhoto.file) {
@@ -401,6 +415,10 @@ export function NativeScanLayer({
               serverHost: serverHost(),
             })}
           </p>
+        ) : preparingPhoto ? (
+          <p className="field-help" role="status">
+            {t("nativeLabelScan.preparingPhoto")}
+          </p>
         ) : activePhoto.file ? (
           <div className="wb-record__group">
             <p className="field-help">
@@ -512,36 +530,46 @@ export function NativeScanLayer({
                   tabIndex={-1}
                   aria-label={t("nativeLabelScan.takePhoto")}
                   onChange={(event) => {
-                    const picked = event.currentTarget.files?.[0];
-                    if (!picked) return;
-                    const check = validateImageFile(picked);
-                    if (!check.ok) {
-                      cleanupCapturedPhotoIfNative(picked);
-                      event.currentTarget.value = "";
+                    const input = event.currentTarget;
+                    void (async () => {
+                      const chosen = input.files?.[0];
+                      if (!chosen) return;
+                      setPreparingPhoto(true);
+                      let picked: File;
+                      try {
+                        picked = await resizePhoto(chosen);
+                      } finally {
+                        setPreparingPhoto(false);
+                      }
+                      const check = validateImageFile(picked);
+                      if (!check.ok) {
+                        cleanupCapturedPhotoIfNative(picked);
+                        input.value = "";
+                        setPhotoState({
+                          route: session.route,
+                          file: null,
+                          caption: "",
+                          saving: false,
+                          saved: false,
+                          error: rejectionMessage(
+                            check.reason === "too_large"
+                              ? "too_large"
+                              : check.reason === "unsupported_type"
+                                ? "unsupported_format"
+                                : "unreadable",
+                          ),
+                        });
+                        return;
+                      }
                       setPhotoState({
                         route: session.route,
-                        file: null,
+                        file: picked,
                         caption: "",
                         saving: false,
                         saved: false,
-                        error: rejectionMessage(
-                          check.reason === "too_large"
-                            ? "too_large"
-                            : check.reason === "unsupported_type"
-                              ? "unsupported_format"
-                              : "unreadable",
-                        ),
+                        error: null,
                       });
-                      return;
-                    }
-                    setPhotoState({
-                      route: session.route,
-                      file: picked,
-                      caption: "",
-                      saving: false,
-                      saved: false,
-                      error: null,
-                    });
+                    })();
                   }}
                 />
               </>

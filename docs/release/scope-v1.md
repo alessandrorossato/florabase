@@ -120,6 +120,7 @@ recommendation and await an explicit ruling.
 
 | ID | Work | Note |
 | --- | --- | --- |
+| BOTANY-003 | Local WCVP profile enrichment (`origin_distribution` proposals, catalogue empty-only fill, display-only traits) and generic text-field provenance foundation | Re-scoped 2026-12-05 (Option A) from `post-1.0` to `best-effort`; offline WCVP half (`ENRICHMENT-004` builds online enrichment on the same provenance tables) |
 | ENG-02 | Baseline security headers in the bundled nginx | |
 | ENG-03 | A test that every route requires authentication | Confirmed optional (`best-effort`) by operator decision on 2026-11-22 |
 | ENG-04 | Request identifier logging and an unhandled-error log | Delivered (`best-effort`); activates G-DIAG's logging clause |
@@ -135,13 +136,12 @@ recommendation and await an explicit ruling.
 - **WF-08**, removal of duplicated post-merge CI runs. Deferred: exact-main CI evidence and the
   release safeguards do not yet justify removing the duplicate jobs.
 - **Product themes:** recurring care plans; plant health workflow; contextual entity timelines;
-  QR quick capture; receiving and order lines; calendar export and reminders; user-provided
-  phylogeny.
-- **Feature entries:** BOTANY-003 and PHYLOGENY-001 (source-blocked), BOTANY-004, ENRICHMENT-002,
+  receiving and order lines; calendar export; user-provided phylogeny.
+- **Feature entries:** PHYLOGENY-001 (source-blocked), BOTANY-004, ENRICHMENT-002,
   EVENT-003, TUBER-001, WEATHER-001, REMINDER-001, ANALYSIS-001, TRANSFER-001, INTEGRATION-001,
   SECURITY-003, DASHBOARD-CUSTOMIZATION-001 and **GOLDEN-REFERENCE-001**.
-- **Platform:** offline changes; arm64 images; an HTTP API compatibility promise; botanical
-  matching beyond the read-only foundation.
+- **Platform:** full offline sync; arm64 images; an HTTP API compatibility promise (being
+  defined by API-001); botanical matching beyond the read-only foundation.
 
 None of these becomes a release dependency without a scope change. The themes stay described in
 the [product roadmap](../product/product-roadmap.md).
@@ -311,6 +311,7 @@ functional batch, with these requirements:
 | 2026-11-21 | INSTALL-001 | Added with class `release-work` and status `planned`: one self-initializing production `compose.yaml` per [ADR 0008](../decisions/0008-self-initializing-single-compose.md). It amends decision 3, withdraws the controller bundle on delivery and supersedes the PORTABLE-COMPOSE-001 description, criteria 2 and 3 and the upgrade part of criterion 4 (restatement recorded on delivery). It is a new release-candidate blocker until delivered, making nine | Operator decision: the installation must be one Compose deployable in a manager such as Dockhand, without host commands | Operator |
 | 2026-11-21 | WF-09 | Registered as a required workflow enabler: exactly two tracked Compose files (`compose.yaml`, `compose.dev.yaml`); workflow stacks are derived from `compose.dev.yaml` at run time. No `features.json` entry, like WF-01 to WF-07. No status or class change | Fifteen tracked Compose files make the authoritative one unclear | Operator |
 | 2026-11-21 | CUTTING-001, UI-SYSTEM-001 | RC-SEQ-01 resolved: both move from `in_progress` to `implemented`, not `verified`; `verified` requires formal `G-CORE` and `G-UX` acceptance on RC images and operator acceptance. U02 accepted for the non-Preview clauses of `UI-SYSTEM-001 #9` subject to RC `G-UX`; UI-FLICKER-001 observations become `G-UX` measurement items. No class change ([decision record](evidence/uat-operator-feedback-intake.md#operator-decisions-recorded-2026-11-21)) | The release-candidate check blocked protected RC publication on certification that can only happen on RC images | Operator |
+| 2026-12-08 | MOBILE-001, MOBILE-002, MOBILE-003, MOBILE-004, MOBILE-005, BOTANY-003 | MOBILE-001 to MOBILE-005 move from `post-1.0` to `best-effort`, like MOBILE-006, FIELD-CAPTURE-001 and FIELD-OUTBOX-001. BOTANY-003 moves from `post-1.0` to `best-effort` (status `implemented`) after its 2026-12-05 re-scope to local WCVP profile enrichment. QR quick capture (MOBILE-005) and Schedule reminders (MOBILE-004) leave the deferred themes; full offline sync, calendar export and REMINDER-001 stay deferred. No certification requirement is added | All six are delivered on `main` or on the BOTANY-003 branch; the `post-1.0` class contradicted their status (docs audit 2026-12-08) | Operator |
 
 ## History
 

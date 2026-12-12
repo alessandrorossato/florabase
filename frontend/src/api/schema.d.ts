@@ -639,6 +639,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/botanical-identities/{botanical_identity_id}/profile/enrichment/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply Enrichment */
+        post: operations["applyProfileFieldEnrichment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/botanical-identities/{botanical_identity_id}/profile/enrichment/wcvp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Wcvp Enrichment */
+        get: operations["getWcvpProfileEnrichment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/botanical-identities/{botanical_identity_id}/profile/native-ranges": {
         parameters: {
             query?: never;
@@ -4932,6 +4966,8 @@ export interface components {
         };
         /** BotanicalProfilePut */
         BotanicalProfilePut: {
+            /** Clear Attribution Fields */
+            clear_attribution_fields?: ("description" | "origin_distribution" | "cultivation" | "uses" | "warnings")[];
             /** Cultivation */
             cultivation?: string | null;
             /** Description */
@@ -4945,6 +4981,13 @@ export interface components {
         };
         /** BotanicalProfileResponse */
         BotanicalProfileResponse: {
+            /**
+             * Attributions
+             * @description Active source attribution per populated text field, keyed by profile field name.
+             */
+            attributions?: {
+                [key: string]: components["schemas"]["ProfileFieldAttributionResponse"];
+            };
             /**
              * Botanical Identity Id
              * Format: uuid
@@ -5164,6 +5207,12 @@ export interface components {
              * @enum {string}
              */
             native_range_status: "applied" | "skipped_by_option" | "skipped_non_empty" | "no_mappable_ranges" | "not_applicable" | "failed";
+            /**
+             * Origin Distribution Status
+             * @default not_applicable
+             * @enum {string}
+             */
+            origin_distribution_status: "applied" | "skipped_by_option" | "skipped_non_empty" | "not_available" | "not_applicable" | "failed";
             /** Requested Wfo Id */
             requested_wfo_id: string;
             /** Resolved Wfo Id */
@@ -8414,6 +8463,24 @@ export interface components {
             /** Total Price */
             total_price?: string | null;
         };
+        /** OriginDistributionProposalResponse */
+        OriginDistributionProposalResponse: {
+            /** Action Required */
+            action_required: ("apply" | "replace") | null;
+            /** Current Value */
+            current_value: string | null;
+            /** Current Value Hash */
+            current_value_hash: string | null;
+            /** Proposed Value */
+            proposed_value: string | null;
+            /** Proposed Value Hash */
+            proposed_value_hash: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "available" | "unchanged" | "not_available";
+        };
         /** OriginatingPlantGroupSummary */
         OriginatingPlantGroupSummary: {
             botanical_identity: components["schemas"]["BotanicalIdentitySummary"];
@@ -9133,6 +9200,139 @@ export interface components {
             /** Label */
             label: string | null;
             lifecycle: components["schemas"]["PlantLifecycle"];
+        };
+        /** ProfileFieldApplicationResponse */
+        ProfileFieldApplicationResponse: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "apply" | "replace";
+            /**
+             * Applied At
+             * Format: date-time
+             */
+            applied_at: string;
+            /** Applied Value Hash */
+            applied_value_hash: string;
+            /** Attribution Text */
+            attribution_text: string;
+            /**
+             * Botanical Identity Id
+             * Format: uuid
+             */
+            botanical_identity_id: string;
+            /**
+             * Field
+             * @enum {string}
+             */
+            field: "description" | "origin_distribution" | "cultivation" | "uses" | "warnings";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Language */
+            language: string | null;
+            /** Licence Label */
+            licence_label: string;
+            /** Licence Url */
+            licence_url: string;
+            /** Previous Value Hash */
+            previous_value_hash: string | null;
+            /**
+             * Provider
+             * @constant
+             */
+            provider: "wcvp";
+            /**
+             * Retrieved At
+             * Format: date-time
+             */
+            retrieved_at: string;
+            /** Source Checksum */
+            source_checksum: string | null;
+            /** Source Record Id */
+            source_record_id: string;
+            /** Source Url */
+            source_url: string | null;
+            /** Source Version */
+            source_version: string;
+        };
+        /** ProfileFieldApplyRequest */
+        ProfileFieldApplyRequest: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "apply" | "replace";
+            /** Expected Current Hash */
+            expected_current_hash?: string | null;
+            /**
+             * Expected Link Version
+             * Format: uuid
+             */
+            expected_link_version: string;
+            /** Expected Source Checksum */
+            expected_source_checksum: string;
+            /** Expected Source Record Id */
+            expected_source_record_id: string;
+            /**
+             * Field
+             * @enum {string}
+             */
+            field: "description" | "origin_distribution" | "cultivation" | "uses" | "warnings";
+            /**
+             * Provider
+             * @constant
+             */
+            provider: "wcvp";
+        };
+        /** ProfileFieldApplyResponse */
+        ProfileFieldApplyResponse: {
+            application: components["schemas"]["ProfileFieldApplicationResponse"];
+            profile: components["schemas"]["BotanicalProfileResponse"];
+        };
+        /** ProfileFieldAttributionResponse */
+        ProfileFieldAttributionResponse: {
+            /**
+             * Application Id
+             * Format: uuid
+             */
+            application_id: string;
+            /**
+             * Applied At
+             * Format: date-time
+             */
+            applied_at: string;
+            /** Attribution Text */
+            attribution_text: string;
+            /**
+             * Field
+             * @enum {string}
+             */
+            field: "description" | "origin_distribution" | "cultivation" | "uses" | "warnings";
+            /** Language */
+            language: string | null;
+            /** Licence Label */
+            licence_label: string;
+            /** Licence Url */
+            licence_url: string;
+            /** Modified */
+            modified: boolean;
+            /**
+             * Provider
+             * @constant
+             */
+            provider: "wcvp";
+            /** Source Checksum */
+            source_checksum: string | null;
+            /** Source Record Id */
+            source_record_id: string;
+            /** Source Url */
+            source_url: string | null;
+            /** Source Version */
+            source_version: string;
         };
         /** PropagationAttemptDetail */
         PropagationAttemptDetail: {
@@ -12509,6 +12709,32 @@ export interface components {
             supplier_id?: string | null;
             taken_on?: components["schemas"]["PartialDate"] | null;
         };
+        /** WcvpEnrichmentSourceInfo */
+        WcvpEnrichmentSourceInfo: {
+            /** Attribution Text */
+            attribution_text: string;
+            /** Checksum */
+            checksum: string;
+            /** Licence Label */
+            licence_label: string;
+            /** Licence Url */
+            licence_url: string;
+            /**
+             * Provider
+             * @default wcvp
+             * @constant
+             */
+            provider: "wcvp";
+            /**
+             * Retrieved At
+             * Format: date-time
+             */
+            retrieved_at: string;
+            /** Source Url */
+            source_url: string;
+            /** Version */
+            version: string;
+        };
         /** WcvpLinkResponse */
         WcvpLinkResponse: {
             /**
@@ -12532,6 +12758,49 @@ export interface components {
             checksum: string;
             /** External Id */
             external_id: string;
+        };
+        /** WcvpProfileEnrichmentResponse */
+        WcvpProfileEnrichmentResponse: {
+            /** Available */
+            available: boolean;
+            /**
+             * Link Stale
+             * @default false
+             */
+            link_stale: boolean;
+            /** Link Version */
+            link_version?: string | null;
+            /** Linked */
+            linked: boolean;
+            /** Message */
+            message?: string | null;
+            origin_distribution?: components["schemas"]["OriginDistributionProposalResponse"] | null;
+            /**
+             * Preparing
+             * @default false
+             */
+            preparing: boolean;
+            resolved_taxon?: components["schemas"]["WcvpResolvedTaxonInfo"] | null;
+            source?: components["schemas"]["WcvpEnrichmentSourceInfo"] | null;
+            traits?: components["schemas"]["WcvpReferenceTraitsResponse"] | null;
+        };
+        /** WcvpReferenceTraitsResponse */
+        WcvpReferenceTraitsResponse: {
+            /** Climate Description */
+            climate_description?: string | null;
+            /** Lifeform Description */
+            lifeform_description?: string | null;
+        };
+        /** WcvpResolvedTaxonInfo */
+        WcvpResolvedTaxonInfo: {
+            /** External Id */
+            external_id: string;
+            /** Name */
+            name: string;
+            /** Powo Id */
+            powo_id: string;
+            /** Resolved Via Synonym */
+            resolved_via_synonym: boolean;
         };
         /** WfoCandidate */
         WfoCandidate: {
@@ -15054,6 +15323,141 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    applyProfileFieldEnrichment: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                botanical_identity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileFieldApplyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileFieldApplyResponse"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Botanical identity not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proposal, link or profile state changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+            /** @description Reference source unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getWcvpProfileEnrichment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                botanical_identity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WcvpProfileEnrichmentResponse"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Botanical identity not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
             /** @description Internal Server Error */
             500: {

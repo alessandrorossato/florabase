@@ -219,6 +219,7 @@ def test_authenticated_create_read_update_and_clear_profile(
         "cultivation": "Warm conditions.\nProtect from frost.",
         "uses": None,
         "warnings": None,
+        "attributions": {},
     }
 
     read_status, _, read = request("GET", profile_path(identity_id), headers={"cookie": cookie})

@@ -18,6 +18,7 @@ import { TaskDialog } from "../components/TaskDialog";
 import { useWhatsNewBlocker } from "../whats-new/deferral";
 import { uploadPhoto, type PhotoTarget } from "../photos/api";
 import { validateImageFile } from "../photos/imageValidation";
+import { resizePhoto } from "../photos/resizePhoto";
 import {
   clearPendingShare,
   isShareSearchTarget,
@@ -331,6 +332,7 @@ function NativeShareSheetBody({
         setSaveError(t("nativeShareSheet.couldNotReadSharedFile"));
         return;
       }
+      file = await resizePhoto(file);
       const check = validateImageFile(file);
       if (!check.ok) {
         setSaveError(

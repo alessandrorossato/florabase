@@ -36,6 +36,16 @@ vi.mock("../locations/api", async (importOriginal) => ({
   listLocations: vi.fn(),
 }));
 vi.mock("../taxonomy/api", () => ({ searchNames: vi.fn() }));
+// PHOTO-RESIZE-001: every chosen photo goes through the resize helper before it is used.
+vi.mock("../photos/resizePhoto", () => ({
+  resizePhoto: vi.fn((file: File) =>
+    Promise.resolve(
+      new File(["resized"], `resized-${file.name}`, { type: file.type }),
+    ),
+  ),
+}));
+const resizedFrom = (file: File) =>
+  expect.objectContaining({ name: `resized-${file.name}`, size: 7 }) as File;
 vi.mock("./geolocation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./geolocation")>()),
   requestCurrentPosition: vi.fn(),
@@ -190,7 +200,7 @@ describe("FieldCaptureScreen", () => {
     expect(key1.length).toBeGreaterThanOrEqual(16);
     expect(attachFieldCapturePhoto).toHaveBeenCalledWith(
       "cap-001",
-      photo,
+      resizedFrom(photo),
       expect.any(String),
       auth.capability,
       undefined,
@@ -496,7 +506,7 @@ describe("FieldCaptureScreen", () => {
     expect(createFieldCaptureDraft).toHaveBeenCalledTimes(1);
     expect(uploadFieldCaptureDraftPhoto).toHaveBeenCalledWith(
       "draft-001",
-      photo,
+      resizedFrom(photo),
       expect.any(String),
       auth.capability,
       expect.any(AbortSignal),
@@ -621,7 +631,7 @@ describe("FieldCaptureScreen", () => {
     });
     expect(attachFieldCapturePhoto).toHaveBeenCalledWith(
       captureResponse.capture_id,
-      photo,
+      resizedFrom(photo),
       expect.any(String),
       auth.capability,
       undefined,

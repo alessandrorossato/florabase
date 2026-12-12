@@ -2,6 +2,154 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), and milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-12 — Batch 17b integration (`ci/batch-17b2`)
+
+- Integrated five reviewed sources on `origin/main` `15dcb2c4`, in merge order: Alpine SQLite pin
+  (`fix/backend-sqlite-cve` `f58c1e2c`), Android PR build and Dependabot coverage
+  (`ci/android-pr-build` `07ec2393`), BOTANY-003 (`feat/botany-003` `a008f4a6`), PHOTO-RESIZE-001
+  (`feat/photo-resize-001` `b947375b`) and MOBILE-UX-001 slices a + b (`feat/mobile-ux-001-shell`
+  `417ca524`, which contains `eb8ceec5`). Replaces the `ci/batch-17b` candidate (PR #258), whose
+  release rehearsal blocked on the SQLite findings.
+- One Alembic migration: `20261208_0057_profile_field_provenance` (BOTANY-003).
+- Evidence: [wf-04-batch-17b2.md](release/evidence/wf-04-batch-17b2.md); manifest
+  [batch-17b2.json](release/evidence/batches/batch-17b2.json).
+
+## 2026-12-12 — Pin Alpine SQLite 3.54.1-r0 in the backend image (`fix/backend-sqlite-cve`)
+
+- The batch 17b release rehearsal (PR #258) blocked on three HIGH Trivy findings in the backend
+  runtime image after the vulnerability database updated: CVE-2026-119373, CVE-2026-119374 and
+  CVE-2026-119379 in `sqlite-libs` 3.53.4-r0 (fixed in 3.54.1-r0, available in Alpine v3.24 main).
+- `backend/Dockerfile` runtime now pins `sqlite-libs=3.54.1-r0` on the existing Alpine pin line;
+  the base digest is unchanged. Frontend and PostgreSQL images were not flagged.
+- Checks: `docker build --target runtime backend` (installs `sqlite-libs-3.54.1-r0`) and Trivy 0.69.3
+  on the saved image: 0 HIGH or CRITICAL findings.
+
+## 2026-12-11 — Phone navigation shell and phone directories (`MOBILE-UX-001` slices a + b, `feat/mobile-ux-001-shell`)
+
+- Frontend and Capacitor plugins only, from `origin/main` `15dcb2c4` (writer `claude-mobile-ux-001`);
+  no backend, API or migration change. Batch 17b source: no FULL of its own.
+- Slice (a): 5-slot phone bottom bar (Today, Collection, centre Record, Activity, More); More
+  `BottomSheet` with account, Appearance, Reminders (app), every Explore / Sourcing / Settings page
+  and Sign out; 52 px header with the workspace title, Search and Scan; section strip hidden on
+  Today and record pages, current pill scrolled into view; `#/quick-add` and `#/field-capture`
+  highlight Collection; `[data-phone-action-bar]` replaces the bottom bar; shared
+  `components/BottomSheet.tsx` on `TaskDialog`; Android Back stack (`mobile/backButton.ts`,
+  `dismissTopLayer` in `controlLayers.ts`); status bar / `theme-color` sync; light haptics (Record,
+  decoded scan; off with reduced motion); Back restores the scroll position; first-boot "Can’t
+  reach your server" screen with Retry / Change server.
+- Slice (b): one-row phone directory toolbar (search + Filter & sort with count) opening a
+  Filter & sort `BottomSheet` (view, sort, filters, saved views, Reset / Done); compact card rows
+  with ≥ 44 px controls. Desktop toolbars and drawer unchanged.
+- New pinned plugins in `mobile/`: `@capacitor/status-bar` 8.0.4 and `@capacitor/haptics` 8.0.2
+  (MIT, no Google Play Services); haptics adds the normal `VIBRATE` permission, now allowlisted in
+  `scripts/test-beta-runtime.py`. `frontend/package.json` still has no `@capacitor/*`.
+- Checks: `tsc -b`, `eslint .`, `prettier --check .`, Vitest 204 files / 1876 tests, `pnpm build`,
+  `make test-beta-runtime` (also against the merged debug manifest), `make test-verification-impact`,
+  `make doc-links`, `scripts/check-features.py`, `make mobile-android-debug` (BUILD SUCCESSFUL).
+- Review fix (F1): fullscreen map/diagram (`useFullscreen`) and the demo tour now `preventDefault()`
+  the Escape they use, so Android Back only leaves fullscreen / closes the tour instead of also
+  navigating; covered in `mobile/backButton.test.ts` (Vitest 1877 tests after the fix).
+- Not done here: a real-data visual pass at 360 / 390 px (no DEV session in the browser pane) and the
+  on-device pass (Back, status bar, haptics, safe areas); the plan's optional swipe-left row actions
+  and pull-to-refresh are not implemented.
+
+## 2026-12-09 — Android PR build and Dependabot coverage (`ci/android-pr-build`, batch 17b)
+
+- New `.github/workflows/mobile-android-pr.yml`: on PRs touching `mobile/**`,
+  `frontend/src/mobile/**`, `frontend/package.json` or `frontend/pnpm-lock.yaml` it builds the
+  frontend, type-checks `mobile/`, runs `cap sync android` and `./gradlew assembleDebug` (JDK 21
+  temurin, SHA-pinned actions, no signing, no secrets). Path-filtered, so signal only and never a
+  required check (recorded in `verification-and-gates.md`).
+- `.github/dependabot.yml` now covers `docker` in `/backend`, `/frontend`, `/postgres` (the old `/`
+  entry matched no Dockerfile), `github-actions /`, `npm /mobile`, `gradle /mobile/android` and
+  `pip /release`, all weekly with minor/patch grouped; `scripts/test-dependabot-policy.mjs` asserts
+  the exact seven entries. Baseline doc records the signal-only sweep and the base-image drift step.
+- `backend/pyproject.toml` `requires-python = ">=3.14,<3.15"` (code uses `uuid.uuid7`; lock headers
+  unchanged). Removed stale `golden_prefixes` `scripts/attachment_artifacts.py` and `backend/uv.lock`.
+- Checks: `make test-verification-impact`, `make workflow-check` (includes the Dependabot policy),
+  `make doc-links`, `python3 scripts/check-features.py`. The workflow itself first runs on the batch PR.
+
+## 2026-12-09 — Photo size on the device and uploads off the event loop (`PHOTO-RESIZE-001`, batch 17b)
+
+- Settings → Media → **This device**: "Photo size when taking or adding photos" (Original, Large
+  4096 px, Standard 2560 px default, Small 1600 px), per device in `localStorage`. Shared helper
+  `frontend/src/photos/resizePhoto.ts` (no new dependency) decodes with EXIF orientation, re-encodes
+  JPEG 0.85 (transparent PNG stays PNG), keeps photos that already fit, falls back to the original on
+  any decode/encode failure. Applied when chosen in Field capture / Save for later / outbox edit
+  (with "Preparing photo…", GPS fallback read from the original), post-scan Take photo, and before
+  validation in record photo upload and Share to Florabase. Sample 4000×3000 JPEG (q92, Pillow proxy
+  for the browser encoder): 3.86 MiB → 1.34 MiB at 2560 px.
+- FIELD-OUTBOX-001 follow-ups: an outbox entry whose record exists (`remoteId`) edits photo only with
+  an explanatory note; the user guide says sign-out is unavailable offline.
+- Code-audit fix: photo/attachment/media/collection-photo/field-capture/sheet-import upload handlers
+  are plain `def` endpoints reading the spooled upload synchronously; CSV import runs parse + DB in
+  one `run_in_threadpool` call. New `test_upload_event_loop.py` proves `/api/v1/health` answers while
+  a slow image validation runs. External-botany endpoints stay async (their slow part is HTTP).
+- Registered `PHOTO-RESIZE-001` after `FIELD-OUTBOX-001` (`implemented`, `best-effort`). ADR 0019 §6,
+  user guide and `docs/operate/mobile.md` updated.
+- Checks: backend ruff/format/mypy, `pytest -m "not integration"` (1667 passed, coverage 90.01%),
+  focused integration (attachments, media copies, shared/supplier media, field captures, CSV and
+  sheet import, primary photo: 77 passed); frontend tsc, eslint, prettier, Vitest (1864 passed),
+  build, `make api-check`, `make test-beta-runtime`, `check-features.py`, `make doc-links`.
+- Review fix (F1): Media → Add / Take photo (`MediaEditor`) now resizes before validation and
+  upload too; `MediaScreen.test.tsx` asserts the resized file is uploaded. Frontend gate re-run:
+  `tsc -b`, `eslint .`, `prettier --check .`, Vitest 201 files / 1864 tests, `pnpm build`.
+- Batch 17b FULL fix: the upload handlers are synchronous now, so the golden, review v5 and UAT
+  fixture scripts call `upload_asset`, `set_local_identity_cover` and `save_copy` directly instead of
+  through `asyncio.run` (the integration stage failed with "an awaitable is required").
+
+## 2026-12-08 — Local WCVP profile enrichment and text-field provenance foundation (`BOTANY-003`)
+
+- On `feat/botany-003` rebased onto `origin/main` `15dcb2c4` (writer `neon-botany-003`; one Alembic
+  migration `20261208_0057_profile_field_provenance.py`; zero runtime network calls; `BOTANY-003`
+  re-scoped in `docs/features.json` as `implemented` and moved to `best-effort` in
+  `docs/release/scope-v1.json`; amended [ADR 0016](decisions/0016-catalog-auto-enrichment.md)).
+- Local WCVP index v2 & upgrade path (`backend/src/florabase/native_range_enrichment/{source,snapshot}.py`,
+  `reference_setup/{state,worker}.py`):
+  - Extended `taxa` in the WCVP SQLite contract (`SCHEMA`, both v16 and v15) with `geographic_area`,
+    `lifeform_description`, and `climate_description` while keeping `Taxon` unchanged so existing
+    PostgreSQL `wcvp_links` and `native_range_proposals` JSONB stay valid.
+  - Added `WcvpSource.profile_facts(external_id)` with synonym-to-accepted resolution,
+    `SourcePreparingError` during managed v16 rebuild of a legacy v1 index, legacy-v1 in-place
+    CLI overwrite in `check_destination()` (both v15 and v16), and `retrieved_at` carryover when
+    replacing a legacy-v1 index of the exact same release and archive checksum so existing confirmed
+    `WcvpLink` rows stay valid without re-confirming.
+  - Measured real WCVP v16 v2 index from pinned `wcvp.zip`: archive `88,179,649` bytes, index
+    `978,141,184` bytes (`WCVP_V16_EXPECTED_INDEX_BYTES = 980_000_000`), build `25.5 s` (`52.9 s`
+    total with download on desktop). Documented automatic and manual/CLI upgrade paths in
+    `CHANGELOG.md` and `docs/user-guide/reference-data.md`.
+- Generic profile text-field provenance & WCVP enrichment (`backend/src/florabase/botanical_profiles/`,
+  `botanical_identities/{service,reconciliation}.py`, `reference_catalog/{schemas,bulk,api}.py`,
+  `data_export/registry.py`, `backend/alembic/versions/20261208_0057_profile_field_provenance.py`):
+  - Added immutable `botanical_profile_field_applications` (with `guard_profile_field_application`
+    `BEFORE UPDATE OR DELETE` trigger, `provider IN ('wcvp')` allowlist, `VARCHAR(2048)` URLs, and
+    trimmed/control-char length constraints) and current-state `botanical_profile_field_attributions`
+    (with `modified` recomputed via canonical `hash_profile_text()` on every PUT, `422`
+    `profile_attribution_verbatim_clear` on verbatim clear, `409` stale check on Apply, identity
+    delete guard, duplicate-identity merge propagation, and `data_export` registration + reviewed
+    columns).
+  - Added `GET /api/v1/botanical-identities/{id}/profile/enrichment/wcvp` (preview `origin_distribution`
+    proposal + display-only `lifeform` / `climate` traits read at request time without persisting in
+    PostgreSQL) and `POST /api/v1/botanical-identities/{id}/profile/enrichment/apply` (owner-only,
+    CSRF + `FLORABASE_DEMO_READONLY` guarded).
+  - Extended `POST /api/v1/botanical-identities/from-catalog` (`apply_native_range` reused under UI
+    label **Fill from local reference data**) to fill `origin_distribution` when empty inside an
+    inner savepoint, reporting per-row `origin_distribution_status`.
+- Frontend & i18n (`frontend/src/botanical-profiles/`, `reference-catalog/ReferenceCatalogScreen.tsx`,
+  `i18n/locales/en/{botanicalProfiles,referenceCatalog}.json`):
+  - Added `ProfileFieldAttributionLine`, responsive 390 px `WcvpOriginProposalDialog` (`TaskDialog`),
+    display-only **Reference traits** block (visible in demo read-only, hidden when unlinked or
+    unavailable), and **Replace with my own text** pre-save clear + undo in `BotanicalProfilePanel`.
+  - Updated `backend/openapi.json`, `frontend/src/api/schema.d.ts`, `scripts/verification-impact.json`,
+    and refreshed golden dataset baselines (`smoke` and `comprehensive`) for `20261208_0057`.
+- Completed by writer `claude-botany-003` after a 2026-12-09 operator takeover: unit test for the
+  enrichment write path, Replace guards and empty-only fill (unit coverage 90.10%, gate 90%); docs-only
+  scope record (MOBILE-001..005 and BOTANY-003 `post-1.0` -> `best-effort`, `scope-v1.md` section 4
+  deferred list, roadmap "Delivered since" table). No `THIRD-PARTY-NOTICES.md` change: BOTANY-003
+  reads only the already-listed Kew WCVP index.
+- Checks run: unit suite (1676 passed, 4 skipped), `ruff check`, `ruff format --check`, `mypy`,
+  `scripts/check-features.py`, `scripts/check-doc-links.py`. Canonical FULL still pending.
+
 ## 2026-12-08 — Batch 17a integration (`ci/batch-17a`, beta.14)
 
 - Integrated three reviewed sources on `origin/main` `b7f497b5`, in merge order: NAMES-001 +

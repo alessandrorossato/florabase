@@ -8,6 +8,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { App } from "../App";
+import { withDirectoryControls } from "../test/directoryFilters";
 import { createMediaQueryList } from "../test/mediaQuery";
 import "./BotanicalIdentityScreen";
 
@@ -196,7 +197,10 @@ test("restores synonym filter from URL query on narrow viewport and preserves Sa
   expect(await screen.findByText("Trichocereus bridgesii")).toBeVisible();
   expect(screen.queryByText("Echinopsis pachanoi")).toBeNull();
   expect(screen.getByText(/Synonym: Echinopsis lageniformis/)).toBeVisible();
-  expect(screen.getByRole("button", { name: "Saved views" })).toBeVisible();
+  // MOBILE-UX-001: on a phone, Saved views lives in the Filter & sort sheet.
+  await withDirectoryControls(userEvent.setup(), (scope) => {
+    expect(scope.getByRole("button", { name: "Saved views" })).toBeVisible();
+  });
 });
 
 test("navigating directly to a retired merged tombstone renders merged banner and locks synonym edits", async () => {

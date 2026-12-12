@@ -39,3 +39,6 @@ Field collection frequently happens without mobile signal. `FIELD-CAPTURE-001` (
 
 5. **Privacy trade-off (local photo EXIF/GPS retention):**
    - Because lossless location stripping runs on the server (`FIELD-CAPTURE-001`), a photo stored locally in IndexedDB while waiting to send still retains its original EXIF/GPS metadata on the device until upload completes and the local `Blob` is deleted. This is documented in the user guide and UI.
+
+6. **Photo size on the device (`PHOTO-RESIZE-001`):**
+   - A per-device setting (**Settings → Media → This device**, stored in `localStorage`, no server setting or migration) reduces photos before they are validated, uploaded or queued: Original, Large (4096 px), **Standard (2560 px, default)** or Small (1600 px) on the longest side. The shared helper `frontend/src/photos/resizePhoto.ts` applies EXIF orientation while decoding, re-encodes as JPEG quality 0.85 (a PNG with transparency stays PNG), keeps a photo that already fits byte-for-byte, and falls back to the original if the browser cannot decode or encode it. Re-encoding removes EXIF on the device, so a reduced photo waiting in the outbox carries no GPS; the field-capture GPS fallback is read from the original before it is released. With **Original** the item 5 trade-off and the server-side stripping apply unchanged.

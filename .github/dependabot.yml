@@ -35,7 +35,40 @@ updates:
     groups:
       frontend-minor-patches:
         update-types: [minor, patch]
+  # Dependabot PRs are signal-only: fold them into a `make dependency-update` sweep
+  # (docs/develop/dependency-maintenance-baseline.md).
   - package-ecosystem: docker
+    directories: [/backend, /frontend, /postgres]
+    schedule:
+      interval: weekly
+    groups:
+      docker-minor-patches:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    groups:
+      actions-minor-patches:
+        update-types: [minor, patch]
+  - package-ecosystem: npm
+    directory: /mobile
+    schedule:
+      interval: weekly
+    groups:
+      mobile-minor-patches:
+        update-types: [minor, patch]
+  - package-ecosystem: gradle
+    directory: /mobile/android
+    schedule:
+      interval: weekly
+    groups:
+      android-minor-patches:
+        update-types: [minor, patch]
+  - package-ecosystem: pip
+    directory: /release
+    schedule:
+      interval: weekly
+    groups:
+      release-minor-patches:
+        update-types: [minor, patch]

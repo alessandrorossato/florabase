@@ -1,4 +1,3 @@
-import asyncio
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -126,7 +125,7 @@ def get_media(asset_id: UUID, database: Database, _actor: Reader) -> AssetDetail
     status_code=201,
     operation_id="uploadMediaAsset",
 )
-async def upload_media(
+def upload_media(
     database: Database,
     storage: Storage,
     actor: Writer,
@@ -144,7 +143,7 @@ async def upload_media(
             licence_label=licence_label,
             licence_url=licence_url,
         )
-        asset = await service.upload_asset(database, storage, file, metadata)
+        asset = service.upload_asset(database, storage, file, metadata)
         return service.read_asset(database, asset.id)
     except ValidationError as error:
         raise HTTPException(
@@ -329,7 +328,7 @@ def _copy_operation(
 
     require_owner(actor)
     try:
-        asyncio.run(save_copy(database, storage, asset_id, refresh=refresh))
+        save_copy(database, storage, asset_id, refresh=refresh)
         return service.read_asset(database, asset_id)
     except ExternalFetchError as error:
         database.rollback()

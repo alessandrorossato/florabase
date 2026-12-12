@@ -4,6 +4,16 @@ import { requestJson, type ProtectedRequestCapability } from "../auth/api";
 export type BotanicalProfilePut = components["schemas"]["BotanicalProfilePut"];
 export type BotanicalProfileResponse =
   components["schemas"]["BotanicalProfileResponse"];
+export type ProfileFieldAttributionResponse =
+  components["schemas"]["ProfileFieldAttributionResponse"];
+export type ProfileFieldApplicationResponse =
+  components["schemas"]["ProfileFieldApplicationResponse"];
+export type WcvpProfileEnrichmentResponse =
+  components["schemas"]["WcvpProfileEnrichmentResponse"];
+export type ProfileFieldApplyRequest =
+  components["schemas"]["ProfileFieldApplyRequest"];
+export type ProfileFieldApplyResponse =
+  components["schemas"]["ProfileFieldApplyResponse"];
 export type BotanicalNativeRangeResponse =
   components["schemas"]["BotanicalNativeRangeResponse"];
 
@@ -28,6 +38,34 @@ export function putBotanicalProfile(
   return requestJson(profilePath(botanicalIdentityId), {
     capability,
     method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRF-Token": csrfToken,
+    },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function getWcvpProfileEnrichment(
+  botanicalIdentityId: string,
+  capability: ProtectedRequestCapability,
+  signal?: AbortSignal,
+): Promise<WcvpProfileEnrichmentResponse> {
+  return requestJson(`${profilePath(botanicalIdentityId)}/enrichment/wcvp`, {
+    capability,
+    signal,
+  });
+}
+
+export function applyProfileFieldEnrichment(
+  botanicalIdentityId: string,
+  payload: ProfileFieldApplyRequest,
+  csrfToken: string,
+  capability: ProtectedRequestCapability,
+): Promise<ProfileFieldApplyResponse> {
+  return requestJson(`${profilePath(botanicalIdentityId)}/enrichment/apply`, {
+    capability,
+    method: "POST",
     headers: {
       "Content-Type": "application/json",
       "X-CSRF-Token": csrfToken,

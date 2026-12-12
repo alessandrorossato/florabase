@@ -611,6 +611,9 @@ class MobileReleaseContract(unittest.TestCase):
         self.assertIn("@capacitor/filesystem", mobile_deps)
         self.assertIn("@capacitor/local-notifications", mobile_deps)
         self.assertIn("@capacitor/share", mobile_deps)
+        # MOBILE-UX-001: status bar theme sync and light haptics (MIT, no Google Play Services).
+        self.assertEqual(mobile_deps.get("@capacitor/status-bar"), "8.0.4")
+        self.assertEqual(mobile_deps.get("@capacitor/haptics"), "8.0.2")
 
     def test_mobile_local_notifications_contract(self) -> None:
         capacitor_config = (ROOT / "mobile/capacitor.config.ts").read_text()
@@ -705,6 +708,8 @@ class MobileReleaseContract(unittest.TestCase):
             "android.permission.POST_NOTIFICATIONS",
             "android.permission.RECEIVE_BOOT_COMPLETED",
             "android.permission.WAKE_LOCK",
+            # MOBILE-UX-001: @capacitor/haptics declares VIBRATE (a normal, install-time permission).
+            "android.permission.VIBRATE",
             "io.github.alessandrorossato.florabase.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
         }
         for merged in merged_manifests:

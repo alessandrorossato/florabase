@@ -541,23 +541,21 @@
     {
       "id": "BOTANY-003",
       "category": "botany",
-      "description": "Botanical profile enrichment",
+      "description": "Local WCVP botanical profile enrichment and text-field provenance foundation",
       "acceptance_criteria": [
-        "Only explicitly reviewed source records may propose description: WFO / Flora of China remains blocked pending secure current verification, while Kew SEPASAL / Flora Zambesiaca TaxKey/NoteKey/BiblKey 78/104262/5701, 624/98287/5701 and 1152/98358/5701 are approved under CC BY 4.0; these three records are insufficient coverage for general enrichment. Kew WCVP geographic_area may propose origin_distribution. Fixed backend retrieval and exact provider-specific identity confirmation never modify profile or identity data during retrieval",
-        "Empty fields require explicit Apply, while populated fields require Current vs Proposed review and concrete Replace confirmation; unrelated profile fields and operator-managed structured native ranges remain unchanged",
-        "Typed relational append-only application history retains field, nullable previous value, applied value, provider, dataset, exact record/reference, licence, attribution, retrieval time, release fingerprint and application time/operator where available",
-        "Field-specific current provenance identifies the enrichment application without string comparison; manual edits clear only the edited field association while preserving history, and equivalent current value/source evidence avoids duplicate application rows",
-        "Transactional apply rejects stale destination or proposal/source-version review; refresh, failure, disappearance, cache expiry and source-link changes preserve canonical applied text and historical evidence",
-        "Accessible responsive Profile review exposes proposals, concrete confirmation, current attribution and field-level history with reviewed licence/reference credit; any source outside the exact approved records requires its own source review and secure retrieval, without TLS bypass or unreviewed source paths",
-        "After successful independent identity creation an optional botanical-information review and Skip are available; existing identities support explicit later trusted-source checks without recreation",
-        "Missing optional local sources leave ordinary startup and manual profile editing usable; descriptions and geographic_area text are never fabricated from taxonomy, occurrences, structured native assertions or drawing geometry"
+        "Local Kew WCVP SQLite index retains geographic_area, lifeform_description, and climate_description for both v15 and v16 with verified schema contract/seal and safe automatic (auto mode) or in-place CLI (manual/off) upgrade without mutating PostgreSQL records",
+        "For an identity with a confirmed WCVP link, verbatim normalized geographic_area proposes BotanicalProfile.origin_distribution (resolving synonym links to the accepted taxon; empty source values report not_available rather than absent): empty fields require explicit Apply, populated fields require Current vs Proposed review and explicit Replace, and Keep makes no write",
+        "Catalogue creation (POST /api/v1/botanical-identities/from-catalog) fills empty origin_distribution alongside native ranges when WCVP is auto_eligible and the 'Fill from local reference data' option is enabled, recording identical field provenance (ADR 0016 amendment)",
+        "Botanical identity Reference view shows display-only Life form and Climate traits from the local WCVP index with Kew WCVP and CC BY 3.0 source links, never copies them into profile prose, and hides them when WCVP is not installed or not linked",
+        "Generic relational field provenance (immutable botanical_profile_field_applications + mutable botanical_profile_field_attributions across all five profile text fields) enforces optimistic stale checks on Apply, preserves attribution with modified=true on manual edit (recomputed against applied_value_hash), clears attribution only on field clear or explicit 'Replace with my own text' (rejecting verbatim hash clear with 422), maintains consistency across PUT, merge, and delete, and exports both tables in full data export",
+        "Accessible responsive Profile review (including 390 px TaskDialog) shows inline field attribution source lines and operates with zero runtime network calls; demo read-only hides/refuses Apply while keeping display-only traits visible"
       ],
       "dependencies": [
         "BOTANY-002",
         "PROFILE-002"
       ],
       "priority": "P1",
-      "status": "planned"
+      "status": "implemented"
     },
     {
       "id": "SUPPLIER-001",
@@ -3664,6 +3662,25 @@
       "status": "implemented"
     },
     {
+      "id": "PHOTO-RESIZE-001",
+      "category": "collection",
+      "description": "Per-device photo size setting (Settings -> Media -> This device) that shrinks photos on the device before they are validated, uploaded or queued offline, plus FIELD-OUTBOX-001 review follow-ups and upload/import endpoints moved off the event loop",
+      "acceptance_criteria": [
+        "Settings -> Media shows a 'This device' section with 'Photo size when taking or adding photos': Original, Large (4096 px), Standard (2560 px, default) and Small (1600 px); stored in localStorage with try/catch and the default on any failure; no server setting, migration or API change; strings in the settings locale file",
+        "One shared helper (frontend/src/photos/resizePhoto.ts, no new dependency) decodes with createImageBitmap(imageOrientation: from-image) falling back to <img>, scales the longest side to the limit on OffscreenCanvas or canvas and encodes JPEG quality 0.85 (a PNG with transparency stays PNG), keeps the original bytes when the photo already fits, and silently falls back to the original on decode or encode failure; re-encoding drops EXIF including GPS",
+        "Field capture, Save for later and outbox edit photos are resized when chosen with a 'Preparing photo…' state (EXIF GPS fallback still read from the original); the post-scan Take photo, the collection photo upload and Share to Florabase resize before validation and upload; existing native temp-file cleanup is unchanged",
+        "Editing an outbox entry whose record already exists (remoteId set) shows only the photo controls with the note 'The record already exists; you can only replace or remove the photo.'; the user guide says sign-out is unavailable while the app is offline",
+        "Photo, attachment, media, collection-photo, field-capture and sheet-import upload handlers are plain def endpoints that read the spooled upload synchronously and CSV import runs its parse and database section in one run_in_threadpool call, so validation, fsync and database work leave the event loop with one Session per thread; a test proves /api/v1/health answers while a slow image validation is in progress",
+        "Vitest covers the helper (2560 px scaling, orientation decode option, unchanged small JPEG, PNG alpha, decode and encode fallback, Original), the setting (default, persistence, storage failure) and that field capture, Save for later, outbox enqueue and post-scan Take photo receive the resized file; ADR 0019, the user guide and docs/operate/mobile.md describe the setting"
+      ],
+      "dependencies": [
+        "FIELD-OUTBOX-001",
+        "MOBILE-006"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "BRAND-01",
       "category": "frontend",
       "description": "Integrate the approved Florabase logo and application icons",
@@ -4087,6 +4104,29 @@
       "dependencies": [
         "MOBILE-005",
         "MOBILE-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
+      "id": "MOBILE-UX-001",
+      "category": "mobile",
+      "description": "Phone navigation shell and phone directories (MOBILE-UX-001 Phase 2 slices a and b): 5-slot bottom bar with centre Record and a More hub, compact 52 px header with Search and Scan, shared BottomSheet primitive, Android Back dismissal stack, status bar theme sync, light haptics, scroll restoration, a first-boot Can't reach your server screen, and one-row directory toolbars with a Filter & sort bottom sheet; frontend and Capacitor plugins only, desktop layout unchanged",
+      "acceptance_criteria": [
+        "At <= 48rem the bottom bar has exactly Today, Collection, + Record (opens the existing Record sheet until ENTRY-FLOW-001 adds #/record), Activity and More; More is current on Explore, Sourcing and Settings pages and opens a BottomSheet with the account, Appearance, Reminders (Android app), every Explore, Sourcing and Settings destination, and Sign out; #/quick-add and #/field-capture highlight Collection",
+        "The phone header is 52 px with the current workspace title, Search (command palette) and Scan (native scanner in the Android app, Record sheet scan on the web); the section strip is hidden on Today and record pages and scrolls the current pill into view; a page that renders [data-phone-action-bar] replaces the bottom bar; the desktop rail and panel are unchanged",
+        "components/BottomSheet.tsx builds on TaskDialog (focus trap, Escape, backdrop) with a drag handle, swipe-down to close, a Close button, a scrolling body and a sticky footer; sheet titles are <h2>",
+        "Android Back (mobile/backButton.ts, @capacitor/app) closes the open menu or popover, then the topmost sheet or dialog through its own cancel path, then goes back in history (Today after a deep link), and on Today asks once before leaving the app; the web keeps the browser Back",
+        "@capacitor/status-bar 8.0.4 follows the header colour of the active palette and appearance (PWA: meta theme-color); @capacitor/haptics 8.0.2 gives one light tap on the Record button and a decoded scan, never with reduced motion or on the web; both MIT and free of Google Play Services; frontend/package.json keeps zero @capacitor/* packages",
+        "Back in history restores the scroll position the page was left at; forward navigation still starts at the top",
+        "First boot with no signal and nothing cached shows Can't reach your server with Retry and Change server instead of the onboarding error; a stored token with cached metadata still starts offline (FIELD-OUTBOX-001)",
+        "At <= 48rem directory toolbars are one row (search and Filter & sort with the active filter count); view, sort, filters and saved views move into a Filter & sort BottomSheet with Reset and Done; list rows are compact cards with >= 44 px controls",
+        "Vitest covers the phone shell, BottomSheet, the Back stack, status bar and haptics bridges, the unreachable screen and the phone directory toolbar, registered in scripts/verification-impact.json; make test-beta-runtime and make mobile-android-debug pass; a device pass checks 360 and 390 px for horizontal overflow"
+      ],
+      "dependencies": [
+        "MOBILE-006",
+        "UI-POLISH-008",
+        "FIELD-OUTBOX-001"
       ],
       "priority": "P2",
       "status": "implemented"

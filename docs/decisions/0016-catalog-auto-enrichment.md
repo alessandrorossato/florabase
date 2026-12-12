@@ -46,3 +46,33 @@ Introduce a deliberate, **narrow exception** to the "external data is only a pro
 - **Positive**: Ambiguous, conflicting, non-exact, or higher-rank WCVP cases fail safe to manual review with zero silent guessing.
 - **Trade-off**: An identity whose WCVP native range was applied via `apply()` holds an immutable `NativeRangeApplication` row (`ON DELETE RESTRICT`), matching manual Apply behavior; skipping `apply()` when there are zero mappable `ADD` places avoids unnecessary delete restrictions on unmapped taxa.
 - **Trade-off**: Two documentation surfaces (`docs/user-guide/reference-data.md` and the CATALOG-001 feature guide) must explicitly explain this narrow exception so operators understand why catalogue additions auto-apply empty native ranges while manual entries stay proposal-only.
+
+## Amendment (2026-12-05) — Empty-only `origin_distribution` auto-fill (`BOTANY-003`)
+
+- Status: accepted (`BOTANY-003`, batch 16f / `beta.15`).
+- **Context:** `BOTANY-003` adds `geographic_area` to the local Kew WCVP SQLite index and
+  introduces generic text-field provenance (`botanical_profile_field_applications` and
+  `botanical_profile_field_attributions`). Brand-new identities created via
+  `POST /api/v1/botanical-identities/from-catalog` that already satisfy the strict WCVP
+  `auto_eligible` gate have an empty `origin_distribution` field and a confirmed local WCVP link.
+- **Decision:** Reuse the existing single bulk option (`apply_native_range: bool = True`, labelled
+  **"Fill from local reference data"** in the catalogue UI) to cover both empty-only native ranges
+  and empty-only `BotanicalProfile.origin_distribution`:
+  1. Immediately after the native-range step on an `auto_eligible` entry, inside its own inner
+     savepoint (`database.begin_nested()`), read `geographic_area` from the confirmed local WCVP
+     v16 taxon (normalizing with the existing profile text rules).
+  2. If `origin_distribution` is empty and the normalized WCVP value is non-empty, write
+     `BotanicalProfile.origin_distribution` together with the exact same immutable
+     `BotanicalProfileFieldApplication` (`action="apply"`) and
+     `BotanicalProfileFieldAttribution` (`modified=False`) provenance rows produced by a manual
+     Apply, and report `origin_distribution_status="applied"` in `BulkCatalogAddEntry`.
+  3. If `geographic_area` is empty, skip writing (creating no empty `BotanicalProfile` and no
+     `botanical_profile_field_applications` row, avoiding unnecessary delete restrictions) and report
+     `origin_distribution_status="not_available"`.
+  4. If the bulk toggle is off, report `origin_distribution_status="skipped_by_option"`.
+- **Unchanged boundaries:** Applies strictly to newly created catalogue identities when WCVP is
+  `auto_eligible` (zero network, empty-only, no cultivar auto-fill, read-only demo rejected).
+  Display-only traits (`lifeform_description`, `climate_description`) are never copied into
+  `BotanicalProfile`. Manual edits to the filled text preserve CC BY 3.0 attribution with
+  `modified=true`; clearing the field or choosing **Replace with my own text** removes the active
+  attribution while keeping immutable provenance history.

@@ -1,7 +1,6 @@
-import asyncio
 from datetime import UTC, datetime
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import MagicMock
 from uuid import uuid7
 
 import pytest
@@ -115,7 +114,7 @@ def test_upload_relation_failure_removes_newly_stored_file(tmp_path: Path) -> No
     stored_path = tmp_path / "stored"
     stored_path.write_bytes(b"image")
     storage = MagicMock()
-    storage.store_upload = AsyncMock(
+    storage.store_upload = MagicMock(
         return_value=StoredUpload(
             storage_key="objects/aa/" + "a" * 32,
             original_filename="leaf.png",
@@ -130,15 +129,13 @@ def test_upload_relation_failure_removes_newly_stored_file(tmp_path: Path) -> No
     database.commit.side_effect = RuntimeError("write failed")
 
     with pytest.raises(CollectionPhotoError) as caught:
-        asyncio.run(
-            upload_local_photo(
-                database,
-                storage,
-                "plant",
-                uuid7(),
-                MagicMock(spec=UploadFile),
-                LocalPhotoUpdate(caption=None, attribution=None),
-            )
+        upload_local_photo(
+            database,
+            storage,
+            "plant",
+            uuid7(),
+            MagicMock(spec=UploadFile),
+            LocalPhotoUpdate(caption=None, attribution=None),
         )
     assert caught.value.code == "photo_metadata_write_failed"
     assert not stored_path.exists()
