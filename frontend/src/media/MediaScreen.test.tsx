@@ -17,6 +17,15 @@ import { MediaLinker } from "./MediaLinker";
 import { MediaPreview } from "./MediaPreview";
 import type { MediaAsset, MediaDetail, MediaLink } from "./api";
 
+// PHOTO-RESIZE-001: Media uploads go through the device photo-size helper.
+vi.mock("../photos/resizePhoto", () => ({
+  resizePhoto: vi.fn((file: File) =>
+    Promise.resolve(
+      new File(["resized"], `resized-${file.name}`, { type: file.type }),
+    ),
+  ),
+}));
+
 const assetId = "01900000-0000-7000-8000-000000000910";
 const recordId = "01900000-0000-7000-8000-000000000911";
 const linkId = "01900000-0000-7000-8000-000000000912";
@@ -366,6 +375,10 @@ test("Gallery uploads an unlinked original and keeps failure input recoverable",
   expect(upload?.[0]).toBe("/api/v1/media-assets/local");
   expect(upload?.[1]?.body).toBeInstanceOf(FormData);
   expect((upload?.[1]?.body as FormData).get("file")).toBeInstanceOf(File);
+  // The resized file is uploaded, not the original.
+  expect(((upload?.[1]?.body as FormData).get("file") as File).name).toBe(
+    "resized-garden.png",
+  );
   expect(new Headers(upload?.[1]?.headers).get("X-CSRF-Token")).toBe(
     "test-csrf",
   );

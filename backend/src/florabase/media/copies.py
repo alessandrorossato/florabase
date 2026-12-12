@@ -15,7 +15,6 @@ from fastapi import UploadFile
 from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import Headers
 
 from florabase.attachments.model import Attachment, AttachmentState
@@ -65,7 +64,7 @@ def _external(database: Session, asset_id: UUID) -> MediaAsset:
     return asset
 
 
-async def save_copy(
+def save_copy(
     database: Session, storage: AttachmentStorage, asset_id: UUID, *, refresh: bool
 ) -> None:
     asset = _external(database, asset_id)
@@ -77,14 +76,14 @@ async def save_copy(
             "media_copy_exists", "A local copy is already saved. Use Refresh local copy."
         )
     assert asset.image_url is not None
-    payload, media_type = await run_in_threadpool(fetch_image, asset.image_url, storage.max_bytes)
+    payload, media_type = fetch_image(asset.image_url, storage.max_bytes)
     upload = UploadFile(
         file=BytesIO(payload),
         filename="external-image."
         + {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}[media_type],
         headers=Headers({"content-type": media_type}),
     )
-    stored = await storage.store_upload(upload)
+    stored = storage.store_upload(upload)
     attachment = Attachment(
         id=uuid7(),
         storage_key=stored.storage_key,

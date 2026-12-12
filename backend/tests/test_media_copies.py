@@ -1,4 +1,3 @@
-import asyncio
 from io import BytesIO
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -55,19 +54,19 @@ def test_save_refresh_remove_snapshot_and_byte_identical_derivative(
 ) -> None:
     database, row, files = setup(monkeypatch)
     storage = AttachmentStorage(tmp_path)
-    asyncio.run(copies.save_copy(database, storage, row.id, refresh=False))
+    copies.save_copy(database, storage, row.id, refresh=False)
     first_id = row.attachment_id
     assert first_id is not None
     first = files[first_id]
     assert storage.active_path(first.storage_key, first.byte_size).read_bytes() == image()
     assert row.fetched_at is not None
     assert row.kind == "external"
-    asyncio.run(copies.save_copy(database, storage, row.id, refresh=True))
+    copies.save_copy(database, storage, row.id, refresh=True)
     assert row.attachment_id != first_id
     assert not (tmp_path / first.storage_key).exists()
     assert len(list((tmp_path / ".thumbnails").glob("*.webp"))) == 1
     monkeypatch.setattr(copies, "fetch_image", lambda *_args: (image("red"), "image/png"))
-    asyncio.run(copies.save_copy(database, storage, row.id, refresh=True))
+    copies.save_copy(database, storage, row.id, refresh=True)
     assert len(list((tmp_path / ".thumbnails").glob("*.webp"))) == 1
     copies.remove_copy(database, storage, row.id)
     assert row.attachment_id is None
@@ -86,14 +85,14 @@ def test_copy_preconditions_fail_without_network(
     storage = AttachmentStorage(tmp_path)
     row.kind = "local"
     with pytest.raises(service.MediaError, match="external references"):
-        asyncio.run(copies.save_copy(database, storage, row.id, refresh=False))
+        copies.save_copy(database, storage, row.id, refresh=False)
     row.kind = "external"
     with pytest.raises(service.MediaError, match="before refreshing"):
-        asyncio.run(copies.save_copy(database, storage, row.id, refresh=True))
+        copies.save_copy(database, storage, row.id, refresh=True)
     row.attachment_id = uuid7()
     monkeypatch.setattr(copies, "require_active", lambda *_args: None)
     with pytest.raises(service.MediaError, match="already saved"):
-        asyncio.run(copies.save_copy(database, storage, row.id, refresh=False))
+        copies.save_copy(database, storage, row.id, refresh=False)
     fetch.assert_not_called()
     row.copy_cleanup_attachment_id = uuid7()
     database.scalar.return_value = None
@@ -107,7 +106,7 @@ def test_failed_derivative_preserves_previous_snapshot_and_cleans_candidate(
 ) -> None:
     database, row, files = setup(monkeypatch)
     storage = AttachmentStorage(tmp_path)
-    asyncio.run(copies.save_copy(database, storage, row.id, refresh=False))
+    copies.save_copy(database, storage, row.id, refresh=False)
     before = row.attachment_id
     assert before is not None
     monkeypatch.setattr(copies, "fetch_image", lambda *_args: (image("red"), "image/png"))
@@ -117,7 +116,7 @@ def test_failed_derivative_preserves_previous_snapshot_and_cleans_candidate(
 
     monkeypatch.setattr(copies, "asset_thumbnail", failed)
     with pytest.raises(AttachmentStorageError):
-        asyncio.run(copies.save_copy(database, storage, row.id, refresh=True))
+        copies.save_copy(database, storage, row.id, refresh=True)
     assert row.attachment_id == before
     assert (
         storage.active_path(files[before].storage_key, files[before].byte_size).read_bytes()
@@ -140,7 +139,7 @@ def test_failed_derivative_preserves_previous_snapshot_and_cleans_candidate(
 def test_copy_api_errors_roll_back_and_explain(
     monkeypatch: pytest.MonkeyPatch, failure: Exception
 ) -> None:
-    async def failed(*_args: object, **_kwargs: object) -> None:
+    def failed(*_args: object, **_kwargs: object) -> None:
         raise failure
 
     monkeypatch.setattr(copies, "save_copy", failed)

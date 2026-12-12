@@ -1,9 +1,8 @@
-import asyncio
 import hashlib
 import io
 import os
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from fastapi import UploadFile
@@ -41,7 +40,7 @@ def upload(content: bytes, filename: str, media_type: str) -> UploadFile:
 def test_store_valid_supported_images(tmp_path: Path, format_name: str, media_type: str) -> None:
     storage = AttachmentStorage(tmp_path)
     content = image_bytes(format_name)
-    stored = asyncio.run(storage.store_upload(upload(content, "../../ leaf.jpg", media_type)))
+    stored = storage.store_upload(upload(content, "../../ leaf.jpg", media_type))
 
     assert stored.original_filename == ".._.._ leaf.jpg"
     assert stored.media_type == media_type
@@ -69,7 +68,7 @@ def test_rejects_unsupported_empty_and_malformed_content(
 ) -> None:
     storage = AttachmentStorage(tmp_path)
     with pytest.raises(AttachmentStorageError) as caught:
-        asyncio.run(storage.store_upload(upload(content, filename, media_type)))
+        storage.store_upload(upload(content, filename, media_type))
     assert caught.value.code == code
     assert not list(storage.temporary.iterdir())
     assert not list(storage.objects.rglob("*"))
@@ -78,7 +77,7 @@ def test_rejects_unsupported_empty_and_malformed_content(
 def test_rejects_spoofed_supported_media_type(tmp_path: Path) -> None:
     storage = AttachmentStorage(tmp_path)
     with pytest.raises(AttachmentStorageError) as caught:
-        asyncio.run(storage.store_upload(upload(image_bytes("PNG"), "actually.png", "image/jpeg")))
+        storage.store_upload(upload(image_bytes("PNG"), "actually.png", "image/jpeg"))
     assert caught.value.code == "media_type_mismatch"
 
 
@@ -96,8 +95,9 @@ def test_filename_normalization_is_bounded_and_path_agnostic() -> None:
 class ChunkUpload:
     def __init__(self, remaining: int) -> None:
         self.remaining = remaining
+        self.file = self
 
-    async def read(self, size: int) -> bytes:
+    def read(self, size: int) -> bytes:
         count = min(size, self.remaining)
         self.remaining -= count
         return b"x" * count
@@ -106,17 +106,17 @@ class ChunkUpload:
 def test_stream_enforces_exact_binary_limit(tmp_path: Path) -> None:
     storage = AttachmentStorage(tmp_path)
     with storage.temporary_file() as (stream, _):
-        size, digest = asyncio.run(storage._stream(ChunkUpload(ATTACHMENT_MAX_BYTES - 1), stream))  # type: ignore[arg-type]
+        size, digest = storage._stream(ChunkUpload(ATTACHMENT_MAX_BYTES - 1), stream)  # type: ignore[arg-type]
     assert size == ATTACHMENT_MAX_BYTES - 1
     assert len(digest) == 64
 
     with storage.temporary_file() as (stream, _):
-        size, digest = asyncio.run(storage._stream(ChunkUpload(ATTACHMENT_MAX_BYTES), stream))  # type: ignore[arg-type]
+        size, digest = storage._stream(ChunkUpload(ATTACHMENT_MAX_BYTES), stream)  # type: ignore[arg-type]
     assert size == ATTACHMENT_MAX_BYTES
     assert len(digest) == 64
 
     with storage.temporary_file() as (stream, _), pytest.raises(AttachmentStorageError) as caught:
-        asyncio.run(storage._stream(ChunkUpload(ATTACHMENT_MAX_BYTES + 1), stream))  # type: ignore[arg-type]
+        storage._stream(ChunkUpload(ATTACHMENT_MAX_BYTES + 1), stream)  # type: ignore[arg-type]
     assert caught.value.code == "attachment_too_large"
     assert not list(storage.temporary.iterdir())
 
@@ -182,7 +182,7 @@ def test_write_and_rename_failures_leave_no_temporary_file(tmp_path: Path) -> No
         patch("florabase.attachments.storage.os.replace", side_effect=OSError("disk")),
         pytest.raises(AttachmentStorageError) as caught,
     ):
-        asyncio.run(storage.store_upload(image))
+        storage.store_upload(image)
     assert caught.value.code == "attachment_storage_write_failed"
     assert not list(storage.temporary.iterdir())
 
@@ -199,12 +199,12 @@ def test_database_failure_cleans_finalized_file(tmp_path: Path) -> None:
         final_path,
     )
     storage = MagicMock()
-    storage.store_upload = AsyncMock(return_value=stored)
+    storage.store_upload = MagicMock(return_value=stored)
     database = MagicMock()
     database.commit.side_effect = RuntimeError("database failed")
 
     with pytest.raises(AttachmentOperationError) as caught:
-        asyncio.run(create_attachment(database, storage, upload(b"image", "leaf.png", "image/png")))
+        create_attachment(database, storage, upload(b"image", "leaf.png", "image/png"))
     assert caught.value.code == "attachment_metadata_write_failed"
     assert not final_path.exists()
     database.rollback.assert_called_once()

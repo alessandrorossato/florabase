@@ -1,7 +1,6 @@
-import asyncio
 from datetime import UTC, datetime
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import MagicMock
 from uuid import uuid7
 
 import pytest
@@ -80,21 +79,19 @@ def test_list_create_and_upload_routes(monkeypatch: pytest.MonkeyPatch) -> None:
     listed = api.list_collection_photos("plant", target_id, actor, database)
     assert [item.kind for item in listed] == ["local", "external"]
 
-    upload = AsyncMock(return_value=local)
+    upload = MagicMock(return_value=local)
     monkeypatch.setattr(api, "upload_local_photo", upload)
     response = Response()
-    result = asyncio.run(
-        api.upload_collection_photo(
-            "plant",
-            target_id,
-            response,
-            actor,
-            database,
-            MagicMock(),
-            MagicMock(spec=UploadFile),
-            " caption ",
-            " credit ",
-        )
+    result = api.upload_collection_photo(
+        "plant",
+        target_id,
+        response,
+        actor,
+        database,
+        MagicMock(),
+        MagicMock(spec=UploadFile),
+        " caption ",
+        " credit ",
     )
     assert result.id == local.id
     assert response.headers["location"].endswith(str(local.id))
@@ -276,23 +273,17 @@ def test_photo_upload_validation_and_storage_errors_are_normalized(
     actor, database, storage, response = MagicMock(owner=True), MagicMock(), MagicMock(), Response()
     file = MagicMock(spec=UploadFile)
     with pytest.raises(HTTPException) as invalid:
-        asyncio.run(
-            api.upload_collection_photo(
-                "plant", target_id, response, actor, database, storage, file, "x" * 2001
-            )
+        api.upload_collection_photo(
+            "plant", target_id, response, actor, database, storage, file, "x" * 2001
         )
     assert invalid.value.status_code == 422
 
-    async def fail(*_args: object) -> None:
+    def fail(*_args: object) -> None:
         raise AttachmentStorageError("invalid_image", "unsupported image")
 
     monkeypatch.setattr(api, "upload_local_photo", fail)
     with pytest.raises(HTTPException) as failed_upload:
-        asyncio.run(
-            api.upload_collection_photo(
-                "plant", target_id, response, actor, database, storage, file
-            )
-        )
+        api.upload_collection_photo("plant", target_id, response, actor, database, storage, file)
     assert failed_upload.value.status_code == 422
 
 
@@ -308,18 +299,16 @@ def test_identity_cover_routes_are_narrow_and_normalized(
     assert api.get_botanical_identity_cover_image(identity_id, actor, database) is None
 
     local = local_response()
-    local_upload = AsyncMock(return_value=local)
+    local_upload = MagicMock(return_value=local)
     monkeypatch.setattr(api, "set_local_identity_cover", local_upload)
     response = Response()
-    created = asyncio.run(
-        api.set_local_botanical_identity_cover_image(
-            identity_id,
-            response,
-            actor,
-            database,
-            storage,
-            MagicMock(spec=UploadFile),
-        )
+    created = api.set_local_botanical_identity_cover_image(
+        identity_id,
+        response,
+        actor,
+        database,
+        storage,
+        MagicMock(spec=UploadFile),
     )
     assert created.kind == "local"
     assert response.headers["location"].endswith("/cover-image")

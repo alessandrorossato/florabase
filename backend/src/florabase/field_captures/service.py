@@ -492,10 +492,10 @@ def create_field_capture(
     return response
 
 
-async def _read_bounded_upload(upload: UploadFile, max_bytes: int) -> bytes:
+def _read_bounded_upload(upload: UploadFile, max_bytes: int) -> bytes:
     buffer = bytearray()
     try:
-        while chunk := await upload.read(_UPLOAD_CHUNK_SIZE):
+        while chunk := upload.file.read(_UPLOAD_CHUNK_SIZE):
             if len(buffer) + len(chunk) > max_bytes:
                 raise AttachmentStorageError(
                     "attachment_too_large",
@@ -503,7 +503,7 @@ async def _read_bounded_upload(upload: UploadFile, max_bytes: int) -> bytes:
                 )
             buffer.extend(chunk)
     finally:
-        await upload.close()
+        upload.file.close()
     if not buffer:
         raise AttachmentStorageError("empty_attachment", "Attachment content must not be empty")
     return bytes(buffer)
@@ -554,7 +554,7 @@ def _create_stripped_photo_asset(
         raise
 
 
-async def attach_field_capture_photo(
+def attach_field_capture_photo(
     database: Session,
     storage: AttachmentStorage,
     *,
@@ -579,10 +579,10 @@ async def attach_field_capture_photo(
     )
     if row is None or row.record_kind == "draft":
         # Ruling #4: 404 for unknown, foreign, or draft-create ledger rows.
-        await upload.close()
+        upload.file.close()
         raise FieldCaptureError(404, "field_capture_not_found", "Field capture not found.")
 
-    raw_bytes = await _read_bounded_upload(upload, storage.max_bytes)
+    raw_bytes = _read_bounded_upload(upload, storage.max_bytes)
     raw_sha256 = hashlib.sha256(raw_bytes).hexdigest()
 
     if row.photo_link_id is not None:
@@ -791,7 +791,7 @@ def create_field_capture_draft(
     return response
 
 
-async def attach_field_capture_draft_photo(
+def attach_field_capture_draft_photo(
     database: Session,
     storage: AttachmentStorage,
     *,
@@ -810,19 +810,19 @@ async def attach_field_capture_draft_photo(
     )
     draft = database.scalar(statement.with_for_update().execution_options(populate_existing=True))
     if draft is None:
-        await upload.close()
+        upload.file.close()
         raise FieldCaptureError(
             404, "field_capture_draft_not_found", "Field capture draft not found."
         )
     if draft.status != "open":
-        await upload.close()
+        upload.file.close()
         raise FieldCaptureError(
             409,
             "draft_not_open",
             "This field capture draft has already been completed or discarded.",
         )
 
-    raw_bytes = await _read_bounded_upload(upload, storage.max_bytes)
+    raw_bytes = _read_bounded_upload(upload, storage.max_bytes)
     raw_sha256 = hashlib.sha256(raw_bytes).hexdigest()
 
     ledger = database.scalar(

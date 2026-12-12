@@ -83,7 +83,7 @@ def _active(database: Session, attachment_id: UUID) -> Attachment:
     status_code=status.HTTP_201_CREATED,
     operation_id="createAttachment",
 )
-async def create(
+def create(
     response: Response,
     file: Annotated[UploadFile, File(description="JPEG, PNG, or WebP attachment")],
     actor: Annotated[AuthenticatedActor, Depends(require_csrf)],
@@ -92,7 +92,7 @@ async def create(
 ) -> AttachmentResponse:
     require_owner(actor)
     try:
-        attachment = await create_attachment(database, storage, file)
+        attachment = create_attachment(database, storage, file)
     except (AttachmentStorageError, AttachmentOperationError) as error:
         raise _http_error(error) from error
     response.headers["Location"] = f"/api/v1/attachments/{attachment.id}"

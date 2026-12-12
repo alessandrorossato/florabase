@@ -490,7 +490,7 @@ def next_order(database: Session, target: MediaTarget, target_id: UUID) -> int:
     return int(value) + 1 if value is not None else 0
 
 
-async def upload_asset(
+def upload_asset(
     database: Session,
     storage: AttachmentStorage,
     upload: UploadFile,
@@ -502,7 +502,7 @@ async def upload_asset(
     commit: bool = True,
 ) -> MediaAsset:
     order = next_order(database, target, target_id) if target and target_id else 0
-    stored = await storage.store_upload(upload)
+    stored = storage.store_upload(upload)
     attachment = Attachment(
         id=uuid7(),
         storage_key=stored.storage_key,

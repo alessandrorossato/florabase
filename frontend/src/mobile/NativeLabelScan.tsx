@@ -28,6 +28,7 @@ import {
   cleanupCapturedPhotoIfNative,
   validateImageFile,
 } from "../photos/imageValidation";
+import { resizePhoto } from "../photos/resizePhoto";
 import { rejectionMessage } from "./incomingShare";
 import {
   openAppSettings,
@@ -284,6 +285,8 @@ export function NativeScanLayer({
           error: null,
         };
 
+  const [preparingPhoto, setPreparingPhoto] = useState(false);
+
   function clearStagedPhoto(cleanupFile = true) {
     if (cleanupFile && activePhoto.file) {
       cleanupCapturedPhotoIfNative(activePhoto.file);
@@ -401,6 +404,10 @@ export function NativeScanLayer({
               serverHost: serverHost(),
             })}
           </p>
+        ) : preparingPhoto ? (
+          <p className="field-help" role="status">
+            {t("nativeLabelScan.preparingPhoto")}
+          </p>
         ) : activePhoto.file ? (
           <div className="wb-record__group">
             <p className="field-help">
@@ -512,36 +519,46 @@ export function NativeScanLayer({
                   tabIndex={-1}
                   aria-label={t("nativeLabelScan.takePhoto")}
                   onChange={(event) => {
-                    const picked = event.currentTarget.files?.[0];
-                    if (!picked) return;
-                    const check = validateImageFile(picked);
-                    if (!check.ok) {
-                      cleanupCapturedPhotoIfNative(picked);
-                      event.currentTarget.value = "";
+                    const input = event.currentTarget;
+                    void (async () => {
+                      const chosen = input.files?.[0];
+                      if (!chosen) return;
+                      setPreparingPhoto(true);
+                      let picked: File;
+                      try {
+                        picked = await resizePhoto(chosen);
+                      } finally {
+                        setPreparingPhoto(false);
+                      }
+                      const check = validateImageFile(picked);
+                      if (!check.ok) {
+                        cleanupCapturedPhotoIfNative(picked);
+                        input.value = "";
+                        setPhotoState({
+                          route: session.route,
+                          file: null,
+                          caption: "",
+                          saving: false,
+                          saved: false,
+                          error: rejectionMessage(
+                            check.reason === "too_large"
+                              ? "too_large"
+                              : check.reason === "unsupported_type"
+                                ? "unsupported_format"
+                                : "unreadable",
+                          ),
+                        });
+                        return;
+                      }
                       setPhotoState({
                         route: session.route,
-                        file: null,
+                        file: picked,
                         caption: "",
                         saving: false,
                         saved: false,
-                        error: rejectionMessage(
-                          check.reason === "too_large"
-                            ? "too_large"
-                            : check.reason === "unsupported_type"
-                              ? "unsupported_format"
-                              : "unreadable",
-                        ),
+                        error: null,
                       });
-                      return;
-                    }
-                    setPhotoState({
-                      route: session.route,
-                      file: picked,
-                      caption: "",
-                      saving: false,
-                      saved: false,
-                      error: null,
-                    });
+                    })();
                   }}
                 />
               </>

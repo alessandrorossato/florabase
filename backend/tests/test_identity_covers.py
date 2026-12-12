@@ -1,8 +1,7 @@
-import asyncio
 import io
 from datetime import UTC, datetime
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import MagicMock
 from uuid import uuid7
 
 import pytest
@@ -159,11 +158,9 @@ def test_local_replacement_retains_former_media(
     new_file = attachment()
     new_cover = cover(mode="local", owned_attachment=new_file)
     database.get.return_value = new_file
-    monkeypatch.setattr(media, "upload_asset", AsyncMock(return_value=new_cover.media_asset))
-    result = asyncio.run(
-        set_local_identity_cover(
-            database, storage, existing.botanical_identity_id, MagicMock(spec=UploadFile)
-        )
+    monkeypatch.setattr(media, "upload_asset", MagicMock(return_value=new_cover.media_asset))
+    result = set_local_identity_cover(
+        database, storage, existing.botanical_identity_id, MagicMock(spec=UploadFile)
     )
     assert result.kind == "local"
     assert existing.media_asset is not former_asset
@@ -260,10 +257,8 @@ def test_new_local_and_external_covers_create_one_current_reference(
     stored_file = attachment()
     database.get.return_value = stored_file
     new_cover = cover(mode="local", owned_attachment=stored_file)
-    monkeypatch.setattr(media, "upload_asset", AsyncMock(return_value=new_cover.media_asset))
-    local = asyncio.run(
-        set_local_identity_cover(database, storage, uuid7(), MagicMock(spec=UploadFile))
-    )
+    monkeypatch.setattr(media, "upload_asset", MagicMock(return_value=new_cover.media_asset))
+    local = set_local_identity_cover(database, storage, uuid7(), MagicMock(spec=UploadFile))
     assert local.kind == "local"
     database.add.assert_called_once()
     database.reset_mock()
@@ -283,11 +278,9 @@ def test_cover_write_failure_rolls_back_and_cleans_only_new_upload(
     stored_file = attachment()
     database.get.return_value = stored_file
     new_cover = cover(mode="local", owned_attachment=stored_file)
-    monkeypatch.setattr(media, "upload_asset", AsyncMock(return_value=new_cover.media_asset))
+    monkeypatch.setattr(media, "upload_asset", MagicMock(return_value=new_cover.media_asset))
     with pytest.raises(CollectionPhotoError, match="Could not save the local cover"):
-        asyncio.run(
-            set_local_identity_cover(database, storage, uuid7(), MagicMock(spec=UploadFile))
-        )
+        set_local_identity_cover(database, storage, uuid7(), MagicMock(spec=UploadFile))
     database.rollback.assert_called_once()
     storage.delete_file.assert_called_once_with(stored_file.storage_key)
     database.reset_mock()

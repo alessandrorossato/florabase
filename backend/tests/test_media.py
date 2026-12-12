@@ -1,10 +1,9 @@
-import asyncio
 from collections.abc import Callable
 from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import MagicMock
 from uuid import uuid7
 
 import pytest
@@ -267,17 +266,15 @@ def test_local_upload_is_atomic_and_failure_cleans_only_new_file(
     create = MagicMock()
     monkeypatch.setattr(service, "create_link", create)
     monkeypatch.setattr(service, "next_order", lambda *_args: 5)
-    row = asyncio.run(
-        service.upload_asset(
-            database,
-            storage,
-            upload(),
-            AssetMetadataWrite(),
-            target="plant",
-            target_id=uuid7(),
-            caption="Context",
-            commit=False,
-        )
+    row = service.upload_asset(
+        database,
+        storage,
+        upload(),
+        AssetMetadataWrite(),
+        target="plant",
+        target_id=uuid7(),
+        caption="Context",
+        commit=False,
     )
     assert row.width == 640
     assert row.height == 320
@@ -286,7 +283,7 @@ def test_local_upload_is_atomic_and_failure_cleans_only_new_file(
     assert len(list(storage.objects.glob("*/*"))) == 1
     database.commit.side_effect = SQLAlchemyError("offline")
     with pytest.raises(SQLAlchemyError):
-        asyncio.run(service.upload_asset(database, storage, upload(), AssetMetadataWrite()))
+        service.upload_asset(database, storage, upload(), AssetMetadataWrite())
     assert len(list(storage.objects.glob("*/*"))) == 1
     database.rollback.assert_called_once()
 
@@ -466,21 +463,19 @@ def test_upload_api_validation_and_write_errors(monkeypatch: pytest.MonkeyPatch)
     row = asset()
     response = service.asset_response(row, None, 0, 0)
     upload = MagicMock(spec=UploadFile)
-    monkeypatch.setattr(service, "upload_asset", AsyncMock(return_value=row))
+    monkeypatch.setattr(service, "upload_asset", MagicMock(return_value=row))
     monkeypatch.setattr(service, "read_asset", lambda *_args: response)
-    assert (
-        asyncio.run(api.upload_media(database, storage, actor, upload, "Title", None)) is response
-    )
+    assert api.upload_media(database, storage, actor, upload, "Title", None) is response
     with pytest.raises(HTTPException) as invalid:
-        asyncio.run(api.upload_media(database, storage, actor, upload, "a" * 2001, None))
+        api.upload_media(database, storage, actor, upload, "a" * 2001, None)
     assert invalid.value.status_code == 422
     for error in (
         AttachmentStorageError("unsupported_image_type", "Invalid image"),
         SQLAlchemyError("offline"),
     ):
-        monkeypatch.setattr(service, "upload_asset", AsyncMock(side_effect=error))
+        monkeypatch.setattr(service, "upload_asset", MagicMock(side_effect=error))
         with pytest.raises(HTTPException):
-            asyncio.run(api.upload_media(database, storage, actor, upload, None, None))
+            api.upload_media(database, storage, actor, upload, None, None)
     for error in (
         AttachmentStorageError("attachment_delete_failed", "Failed"),
         SQLAlchemyError("offline"),

@@ -575,7 +575,8 @@
         "backend/tests/test_attachment_configuration.py",
         "backend/tests/test_attachment_model.py",
         "backend/tests/test_attachment_service.py",
-        "backend/tests/test_attachment_storage.py"
+        "backend/tests/test_attachment_storage.py",
+        "backend/tests/test_upload_event_loop.py"
       ],
       "integration": [
         "backend/tests/integration/test_attachment_api.py",
