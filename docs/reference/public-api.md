@@ -39,7 +39,8 @@ Tokens need no CSRF header and no `Origin`. A token:
 - cannot be created on a public read-only demo instance.
 
 Failed token lookups back off per client address in the same way as failed sign-ins (`429` with
-`Retry-After`); a valid token is always accepted, even while bad ones are backing off. A missing, wrong, revoked or expired token answers `401` with
+`Retry-After`); a valid token is always accepted, even while bad ones are backing off. The
+back-off limits noise and database writes, not guessing: tokens carry 256 random bits. A missing, wrong, revoked or expired token answers `401` with
 `WWW-Authenticate: Bearer`.
 
 ## Stable operations
