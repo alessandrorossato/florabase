@@ -1922,6 +1922,25 @@
       "status": "planned"
     },
     {
+      "id": "ENRICHMENT-005",
+      "category": "enrichment",
+      "description": "Automatic enrichment from a pluggable source registry: saving a botanical identity runs every active source (local WFO and WCVP first) that fills only empty fields and links only deterministic matches, stores each source's outcome per identity, and offers a Sources panel, per-record exclusions and per-source switches in Settings (ADR 0022)",
+      "acceptance_criteria": [
+        "Creating a botanical identity commits it first and then runs the enabled, non-excluded sources in registry order (WFO, then WCVP native range and profile origin); a failing source is recorded as failed and never undoes the identity or stops the next source",
+        "Only deterministic results are applied and only to empty values: exact accepted WFO matches, a cultivar's exact accepted species, the single accepted name among exact homonyms, WCVP links the classifier marks auto-eligible, and empty native ranges and origin; everything else is stored as needs_review or not_found with a plain reason that Taxonomy Needs review shows",
+        "GET/POST/PUT /api/v1/botanical-identities/{id}/enrichment-sources (state, refresh, per-record exclusion) and GET/PUT /api/v1/enrichment-sources (switches with dataset availability) are owner-gated where they write, internal to API-001, and exclusions are honoured by refresh, catalogue add and Recheck all",
+        "The identity Reference tab shows one line per source (linked, not found, to review, not available with the missing dataset, excluded, switched off), a species-level note for cultivars, one Refresh all sources action and closed-by-default advanced options; Settings -> Data sources lists the automatic sources with their switches",
+        "Migration 20261212_0059 adds enrichment_source_states (identity FK cascade, regex-checked source keys so new sources need no migration) and application_settings.disabled_enrichment_sources; the state table is exported"
+      ],
+      "dependencies": [
+        "CATALOG-001",
+        "TAXONOMY-004",
+        "BOTANY-003"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "TAXONOMY-001",
       "category": "taxonomy",
       "description": "Add assisted accepted-name reconciliation / correction for BotanicalIdentity",

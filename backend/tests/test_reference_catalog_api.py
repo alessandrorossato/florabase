@@ -8,6 +8,7 @@ from typing import Any, cast
 from unittest.mock import MagicMock, patch
 from uuid import uuid7
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 from test_reference_catalog_browse import (
@@ -191,6 +192,11 @@ def test_catalog_api_routes_errors_and_validation(tmp_path: Path) -> None:
     finally:
         app.dependency_overrides.clear()
         cast(Any, cache.clear_family_genera_cache)()
+
+
+@pytest.fixture(autouse=True)
+def _all_sources_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("florabase.reference_catalog.bulk.disabled_keys", lambda _db: set())
 
 
 def _mock_unit_db() -> MagicMock:

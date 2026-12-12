@@ -66,6 +66,22 @@ to the manual proposal rule ([ADR 0016](../decisions/0016-catalog-auto-enrichmen
 - Every link or applied range can be undone at any time with the standard **Unlink WFO**, **Unlink
   WCVP**, and **Native range** removal controls.
 
+## Automatic sources when you add an identity
+
+When you save a new botanical identity, Florabase looks it up in every active source on its own:
+first World Flora Online (accepted name and classification), then Kew WCVP (native range and
+origin). It fills only empty fields and links only certain matches. A cultivar is linked to its
+species, and when several names match but only one is accepted, that one is used.
+
+Anything doubtful (two accepted names, a synonym, a spelling that is close but not equal) is not
+applied: the identity appears in **Taxonomy → Needs review** with the reason in plain words.
+
+On the identity's **Reference** tab, **Sources** shows one line per source: linked, not found, to
+review, not available (the dataset is not loaded yet), or excluded. **Refresh all sources** runs
+them again. Under **Advanced options** you can exclude a source for that record only; refreshes
+and Recheck all then leave it alone. **Settings → Data sources → Automatic sources** switches a
+source off for the whole collection.
+
 ## Upgrading the local Kew WCVP index (`BOTANY-003`)
 
 To store `geographic_area`, `lifeform_description`, and `climate_description`, Florabase extends

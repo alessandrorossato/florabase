@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Sequence
 from typing import Annotated, NoReturn
 from uuid import UUID
@@ -63,11 +64,14 @@ from florabase.collection_views.schemas import BotanicalIdentityCollectionRespon
 from florabase.collection_views.service import botanical_identity_collection
 from florabase.core.config import Settings, get_settings
 from florabase.db.session import get_database_session
+from florabase.enrichment_sources.registry import RunContext
+from florabase.enrichment_sources.service import run_sources
 from florabase.native_range_enrichment.model import WcvpLink
 from florabase.native_range_enrichment.source import WcvpSource
 from florabase.taxonomy.model import WfoLink
 from florabase.taxonomy.source import WfoSource
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/botanical-identities", tags=["botanical identities"])
 
 
@@ -296,6 +300,8 @@ def create(
     response: Response,
     actor: Annotated[AuthenticatedActor, Depends(require_csrf)],
     database: Annotated[Session, Depends(get_database_session, scope="function")],
+    wfo: Annotated[WfoSource, Depends(wfo_source_dependency)],
+    wcvp: Annotated[WcvpSource, Depends(wcvp_v16_source_dependency)],
 ) -> BotanicalIdentityResponse:
     require_owner(actor)
     try:
@@ -305,6 +311,13 @@ def create(
             status_code=status.HTTP_409_CONFLICT,
             detail=_conflict_detail(error.existing_id),
         ) from error
+    # ENRICHMENT-005: the identity is saved first; sources then fill only what is empty.
+    database.commit()
+    try:
+        run_sources(RunContext(database, actor, wfo, wcvp), botanical_identity.id)
+    except Exception:
+        database.rollback()
+        logger.exception("Automatic enrichment failed for identity %s", botanical_identity.id)
     response.headers["Location"] = f"/api/v1/botanical-identities/{botanical_identity.id}"
     return BotanicalIdentityResponse.from_model(
         botanical_identity,

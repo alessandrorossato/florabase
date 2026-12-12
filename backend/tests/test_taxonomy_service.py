@@ -28,11 +28,14 @@ class Database:
     def __init__(self, rows: list[tuple[object, ...]] | None = None) -> None:
         self.rows = rows or []
         self.links: list[WfoLink] = []
+        self.reasons: list[tuple[object, ...]] = []
         self.identity: BotanicalIdentity | None = None
         self.added: list[object] = []
         self.deleted: list[object] = []
 
-    def execute(self, _statement: object) -> Result:
+    def execute(self, statement: object) -> Result:
+        if "enrichment_source_states" in str(statement):
+            return Result(self.reasons)
         return Result(self.rows)
 
     def scalars(self, _statement: object) -> list[WfoLink]:
@@ -163,6 +166,11 @@ def test_tree_projects_confirmed_and_unresolved_links_and_enforces_bound(
     assert tree.unresolved == 1
     assert tree.identities[0].classification_ids[-1] == SPECIES
     assert tree.identities[1].unresolved_reason == "Not linked to taxonomy source"
+    # ENRICHMENT-005: a stored automatic-run reason replaces the generic one.
+    database.reasons = [(no_link.id, "Two homonyms match this name.")]
+    stored = service.tree(as_session(database), source)
+    assert stored.identities[1].unresolved_reason == "Two homonyms match this name."
+    database.reasons = []
     detail = service.node_detail(tree, FAMILY)
     assert len(detail.identities) == 1
     with pytest.raises(service.TaxonomyNotFoundError):

@@ -389,9 +389,9 @@ def test_recheck_all_outcomes_apply_and_never_invariants(
             "total": 10,
             "ok": 1,
             "refresh": 1,
-            "link": 1,
+            "link": 2,
             "wcvp": 2,
-            "review": 5,
+            "review": 4,
         }
         review_by_id = {item["identity_id"]: item for item in body["review_items"]}
         assert str(id_syn.id) in review_by_id
@@ -399,7 +399,8 @@ def test_recheck_all_outcomes_apply_and_never_invariants(
         assert str(id_hom.id) in review_by_id
         assert "homonym" in review_by_id[str(id_hom.id)]["reason_sentence"].lower()
         assert len(review_by_id[str(id_hom.id)]["candidates"]) == 2
-        assert str(id_cult.id) in review_by_id
+        # ENRICHMENT-005: a cultivar links to its exact accepted species.
+        assert str(id_cult.id) not in review_by_id
         assert str(id_nomatch.id) in review_by_id
         assert str(id_golden.id) in review_by_id
         assert str(id_unrep.id) not in review_by_id
@@ -433,11 +434,11 @@ def test_recheck_all_outcomes_apply_and_never_invariants(
             headers=write_headers,
         )
         assert app_status == 200
-        assert app_body["applied"] == 4
+        assert app_body["applied"] == 5
         assert app_body["skipped_changed"] == 0
         assert app_body["failed"] == 0
         # Q3: newly linked id_link is WCVP auto-eligible!
-        assert app_body["wcvp_follow_up_count"] == 1
+        assert app_body["wcvp_follow_up_count"] == 2
 
         with Session(bind=database_connection, join_transaction_mode="create_savepoint") as verify:
             # Q2: refresh preserved method="catalog_selection" and added last_recheck
@@ -476,6 +477,9 @@ def test_recheck_all_outcomes_apply_and_never_invariants(
             fresh_cult = verify.get(BotanicalIdentity, id_cult.id)
             assert fresh_cult is not None
             assert fresh_cult.cultivar_name == "Fastigiata"
+            cultivar_link = verify.get(WfoLink, id_cult.id)
+            assert cultivar_link is not None
+            assert cultivar_link.external_id == SP_LINK_EXACT
             assert verify.get(WfoLink, id_ok.id) is not None
             # R1: Synthetic golden was never linked
             assert verify.get(WfoLink, id_golden.id) is None

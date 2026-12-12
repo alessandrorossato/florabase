@@ -74,10 +74,10 @@
           "provenance.without_coordinates": 1
         },
         "baseline": {
-          "schema_revision": "20261212_0058",
+          "schema_revision": "20261212_0059",
           "volume": 12,
           "plan_sha256": "5afd6ffe46fce10ac62b1ef1233c9944d8c206bef9d407ce4396b5e6ce64b0d7",
-          "canonical_sha256": "39d8d57e96e801b1f40b2680de045c0eced04e916fcd1618039d0efdb257b588",
+          "canonical_sha256": "7a9ca040a0290f002e738e122e62291931b7038140a0be76b5ae73265b44512e",
           "media_files": 3,
           "media_sha256": "d3583210516d857e6f7c8c8c78a2c3e051d8fe31d001bb0f420c226bc5b39f6e",
           "scenario_keys_sha256": "e7d0d666d58604b23a8d3a8d8cd661b839265743501ad742225c3998a9ec7ffa",
@@ -92,7 +92,7 @@
             },
             "application_settings": {
               "rows": 1,
-              "sha256": "895c805d42a0ad9c597dbbd2ac892d3e6dbf88c85601545ce58dd00033ae9067"
+              "sha256": "ec74dea3769f0450fe8fcd83e02a3b96093e807bef10ba1165ecf5779ed2b09f"
             },
             "attachments": {
               "rows": 3,
@@ -143,6 +143,10 @@
               "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
             },
             "event_measurement_corrections": {
+              "rows": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "enrichment_source_states": {
               "rows": 0,
               "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
             },
@@ -434,10 +438,10 @@
           "taxonomy.unresolved": 84
         },
         "baseline": {
-          "schema_revision": "20261212_0058",
+          "schema_revision": "20261212_0059",
           "volume": 420,
           "plan_sha256": "8a1da67623c1f9c77071cf39e9bd0346a72483fa2a71cf5f1438877eb81c8c3f",
-          "canonical_sha256": "43bd26f5b82bd0c6e96dfd3859991146a24d171146499db649f6122ee5dfa871",
+          "canonical_sha256": "e8ec9265375e10606878d93a3f6c0219c5d6b45567370170502dbc103b833818",
           "media_files": 34,
           "media_sha256": "50894e8a2283bf88349875824e1d3615d70d15be2ff43f708038c72a715afb93",
           "scenario_keys_sha256": "f72fe62a3ec0bc139a4f6d18ba730e5218467d8a8fc98699214b38cfc5001971",
@@ -452,7 +456,7 @@
             },
             "application_settings": {
               "rows": 1,
-              "sha256": "895c805d42a0ad9c597dbbd2ac892d3e6dbf88c85601545ce58dd00033ae9067"
+              "sha256": "ec74dea3769f0450fe8fcd83e02a3b96093e807bef10ba1165ecf5779ed2b09f"
             },
             "attachments": {
               "rows": 32,
@@ -505,6 +509,10 @@
             "event_measurement_corrections": {
               "rows": 1,
               "sha256": "d0d6d117d30c511668dbc1b740294f71acab245cd3171dc1e3cfe0628c54889f"
+            },
+            "enrichment_source_states": {
+              "rows": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
             },
             "events": {
               "rows": 851,

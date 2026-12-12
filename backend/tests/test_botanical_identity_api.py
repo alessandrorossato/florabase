@@ -67,9 +67,22 @@ def test_botanical_identity_api_success_paths(monkeypatch: pytest.MonkeyPatch) -
     )
 
     monkeypatch.setattr(api, "create_botanical_identity", lambda _database, _payload: item)
+    enriched: list[object] = []
+    monkeypatch.setattr(
+        api, "run_sources", lambda _context, identity_id: enriched.append(identity_id)
+    )
+    settings = cast(Any, SimpleNamespace())
     response = Response()
-    assert api.create(payload, response, actor, database).id == item.id
+    assert api.create(payload, response, actor, database, settings, settings).id == item.id
     assert response.headers["location"].endswith(str(item.id))
+    assert enriched == [item.id]
+
+    def failing_sources(_context: object, _identity_id: object) -> None:
+        raise RuntimeError("source down")
+
+    # Enrichment never undoes a saved identity.
+    monkeypatch.setattr(api, "run_sources", failing_sources)
+    assert api.create(payload, Response(), actor, database, settings, settings).id == item.id
 
     monkeypatch.setattr(api, "get_botanical_identity", lambda _database, _id: item)
     assert api.read(item.id, actor, database).id == item.id
@@ -111,7 +124,7 @@ def test_botanical_identity_api_translates_failures(monkeypatch: pytest.MonkeyPa
         lambda _database, _payload: (_ for _ in ()).throw(BotanicalIdentityConflictError(item.id)),
     )
     with pytest.raises(HTTPException) as create_conflict:
-        api.create(payload, Response(), actor, database)
+        api.create(payload, Response(), actor, database, cast(Any, None), cast(Any, None))
     assert create_conflict.value.status_code == 409
 
     monkeypatch.setattr(api, "get_botanical_identity", lambda _database, _id: item)
@@ -148,7 +161,14 @@ def test_botanical_identity_api_translates_failures(monkeypatch: pytest.MonkeyPa
     )
 
     with pytest.raises(HTTPException) as forbidden:
-        api.create(payload, Response(), cast(Any, SimpleNamespace(owner=False)), database)
+        api.create(
+            payload,
+            Response(),
+            cast(Any, SimpleNamespace(owner=False)),
+            database,
+            cast(Any, None),
+            cast(Any, None),
+        )
     assert forbidden.value.status_code == 403
 
     monkeypatch.setattr(

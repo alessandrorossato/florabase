@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid7
 
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from florabase.botanical_identities.model import BotanicalIdentity
@@ -116,8 +116,24 @@ def confirm(
         evidence_payload.pop("last_recheck", None)
     link.evidence = evidence_payload
     link.confirmed_at = datetime.now(UTC)
+    _mark_wfo_source_linked(database, identity_id)
     database.flush()
     return link_response(link, identity)
+
+
+def _mark_wfo_source_linked(database: Session, identity_id: UUID) -> None:
+    """A confirmed link settles any stored automatic WFO review (ENRICHMENT-005)."""
+    from florabase.enrichment_sources.model import EnrichmentSourceState
+
+    database.execute(
+        update(EnrichmentSourceState)
+        .where(
+            EnrichmentSourceState.identity_id == identity_id,
+            EnrichmentSourceState.source_key == "wfo",
+            EnrichmentSourceState.status != "linked",
+        )
+        .values(status="linked", reason_code=None, reason=None)
+    )
 
 
 def unlink(database: Session, identity_id: UUID, version: UUID) -> None:
@@ -235,6 +251,8 @@ def tree(
         if local
         else {}
     )
+    # ENRICHMENT-005: the automatic WFO run stores a plain reason ("cultivar", "synonym of …").
+    reasons = _stored_wfo_reasons(database, [i for i in local if i not in links])
     metadata: WfoMetadata | None = None
     nodes: dict[str, WfoTaxon] = {}
     message: str | None = None
@@ -245,7 +263,9 @@ def tree(
         for identity in identities:
             link = links.get(identity.id)
             if link is None:
-                identity.unresolved_reason = "Not linked to taxonomy source"
+                identity.unresolved_reason = reasons.get(
+                    identity.id, "Not linked to taxonomy source"
+                )
                 continue
             identity.source_taxon_id = link.external_id
             try:
@@ -291,6 +311,22 @@ def tree(
     if include_covers and result.identities:
         add_covers(database, result.identities)
     return result
+
+
+def _stored_wfo_reasons(database: Session, identity_ids: list[UUID]) -> dict[UUID, str]:
+    from florabase.enrichment_sources.model import EnrichmentSourceState
+
+    if not identity_ids:
+        return {}
+    rows = database.execute(
+        select(EnrichmentSourceState.identity_id, EnrichmentSourceState.reason).where(
+            EnrichmentSourceState.identity_id.in_(identity_ids),
+            EnrichmentSourceState.source_key == "wfo",
+            EnrichmentSourceState.status.in_(("needs_review", "not_found")),
+            EnrichmentSourceState.reason.is_not(None),
+        )
+    )
+    return {identity_id: reason for identity_id, reason in rows.all() if reason}
 
 
 def add_covers(database: Session, identities: list[TaxonomyIdentity]) -> None:
