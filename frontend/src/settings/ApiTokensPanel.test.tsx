@@ -50,7 +50,7 @@ test("Account lists API tokens, shows a new secret once, warns about never, and 
       return Promise.resolve(json({ csrf_token: "csrf-web" }));
     if (path.endsWith("/auth/tokens") && init?.method === "POST") {
       expect(new Headers(init.headers).get("X-CSRF-Token")).toBe("csrf-web");
-      created.body = JSON.parse(String(init.body));
+      created.body = JSON.parse(init.body as string);
       const item = {
         ...existing,
         id: "01900000-0000-7000-8000-000000000032",
@@ -80,8 +80,8 @@ test("Account lists API tokens, shows a new secret once, warns about never, and 
   const panel = (
     await screen.findByRole("heading", { name: "API tokens" })
   ).closest("section");
-  expect(panel).not.toBeNull();
-  const scoped = within(panel as HTMLElement);
+  if (!(panel instanceof HTMLElement)) throw new Error("API tokens panel");
+  const scoped = within(panel);
   expect(await scoped.findByText("Nightly backup")).toBeVisible();
   expect(scoped.getByText(/Never used/)).toBeVisible();
 

@@ -1156,14 +1156,17 @@
         "backend/tests/test_auth_api.py",
         "backend/tests/test_auth_reset.py",
         "backend/tests/test_auth_security.py",
-        "backend/tests/test_auth_service.py"
+        "backend/tests/test_auth_service.py",
+        "backend/tests/test_public_api_contract.py"
       ],
       "integration": [
         "backend/tests/integration/test_authentication.py",
-        "backend/tests/integration/test_device_sessions.py"
+        "backend/tests/integration/test_device_sessions.py",
+        "backend/tests/integration/test_personal_access_tokens.py"
       ],
       "frontend": [
-        "frontend/src/settings/AccountScreen.test.tsx"
+        "frontend/src/settings/AccountScreen.test.tsx",
+        "frontend/src/settings/ApiTokensPanel.test.tsx"
       ],
       "affects": []
     },

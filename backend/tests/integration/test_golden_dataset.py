@@ -393,8 +393,8 @@ def test_digest_covers_every_table_and_all_media(first: str) -> None:
         WHERE schemaname = 'public' AND tablename <> 'alembic_version'
         """,
     )
-    # Session state, plus the unmodelled constant written by the first migration.
-    excluded = {"auth_sessions", "login_throttles", "app_metadata"}
+    # Session and token state, plus the unmodelled constant written by the first migration.
+    excluded = {"auth_sessions", "login_throttles", "personal_access_tokens", "app_metadata"}
     assert set(digest["tables"]) == set(actual) - excluded
     assert digest["unresolved_uuids"] == 0
     assert digest["tables"]["harvest_seed_lot_conversions"]["rows"] == 2
@@ -575,8 +575,8 @@ def test_session_state_is_not_dataset_state(first: str) -> None:
 def test_digest_retains_every_populated_timestamp(first: str) -> None:
     """Exhaustive, so a blanket normalizer or a too-wide allowlist cannot return unnoticed."""
     runtime = pytest.importorskip("golden_dataset", reason="available in integration runner only")
-    # The whole allowlist: session state, empty because generation never logs in.
-    assert {"auth_sessions", "login_throttles"} == runtime.EXCLUDED_TABLES
+    # The whole allowlist: session and token state, empty because generation never logs in.
+    assert {"auth_sessions", "login_throttles", "personal_access_tokens"} == runtime.EXCLUDED_TABLES
     for table in runtime.EXCLUDED_TABLES:
         assert query(first, f"SELECT count(*) FROM {table}") == 0
     root = COPIES / first

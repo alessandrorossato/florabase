@@ -36,11 +36,15 @@ From 1.0.0 onward, within the 1.x series:
 - **Backups.** A paired database and media backup made by the documented procedure can be
   restored by it.
 - **CSV.** The documented [CSV import and export](../features/tools/import-export.md) columns keep their meaning.
+- **The stable API subset.** The operations listed in the
+  [stable API reference](../reference/public-api.md) keep their paths, fields, types, meanings and
+  success status codes. A 1.x release may add optional request fields, response fields,
+  operations and enum values, so clients must ignore what they do not know.
 
 ## What 1.x does not promise
 
-- **The HTTP API.** `/api/v1` is the application's own boundary between its frontend and
-  backend. It may change in any release, and outside clients are not supported.
+- **The rest of the HTTP API.** Every `/api/v1` operation outside the stable subset is the
+  application's own boundary between its frontend and backend. It may change in any release.
 - **In-place downgrades.** The documented installation procedures never migrate a database
   backwards. Returning to an earlier release means restoring the paired backup taken before
   the upgrade, with the earlier release's images, into fresh paths.
