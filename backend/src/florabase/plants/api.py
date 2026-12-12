@@ -1,12 +1,13 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from florabase.acquisitions import service as acquisitions
 from florabase.acquisitions.http import acquisition_errors
+from florabase.api.pagination import PAGINATED_LIST, PageCursor, PageLimit, paginate
 from florabase.auth.dependencies import (
     AuthenticatedActor,
     require_authenticated_actor,
@@ -135,12 +136,19 @@ def _lineage_response(database: Session, subject: LineageKey) -> LineageResponse
         ) from error
 
 
-@plants_router.get("", response_model=list[PlantResponse], operation_id="listPlants")
+@plants_router.get(
+    "", response_model=list[PlantResponse], operation_id="listPlants", responses=PAGINATED_LIST
+)
 def list_all_plants(
     _actor: Annotated[AuthenticatedActor, Depends(require_authenticated_actor)],
     database: Annotated[Session, Depends(get_database_session, scope="function")],
+    request: Request,
+    response: Response,
+    limit: PageLimit = None,
+    cursor: PageCursor = None,
 ) -> list[PlantResponse]:
-    return plant_responses(database, list_plants(database))
+    rows = plant_responses(database, list_plants(database))
+    return paginate(rows, request, response, limit, cursor)
 
 
 @plants_router.post(
@@ -324,13 +332,21 @@ def transfer_one_plant(
 
 
 @plant_groups_router.get(
-    "", response_model=list[PlantGroupResponse], operation_id="listPlantGroups"
+    "",
+    response_model=list[PlantGroupResponse],
+    operation_id="listPlantGroups",
+    responses=PAGINATED_LIST,
 )
 def list_all_plant_groups(
     _actor: Annotated[AuthenticatedActor, Depends(require_authenticated_actor)],
     database: Annotated[Session, Depends(get_database_session, scope="function")],
+    request: Request,
+    response: Response,
+    limit: PageLimit = None,
+    cursor: PageCursor = None,
 ) -> list[PlantGroupResponse]:
-    return plant_group_responses(database, list_plant_groups(database))
+    rows = plant_group_responses(database, list_plant_groups(database))
+    return paginate(rows, request, response, limit, cursor)
 
 
 @plant_groups_router.post(

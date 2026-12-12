@@ -15,6 +15,7 @@ from florabase.auth.security import token_digest
 from florabase.auth.service import bootstrap_owner, reset_owner_password, utc_now
 from florabase.core.config import CookieMode, Environment, Settings, get_settings
 from florabase.main import create_app
+from florabase.suppliers.model import Supplier
 
 pytestmark = pytest.mark.integration
 
@@ -87,9 +88,11 @@ def test_token_lifecycle_scope_and_stable_boundary(
     csrf = _login(client)
     read = _create(client, csrf, scope="read")
     write = _create(client, csrf, name="Importer", scope="read_write", expires_in_days=None)
-    assert read["token"].startswith("fbt_") and len(read["token"]) > 40
+    assert read["token"].startswith("fbt_")
+    assert len(read["token"]) > 40
     assert read["token_hint"] == read["token"][:8]
-    assert read["expires_at"] is not None and write["expires_at"] is None
+    assert read["expires_at"] is not None
+    assert write["expires_at"] is None
 
     with Session(database_engine) as database:
         row = database.scalars(
@@ -214,6 +217,58 @@ def test_demo_instance_refuses_token_creation(client: TestClient) -> None:
     response = client.post(TOKENS, json={"name": "x", "scope": "read"})
     assert response.status_code == 403
     assert client.get(TOKENS).json() == {"items": []}
+
+
+def test_stable_list_cursor_pagination_keeps_array_body_and_order(
+    client: TestClient, database_engine: Engine
+) -> None:
+    token = _create(client, _login(client), scope="read")["token"]
+    with Session(database_engine) as database, database.begin():
+        database.add_all(
+            [Supplier(name=f"Nursery {index:03d}", kind="nursery") for index in range(205)]
+        )
+    try:
+        whole = _as_token(client, "GET", "/api/v1/suppliers", token)
+        assert whole.status_code == 200
+        assert "x-next-cursor" not in whole.headers
+        expected = [row["id"] for row in whole.json()]
+        assert len(expected) == 205
+
+        seen: list[str] = []
+        path = "/api/v1/suppliers?limit=50"
+        pages = 0
+        while path:
+            page = _as_token(client, "GET", path, token)
+            assert page.status_code == 200
+            assert isinstance(page.json(), list)
+            seen += [row["id"] for row in page.json()]
+            pages += 1
+            cursor = page.headers.get("x-next-cursor")
+            if cursor is None:
+                assert "link" not in page.headers
+                break
+            assert page.headers["link"].endswith('>; rel="next"')
+            path = page.headers["link"][1 : page.headers["link"].index(">")]
+            assert f"cursor={cursor}" in path
+        assert pages == 5
+        assert seen == expected
+
+        # A deleted anchor resumes at its old position without skipping the next row.
+        first = _as_token(client, "GET", "/api/v1/suppliers?limit=10", token)
+        anchor = first.json()[-1]["id"]
+        with Session(database_engine) as database, database.begin():
+            database.execute(delete(Supplier).where(Supplier.id == anchor))
+        second = _as_token(
+            client, "GET", f"/api/v1/suppliers?cursor={first.headers['x-next-cursor']}", token
+        )
+        assert [row["id"] for row in second.json()][:1] == [expected[10]]
+        assert len(second.json()) == 50  # cursor without limit uses the default page size
+
+        assert _as_token(client, "GET", "/api/v1/suppliers?cursor=bm9wZQ", token).status_code == 400
+        assert _as_token(client, "GET", "/api/v1/suppliers?limit=201", token).status_code == 422
+    finally:
+        with database_engine.begin() as connection:
+            connection.execute(delete(Supplier))
 
 
 def test_personal_access_tokens_migration_roundtrip(database_engine: Engine) -> None:

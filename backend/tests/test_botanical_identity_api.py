@@ -6,6 +6,7 @@ from uuid import uuid7
 
 import pytest
 from fastapi import HTTPException, Response
+from support.paging import WHOLE_LIST
 
 from florabase.botanical_identities import api
 from florabase.botanical_identities.model import BotanicalIdentity
@@ -57,7 +58,7 @@ def test_botanical_identity_api_success_paths(monkeypatch: pytest.MonkeyPatch) -
             )
         ],
     )
-    listed = api.list_all(actor, database)[0]
+    listed = api.list_all(actor, database, **WHOLE_LIST)[0]
     assert listed.id == item.id
     assert listed.compact_cover_kind == "local"
     assert listed.compact_external_cover_url is None

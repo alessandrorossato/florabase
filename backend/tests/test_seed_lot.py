@@ -7,6 +7,7 @@ from uuid import UUID, uuid7
 
 import pytest
 from fastapi import HTTPException, Response
+from support.paging import WHOLE_LIST
 
 from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.geographic_places.model import GeographicPlace
@@ -193,7 +194,7 @@ def test_seed_lot_api_success_and_errors(monkeypatch: pytest.MonkeyPatch) -> Non
 
     monkeypatch.setattr(api, "list_seed_lots", lambda _: [projection])
     monkeypatch.setattr(api, "responses", lambda _database, _items: [response_model])
-    assert api.list_all(actor, database)[0].id == lot.id
+    assert api.list_all(actor, database, **WHOLE_LIST)[0].id == lot.id
 
     monkeypatch.setattr(api, "create_seed_lot", lambda _database, _payload, **_kw: lot)
     monkeypatch.setattr(api, "get_seed_lot", lambda _database, _id: projection)

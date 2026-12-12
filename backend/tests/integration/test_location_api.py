@@ -9,6 +9,7 @@ import pytest
 from sqlalchemy import Connection, Engine, func, select
 from sqlalchemy.orm import Session
 from starlette.types import Message, Receive, Scope, Send
+from support.paging import WHOLE_LIST
 
 from florabase.auth.dependencies import AuthenticatedActor, require_csrf
 from florabase.auth.model import AuthSession
@@ -577,7 +578,7 @@ def test_batched_direct_and_inclusive_usage_deep_tree_and_reparent(
         # API directory service uses exactly two queries regardless of tree depth/record count.
         event.listen(database_connection, "before_cursor_execute", capture)
         try:
-            responses = location_api.list_all(cast(Any, None), database)
+            responses = location_api.list_all(cast(Any, None), database, **WHOLE_LIST)
         finally:
             event.remove(database_connection, "before_cursor_execute", capture)
         assert len(statements) == 2

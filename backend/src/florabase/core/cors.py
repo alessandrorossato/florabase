@@ -25,7 +25,9 @@ NATIVE_APP_ALLOW_HEADERS_LOWER: frozenset[str] = frozenset(
 )
 NATIVE_APP_EXPOSE_HEADERS: tuple[str, ...] = (
     "Content-Disposition",
+    "Link",
     "Retry-After",
+    "X-Next-Cursor",
     "X-Request-ID",
 )
 
