@@ -17,6 +17,17 @@ primary `.env`. An unset or empty value selects the default. For v16, use a dedi
 directory of the cache. Keep this directory writable only by the operator. Local seals establish
 integrity within that trusted cache. Obtain indexes through Florabase's approved archive builders.
 
+DEV (`make dev-up`) treats that cache as its managed reference directory
+(`FLORABASE_REFERENCES_STATE_DIR=/app/src/.source-cache`) and defaults
+`FLORABASE_REFERENCES_SETUP=auto`, so Settings → Data sources reports the default paths as
+**ready** rather than **manual**, and a missing or legacy WCVP v16 index is rebuilt in the
+background. To stop DEV downloads, export `FLORABASE_REFERENCES_SETUP=off` in the shell (the
+primary `.env` value is ignored for DEV) and recreate DEV with `make dev-stop && make dev-up`.
+Backend reload on a `.py` save restarts an unfinished build from zero, so let the first build
+finish or turn setup off while editing code. Do not run `make dev-references-setup` while DEV is
+building. A custom path outside the cache still reports **manual**. Other workflow stacks keep
+setup off by default.
+
 Development overlays resolve the paths within their own source bind. A linked UAT worktree
 has its own cache and database. Production uses the baseline Compose file and has no DEV
 reference settings or source bind. Start-up never waits for indexes; with

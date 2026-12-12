@@ -338,6 +338,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Api Tokens */
+        get: operations["listApiTokens"];
+        put?: never;
+        /** Create Api Token */
+        post: operations["createApiToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/tokens/{token_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke Api Token */
+        delete: operations["revokeApiToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/botanical-identities": {
         parameters: {
             query?: never;
@@ -2436,6 +2471,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/openapi-public.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public Openapi */
+        get: operations["getPublicOpenApi"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orders": {
         parameters: {
             query?: never;
@@ -4420,6 +4472,83 @@ export interface components {
             children: components["schemas"]["AncestryChildren"];
             focus: components["schemas"]["AncestryNode"];
         };
+        /** ApiTokenCreateRequest */
+        ApiTokenCreateRequest: {
+            /**
+             * Expires In Days
+             * @default 90
+             */
+            expires_in_days: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "read" | "read_write";
+        };
+        /** ApiTokenCreateResponse */
+        ApiTokenCreateResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Expires At */
+            expires_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last Used At */
+            last_used_at: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "read" | "read_write";
+            /**
+             * Token
+             * @description Shown once; only its digest is stored.
+             */
+            token: string;
+            /** Token Hint */
+            token_hint: string;
+        };
+        /** ApiTokenItem */
+        ApiTokenItem: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Expires At */
+            expires_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last Used At */
+            last_used_at: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "read" | "read_write";
+            /** Token Hint */
+            token_hint: string;
+        };
+        /** ApiTokenListResponse */
+        ApiTokenListResponse: {
+            /** Items */
+            items: components["schemas"]["ApiTokenItem"][];
+        };
         /** ApplicationResponse */
         ApplicationResponse: {
             /** Added */
@@ -5446,6 +5575,11 @@ export interface components {
             current_password: string;
             /** New Password */
             new_password: string;
+            /**
+             * Revoke Api Tokens
+             * @default false
+             */
+            revoke_api_tokens: boolean;
         };
         /**
          * CollectionRecordCategory
@@ -14121,7 +14255,7 @@ export interface operations {
             };
         };
     };
-    listBotanicalIdentities: {
+    listApiTokens: {
         parameters: {
             query?: never;
             header?: never;
@@ -14136,6 +14270,128 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": components["schemas"]["ApiTokenListResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    createApiToken: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApiTokenCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiTokenCreateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    revokeApiToken: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                token_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    listBotanicalIdentities: {
+        parameters: {
+            query?: {
+                /** @description Page size. Omit both limit and cursor to receive the whole list. */
+                limit?: number | null;
+                /** @description Opaque value from the previous page's X-Next-Cursor header. */
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description RFC 8288 link to the next page (rel="next"). */
+                    Link?: string;
+                    /** @description Cursor for the next page; absent on the last page. */
+                    "X-Next-Cursor"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": components["schemas"]["BotanicalIdentityResponse"][];
                 };
             };
@@ -14145,6 +14401,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
             /** @description Internal Server Error */
             500: {
@@ -17640,7 +17905,12 @@ export interface operations {
     };
     listEvents: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Page size. Omit both limit and cursor to receive the whole list. */
+                limit?: number | null;
+                /** @description Opaque value from the previous page's X-Next-Cursor header. */
+                cursor?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -17650,10 +17920,23 @@ export interface operations {
             /** @description Successful Response */
             200: {
                 headers: {
+                    /** @description RFC 8288 link to the next page (rel="next"). */
+                    Link?: string;
+                    /** @description Cursor for the next page; absent on the last page. */
+                    "X-Next-Cursor"?: string;
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["EventResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description Internal Server Error */
@@ -19873,6 +20156,10 @@ export interface operations {
                 query?: string;
                 material_kind?: components["schemas"]["MaterialKind"] | null;
                 source_type?: ("plant" | "plant_group") | null;
+                /** @description Page size. Omit both limit and cursor to receive the whole list. */
+                limit?: number | null;
+                /** @description Opaque value from the previous page's X-Next-Cursor header. */
+                cursor?: string | null;
             };
             header?: never;
             path?: never;
@@ -19883,6 +20170,10 @@ export interface operations {
             /** @description Successful Response */
             200: {
                 headers: {
+                    /** @description RFC 8288 link to the next page (rel="next"). */
+                    Link?: string;
+                    /** @description Cursor for the next page; absent on the last page. */
+                    "X-Next-Cursor"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -20500,7 +20791,12 @@ export interface operations {
     };
     listLocations: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Page size. Omit both limit and cursor to receive the whole list. */
+                limit?: number | null;
+                /** @description Opaque value from the previous page's X-Next-Cursor header. */
+                cursor?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -20510,10 +20806,23 @@ export interface operations {
             /** @description Successful Response */
             200: {
                 headers: {
+                    /** @description RFC 8288 link to the next page (rel="next"). */
+                    Link?: string;
+                    /** @description Cursor for the next page; absent on the last page. */
+                    "X-Next-Cursor"?: string;
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["LocationResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description Internal Server Error */
@@ -21436,6 +21745,35 @@ export interface operations {
             };
         };
     };
+    getPublicOpenApi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
     listOrders: {
         parameters: {
             query?: {
@@ -21835,7 +22173,12 @@ export interface operations {
     };
     listPlantGroups: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Page size. Omit both limit and cursor to receive the whole list. */
+                limit?: number | null;
+                /** @description Opaque value from the previous page's X-Next-Cursor header. */
+                cursor?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -21845,10 +22188,23 @@ export interface operations {
             /** @description Successful Response */
             200: {
                 headers: {
+                    /** @description RFC 8288 link to the next page (rel="next"). */
+                    Link?: string;
+                    /** @description Cursor for the next page; absent on the last page. */
+                    "X-Next-Cursor"?: string;
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["PlantGroupResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description Internal Server Error */
@@ -22649,7 +23005,12 @@ export interface operations {
     };
     listPlants: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Page size. Omit both limit and cursor to receive the whole list. */
+                limit?: number | null;
+                /** @description Opaque value from the previous page's X-Next-Cursor header. */
+                cursor?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -22659,10 +23020,23 @@ export interface operations {
             /** @description Successful Response */
             200: {
                 headers: {
+                    /** @description RFC 8288 link to the next page (rel="next"). */
+                    Link?: string;
+                    /** @description Cursor for the next page; absent on the last page. */
+                    "X-Next-Cursor"?: string;
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["PlantResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description Internal Server Error */
@@ -25130,7 +25504,12 @@ export interface operations {
     };
     listSeedLots: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Page size. Omit both limit and cursor to receive the whole list. */
+                limit?: number | null;
+                /** @description Opaque value from the previous page's X-Next-Cursor header. */
+                cursor?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -25140,10 +25519,23 @@ export interface operations {
             /** @description Successful Response */
             200: {
                 headers: {
+                    /** @description RFC 8288 link to the next page (rel="next"). */
+                    Link?: string;
+                    /** @description Cursor for the next page; absent on the last page. */
+                    "X-Next-Cursor"?: string;
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["SeedLotResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description Internal Server Error */
@@ -25809,7 +26201,12 @@ export interface operations {
     };
     listSowings: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Page size. Omit both limit and cursor to receive the whole list. */
+                limit?: number | null;
+                /** @description Opaque value from the previous page's X-Next-Cursor header. */
+                cursor?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -25819,10 +26216,23 @@ export interface operations {
             /** @description Successful Response */
             200: {
                 headers: {
+                    /** @description RFC 8288 link to the next page (rel="next"). */
+                    Link?: string;
+                    /** @description Cursor for the next page; absent on the last page. */
+                    "X-Next-Cursor"?: string;
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["SowingResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description Internal Server Error */
@@ -26497,7 +26907,12 @@ export interface operations {
     };
     listSuppliers: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Page size. Omit both limit and cursor to receive the whole list. */
+                limit?: number | null;
+                /** @description Opaque value from the previous page's X-Next-Cursor header. */
+                cursor?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -26507,10 +26922,23 @@ export interface operations {
             /** @description Successful Response */
             200: {
                 headers: {
+                    /** @description RFC 8288 link to the next page (rel="next"). */
+                    Link?: string;
+                    /** @description Cursor for the next page; absent on the last page. */
+                    "X-Next-Cursor"?: string;
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["SupplierListResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description Internal Server Error */

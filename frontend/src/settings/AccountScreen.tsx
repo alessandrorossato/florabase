@@ -27,6 +27,7 @@ import { PageHeader } from "../components/ReferenceUI";
 import { Page } from "../components/WorkspaceUI";
 import { isRecordTaskNavigation } from "../components/recordNavigation";
 import { isNativeShell } from "../mobile/runtime";
+import { ApiTokensPanel } from "./ApiTokensPanel";
 import "./settings.css";
 import { getT } from "../i18n";
 import { settingsCatalog } from "../i18n/catalogs/settings";
@@ -127,6 +128,7 @@ export function AccountScreen({
   const currentInput = useRef<HTMLInputElement>(null);
   const newInput = useRef<HTMLInputElement>(null);
   const confirmInput = useRef<HTMLInputElement>(null);
+  const revokeTokensInput = useRef<HTMLInputElement>(null);
   const notice = useRef<HTMLParagraphElement>(null);
   const dirty = useRef(false);
   const submitting = useRef(false);
@@ -269,6 +271,7 @@ export function AccountScreen({
     if (!passwordChange || submitting.current || pending) return;
     const current = currentInput.current?.value ?? "";
     const next = newInput.current?.value ?? "";
+    const revokeApiTokens = revokeTokensInput.current?.checked ?? false;
     const currentLength = Array.from(current).length;
     if (currentLength < 1 || currentLength > 1024) {
       setError({
@@ -303,6 +306,7 @@ export function AccountScreen({
       const changed = await passwordChange.submit({
         current_password: current,
         new_password: next,
+        revoke_api_tokens: revokeApiTokens,
       });
       setSuccess(changed);
       if (changed) {
@@ -463,6 +467,21 @@ export function AccountScreen({
                       )}
                     </div>
                   ))}
+                  <div className="field">
+                    <label>
+                      <input
+                        ref={revokeTokensInput}
+                        type="checkbox"
+                        name="account-password-revoke-tokens"
+                        disabled={pending}
+                        aria-describedby="account-password-tokens-note"
+                      />{" "}
+                      {t("accountScreen.alsoRevokeApiTokens")}
+                    </label>
+                    <p id="account-password-tokens-note">
+                      {t("accountScreen.apiTokensKeepWorking")}
+                    </p>
+                  </div>
                   {error && (
                     <p
                       id="account-password-error"
@@ -487,6 +506,8 @@ export function AccountScreen({
             )}
           </section>
         )}
+
+        {authenticatedOwner && !nativeMode && <ApiTokensPanel />}
 
         {isAuthenticated && (
           <section

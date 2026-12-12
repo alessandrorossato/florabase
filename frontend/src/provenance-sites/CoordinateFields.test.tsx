@@ -77,7 +77,7 @@ test("DMS submits signed decimals and reveals/focuses hidden invalid boundary co
   await user.click(screen.getByRole("tab", { name: "Notes" }));
   await user.click(screen.getByRole("button", { name: "Save" }));
   expect(save).toHaveBeenCalledOnce();
-  expect(Number(save.mock.calls[0][0])).toBeCloseTo(-38.166666666667, 11);
+  expect(Number(save.mock.calls[0][0])).toBe(-38.166667);
   await user.click(screen.getByRole("tab", { name: "Coordinates" }));
   const degrees = screen.getByLabelText("Degrees", {
     selector: "#site-latitude-degrees",

@@ -103,9 +103,10 @@ test("preview is read only, cancellation never applies, and exact total is trans
   expect(await screen.findByText("EUR 32.500000000000000001")).toBeVisible();
   expect(screen.getByText(/not the price of this seed lot/)).toBeVisible();
   expect(screen.getByLabelText(/Fill unknown Supplier/)).toBeChecked();
+  // PROD-FIX-001: an unknown lot date takes the Order date by default, like the supplier.
   expect(
     screen.getByLabelText(/Use Order date as acquisition date/),
-  ).not.toBeChecked();
+  ).toBeChecked();
   expect(applyPurchase).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(onCancel).toHaveBeenCalledOnce();
@@ -114,9 +115,6 @@ test("preview is read only, cancellation never applies, and exact total is trans
 test("Apply sends server context and both versions with explicit date choice", async () => {
   mount();
   await screen.findByText("PO-1");
-  await userEvent.click(
-    screen.getByLabelText(/Use Order date as acquisition date/),
-  );
   await userEvent.click(
     screen.getByRole("button", { name: "Apply purchase context" }),
   );

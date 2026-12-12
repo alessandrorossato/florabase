@@ -38,6 +38,7 @@ vi.mock("../native-ranges/geometry", () => ({
   loadGeometry: vi.fn(() => Promise.resolve({ units: {}, regions: {} })),
 }));
 vi.mock("./EvidenceTiles", () => ({
+  WORLD_BOUNDS: "world-bounds",
   EvidenceTiles: class {
     constructor(...args: unknown[]) {
       mocks.overlayConstruct(...args);
@@ -73,6 +74,15 @@ test("cache playback has no online basemap, refresh changes only the overlay", a
   });
   expect(mocks.tileLayer).not.toHaveBeenCalled();
   expect(mocks.createMap).toHaveBeenCalledTimes(1);
+  // PROD-FIX-001: one bounded world, and the wheel scrolls the page.
+  expect(mocks.createMap).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.objectContaining({
+      maxBounds: "world-bounds",
+      maxBoundsViscosity: 1,
+      scrollWheelZoom: false,
+    }),
+  );
   const url = mocks.overlayConstruct.mock.calls[0][0] as (coords: {
     x: number;
     y: number;

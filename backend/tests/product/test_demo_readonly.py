@@ -374,7 +374,7 @@ def test_demo_readonly_dependency_defense_in_depth_and_transient_session(tmp_pat
     }
 
     actor = resolve_demo_actor(database)
-    assert sa_inspect(actor.session).transient is True
+    assert sa_inspect(actor.session).transient is True  # type: ignore[attr-defined]
 
     get_request = Request(
         {"type": "http", "method": "GET", "path": "/api/v1/plants", "headers": []}

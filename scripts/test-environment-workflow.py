@@ -380,6 +380,26 @@ class EnvironmentTests(unittest.TestCase):
                 with self.subTest(role=role):
                     self.assertEqual(Environment(self.repo, role).environment()[setting], "false")
 
+    def test_only_dev_workflow_manages_reference_cache(self) -> None:
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("FLORABASE_REFERENCES_SETUP", None)
+            os.environ.pop("FLORABASE_REFERENCES_STATE_DIR", None)
+            dev = Environment(self.repo, "dev").environment()
+            self.assertEqual(dev["FLORABASE_REFERENCES_STATE_DIR"], "/app/src/.source-cache")
+            self.assertEqual(dev["FLORABASE_REFERENCES_SETUP"], "auto")
+            for role in ("review", "uat", "sourcing", "quality", "prod"):
+                with self.subTest(role=role):
+                    env = Environment(self.repo, role).environment()
+                    self.assertNotIn("FLORABASE_REFERENCES_STATE_DIR", env)
+                    self.assertNotIn("FLORABASE_REFERENCES_SETUP", env)
+        with patch.dict(os.environ, {"FLORABASE_REFERENCES_SETUP": "off"}):
+            dev = Environment(self.repo, "dev").environment()
+            self.assertEqual(dev["FLORABASE_REFERENCES_SETUP"], "off")
+        # The managed layout (reference_setup/state.py) must match the DEV default paths.
+        compose = (Path(__file__).resolve().parents[1] / "compose.dev.yaml").read_text()
+        self.assertIn(":-/app/src/.source-cache/wfo-2026-06.sqlite}", compose)
+        self.assertIn(":-/app/src/.source-cache/wcvp-v16/index.sqlite}", compose)
+
     def test_missing_host_identity_apis_require_explicit_non_root_identity(self) -> None:
         with (
             patch("workflow_environment.os.getuid", None),

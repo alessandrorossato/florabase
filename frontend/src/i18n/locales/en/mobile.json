@@ -102,6 +102,7 @@
   "nativeShareSheet.searchRecords": "Find a record",
   "nativeShareSheet.searching": "Searching…",
   "nativeShareSheet.selectedRecord": "Selected: {title}",
+  "nativeShareSheet.startFieldCapture": "New field capture with this photo",
   "nativeShareSheet.typeToSearch": "Type at least 2 characters to search, or scan a label.",
   "nativeUpdateBanner.florabaseAppUpdate": "Florabase app update",
   "nativeUpdateBanner.githubReleases": "GitHub Releases",

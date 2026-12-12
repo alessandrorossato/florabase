@@ -144,7 +144,7 @@ class GbifBotanicalProvider:
                     content.extend(chunk)
                     if len(content) > MAX_PROVIDER_RESPONSE_BYTES:
                         raise ProviderResponseError("GBIF response exceeded the safe size limit")
-        except (httpx.TimeoutException, httpx.NetworkError) as error:
+        except httpx.TransportError as error:
             raise ProviderError("GBIF is temporarily unavailable") from error
         try:
             payload = json.loads(content)
@@ -200,7 +200,7 @@ class GbifBotanicalProvider:
                         raise ProviderResponseError(
                             "GBIF occurrence tile exceeded the safe size limit"
                         )
-        except (httpx.TimeoutException, httpx.NetworkError) as error:
+        except httpx.TransportError as error:
             raise ProviderError("GBIF is temporarily unavailable") from error
         if not content.startswith(b"\x89PNG\r\n\x1a\n"):
             raise ProviderResponseError("GBIF occurrence tile contained malformed PNG data")

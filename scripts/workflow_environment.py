@@ -427,6 +427,9 @@ class Environment:
         env["FLORABASE_ROLE"] = self.role
         if self.role == "dev":
             env["FLORABASE_WCVP_V16_REQUIRE_SEAL"] = "true"
+            # Managed cache: default DEV paths report "ready" instead of "manual".
+            env["FLORABASE_REFERENCES_STATE_DIR"] = "/app/src/.source-cache"
+            env.setdefault("FLORABASE_REFERENCES_SETUP", "auto")
         if self.role == "quality":
             env["FLORABASE_WORKFLOW_OWNER"] = str(self.repository.metadata.resolve())
         if self.role in {"dev", "review", "uat", "sourcing", "quality"}:

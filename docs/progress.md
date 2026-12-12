@@ -2,6 +2,111 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), and milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-12 — Batch 17c integration (`ci/batch-17c`)
+
+- Integrated four reviewed sources on `origin/main` `9874c037`, in merge order: API-001
+  (`feat/api-001-public-api` `39773e9f`), MOBILE-UX-001 slice c (`feat/mobile-ux-001-c`
+  `126aa7c1`), PROD-FIX-001 (`fix/prod-fix-001` `c0ff854f`) and the DEV reference cache fix
+  (`fix/dev-references-managed` `9c7481b5`). The API-001 and PROD-FIX-001 re-reviews passed, so
+  the "pending review" lines in their milestones below are resolved.
+- One Alembic migration: `20261212_0058` (API-001).
+- Evidence: [wf-04-batch-17c.md](release/evidence/wf-04-batch-17c.md); manifest
+  [batch-17c.json](release/evidence/batches/batch-17c.json).
+
+## 2026-12-12 — Stable public API with personal access tokens (`API-001`, `feat/api-001-public-api`)
+
+- From `origin/main` `9874c037` (writer `claude-api-001`). One Alembic migration:
+  `20261212_0058_personal_access_tokens` (table `personal_access_tokens`, digest-only storage,
+  named constraints, downgrade drops it). ADR [0021](decisions/0021-public-api-and-personal-access-tokens.md)
+  and the [public API reference](reference/public-api.md).
+- Personal access tokens (`fbt_` prefix, scope `read` or `read_write`, optional expiry, at most 50
+  active per owner) are created and revoked in Settings → Account (cookie session + CSRF only).
+  A token reaches only the stable operations (`x-florabase-stability: stable`); a read token only
+  their GETs. Failures share the login throttle (`pat:<host>` key); `last_used_at` is written in a
+  side transaction at 5-minute resolution. A password change can revoke all tokens; the offline
+  owner reset always does. Device-session bearers keep reaching internal endpoints.
+- `GET /api/v1/openapi-public.json` serves the stable slice; `backend/tests/fixtures/openapi-public-v1.json`
+  is the snapshot and `tests/test_public_api_contract.py` fails on breaking changes.
+- Stable lists accept opt-in `limit`/`cursor` (operator decision A, 2026-12-12): the body stays an
+  array and the next page comes in `X-Next-Cursor` and `Link`. Without parameters the whole list is
+  returned, so the web UI and the Android app are unchanged. This closes the unbounded-list finding
+  for API clients only; the UI still loads whole lists and gzip stays with `ENG-07`.
+- Token tables are excluded from export, golden digest and perf counts; golden pins move to
+  `20261212_0058`.
+- Checks: `make format-check`, `make lint`, `make typecheck` (mypy 506 files + `tsc -b`),
+  `make api-check`, full backend unit suite (1,685 passed, 4 skipped), full frontend Vitest suite
+  (207 files, 1,893 passed), integration `test_personal_access_tokens.py` (8 passed),
+  `test_device_sessions.py` (11 passed), `test_golden_dataset.py` (35 passed),
+  `check-features.py` (234 features), `make doc-links`, `test-verification-impact.py`.
+- Independent review (FAIL, fixed): only failed lookups meet the throttle, a non-string cursor
+  anchor answers 400, and failures are committed on the request connection instead of a second
+  pooled one. Pending: re-review and the batch 17c FULL.
+- Batch 17c trial merge: backend unit coverage was 89.76% (token helpers and pagination were
+  covered only by integration tests); `tests/test_api_pagination.py` and
+  `tests/test_personal_access_tokens_unit.py` add unit coverage.
+  The schema inventory test (`test_botanical_identities.py`) now lists `personal_access_tokens`;
+  full `make test-integration` on the trial merge had 1 failure there (1021 passed).
+
+## 2026-12-12 — Phone record details and post-scan sheet (`MOBILE-UX-001` slice c, `feat/mobile-ux-001-c`)
+
+- Frontend only, from `origin/main` `9874c037` (writer `claude-mobile-ux-c`); no backend, API or
+  migration change. Batch 17c source.
+- `RecordHeader` at <= 48rem: one `← parent` link (still `nav "Breadcrumb"`) replaces the trail;
+  the primary action and Actions move to a fixed `record-cta-bar` with `data-phone-action-bar`, so
+  the bottom bar hides (slice a rule); Actions opens a `BottomSheet` (menu items, Delete last after
+  a divider). `RecordTabs` keeps the current tab in view horizontally without scrolling the page;
+  tabs, Add photo and `PhotosDropZone` buttons get 44 px phone targets. Desktop is unchanged.
+- Post-scan sheet: Add Journal entry, Take photo, Move…, Scan next pinned in that order; Print
+  label below. `recordContext` links the canonical `?tab=activity`.
+- Share sheet: record search debounced (180 ms, like the command palette); the unwired
+  `onStartFieldCapture` prop is replaced by a "New field capture with this photo" button (shown
+  when the server offers field capture) that hands the photo to `FieldCaptureScreen` in memory
+  (`field-capture/sharedPhoto.ts`).
+- Independent review (PASS with should-fix items, fixed): the shared photo also reaches an
+  already open Field capture screen (subscriber), skips a leftover text draft, and the CTA bar
+  scrolls with the page on short phone viewports (<= 30rem tall), like the bottom bar.
+- Checks: `tsc -b`, `eslint . --max-warnings 0`, `prettier --check .`, full frontend Vitest suite
+  (207 files, 1,899 passed), including the new `components/detail/RecordDetailPhone.test.tsx`,
+  share-sheet, post-scan and Field capture hand-off cases. Pending: device pass at 360/390 px and
+  the batch 17c FULL.
+
+## 2026-12-12 — Production feedback quick fixes (`PROD-FIX-001`, `fix/prod-fix-001`)
+
+- From `origin/main` `9874c037` (writer `claude-prod-fix`); no migration, no OpenAPI change.
+  Source: Alessandro's beta.13 production feedback of 2026-12-12, points P1-P6 (P7-P15 are
+  scheduled in 17d/17f).
+- P1: `dmsToDecimal` returns 6 decimals; `ProvenanceSiteWrite` and `FieldCaptureDraftPosition`
+  round latitude/longitude to 6 decimals (`quantize_coordinate`) instead of refusing them. CSV
+  import of provenance sites reuses the schema, so rows with more decimals are now rounded too
+  instead of refused; out-of-range values (for example `1e30`) still answer 422.
+- P2: the taxonomy review renders above the candidate list and takes focus.
+- P3: the GBIF provider maps every `httpx.TransportError` to "temporarily unavailable"; the
+  occurrence overlay uses `noWrap` + world `bounds`, the map `maxBounds`, and no wheel zoom.
+- P4: New supplier hides the directory and results; the form is full width.
+- P5: Purchase context ticks Use Order date by default when the lot date is unknown.
+- P6: segmented control styles show the selected cover source; Source/page URL is optional;
+  "Identity covers" label. The privacy confirmation stays because the server can still save a
+  cover as an external reference when the download fails.
+- Independent review (FAIL, fixed): a value too large to quantize now falls through to the
+  422 range check instead of a 500.
+- Checks: `make format-check`, `make lint`, `make typecheck` (mypy 499 files + `tsc -b`),
+  `make test-backend` (1,679 passed, 4 skipped, 90.11% coverage), full frontend Vitest suite
+  (206 files, 1,894 passed), `check-features.py` (234 features), `make doc-links`. Pending:
+  independent review and the batch 17c FULL.
+
+## 2026-12-12 — DEV reference cache reports ready (`fix/dev-references-managed`)
+
+- DEV Settings → Data sources showed WFO and WCVP v16 as **manual**: `compose.dev.yaml` pins
+  explicit cache paths outside the managed state directory, and the pre-BOTANY-003 (legacy v1)
+  WCVP v16 index is now refused. For the `dev` role only, `scripts/workflow_environment.py` sets
+  `FLORABASE_REFERENCES_STATE_DIR=/app/src/.source-cache` and defaults
+  `FLORABASE_REFERENCES_SETUP=auto` (shell override wins); `compose.dev.yaml` interpolates both
+  with the application defaults, so Quality/Review/UAT/Sourcing are unchanged. The managed worker
+  then rebuilds the legacy v16 index in place. Docs: `docs/develop/dev-references.md`.
+- Checks: `scripts/test-environment-workflow.py` (45 passed, including the new dev-only reference test),
+  `make workflow-check`; in-container status simulation on DEV gave WFO `ready`, v16 `preparing`.
+  Canonical FULL pending with the next batch.
+
 ## 2026-12-12 — Batch 17b integration (`ci/batch-17b2`)
 
 - Integrated five reviewed sources on `origin/main` `15dcb2c4`, in merge order: Alpine SQLite pin

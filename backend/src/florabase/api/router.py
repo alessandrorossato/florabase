@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from florabase.acquisitions.api import router as acquisitions_router
 from florabase.api.health import router as health_router
+from florabase.api.stability import router as stability_router
 from florabase.api.system import router as system_router
 from florabase.application_settings.api import router as application_settings_router
 from florabase.attachments.api import router as attachments_router
@@ -58,6 +59,7 @@ api_router = APIRouter(
     responses={500: {"model": InternalErrorResponse}},
 )
 api_router.include_router(health_router)
+api_router.include_router(stability_router)
 api_router.include_router(system_router)
 api_router.include_router(auth_router)
 api_router.include_router(application_settings_router)

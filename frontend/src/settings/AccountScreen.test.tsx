@@ -47,6 +47,8 @@ test("Account validates, clears submitted fields, updates CSRF, and releases the
   });
   const fetch = vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
     const path = pathname(input);
+    if (path.endsWith("/auth/tokens"))
+      return Promise.resolve(json({ items: [] }));
     if (path.endsWith("/password")) return request;
     if (path.endsWith("/session")) return Promise.resolve(json(session));
     if (path.endsWith("/csrf"))
@@ -86,6 +88,7 @@ test("Account validates, clears submitted fields, updates CSRF, and releases the
     JSON.stringify({
       current_password: "synthetic current",
       new_password: "synthetic replacement",
+      revoke_api_tokens: false,
     }),
   );
   complete(json({ csrf_token: "new-token" }));
@@ -119,6 +122,8 @@ test.each([401, 403])(
     let recoveries = 0;
     vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
       const path = pathname(input);
+      if (path.endsWith("/auth/tokens"))
+        return Promise.resolve(json({ items: [] }));
       if (path.endsWith("/session")) return Promise.resolve(json(session));
       if (path.endsWith("/csrf"))
         return Promise.resolve(
@@ -150,6 +155,8 @@ test("logout with no current cookie ends locally without recovery or a retry", a
   let logouts = 0;
   vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
     const path = pathname(input);
+    if (path.endsWith("/auth/tokens"))
+      return Promise.resolve(json({ items: [] }));
     if (path.endsWith("/session"))
       return Promise.resolve(++sessions === 1 ? json(session) : json({}, 401));
     if (path.endsWith("/csrf"))
@@ -179,6 +186,8 @@ test("a password response cannot restore an expired provider generation", async 
   });
   const fetch = vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
     const path = pathname(input);
+    if (path.endsWith("/auth/tokens"))
+      return Promise.resolve(json({ items: [] }));
     if (path.endsWith("/password")) return pending;
     if (path.endsWith("/session")) return Promise.resolve(json(session));
     if (path.endsWith("/csrf"))
@@ -198,6 +207,7 @@ test("a password response cannot restore an expired provider generation", async 
             void change?.submit({
               current_password: "synthetic current",
               new_password: "synthetic replacement",
+              revoke_api_tokens: false,
             });
           }}
         >
@@ -253,6 +263,8 @@ test("Account lists connected devices and revokes one or all with CSRF", async (
     .spyOn(globalThis, "fetch")
     .mockImplementation((input, init) => {
       const path = pathname(input);
+      if (path.endsWith("/auth/tokens"))
+        return Promise.resolve(json({ items: [] }));
       if (path.endsWith("/session")) return Promise.resolve(json(session));
       if (path.endsWith("/csrf"))
         return Promise.resolve(json({ csrf_token: "csrf-devices" }));
@@ -331,6 +343,8 @@ test("Account shows Connected devices for a non-owner user without showing Chang
   ];
   vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
     const path = pathname(input);
+    if (path.endsWith("/auth/tokens"))
+      return Promise.resolve(json({ items: [] }));
     if (path.endsWith("/session")) return Promise.resolve(json(memberSession));
     if (path.endsWith("/csrf"))
       return Promise.resolve(json({ csrf_token: "csrf-member" }));
@@ -377,6 +391,8 @@ test("Web/PWA Account omits the native-only Reminders section and never touches 
   try {
     vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
       const path = pathname(input);
+      if (path.endsWith("/auth/tokens"))
+        return Promise.resolve(json({ items: [] }));
       if (path.endsWith("/session")) return Promise.resolve(json(session));
       if (path.endsWith("/csrf"))
         return Promise.resolve(json({ csrf_token: "csrf-web" }));

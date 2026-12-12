@@ -379,7 +379,46 @@ export function NativeScanLayer({
   }
 
   if (session.route && session.sheetOpen && target) {
-    const actions = scanQuickActions(session.route);
+    // Field actions are pinned; label printing is a bench task, so it sits apart below.
+    const allActions = scanQuickActions(session.route);
+    const actions = allActions.filter((a) => !a.href.startsWith("#/labels"));
+    const secondaryActions = allActions.filter((a) =>
+      a.href.startsWith("#/labels"),
+    );
+    const showQuickActions =
+      record.status !== "missing" && !preparingPhoto && !activePhoto.file;
+    const renderAction = (action: (typeof allActions)[number]) => (
+      <a
+        key={action.href}
+        href={action.href}
+        className="wb-record__action"
+        onClick={(event) => {
+          event.preventDefault();
+          scanSession.closeSheet();
+          onNavigate(action.href);
+        }}
+      >
+        <Icon name={action.icon} />
+        {action.label}
+      </a>
+    );
+    const scanNextClass = showQuickActions
+      ? "wb-record__action"
+      : "button--secondary";
+    const scanNextButton = (
+      <button
+        type="button"
+        className={scanNextClass}
+        disabled={scanner.busy || activePhoto.saving}
+        onClick={() => {
+          clearStagedPhoto(true);
+          void scanner.scan();
+        }}
+      >
+        <Icon name="tag" />
+        {t("nativeLabelScan.scanNextLabel")}
+      </button>
+    );
     return (
       <TaskDialog
         title={t("nativeLabelScan.labelScanned")}
@@ -484,31 +523,7 @@ export function NativeScanLayer({
               noun: target.noun,
             })}
           >
-            {actions.map((action) => (
-              <a
-                key={action.href}
-                href={action.href}
-                className="wb-record__action"
-                onClick={(event) => {
-                  event.preventDefault();
-                  scanSession.closeSheet();
-                  onNavigate(action.href);
-                }}
-              >
-                <Icon name={action.icon} />
-                {action.label}
-              </a>
-            ))}
-            <button
-              type="button"
-              className="wb-record__action"
-              onClick={() => {
-                setMoving(session.route);
-              }}
-            >
-              <Icon name="pin" />
-              {t("nativeLabelScan.move")}
-            </button>
+            {actions.map(renderAction)}
             {photoTarget && (
               <>
                 <button
@@ -574,6 +589,17 @@ export function NativeScanLayer({
                 />
               </>
             )}
+            <button
+              type="button"
+              className="wb-record__action"
+              onClick={() => {
+                setMoving(session.route);
+              }}
+            >
+              <Icon name="pin" />
+              {t("nativeLabelScan.move")}
+            </button>
+            {scanNextButton}
           </nav>
         )}
         {!activePhoto.file && activePhoto.error && (
@@ -586,19 +612,10 @@ export function NativeScanLayer({
             {t("nativeLabelScan.photoAdded")}
           </p>
         )}
-        <div className="wb-record__group">
-          <button
-            type="button"
-            className="button--secondary"
-            disabled={scanner.busy || activePhoto.saving}
-            onClick={() => {
-              clearStagedPhoto(true);
-              void scanner.scan();
-            }}
-          >
-            <Icon name="tag" />
-            {t("nativeLabelScan.scanNextLabel")}
-          </button>
+        <div className="wb-record__group native-scan-sheet__secondary">
+          {showQuickActions
+            ? secondaryActions.map(renderAction)
+            : scanNextButton}
           <ScanFeedback outcome={scanner.outcome} />
         </div>
       </TaskDialog>

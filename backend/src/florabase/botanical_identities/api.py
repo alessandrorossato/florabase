@@ -2,10 +2,11 @@ from collections.abc import Sequence
 from typing import Annotated, NoReturn
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from florabase.api.pagination import PAGINATED_LIST, PageCursor, PageLimit, paginate
 from florabase.auth.dependencies import (
     AuthenticatedActor,
     require_authenticated_actor,
@@ -199,12 +200,17 @@ def _enrichment_review_identity_ids(database: Session, identity_ids: Sequence[UU
     response_model=list[BotanicalIdentityResponse],
     operation_id="listBotanicalIdentities",
     responses={
+        **PAGINATED_LIST,
         status.HTTP_401_UNAUTHORIZED: {"description": "Authentication required"},
     },
 )
 def list_all(
     _actor: Annotated[AuthenticatedActor, Depends(require_authenticated_actor)],
     database: Annotated[Session, Depends(get_database_session, scope="function")],
+    request: Request,
+    response: Response,
+    limit: PageLimit = None,
+    cursor: PageCursor = None,
 ) -> list[BotanicalIdentityResponse]:
     directory_rows = list_botanical_identity_directory(database)
     identities = [identity for identity, _, _, _ in directory_rows]
@@ -213,7 +219,7 @@ def list_all(
     common_names_by_id = list_common_names_for_identities(database, identity_ids)
     needs_review_ids = _enrichment_review_identity_ids(database, identity_ids)
 
-    return [
+    rows = [
         BotanicalIdentityResponse.from_model(
             botanical_identity,
             compact_cover_kind=compact_cover_kind,
@@ -230,6 +236,7 @@ def list_all(
             counts,
         ) in directory_rows
     ]
+    return paginate(rows, request, response, limit, cursor)
 
 
 @router.get(

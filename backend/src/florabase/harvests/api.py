@@ -1,10 +1,11 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from florabase.api.pagination import PAGINATED_LIST, PageCursor, PageLimit, paginate
 from florabase.auth.dependencies import (
     AuthenticatedActor,
     require_authenticated_actor,
@@ -38,18 +39,24 @@ def _error(database: Session, error: Exception) -> HTTPException:
     )
 
 
-@router.get("", response_model=list[HarvestResponse], operation_id="listHarvests")
+@router.get(
+    "", response_model=list[HarvestResponse], operation_id="listHarvests", responses=PAGINATED_LIST
+)
 def list_all(
     database: Database,
     _actor: Reader,
+    request: Request,
+    response: Response,
     botanical_identity_id: UUID | None = None,
     plant_id: UUID | None = None,
     plant_group_id: UUID | None = None,
     query: str = "",
     material_kind: MaterialKind | None = None,
     source_type: Literal["plant", "plant_group"] | None = None,
+    limit: PageLimit = None,
+    cursor: PageCursor = None,
 ) -> list[HarvestResponse]:
-    return list_harvests(
+    rows = list_harvests(
         database,
         botanical_identity_id=botanical_identity_id,
         plant_id=plant_id,
@@ -58,6 +65,7 @@ def list_all(
         material_kind=material_kind,
         source_type=source_type,
     )
+    return paginate(rows, request, response, limit, cursor)
 
 
 @router.get("/{harvest_id}", response_model=HarvestResponse, operation_id="getHarvest")

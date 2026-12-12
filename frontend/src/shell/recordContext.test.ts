@@ -8,7 +8,7 @@ test("plant details offer the Journal entry form, lineage and label", () => {
   const context = recordContext(`#/plants/${id}?tab=overview`);
   expect(context?.noun).toBe("Plant");
   expect(context?.actions.map(({ label, href }) => [label, href])).toEqual([
-    ["Add Journal entry", `#/plants/${id}?tab=events&entry=new`],
+    ["Add Journal entry", `#/plants/${id}?tab=activity&entry=new`],
     ["Open recorded lineage", `#/plants/${id}?tab=lineage`],
     ["Print label", `#/labels?kind=plant&record=${id}`],
   ]);

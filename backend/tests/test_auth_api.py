@@ -84,6 +84,11 @@ def actor(owner: bool = True) -> AuthenticatedActor:
     return AuthenticatedActor(uuid7(), "owner", "Owner", owner, auth_session)
 
 
+def session_of(current: AuthenticatedActor) -> AuthSession:
+    assert isinstance(current.session, AuthSession)
+    return current.session
+
+
 def test_cookie_name_and_origin_policy() -> None:
     assert session_cookie_name(settings()) == "__Host-florabase-session"
     assert session_cookie_name(settings(CookieMode.LOOPBACK_DEVELOPMENT)) == "florabase-session-dev"
@@ -146,7 +151,7 @@ def test_login_response_cookie_and_failure_mapping() -> None:
         enabled=True,
         owner=True,
     )
-    authenticated = NewSession(user, current_actor.session, "session-token", "csrf-token")
+    authenticated = NewSession(user, session_of(current_actor), "session-token", "csrf-token")
     response = Response()
 
     with patch("florabase.auth.api.authenticate", return_value=authenticated):
@@ -191,11 +196,11 @@ def test_session_response_logout_and_owner_boundary() -> None:
     assert response.headers["cache-control"] == "no-store"
 
     csrf_response = Response()
-    previous_digest = current_actor.session.csrf_digest
+    previous_digest = session_of(current_actor).csrf_digest
     with patch("florabase.auth.api.lock_presenting_session", return_value=current_actor.session):
         csrf_body = recover_csrf(request(), csrf_response, current_actor, settings(), database)
-    assert current_actor.session.csrf_digest == token_digest(csrf_body.csrf_token)
-    assert current_actor.session.csrf_digest != previous_digest
+    assert session_of(current_actor).csrf_digest == token_digest(csrf_body.csrf_token)
+    assert session_of(current_actor).csrf_digest != previous_digest
     assert csrf_response.headers["cache-control"] == "no-store"
 
     logout_response = Response()
@@ -236,7 +241,7 @@ def test_mounted_password_responses_wait_for_commit(
     current_actor = actor()
     app.dependency_overrides[require_csrf] = lambda: current_actor
     user = User(id=current_actor.user_id)
-    result = NewSession(user, current_actor.session, "private-session", "private-csrf")
+    result = NewSession(user, session_of(current_actor), "private-session", "private-csrf")
     service_mock = MagicMock(return_value=result)
     if outcome == 403:
         service_mock.side_effect = InvalidCurrentPasswordError

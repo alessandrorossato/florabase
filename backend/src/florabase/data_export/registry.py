@@ -102,6 +102,7 @@ EXCLUDED: Mapping[str, str] = MappingProxyType(
     {
         "users": "accounts and password hashes; only display names appear as labels",
         "auth_sessions": "web and device sessions with token digests",
+        "personal_access_tokens": "API token digests and metadata",
         "login_throttles": "login security state",
         "operation_receipts": "internal undo snapshots, not collection records",
         "external_provider_cache": "cached licensed provider payloads",

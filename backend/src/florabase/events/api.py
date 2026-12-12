@@ -1,10 +1,11 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from florabase.api.pagination import PAGINATED_LIST, PageCursor, PageLimit, paginate
 from florabase.auth.dependencies import (
     AuthenticatedActor,
     require_authenticated_actor,
@@ -137,12 +138,19 @@ def create_plant_group_event(
     return _create_target_event(database, "plant_group", plant_group_id, payload, response)
 
 
-@events_router.get("", response_model=list[EventResponse], operation_id="listEvents")
+@events_router.get(
+    "", response_model=list[EventResponse], operation_id="listEvents", responses=PAGINATED_LIST
+)
 def list_all_events_endpoint(
     _actor: Annotated[AuthenticatedActor, Depends(require_authenticated_actor)],
     database: Annotated[Session, Depends(get_database_session, scope="function")],
+    request: Request,
+    response: Response,
+    limit: PageLimit = None,
+    cursor: PageCursor = None,
 ) -> list[EventResponse]:
-    return event_responses(database, list_all_events(database))
+    rows = event_responses(database, list_all_events(database))
+    return paginate(rows, request, response, limit, cursor)
 
 
 class JournalRootingObservation(RootingObservationResponse):

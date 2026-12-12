@@ -1,11 +1,12 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
 from florabase.acquisitions import service as acquisitions
 from florabase.acquisitions.http import acquisition_errors
+from florabase.api.pagination import PAGINATED_LIST, PageCursor, PageLimit, paginate
 from florabase.auth.dependencies import (
     AuthenticatedActor,
     require_authenticated_actor,
@@ -103,12 +104,18 @@ def _response(database: Session, seed_lot_id: UUID) -> SeedLotResponse:
     return responses(database, [_require_seed_lot(database, seed_lot_id)])[0]
 
 
-@router.get("", response_model=list[SeedLotResponse], operation_id="listSeedLots")
+@router.get(
+    "", response_model=list[SeedLotResponse], operation_id="listSeedLots", responses=PAGINATED_LIST
+)
 def list_all(
     _actor: Annotated[AuthenticatedActor, Depends(require_authenticated_actor)],
     database: Annotated[Session, Depends(get_database_session, scope="function")],
+    request: Request,
+    response: Response,
+    limit: PageLimit = None,
+    cursor: PageCursor = None,
 ) -> list[SeedLotResponse]:
-    return responses(database, list_seed_lots(database))
+    return paginate(responses(database, list_seed_lots(database)), request, response, limit, cursor)
 
 
 @router.post(

@@ -7,6 +7,7 @@ from uuid import uuid7
 
 import pytest
 from fastapi import HTTPException, Response
+from support.paging import WHOLE_LIST
 
 from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.locations.model import Location
@@ -133,7 +134,7 @@ def test_sowing_api_routes_and_errors(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(api, "get_sowing", lambda _db, _id: projection)
     monkeypatch.setattr(api, "create_sowing", lambda _db, _payload: sowing)
     monkeypatch.setattr(api, "update_sowing", lambda _db, item, _payload, **_kwargs: item)
-    assert api.list_all(actor, database)[0].id == sowing.id
+    assert api.list_all(actor, database, **WHOLE_LIST)[0].id == sowing.id
     response = Response()
     assert api.create(write, response, actor, database).id == sowing.id
     assert response.headers["location"].endswith(str(sowing.id))

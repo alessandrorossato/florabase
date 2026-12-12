@@ -28,6 +28,12 @@ same-origin checks, and session-bound CSRF tokens. Public deployments require an
 HTTPS reverse proxy and exact canonical-origin configuration. See the detailed
 [security architecture](docs/operate/security.md) and [installation guide](docs/operate/installation.md).
 
+Personal access tokens for the [stable API](docs/reference/public-api.md) start with `fbt_` so
+secret scanners can recognise them. Florabase shows a token once and stores only its SHA-256
+digest. Tokens reach only the stable operations, cannot manage tokens or the password, and can be
+revoked one by one in Settings; the offline password reset revokes all of them. Treat a token like
+a password: keep it out of shell history, logs and repositories, and revoke it if it leaks.
+
 Never commit `.env`, database dumps, uploads, access tokens, or real credentials. If a secret is
 exposed, revoke or rotate it immediately and remove it from current and historical publication as
 appropriate; deleting only the latest file is not sufficient.
