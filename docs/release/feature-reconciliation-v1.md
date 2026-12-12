@@ -169,10 +169,10 @@ operator can close them with a one-line acceptance record.
 | WCVP-DEFAULT-001 | `implemented` | PRE-1.0 certify | progress.md:35 · b94757e#174 | Delivered in #174; FULL and independent QA said to run on the rebased commit, result not recorded in the log. |
 | WGSRPD-CROSSWALK-V2 | `implemented` | PRE-1.0 certify | progress.md:8657 | Delivered in #175; verification recorded only in the worktree receipt. |
 | ENRICHMENT-002 | `planned` | POST-1.0 | progress.md mentions only (6) | Deferred in the roadmap. |
-| READ-CACHE-001 | `implemented` | Best-effort | progress.md 2026-12-12 | Frontend-only read cache (Phase 2 slice f). |
 | TAXONOMY-001 | `verified` | 1.0 baseline | progress.md:266, 8422 · 48f35ea#165 | Two concurrency findings fixed in #185; ENG-05 closed on branch (a) ([evidence](evidence/eng-05.md)). |
 | TAXONOMY-002 | `implemented` | PRE-1.0 certify | progress.md:172 | Delivered in #167; log: no individual canonical receipt (consolidated integration policy). |
 | WEATHER-001 | `planned` | POST-1.0 | no progress.md record | No work recorded. |
+| READ-CACHE-001 | `implemented` | Best-effort | progress.md 2026-12-12 | Frontend-only read cache (Phase 2 slice f). |
 | REMINDER-001 | `planned` | POST-1.0 | no progress.md record | No work recorded. |
 | ANALYSIS-001 | `planned` | POST-1.0 | no progress.md record | No work recorded. |
 | TRANSFER-001 | `planned` | POST-1.0 | no progress.md record | No work recorded. Not required by decision 4 (paired backup and CSV are the 1.0 data contracts). |

@@ -22,11 +22,17 @@ afterEach(() => {
 describe("READ-CACHE-001 read cache", () => {
   it("caches only collection GET reads", () => {
     expect(isCacheableRead("/api/v1/plants")).toBe(true);
-    expect(isCacheableRead("/api/v1/plants/abc?x=1", "get")).toBe(true);
+    expect(isCacheableRead("/api/v1/plants?x=1", "get")).toBe(true);
     expect(isCacheableRead("/api/v1/dashboard?today=2026-12-12")).toBe(true);
     expect(isCacheableRead("/api/v1/plants", "POST")).toBe(false);
     expect(isCacheableRead("/api/v1/plants/abc", "DELETE")).toBe(false);
     expect(isCacheableRead("/api/v1/plants/abc/delete-preview")).toBe(false);
+    expect(isCacheableRead("/api/v1/acquisitions/accession-preview")).toBe(
+      false,
+    );
+    expect(
+      isCacheableRead("/api/v1/plants/0193b6c2-1f00-7000-8000-000000000001"),
+    ).toBe(true);
     expect(isCacheableRead("/api/v1/auth/session")).toBe(false);
   });
 
@@ -88,10 +94,28 @@ describe("READ-CACHE-001 read cache", () => {
     ).rejects.toBeInstanceOf(TypeError);
   });
 
-  it("bounds the number of entries", () => {
-    for (let index = 0; index < 100; index += 1)
-      writeCached(SCOPE_A, `${PATH}/${String(index)}`, index);
-    expect(readCached(SCOPE_A, `${PATH}/99`)).toBe(99);
+  it("keeps the cache within its size budget, oldest first", () => {
+    const big = "x".repeat(300_000);
+    for (let index = 0; index < 8; index += 1)
+      writeCached(SCOPE_A, `${PATH}/${String(index)}`, big);
+    expect(readCached(SCOPE_A, `${PATH}/7`)).toBe(big);
     expect(readCached(SCOPE_A, `${PATH}/0`)).toBeUndefined();
+    writeCached(SCOPE_A, `${PATH}/huge`, "x".repeat(500_000));
+    expect(readCached(SCOPE_A, `${PATH}/huge`)).toBeUndefined();
+  });
+
+  it("does not serve a cached copy once authorization has ended", async () => {
+    writeCached(SCOPE_A, PATH, ["old"]);
+    const ended = new Error("signed out");
+    await expect(
+      cachedRead(
+        SCOPE_A,
+        PATH,
+        () => Promise.reject(new TypeError("Failed to fetch")),
+        () => {
+          throw ended;
+        },
+      ),
+    ).rejects.toBe(ended);
   });
 });

@@ -825,7 +825,9 @@ export function requestJson<T>(
   // Scope by the capability's own user; an invalid capability is rejected by load() as before.
   const owner = capabilityRecords.get(init.capability)?.ownerId;
   if (!owner) return load();
-  return cachedRead(`${resolveCurrentServerUrl()}|${owner}`, path, load);
+  return cachedRead(`${resolveCurrentServerUrl()}|${owner}`, path, load, () => {
+    validateCapability(init.capability);
+  });
 }
 
 export function requestProtectedBlob(
@@ -1184,6 +1186,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const commitState = useCallback((next: AuthState) => {
+    // READ-CACHE-001: every way a session ends (sign-out on web or Android, expiry, 401) purges it.
+    if (next.status === "unauthenticated") clearReadCache();
     stateRef.current = next;
     setState(next);
   }, []);

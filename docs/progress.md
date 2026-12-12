@@ -9,10 +9,17 @@
   lots, sowings, cutting lots, propagation, locations, identities, schedule, events, harvests,
   crosses, acquisitions). Network first; after 400 ms without an answer, or on a network failure, the
   cached copy answers and the network answer refreshes the cache. HTTP errors are never masked.
-  Entries live in localStorage keyed by server URL + user id, max 80 entries of 512 kB; any
-  successful write and sign-out clear the cache. Frontend-only, no migration.
-- Checks: ESLint, Prettier, `tsc -b`, Vitest `src/cache` (7 passed). Full `make check`, independent
-  review and batch FULL pending.
+  Entries live in localStorage keyed by server URL + user id, single records only by UUID (so
+  previews such as `acquisitions/accession-preview` are never cached), within a 1.5 M-char budget
+  tracked by an index key, oldest evicted first. Any successful write and every session end (web
+  or Android sign-out, expiry, 401) clear the cache; a cached copy is returned only while the
+  capability is still valid. An open view is not re-rendered by the background refresh: other
+  devices' changes appear one visit late. Frontend-only, no migration.
+- Independent review (`claude-review-17d-cache`): FAIL on the native sign-out purge, plus regex,
+  quota and auth-fence findings; all fixed with tests. Not changed: any `TypeError` still counts
+  as a network failure (nit).
+- Checks: ESLint, Prettier, `tsc -b`, Vitest `src/cache` + `src/auth` + `App.test.tsx` (151 passed),
+  full `make check` EXIT 0 (1911 frontend tests). Batch FULL pending.
 
 ## 2026-12-12 — Batch 17c integration (`ci/batch-17c`)
 
