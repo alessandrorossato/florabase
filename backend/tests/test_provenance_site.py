@@ -82,8 +82,9 @@ def test_provenance_site_rounds_long_coordinates_to_six_decimals() -> None:
     )
     assert payload.latitude == Decimal("41.652556")
     assert payload.longitude == Decimal("12.560472")
-    with pytest.raises(ValidationError):
-        ProvenanceSiteCreate(name="Site", latitude="north", longitude=0)
+    for unusable in ("north", "1e30", 1e30):
+        with pytest.raises(ValidationError):
+            ProvenanceSiteCreate(name="Site", latitude=unusable, longitude=0)
 
 
 @pytest.mark.parametrize(

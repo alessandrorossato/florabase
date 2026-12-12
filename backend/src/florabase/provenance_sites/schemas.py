@@ -19,10 +19,11 @@ def quantize_coordinate(value: object) -> object:
         return value
     try:
         number = Decimal(str(value)) if isinstance(value, int | float | str) else value
+        if isinstance(number, Decimal) and number.is_finite():
+            return number.quantize(COORDINATE_STEP, rounding=ROUND_HALF_EVEN)
     except InvalidOperation:
+        # Too large to quantize (1e30): the field's range check refuses it with a 422.
         return value
-    if isinstance(number, Decimal) and number.is_finite():
-        return number.quantize(COORDINATE_STEP, rounding=ROUND_HALF_EVEN)
     return value
 
 
