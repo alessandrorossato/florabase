@@ -2,6 +2,18 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), and milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-12 — Batch 17d integration (`ci/batch-17d`)
+
+- Integrated four reviewed sources on `origin/main` `2ceec91c`, in merge order: ENRICHMENT-005
+  (`feat/enrichment-005` `1d89d19a`), RECORD-DELETE-002 (`feat/record-delete-002` `9d3646f0`),
+  READ-CACHE-001 (`feat/read-cache-001` `f108e66e`) and the overview-cards fix
+  (`fix/overview-flash` `60024cc7`, batch id OVERVIEW-FLASH-001, no backlog entry). Every source
+  review passed after fixes, so the "review pending" lines in their milestones below are resolved.
+- One Alembic migration: `20261212_0059` (ENRICHMENT-005); golden pins refreshed at the source.
+- Online sources and a cross-identity enrichment page are deferred to 17d2 (operator decision).
+- Evidence: [wf-04-batch-17d.md](release/evidence/wf-04-batch-17d.md); manifest
+  [batch-17d.json](release/evidence/batches/batch-17d.json).
+
 ## 2026-12-12 — Automatic local enrichment sources (`ENRICHMENT-005`, `feat/enrichment-005`)
 
 - On `origin/main` `2ceec91c` (writer `claude-enrichment-005`). Adding a botanical identity now
