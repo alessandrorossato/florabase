@@ -538,8 +538,13 @@ def _relaxed_wfo_candidate(match: IdentityMatchResult) -> CandidateEvidence | No
             if item.taxonomic_status.casefold() == "accepted" and item.provider_eligible
         ]
         candidate = accepted[0] if len(accepted) == 1 else None
+        # The user's authorship pointed at a different homonym: never relink silently.
+        advisory = wfo.advisory_authorship_candidate_id
+        if candidate is not None and advisory is not None and advisory != candidate.external_id:
+            candidate = None
     if (
         candidate is None
+        or candidate.authorship_relation == "mismatch"
         or candidate.taxonomic_status.casefold() != "accepted"
         or candidate.match_basis != "exact_literal"
         or not candidate.provider_eligible

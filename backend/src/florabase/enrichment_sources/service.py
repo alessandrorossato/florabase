@@ -42,6 +42,10 @@ def source_settings(context: RunContext) -> list[SourceSetting]:
 def set_source_enabled(database: Session, key: str, enabled: bool) -> None:
     if key not in SOURCE_KEYS:
         raise SourceNotFoundError(key)
+    # Serialize concurrent toggles on the single settings row (read-modify-write below).
+    database.execute(
+        select(ApplicationSettings.id).where(ApplicationSettings.id == 1).with_for_update()
+    )
     disabled = disabled_keys(database)
     disabled = disabled - {key} if enabled else disabled | {key}
     value = sorted(disabled)
@@ -87,18 +91,17 @@ def run_sources(context: RunContext, identity_id: UUID) -> None:
     for source in SOURCES:
         if source.key in disabled or source.key in excluded:
             continue
-        availability = source.availability(context)
-        if availability != "ready":
-            result = SourceResult("unavailable", availability)
-        else:
-            try:
-                result = source.run(context, identity_id)
-            except Exception:
-                database.rollback()
-                logger.exception(
-                    "Enrichment source %s failed for identity %s", source.key, identity_id
-                )
-                result = SourceResult("failed", "source_failed")
+        try:
+            availability = source.availability(context)
+            result = (
+                source.run(context, identity_id)
+                if availability == "ready"
+                else SourceResult("unavailable", availability)
+            )
+        except Exception:
+            database.rollback()
+            logger.exception("Enrichment source %s failed for identity %s", source.key, identity_id)
+            result = SourceResult("failed", "source_failed")
         record_state(database, identity_id, source.key, result)
         database.commit()
 

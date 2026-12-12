@@ -23,7 +23,16 @@
   90.21% coverage, frontend 1906 passed); `make test-integration` 1021 passed with three
   expectation updates afterwards (schema inventory, taxonomy tree query count 2 → 3, acquisition
   concurrency test now upgrades to head because the ORM reads the new settings column), rerun green.
-  Independent review and batch FULL pending.
+- Independent review (`claude-review-17d-enrichment`): FAIL on one blocker, fixed: the homonym
+  rule now refuses a candidate whose authorship mismatches or that differs from the classifier's
+  authorship-advised homonym (unit-tested). Also fixed: WCVP no longer reports a WFO review as its
+  own result; Taxonomy shows only stored `needs_review`/`not_found` reasons and a manual WFO
+  confirm marks the stored state linked; availability errors are contained per source; toggles
+  lock the settings row; empty native-range proposals are not kept; Settings shows a loading line;
+  the identity Sources panel remounts per identity version. Left as nits: Recheck all counts a
+  WFO-excluded identity as ok; bulk WCVP off reports `source_unavailable`; "Refresh all sources"
+  reloads only the taxonomy panel.
+  Batch FULL pending.
 
 ## 2026-12-12 — Batch 17c integration (`ci/batch-17c`)
 

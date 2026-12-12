@@ -2005,6 +2005,7 @@ function IdentityDetails({
                   )}
                 </p>
                 <IdentitySourcesPanel
+                  key={`${identity.id}:${identity.updated_at}`}
                   identityId={identity.id}
                   csrfToken={csrfToken}
                   onChanged={() => {

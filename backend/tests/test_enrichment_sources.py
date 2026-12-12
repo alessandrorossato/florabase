@@ -141,11 +141,22 @@ def test_wcvp_source_outcomes(monkeypatch: pytest.MonkeyPatch) -> None:
     assert source.run(context, IDENTITY) == SourceResult("not_found", "taxonomy_link_missing")
     links["WfoLink"] = object()
 
-    previews = iter([_preview(), _preview(review="wcvp_homonym_ambiguity"), _preview(["wcvp"])])
+    previews = iter(
+        [
+            _preview(),
+            _preview(review="wfo_status_changed"),
+            _preview(["refresh"]),
+            _preview(review="wcvp_homonym_ambiguity"),
+            _preview(["wcvp"]),
+        ]
+    )
     applies = iter([_applied("failed"), _applied()])
     monkeypatch.setattr(registry, "preview_recheck", lambda *_a, **_k: next(previews))
     monkeypatch.setattr(registry, "apply_recheck", lambda *_a, **_k: next(applies))
     assert source.run(context, IDENTITY) == SourceResult("not_found", "wcvp_no_match")
+    # A WFO link waiting for review or refresh is not reported as a WCVP result.
+    assert source.run(context, IDENTITY) == SourceResult("not_found", "taxonomy_link_missing")
+    assert source.run(context, IDENTITY) == SourceResult("not_found", "taxonomy_link_missing")
     assert source.run(context, IDENTITY).status == "needs_review"
     assert source.run(context, IDENTITY).status == "failed"
     monkeypatch.setattr(registry, "preview_recheck", lambda *_a, **_k: _preview(["wcvp"]))
@@ -191,6 +202,10 @@ def test_fill_native_range_if_empty(monkeypatch: pytest.MonkeyPatch) -> None:
         ],
     )
     monkeypatch.setattr(range_service, "current_ids", lambda *_a: [])
+    monkeypatch.setattr(range_service, "propose", lambda *_a: SimpleNamespace(choices=[]))
+    registry._fill_native_range_if_empty(database, IDENTITY, MagicMock())
+    database.rollback.assert_called_once()  # nothing to add: no proposal row is kept
+    database.commit.assert_not_called()
     monkeypatch.setattr(range_service, "propose", lambda *_a: proposal)
     monkeypatch.setattr(
         range_service,
@@ -254,7 +269,7 @@ def test_switch_and_exclusion_validate_keys() -> None:
     service.set_source_enabled(database, "wcvp", True)
     service.set_source_enabled(database, "wfo", False)
     service.set_excluded(database, IDENTITY, "wcvp", True)
-    assert database.execute.call_count == 3
+    assert database.execute.call_count == 5  # two row locks, two upserts, one exclusion
     with pytest.raises(service.SourceNotFoundError):
         service.set_source_enabled(database, "nope", True)
     with pytest.raises(service.SourceNotFoundError):

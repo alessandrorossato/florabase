@@ -94,8 +94,12 @@ def _apply(
     return SourceResult("linked")
 
 
-def _review(preview: TaxonomyRecheckPreviewResponse, no_match: set[str]) -> SourceResult | None:
-    item = next(iter(preview.review_items), None)
+def _review(
+    preview: TaxonomyRecheckPreviewResponse, no_match: set[str], prefix: str = ""
+) -> SourceResult | None:
+    item = next(
+        (entry for entry in preview.review_items if entry.reason_code.startswith(prefix)), None
+    )
     if item is None:
         return None
     status: SourceStatus = "not_found" if item.reason_code in no_match else "needs_review"
@@ -169,9 +173,13 @@ class WcvpLocalSource:
             )
             applied = _apply(context, preview, ["wcvp"], wcvp)
             if applied is None:
-                return _review(preview, {"wcvp_no_match"}) or SourceResult(
-                    "not_found", "wcvp_no_match"
-                )
+                wcvp_review = _review(preview, {"wcvp_no_match"}, "wcvp_")
+                if wcvp_review is not None:
+                    return wcvp_review
+                # The WFO link itself needs review or a refresh first; WCVP was not consulted.
+                if preview.review_items or preview.actions:
+                    return SourceResult("not_found", "taxonomy_link_missing")
+                return SourceResult("not_found", "wcvp_no_match")
             if applied.status != "linked":
                 return applied
         else:
@@ -197,11 +205,13 @@ def _fill_native_range_if_empty(database: Session, identity_id: UUID, wcvp: Wcvp
         return
     proposal = range_service.propose(database, identity_id, wcvp)
     add = [choice.place_id for choice in proposal.choices if choice.change == "ADD"]
+    if not add:
+        database.rollback()  # keep no empty proposal rows
+        return
     # Commit first so apply() takes place locks before the identity lock (canonical order).
     database.commit()
-    if add:
-        range_service.apply(database, identity_id, proposal.id, ApplyWrite(selected_place_ids=add))
-        database.commit()
+    range_service.apply(database, identity_id, proposal.id, ApplyWrite(selected_place_ids=add))
+    database.commit()
 
 
 # Run order matters: WFO gives the accepted name every later source joins on.

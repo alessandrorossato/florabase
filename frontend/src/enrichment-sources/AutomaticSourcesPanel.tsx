@@ -60,6 +60,7 @@ export function AutomaticSourcesPanel({ readOnly }: { readOnly: boolean }) {
       <h3 id="sources-automatic">{t("settings.title")}</h3>
       <p>{t("settings.intro")}</p>
       {error && <p role="alert">{error}</p>}
+      {!sources && !error && <p role="status">{t("panel.loading")}</p>}
       {sources && (
         <ul className="automatic-sources">
           {sources.map((source) => {
