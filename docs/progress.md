@@ -30,6 +30,9 @@
 - Independent review (FAIL, fixed): only failed lookups meet the throttle, a non-string cursor
   anchor answers 400, and failures are committed on the request connection instead of a second
   pooled one. Pending: re-review and the batch 17c FULL.
+- Batch 17c trial merge: backend unit coverage was 89.76% (token helpers and pagination were
+  covered only by integration tests); `tests/test_api_pagination.py` and
+  `tests/test_personal_access_tokens_unit.py` add unit coverage.
 
 ## 2026-12-12 — Batch 17b integration (`ci/batch-17b2`)
 

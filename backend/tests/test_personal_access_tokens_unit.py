@@ -114,3 +114,50 @@ def test_record_token_failure_commits_or_rolls_back() -> None:
     database = MagicMock()
     database.get.return_value = None
     tokens.check_token_throttle(database, "pat:1.2.3.4")
+
+
+def _token_request(operation_id: str) -> MagicMock:
+    request = MagicMock()
+    request.client.host = "203.0.113.9"
+    request.scope = {"route": SimpleNamespace(operation_id=operation_id)}
+    return request
+
+
+def test_token_actor_maps_failures_throttling_and_scope() -> None:
+    from fastapi import HTTPException
+
+    from florabase.auth import dependencies
+    from florabase.auth.service import LoginThrottledError
+
+    owner = SimpleNamespace(id=uuid4(), login_name="o", display_name="O", owner=True, enabled=True)
+    read = SimpleNamespace(scope="read", id=uuid4())
+    settings = MagicMock()
+    with (
+        patch.object(dependencies, "resolve_token", side_effect=InvalidCredentialsError),
+        patch.object(dependencies, "check_token_throttle"),
+        patch.object(dependencies, "record_token_failure") as failure,
+    ):
+        with pytest.raises(HTTPException) as caught:
+            dependencies._token_actor(_token_request("listPlants"), MagicMock(), settings, "x")
+        assert caught.value.status_code == 401
+        failure.assert_called_once()
+    with (
+        patch.object(dependencies, "resolve_token", side_effect=InvalidCredentialsError),
+        patch.object(dependencies, "check_token_throttle", side_effect=LoginThrottledError(30)),
+    ):
+        with pytest.raises(HTTPException) as caught:
+            dependencies._token_actor(_token_request("listPlants"), MagicMock(), settings, "x")
+        assert caught.value.status_code == 429
+        assert caught.value.headers is not None
+        assert caught.value.headers["Retry-After"] == "30"
+    with (
+        patch.object(dependencies, "resolve_token", return_value=(owner, read)),
+        patch.object(dependencies, "record_token_use") as use,
+    ):
+        for operation in ("getSystemInfoUnstable", "createPlant"):
+            with pytest.raises(HTTPException) as caught:
+                dependencies._token_actor(_token_request(operation), MagicMock(), settings, "x")
+            assert caught.value.status_code == 403
+        actor = dependencies._token_actor(_token_request("getHealth"), MagicMock(), settings, "x")
+        assert actor.user_id == owner.id
+        use.assert_called_once()
