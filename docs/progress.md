@@ -72,6 +72,26 @@
   coverage 90.17%), integration `test_cascade_deletion.py`, `test_harvest_seed_conversion.py`,
   `test_crosses.py` (58 passed). Batch FULL pending.
 
+## 2026-12-12 — On-device read cache (`READ-CACHE-001`, `feat/read-cache-001`)
+
+- On `origin/main` `2ceec91c` (writer `claude-read-cache-001`). New `frontend/src/cache/readCache.ts`
+  wraps `requestJson` for GET reads of collection endpoints (dashboard, plants, plant groups, seed
+  lots, sowings, cutting lots, propagation, locations, identities, schedule, events, harvests,
+  crosses, acquisitions). Network first; after 400 ms without an answer, or on a network failure, the
+  cached copy answers and the network answer refreshes the cache. HTTP errors are never masked.
+  Entries live in localStorage keyed by server URL + user id, single records only by UUID (so
+  previews such as `acquisitions/accession-preview` are never cached), within a 1.5 M-char budget
+  tracked by an index key, oldest evicted first. Any successful write and every session end (web
+  or Android sign-out, expiry, 401) clear the cache; a cached copy is returned only while the
+  capability is still valid. An open view is not re-rendered by the background refresh: other
+  devices' changes appear one visit late. Frontend-only, no migration.
+- Independent review (`claude-review-17d-cache`): FAIL on the native sign-out purge, plus regex,
+  quota and auth-fence findings; all fixed with tests. Not changed: any `TypeError` still counts
+  as a network failure (nit). Re-review: a full storage no longer turns a successful read into
+  a failure.
+- Checks: ESLint, Prettier, `tsc -b`, Vitest `src/cache` + `src/auth` + `App.test.tsx` (151 passed),
+  full `make check` EXIT 0 (1911 frontend tests). Batch FULL pending.
+
 ## 2026-12-12 — Batch 17c integration (`ci/batch-17c`)
 
 - Integrated four reviewed sources on `origin/main` `9874c037`, in merge order: API-001

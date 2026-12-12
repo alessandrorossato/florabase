@@ -174,6 +174,7 @@ operator can close them with a one-line acceptance record.
 | TAXONOMY-001 | `verified` | 1.0 baseline | progress.md:266, 8422 · 48f35ea#165 | Two concurrency findings fixed in #185; ENG-05 closed on branch (a) ([evidence](evidence/eng-05.md)). |
 | TAXONOMY-002 | `implemented` | PRE-1.0 certify | progress.md:172 | Delivered in #167; log: no individual canonical receipt (consolidated integration policy). |
 | WEATHER-001 | `planned` | POST-1.0 | no progress.md record | No work recorded. |
+| READ-CACHE-001 | `implemented` | Best-effort | progress.md 2026-12-12 | Frontend-only read cache (Phase 2 slice f). |
 | REMINDER-001 | `planned` | POST-1.0 | no progress.md record | No work recorded. |
 | ANALYSIS-001 | `planned` | POST-1.0 | no progress.md record | No work recorded. |
 | TRANSFER-001 | `planned` | POST-1.0 | no progress.md record | No work recorded. Not required by decision 4 (paired backup and CSV are the 1.0 data contracts). |

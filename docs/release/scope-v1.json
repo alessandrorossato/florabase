@@ -160,6 +160,7 @@
     "UI-REVIEW-002": "best-effort",
     "ABOUT-001": "best-effort",
     "WHATS-NEW-001": "best-effort",
+    "READ-CACHE-001": "best-effort",
     "TEST-DATA-001": "tooling",
     "BETA-FOUNDATION-001": "record",
     "BETA-IMAGE-001": "release-work",

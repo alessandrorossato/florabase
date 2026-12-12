@@ -127,6 +127,7 @@ recommendation and await an explicit ruling.
 | ENG-02 | Baseline security headers in the bundled nginx | |
 | ENG-03 | A test that every route requires authentication | Confirmed optional (`best-effort`) by operator decision on 2026-11-22 |
 | ENG-04 | Request identifier logging and an unhandled-error log | Delivered (`best-effort`); activates G-DIAG's logging clause |
+| READ-CACHE-001 | On-device read cache for collection reads, per server and user, cleared on write and sign-out | Registered 2026-12-12 (Phase 2 slice f of `docs/design/mobile-ux-001/phase2-plan.md`) |
 | ENG-06 | A real-browser smoke test on the production images | |
 | FN-02 | Sorting in the Seeds, Sowings and Plants directories | |
 | FN-03 | Watering and feeding Journal kinds | Delivered with `CARE-BULK-001` (migration `20261125_0049_event_care_kinds.py`; evidence in [`care-bulk-001.md`](evidence/care-bulk-001.md)) |

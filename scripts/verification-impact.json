@@ -105,6 +105,7 @@
     "frontend/src/timeline/",
     "frontend/src/settings/",
     "frontend/src/whats-new/",
+    "frontend/src/cache/",
     "frontend/src/focusModality.ts",
     "frontend/src/i18n/"
   ],
@@ -132,7 +133,9 @@
     "frontend/src/UX001.test.tsx",
     "frontend/src/UX004.test.tsx",
     "frontend/src/focusModality.test.ts",
-    "frontend/src/whats-new/whatsNew.test.tsx"
+    "frontend/src/whats-new/whatsNew.test.tsx",
+    "frontend/src/cache/readCache.test.ts",
+    "frontend/src/cache/readCacheAuth.test.ts"
   ],
   "documentation_prefixes": [
     "docs/"
