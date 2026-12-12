@@ -83,6 +83,19 @@
   (206 files, 1,894 passed), `check-features.py` (234 features), `make doc-links`. Pending:
   independent review and the batch 17c FULL.
 
+## 2026-12-12 — DEV reference cache reports ready (`fix/dev-references-managed`)
+
+- DEV Settings → Data sources showed WFO and WCVP v16 as **manual**: `compose.dev.yaml` pins
+  explicit cache paths outside the managed state directory, and the pre-BOTANY-003 (legacy v1)
+  WCVP v16 index is now refused. For the `dev` role only, `scripts/workflow_environment.py` sets
+  `FLORABASE_REFERENCES_STATE_DIR=/app/src/.source-cache` and defaults
+  `FLORABASE_REFERENCES_SETUP=auto` (shell override wins); `compose.dev.yaml` interpolates both
+  with the application defaults, so Quality/Review/UAT/Sourcing are unchanged. The managed worker
+  then rebuilds the legacy v16 index in place. Docs: `docs/develop/dev-references.md`.
+- Checks: `scripts/test-environment-workflow.py` (45 passed, including the new dev-only reference test),
+  `make workflow-check`; in-container status simulation on DEV gave WFO `ready`, v16 `preparing`.
+  Canonical FULL pending with the next batch.
+
 ## 2026-12-12 — Batch 17b integration (`ci/batch-17b2`)
 
 - Integrated five reviewed sources on `origin/main` `15dcb2c4`, in merge order: Alpine SQLite pin
