@@ -1,0 +1,102 @@
+{
+  "base": "9874c03755631ec74375bc55894bbfbc6c82614b",
+  "bootstrap": "9874c03755631ec74375bc55894bbfbc6c82614b",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-17c",
+  "reconciliation": {
+    "docs/progress.md": "Add the batch 17c integration milestone (ci/batch-17c) with migration 0058 at the top; the four source milestones keep their text and order.",
+    "docs/release/evidence/wf-04-batch-17c.md": "Record batch 17c source provenance and reviews, the two dropped candidates (coverage and inventory failures; unowned test files), the additive progress conflicts, migration 0058 and open items."
+  },
+  "sources": [
+    {
+      "base": "9874c03755631ec74375bc55894bbfbc6c82614b",
+      "branch": "feat/api-001-public-api",
+      "claim": "0c4cdfadc921",
+      "commits": [
+        "749541bd4cc448e69504aff4c37957ee22da3e32",
+        "b8770634e417185a8f754107e018c173521a87b3",
+        "c17ff83a0b5606e45a2a3aa9691e75dfcfbc114f",
+        "69992d3a315a6059bdfaea9880fa69211e746596",
+        "3bbc98565d297799188879c84d23a1161d59173a",
+        "021a960b6abf8a2d1342c6cfdf674cb364a6ec18",
+        "252ba755355caa40b95912263d314fdf4cc13a63",
+        "9ccf2ebc0f8bbb16d852d80a883b8a0d2007f668",
+        "87b7154e181cc6e89b18dcdd71fd2469d54b2b47",
+        "39773e9fbd080eb3d061d6b7a7a3763bdde725ec"
+      ],
+      "evidence": [
+        "docs/reference/public-api.md",
+        "docs/progress.md"
+      ],
+      "id": "API-001",
+      "merge": "7cb7a136f8e055d081063241a9d32ebe92320970",
+      "resolutions": [],
+      "reviewer": "claude-review-17c-api",
+      "tip": "39773e9fbd080eb3d061d6b7a7a3763bdde725ec",
+      "writer": "claude-api-001"
+    },
+    {
+      "base": "9874c03755631ec74375bc55894bbfbc6c82614b",
+      "branch": "feat/mobile-ux-001-c",
+      "claim": "e61ca250273c",
+      "commits": [
+        "6a33ec1cb543629bc02d67a5bbb3082dee560f16",
+        "126aa7c1d2b8409447b991671e84e435ad56da5c"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "MOBILE-UX-001",
+      "merge": "6ca81f8085669e7bf7a8bfa62d3f730a079ca870",
+      "resolutions": [
+        "docs/progress.md"
+      ],
+      "reviewer": "claude-review-17c-mobile",
+      "tip": "126aa7c1d2b8409447b991671e84e435ad56da5c",
+      "writer": "claude-mobile-ux-c"
+    },
+    {
+      "base": "9874c03755631ec74375bc55894bbfbc6c82614b",
+      "branch": "fix/prod-fix-001",
+      "claim": "899a8dc54ec2",
+      "commits": [
+        "427efc5979c1e7db0b4f7fa1122b2a950c85006e",
+        "d84043c6906797fe31d0de593551b8e8d03b352a",
+        "c0ff854fcf0cddbb5f4c02e0d1680c85d8ca91c5"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "PROD-FIX-001",
+      "merge": "96dae0feff5592fa2a711eb35f75e417f8854ace",
+      "resolutions": [
+        "docs/progress.md"
+      ],
+      "reviewer": "claude-review-17c-prodfix",
+      "tip": "c0ff854fcf0cddbb5f4c02e0d1680c85d8ca91c5",
+      "writer": "claude-prod-fix"
+    },
+    {
+      "base": "9874c03755631ec74375bc55894bbfbc6c82614b",
+      "branch": "fix/dev-references-managed",
+      "claim": "05799eefad34",
+      "commits": [
+        "9c7481b5e166dcaed7d9b96c977ba9854b00646a"
+      ],
+      "evidence": [
+        "docs/develop/dev-references.md",
+        "docs/progress.md"
+      ],
+      "id": "DEV-REFERENCES-001",
+      "merge": "086e12410eb93801607db224669483e2384b8f63",
+      "resolutions": [
+        "docs/progress.md"
+      ],
+      "reviewer": "claude-dev-references-review",
+      "tip": "9c7481b5e166dcaed7d9b96c977ba9854b00646a",
+      "writer": "claude-dev-references"
+    }
+  ],
+  "summary": "Public API tokens, phone record details, prod fixes, DEV refs",
+  "version": 1
+}

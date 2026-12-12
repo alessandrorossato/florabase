@@ -2,6 +2,17 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), and milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-12 — Batch 17c integration (`ci/batch-17c`)
+
+- Integrated four reviewed sources on `origin/main` `9874c037`, in merge order: API-001
+  (`feat/api-001-public-api` `39773e9f`), MOBILE-UX-001 slice c (`feat/mobile-ux-001-c`
+  `126aa7c1`), PROD-FIX-001 (`fix/prod-fix-001` `c0ff854f`) and the DEV reference cache fix
+  (`fix/dev-references-managed` `9c7481b5`). The API-001 and PROD-FIX-001 re-reviews passed, so
+  the "pending review" lines in their milestones below are resolved.
+- One Alembic migration: `20261212_0058` (API-001).
+- Evidence: [wf-04-batch-17c.md](release/evidence/wf-04-batch-17c.md); manifest
+  [batch-17c.json](release/evidence/batches/batch-17c.json).
+
 ## 2026-12-12 — Stable public API with personal access tokens (`API-001`, `feat/api-001-public-api`)
 
 - From `origin/main` `9874c037` (writer `claude-api-001`). One Alembic migration:
