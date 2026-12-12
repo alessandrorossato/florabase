@@ -80,6 +80,35 @@
 - Checks run: unit suite (1676 passed, 4 skipped), `ruff check`, `ruff format --check`, `mypy`,
   `scripts/check-features.py`, `scripts/check-doc-links.py`. Canonical FULL still pending.
 
+## 2026-12-11 — Phone navigation shell and phone directories (`MOBILE-UX-001` slices a + b, `feat/mobile-ux-001-shell`)
+
+- Frontend and Capacitor plugins only, from `origin/main` `15dcb2c4` (writer `claude-mobile-ux-001`);
+  no backend, API or migration change. Batch 17b source: no FULL of its own.
+- Slice (a): 5-slot phone bottom bar (Today, Collection, centre Record, Activity, More); More
+  `BottomSheet` with account, Appearance, Reminders (app), every Explore / Sourcing / Settings page
+  and Sign out; 52 px header with the workspace title, Search and Scan; section strip hidden on
+  Today and record pages, current pill scrolled into view; `#/quick-add` and `#/field-capture`
+  highlight Collection; `[data-phone-action-bar]` replaces the bottom bar; shared
+  `components/BottomSheet.tsx` on `TaskDialog`; Android Back stack (`mobile/backButton.ts`,
+  `dismissTopLayer` in `controlLayers.ts`); status bar / `theme-color` sync; light haptics (Record,
+  decoded scan; off with reduced motion); Back restores the scroll position; first-boot "Can’t
+  reach your server" screen with Retry / Change server.
+- Slice (b): one-row phone directory toolbar (search + Filter & sort with count) opening a
+  Filter & sort `BottomSheet` (view, sort, filters, saved views, Reset / Done); compact card rows
+  with ≥ 44 px controls. Desktop toolbars and drawer unchanged.
+- New pinned plugins in `mobile/`: `@capacitor/status-bar` 8.0.4 and `@capacitor/haptics` 8.0.2
+  (MIT, no Google Play Services); haptics adds the normal `VIBRATE` permission, now allowlisted in
+  `scripts/test-beta-runtime.py`. `frontend/package.json` still has no `@capacitor/*`.
+- Checks: `tsc -b`, `eslint .`, `prettier --check .`, Vitest 204 files / 1876 tests, `pnpm build`,
+  `make test-beta-runtime` (also against the merged debug manifest), `make test-verification-impact`,
+  `make doc-links`, `scripts/check-features.py`, `make mobile-android-debug` (BUILD SUCCESSFUL).
+- Review fix (F1): fullscreen map/diagram (`useFullscreen`) and the demo tour now `preventDefault()`
+  the Escape they use, so Android Back only leaves fullscreen / closes the tour instead of also
+  navigating; covered in `mobile/backButton.test.ts` (Vitest 1877 tests after the fix).
+- Not done here: a real-data visual pass at 360 / 390 px (no DEV session in the browser pane) and the
+  on-device pass (Back, status bar, haptics, safe areas); the plan's optional swipe-left row actions
+  and pull-to-refresh are not implemented.
+
 ## 2026-12-09 — Photo size on the device and uploads off the event loop (`PHOTO-RESIZE-001`, batch 17b)
 
 - Settings → Media → **This device**: "Photo size when taking or adding photos" (Original, Large

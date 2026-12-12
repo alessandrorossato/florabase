@@ -172,14 +172,7 @@ test("Dashboard is the default workspace with Workbench workspaces and mobile wo
     within(mobile)
       .getAllByRole("button")
       .map((item) => item.textContent),
-  ).toEqual([
-    "Record",
-    "Today",
-    "Collection",
-    "Activity",
-    "Explore",
-    "Sourcing",
-  ]);
+  ).toEqual(["Today", "Collection", "Record", "Activity", "More"]);
   expect(
     within(snapshot).getByRole("link", { name: /Plant groups.*3/ }),
   ).toHaveAttribute("href", "#/plants?type=group");

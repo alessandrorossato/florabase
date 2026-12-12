@@ -28,6 +28,7 @@ import {
   cleanupCapturedPhotoIfNative,
   validateImageFile,
 } from "../photos/imageValidation";
+import { lightHaptic } from "./haptics";
 import { resizePhoto } from "../photos/resizePhoto";
 import { rejectionMessage } from "./incomingShare";
 import {
@@ -45,6 +46,7 @@ import {
   scanTargetToPhotoTarget,
   type ScanTarget,
 } from "./scanActions";
+import { SCAN_REQUEST_EVENT } from "./scanRequest";
 import { scanSession } from "./scanSession";
 import "./native-scan.css";
 import { getT } from "../i18n";
@@ -67,6 +69,7 @@ function useScanner(onRoute: (route: string) => void) {
     setBusy(true);
     setOutcome(null);
     const result = await scanLabel();
+    if (result.kind === "route") lightHaptic();
     if (!mounted.current) {
       if (result.kind === "route") {
         scanSession.start(result.route);
@@ -228,6 +231,14 @@ export function NativeScanLayer({
   useEffect(() => {
     scanRef.current = scanner.scan;
   });
+  // MOBILE-UX-001: the phone header's Scan button.
+  useEffect(() => {
+    const scan = () => void scanRef.current();
+    window.addEventListener(SCAN_REQUEST_EVENT, scan);
+    return () => {
+      window.removeEventListener(SCAN_REQUEST_EVENT, scan);
+    };
+  }, []);
   useEffect(
     () =>
       subscribeLaunchAction((action) => {

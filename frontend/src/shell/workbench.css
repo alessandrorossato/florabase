@@ -158,7 +158,8 @@ html:has(.wb-shell) {
 .wb-shell .wb-tab--utility {
   margin-block-start: auto;
 }
-.wb-shell .wb-mobilebar {
+.wb-shell .wb-mobilebar,
+.wb-shell .wb-mobile-title {
   display: none;
 }
 
@@ -648,25 +649,41 @@ html:has(.wb-shell) {
     block-size: auto;
     grid-template-columns: none;
   }
+  /* MOBILE-UX-001: a compact 52 px header: mark, where you are, Search and Scan. */
   .wb-shell .wb-rail {
     flex-direction: row;
     align-items: center;
-    padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+    min-block-size: 3.25rem;
+    padding: 0 var(--space-1) 0 var(--space-3);
   }
   .wb-shell .wb-brand {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-inline-size: 0;
     margin: 0;
   }
   .wb-shell .wb-brand a {
     justify-content: flex-start;
+    min-block-size: var(--control-height-touch);
   }
-  .wb-shell .wb-brand__name {
-    position: static;
-    inline-size: auto;
-    block-size: auto;
-    clip-path: none;
+  .wb-shell .wb-brand__mark {
+    inline-size: 2rem;
+    block-size: 2rem;
+  }
+  .wb-shell .wb-mobile-title {
+    display: block;
+    overflow: hidden;
+    color: var(--rail-text);
     font-family: var(--font-botanical);
     font-size: 1.375rem;
     font-weight: 500;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .wb-shell .wb-icon-button {
+    min-block-size: var(--control-height-touch);
+    padding-block: 0;
   }
   .wb-shell .wb-rail__tabs,
   .wb-shell .wb-rail__record,
@@ -701,6 +718,11 @@ html:has(.wb-shell) {
   .wb-shell .wb-sections {
     overflow-x: auto;
     scrollbar-width: none;
+  }
+  /* Today and record pages: the header and the page say where you are. */
+  .wb-shell--no-strip .wb-panel,
+  .wb-shell--no-strip.wb-shell--collapsed .wb-panel {
+    display: none;
   }
   .wb-shell .wb-sections .wb-links {
     display: flex;
@@ -780,6 +802,10 @@ html:has(.wb-shell) {
   }
   .wb-shell .wb-bottombar button[aria-current="page"] .control-icon {
     color: var(--rail-active);
+  }
+  /* Owner decision (MOBILE-UX-001): a page's sticky action bar replaces the bottom bar. */
+  .wb-shell:has([data-phone-action-bar]) .wb-bottombar {
+    display: none;
   }
   .task-dialog.wb-sheet {
     inline-size: 100%;
@@ -994,4 +1020,80 @@ html:has(.wb-shell) {
 .wb-palette .wb-palette__context {
   font-family: var(--font-botanical);
   font-size: 0.9375rem;
+}
+
+/* MOBILE-UX-001 More sheet: account, quick Appearance and Reminders, everything off the bar. */
+.wb-more .wb-account {
+  margin: 0 0 var(--space-3);
+  color: var(--text-muted);
+}
+.wb-more .wb-more__quick {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--space-2);
+}
+.wb-more .wb-more__tile {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--control-height-touch);
+  padding: var(--space-2) var(--space-3);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-normal);
+  font: var(--type-strong);
+  text-decoration: none;
+}
+.wb-more .wb-more__group {
+  margin-block-start: var(--space-4);
+}
+.wb-more .wb-more__title {
+  margin: 0 0 var(--space-1);
+  color: var(--text-muted);
+  font: var(--type-label);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.wb-more .wb-links,
+.wb-more .wb-sublinks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wb-more .wb-link,
+.wb-more .wb-sublink {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: var(--control-height-touch);
+  padding-inline: var(--space-2);
+  color: var(--text);
+  border-radius: var(--radius-small);
+  text-decoration: none;
+}
+.wb-more .wb-sublink {
+  padding-inline-start: calc(var(--space-2) + 1.5rem + var(--space-3));
+  color: var(--text-muted);
+}
+.wb-more :is(.wb-link, .wb-sublink)[aria-current="page"] {
+  color: var(--primary);
+  background: var(--primary-subtle);
+}
+.wb-more .wb-sign-out {
+  inline-size: 100%;
+}
+
+/* MOBILE-UX-001 Android Back on Today: "press again to leave". */
+.wb-exit-hint {
+  position: fixed;
+  inset-inline: var(--space-4);
+  inset-block-end: calc(var(--wb-obscured-bottom, 0px) + var(--space-3));
+  z-index: 40;
+  margin: 0 auto;
+  max-inline-size: 24rem;
+  padding: var(--space-2) var(--space-4);
+  color: var(--surface);
+  background: var(--text);
+  border-radius: 999px;
+  text-align: center;
 }

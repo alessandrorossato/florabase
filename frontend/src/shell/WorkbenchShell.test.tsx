@@ -310,7 +310,7 @@ test("slash does not open the palette while typing in a field", async () => {
   ).not.toBeInTheDocument();
 });
 
-test("mobile workspace and account sheets navigate, theme and sign out", async () => {
+test("phone bar: Today, Collection, Record, Activity and More; More holds the rest, theme and sign out", async () => {
   const user = userEvent.setup();
   const { onNavigate, onSignOut } = renderShell({
     section: "orders",
@@ -320,29 +320,130 @@ test("mobile workspace and account sheets navigate, theme and sign out", async (
     name: "Mobile primary navigation",
   });
   expect(
-    within(mobile).getByRole("button", { name: "Sourcing" }),
-  ).toHaveAttribute("aria-current", "page");
+    within(mobile)
+      .getAllByRole("button")
+      .map((button) => button.textContent),
+  ).toEqual(["Today", "Collection", "Record", "Activity", "More"]);
+  // Sourcing lives behind More, so More marks where you are.
+  expect(within(mobile).getByRole("button", { name: "More" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
   expect(
     within(mobile).getByRole("button", { name: "Collection" }),
   ).not.toHaveAttribute("aria-haspopup");
   await user.click(within(mobile).getByRole("button", { name: "Collection" }));
   expect(onNavigate).toHaveBeenCalledWith("#/collection");
-  expect(screen.queryByRole("dialog", { name: "Collection" })).toBeNull();
 
-  await user.click(
-    screen.getByRole("button", { name: "Account and settings" }),
-  );
-  const account = screen.getByRole("dialog", { name: "Account and settings" });
-  expect(account).toHaveTextContent("Signed in as Test Owner");
+  await user.click(within(mobile).getByRole("button", { name: "More" }));
+  const more = screen.getByRole("dialog", { name: "More" });
   expect(
-    within(account).getByRole("button", { name: /Appearance:/ }),
+    within(more).getByRole("heading", { level: 2, name: "More" }),
   ).toBeInTheDocument();
-  await user.click(within(account).getByRole("button", { name: "Sign out" }));
+  expect(more).toHaveTextContent("Signed in as Test Owner");
+  expect(
+    within(more).getByRole("button", { name: /Appearance:/ }),
+  ).toBeInTheDocument();
+  for (const group of ["Explore", "Sourcing", "Settings"])
+    expect(
+      within(more).getByRole("navigation", { name: group }),
+    ).toBeInTheDocument();
+  expect(
+    within(
+      within(more).getByRole("navigation", { name: "Sourcing" }),
+    ).getByRole("link", { name: "Orders" }),
+  ).toHaveAttribute("aria-current", "page");
+  await user.click(within(more).getByRole("button", { name: "Sign out" }));
   expect(onSignOut).toHaveBeenCalledTimes(1);
-  await user.click(
-    within(account).getByRole("link", { name: "Import / Export" }),
-  );
+  await user.click(within(more).getByRole("link", { name: "Import / Export" }));
   expect(onNavigate).toHaveBeenCalledWith("#/import-export");
+  expect(screen.queryByRole("dialog", { name: "More" })).toBeNull();
+});
+
+test("the phone header has Search and Scan; on the web Scan opens the Record sheet", async () => {
+  const user = userEvent.setup();
+  renderShell();
+  const header = screen.getByRole("complementary", {
+    name: "Application sidebar",
+  });
+  await user.click(within(header).getByRole("button", { name: "Scan label" }));
+  expect(screen.getByRole("dialog", { name: "Record" })).toBeInTheDocument();
+});
+
+test("quick add and field capture belong to Collection, not Today", () => {
+  renderShell({ section: "quick-add", hash: "#/quick-add" });
+  const mobile = screen.getByRole("navigation", {
+    name: "Mobile primary navigation",
+  });
+  expect(
+    within(mobile).getByRole("button", { name: "Collection" }),
+  ).toHaveAttribute("aria-current", "page");
+  expect(
+    within(mobile).getByRole("button", { name: "Today" }),
+  ).not.toHaveAttribute("aria-current");
+});
+
+test("Today and record pages drop the phone section strip; directories keep it", () => {
+  const { container, unmount } = renderShell();
+  expect(container.querySelector(".wb-shell")).toHaveClass(
+    "wb-shell--no-strip",
+  );
+  unmount();
+  const record = renderShell({
+    section: "plants",
+    hash: "#/plants/0190d2a8-0000-7000-8000-000000000002",
+  });
+  expect(record.container.querySelector(".wb-shell")).toHaveClass(
+    "wb-shell--no-strip",
+  );
+  record.unmount();
+  const directory = renderShell({ section: "plants", hash: "#/plants" });
+  expect(directory.container.querySelector(".wb-shell")).not.toHaveClass(
+    "wb-shell--no-strip",
+  );
+});
+
+test("Back in history restores the scroll position the page was left at", () => {
+  const view = renderShell({ section: "plants", hash: "#/plants" });
+  Object.defineProperty(window, "scrollY", { configurable: true, value: 640 });
+  window.dispatchEvent(new Event("scroll"));
+  view.rerender(
+    <AuthContext.Provider value={auth}>
+      <WorkbenchShell
+        section="plants"
+        hash="#/plants/0190d2a8-0000-7000-8000-000000000002"
+        signedInAs="Test Owner"
+        signingOut={false}
+        onSignOut={vi.fn()}
+        onNavigate={vi.fn()}
+      >
+        <main />
+      </WorkbenchShell>
+    </AuthContext.Provider>,
+  );
+  const scrollTo = vi.spyOn(window, "scrollTo");
+  Object.defineProperty(document.documentElement, "scrollHeight", {
+    configurable: true,
+    value: 5000,
+  });
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  view.rerender(
+    <AuthContext.Provider value={auth}>
+      <WorkbenchShell
+        section="plants"
+        hash="#/plants"
+        signedInAs="Test Owner"
+        signingOut={false}
+        onSignOut={vi.fn()}
+        onNavigate={vi.fn()}
+      >
+        <main />
+      </WorkbenchShell>
+    </AuthContext.Provider>,
+  );
+  expect(scrollTo).toHaveBeenCalledWith(0, 640);
+  scrollTo.mockRestore();
+  Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
 });
 
 test("signing out disables the panel action with a visible busy label", () => {
@@ -791,8 +892,6 @@ test.each([
     "#/collection",
   ],
   ["Activity", "schedule", "#/schedule?view=calendar", "#/activity"],
-  ["Explore", "geography", "#/map", "#/explore"],
-  ["Sourcing", "orders", "#/orders", "#/sourcing"],
 ] as const)(
   "tapping %s in the mobile bottom bar from a deep route navigates straight to its overview",
   async (workspaceLabel, section, hash, expectedOverview) => {
@@ -805,6 +904,28 @@ test.each([
     expect(button).toHaveAttribute("aria-current", "page");
     expect(button).not.toHaveAttribute("aria-haspopup");
     await user.click(button);
+    expect(onNavigate).toHaveBeenCalledWith(expectedOverview);
+  },
+);
+
+test.each([
+  ["Explore", "geography", "#/map", "#/explore"],
+  ["Sourcing", "orders", "#/orders", "#/sourcing"],
+] as const)(
+  "from a deep %s route, More marks where you are and its Overview link opens the workspace home",
+  async (workspaceLabel, section, hash, expectedOverview) => {
+    const user = userEvent.setup();
+    const { onNavigate } = renderShell({ section, hash });
+    const mobile = screen.getByRole("navigation", {
+      name: "Mobile primary navigation",
+    });
+    const more = within(mobile).getByRole("button", { name: "More" });
+    expect(more).toHaveAttribute("aria-current", "page");
+    await user.click(more);
+    const group = within(
+      screen.getByRole("dialog", { name: "More" }),
+    ).getByRole("navigation", { name: workspaceLabel });
+    await user.click(within(group).getByRole("link", { name: "Overview" }));
     expect(onNavigate).toHaveBeenCalledWith(expectedOverview);
   },
 );

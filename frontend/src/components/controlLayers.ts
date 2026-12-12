@@ -51,3 +51,31 @@ export function controlOverlayHost(trigger: HTMLElement) {
   }
   return host;
 }
+
+/**
+ * Android Back (MOBILE-UX-001): closes what Escape would close, innermost first: an open
+ * popover or menu, then the topmost dialog or sheet (its own cancel path, so unsaved-change
+ * guards still ask), then a non-modal overlay that listens for Escape. False when nothing
+ * was open, so the caller navigates instead.
+ */
+export function dismissTopLayer(): boolean {
+  const layer = topLayer();
+  if (layer) {
+    layer.dismiss();
+    return true;
+  }
+  const dialog = Array.from(
+    document.querySelectorAll<HTMLDialogElement>("dialog[open]"),
+  ).at(-1);
+  if (dialog) {
+    dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
+    return true;
+  }
+  const escape = new KeyboardEvent("keydown", {
+    key: "Escape",
+    bubbles: true,
+    cancelable: true,
+  });
+  document.dispatchEvent(escape);
+  return escape.defaultPrevented;
+}

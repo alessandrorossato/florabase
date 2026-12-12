@@ -1,7 +1,7 @@
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import {
   DirectoryTools,
   DirectorySearch,
@@ -144,4 +144,39 @@ test("DirectorySortSelect hides date options in name-only mode and keeps Default
     "Newest harvest date first",
     "Oldest harvest date first",
   ]);
+});
+
+test("on a phone the toolbar is one row and Filter & sort opens a bottom sheet (MOBILE-UX-001)", async () => {
+  cleanup();
+  vi.spyOn(window, "matchMedia").mockImplementation(
+    (query: string) =>
+      ({
+        matches: query === "(max-width: 48rem)",
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }) as unknown as MediaQueryList,
+  );
+  const user = userEvent.setup();
+  render(<DirectoryHarness />);
+  const toolbar = screen.getByRole("group", { name: "Plants toolbar" });
+  expect(toolbar).toHaveClass("directory-tools--phone");
+  expect(
+    within(toolbar).queryByRole("button", { name: /^Filters/ }),
+  ).not.toBeInTheDocument();
+  await user.click(
+    within(toolbar).getByRole("button", { name: "Filter & sort (2)" }),
+  );
+  const sheet = screen.getByRole("dialog", { name: "Filter & sort" });
+  expect(sheet).toHaveClass("bottom-sheet", "directory-filter-sheet");
+  await user.selectOptions(within(sheet).getByLabelText("Lifecycle"), "all");
+  await user.click(
+    within(sheet).getByRole("button", { name: "Reset filters" }),
+  );
+  expect(within(sheet).getByLabelText("Record type")).toHaveValue("all");
+  await user.click(within(sheet).getByRole("button", { name: "Done" }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(screen.getByRole("searchbox", { name: "Search Plants" })).toHaveValue(
+    "basil",
+  );
 });

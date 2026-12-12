@@ -892,3 +892,71 @@
   flex: none;
   inline-size: var(--control-height-compact);
 }
+
+/* MOBILE-UX-001 phone directory toolbar: one row, search and Filter & sort; view, sort,
+   filters and saved views live in the Filter & sort bottom sheet. */
+@media (max-width: 48rem) {
+  .app-content .directory-tools.directory-tools--phone,
+  .app-content
+    .ui-directory-page
+    .page-header--directory
+    .directory-tools.directory-tools--phone {
+    display: flex;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+  .app-content .directory-tools--phone > .directory-search,
+  .app-content
+    .ui-directory-page
+    .page-header--directory
+    .directory-tools--phone
+    > .directory-search {
+    flex: 1 1 10rem;
+    inline-size: auto;
+    min-inline-size: 0;
+  }
+  .app-content
+    .directory-tools--phone
+    > .directory-tools__phone-filter.control-action,
+  .app-content
+    .ui-directory-page
+    .page-header--directory
+    .directory-tools--phone
+    > .directory-tools__phone-filter.control-action {
+    flex: none;
+    gap: var(--space-2);
+    min-block-size: var(--control-height-touch);
+    padding-inline: var(--space-3);
+    font-size: inherit;
+  }
+  .directory-filter-sheet .directory-filter-fields {
+    margin-block: 0 var(--space-4);
+  }
+  .directory-filter-sheet
+    .directory-filter-fields
+    :is(.directory-sort, select) {
+    inline-size: 100%;
+    max-inline-size: none;
+  }
+}
+
+/* MOBILE-UX-001 phone card rows: each record is a compact card; its controls stay ≥ 44 px. */
+@media (max-width: 48rem) {
+  .app-content .ui-directory-records--list {
+    gap: var(--space-2);
+  }
+  .app-content .ui-directory-records--list > .ui-directory-row {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-normal);
+  }
+  .app-content
+    .ui-directory-records--list
+    .ui-directory-record-actions
+    :is(a, button, .ui-record-selection) {
+    min-block-size: var(--control-height-touch);
+  }
+}
