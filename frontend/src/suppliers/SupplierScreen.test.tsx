@@ -365,9 +365,11 @@ test("New supplier uses the full-width creation panel and saves a new record", a
     screen.getByRole("heading", { name: "Add supplier", level: 2 }),
   ).toBeVisible();
   expect(screen.getByLabelText("Name")).toBeRequired();
+  // PROD-FIX-001: creation shows only the form; the directory and its results are hidden.
   expect(
-    screen.getByRole("heading", { name: "Supplier directory" }),
-  ).toBeInTheDocument();
+    screen.queryByRole("heading", { name: "Supplier directory" }),
+  ).toBeNull();
+  expect(document.querySelector(".supplier-master")).toHaveAttribute("hidden");
   expect(document.querySelector(".supplier-master-detail")).toHaveClass(
     "is-detail-view",
   );

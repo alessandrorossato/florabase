@@ -175,7 +175,8 @@ export function BotanicalIdentityCover({
           identityId,
           {
             image_url: field("image_url"),
-            source_url: field("source_url"),
+            // PROD-FIX-001: the page URL is optional; the image URL is its own source.
+            source_url: field("source_url").trim() || field("image_url"),
             privacy_acknowledged: true,
           },
           csrfToken,
@@ -338,7 +339,7 @@ export function BotanicalIdentityCover({
                     />
                   </div>
                   <div className="field">
-                    <FieldLabel required htmlFor="identity-cover-source-url">
+                    <FieldLabel htmlFor="identity-cover-source-url">
                       {t("botanicalIdentityCover.sourcePageUrl")}
                     </FieldLabel>
                     <input
@@ -348,7 +349,6 @@ export function BotanicalIdentityCover({
                       id="identity-cover-source-url"
                       maxLength={2048}
                       name="source_url"
-                      required
                       type="url"
                     />
                   </div>

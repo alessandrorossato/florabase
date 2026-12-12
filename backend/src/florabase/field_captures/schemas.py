@@ -15,6 +15,7 @@ from florabase.collection_photos.schemas import LocalPhotoResponse
 from florabase.collection_photos.service import TargetType
 from florabase.cuttings.model import MaterialType
 from florabase.plants.schemas import PlantGroupQuantity
+from florabase.provenance_sites.schemas import quantize_coordinate
 from florabase.quick_add.schemas import QuickAddIdentity
 from florabase.seed_lots.model import PartialDatePrecision
 from florabase.seed_lots.schemas import PartialDate
@@ -94,6 +95,11 @@ class FieldCaptureDraftPosition(BaseModel):
     coordinate_accuracy_m: Decimal | None = Field(
         default=None, ge=0, max_digits=12, decimal_places=3
     )
+
+    @field_validator("latitude", "longitude", mode="before")
+    @classmethod
+    def round_coordinate(cls, value: object) -> object:
+        return quantize_coordinate(value)
 
 
 class FieldCapturePosition(FieldCaptureDraftPosition):

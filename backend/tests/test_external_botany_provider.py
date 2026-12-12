@@ -118,6 +118,19 @@ def test_gbif_translates_http_failures(status_code: int, error_type: type[Provid
         asyncio.run(provider.taxon_payload("Acacia acuminata"))
 
 
+def test_gbif_translates_closed_connections_to_temporarily_unavailable() -> None:
+    """PROD-FIX-001: a connection GBIF closes mid-response was a 500, not a provider error."""
+
+    async def closed_handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.RemoteProtocolError("Server disconnected", request=request)
+
+    provider = GbifBotanicalProvider(settings(), httpx.MockTransport(closed_handler))
+    with pytest.raises(ProviderError, match="temporarily unavailable"):
+        asyncio.run(provider.search_payload("Acer"))
+    with pytest.raises(ProviderError, match="temporarily unavailable"):
+        asyncio.run(provider.occurrence_tile("3189846", 1, 0, 0))
+
+
 def test_gbif_translates_timeout_and_malformed_payloads() -> None:
     async def timeout_handler(request: httpx.Request) -> httpx.Response:
         raise httpx.ReadTimeout("slow", request=request)

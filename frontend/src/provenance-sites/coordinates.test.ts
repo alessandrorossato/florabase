@@ -7,13 +7,13 @@ test("DMS conversion handles hemispheres, fractions, zero and coordinate boundar
       { degrees: "38", minutes: "10", seconds: "0", direction: "N" },
       "latitude",
     ).value,
-  ).toBe(String(38 + 10 / 60));
+  ).toBe("38.166667");
   expect(
     dmsToDecimal(
       { degrees: "13", minutes: "21", seconds: "30.5", direction: "W" },
       "longitude",
     ).value,
-  ).toBe(String(-(13 + 21 / 60 + 30.5 / 3600)));
+  ).toBe("-13.358472");
   expect(
     dmsToDecimal(
       { degrees: "90", minutes: "0", seconds: "0", direction: "S" },
@@ -32,6 +32,21 @@ test("DMS conversion handles hemispheres, fractions, zero and coordinate boundar
       "latitude",
     ).value,
   ).toBe("");
+});
+
+test("DMS conversion keeps the 6 decimals the server stores (PROD-FIX-001)", () => {
+  expect(
+    dmsToDecimal(
+      { degrees: "41", minutes: "39", seconds: "9.2", direction: "N" },
+      "latitude",
+    ).value,
+  ).toBe("41.652556");
+  expect(
+    dmsToDecimal(
+      { degrees: "12", minutes: "33", seconds: "37.7", direction: "E" },
+      "longitude",
+    ).value,
+  ).toBe("12.560472");
 });
 
 test.each([
@@ -68,7 +83,8 @@ test("decimal-to-DMS round trips preserve ordinary decimal precision and carry a
     ]) {
       const result = dmsToDecimal(decimalToDms(value, axis), axis);
       expect(result.error).toBeUndefined();
-      expect(Number(result.value)).toBeCloseTo(Number(value), 11);
+      // PROD-FIX-001: the server keeps 6 decimals, so round trips are exact to 6.
+      expect(Number(result.value)).toBeCloseTo(Number(value), 6);
     }
   }
   expect(decimalToDms("180", "longitude")).toMatchObject({

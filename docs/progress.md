@@ -59,6 +59,30 @@
   share-sheet, post-scan and Field capture hand-off cases. Pending: device pass at 360/390 px and
   the batch 17c FULL.
 
+## 2026-12-12 — Production feedback quick fixes (`PROD-FIX-001`, `fix/prod-fix-001`)
+
+- From `origin/main` `9874c037` (writer `claude-prod-fix`); no migration, no OpenAPI change.
+  Source: Alessandro's beta.13 production feedback of 2026-12-12, points P1-P6 (P7-P15 are
+  scheduled in 17d/17f).
+- P1: `dmsToDecimal` returns 6 decimals; `ProvenanceSiteWrite` and `FieldCaptureDraftPosition`
+  round latitude/longitude to 6 decimals (`quantize_coordinate`) instead of refusing them. CSV
+  import of provenance sites reuses the schema, so rows with more decimals are now rounded too
+  instead of refused; out-of-range values (for example `1e30`) still answer 422.
+- P2: the taxonomy review renders above the candidate list and takes focus.
+- P3: the GBIF provider maps every `httpx.TransportError` to "temporarily unavailable"; the
+  occurrence overlay uses `noWrap` + world `bounds`, the map `maxBounds`, and no wheel zoom.
+- P4: New supplier hides the directory and results; the form is full width.
+- P5: Purchase context ticks Use Order date by default when the lot date is unknown.
+- P6: segmented control styles show the selected cover source; Source/page URL is optional;
+  "Identity covers" label. The privacy confirmation stays because the server can still save a
+  cover as an external reference when the download fails.
+- Independent review (FAIL, fixed): a value too large to quantize now falls through to the
+  422 range check instead of a 500.
+- Checks: `make format-check`, `make lint`, `make typecheck` (mypy 499 files + `tsc -b`),
+  `make test-backend` (1,679 passed, 4 skipped, 90.11% coverage), full frontend Vitest suite
+  (206 files, 1,894 passed), `check-features.py` (234 features), `make doc-links`. Pending:
+  independent review and the batch 17c FULL.
+
 ## 2026-12-12 — Batch 17b integration (`ci/batch-17b2`)
 
 - Integrated five reviewed sources on `origin/main` `15dcb2c4`, in merge order: Alpine SQLite pin

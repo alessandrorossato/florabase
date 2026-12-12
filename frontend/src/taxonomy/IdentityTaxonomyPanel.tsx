@@ -1,5 +1,5 @@
 import { FieldLabel } from "../components/FieldLabel";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   activeCsrfToken,
   ApiError,
@@ -59,6 +59,12 @@ export function IdentityTaxonomyPanel({
   const [submitted, setSubmitted] = useState<{ query: string } | null>(null);
   const [candidates, setCandidates] = useState<Candidate[] | null>(null);
   const [candidate, setCandidate] = useState<Candidate | null>(null);
+  const reviewHeadingRef = useRef<HTMLHeadingElement>(null);
+  const candidateId = candidate?.taxon.source_taxon_id ?? null;
+  // PROD-FIX-001: the inspector scrolls on its own; bring the review and Confirm into view.
+  useEffect(() => {
+    if (candidateId) reviewHeadingRef.current?.focus();
+  }, [candidateId]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -472,39 +478,11 @@ export function IdentityTaxonomyPanel({
               {t("identityTaxonomyPanel.searchingLocalSource")}
             </p>
           )}
-          {candidates && (
-            <>
-              <p>
-                {candidates.length
-                  ? t("identityTaxonomyPanel.selectACandidateToInspect")
-                  : t("identityTaxonomyPanel.noSourceCandidatesMatchThis")}
-              </p>
-              <ul>
-                {candidates.map((item) => (
-                  <li key={item.taxon.source_taxon_id}>
-                    <button
-                      type="button"
-                      className="button--secondary"
-                      aria-pressed={
-                        candidate?.taxon.source_taxon_id ===
-                        item.taxon.source_taxon_id
-                      }
-                      onClick={() => {
-                        setCandidate(item);
-                      }}
-                    >
-                      {item.taxon.scientific_name} {item.taxon.authorship} ·{" "}
-                      {item.taxon.rank} · {item.taxon.taxonomic_status} ·{" "}
-                      {item.taxon.source_taxon_id}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
           {candidate && (
             <div className="notice">
-              <h4>{t("identityTaxonomyPanel.reviewExactSourceTaxon")}</h4>
+              <h4 ref={reviewHeadingRef} tabIndex={-1}>
+                {t("identityTaxonomyPanel.reviewExactSourceTaxon")}
+              </h4>
               <p>
                 {candidate.taxon.scientific_name} {candidate.taxon.authorship} ·{" "}
                 {candidate.taxon.source_taxon_id} · {candidate.taxon.rank} ·{" "}
@@ -549,6 +527,36 @@ export function IdentityTaxonomyPanel({
                 {t("identityTaxonomyPanel.confirmTaxonomyLink")}
               </button>
             </div>
+          )}
+          {candidates && (
+            <>
+              <p>
+                {candidates.length
+                  ? t("identityTaxonomyPanel.selectACandidateToInspect")
+                  : t("identityTaxonomyPanel.noSourceCandidatesMatchThis")}
+              </p>
+              <ul>
+                {candidates.map((item) => (
+                  <li key={item.taxon.source_taxon_id}>
+                    <button
+                      type="button"
+                      className="button--secondary"
+                      aria-pressed={
+                        candidate?.taxon.source_taxon_id ===
+                        item.taxon.source_taxon_id
+                      }
+                      onClick={() => {
+                        setCandidate(item);
+                      }}
+                    >
+                      {item.taxon.scientific_name} {item.taxon.authorship} ·{" "}
+                      {item.taxon.rank} · {item.taxon.taxonomic_status} ·{" "}
+                      {item.taxon.source_taxon_id}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
           {valid && <Related data={data} />}
         </>
