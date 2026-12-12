@@ -1,0 +1,121 @@
+{
+  "base": "15dcb2c46a4d3212a6d32cda6abd253a6e25a143",
+  "bootstrap": "15dcb2c46a4d3212a6d32cda6abd253a6e25a143",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-17b2",
+  "reconciliation": {
+    "docs/progress.md": "Add the batch 17b integration milestone (ci/batch-17b2) with migration 0057 at the top and order the five source milestones newest-first, their text unchanged.",
+    "docs/release/evidence/wf-04-batch-17b2.md": "Record batch 17b source provenance and reviews, the overlaps resolved at the MOBILE-UX-001 source, the first candidate's integration failure, the PR #258 rehearsal block that adds the SQLite pin source, migration 0057 and open items."
+  },
+  "sources": [
+    {
+      "base": "15dcb2c46a4d3212a6d32cda6abd253a6e25a143",
+      "branch": "fix/backend-sqlite-cve",
+      "claim": "e61141af0029",
+      "commits": [
+        "f58c1e2cd5e524bfd8fddbae3d921f0ef9f89e2c"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "BACKEND-SQLITE-CVE-001",
+      "merge": "efcc1f236df2c310b91c2d17cb7a36c113f77ec4",
+      "resolutions": [],
+      "reviewer": "claude-backend-sqlite-cve-review",
+      "tip": "f58c1e2cd5e524bfd8fddbae3d921f0ef9f89e2c",
+      "writer": "claude-sqlite-cve"
+    },
+    {
+      "base": "15dcb2c46a4d3212a6d32cda6abd253a6e25a143",
+      "branch": "ci/android-pr-build",
+      "claim": "85edb644058a",
+      "commits": [
+        "07ec23931d47e2f3cb3295298b9d245c1f5c56cb"
+      ],
+      "evidence": [
+        "docs/develop/workflow/verification-and-gates.md"
+      ],
+      "id": "CI-ANDROID-PR-001",
+      "merge": "90edbcaaa1cfb427bd10a78dde5ee48b7370c625",
+      "resolutions": [
+        "docs/progress.md"
+      ],
+      "reviewer": "claude-android-ci-review",
+      "tip": "07ec23931d47e2f3cb3295298b9d245c1f5c56cb",
+      "writer": "claude-android-ci"
+    },
+    {
+      "base": "15dcb2c46a4d3212a6d32cda6abd253a6e25a143",
+      "branch": "feat/botany-003",
+      "claim": "dd955d1ef036",
+      "commits": [
+        "835d68826986a7cea5e79dae1a676de4d4c2a081",
+        "51f34e53ebf37fc416625b8e31218cd3428b7816",
+        "6079954dfe6cb62db5cd822a091e93b7d5d37a2f",
+        "17b8d32ff7dfa60345280e11128db9b80fe512e8",
+        "638b370ede966964cee2738ab2b00a6f9c014124",
+        "a008f4a665869e27c38cc08fc018237c6f0afba3"
+      ],
+      "evidence": [
+        "docs/features/explore/botanical-profile-enrichment.md"
+      ],
+      "id": "BOTANY-003",
+      "merge": "98a5ac6df203a74d2fbb2e626d7b479cfe83437f",
+      "resolutions": [
+        "docs/progress.md"
+      ],
+      "reviewer": "claude-botany-003-review",
+      "tip": "a008f4a665869e27c38cc08fc018237c6f0afba3",
+      "writer": "claude-botany-003"
+    },
+    {
+      "base": "15dcb2c46a4d3212a6d32cda6abd253a6e25a143",
+      "branch": "feat/photo-resize-001",
+      "claim": "fb2644005a14",
+      "commits": [
+        "15611c2184fa8088fda8adba26670c1a0ae5614f",
+        "6bd1e482faef787a1522c1b8cd44863d78cc68c5",
+        "eb8ceec5ef812bb24275e6159854e8902ca1b089",
+        "b947375bc4b9c8d0c38adc502364e58f28bd49b6"
+      ],
+      "evidence": [
+        "docs/operate/mobile.md"
+      ],
+      "id": "PHOTO-RESIZE-001",
+      "merge": "1a212b983f23930818e2480d3b25622de9214a00",
+      "resolutions": [
+        "docs/progress.md"
+      ],
+      "reviewer": "claude-photo-resize-001-review",
+      "tip": "b947375bc4b9c8d0c38adc502364e58f28bd49b6",
+      "writer": "claude-photo-resize-001"
+    },
+    {
+      "base": "15dcb2c46a4d3212a6d32cda6abd253a6e25a143",
+      "branch": "feat/mobile-ux-001-shell",
+      "claim": "a9ef8c9fa5c7",
+      "commits": [
+        "82a4c30a651aa5f5a251c5dde718dff8a9178312",
+        "e09b56b908f25fd166dccf029c4b39606246636d",
+        "15611c2184fa8088fda8adba26670c1a0ae5614f",
+        "6bd1e482faef787a1522c1b8cd44863d78cc68c5",
+        "eb8ceec5ef812bb24275e6159854e8902ca1b089",
+        "a5c79064226319c560366227e080f5309a8eba21",
+        "417ca524bf706e8cf14ecea08561519e1bfa7d48"
+      ],
+      "evidence": [
+        "docs/operate/mobile.md"
+      ],
+      "id": "MOBILE-UX-001",
+      "merge": "a758b383e6ffcb4a288a5d0f05c769dfb4c28167",
+      "resolutions": [
+        "docs/progress.md"
+      ],
+      "reviewer": "claude-mobile-ux-001-review",
+      "tip": "417ca524bf706e8cf14ecea08561519e1bfa7d48",
+      "writer": "claude-mobile-ux-001"
+    }
+  ],
+  "summary": "Android PR build, WCVP profiles, photo resize, phone nav, SQLite fix",
+  "version": 1
+}
