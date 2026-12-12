@@ -2,6 +2,16 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), and milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-12 — Pin Alpine SQLite 3.54.1-r0 in the backend image (`fix/backend-sqlite-cve`)
+
+- The batch 17b release rehearsal (PR #258) blocked on three HIGH Trivy findings in the backend
+  runtime image after the vulnerability database updated: CVE-2026-119373, CVE-2026-119374 and
+  CVE-2026-119379 in `sqlite-libs` 3.53.4-r0 (fixed in 3.54.1-r0, available in Alpine v3.24 main).
+- `backend/Dockerfile` runtime now pins `sqlite-libs=3.54.1-r0` on the existing Alpine pin line;
+  the base digest is unchanged. Frontend and PostgreSQL images were not flagged.
+- Checks: `docker build --target runtime backend` (installs `sqlite-libs-3.54.1-r0`) and Trivy 0.69.3
+  on the saved image: 0 HIGH or CRITICAL findings.
+
 ## 2026-12-08 — Batch 17a integration (`ci/batch-17a`, beta.14)
 
 - Integrated three reviewed sources on `origin/main` `b7f497b5`, in merge order: NAMES-001 +
