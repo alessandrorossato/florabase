@@ -1,5 +1,6 @@
 import {
   GridLayer,
+  latLngBounds,
   Util,
   type Coords,
   type DoneCallback,
@@ -16,6 +17,8 @@ import { occurrenceMapCatalog } from "../i18n/catalogs/occurrenceMap";
 const t = getT(occurrenceMapCatalog);
 
 export const EMPTY_TILE = Util.emptyImageUrl;
+/** Web Mercator's world: tiles outside it are refused by the server (PROD-FIX-001). */
+export const WORLD_BOUNDS = latLngBounds([-85.0511, -180], [85.0511, 180]);
 export interface TileStatus {
   failed: number;
   missing: number;
@@ -48,6 +51,8 @@ export class EvidenceTiles extends GridLayer {
         'Occurrence data: <a href="https://www.gbif.org" rel="noreferrer">GBIF.org</a> and contributing publishers',
       maxNativeZoom: 16,
       opacity: 0.82,
+      noWrap: true,
+      bounds: WORLD_BOUNDS,
     });
     this.suspendedByAuth = !this.capability.isAuthorized();
     this.on("tileunload", (event: { tile: HTMLElement }) => {

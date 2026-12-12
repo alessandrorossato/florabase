@@ -1,10 +1,30 @@
 import unicodedata
 from datetime import datetime
-from decimal import Decimal
+from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation
 from typing import Literal, Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+
+COORDINATE_STEP = Decimal("0.000001")
+
+
+def quantize_coordinate(value: object) -> object:
+    """Round a latitude or longitude to the 6 stored decimals instead of refusing more digits.
+
+    Clients converting degrees/minutes/seconds produce long fractions (41.65255555555555);
+    6 decimals is about 0.1 m. Anything not numeric is left for the field's own validation.
+    """
+    if value is None or isinstance(value, bool):
+        return value
+    try:
+        number = Decimal(str(value)) if isinstance(value, int | float | str) else value
+    except InvalidOperation:
+        return value
+    if isinstance(number, Decimal) and number.is_finite():
+        return number.quantize(COORDINATE_STEP, rounding=ROUND_HALF_EVEN)
+    return value
 
 
 def _single_line(value: str) -> str:
@@ -46,6 +66,11 @@ class ProvenanceSiteWrite(BaseModel):
     @classmethod
     def normalize_name(cls, value: object) -> object:
         return _single_line(value) if isinstance(value, str) else value
+
+    @field_validator("latitude", "longitude", mode="before")
+    @classmethod
+    def round_coordinate(cls, value: object) -> object:
+        return quantize_coordinate(value)
 
     @field_validator("notes", mode="before")
     @classmethod

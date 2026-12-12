@@ -72,6 +72,20 @@ def test_provenance_site_normalizes_partial_data_and_valid_coordinates() -> None
     assert ProvenanceSiteCreate(name="Historical locality").latitude is None
 
 
+def test_provenance_site_rounds_long_coordinates_to_six_decimals() -> None:
+    """PROD-FIX-001: 41°39'09.2"N 12°33'37.7"E converted in the browser was refused before."""
+    payload = ProvenanceSiteCreate(
+        name="Castel Porziano",
+        latitude=41.65255555555555,
+        longitude="12.560472222222222",
+        coordinate_accuracy_m=100,
+    )
+    assert payload.latitude == Decimal("41.652556")
+    assert payload.longitude == Decimal("12.560472")
+    with pytest.raises(ValidationError):
+        ProvenanceSiteCreate(name="Site", latitude="north", longitude=0)
+
+
 @pytest.mark.parametrize(
     "values",
     [

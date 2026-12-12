@@ -13,7 +13,11 @@ import type { ProtectedRequestCapability } from "../auth/api";
 import { mapRuntimeConfig } from "../provenance-map/config";
 import { loadGeometry } from "../native-ranges/geometry";
 import { occurrenceTileUrl } from "./api";
-import { EvidenceTiles, type TileStatus } from "./EvidenceTiles";
+import {
+  EvidenceTiles,
+  WORLD_BOUNDS,
+  type TileStatus,
+} from "./EvidenceTiles";
 import { getT } from "../i18n";
 import { occurrenceMapCatalog } from "../i18n/catalogs/occurrenceMap";
 const t = getT(occurrenceMapCatalog);
@@ -45,10 +49,14 @@ export function OccurrenceDensityMap({
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
+    // PROD-FIX-001: stay inside one world (no out-of-range tile requests) and leave the
+    // wheel to page scrolling; buttons, pinch and double-click still zoom.
     const map = createMap(container, {
       minZoom: 1,
       maxZoom: 16,
-      scrollWheelZoom: true,
+      maxBounds: WORLD_BOUNDS,
+      maxBoundsViscosity: 1,
+      scrollWheelZoom: false,
     }).setView([20, 0], 2);
     mapRef.current = map;
     map.createPane("occurrence-context").style.zIndex = "150";

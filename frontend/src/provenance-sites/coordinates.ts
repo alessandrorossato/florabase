@@ -84,5 +84,7 @@ export function dmsToDecimal(
       }),
     };
   const sign = parts.direction === "S" || parts.direction === "W" ? -1 : 1;
-  return { value: String(sign * (degrees + minutes / 60 + seconds / 3600)) };
+  // The server keeps 6 decimals (about 0.1 m); more digits would be refused.
+  const decimal = sign * (degrees + minutes / 60 + seconds / 3600);
+  return { value: String(Number(decimal.toFixed(6))) };
 }

@@ -22,6 +22,14 @@
   margin-top: var(--space-3);
 }
 
+/* PROD-FIX-001: creation hides the directory, so the form takes the full width. */
+.app-content .suppliers-workspace .supplier-master-detail.is-detail-view {
+  grid-template-columns: minmax(0, 1fr);
+}
+.app-content .suppliers-workspace .supplier-master[hidden] {
+  display: none;
+}
+
 /* Compact directory rows: 4rem media tile, identity, truthful counts, state. */
 .app-content .suppliers-workspace .operational-layout .supplier-row {
   display: grid;

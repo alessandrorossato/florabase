@@ -1539,16 +1539,18 @@ export function SupplierScreen({
                     : undefined
                 }
               >
-                {directory.status === "ready" && (
+                {directory.status === "ready" && !creationExpanded && (
                   <DirectoryResults
                     count={visible.length}
                     total={suppliers.length}
                     pagination={visible.length > 0 ? pagination : undefined}
                   />
                 )}
+                {/* PROD-FIX-001: creating a supplier shows only the form, like Seed lots. */}
                 <section
                   className="seed-master supplier-master"
                   aria-labelledby="supplier-directory-title"
+                  hidden={creationExpanded}
                 >
                   <h3 className="sr-only" id="supplier-directory-title">
                     {t("supplierScreen.supplierDirectory")}

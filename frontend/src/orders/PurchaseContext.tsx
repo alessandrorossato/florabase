@@ -111,7 +111,8 @@ export function PurchaseContextDialog({
         if (controller.signal.aborted) return;
         setReview(result);
         setUseSupplier(result.supplier_action === "fill");
-        setUseDate(false);
+        // PROD-FIX-001: an empty lot date takes the Order date by default, like the supplier.
+        setUseDate(result.date_action === "fill");
         setError("");
       })
       .catch((error: unknown) => {
