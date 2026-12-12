@@ -2,6 +2,20 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), and milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-12 — Overview cards no longer flash on navigation (`fix/overview-flash`)
+
+- Workspace homes (`WorkspaceHome`) and Today (`DashboardOverview`) remount on every route change
+  and re-read `/api/v1/dashboard` from scratch, so tiles showed "Loading count…" and the
+  "Across …" indicator row appeared late and pushed the tile grid down (web and Android WebView).
+  The last summary (and Explore/Sourcing glance extras) is now kept in memory per session
+  capability (`WeakMap`, so sign-out or another account never sees it); a revisit paints it at
+  once and still re-reads quietly. The cached copy is validated, tied to the local day (no
+  yesterday's windows after midnight), and a failed quiet re-read keeps it on screen. The first
+  visit after sign-in is unchanged; no backend change.
+- Independent review: PASS; its four minor findings (validation, quiet failure, day, tests) are
+  applied. Checks: full frontend Vitest (208 files, 1,905 passed, including remount and
+  other-session tests), `pnpm lint`, `pnpm typecheck`, `pnpm format:check`. Pending: batch FULL.
+
 ## 2026-12-12 — Batch 17c integration (`ci/batch-17c`)
 
 - Integrated four reviewed sources on `origin/main` `9874c037`, in merge order: API-001
