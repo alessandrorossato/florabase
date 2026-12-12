@@ -2784,6 +2784,20 @@
       "status": "implemented"
     },
     {
+      "id": "READ-CACHE-001",
+      "category": "ui",
+      "description": "On-device read cache: collection GET responses are kept per server URL and user so directories, Today and recently viewed records answer at once on slow or missing signal, refreshed from the server in the background, never cached for writes and cleared on any write and on sign-out",
+      "acceptance_criteria": [
+        "Only GET reads of collection endpoints are cached (frontend/src/cache/readCache.ts); writes, auth, previews and other endpoints always go to the network, and the cache is frontend-only with no backend change or migration",
+        "A read asks the network first; when the server has not answered within a short grace period or cannot be reached, the cached copy is served and the network answer refreshes the cache in the background; HTTP errors such as 404 or 403 are never hidden by a cached copy",
+        "Cache keys isolate server URL and user id; any successful write and sign-out clear the cache; entries are size- and count-bounded",
+        "Vitest covers scoping, stale-while-revalidate, offline fallback, error passthrough, write and sign-out purge, and is registered in scripts/verification-impact.json"
+      ],
+      "dependencies": [],
+      "priority": "P3",
+      "status": "implemented"
+    },
+    {
       "id": "TEST-DATA-001",
       "category": "testing",
       "description": "Deterministic synthetic golden dataset with independent copies for Feature Review, UAT and performance testing",

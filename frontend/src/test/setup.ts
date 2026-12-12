@@ -3,6 +3,7 @@ import { runInNewContext } from "node:vm";
 import "@testing-library/jest-dom/vitest";
 
 import { beforeEach, vi } from "vitest";
+import { clearReadCache } from "../cache/readCache";
 
 const appearanceSource = readFileSync("public/appearance.js", "utf8");
 
@@ -32,6 +33,7 @@ beforeEach(() => {
   // bootstrap a fresh complete API before the test installs its own query behavior.
   window.matchMedia = vi.fn(createMatchMedia);
   window.localStorage.removeItem("florabase.appearance.v1");
+  clearReadCache();
   runInNewContext(appearanceSource, { window, document });
 });
 

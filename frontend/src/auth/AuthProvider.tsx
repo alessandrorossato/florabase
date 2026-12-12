@@ -45,6 +45,11 @@ import {
 } from "../field-capture/outbox/db";
 import { OUTBOX_RESUME_EVENT } from "../field-capture/outbox/context";
 import { resolveCurrentServerUrl } from "../field-capture/outbox/types";
+import {
+  cachedRead,
+  clearReadCache,
+  isCacheableRead,
+} from "../cache/readCache";
 import { getT } from "../i18n";
 import { authCatalog } from "../i18n/catalogs/auth";
 const t = getT(authCatalog);
@@ -783,6 +788,8 @@ async function executeProtectedFetch<T>(
     }
     const parsed = await parseSuccess(response);
     if (!isCurrentContext()) throw new StaleAuthEpochError();
+    // READ-CACHE-001: a successful write makes every cached read possibly stale.
+    if ((requestInit.method ?? "GET").toUpperCase() !== "GET") clearReadCache();
     return parsed;
   } catch (error: unknown) {
     if (
@@ -804,15 +811,21 @@ export function requestJson<T>(
   path: string,
   init: ProtectedRequestInit,
 ): Promise<T> {
-  return executeProtectedFetch<T>(
-    path,
-    init,
-    "application/json",
-    async (response) => {
-      if (response.status === 204) return undefined as T;
-      return (await response.json()) as T;
-    },
-  );
+  const load = () =>
+    executeProtectedFetch<T>(
+      path,
+      init,
+      "application/json",
+      async (response) => {
+        if (response.status === 204) return undefined as T;
+        return (await response.json()) as T;
+      },
+    );
+  if (!isCacheableRead(path, init.method)) return load();
+  // Scope by the capability's own user; an invalid capability is rejected by load() as before.
+  const owner = capabilityRecords.get(init.capability)?.ownerId;
+  if (!owner) return load();
+  return cachedRead(`${resolveCurrentServerUrl()}|${owner}`, path, load);
 }
 
 export function requestProtectedBlob(
@@ -1045,6 +1058,7 @@ export function login(
 }
 
 export async function logout(csrfToken: string): Promise<void> {
+  clearReadCache();
   await fetchJson("/api/v1/auth/logout", {
     method: "POST",
     headers: { "X-CSRF-Token": csrfToken },

@@ -2,6 +2,18 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), and milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-12 — On-device read cache (`READ-CACHE-001`, `feat/read-cache-001`)
+
+- On `origin/main` `2ceec91c` (writer `claude-read-cache-001`). New `frontend/src/cache/readCache.ts`
+  wraps `requestJson` for GET reads of collection endpoints (dashboard, plants, plant groups, seed
+  lots, sowings, cutting lots, propagation, locations, identities, schedule, events, harvests,
+  crosses, acquisitions). Network first; after 400 ms without an answer, or on a network failure, the
+  cached copy answers and the network answer refreshes the cache. HTTP errors are never masked.
+  Entries live in localStorage keyed by server URL + user id, max 80 entries of 512 kB; any
+  successful write and sign-out clear the cache. Frontend-only, no migration.
+- Checks: ESLint, Prettier, `tsc -b`, Vitest `src/cache` (7 passed). Full `make check`, independent
+  review and batch FULL pending.
+
 ## 2026-12-12 — Batch 17c integration (`ci/batch-17c`)
 
 - Integrated four reviewed sources on `origin/main` `9874c037`, in merge order: API-001
