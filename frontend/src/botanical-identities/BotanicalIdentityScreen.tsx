@@ -94,6 +94,7 @@ import { TaxonomyRecheckDialog } from "../taxonomy/TaxonomyRecheckDialog";
 import { getIdentityTaxonomy, type IdentityTaxonomy } from "../taxonomy/api";
 import { taxonomyReturnHash } from "../taxonomy/state";
 import { CommonNamesField } from "./CommonNamesField";
+import { IdentitySourcesPanel } from "../enrichment-sources/IdentitySourcesPanel";
 import { ExternalBotanicalDataPanel } from "./ExternalBotanicalDataPanel";
 import { IdentityReconciliationPanel } from "./IdentityReconciliationPanel";
 import {
@@ -2003,6 +2004,13 @@ function IdentityDetails({
                     "botanicalIdentityScreen.theLocalBotanicalIdentityRemains",
                   )}
                 </p>
+                <IdentitySourcesPanel
+                  identityId={identity.id}
+                  csrfToken={csrfToken}
+                  onChanged={() => {
+                    setTaxonomyAttempt((n) => n + 1);
+                  }}
+                />
                 <IdentityTaxonomyPanel
                   key={`${identity.id}:${identity.updated_at}:${String(taxonomyAttempt)}`}
                   identityId={identity.id}

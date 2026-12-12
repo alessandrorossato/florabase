@@ -1,0 +1,209 @@
+"""Enrichment source registry (ENRICHMENT-005).
+
+A source declares its key, whether it is local or online, what it fills and how it runs. The
+orchestrator and the UI only see this interface, so a new source is one class added to SOURCES.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Protocol
+from uuid import UUID
+
+from sqlalchemy.orm import Session
+
+from florabase.auth.dependencies import AuthenticatedActor
+from florabase.botanical_profiles.enrichment import (
+    ProfileEnrichmentConflictError,
+    apply_wcvp_origin_distribution_if_empty,
+)
+from florabase.enrichment_sources.schemas import Availability, FillKind, SourceKind, SourceStatus
+from florabase.enrichment_sources.state import SourceResult
+from florabase.native_range_enrichment import service as range_service
+from florabase.native_range_enrichment.model import WcvpLink
+from florabase.native_range_enrichment.schemas import ApplyWrite
+from florabase.native_range_enrichment.service import (
+    EnrichmentConflictError,
+    EnrichmentNotFoundError,
+)
+from florabase.native_range_enrichment.source import SourcePreparingError as WcvpPreparing
+from florabase.native_range_enrichment.source import SourceUnavailableError as WcvpUnavailable
+from florabase.native_range_enrichment.source import WcvpSource
+from florabase.taxonomy.model import WfoLink
+from florabase.taxonomy.recheck import apply_recheck, preview_recheck
+from florabase.taxonomy.schemas import (
+    RecheckActionOutcome,
+    TaxonomyRecheckApplyRequest,
+    TaxonomyRecheckPreviewRequest,
+    TaxonomyRecheckPreviewResponse,
+)
+from florabase.taxonomy.source import SourcePreparingError as WfoPreparing
+from florabase.taxonomy.source import SourceUnavailableError as WfoUnavailable
+from florabase.taxonomy.source import WfoSource
+
+
+@dataclass(slots=True)
+class RunContext:
+    database: Session
+    actor: AuthenticatedActor
+    wfo_source: WfoSource
+    wcvp_source: WcvpSource
+
+    def wfo(self) -> WfoSource:
+        return self.wfo_source
+
+    def wcvp(self) -> WcvpSource:
+        return self.wcvp_source
+
+
+class EnrichmentSource(Protocol):
+    key: str
+    kind: SourceKind
+    fills: tuple[FillKind, ...]
+
+    def availability(self, context: RunContext) -> Availability: ...
+
+    def run(self, context: RunContext, identity_id: UUID) -> SourceResult: ...
+
+
+def _apply(
+    context: RunContext,
+    preview: TaxonomyRecheckPreviewResponse,
+    outcomes: list[RecheckActionOutcome],
+    wcvp: WcvpSource | None,
+) -> SourceResult | None:
+    """Apply the preview's actions of these kinds; None when there was nothing to apply."""
+    if preview.confirmation_token is None or not any(
+        action.outcome in outcomes for action in preview.actions
+    ):
+        return None
+    result = apply_recheck(
+        context.database,
+        TaxonomyRecheckApplyRequest(
+            confirmation_token=preview.confirmation_token,
+            outcomes=outcomes,
+            actions=preview.actions,
+        ),
+        context.wfo(),
+        wcvp,
+        context.actor,
+    )
+    failed = next((entry for entry in result.results if entry.status != "applied"), None)
+    if failed is not None:
+        return SourceResult("failed", "apply_failed", failed.message)
+    return SourceResult("linked")
+
+
+def _review(preview: TaxonomyRecheckPreviewResponse, no_match: set[str]) -> SourceResult | None:
+    item = next(iter(preview.review_items), None)
+    if item is None:
+        return None
+    status: SourceStatus = "not_found" if item.reason_code in no_match else "needs_review"
+    return SourceResult(status, item.reason_code, item.reason_sentence[:500])
+
+
+class WfoTaxonomySource:
+    """World Flora Online: accepted name and classification, matched on the local index."""
+
+    key = "wfo"
+    kind: SourceKind = "local"
+    fills: tuple[FillKind, ...] = ("taxonomy",)
+
+    def availability(self, context: RunContext) -> Availability:
+        try:
+            context.wfo().metadata()
+        except WfoPreparing:
+            return "preparing"
+        except WfoUnavailable:
+            return "dataset_missing"
+        return "ready"
+
+    def run(self, context: RunContext, identity_id: UUID) -> SourceResult:
+        preview = preview_recheck(
+            context.database,
+            TaxonomyRecheckPreviewRequest(identity_ids=[identity_id]),
+            context.wfo(),
+            None,
+            context.actor,
+        )
+        applied = _apply(context, preview, ["link", "refresh"], None)
+        if applied is not None:
+            return applied
+        review = _review(preview, {"no_match_found"})
+        if review is not None:
+            return review
+        if context.database.get(WfoLink, identity_id) is not None:
+            return SourceResult("linked")
+        return SourceResult("not_found", "no_match_found")
+
+
+class WcvpLocalSource:
+    """Kew WCVP: native range and profile origin, after the WFO name is linked."""
+
+    key = "wcvp"
+    kind: SourceKind = "local"
+    fills: tuple[FillKind, ...] = ("native_range", "profile")
+
+    def availability(self, context: RunContext) -> Availability:
+        try:
+            context.wcvp().metadata()
+        except WcvpPreparing:
+            return "preparing"
+        except WcvpUnavailable:
+            return "dataset_missing"
+        return "ready"
+
+    def run(self, context: RunContext, identity_id: UUID) -> SourceResult:
+        database = context.database
+        if database.get(WfoLink, identity_id) is None:
+            return SourceResult("not_found", "taxonomy_link_missing")
+        wcvp = context.wcvp()
+        if database.get(WcvpLink, identity_id) is None:
+            preview = preview_recheck(
+                database,
+                TaxonomyRecheckPreviewRequest(identity_ids=[identity_id]),
+                context.wfo(),
+                wcvp,
+                context.actor,
+                report_wcvp_review=True,
+            )
+            applied = _apply(context, preview, ["wcvp"], wcvp)
+            if applied is None:
+                return _review(preview, {"wcvp_no_match"}) or SourceResult(
+                    "not_found", "wcvp_no_match"
+                )
+            if applied.status != "linked":
+                return applied
+        else:
+            try:
+                _fill_native_range_if_empty(database, identity_id, wcvp)
+            except (EnrichmentConflictError, EnrichmentNotFoundError) as error:
+                database.rollback()
+                return SourceResult("needs_review", "native_range_review", str(error)[:500])
+        try:
+            with database.begin_nested():
+                apply_wcvp_origin_distribution_if_empty(
+                    database, identity_id, wcvp, actor_user_id=context.actor.user_id
+                )
+            database.commit()
+        except ProfileEnrichmentConflictError:
+            # The link and range stand; the profile field is simply left for manual review.
+            database.rollback()
+        return SourceResult("linked")
+
+
+def _fill_native_range_if_empty(database: Session, identity_id: UUID, wcvp: WcvpSource) -> None:
+    if range_service.current_ids(database, identity_id):
+        return
+    proposal = range_service.propose(database, identity_id, wcvp)
+    add = [choice.place_id for choice in proposal.choices if choice.change == "ADD"]
+    # Commit first so apply() takes place locks before the identity lock (canonical order).
+    database.commit()
+    if add:
+        range_service.apply(database, identity_id, proposal.id, ApplyWrite(selected_place_ids=add))
+        database.commit()
+
+
+# Run order matters: WFO gives the accepted name every later source joins on.
+SOURCES: tuple[EnrichmentSource, ...] = (WfoTaxonomySource(), WcvpLocalSource())
+SOURCE_KEYS = frozenset(source.key for source in SOURCES)

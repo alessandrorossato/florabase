@@ -2,6 +2,29 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), and milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-12 — Automatic local enrichment sources (`ENRICHMENT-005`, `feat/enrichment-005`)
+
+- On `origin/main` `2ceec91c` (writer `claude-enrichment-005`). Adding a botanical identity now
+  runs every active local source automatically through a small registry
+  (`backend/src/florabase/enrichment_sources/`): WFO taxonomy link, then WCVP v16 link, empty
+  native range and empty origin distribution. Only empty fields are filled; doubtful cases are
+  recorded per source with a plain reason and stay in Taxonomy "Needs review", which now shows
+  that stored reason. Cultivars whose only doubt is the species anchor, and homonyms with exactly
+  one accepted eligible candidate, are linked instead of reviewed.
+- Settings → Data sources has one switch per source (`PUT /enrichment-sources/{key}`, owner); the
+  identity Reference tab has a "Sources" panel with per-source status, "Refresh all sources" and a
+  per-record exclusion under "Advanced options". Bulk catalog add honours the switches and records
+  per-source state. Quick add and import do not run sources yet.
+- One Alembic migration `20261212_0059` (`enrichment_source_states` table and
+  `application_settings.disabled_enrichment_sources`); golden pins, export registry and reviewed
+  export columns updated. ADR 0022. Online sources (Wikimedia, GBIF) and the first-setup online
+  switch are deferred to batch 17d2.
+- Checks: `make check` (doc links, format, lint, typecheck, API drift, backend unit 1712 passed with
+  90.21% coverage, frontend 1906 passed); `make test-integration` 1021 passed with three
+  expectation updates afterwards (schema inventory, taxonomy tree query count 2 → 3, acquisition
+  concurrency test now upgrades to head because the ORM reads the new settings column), rerun green.
+  Independent review and batch FULL pending.
+
 ## 2026-12-12 — Batch 17c integration (`ci/batch-17c`)
 
 - Integrated four reviewed sources on `origin/main` `9874c037`, in merge order: API-001

@@ -96,6 +96,7 @@ TABLES: tuple[ExportTable, ...] = (
     ExportTable("botanical_identity_cover_images"),
     ExportTable("collection_primary_photos"),
     ExportTable("field_capture_drafts", {"created_by_user_id": _OWNER}),
+    ExportTable("enrichment_source_states"),
 )
 
 EXCLUDED: Mapping[str, str] = MappingProxyType(

@@ -33,6 +33,7 @@ from florabase.botanical_profiles.enrichment import (
     ProfileEnrichmentConflictError,
     apply_wcvp_origin_distribution_if_empty,
 )
+from florabase.enrichment_sources.state import SourceResult, disabled_keys, record_state
 from florabase.native_range_enrichment import service as enrichment_service
 from florabase.native_range_enrichment.schemas import ApplyWrite
 from florabase.native_range_enrichment.service import EnrichmentConflictError
@@ -238,9 +239,12 @@ def bulk_add_from_catalog(
     wcvp_metadata: WcvpSourceMetadata | None = None
     wcvp_available = False
     wcvp_preparing = False
+    # ENRICHMENT-005: a WCVP source the owner switched off is not consulted.
+    wcvp_disabled = "wcvp" in disabled_keys(database)
     try:
-        wcvp_metadata = wcvp_source.metadata()
-        wcvp_available = True
+        if not wcvp_disabled:
+            wcvp_metadata = wcvp_source.metadata()
+            wcvp_available = True
     except WcvpSourcePreparingError:
         wcvp_preparing = True
     except WcvpSourceUnavailableError:
@@ -386,11 +390,21 @@ def bulk_add_from_catalog(
             applied_place_count = 0
             wcvp_reason_codes: list[str] = []
 
+            wcvp_state: SourceResult | None
             if not wcvp_available or wcvp_metadata is None:
                 entry_status = "created"
-                wcvp_status = "preparing" if wcvp_preparing else "unavailable"
+                wcvp_status = (
+                    "skipped" if wcvp_disabled else "preparing" if wcvp_preparing else "unavailable"
+                )
                 wcvp_outcome_kind = "source_unavailable"
                 wcvp_reason_codes = ["source_unavailable"]
+                wcvp_state = (
+                    None
+                    if wcvp_disabled
+                    else SourceResult(
+                        "unavailable", "preparing" if wcvp_preparing else "dataset_missing"
+                    )
+                )
             else:
                 combined = wcvp_outcomes[accepted.source_taxon_id]
                 v16 = combined.wcvp_v16
@@ -415,6 +429,7 @@ def bulk_add_from_catalog(
                     proposal = enrichment_service.propose(database, identity_id, wcvp_source)
                     wcvp_status = "linked"
                     entry_status = "created"
+                    wcvp_state = SourceResult("linked")
 
                     if not payload.apply_native_range:
                         native_range_status = "skipped_by_option"
@@ -467,10 +482,19 @@ def bulk_add_from_catalog(
                 else:
                     entry_status = "needs_review"
                     wcvp_status = "needs_review"
+                    wcvp_state = SourceResult(
+                        "not_found" if v16.outcome == "no_match" else "needs_review",
+                        wcvp_reason_codes[0] if wcvp_reason_codes else None,
+                        v16.explanation[:500],
+                    )
                     native_range_status = "not_applicable"
                     origin_distribution_status = "not_applicable"
 
-            # Step F — Commit this entry so pg_advisory_xact_lock is released immediately.
+            # Step F — Remember source outcomes, then commit so pg_advisory_xact_lock is
+            # released immediately.
+            record_state(database, identity_id, "wfo", SourceResult("linked"))
+            if wcvp_state is not None:
+                record_state(database, identity_id, "wcvp", wcvp_state)
             database.commit()
 
             results.append(

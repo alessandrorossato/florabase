@@ -235,6 +235,8 @@ def tree(
         if local
         else {}
     )
+    # ENRICHMENT-005: the automatic WFO run stores a plain reason ("cultivar", "synonym of …").
+    reasons = _stored_wfo_reasons(database, [i for i in local if i not in links])
     metadata: WfoMetadata | None = None
     nodes: dict[str, WfoTaxon] = {}
     message: str | None = None
@@ -245,7 +247,9 @@ def tree(
         for identity in identities:
             link = links.get(identity.id)
             if link is None:
-                identity.unresolved_reason = "Not linked to taxonomy source"
+                identity.unresolved_reason = reasons.get(
+                    identity.id, "Not linked to taxonomy source"
+                )
                 continue
             identity.source_taxon_id = link.external_id
             try:
@@ -291,6 +295,21 @@ def tree(
     if include_covers and result.identities:
         add_covers(database, result.identities)
     return result
+
+
+def _stored_wfo_reasons(database: Session, identity_ids: list[UUID]) -> dict[UUID, str]:
+    from florabase.enrichment_sources.model import EnrichmentSourceState
+
+    if not identity_ids:
+        return {}
+    rows = database.execute(
+        select(EnrichmentSourceState.identity_id, EnrichmentSourceState.reason).where(
+            EnrichmentSourceState.identity_id.in_(identity_ids),
+            EnrichmentSourceState.source_key == "wfo",
+            EnrichmentSourceState.reason.is_not(None),
+        )
+    )
+    return {identity_id: reason for identity_id, reason in rows.all() if reason}
 
 
 def add_covers(database: Session, identities: list[TaxonomyIdentity]) -> None:

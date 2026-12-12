@@ -293,19 +293,25 @@
       "integration_dirs": [
         "backend/tests/integration/enrichment/"
       ],
-      "frontend_dirs": [],
+      "frontend_dirs": [
+        "frontend/src/enrichment-sources/"
+      ],
       "backend": [
+        "backend/tests/test_enrichment_sources.py",
         "backend/tests/test_native_range_enrichment.py",
         "backend/tests/test_native_range_enrichment_api.py",
         "backend/tests/test_native_range_enrichment_service.py",
         "backend/tests/test_reference_index.py"
       ],
       "integration": [
+        "backend/tests/integration/test_enrichment_sources.py",
         "backend/tests/integration/test_native_range_enrichment.py",
         "backend/tests/integration/test_native_range_enrichment_api.py",
         "backend/tests/integration/test_native_range_enrichment_migration.py"
       ],
-      "frontend": [],
+      "frontend": [
+        "frontend/src/enrichment-sources/EnrichmentSources.test.tsx"
+      ],
       "affects": [
         "profile-regression",
         "geography-regression",
@@ -1386,6 +1392,16 @@
       "prefix": "backend/src/florabase/native_range_enrichment/",
       "scope": "enrichment",
       "layer": "backend"
+    },
+    {
+      "prefix": "backend/src/florabase/enrichment_sources/",
+      "scope": "enrichment",
+      "layer": "backend"
+    },
+    {
+      "prefix": "frontend/src/enrichment-sources/",
+      "scope": "enrichment",
+      "layer": "frontend"
     },
     {
       "prefix": "backend/src/florabase/seed_lots/",

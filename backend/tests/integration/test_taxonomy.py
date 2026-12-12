@@ -114,7 +114,7 @@ def test_collection_pruning_counts_filters_search_related_stale_and_query_bounds
             started = time.monotonic()
             result = service.tree(db, source)
             elapsed = time.monotonic() - started
-            assert len(statements) == 2
+            assert len(statements) == 3  # identities, links, stored WFO reasons (ENRICHMENT-005)
             assert result.counts.represented == 5
             assert result.unresolved == 1
             root = service.node_detail(result, ROOT)

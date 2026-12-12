@@ -1,0 +1,332 @@
+"""Unit tests for the enrichment source registry, orchestrator and API (ENRICHMENT-005)."""
+
+from datetime import UTC, datetime
+from types import SimpleNamespace
+from typing import Any, cast
+from unittest.mock import MagicMock
+from uuid import uuid7
+
+import pytest
+from fastapi import HTTPException
+
+from florabase.botanical_profiles.enrichment import ProfileEnrichmentConflictError
+from florabase.enrichment_sources import api, registry, service
+from florabase.enrichment_sources.registry import RunContext, WcvpLocalSource, WfoTaxonomySource
+from florabase.enrichment_sources.schemas import IdentitySourceWrite, SourceSettingWrite
+from florabase.enrichment_sources.state import SourceResult, disabled_keys
+from florabase.native_range_enrichment import service as range_service
+from florabase.native_range_enrichment.service import EnrichmentConflictError
+from florabase.native_range_enrichment.source import SourcePreparingError as WcvpPreparing
+from florabase.native_range_enrichment.source import SourceUnavailableError as WcvpUnavailable
+from florabase.taxonomy.schemas import (
+    RecheckActionItem,
+    RecheckApplyEntry,
+    RecheckCounts,
+    RecheckReviewItem,
+    TaxonomyRecheckApplyResponse,
+    TaxonomyRecheckPreviewResponse,
+)
+from florabase.taxonomy.source import SourcePreparingError as WfoPreparing
+from florabase.taxonomy.source import SourceUnavailableError as WfoUnavailable
+
+IDENTITY = uuid7()
+
+
+def _context(database: Any = None, wfo: Any = None, wcvp: Any = None) -> RunContext:
+    actor = cast(Any, SimpleNamespace(user_id=uuid7(), owner=True))
+    return RunContext(database or MagicMock(), actor, wfo or MagicMock(), wcvp or MagicMock())
+
+
+def _preview(
+    actions: list[str] | None = None, review: str | None = None
+) -> TaxonomyRecheckPreviewResponse:
+    return TaxonomyRecheckPreviewResponse(
+        scope="represented",
+        source_available=True,
+        counts=RecheckCounts(),
+        confirmation_token="token",
+        actions=[
+            RecheckActionItem(
+                identity_id=IDENTITY,
+                outcome=cast(Any, outcome),
+                identity_updated_at=datetime.now(UTC),
+            )
+            for outcome in actions or []
+        ],
+        review_items=(
+            [
+                RecheckReviewItem(
+                    identity_id=IDENTITY,
+                    display_label="Acer",
+                    scientific_name="Acer",
+                    reason_code=review,
+                    reason_sentence="Plain reason.",
+                )
+            ]
+            if review
+            else []
+        ),
+    )
+
+
+def _applied(status: str = "applied") -> TaxonomyRecheckApplyResponse:
+    return TaxonomyRecheckApplyResponse(
+        results=[
+            RecheckApplyEntry(
+                identity_id=IDENTITY, outcome="link", status=cast(Any, status), message="m"
+            )
+        ]
+    )
+
+
+@pytest.mark.parametrize(
+    ("source", "error", "expected"),
+    [
+        (WfoTaxonomySource(), WfoPreparing("x"), "preparing"),
+        (WfoTaxonomySource(), WfoUnavailable("x"), "dataset_missing"),
+        (WfoTaxonomySource(), None, "ready"),
+        (WcvpLocalSource(), WcvpPreparing("x"), "preparing"),
+        (WcvpLocalSource(), WcvpUnavailable("x"), "dataset_missing"),
+        (WcvpLocalSource(), None, "ready"),
+    ],
+)
+def test_availability(source: Any, error: Exception | None, expected: str) -> None:
+    reference = MagicMock()
+    reference.metadata.side_effect = error
+    assert source.availability(_context(wfo=reference, wcvp=reference)) == expected
+
+
+def test_wfo_source_outcomes(monkeypatch: pytest.MonkeyPatch) -> None:
+    source = WfoTaxonomySource()
+    database = MagicMock()
+    previews = iter(
+        [
+            _preview(["link"]),
+            _preview(["link"]),
+            _preview(review="homonym_ambiguity"),
+            _preview(review="no_match_found"),
+            _preview(),
+            _preview(),
+        ]
+    )
+    applies = iter([_applied(), _applied("failed")])
+    monkeypatch.setattr(registry, "preview_recheck", lambda *_a, **_k: next(previews))
+    monkeypatch.setattr(registry, "apply_recheck", lambda *_a, **_k: next(applies))
+    context = _context(database)
+    assert source.run(context, IDENTITY) == SourceResult("linked")
+    assert source.run(context, IDENTITY) == SourceResult("failed", "apply_failed", "m")
+    assert source.run(context, IDENTITY) == SourceResult(
+        "needs_review", "homonym_ambiguity", "Plain reason."
+    )
+    assert source.run(context, IDENTITY).status == "not_found"
+    database.get.return_value = object()
+    assert source.run(context, IDENTITY) == SourceResult("linked")
+    database.get.return_value = None
+    assert source.run(context, IDENTITY) == SourceResult("not_found", "no_match_found")
+
+
+def test_wcvp_source_outcomes(monkeypatch: pytest.MonkeyPatch) -> None:
+    source = WcvpLocalSource()
+    database = MagicMock()
+    links: dict[str, object | None] = {"WfoLink": None, "WcvpLink": None}
+    database.get.side_effect = lambda model, _id, **_k: links[model.__name__]
+    context = _context(database)
+    profile: list[object] = []
+    monkeypatch.setattr(
+        registry,
+        "apply_wcvp_origin_distribution_if_empty",
+        lambda *_a, **_k: profile.append(True),
+    )
+
+    assert source.run(context, IDENTITY) == SourceResult("not_found", "taxonomy_link_missing")
+    links["WfoLink"] = object()
+
+    previews = iter([_preview(), _preview(review="wcvp_homonym_ambiguity"), _preview(["wcvp"])])
+    applies = iter([_applied("failed"), _applied()])
+    monkeypatch.setattr(registry, "preview_recheck", lambda *_a, **_k: next(previews))
+    monkeypatch.setattr(registry, "apply_recheck", lambda *_a, **_k: next(applies))
+    assert source.run(context, IDENTITY) == SourceResult("not_found", "wcvp_no_match")
+    assert source.run(context, IDENTITY).status == "needs_review"
+    assert source.run(context, IDENTITY).status == "failed"
+    monkeypatch.setattr(registry, "preview_recheck", lambda *_a, **_k: _preview(["wcvp"]))
+    assert source.run(context, IDENTITY) == SourceResult("linked")
+    assert profile == [True]
+
+    # Existing link: fill an empty native range, then the profile; a conflict asks for review.
+    links["WcvpLink"] = object()
+    filled: list[object] = []
+    monkeypatch.setattr(registry, "_fill_native_range_if_empty", lambda *_a: filled.append(True))
+    assert source.run(context, IDENTITY) == SourceResult("linked")
+    assert filled == [True]
+
+    def conflict(*_args: object) -> None:
+        raise EnrichmentConflictError("Proposal is stale")
+
+    monkeypatch.setattr(registry, "_fill_native_range_if_empty", conflict)
+    assert source.run(context, IDENTITY) == SourceResult(
+        "needs_review", "native_range_review", "Proposal is stale"
+    )
+
+    def profile_conflict(*_args: object, **_kwargs: object) -> None:
+        raise ProfileEnrichmentConflictError("changed")
+
+    monkeypatch.setattr(registry, "_fill_native_range_if_empty", lambda *_a: None)
+    monkeypatch.setattr(registry, "apply_wcvp_origin_distribution_if_empty", profile_conflict)
+    assert source.run(context, IDENTITY) == SourceResult("linked")
+
+
+def test_fill_native_range_if_empty(monkeypatch: pytest.MonkeyPatch) -> None:
+    database = MagicMock()
+    applied: list[list[object]] = []
+    monkeypatch.setattr(range_service, "current_ids", lambda *_a: [uuid7()])
+    registry._fill_native_range_if_empty(database, IDENTITY, MagicMock())
+    database.commit.assert_not_called()
+
+    place = uuid7()
+    proposal = SimpleNamespace(
+        id=uuid7(),
+        choices=[
+            SimpleNamespace(change="ADD", place_id=place),
+            SimpleNamespace(change="KEEP", place_id=uuid7()),
+        ],
+    )
+    monkeypatch.setattr(range_service, "current_ids", lambda *_a: [])
+    monkeypatch.setattr(range_service, "propose", lambda *_a: proposal)
+    monkeypatch.setattr(
+        range_service,
+        "apply",
+        lambda _db, _id, _proposal, write: applied.append(write.selected_place_ids),
+    )
+    registry._fill_native_range_if_empty(database, IDENTITY, MagicMock())
+    assert applied == [[place]]
+
+
+class _Source:
+    def __init__(self, key: str, availability: str, result: SourceResult | Exception) -> None:
+        self.key = key
+        self.kind = "local"
+        self.fills = ("taxonomy",)
+        self._availability = availability
+        self._result = result
+        self.calls = 0
+
+    def availability(self, _context: RunContext) -> str:
+        return self._availability
+
+    def run(self, _context: RunContext, _identity_id: object) -> SourceResult:
+        self.calls += 1
+        if isinstance(self._result, Exception):
+            raise self._result
+        return self._result
+
+
+def test_run_sources_order_switches_exclusions_and_failures(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sources = [
+        _Source("one", "ready", SourceResult("linked")),
+        _Source("two", "ready", RuntimeError("boom")),
+        _Source("off", "ready", SourceResult("linked")),
+        _Source("skip", "ready", SourceResult("linked")),
+        _Source("later", "dataset_missing", SourceResult("linked")),
+    ]
+    monkeypatch.setattr(service, "SOURCES", tuple(sources))
+    monkeypatch.setattr("florabase.enrichment_sources.service.disabled_keys", lambda _db: {"off"})
+    recorded: list[tuple[str, SourceResult]] = []
+    monkeypatch.setattr(
+        service, "record_state", lambda _db, _id, key, result: recorded.append((key, result))
+    )
+    database = MagicMock()
+    database.scalars.return_value = ["skip"]
+    service.run_sources(_context(database), IDENTITY)
+    assert recorded == [
+        ("one", SourceResult("linked")),
+        ("two", SourceResult("failed", "source_failed")),
+        ("later", SourceResult("unavailable", "dataset_missing")),
+    ]
+    assert [source.calls for source in sources] == [1, 1, 0, 0, 0]
+    database.rollback.assert_called_once()
+
+
+def test_switch_and_exclusion_validate_keys() -> None:
+    database = MagicMock()
+    database.get.return_value = SimpleNamespace(disabled_enrichment_sources=["wcvp"])
+    service.set_source_enabled(database, "wcvp", True)
+    service.set_source_enabled(database, "wfo", False)
+    service.set_excluded(database, IDENTITY, "wcvp", True)
+    assert database.execute.call_count == 3
+    with pytest.raises(service.SourceNotFoundError):
+        service.set_source_enabled(database, "nope", True)
+    with pytest.raises(service.SourceNotFoundError):
+        service.set_excluded(database, IDENTITY, "nope", True)
+    database.get.return_value = None
+    assert disabled_keys(database) == set()
+
+
+def test_identity_sources_view(monkeypatch: pytest.MonkeyPatch) -> None:
+    database = MagicMock()
+    database.get.return_value = None
+    with pytest.raises(service.SourceNotFoundError):
+        service.identity_sources(_context(database), IDENTITY)
+
+    database.get.return_value = SimpleNamespace(merged_into_id=None, cultivar_name="Red")
+    monkeypatch.setattr("florabase.enrichment_sources.service.disabled_keys", lambda _db: set())
+    reference = MagicMock()
+    checked = datetime.now(UTC)
+    database.scalars.return_value = [
+        SimpleNamespace(
+            source_key="wfo",
+            excluded=False,
+            status="needs_review",
+            reason_code="homonym_ambiguity",
+            reason="Two names.",
+            checked_at=checked,
+        )
+    ]
+    view = service.identity_sources(_context(database, reference, reference), IDENTITY)
+    assert view.species_level is True
+    by_key = {item.key: item for item in view.sources}
+    assert by_key["wfo"].status == "needs_review"
+    assert by_key["wfo"].checked_at == checked
+    assert by_key["wcvp"].status is None
+    assert by_key["wcvp"].fills == ["native_range", "profile"]
+
+
+def test_api_handlers(monkeypatch: pytest.MonkeyPatch) -> None:
+    actor = cast(Any, SimpleNamespace(owner=True))
+    database, wfo, wcvp = MagicMock(), MagicMock(), MagicMock()
+    view = cast(Any, object())
+    calls: list[str] = []
+    monkeypatch.setattr(service, "source_settings", lambda _c: [])
+    monkeypatch.setattr(service, "set_source_enabled", lambda *_a: calls.append("switch"))
+    monkeypatch.setattr(service, "identity_sources", lambda *_a: view)
+    monkeypatch.setattr(service, "run_sources", lambda *_a: calls.append("run"))
+    monkeypatch.setattr(service, "set_excluded", lambda *_a: calls.append("exclude"))
+
+    assert api.list_sources(actor, database, wfo, wcvp) == []
+    write = SourceSettingWrite(enabled=False)
+    assert api.set_enabled("wfo", write, actor, database, wfo, wcvp) == []
+    assert api.identity_sources(IDENTITY, actor, database, wfo, wcvp) is view
+    assert api.refresh(IDENTITY, actor, database, wfo, wcvp) is view
+    excluded = IdentitySourceWrite(excluded=True)
+    assert api.set_excluded(IDENTITY, "wfo", excluded, actor, database, wfo, wcvp) is view
+    assert calls == ["switch", "run", "exclude"]
+
+    def missing(*_args: object) -> None:
+        raise service.SourceNotFoundError("x")
+
+    for name in ("set_source_enabled", "identity_sources"):
+        monkeypatch.setattr(service, name, missing)
+    for call in (
+        lambda: api.set_enabled("x", write, actor, database, wfo, wcvp),
+        lambda: api.identity_sources(IDENTITY, actor, database, wfo, wcvp),
+        lambda: api.refresh(IDENTITY, actor, database, wfo, wcvp),
+        lambda: api.set_excluded(IDENTITY, "x", excluded, actor, database, wfo, wcvp),
+    ):
+        with pytest.raises(HTTPException) as error:
+            call()
+        assert error.value.status_code == 404
+
+    with pytest.raises(HTTPException) as forbidden:
+        api.refresh(IDENTITY, cast(Any, SimpleNamespace(owner=False)), database, wfo, wcvp)
+    assert forbidden.value.status_code == 403
