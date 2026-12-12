@@ -3,6 +3,8 @@ import {
   type DeleteRefusal,
   type DeleteRefusalBlocker,
 } from "./deleteRefusal";
+import type { components } from "../api/schema";
+import { requestJson, type ProtectedRequestCapability } from "../auth/api";
 import { getT } from "../i18n";
 import { componentsCatalog } from "../i18n/catalogs/components";
 
@@ -120,4 +122,97 @@ export function materialDeleteCopy(recordLabel: string) {
     pendingLabel: t("materialDelete.deleting"),
     fallbackError: t("materialDelete.failed"),
   };
+}
+
+export type DeletePreview = components["schemas"]["DeletePreviewResponse"];
+export type CascadeNode = components["schemas"]["CascadeNode"];
+type CascadeResult = components["schemas"]["CascadeDeleteResult"];
+
+/** GET `{apiPath}/delete-preview` (RECORD-DELETE-002). */
+export function getDeletePreview(
+  apiPath: string,
+  capability: ProtectedRequestCapability,
+  signal?: AbortSignal,
+): Promise<DeletePreview> {
+  return requestJson(`${apiPath}/delete-preview`, { capability, signal });
+}
+
+/** DELETE `{apiPath}?cascade=true` with the previewed impact token. */
+export function cascadeDelete(
+  apiPath: string,
+  previewToken: string,
+  csrfToken: string,
+  capability: ProtectedRequestCapability,
+): Promise<CascadeResult> {
+  return requestJson(`${apiPath}?cascade=true`, {
+    capability,
+    method: "DELETE",
+    headers: {
+      "X-CSRF-Token": csrfToken,
+      "X-Delete-Preview-Token": previewToken,
+    },
+  });
+}
+
+const ROOT_TABLES: Record<string, string> = {
+  plant: "plants",
+  plant_group: "plant_groups",
+  seed_lot: "seed_lots",
+  sowing: "sowings",
+  vegetative_lot: "vegetative_lots",
+};
+const PRIMARY_TABLES = new Set([
+  ...Object.values(ROOT_TABLES),
+  "propagation_attempts",
+]);
+
+/** True when deleting the root would remove or change anything besides itself. */
+export function previewHasDependents(preview: DeletePreview): boolean {
+  const root = ROOT_TABLES[preview.root.kind];
+  return (
+    preview.totals.detached > 0 ||
+    Object.entries(preview.totals.by_kind).some(
+      ([table, count]) =>
+        table !== root && !(table === "identifications" && count <= 1),
+    )
+  );
+}
+
+const ACTIVITY_BLOCKERS: Record<string, string> = {
+  events: "events",
+  harvests: "harvests",
+  crosses: "crosses",
+  material_movements: "movements",
+  germination_observations: "germination_observations",
+  scheduled_activities: "scheduled_activities",
+  identifications: "identifications",
+  operation_receipts: "operation_receipts",
+  harvest_seed_lot_conversions: "harvest_conversions",
+};
+
+/** Activity rows the cascade deletes, as readable lines; unlisted tables are summed. */
+export function previewActivityLines(preview: DeletePreview): string[] {
+  const lines: string[] = [];
+  let other = 0;
+  for (const [table, count] of Object.entries(preview.totals.by_kind)) {
+    if (PRIMARY_TABLES.has(table) || table === "record_media_links") continue;
+    const descriptor = BLOCKER_DESCRIPTORS[ACTIVITY_BLOCKERS[table] ?? ""];
+    if (descriptor) lines.push(descriptor.label(count));
+    else other += count;
+  }
+  if (other > 0) lines.push(t("materialDelete.otherRows", { count: other }));
+  return lines;
+}
+
+export function detachedLabel(reason: string): string {
+  switch (reason) {
+    case "pollen_parent_cleared":
+      return t("materialDelete.detachedPollen");
+    case "harvest_stock_restored":
+      return t("materialDelete.detachedStockRestored");
+    case "harvest_conversion_removed":
+      return t("materialDelete.detachedConversionRemoved");
+    default:
+      return t("materialDelete.detachedDraft");
+  }
 }

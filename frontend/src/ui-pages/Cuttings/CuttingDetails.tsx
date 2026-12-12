@@ -306,6 +306,7 @@ export function LotPage({
         <MaterialDeleteDialog
           recordLabel={lot.label ?? t("cuttingDetails.unlabelledVegetativeLot")}
           recordHref={`#/cuttings/lots/${id}`}
+          apiPath={`/api/v1/vegetative-lots/${lot.id}`}
           onDelete={() => deleteVegetativeLot(lot.id, token, capability)}
           onDeleted={() => {
             setDialog(undefined);

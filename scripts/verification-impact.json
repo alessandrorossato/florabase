@@ -795,14 +795,16 @@
       "backend": [
         "backend/tests/test_lineage.py",
         "backend/tests/test_lineage_explorer.py",
-        "backend/tests/test_material_deletion.py"
+        "backend/tests/test_material_deletion.py",
+        "backend/tests/test_cascade_deletion.py"
       ],
       "integration": [
         "backend/tests/integration/test_lineage_api.py",
         "backend/tests/integration/test_lineage_integrity.py",
         "backend/tests/integration/test_lineage_integrity_migration.py",
         "backend/tests/integration/test_lineage_migration.py",
-        "backend/tests/integration/test_material_deletion.py"
+        "backend/tests/integration/test_material_deletion.py",
+        "backend/tests/integration/test_cascade_deletion.py"
       ],
       "frontend": [],
       "affects": [

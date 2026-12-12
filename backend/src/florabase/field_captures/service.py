@@ -306,6 +306,17 @@ def _lock_and_lookup_idempotency(
     return key, None
 
 
+def _require_replayed_record(database: Session, row: FieldCaptureIdempotency) -> None:
+    """RECORD-DELETE-002 R7: a replay never reports a record that was deleted since."""
+    target_model, _ = TARGET_MODELS[cast(FieldCaptureMaterial, row.record_kind)]
+    if database.get(target_model, row.record_id) is None:
+        raise FieldCaptureError(
+            410,
+            "capture_record_gone",
+            "The captured record was deleted after this capture was saved.",
+        )
+
+
 def _execute_field_capture(
     database: Session,
     payload: FieldCaptureRequest,
@@ -467,6 +478,7 @@ def create_field_capture(
         now=now,
     )
     if existing is not None:
+        _require_replayed_record(database, existing)
         replayed = FieldCaptureResponse.model_validate(existing.response_body)
         return replayed.model_copy(update={"replayed": True})
 
@@ -966,6 +978,7 @@ def complete_field_capture_draft_as_new(
         now=now,
     )
     if existing is not None:
+        _require_replayed_record(database, existing)
         replayed = FieldCaptureResponse.model_validate(existing.response_body)
         return replayed.model_copy(update={"replayed": True})
 

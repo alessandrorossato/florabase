@@ -3,13 +3,15 @@ from contextlib import contextmanager
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session, aliased
 
 from florabase.acquisitions import service as acquisitions
 from florabase.acquisitions.http import acquisition_errors
+from florabase.attachments.api import get_attachment_storage
+from florabase.attachments.storage import AttachmentStorage
 from florabase.auth.dependencies import (
     AuthenticatedActor,
     require_authenticated_actor,
@@ -55,6 +57,11 @@ from florabase.identifications.model import IdentificationQualifier
 from florabase.identifications.service import (
     current_qualifier_for_target,
     current_qualifiers_for_targets,
+)
+from florabase.lineage.cascade import (
+    CascadeDeleteResult,
+    add_delete_preview_route,
+    cascade_delete_response,
 )
 from florabase.lineage.deletion import (
     MaterialDeleteConflictResponse,
@@ -378,11 +385,22 @@ def update_lot(
     "/vegetative-lots/{lot_id}",
     status_code=204,
     operation_id="deleteVegetativeLot",
-    responses={409: {"model": MaterialDeleteConflictResponse}},
+    responses={200: {"model": CascadeDeleteResult}, 409: {"model": MaterialDeleteConflictResponse}},
 )
-def delete_lot(lot_id: UUID, _actor: Writer, database: Database) -> Response:
+def delete_lot(
+    lot_id: UUID,
+    _actor: Writer,
+    database: Database,
+    storage: Annotated[AttachmentStorage, Depends(get_attachment_storage)],
+    cascade: bool = False,
+    preview_token: Annotated[str | None, Header(alias="X-Delete-Preview-Token")] = None,
+) -> Response:
     with _domain_errors():
         try:
+            if cascade:
+                return cascade_delete_response(
+                    database, storage, "vegetative_lot", lot_id, preview_token
+                )
             service.delete_lot(database, lot_id)
         except MaterialNotFoundError as error:
             raise HTTPException(
@@ -730,3 +748,11 @@ def propagation_summary(
             ),
             unknown_plant_group_count=sum(item.quantity is None for item in groups),
         )
+
+
+add_delete_preview_route(
+    router,
+    "/vegetative-lots/{record_id}/delete-preview",
+    "vegetative_lot",
+    "getVegetativeLotDeletePreview",
+)

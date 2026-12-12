@@ -123,6 +123,7 @@ recommendation and await an explicit ruling.
 | ID | Work | Note |
 | --- | --- | --- |
 | BOTANY-003 | Local WCVP profile enrichment (`origin_distribution` proposals, catalogue empty-only fill, display-only traits) and generic text-field provenance foundation | Re-scoped 2026-12-05 (Option A) from `post-1.0` to `best-effort`; offline WCVP half (`ENRICHMENT-004` builds online enrichment on the same provenance tables) |
+| RECORD-DELETE-002 | Previewed cascade deletion of a material record and its dependents, typed confirmation | Registered 2026-12-12 (design approved 2026-12-08); [ADR 0023](../decisions/0023-previewed-cascade-deletion.md) |
 | ENG-02 | Baseline security headers in the bundled nginx | |
 | ENG-03 | A test that every route requires authentication | Confirmed optional (`best-effort`) by operator decision on 2026-11-22 |
 | ENG-04 | Request identifier logging and an unhandled-error log | Delivered (`best-effort`); activates G-DIAG's logging clause |

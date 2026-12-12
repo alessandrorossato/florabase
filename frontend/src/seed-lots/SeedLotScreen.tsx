@@ -805,6 +805,7 @@ function Detail({
               : name;
           })()}
           recordHref={`#/seeds/${lot.id}`}
+          apiPath={`/api/v1/seed-lots/${lot.id}`}
           onDelete={onDelete}
           onDeleted={() => {
             setConfirmDelete(false);

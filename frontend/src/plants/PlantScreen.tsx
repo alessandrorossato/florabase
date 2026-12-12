@@ -940,6 +940,7 @@ function Detail({
                 : title;
             })()}
             recordHref={`#/${route}/${value.id}`}
+            apiPath={`/api/v1/${route}/${value.id}`}
             onDelete={onDelete}
             onDeleted={() => {
               setConfirmDelete(false);

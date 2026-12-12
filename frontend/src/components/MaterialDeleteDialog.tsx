@@ -1,22 +1,139 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ApiError,
   isDemoReadOnlyError,
   isExpectedAuthCancellation,
 } from "../auth/api";
+import { activeCsrfToken } from "../auth/AuthProvider";
 import { useAuth } from "../auth/context";
+import { getT } from "../i18n";
+import { componentsCatalog } from "../i18n/catalogs/components";
 import { ConfirmDialog } from "./ConfirmDialog";
-import type { DeleteRefusalBlocker } from "./deleteRefusal";
 import {
+  extractApiConflictDetail,
+  type DeleteRefusalBlocker,
+} from "./deleteRefusal";
+import {
+  cascadeDelete,
+  detachedLabel,
   extractMaterialDeleteRefusal,
+  getDeletePreview,
   materialDeleteCopy,
+  previewActivityLines,
+  previewHasDependents,
+  type CascadeNode,
+  type DeletePreview,
 } from "./materialDeletion";
+import "./material-delete-dialog.css";
+
+const t = getT(componentsCatalog);
 
 /**
- * Shared confirmation & refusal dialog for deleting mistaken material records
- * (Plant, PlantGroup, SeedLot, Sowing, VegetativeLot) with zero dependents.
+ * Delete a material record (Plant, PlantGroup, SeedLot, Sowing, VegetativeLot).
+ * A record with nothing depending on it gets the one-step confirmation; otherwise the
+ * dialog shows the full impact preview and asks for the record label (RECORD-DELETE-002).
  */
 export function MaterialDeleteDialog({
+  recordLabel,
+  recordHref,
+  apiPath,
+  onDelete,
+  onDeleted,
+  onClose,
+}: {
+  recordLabel: string;
+  recordHref?: string;
+  /** e.g. `/api/v1/plants/<id>`; enables the cascade preview. */
+  apiPath?: string;
+  onDelete: () => Promise<void>;
+  onDeleted: () => void;
+  onClose: () => void;
+}) {
+  const { capability } = useAuth();
+  const [preview, setPreview] = useState<DeletePreview | "simple" | null>(
+    apiPath ? null : "simple",
+  );
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!apiPath) return;
+    const controller = new AbortController();
+    getDeletePreview(apiPath, capability, controller.signal)
+      .then((value) => {
+        setPreview(
+          typeof value.preview_token === "string" && previewHasDependents(value)
+            ? value
+            : "simple",
+        );
+      })
+      .catch((caught: unknown) => {
+        if (controller.signal.aborted || isExpectedAuthCancellation(caught))
+          return;
+        // Older servers or a refused preview keep the guarded one-step delete.
+        setPreview("simple");
+      });
+    return () => {
+      controller.abort();
+    };
+  }, [apiPath, capability, attempt]);
+
+  const copy = materialDeleteCopy(recordLabel);
+  if (preview === null) {
+    return (
+      <ConfirmDialog
+        title={copy.title}
+        description={t("materialDelete.loadingPreview")}
+        confirmLabel={copy.confirmLabel}
+        confirmDisabled
+        onConfirm={() => undefined}
+        onClose={onClose}
+      />
+    );
+  }
+  if (preview === "simple") {
+    return (
+      <SimpleDelete
+        recordLabel={recordLabel}
+        recordHref={recordHref}
+        onDelete={onDelete}
+        onDeleted={onDeleted}
+        onClose={onClose}
+      />
+    );
+  }
+  return (
+    <CascadeDelete
+      apiPath={apiPath ?? ""}
+      preview={preview}
+      title={copy.title}
+      onRefresh={() => {
+        setPreview(null);
+        setAttempt((value) => value + 1);
+      }}
+      onDeleted={onDeleted}
+      onClose={onClose}
+    />
+  );
+}
+
+function useFailureHandling(onClose: () => void) {
+  const { sessionExpired } = useAuth();
+  /** True when the failure was handled and needs no inline message. */
+  return (failure: unknown): boolean => {
+    if (isExpectedAuthCancellation(failure)) return true;
+    if (failure instanceof ApiError && failure.status === 401) {
+      sessionExpired();
+      return true;
+    }
+    if (isDemoReadOnlyError(failure)) {
+      onClose();
+      return true;
+    }
+    return false;
+  };
+}
+
+function SimpleDelete({
   recordLabel,
   recordHref,
   onDelete,
@@ -29,7 +146,7 @@ export function MaterialDeleteDialog({
   onDeleted: () => void;
   onClose: () => void;
 }) {
-  const { sessionExpired } = useAuth();
+  const handled = useFailureHandling(onClose);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [blockers, setBlockers] = useState<
@@ -46,15 +163,7 @@ export function MaterialDeleteDialog({
       await onDelete();
       onDeleted();
     } catch (failure: unknown) {
-      if (isExpectedAuthCancellation(failure)) return;
-      if (failure instanceof ApiError && failure.status === 401) {
-        sessionExpired();
-        return;
-      }
-      if (isDemoReadOnlyError(failure)) {
-        onClose();
-        return;
-      }
+      if (handled(failure)) return;
       const refusal = extractMaterialDeleteRefusal(failure, recordHref);
       if (refusal) {
         setError(refusal.message);
@@ -79,5 +188,211 @@ export function MaterialDeleteDialog({
       onConfirm={() => void handleConfirm()}
       onClose={onClose}
     />
+  );
+}
+
+function ImpactTree({
+  node,
+  onNavigate,
+}: {
+  node: CascadeNode;
+  onNavigate: () => void;
+}) {
+  return (
+    <li>
+      {node.href ? (
+        <a href={node.href} onClick={onNavigate}>
+          {node.label}
+        </a>
+      ) : (
+        node.label
+      )}
+      {node.children.length > 0 && (
+        <ul>
+          {node.children.map((child) => (
+            <ImpactTree key={child.id} node={child} onNavigate={onNavigate} />
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
+
+function CascadeDelete({
+  apiPath,
+  preview,
+  title,
+  onRefresh,
+  onDeleted,
+  onClose,
+}: {
+  apiPath: string;
+  preview: DeletePreview;
+  title: string;
+  onRefresh: () => void;
+  onDeleted: () => void;
+  onClose: () => void;
+}) {
+  const auth = useAuth();
+  const handled = useFailureHandling(onClose);
+  const [typed, setTyped] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [stale, setStale] = useState(false);
+  const { totals } = preview;
+  const label = preview.root.label;
+  const matches =
+    typed.trim().toLocaleLowerCase() === label.trim().toLocaleLowerCase();
+  const emptied = preview.kept_acquisitions.filter(
+    (item) => item.remaining_linked === 0,
+  );
+  const activity = previewActivityLines(preview);
+
+  async function handleConfirm() {
+    if (pending || !matches || preview.exceeds_cap) return;
+    setPending(true);
+    setError(null);
+    setStale(false);
+    try {
+      await cascadeDelete(
+        apiPath,
+        preview.preview_token,
+        activeCsrfToken(auth.state),
+        auth.capability,
+      );
+      onDeleted();
+    } catch (failure: unknown) {
+      if (handled(failure)) return;
+      const code = extractApiConflictDetail(failure)?.code;
+      if (code === "delete_preview_stale") {
+        setStale(true);
+        setError(t("materialDelete.previewStale"));
+      } else if (code === "cascade_limit_exceeded") {
+        setError(t("materialDelete.capRefused"));
+      } else {
+        setError(t("materialDelete.failed"));
+      }
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <ConfirmDialog
+      title={title}
+      description={t("materialDelete.cascadeBody", {
+        count: Math.max(totals.primary_records_deleted - 1, 0),
+      })}
+      confirmLabel={t("materialDelete.deleteAction")}
+      pendingLabel={t("materialDelete.deleting")}
+      pending={pending}
+      confirmDisabled={!matches || preview.exceeds_cap}
+      error={error}
+      onConfirm={() => void handleConfirm()}
+      onClose={onClose}
+    >
+      <div className="material-delete">
+        {preview.reverse_instead && (
+          <p className="notice">{t("materialDelete.reverseInsteadHint")}</p>
+        )}
+        {preview.parent_side_effects_warning && (
+          <p className="notice notice--duplicate">
+            {t("materialDelete.parentWarning")}
+          </p>
+        )}
+        {preview.exceeds_cap && (
+          <p className="notice notice--error">
+            {t("materialDelete.capExceeded", {
+              count: totals.primary_records_deleted,
+              limit: preview.cap_limit,
+            })}
+          </p>
+        )}
+        <details open>
+          <summary>
+            {t("materialDelete.recordsHeading", {
+              count: totals.primary_records_deleted,
+            })}
+          </summary>
+          <ul className="material-delete__tree">
+            <ImpactTree node={preview.root} onNavigate={onClose} />
+          </ul>
+        </details>
+        {(activity.length > 0 || totals.media_files_deleted > 0) && (
+          <details>
+            <summary>{t("materialDelete.activityHeading")}</summary>
+            <ul>
+              {activity.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+              {totals.media_files_deleted > 0 && (
+                <li>
+                  {t("materialDelete.mediaFilesDeleted", {
+                    count: totals.media_files_deleted,
+                  })}
+                </li>
+              )}
+            </ul>
+          </details>
+        )}
+        {(preview.detached.length > 0 || totals.media_links_unlinked > 0) && (
+          <section aria-label={t("materialDelete.detachedHeading")}>
+            <h4>{t("materialDelete.detachedHeading")}</h4>
+            <ul>
+              {preview.detached.map((item) => (
+                <li key={item.id}>
+                  {item.label}: {detachedLabel(item.reason)}
+                </li>
+              ))}
+              {totals.media_links_unlinked > 0 && (
+                <li>
+                  {t("materialDelete.sharedPhotosKept", {
+                    count: totals.media_links_unlinked,
+                  })}
+                </li>
+              )}
+            </ul>
+          </section>
+        )}
+        {emptied.length > 0 && (
+          <section aria-label={t("materialDelete.keptHeading")}>
+            <h4>{t("materialDelete.keptHeading")}</h4>
+            <ul>
+              {emptied.map((item) => (
+                <li key={item.id}>
+                  {t("materialDelete.keptAcquisition", { label: item.label })}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {stale && (
+          <button
+            type="button"
+            className="button--secondary"
+            onClick={onRefresh}
+          >
+            {t("materialDelete.refreshPreview")}
+          </button>
+        )}
+        {!preview.exceeds_cap && (
+          <label className="material-delete__confirm">
+            {t("materialDelete.typeToConfirm", { label })}
+            <input
+              type="text"
+              value={typed}
+              autoCapitalize="off"
+              autoCorrect="off"
+              autoComplete="off"
+              spellCheck={false}
+              disabled={pending}
+              onChange={(event) => {
+                setTyped(event.target.value);
+              }}
+            />
+          </label>
+        )}
+      </div>
+    </ConfirmDialog>
   );
 }

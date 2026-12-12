@@ -3510,6 +3510,21 @@
       "status": "implemented"
     },
     {
+      "id": "RECORD-DELETE-002",
+      "category": "collection",
+      "description": "Previewed cascade deletion of a material record with everything that depends on it (descendants, activity, harvest stock, unshared photos), explicit typed confirmation and a token that refuses stale previews (ADR 0023)",
+      "acceptance_criteria": [
+        "GET /api/v1/{plants|plant-groups|seed-lots|sowings|vegetative-lots}/{id}/delete-preview (owner session, refused in demo read-only) returns the nested tree of records that would be deleted, the activity counts by kind, what is updated instead of deleted (pollen parents, harvest stock, field capture drafts), acquisitions left without records, reverse_instead, a parent-quantity warning, the 100 primary record cap and a v1 sha256 preview token",
+        "DELETE ...?cascade=true with X-Delete-Preview-Token recomputes the impact under lock_lineage_writes, refuses 409 delete_preview_stale on any change and 409 cascade_limit_exceeded above the cap, deletes children before parents in one transaction, detaches surviving pollen crosses, restores harvest stock only when the conversion reversal would be safe, keeps shared photos and removes unshared photo files only after commit; the plain DELETE keeps its RECORD-DELETE-001 contract and a CASCADE_REGISTRY contract test covers every FK into a deletable table",
+        "The detail-page Delete permanently dialog keeps the one-step confirmation when nothing depends on the record and otherwise shows the impact preview, needs the record label typed (case-insensitive) before deleting, offers Refresh preview on a stale token, and a replayed phone capture of a deleted record returns 410 capture_record_gone"
+      ],
+      "dependencies": [
+        "RECORD-DELETE-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "UI-POLISH-008",
       "category": "ui",
       "description": "Redesign every Collection, Sourcing and Botanical identity record detail page around one shared RecordHeader, Actions menu, FactsList, ActivityTimeline, RecordTable, LineageChain and PhotosDropZone grammar with a strict one-h1-per-route heading hierarchy",

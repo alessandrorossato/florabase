@@ -4373,6 +4373,190 @@
         "title": "BulkReference",
         "type": "object"
       },
+      "CascadeDeleteResult": {
+        "properties": {
+          "deleted_count": {
+            "title": "Deleted Count",
+            "type": "integer"
+          },
+          "detached_count": {
+            "title": "Detached Count",
+            "type": "integer"
+          },
+          "media_files_deleted": {
+            "title": "Media Files Deleted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "deleted_count",
+          "detached_count",
+          "media_files_deleted"
+        ],
+        "title": "CascadeDeleteResult",
+        "type": "object"
+      },
+      "CascadeDetached": {
+        "properties": {
+          "href": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Href"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "pollen_parent_cleared",
+              "harvest_stock_restored",
+              "harvest_conversion_removed",
+              "field_capture_draft_discarded"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "label",
+          "href",
+          "reason"
+        ],
+        "title": "CascadeDetached",
+        "type": "object"
+      },
+      "CascadeKeptAcquisition": {
+        "properties": {
+          "href": {
+            "title": "Href",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "remaining_linked": {
+            "title": "Remaining Linked",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "href",
+          "remaining_linked"
+        ],
+        "title": "CascadeKeptAcquisition",
+        "type": "object"
+      },
+      "CascadeNode": {
+        "properties": {
+          "children": {
+            "items": {
+              "$ref": "#/components/schemas/CascadeNode"
+            },
+            "title": "Children",
+            "type": "array"
+          },
+          "href": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Href"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "label",
+          "href",
+          "children"
+        ],
+        "title": "CascadeNode",
+        "type": "object"
+      },
+      "CascadeTotals": {
+        "properties": {
+          "by_kind": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Kind",
+            "type": "object"
+          },
+          "detached": {
+            "title": "Detached",
+            "type": "integer"
+          },
+          "media_files_deleted": {
+            "title": "Media Files Deleted",
+            "type": "integer"
+          },
+          "media_links_unlinked": {
+            "title": "Media Links Unlinked",
+            "type": "integer"
+          },
+          "primary_records_deleted": {
+            "title": "Primary Records Deleted",
+            "type": "integer"
+          },
+          "rows_deleted": {
+            "title": "Rows Deleted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "primary_records_deleted",
+          "rows_deleted",
+          "detached",
+          "media_files_deleted",
+          "media_links_unlinked",
+          "by_kind"
+        ],
+        "title": "CascadeTotals",
+        "type": "object"
+      },
       "CatalogPageResponse": {
         "additionalProperties": false,
         "properties": {
@@ -5628,6 +5812,63 @@
           "recent_events"
         ],
         "title": "DashboardResponse",
+        "type": "object"
+      },
+      "DeletePreviewResponse": {
+        "properties": {
+          "cap_limit": {
+            "title": "Cap Limit",
+            "type": "integer"
+          },
+          "detached": {
+            "items": {
+              "$ref": "#/components/schemas/CascadeDetached"
+            },
+            "title": "Detached",
+            "type": "array"
+          },
+          "exceeds_cap": {
+            "title": "Exceeds Cap",
+            "type": "boolean"
+          },
+          "kept_acquisitions": {
+            "items": {
+              "$ref": "#/components/schemas/CascadeKeptAcquisition"
+            },
+            "title": "Kept Acquisitions",
+            "type": "array"
+          },
+          "parent_side_effects_warning": {
+            "title": "Parent Side Effects Warning",
+            "type": "boolean"
+          },
+          "preview_token": {
+            "title": "Preview Token",
+            "type": "string"
+          },
+          "reverse_instead": {
+            "title": "Reverse Instead",
+            "type": "boolean"
+          },
+          "root": {
+            "$ref": "#/components/schemas/CascadeNode"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/CascadeTotals"
+          }
+        },
+        "required": [
+          "root",
+          "detached",
+          "kept_acquisitions",
+          "totals",
+          "reverse_instead",
+          "parent_side_effects_warning",
+          "exceeds_cap",
+          "cap_limit",
+          "preview_token"
+        ],
+        "title": "DeletePreviewResponse",
         "type": "object"
       },
       "DeviceSessionCreateRequest": {
@@ -37756,6 +37997,9 @@
           "409": {
             "description": "Idempotency key reused with different payload or concurrent conflict"
           },
+          "410": {
+            "description": "Replayed capture's record was deleted"
+          },
           "422": {
             "description": "Invalid capture payload or missing/invalid Idempotency-Key"
           },
@@ -43538,6 +43782,32 @@
             }
           },
           {
+            "in": "query",
+            "name": "cascade",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Cascade",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Delete-Preview-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Delete-Preview-Token"
+            }
+          },
+          {
             "in": "header",
             "name": "X-CSRF-Token",
             "required": false,
@@ -43555,6 +43825,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CascadeDeleteResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
           "204": {
             "description": "Successful Response"
           },
@@ -44150,6 +44430,60 @@
           }
         },
         "summary": "Transfer One Plant Group",
+        "tags": [
+          "plant-groups"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
+    "/api/v1/plant-groups/{record_id}/delete-preview": {
+      "get": {
+        "operationId": "getPlantGroupDeletePreview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletePreviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Preview",
         "tags": [
           "plant-groups"
         ],
@@ -44888,6 +45222,32 @@
             }
           },
           {
+            "in": "query",
+            "name": "cascade",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Cascade",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Delete-Preview-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Delete-Preview-Token"
+            }
+          },
+          {
             "in": "header",
             "name": "X-CSRF-Token",
             "required": false,
@@ -44905,6 +45265,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CascadeDeleteResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
           "204": {
             "description": "Successful Response"
           },
@@ -45474,6 +45844,60 @@
           }
         },
         "summary": "Transfer One Plant",
+        "tags": [
+          "plants"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
+    "/api/v1/plants/{record_id}/delete-preview": {
+      "get": {
+        "operationId": "getPlantDeletePreview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletePreviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Preview",
         "tags": [
           "plants"
         ],
@@ -49440,6 +49864,60 @@
         "x-florabase-stability": "stable"
       }
     },
+    "/api/v1/seed-lots/{record_id}/delete-preview": {
+      "get": {
+        "operationId": "getSeedLotDeletePreview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletePreviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Preview",
+        "tags": [
+          "seed-lots"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
     "/api/v1/seed-lots/{record_id}/identifications": {
       "get": {
         "operationId": "listSeedLotIdentifications",
@@ -49868,6 +50346,32 @@
             }
           },
           {
+            "in": "query",
+            "name": "cascade",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Cascade",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Delete-Preview-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Delete-Preview-Token"
+            }
+          },
+          {
             "in": "header",
             "name": "X-CSRF-Token",
             "required": false,
@@ -49885,6 +50389,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CascadeDeleteResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
           "204": {
             "description": "Successful Response"
           },
@@ -50553,6 +51067,60 @@
         "x-florabase-stability": "internal"
       }
     },
+    "/api/v1/sowings/{record_id}/delete-preview": {
+      "get": {
+        "operationId": "getSowingDeletePreview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletePreviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Preview",
+        "tags": [
+          "sowings"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
     "/api/v1/sowings/{record_id}/moves": {
       "get": {
         "operationId": "listSowingMoves",
@@ -50756,6 +51324,32 @@
             }
           },
           {
+            "in": "query",
+            "name": "cascade",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Cascade",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Delete-Preview-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Delete-Preview-Token"
+            }
+          },
+          {
             "in": "header",
             "name": "X-CSRF-Token",
             "required": false,
@@ -50773,6 +51367,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CascadeDeleteResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
           "204": {
             "description": "Successful Response"
           },
@@ -52514,6 +53118,32 @@
             }
           },
           {
+            "in": "query",
+            "name": "cascade",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Cascade",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Delete-Preview-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Delete-Preview-Token"
+            }
+          },
+          {
             "in": "header",
             "name": "X-CSRF-Token",
             "required": false,
@@ -52531,6 +53161,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CascadeDeleteResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
           "204": {
             "description": "Successful Response"
           },
@@ -52830,6 +53470,60 @@
           }
         },
         "summary": "Start Attempt",
+        "tags": [
+          "cuttings"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
+    "/api/v1/vegetative-lots/{record_id}/delete-preview": {
+      "get": {
+        "operationId": "getVegetativeLotDeletePreview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Record Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletePreviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Preview",
         "tags": [
           "cuttings"
         ],

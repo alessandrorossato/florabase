@@ -2,7 +2,7 @@
 
 > Summary: Approved design note for previewed, explicitly confirmed cascade deletion of material records and their dependent lineage, activity, and media, building on ADR 0017 (`RECORD-DELETE-001`) without schema migrations.
 
-Status: **APPROVED for Phase 2** (rulings D1–D7 and R1–R11 incorporated, 2026-12-08). Phase 2 lands as a source of **batch 17d (`beta.14`)** after `API-001` is on `main` (rename branch to `feat/record-delete-002` after merging `origin/main`; no solo FULL, no solo deliver).
+Status: **IMPLEMENTED** in Phase 2 ([ADR 0023](../decisions/0023-previewed-cascade-deletion.md)); originally **APPROVED for Phase 2** (rulings D1–D7 and R1–R11 incorporated, 2026-12-08). Phase 2 lands as a source of **batch 17d (`beta.14`)** after `API-001` is on `main` (rename branch to `feat/record-delete-002` after merging `origin/main`; no solo FULL, no solo deliver).
 
 ## 1. Scope of roots (`D1`)
 

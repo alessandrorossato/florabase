@@ -2,6 +2,28 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), and milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-12 — Previewed cascade deletion (`RECORD-DELETE-002`, `feat/record-delete-002`)
+
+- On `origin/main` `2ceec91c` plus the approved design note (writer `claude-record-delete-002`). New
+  `florabase.lineage.cascade`: `GET .../{id}/delete-preview` and `DELETE ...?cascade=true` with
+  `X-Delete-Preview-Token` for plants, plant groups, seed lots, sowings and cutting lots. The impact
+  walk follows `CASCADE_REGISTRY` (every FK into a deletable table, contract-tested); pollen crosses
+  are detached, harvest stock is restored only when the conversion reversal is safe, completed field
+  capture drafts are discarded, unshared photo files are removed after commit, acquisitions stay.
+  Cap 100 primary records, `v1:` sha256 token, children-first delete in one transaction under
+  `lock_lineage_writes`. A replayed field capture of a deleted record now answers
+  `410 capture_record_gone` (R7). The plain DELETE contract of RECORD-DELETE-001 is unchanged.
+- The detail-page delete dialog loads the preview: no dependents keeps the one-step confirmation;
+  otherwise it shows the impact tree, updated and kept items, Reverse / Undo and parent-quantity
+  hints, and needs the record label typed. ADR 0023. No migration. No result toast (navigation after
+  delete is unchanged).
+- Checks: backend ruff, mypy, `tests/test_cascade_deletion.py` + `tests/test_material_deletion.py`
+  (16 passed), integration `test_cascade_deletion.py` (4 passed: multi-generation tree with cross
+  diamond detach, acquisition kept and bulk care undo R4; cap; R3 conversions safe/blocked and
+  harvest deletion; API preview, stale 409 and shared/unshared media), Vitest `src/components`
+  (160 passed). Full `make check` EXIT 0 (backend coverage 90.18%, Vitest 1905 passed) and full
+  `make test-integration` (1026 passed); independent review and batch FULL pending.
+
 ## 2026-12-12 — Batch 17c integration (`ci/batch-17c`)
 
 - Integrated four reviewed sources on `origin/main` `9874c037`, in merge order: API-001
