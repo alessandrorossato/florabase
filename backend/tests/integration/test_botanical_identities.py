@@ -151,6 +151,7 @@ def test_schema_uses_native_types_named_constraints_and_only_one_botanical_table
         "login_throttles",
         "operation_receipts",
         "orders",
+        "personal_access_tokens",
         "saved_views",
         "plant_groups",
         "plants",

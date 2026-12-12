@@ -33,6 +33,8 @@
 - Batch 17c trial merge: backend unit coverage was 89.76% (token helpers and pagination were
   covered only by integration tests); `tests/test_api_pagination.py` and
   `tests/test_personal_access_tokens_unit.py` add unit coverage.
+  The schema inventory test (`test_botanical_identities.py`) now lists `personal_access_tokens`;
+  full `make test-integration` on the trial merge had 1 failure there (1021 passed).
 
 ## 2026-12-12 — Batch 17b integration (`ci/batch-17b2`)
 
