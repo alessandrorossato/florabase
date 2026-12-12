@@ -13,11 +13,7 @@ import type { ProtectedRequestCapability } from "../auth/api";
 import { mapRuntimeConfig } from "../provenance-map/config";
 import { loadGeometry } from "../native-ranges/geometry";
 import { occurrenceTileUrl } from "./api";
-import {
-  EvidenceTiles,
-  WORLD_BOUNDS,
-  type TileStatus,
-} from "./EvidenceTiles";
+import { EvidenceTiles, WORLD_BOUNDS, type TileStatus } from "./EvidenceTiles";
 import { getT } from "../i18n";
 import { occurrenceMapCatalog } from "../i18n/catalogs/occurrenceMap";
 const t = getT(occurrenceMapCatalog);

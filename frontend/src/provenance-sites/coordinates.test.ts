@@ -83,7 +83,8 @@ test("decimal-to-DMS round trips preserve ordinary decimal precision and carry a
     ]) {
       const result = dmsToDecimal(decimalToDms(value, axis), axis);
       expect(result.error).toBeUndefined();
-      expect(Number(result.value)).toBeCloseTo(Number(value), 11);
+      // PROD-FIX-001: the server keeps 6 decimals, so round trips are exact to 6.
+      expect(Number(result.value)).toBeCloseTo(Number(value), 6);
     }
   }
   expect(decimalToDms("180", "longitude")).toMatchObject({

@@ -10,6 +10,7 @@ import {
 import { AuthProvider } from "../auth/AuthProvider";
 import { useAuth, type AuthContextValue } from "../auth/context";
 import { acquireTestAuth } from "../test/auth";
+import type { GridLayerOptions } from "leaflet";
 import { EvidenceTiles, WORLD_BOUNDS } from "./EvidenceTiles";
 
 function tileCoords(x: number, y: number, z: number): Coords {
@@ -441,8 +442,9 @@ test("owner-bound capability resumes same-owner attached layers on unlock but pe
 test("the overlay never asks for tiles outside the one Web Mercator world (PROD-FIX-001)", async () => {
   const { capability } = await acquireTestAuth();
   const layer = new EvidenceTiles(() => "/tile", vi.fn(), capability);
-  expect(layer.options.noWrap).toBe(true);
-  expect(layer.options.bounds).toBe(WORLD_BOUNDS);
+  const options = layer.options as GridLayerOptions;
+  expect(options.noWrap).toBe(true);
+  expect(options.bounds).toBe(WORLD_BOUNDS);
   expect(WORLD_BOUNDS.getNorth()).toBeCloseTo(85.0511);
   expect(WORLD_BOUNDS.getWest()).toBe(-180);
 });

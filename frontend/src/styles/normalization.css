@@ -834,3 +834,16 @@ textarea:disabled {
 .app-content .identity-card-context {
   margin-top: 0;
 }
+
+/* PROD-FIX-001: segmented choices show which option is selected (identity cover source). */
+.segmented-control {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.segmented-control button[aria-pressed="false"] {
+  color: var(--text);
+  background: transparent;
+  border: 1px solid var(--border);
+  box-shadow: none;
+}

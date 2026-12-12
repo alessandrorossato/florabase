@@ -423,6 +423,19 @@ test("explicit search, candidate inspection and confirmation preserve literal so
       name: /Ocimum basilicum L\. · species · accepted/,
     }),
   );
+  // PROD-FIX-001: the review sits above the candidate list and takes focus, so Confirm is
+  // in view without scrolling the inspector.
+  const reviewHeading = screen.getByRole("heading", {
+    name: "Review exact source taxon",
+  });
+  expect(reviewHeading).toHaveFocus();
+  const firstCandidate = screen.getByRole("button", {
+    name: /Ocimum basilicum L\. · species · accepted/,
+  });
+  expect(
+    reviewHeading.compareDocumentPosition(firstCandidate) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
   expect(confirmLink).not.toHaveBeenCalled();
   await user.click(
     screen.getByRole("button", { name: "Confirm taxonomy link" }),
