@@ -78,6 +78,7 @@ import {
   type OutboxScope,
 } from "./outbox/types";
 import { PositionCard, type PositionStatus } from "./PositionCard";
+import { takeSharedPhoto } from "./sharedPhoto";
 import "./field-capture.css";
 
 const t = getT(fieldCaptureCatalog);
@@ -879,7 +880,10 @@ export function FieldCaptureScreen({
   }, [photoPreviewUrl]);
 
   async function handlePhotoChange(event: ChangeEvent<HTMLInputElement>) {
-    const chosen = event.currentTarget.files?.[0] ?? null;
+    await acceptPhoto(event.currentTarget.files?.[0] ?? null);
+  }
+
+  async function acceptPhoto(chosen: File | null) {
     setPhotoValidationError(null);
     // Read GPS from the original: the resized copy carries no EXIF.
     const originalGps = chosen ? readPhotoExifGps(chosen) : null;
@@ -919,6 +923,14 @@ export function FieldCaptureScreen({
       if (coords) setExifFallback(coords);
     });
   }
+
+  // A photo shared into the Android app starts a new capture (never a draft or outbox edit).
+  useEffect(() => {
+    if (draftId || outboxId) return;
+    const shared = takeSharedPhoto();
+    if (shared) void acceptPhoto(shared);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only hand-off
+  }, []);
 
   function removePhoto() {
     if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);

@@ -93,12 +93,12 @@ test("on a Plant, the sheet leads with that Plant's own actions", async () => {
   const entry = within(here).getByRole("link", { name: "Add Journal entry" });
   expect(entry).toHaveAttribute(
     "href",
-    `#/plants/${plantId}?tab=events&entry=new`,
+    `#/plants/${plantId}?tab=activity&entry=new`,
   );
   await userEvent.click(entry);
   expect(follow).toHaveBeenCalledWith(
     expect.anything(),
-    `#/plants/${plantId}?tab=events&entry=new`,
+    `#/plants/${plantId}?tab=activity&entry=new`,
   );
   expect(onClose).toHaveBeenCalled();
 });

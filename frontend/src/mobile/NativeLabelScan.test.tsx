@@ -136,16 +136,23 @@ test("after a scan: quick actions, then Scan next from the bench bar", async () 
   const actions = within(sheet).getByRole("navigation", {
     name: "Quick actions for this Plant",
   });
+  // MOBILE-UX-001 (c): field actions pinned in order; Print label sits apart below.
   expect(
-    within(actions)
-      .getAllByRole("link")
-      .map((link) => link.textContent),
-  ).toEqual(["Add Journal entry", "Print label"]);
+    Array.from(actions.querySelectorAll("a, button")).map(
+      (node) => node.textContent,
+    ),
+  ).toEqual(["Add Journal entry", "Take photo", "Move…", "Scan next label"]);
+  expect(
+    within(actions).queryByRole("link", { name: "Print label" }),
+  ).toBeNull();
+  expect(
+    within(sheet).getByRole("link", { name: "Print label" }),
+  ).toBeVisible();
   await userEvent.click(
     within(actions).getByRole("link", { name: "Add Journal entry" }),
   );
   expect(onNavigate).toHaveBeenCalledWith(
-    `#/plants/${plantId}?tab=events&entry=new`,
+    `#/plants/${plantId}?tab=activity&entry=new`,
   );
 
   // Back on the record after saving: the bench bar offers Scan next.

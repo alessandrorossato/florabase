@@ -2,6 +2,26 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), and milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-12 — Phone record details and post-scan sheet (`MOBILE-UX-001` slice c, `feat/mobile-ux-001-c`)
+
+- Frontend only, from `origin/main` `9874c037` (writer `claude-mobile-ux-c`); no backend, API or
+  migration change. Batch 17c source.
+- `RecordHeader` at <= 48rem: one `← parent` link (still `nav "Breadcrumb"`) replaces the trail;
+  the primary action and Actions move to a fixed `record-cta-bar` with `data-phone-action-bar`, so
+  the bottom bar hides (slice a rule); Actions opens a `BottomSheet` (menu items, Delete last after
+  a divider). `RecordTabs` keeps the current tab in view horizontally without scrolling the page;
+  tabs, Add photo and `PhotosDropZone` buttons get 44 px phone targets. Desktop is unchanged.
+- Post-scan sheet: Add Journal entry, Take photo, Move…, Scan next pinned in that order; Print
+  label below. `recordContext` links the canonical `?tab=activity`.
+- Share sheet: record search debounced (180 ms, like the command palette); the unwired
+  `onStartFieldCapture` prop is replaced by a "New field capture with this photo" button (shown
+  when the server offers field capture) that hands the photo to `FieldCaptureScreen` in memory
+  (`field-capture/sharedPhoto.ts`).
+- Checks: `tsc -b`, `eslint . --max-warnings 0`, `prettier --check .`, full frontend Vitest suite
+  (207 files, 1,897 passed), including the new `components/detail/RecordDetailPhone.test.tsx` and
+  share-sheet/post-scan cases. Pending: device pass at 360/390 px, independent review, batch 17c
+  FULL.
+
 ## 2026-12-12 — Batch 17b integration (`ci/batch-17b2`)
 
 - Integrated five reviewed sources on `origin/main` `15dcb2c4`, in merge order: Alpine SQLite pin
