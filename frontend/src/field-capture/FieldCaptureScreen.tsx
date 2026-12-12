@@ -78,7 +78,11 @@ import {
   type OutboxScope,
 } from "./outbox/types";
 import { PositionCard, type PositionStatus } from "./PositionCard";
-import { takeSharedPhoto } from "./sharedPhoto";
+import {
+  hasSharedPhoto,
+  subscribeSharedPhoto,
+  takeSharedPhoto,
+} from "./sharedPhoto";
 import "./field-capture.css";
 
 const t = getT(fieldCaptureCatalog);
@@ -364,8 +368,9 @@ export function FieldCaptureScreen({
     notes: useId(),
   };
 
+  // A shared photo starts a fresh capture instead of joining a leftover text draft.
   const [initialDraft] = useState<StoredDraft | null>(() =>
-    draftId || outboxId ? null : loadDraft(storageKey),
+    draftId || outboxId || hasSharedPhoto() ? null : loadDraft(storageKey),
   );
   const [idempotencyKey, setIdempotencyKey] = useState(
     () => initialDraft?.idempotencyKey ?? newIdempotencyKey(),
@@ -924,13 +929,18 @@ export function FieldCaptureScreen({
     });
   }
 
-  // A photo shared into the Android app starts a new capture (never a draft or outbox edit).
+  // A photo shared into the Android app goes to a new capture (never a draft or outbox edit),
+  // on mount or, when this screen is already open, as soon as it is handed off.
   useEffect(() => {
     if (draftId || outboxId) return;
-    const shared = takeSharedPhoto();
-    if (shared) void acceptPhoto(shared);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only hand-off
-  }, []);
+    const take = () => {
+      const shared = takeSharedPhoto();
+      if (shared) void acceptPhoto(shared);
+    };
+    take();
+    return subscribeSharedPhoto(take);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a stale preview URL is revoked by its own effect
+  }, [draftId, outboxId]);
 
   function removePhoto() {
     if (photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);

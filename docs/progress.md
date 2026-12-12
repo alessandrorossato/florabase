@@ -17,10 +17,13 @@
   `onStartFieldCapture` prop is replaced by a "New field capture with this photo" button (shown
   when the server offers field capture) that hands the photo to `FieldCaptureScreen` in memory
   (`field-capture/sharedPhoto.ts`).
+- Independent review (PASS with should-fix items, fixed): the shared photo also reaches an
+  already open Field capture screen (subscriber), skips a leftover text draft, and the CTA bar
+  scrolls with the page on short phone viewports (<= 30rem tall), like the bottom bar.
 - Checks: `tsc -b`, `eslint . --max-warnings 0`, `prettier --check .`, full frontend Vitest suite
-  (207 files, 1,897 passed), including the new `components/detail/RecordDetailPhone.test.tsx` and
-  share-sheet/post-scan cases. Pending: device pass at 360/390 px, independent review, batch 17c
-  FULL.
+  (207 files, 1,899 passed), including the new `components/detail/RecordDetailPhone.test.tsx`,
+  share-sheet, post-scan and Field capture hand-off cases. Pending: device pass at 360/390 px and
+  the batch 17c FULL.
 
 ## 2026-12-12 — Batch 17b integration (`ci/batch-17b2`)
 

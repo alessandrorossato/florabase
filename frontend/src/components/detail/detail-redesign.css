@@ -851,3 +851,15 @@
     transform: rotate(90deg);
   }
 }
+
+/* Short phone viewports (for example 320x200 at 400% zoom): like the shell's bottom bar,
+   the CTA bar follows the content instead of covering a third of the screen. */
+@media (max-width: 48rem) and (max-height: 30rem) {
+  .record-cta-bar {
+    position: static;
+  }
+
+  .application-shell > .app-content:has(.record-cta-bar) {
+    padding-block-end: var(--space-4);
+  }
+}
