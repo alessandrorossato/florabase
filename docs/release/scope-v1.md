@@ -24,7 +24,7 @@ entry relates to this release and is stored in the release-scope manifest
 | 1 | **Release line.** The existing private beta (`v0.1.0-beta.N`) is followed by `v1.0.0-rc.N` and then `v1.0.0`. There is no intermediate public 0.1 stable release. |
 | 2 | **No new domains.** No new roadmap domain is mandatory before 1.0. |
 | 3 | **Installation.** Portable Docker Compose on linux/amd64 is the official installation. Building from source is for development only. The controller bundle is advanced and best-effort; it is not a separately certified installation path. *Amended 2026-11-21 ([ADR 0008](../decisions/0008-self-initializing-single-compose.md)): the official installation becomes the single self-initializing `compose.yaml`, and the controller bundle is withdrawn when INSTALL-001 is delivered.* |
-| 4 | **Compatibility.** 1.0 supports documented database upgrades, paired database and media backups, and the documented CSV contracts. Compatibility of the HTTP API for outside clients is not guaranteed. |
+| 4 | **Compatibility.** 1.0 supports documented database upgrades, paired database and media backups, and the documented CSV contracts. Compatibility of the HTTP API for outside clients is not guaranteed. *Amended 2026-12-04 ([ADR 0021](../decisions/0021-public-api-and-personal-access-tokens.md)): 1.0 also declares a small stable subset of `/api/v1`, reached with personal access tokens; the rest of `/api/v1` stays internal.* |
 | 5 | **Care entries.** Journal kinds for watering and feeding are wanted before 1.0. They are dropped from 1.0 if their implementation or migration risk threatens the release. |
 | 6 | **Cuttings.** Cuttings is finished and certified, not hidden. |
 | 7 | **Performance.** Thresholds are set from fresh measurements. No number is adopted before it is measured. |
@@ -44,10 +44,12 @@ From 1.0.0 onward, within the 1.x series:
 - A database created by any 1.x release can be upgraded forward by the documented procedure.
 - A paired database and media backup made by the documented procedure can be restored by it.
 - The documented CSV import and export columns keep their meaning.
+- The [stable API subset](../reference/public-api.md) keeps its operations, fields and meanings.
 
 ## What v1.0.0 is not
 
-- A stable public HTTP API. `/api/v1` is the application's own boundary and may change.
+- A stable API beyond the declared subset. The rest of `/api/v1` is the application's own
+  boundary and may change.
 - Multi-user, offline-capable, or built for architectures other than linux/amd64.
 - A certified source-build or controller-bundle deployment.
 - A commitment to any theme listed as post-1.0 in the [product roadmap](../product/product-roadmap.md).
@@ -140,8 +142,8 @@ recommendation and await an explicit ruling.
 - **Feature entries:** PHYLOGENY-001 (source-blocked), BOTANY-004, ENRICHMENT-002,
   EVENT-003, TUBER-001, WEATHER-001, REMINDER-001, ANALYSIS-001, TRANSFER-001, INTEGRATION-001,
   SECURITY-003, DASHBOARD-CUSTOMIZATION-001 and **GOLDEN-REFERENCE-001**.
-- **Platform:** full offline sync; arm64 images; an HTTP API compatibility promise (being
-  defined by API-001); botanical matching beyond the read-only foundation.
+- **Platform:** full offline sync; arm64 images; an HTTP API compatibility promise beyond the
+  stable subset declared by API-001; botanical matching beyond the read-only foundation.
 
 None of these becomes a release dependency without a scope change. The themes stay described in
 the [product roadmap](../product/product-roadmap.md).
@@ -312,6 +314,7 @@ functional batch, with these requirements:
 | 2026-11-21 | WF-09 | Registered as a required workflow enabler: exactly two tracked Compose files (`compose.yaml`, `compose.dev.yaml`); workflow stacks are derived from `compose.dev.yaml` at run time. No `features.json` entry, like WF-01 to WF-07. No status or class change | Fifteen tracked Compose files make the authoritative one unclear | Operator |
 | 2026-11-21 | CUTTING-001, UI-SYSTEM-001 | RC-SEQ-01 resolved: both move from `in_progress` to `implemented`, not `verified`; `verified` requires formal `G-CORE` and `G-UX` acceptance on RC images and operator acceptance. U02 accepted for the non-Preview clauses of `UI-SYSTEM-001 #9` subject to RC `G-UX`; UI-FLICKER-001 observations become `G-UX` measurement items. No class change ([decision record](evidence/uat-operator-feedback-intake.md#operator-decisions-recorded-2026-11-21)) | The release-candidate check blocked protected RC publication on certification that can only happen on RC images | Operator |
 | 2026-12-08 | MOBILE-001, MOBILE-002, MOBILE-003, MOBILE-004, MOBILE-005, BOTANY-003 | MOBILE-001 to MOBILE-005 move from `post-1.0` to `best-effort`, like MOBILE-006, FIELD-CAPTURE-001 and FIELD-OUTBOX-001. BOTANY-003 moves from `post-1.0` to `best-effort` (status `implemented`) after its 2026-12-05 re-scope to local WCVP profile enrichment. QR quick capture (MOBILE-005) and Schedule reminders (MOBILE-004) leave the deferred themes; full offline sync, calendar export and REMINDER-001 stay deferred. No certification requirement is added | All six are delivered on `main` or on the BOTANY-003 branch; the `post-1.0` class contradicted their status (docs audit 2026-12-08) | Operator |
+| 2026-12-04 | API-001 | Decision 4 amended: 1.0 declares a stable subset of `/api/v1` (operations marked `x-florabase-stability: stable`, listed in [public-api.md](../reference/public-api.md)) reached with personal access tokens, under the compatibility rule of [ADR 0021](../decisions/0021-public-api-and-personal-access-tokens.md). Registered with class `best-effort`. No other entry changes | SemVer needs a declared public API; scripts and other tools need a supported way in without the UI | Operator |
 
 ## History
 

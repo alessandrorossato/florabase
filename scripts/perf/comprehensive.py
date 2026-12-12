@@ -39,7 +39,7 @@ VITE_CHUNK_ADVISORY_BYTES = 500_000
 PIN_MODE_STRICT = "strict"
 PIN_MODE_ALLOW_MODIFIED = "allow-modified-baseline"
 VALID_PIN_MODES = frozenset({PIN_MODE_STRICT, PIN_MODE_ALLOW_MODIFIED})
-EXCLUDED_COUNT_TABLES = frozenset({"auth_sessions", "login_throttles"})
+EXCLUDED_COUNT_TABLES = frozenset({"auth_sessions", "login_throttles", "personal_access_tokens"})
 NOT_DOMAIN_COUNT_TABLES = frozenset({"application_settings", "users", "external_provider_cache"})
 # Append-only / operational audit or session tables that a supported mutation workflow may add to.
 LEGITIMATE_POST_MUTATION_DELTA_TABLES = frozenset(

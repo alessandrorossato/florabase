@@ -8,6 +8,7 @@ import pytest
 from fastapi import HTTPException, Response
 from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
+from support.paging import WHOLE_LIST
 
 from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.events.model import Event
@@ -352,7 +353,7 @@ def test_api_success_paths_and_owner_requirement(monkeypatch: pytest.MonkeyPatch
     assert response.headers["Location"] == f"/api/v1/harvests/{result.id}"
     assert api.update(result.id, payload(), db, owner) is result
     assert api.read(result.id, db, owner) is result
-    assert api.list_all(db, owner) == [result]
+    assert api.list_all(db, owner, **WHOLE_LIST) == [result]
     assert api.delete(result.id, db, owner).status_code == 204
     with pytest.raises(HTTPException) as forbidden:
         api.create(payload(), Response(), db, cast(Any, SimpleNamespace(owner=False)))

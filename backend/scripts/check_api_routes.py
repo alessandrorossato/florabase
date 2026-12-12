@@ -32,6 +32,7 @@ PUBLIC_OPERATIONS = frozenset(
         ("GET", "/api/v1/health"),  # Liveness probe.
         ("GET", "/api/v1/ready"),  # Readiness probe.
         ("GET", "/api/v1/system/info"),  # Unauthenticated client/server compatibility contract.
+        ("GET", "/api/v1/openapi-public.json"),  # Stable API description; no collection data.
     }
 )
 

@@ -345,6 +345,26 @@
       "status": "implemented"
     },
     {
+      "id": "API-001",
+      "category": "infrastructure",
+      "description": "Declared stable subset of /api/v1 for scripts and other tools, reached with personal access tokens: x-florabase-stability on every operation, the stable slice served at /api/v1/openapi-public.json and guarded by a snapshot contract test, opt-in cursor pagination on the stable lists, and Settings -> Account -> API tokens (ADR 0021)",
+      "acceptance_criteria": [
+        "Every OpenAPI operation carries x-florabase-stability stable or internal; GET /api/v1/openapi-public.json serves exactly the stable operations and the schemas they reach without authentication, and /openapi.json and /docs stay hidden in production",
+        "A backend contract test fails when the stable slice removes or renames a field, changes a type or nullability, requires a new request field, drops an accepted enum value or success status, or differs from the committed snapshot without a deliberate refresh",
+        "Personal access tokens (fbt_ prefix, shown once, SHA-256 digest only, name, read or read_write scope, 90-day default expiry or never, last-used time, revocation) are created and revoked only from a cookie session with CSRF; a demo instance refuses creation",
+        "A token reaches only stable operations, a read token only stable reads (403 otherwise), needs no CSRF, answers 401 when missing, revoked or expired, backs off failed lookups per client with 429, never appears in logs, and device-session bearer tokens keep reaching internal endpoints",
+        "An online password change keeps tokens unless the owner asks to revoke them; the offline reset revokes every token",
+        "The nine stable lists keep their JSON array body; limit and cursor return pages in the list's documented order with X-Next-Cursor and Link rel=next, an invalid cursor answers 400, and omitting both returns the whole list",
+        "docs/reference/public-api.md, ADR 0021, versioning.md, scope-v1.md decision 4 and SECURITY.md describe the stable subset, tokens, pagination and the 1.x compatibility rule"
+      ],
+      "dependencies": [
+        "ENG-04",
+        "MOBILE-002"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "DOMAIN-001",
       "category": "domain",
       "description": "Define the first BotanicalIdentity aggregate contract",

@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status
@@ -24,6 +24,7 @@ from florabase.auth.dependencies import (
     session_cookie_name,
 )
 from florabase.auth.http_safety import CredentialRoute, auth_error, password_error
+from florabase.auth.model import AuthSession, PersonalAccessToken
 from florabase.auth.security import require_utf8
 from florabase.auth.service import (
     InvalidCredentialsError,
@@ -43,6 +44,13 @@ from florabase.auth.service import (
     revoke_device_session_by_id,
     revoke_session,
     rotate_csrf,
+)
+from florabase.auth.tokens import (
+    TokenLimitError,
+    create_token,
+    list_tokens,
+    revoke_all_tokens,
+    revoke_token,
 )
 from florabase.core.config import CookieMode, Settings, get_settings
 from florabase.db.session import get_database_session
@@ -108,6 +116,34 @@ class ChangePasswordRequest(BaseModel):
     new_password: Utf8String = Field(
         min_length=12, max_length=1_024, repr=False, json_schema_extra={"writeOnly": True}
     )
+    # API tokens survive a password change unless the owner asks otherwise (ADR 0021).
+    revoke_api_tokens: bool = False
+
+
+class ApiTokenCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: Utf8String = Field(min_length=1, max_length=120)
+    scope: Literal["read", "read_write"]
+    # None means the token never expires; the UI defaults to 90 days and warns about "never".
+    expires_in_days: int | None = Field(default=90, ge=1, le=3650)
+
+
+class ApiTokenItem(BaseModel):
+    id: UUID
+    name: str
+    scope: Literal["read", "read_write"]
+    token_hint: str
+    created_at: datetime
+    expires_at: datetime | None
+    last_used_at: datetime | None
+
+
+class ApiTokenListResponse(BaseModel):
+    items: list[ApiTokenItem]
+
+
+class ApiTokenCreateResponse(ApiTokenItem):
+    token: str = Field(repr=False, description="Shown once; only its digest is stored.")
 
 
 class PasswordError(BaseModel):
@@ -308,6 +344,68 @@ def revoke_all_owner_device_sessions(
     return DeviceSessionRevokeAllResponse(revoked_count=count)
 
 
+def _token_item(token: PersonalAccessToken) -> ApiTokenItem:
+    return ApiTokenItem(
+        id=token.id,
+        name=token.name,
+        scope="read_write" if token.scope == "read_write" else "read",
+        token_hint=token.token_hint,
+        created_at=token.created_at,
+        expires_at=token.expires_at,
+        last_used_at=token.last_used_at,
+    )
+
+
+@router.get("/tokens", response_model=ApiTokenListResponse, operation_id="listApiTokens")
+def list_api_tokens(
+    response: Response, actor: CookieActor, database: Database, settings: AuthSettings
+) -> ApiTokenListResponse:
+    response.headers["Cache-Control"] = "no-store"
+    if settings.demo_readonly:
+        return ApiTokenListResponse(items=[])
+    return ApiTokenListResponse(
+        items=[_token_item(token) for token in list_tokens(database, actor.user_id)]
+    )
+
+
+@router.post(
+    "/tokens",
+    response_model=ApiTokenCreateResponse,
+    status_code=status.HTTP_201_CREATED,
+    operation_id="createApiToken",
+)
+def create_api_token(
+    payload: ApiTokenCreateRequest,
+    response: Response,
+    actor: CookieCsrfActor,
+    database: Database,
+) -> ApiTokenCreateResponse:
+    require_owner(actor)
+    name = payload.name.strip()
+    if not name or any(ord(char) < 0x20 or ord(char) == 0x7F for char in name):
+        raise HTTPException(422, "Give the token a name without control characters.")
+    try:
+        created = create_token(
+            database, actor.user_id, name, payload.scope, payload.expires_in_days
+        )
+    except TokenLimitError:
+        raise HTTPException(409, "Revoke an unused token before creating another.") from None
+    response.headers["Cache-Control"] = "no-store"
+    return ApiTokenCreateResponse(**_token_item(created.token).model_dump(), token=created.secret)
+
+
+@router.delete(
+    "/tokens/{token_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    operation_id="revokeApiToken",
+)
+def revoke_api_token(token_id: UUID, actor: CookieCsrfActor, database: Database) -> Response:
+    require_owner(actor)
+    if not revoke_token(database, actor.user_id, token_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "API token not found")
+    return Response(status_code=status.HTTP_204_NO_CONTENT, headers={"Cache-Control": "no-store"})
+
+
 @credentials.post(
     "/password",
     response_model=LoginResponse,
@@ -337,6 +435,7 @@ def change_owner_password(
     require_owner(actor)
     if csrf_token is None:
         raise HTTPException(403, "Request forbidden")
+    assert isinstance(actor.session, AuthSession)
     try:
         result = change_password(
             database,
@@ -364,6 +463,8 @@ def change_owner_password(
         ) from None
     except LoginThrottledError as error:
         return _backoff(error, "Too many password change attempts")
+    if payload.revoke_api_tokens:
+        revoke_all_tokens(database, actor.user_id)
     return _session_response(response, result, settings)
 
 
@@ -398,6 +499,7 @@ def recover_csrf(
     database: Database,
 ) -> CsrfResponse:
     require_origin(request, settings)
+    assert isinstance(actor.session, AuthSession)
     try:
         session = lock_presenting_session(database, actor.session)
     except InvalidCredentialsError:
@@ -417,6 +519,7 @@ def logout(
 ) -> LogoutResponse:
     if csrf_token is None:
         raise HTTPException(403, "Request forbidden")
+    assert isinstance(actor.session, AuthSession)
     try:
         session = lock_presenting_session(database, actor.session, csrf_token)
     except InvalidCredentialsError:

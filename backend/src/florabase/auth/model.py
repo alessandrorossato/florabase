@@ -113,3 +113,45 @@ class LoginThrottle(Base):
 
 
 Index("ix_login_throttles_expires_at", LoginThrottle.expires_at)
+
+
+class PersonalAccessToken(Base):
+    __tablename__ = "personal_access_tokens"
+    __table_args__ = (
+        CheckConstraint(
+            "octet_length(token_digest) = 32", name="ck_personal_access_tokens_token_digest"
+        ),
+        CheckConstraint("scope IN ('read', 'read_write')", name="ck_personal_access_tokens_scope"),
+        CheckConstraint(
+            "char_length(name) BETWEEN 1 AND 120", name="ck_personal_access_tokens_name_length"
+        ),
+        CheckConstraint(
+            "char_length(token_hint) BETWEEN 4 AND 16", name="ck_personal_access_tokens_hint"
+        ),
+        CheckConstraint(
+            "expires_at IS NULL OR expires_at > created_at",
+            name="ck_personal_access_tokens_expiry_after_create",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid(), primary_key=True, default=uuid7)
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(120))
+    scope: Mapped[str] = mapped_column(String(16))
+    token_digest: Mapped[bytes] = mapped_column(LargeBinary(32), unique=True)
+    # Non-secret leading characters ("fbt_" + 4) so the owner can tell tokens apart.
+    token_hint: Mapped[str] = mapped_column(String(16))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    user: Mapped[User] = relationship()
+
+
+Index(
+    "ix_personal_access_tokens_user_active",
+    PersonalAccessToken.user_id,
+    PersonalAccessToken.revoked_at,
+)

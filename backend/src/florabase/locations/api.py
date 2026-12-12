@@ -1,9 +1,10 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
+from florabase.api.pagination import PAGINATED_LIST, PageCursor, PageLimit, paginate
 from florabase.auth.dependencies import (
     AuthenticatedActor,
     require_authenticated_actor,
@@ -78,20 +79,30 @@ def _location_response(
     )
 
 
-@router.get("", response_model=list[LocationResponse], operation_id="listLocations")
+@router.get(
+    "",
+    response_model=list[LocationResponse],
+    operation_id="listLocations",
+    responses=PAGINATED_LIST,
+)
 def list_all(
     _actor: Annotated[AuthenticatedActor, Depends(require_authenticated_actor)],
     database: Annotated[Session, Depends(get_database_session, scope="function")],
+    request: Request,
+    response: Response,
+    limit: PageLimit = None,
+    cursor: PageCursor = None,
 ) -> list[LocationResponse]:
     locations = list_locations(database)
     usage = location_usage_aggregation(database)
     responses = [
         _location_response(location, locations, usage.get(location.id)) for location in locations
     ]
-    return sorted(
+    ordered = sorted(
         responses,
         key=lambda item: (item.retired_at is not None, item.display_path.casefold(), item.id),
     )
+    return paginate(ordered, request, response, limit, cursor)
 
 
 @router.post(

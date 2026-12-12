@@ -2,6 +2,40 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), and milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-12 — Stable public API with personal access tokens (`API-001`, `feat/api-001-public-api`)
+
+- From `origin/main` `9874c037` (writer `claude-api-001`). One Alembic migration:
+  `20261212_0058_personal_access_tokens` (table `personal_access_tokens`, digest-only storage,
+  named constraints, downgrade drops it). ADR [0021](decisions/0021-public-api-and-personal-access-tokens.md)
+  and the [public API reference](reference/public-api.md).
+- Personal access tokens (`fbt_` prefix, scope `read` or `read_write`, optional expiry, at most 50
+  active per owner) are created and revoked in Settings → Account (cookie session + CSRF only).
+  A token reaches only the stable operations (`x-florabase-stability: stable`); a read token only
+  their GETs. Failures share the login throttle (`pat:<host>` key); `last_used_at` is written in a
+  side transaction at 5-minute resolution. A password change can revoke all tokens; the offline
+  owner reset always does. Device-session bearers keep reaching internal endpoints.
+- `GET /api/v1/openapi-public.json` serves the stable slice; `backend/tests/fixtures/openapi-public-v1.json`
+  is the snapshot and `tests/test_public_api_contract.py` fails on breaking changes.
+- Stable lists accept opt-in `limit`/`cursor` (operator decision A, 2026-12-12): the body stays an
+  array and the next page comes in `X-Next-Cursor` and `Link`. Without parameters the whole list is
+  returned, so the web UI and the Android app are unchanged. This closes the unbounded-list finding
+  for API clients only; the UI still loads whole lists and gzip stays with `ENG-07`.
+- Token tables are excluded from export, golden digest and perf counts; golden pins move to
+  `20261212_0058`.
+- Checks: `make format-check`, `make lint`, `make typecheck` (mypy 506 files + `tsc -b`),
+  `make api-check`, full backend unit suite (1,685 passed, 4 skipped), full frontend Vitest suite
+  (207 files, 1,893 passed), integration `test_personal_access_tokens.py` (8 passed),
+  `test_device_sessions.py` (11 passed), `test_golden_dataset.py` (35 passed),
+  `check-features.py` (234 features), `make doc-links`, `test-verification-impact.py`.
+- Independent review (FAIL, fixed): only failed lookups meet the throttle, a non-string cursor
+  anchor answers 400, and failures are committed on the request connection instead of a second
+  pooled one. Pending: re-review and the batch 17c FULL.
+- Batch 17c trial merge: backend unit coverage was 89.76% (token helpers and pagination were
+  covered only by integration tests); `tests/test_api_pagination.py` and
+  `tests/test_personal_access_tokens_unit.py` add unit coverage.
+  The schema inventory test (`test_botanical_identities.py`) now lists `personal_access_tokens`;
+  full `make test-integration` on the trial merge had 1 failure there (1021 passed).
+
 ## 2026-12-12 — Batch 17b integration (`ci/batch-17b2`)
 
 - Integrated five reviewed sources on `origin/main` `15dcb2c4`, in merge order: Alpine SQLite pin

@@ -6,6 +6,7 @@ from uuid import uuid7
 
 import pytest
 from fastapi import HTTPException, Response
+from support.paging import WHOLE_LIST
 
 from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.events.model import Event
@@ -322,8 +323,8 @@ def test_api_routes_success_not_found_reference_and_owner_errors(
     plant_write = PlantCreate(botanical_identity_id=identity.id, originating_sowing_id=sowing.id)
     group_write = PlantGroupCreate(botanical_identity_id=identity.id)
 
-    assert api.list_all_plants(actor, database)[0].id == plant.id
-    assert api.list_all_plant_groups(actor, database)[0].id == group.id
+    assert api.list_all_plants(actor, database, **WHOLE_LIST)[0].id == plant.id
+    assert api.list_all_plant_groups(actor, database, **WHOLE_LIST)[0].id == group.id
     response = Response()
     assert api.create_one_plant(plant_write, response, actor, database).id == plant.id
     assert response.headers["location"].endswith(str(plant.id))

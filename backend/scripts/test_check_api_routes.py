@@ -36,6 +36,7 @@ def app_with_public_baseline() -> FastAPI:
     app.get("/api/v1/health")(endpoint)
     app.get("/api/v1/ready")(endpoint)
     app.get("/api/v1/system/info")(endpoint)
+    app.get("/api/v1/openapi-public.json")(endpoint)
     return app
 
 
@@ -57,7 +58,7 @@ def test_public_baseline_passes_and_output_is_deterministic(
     assert capsys.readouterr().out == first
     report = json.loads(first)
     assert report["status"] == "pass"
-    assert report["counts"] == {"total": 6, "public": 5, "authenticated": 1, "owner-restricted": 0}
+    assert report["counts"] == {"total": 7, "public": 6, "authenticated": 1, "owner-restricted": 0}
     assert report["unexpected_public"] == report["stale_allowlist"] == []
 
 
@@ -69,6 +70,7 @@ def test_stale_public_entries_include_removed_and_now_authenticated_operations(
     app.get("/api/v1/health")(endpoint)
     app.get("/api/v1/ready", dependencies=[Depends(require_authenticated_actor)])(endpoint)
     app.get("/api/v1/system/info")(endpoint)
+    app.get("/api/v1/openapi-public.json")(endpoint)
     assert run_check(lambda: app, output_format="json") == 1
     report = json.loads(capsys.readouterr().out)
     assert report["status"] == "fail"

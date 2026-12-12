@@ -17,6 +17,7 @@ Documentation is organized by audience and topic. Agents should start with [`age
 - [Engineering progress](progress.md) — recent milestones (archived history in [`archive/progress-until-beta-7.md`](archive/progress-until-beta-7.md)).
 - [Feature backlog](features.json) — machine-readable feature graph (`make feature-show ID=<ID>`).
 - [Architecture Decision Records](decisions/) — numbered ADRs (`0001`–`0015`).
+- [Reference](reference/README.md) — the declared stable API for scripts and other tools (`API-001`).
 - [Release scope & acceptance](release/scope-v1.md) — v1.0.0 scope manifest (`release/scope-v1.json`), reconciliation, acceptance checklist, and evidence.
 - [Security workbooks](security/) & [Performance benchmarks](performance/) — beta security analysis and `PERF-001` measurements.
 - [Contributing](../CONTRIBUTING.md), [Agent guide](../AGENTS.md), and [Third-party notices](../THIRD-PARTY-NOTICES.md).

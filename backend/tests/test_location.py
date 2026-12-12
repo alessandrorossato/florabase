@@ -7,6 +7,7 @@ from uuid import UUID, uuid7
 import pytest
 from fastapi import HTTPException, Response
 from pydantic import ValidationError
+from support.paging import WHOLE_LIST
 
 from florabase.locations import api
 from florabase.locations import service as location_service
@@ -161,7 +162,7 @@ def test_location_api_success_conflicts_not_found_and_owner(
     actor = cast(Any, SimpleNamespace(owner=True))
     database = MagicMock()
     monkeypatch.setattr(api, "list_locations", lambda _: [item])
-    assert api.list_all(actor, database)[0].id == item.id
+    assert api.list_all(actor, database, **WHOLE_LIST)[0].id == item.id
 
     monkeypatch.setattr(api, "create_location", lambda _database, _payload: item)
     response = Response()

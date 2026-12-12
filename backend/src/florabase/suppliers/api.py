@@ -1,9 +1,10 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
+from florabase.api.pagination import PAGINATED_LIST, PageCursor, PageLimit, paginate
 from florabase.auth.dependencies import (
     AuthenticatedActor,
     require_authenticated_actor,
@@ -47,12 +48,21 @@ def _require_supplier(database: Session, supplier_id: UUID) -> Supplier:
     return supplier
 
 
-@router.get("", response_model=list[SupplierListResponse], operation_id="listSuppliers")
+@router.get(
+    "",
+    response_model=list[SupplierListResponse],
+    operation_id="listSuppliers",
+    responses=PAGINATED_LIST,
+)
 def list_all(
     _actor: Annotated[AuthenticatedActor, Depends(require_authenticated_actor)],
     database: Annotated[Session, Depends(get_database_session, scope="function")],
+    request: Request,
+    response: Response,
+    limit: PageLimit = None,
+    cursor: PageCursor = None,
 ) -> list[SupplierListResponse]:
-    return list_suppliers(database)
+    return paginate(list_suppliers(database), request, response, limit, cursor)
 
 
 @router.post(

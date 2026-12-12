@@ -1072,6 +1072,197 @@
         "title": "AncestryResponse",
         "type": "object"
       },
+      "ApiTokenCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "expires_in_days": {
+            "anyOf": [
+              {
+                "maximum": 3650.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 90,
+            "title": "Expires In Days"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "read",
+              "read_write"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "scope"
+        ],
+        "title": "ApiTokenCreateRequest",
+        "type": "object"
+      },
+      "ApiTokenCreateResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "read",
+              "read_write"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "token": {
+            "description": "Shown once; only its digest is stored.",
+            "title": "Token",
+            "type": "string"
+          },
+          "token_hint": {
+            "title": "Token Hint",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "scope",
+          "token_hint",
+          "created_at",
+          "expires_at",
+          "last_used_at",
+          "token"
+        ],
+        "title": "ApiTokenCreateResponse",
+        "type": "object"
+      },
+      "ApiTokenItem": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "read",
+              "read_write"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "token_hint": {
+            "title": "Token Hint",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "scope",
+          "token_hint",
+          "created_at",
+          "expires_at",
+          "last_used_at"
+        ],
+        "title": "ApiTokenItem",
+        "type": "object"
+      },
+      "ApiTokenListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ApiTokenItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ApiTokenListResponse",
+        "type": "object"
+      },
       "ApplicationResponse": {
         "properties": {
           "added": {
@@ -4346,6 +4537,11 @@
             "title": "New Password",
             "type": "string",
             "writeOnly": true
+          },
+          "revoke_api_tokens": {
+            "default": false,
+            "title": "Revoke Api Tokens",
+            "type": "boolean"
           }
         },
         "required": [
@@ -28054,7 +28250,8 @@
         "summary": "List All",
         "tags": [
           "acquisitions"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "post": {
         "operationId": "createAcquisition",
@@ -28121,7 +28318,8 @@
         "summary": "Create",
         "tags": [
           "acquisitions"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/acquisitions/accession-preview": {
@@ -28152,7 +28350,8 @@
         "summary": "Accession Preview",
         "tags": [
           "acquisitions"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/acquisitions/{acquisition_id}": {
@@ -28214,7 +28413,8 @@
         "summary": "Delete",
         "tags": [
           "acquisitions"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "get": {
         "operationId": "getAcquisition",
@@ -28265,7 +28465,8 @@
         "summary": "Read",
         "tags": [
           "acquisitions"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "put": {
         "operationId": "updateAcquisition",
@@ -28342,7 +28543,8 @@
         "summary": "Update",
         "tags": [
           "acquisitions"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/acquisitions/{acquisition_id}/plant-groups/{record_id}": {
@@ -28421,7 +28623,8 @@
         "summary": "Unlink",
         "tags": [
           "acquisitions"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "put": {
         "operationId": "linkPlantGroupToAcquisition",
@@ -28498,7 +28701,8 @@
         "summary": "Link",
         "tags": [
           "acquisitions"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/acquisitions/{acquisition_id}/plants/{record_id}": {
@@ -28577,7 +28781,8 @@
         "summary": "Unlink",
         "tags": [
           "acquisitions"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "put": {
         "operationId": "linkPlantToAcquisition",
@@ -28654,7 +28859,8 @@
         "summary": "Link",
         "tags": [
           "acquisitions"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/acquisitions/{acquisition_id}/seed-lots/{record_id}": {
@@ -28733,7 +28939,8 @@
         "summary": "Unlink",
         "tags": [
           "acquisitions"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "put": {
         "operationId": "linkSeedLotToAcquisition",
@@ -28810,7 +29017,8 @@
         "summary": "Link",
         "tags": [
           "acquisitions"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/acquisitions/{acquisition_id}/vegetative-lots/{record_id}": {
@@ -28889,7 +29097,8 @@
         "summary": "Unlink",
         "tags": [
           "acquisitions"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "put": {
         "operationId": "linkVegetativeLotToAcquisition",
@@ -28966,7 +29175,8 @@
         "summary": "Link",
         "tags": [
           "acquisitions"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/application-settings": {
@@ -28997,7 +29207,8 @@
         "summary": "Read",
         "tags": [
           "application-settings"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "put": {
         "operationId": "saveApplicationSettings",
@@ -29064,7 +29275,8 @@
         "summary": "Save",
         "tags": [
           "application-settings"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/attachments": {
@@ -29133,7 +29345,8 @@
         "summary": "Create",
         "tags": [
           "attachments"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/attachments/{attachment_id}": {
@@ -29195,7 +29408,8 @@
         "summary": "Delete",
         "tags": [
           "attachments"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "get": {
         "operationId": "getAttachment",
@@ -29246,7 +29460,8 @@
         "summary": "Read",
         "tags": [
           "attachments"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/attachments/{attachment_id}/content": {
@@ -29297,7 +29512,8 @@
         "summary": "Read Content",
         "tags": [
           "attachments"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/auth/csrf": {
@@ -29328,7 +29544,8 @@
         "summary": "Recover Csrf",
         "tags": [
           "authentication"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/auth/device-sessions": {
@@ -29387,7 +29604,8 @@
         "summary": "Revoke All Owner Device Sessions",
         "tags": [
           "authentication"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "get": {
         "operationId": "listDeviceSessions",
@@ -29416,7 +29634,8 @@
         "summary": "List Device Sessions",
         "tags": [
           "authentication"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "post": {
         "operationId": "createDeviceSession",
@@ -29465,7 +29684,8 @@
         "summary": "Create Device Session",
         "tags": [
           "authentication"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/auth/device-sessions/current": {
@@ -29489,7 +29709,8 @@
         "summary": "Revoke Current Device Session",
         "tags": [
           "authentication"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/auth/device-sessions/{session_id}": {
@@ -29551,7 +29772,8 @@
         "summary": "Revoke Device Session",
         "tags": [
           "authentication"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/auth/login": {
@@ -29602,7 +29824,8 @@
         "summary": "Login",
         "tags": [
           "authentication"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/auth/logout": {
@@ -29661,7 +29884,8 @@
         "summary": "Logout",
         "tags": [
           "authentication"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/auth/password": {
@@ -29797,7 +30021,8 @@
         "summary": "Change Owner Password",
         "tags": [
           "authentication"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/auth/session": {
@@ -29828,12 +30053,218 @@
         "summary": "Get Session",
         "tags": [
           "authentication"
-        ]
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
+    "/api/v1/auth/tokens": {
+      "get": {
+        "operationId": "listApiTokens",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiTokenListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List Api Tokens",
+        "tags": [
+          "authentication"
+        ],
+        "x-florabase-stability": "internal"
+      },
+      "post": {
+        "operationId": "createApiToken",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApiTokenCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiTokenCreateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Create Api Token",
+        "tags": [
+          "authentication"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
+    "/api/v1/auth/tokens/{token_id}": {
+      "delete": {
+        "operationId": "revokeApiToken",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Token Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Revoke Api Token",
+        "tags": [
+          "authentication"
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/botanical-identities": {
       "get": {
         "operationId": "listBotanicalIdentities",
+        "parameters": [
+          {
+            "description": "Page size. Omit both limit and cursor to receive the whole list.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 200,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. Omit both limit and cursor to receive the whole list.",
+              "title": "Limit"
+            }
+          },
+          {
+            "description": "Opaque value from the previous page's X-Next-Cursor header.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque value from the previous page's X-Next-Cursor header.",
+              "title": "Cursor"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -29847,10 +30278,34 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "Link": {
+                "description": "RFC 8288 link to the next page (rel=\"next\").",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Next-Cursor": {
+                "description": "Cursor for the next page; absent on the last page.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "description": "Authentication required"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           },
           "500": {
             "content": {
@@ -29866,7 +30321,8 @@
         "summary": "List All",
         "tags": [
           "botanical identities"
-        ]
+        ],
+        "x-florabase-stability": "stable"
       },
       "post": {
         "operationId": "createBotanicalIdentity",
@@ -29950,7 +30406,8 @@
         "summary": "Create",
         "tags": [
           "botanical identities"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/botanical-identities/common-names/unlabelled": {
@@ -29984,7 +30441,8 @@
         "summary": "Preview Unlabelled",
         "tags": [
           "botanical identities"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/botanical-identities/common-names/unlabelled/assign-language": {
@@ -30059,7 +30517,8 @@
         "summary": "Assign Unlabelled Language",
         "tags": [
           "botanical identities"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/botanical-identities/from-catalog": {
@@ -30137,7 +30596,8 @@
         "summary": "Add From Catalog",
         "tags": [
           "reference catalog"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/botanical-identities/{botanical_identity_id}": {
@@ -30199,7 +30659,8 @@
         "summary": "Delete",
         "tags": [
           "botanical identities"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "get": {
         "operationId": "getBotanicalIdentity",
@@ -30256,7 +30717,8 @@
         "summary": "Read",
         "tags": [
           "botanical identities"
-        ]
+        ],
+        "x-florabase-stability": "stable"
       },
       "put": {
         "description": "Update a botanical identity. Optional name-model fields (`authorship`, `trade_name`, `cultivar_group`) follow omitted = unchanged semantics: omitting a field preserves its current value, while sending explicit `null` clears it. When `common_names` is sent, it replaces the identity's common names list. When only legacy `common_name` is sent (`common_names` omitted), it updates the display-cache preferred entry (or inserts a preferred unlabelled entry if none) without deleting other names. When neither `common_name` nor `common_names` is sent, existing common names and cache are left unchanged.",
@@ -30334,7 +30796,8 @@
         "summary": "Update",
         "tags": [
           "botanical identities"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/botanical-identities/{botanical_identity_id}/collection": {
@@ -30387,7 +30850,8 @@
         "summary": "Read Collection",
         "tags": [
           "botanical identities"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/botanical-identities/{botanical_identity_id}/cover-image": {
@@ -30449,7 +30913,8 @@
         "summary": "Delete Botanical Identity Cover Image",
         "tags": [
           "collection photos"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "get": {
         "operationId": "getBotanicalIdentityCoverImage",
@@ -30522,7 +30987,8 @@
         "summary": "Get Botanical Identity Cover Image",
         "tags": [
           "collection photos"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/botanical-identities/{botanical_identity_id}/cover-image/external": {
@@ -30601,7 +31067,8 @@
         "summary": "Set External Botanical Identity Cover Image",
         "tags": [
           "collection photos"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/botanical-identities/{botanical_identity_id}/cover-image/local": {
@@ -30680,7 +31147,8 @@
         "summary": "Set Local Botanical Identity Cover Image",
         "tags": [
           "collection photos"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/botanical-identities/{botanical_identity_id}/cover-image/thumbnail": {
@@ -30745,7 +31213,8 @@
         "summary": "Get Botanical Identity Cover Thumbnail",
         "tags": [
           "collection photos"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/botanical-identities/{botanical_identity_id}/external-taxa/search": {
@@ -30809,7 +31278,8 @@
         "summary": "Search",
         "tags": [
           "external botanical data"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/botanical-identities/{botanical_identity_id}/external-taxon-link": {
@@ -30871,7 +31341,8 @@
         "summary": "Remove Link",
         "tags": [
           "external botanical data"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "get": {
         "operationId": "getExternalTaxonLink",
@@ -30930,7 +31401,8 @@
         "summary": "Read Link",
         "tags": [
           "external botanical data"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "put": {
         "operationId": "confirmExternalTaxonLink",
@@ -31007,7 +31479,8 @@
         "summary": "Confirm",
         "tags": [
           "external botanical data"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/botanical-identities/{botanical_identity_id}/external-taxon-link/refresh": {
@@ -31076,7 +31549,8 @@
         "summary": "Refresh",
         "tags": [
           "external botanical data"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/botanical-identities/{botanical_identity_id}/occurrence-map/cache": {
@@ -31138,7 +31612,8 @@
         "summary": "Clear Occurrences",
         "tags": [
           "external botanical data"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "get": {
         "operationId": "getCachedOccurrenceEvidence",
@@ -31189,7 +31664,8 @@
         "summary": "Cached Occurrences",
         "tags": [
           "external botanical data"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "post": {
         "operationId": "refreshCachedOccurrenceEvidence",
@@ -31256,7 +31732,8 @@
         "summary": "Refresh Occurrences",
         "tags": [
           "external botanical data"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/botanical-identities/{botanical_identity_id}/occurrence-map/summary": {
@@ -31309,7 +31786,8 @@
         "summary": "Occurrence Summary",
         "tags": [
           "external botanical data"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/botanical-identities/{botanical_identity_id}/occurrence-map/tiles/{z}/{x}/{y}.png": {
@@ -31419,7 +31897,8 @@
         "summary": "Occurrence Tile",
         "tags": [
           "external botanical data"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/botanical-identities/{botanical_identity_id}/profile": {
@@ -31478,7 +31957,8 @@
         "summary": "Read",
         "tags": [
           "botanical profiles"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "put": {
         "operationId": "putBotanicalProfile",
@@ -31563,7 +32043,8 @@
         "summary": "Put",
         "tags": [
           "botanical profiles"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/botanical-identities/{botanical_identity_id}/profile/enrichment/apply": {
@@ -31657,7 +32138,8 @@
         "summary": "Apply Enrichment",
         "tags": [
           "botanical profiles"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/botanical-identities/{botanical_identity_id}/profile/enrichment/wcvp": {
@@ -31716,7 +32198,8 @@
         "summary": "Read Wcvp Enrichment",
         "tags": [
           "botanical profiles"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/botanical-identities/{botanical_identity_id}/profile/native-ranges": {
@@ -31773,7 +32256,8 @@
         "summary": "List Native Ranges",
         "tags": [
           "botanical profiles"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "post": {
         "operationId": "addBotanicalNativeRange",
@@ -31850,7 +32334,8 @@
         "summary": "Add Native Range",
         "tags": [
           "botanical profiles"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/botanical-identities/{botanical_identity_id}/profile/native-ranges/{geographic_place_id}": {
@@ -31922,7 +32407,8 @@
         "summary": "Remove Native Range",
         "tags": [
           "botanical profiles"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/botanical-identities/{botanical_identity_id}/reconciliation": {
@@ -31981,7 +32467,8 @@
         "summary": "Read Reconciliation",
         "tags": [
           "botanical identities"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/botanical-identities/{botanical_identity_id}/reconciliation/correct-name": {
@@ -32072,7 +32559,8 @@
         "summary": "Correct Name",
         "tags": [
           "botanical identities"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/botanical-identities/{botanical_identity_id}/reconciliation/merge-duplicate": {
@@ -32163,7 +32651,8 @@
         "summary": "Merge Duplicate",
         "tags": [
           "botanical identities"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/botanical-identities/{botanical_identity_id}/synonyms": {
@@ -32249,7 +32738,8 @@
         "summary": "List Synonyms",
         "tags": [
           "botanical identities"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "post": {
         "operationId": "createBotanicalIdentitySynonym",
@@ -32346,7 +32836,8 @@
         "summary": "Create Synonym",
         "tags": [
           "botanical identities"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/botanical-identities/{botanical_identity_id}/synonyms/{name_id}": {
@@ -32430,7 +32921,8 @@
         "summary": "Delete Synonym",
         "tags": [
           "botanical identities"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "put": {
         "operationId": "updateBotanicalIdentitySynonym",
@@ -32529,7 +33021,8 @@
         "summary": "Update Synonym",
         "tags": [
           "botanical identities"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/botanical-identities/{identity_id}/native-range-enrichment/link": {
@@ -32622,7 +33115,8 @@
         "summary": "Confirm",
         "tags": [
           "native range enrichment"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/botanical-identities/{identity_id}/native-range-enrichment/proposals": {
@@ -32679,7 +33173,8 @@
         "summary": "List Proposals",
         "tags": [
           "native range enrichment"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "post": {
         "operationId": "createNativeRangeProposal",
@@ -32760,7 +33255,8 @@
         "summary": "Create Proposal",
         "tags": [
           "native range enrichment"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/botanical-identities/{identity_id}/native-range-enrichment/proposals/{proposal_id}": {
@@ -32823,7 +33319,8 @@
         "summary": "Read Proposal",
         "tags": [
           "native range enrichment"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/botanical-identities/{identity_id}/native-range-enrichment/proposals/{proposal_id}/apply": {
@@ -32912,7 +33409,8 @@
         "summary": "Apply Proposal",
         "tags": [
           "native range enrichment"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/botanical-identities/{identity_id}/native-range-enrichment/source": {
@@ -32979,7 +33477,8 @@
         "summary": "Source Status",
         "tags": [
           "native range enrichment"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/botanical-identities/{identity_id}/native-range-enrichment/taxa": {
@@ -33061,7 +33560,8 @@
         "summary": "Search Taxa",
         "tags": [
           "native range enrichment"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/botanical-identities/{identity_id}/taxonomy": {
@@ -33161,7 +33661,8 @@
         "summary": "Read",
         "tags": [
           "taxonomy"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/botanical-identities/{identity_id}/taxonomy/candidates": {
@@ -33229,7 +33730,8 @@
         "summary": "Candidates",
         "tags": [
           "taxonomy"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/botanical-identities/{identity_id}/taxonomy/link": {
@@ -33301,7 +33803,8 @@
         "summary": "Unlink",
         "tags": [
           "taxonomy"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "put": {
         "operationId": "confirmWfoTaxon",
@@ -33378,7 +33881,8 @@
         "summary": "Confirm",
         "tags": [
           "taxonomy"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/bulk/care/apply": {
@@ -33447,7 +33951,8 @@
         "summary": "Apply",
         "tags": [
           "bulk care"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/bulk/care/batches/{batch_id}": {
@@ -33516,7 +34021,8 @@
         "summary": "Undo",
         "tags": [
           "bulk care"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/bulk/care/preview": {
@@ -33585,7 +34091,8 @@
         "summary": "Preview",
         "tags": [
           "bulk care"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/bulk/location/apply": {
@@ -33654,7 +34161,8 @@
         "summary": "Apply",
         "tags": [
           "bulk location"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/bulk/location/preview": {
@@ -33723,7 +34231,8 @@
         "summary": "Preview",
         "tags": [
           "bulk location"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/collection-photos/external/{reference_id}": {
@@ -33785,7 +34294,8 @@
         "summary": "Delete External Image Reference",
         "tags": [
           "collection photos"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "patch": {
         "operationId": "updateExternalImageReference",
@@ -33862,7 +34372,8 @@
         "summary": "Update External Image Reference",
         "tags": [
           "collection photos"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/collection-photos/local/{photo_id}": {
@@ -33924,7 +34435,8 @@
         "summary": "Delete Collection Photo",
         "tags": [
           "collection photos"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "patch": {
         "operationId": "updateCollectionPhoto",
@@ -34001,7 +34513,8 @@
         "summary": "Update Collection Photo",
         "tags": [
           "collection photos"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/collection-photos/local/{photo_id}/thumbnail": {
@@ -34066,7 +34579,8 @@
         "summary": "Get Collection Photo Thumbnail",
         "tags": [
           "collection photos"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/collection-records/{target_type}/{target_id}/media-links": {
@@ -34165,7 +34679,8 @@
         "summary": "Link Media",
         "tags": [
           "media library"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/collection-records/{target_type}/{target_id}/photos": {
@@ -34256,7 +34771,8 @@
         "summary": "List Collection Photos",
         "tags": [
           "collection photos"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/collection-records/{target_type}/{target_id}/photos/external": {
@@ -34355,7 +34871,8 @@
         "summary": "Create External Image Reference",
         "tags": [
           "collection photos"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/collection-records/{target_type}/{target_id}/photos/local": {
@@ -34454,7 +34971,8 @@
         "summary": "Upload Collection Photo",
         "tags": [
           "collection photos"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/collection-records/{target_type}/{target_id}/primary-photo": {
@@ -34534,7 +35052,8 @@
         "summary": "Clear Collection Primary Photo",
         "tags": [
           "collection photos"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "get": {
         "operationId": "getCollectionPrimaryPhoto",
@@ -34611,7 +35130,8 @@
         "summary": "Get Collection Primary Photo",
         "tags": [
           "collection photos"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "put": {
         "operationId": "setCollectionPrimaryPhoto",
@@ -34706,7 +35226,8 @@
         "summary": "Set Collection Primary Photo",
         "tags": [
           "collection photos"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/crosses": {
@@ -34865,7 +35386,8 @@
         "summary": "List All",
         "tags": [
           "crosses"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "post": {
         "operationId": "createCross",
@@ -34932,7 +35454,8 @@
         "summary": "Create",
         "tags": [
           "crosses"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/crosses/{cross_id}": {
@@ -34994,7 +35517,8 @@
         "summary": "Delete",
         "tags": [
           "crosses"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "get": {
         "operationId": "getCross",
@@ -35045,7 +35569,8 @@
         "summary": "Read",
         "tags": [
           "crosses"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "put": {
         "operationId": "updateCross",
@@ -35122,7 +35647,8 @@
         "summary": "Update",
         "tags": [
           "crosses"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/cutting-operations/{receipt_id}/reversal": {
@@ -35175,7 +35701,8 @@
         "summary": "Reversal Eligibility",
         "tags": [
           "cuttings"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "post": {
         "operationId": "reverseCuttingOperation",
@@ -35245,7 +35772,8 @@
         "summary": "Reverse Cutting Operation",
         "tags": [
           "cuttings"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/dashboard": {
@@ -35307,12 +35835,55 @@
         "summary": "Read Dashboard",
         "tags": [
           "collection"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/events": {
       "get": {
         "operationId": "listEvents",
+        "parameters": [
+          {
+            "description": "Page size. Omit both limit and cursor to receive the whole list.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 200,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. Omit both limit and cursor to receive the whole list.",
+              "title": "Limit"
+            }
+          },
+          {
+            "description": "Opaque value from the previous page's X-Next-Cursor header.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque value from the previous page's X-Next-Cursor header.",
+              "title": "Cursor"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -35326,7 +35897,31 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "Link": {
+                "description": "RFC 8288 link to the next page (rel=\"next\").",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Next-Cursor": {
+                "description": "Cursor for the next page; absent on the last page.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           },
           "500": {
             "content": {
@@ -35342,7 +35937,8 @@
         "summary": "List All Events Endpoint",
         "tags": [
           "events"
-        ]
+        ],
+        "x-florabase-stability": "stable"
       }
     },
     "/api/v1/events/rooting-observations": {
@@ -35377,7 +35973,8 @@
         "summary": "List Journal Rooting Observations",
         "tags": [
           "events"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/events/{event_id}": {
@@ -35439,7 +36036,8 @@
         "summary": "Delete One Event",
         "tags": [
           "events"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "get": {
         "operationId": "getEvent",
@@ -35490,7 +36088,8 @@
         "summary": "Read Event",
         "tags": [
           "events"
-        ]
+        ],
+        "x-florabase-stability": "stable"
       },
       "put": {
         "operationId": "updateEvent",
@@ -35567,7 +36166,8 @@
         "summary": "Update One Event",
         "tags": [
           "events"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/explore/native-ranges/identities": {
@@ -35691,7 +36291,8 @@
         "summary": "Native Identities",
         "tags": [
           "explore"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/explore/native-ranges/identities/{identity_id}": {
@@ -35825,7 +36426,8 @@
         "summary": "Native Selected",
         "tags": [
           "explore"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/explore/native-ranges/overview": {
@@ -35949,7 +36551,8 @@
         "summary": "Native Overview",
         "tags": [
           "explore"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/explore/native-ranges/selection": {
@@ -36063,7 +36666,8 @@
         "summary": "Native Selection",
         "tags": [
           "explore"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/explore/native-ranges/territories/identities": {
@@ -36237,7 +36841,8 @@
         "summary": "Native Territory Identities",
         "tags": [
           "explore"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/explore/species-distribution/identities": {
@@ -36331,7 +36936,8 @@
         "summary": "List All",
         "tags": [
           "explore"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/explore/species-distribution/identities/{identity_id}": {
@@ -36400,7 +37006,8 @@
         "summary": "Read",
         "tags": [
           "explore"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/explore/taxonomy/candidates": {
@@ -36459,7 +37066,8 @@
         "summary": "Name Candidates",
         "tags": [
           "taxonomy"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/explore/taxonomy/nodes/{source_taxon_id}": {
@@ -36558,7 +37166,8 @@
         "summary": "Node",
         "tags": [
           "taxonomy"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/explore/taxonomy/tree": {
@@ -36658,7 +37267,8 @@
         "summary": "Tree",
         "tags": [
           "taxonomy"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/exports/full.zip": {
@@ -36711,7 +37321,8 @@
         "tags": [
           "import-export",
           "import-export"
-        ]
+        ],
+        "x-florabase-stability": "stable"
       }
     },
     "/api/v1/exports/full/summary": {
@@ -36743,7 +37354,8 @@
         "tags": [
           "import-export",
           "import-export"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/exports/{kind}.csv": {
@@ -36798,7 +37410,8 @@
         "summary": "Export Records",
         "tags": [
           "import-export"
-        ]
+        ],
+        "x-florabase-stability": "stable"
       }
     },
     "/api/v1/external-parents": {
@@ -36874,7 +37487,8 @@
         "summary": "List External",
         "tags": [
           "crosses"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "post": {
         "operationId": "createExternalParent",
@@ -36941,7 +37555,8 @@
         "summary": "Create External",
         "tags": [
           "crosses"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/external-parents/{parent_id}": {
@@ -36994,7 +37609,8 @@
         "summary": "Read External",
         "tags": [
           "crosses"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "put": {
         "operationId": "updateExternalParent",
@@ -37071,7 +37687,8 @@
         "summary": "Update External",
         "tags": [
           "crosses"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/field-captures": {
@@ -37159,7 +37776,8 @@
         "summary": "Post Field Capture",
         "tags": [
           "field captures"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/field-captures/drafts": {
@@ -37191,7 +37809,8 @@
         "summary": "Get Field Capture Drafts",
         "tags": [
           "field captures"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "post": {
         "description": "Create an open save-for-later field capture draft idempotently.",
@@ -37271,7 +37890,8 @@
         "summary": "Post Field Capture Draft",
         "tags": [
           "field captures"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/field-captures/drafts/{draft_id}": {
@@ -37328,7 +37948,8 @@
         "summary": "Get Field Capture Draft Detail",
         "tags": [
           "field captures"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/field-captures/drafts/{draft_id}/attach": {
@@ -37414,7 +38035,8 @@
         "summary": "Post Attach Field Capture Draft",
         "tags": [
           "field captures"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/field-captures/drafts/{draft_id}/complete-new": {
@@ -37512,7 +38134,8 @@
         "summary": "Post Complete Field Capture Draft",
         "tags": [
           "field captures"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/field-captures/drafts/{draft_id}/discard": {
@@ -37588,7 +38211,8 @@
         "summary": "Post Discard Field Capture Draft",
         "tags": [
           "field captures"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/field-captures/drafts/{draft_id}/photo": {
@@ -37673,7 +38297,8 @@
         "summary": "Post Field Capture Draft Photo",
         "tags": [
           "field captures"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/field-captures/{capture_id}/photo": {
@@ -37761,7 +38386,8 @@
         "summary": "Post Field Capture Photo",
         "tags": [
           "field captures"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/geographic-places": {
@@ -37796,7 +38422,8 @@
         "summary": "List All",
         "tags": [
           "geographic-places"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "post": {
         "operationId": "createGeographicPlace",
@@ -37863,7 +38490,8 @@
         "summary": "Create",
         "tags": [
           "geographic-places"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/geographic-places/{place_id}": {
@@ -37925,7 +38553,8 @@
         "summary": "Delete",
         "tags": [
           "geographic-places"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "get": {
         "operationId": "getGeographicPlace",
@@ -37976,7 +38605,8 @@
         "summary": "Read",
         "tags": [
           "geographic-places"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "put": {
         "operationId": "updateGeographicPlace",
@@ -38053,7 +38683,8 @@
         "summary": "Update",
         "tags": [
           "geographic-places"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/geographic-places/{place_id}/reactivate": {
@@ -38122,7 +38753,8 @@
         "summary": "Reactivate",
         "tags": [
           "geographic-places"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/geographic-places/{place_id}/retire": {
@@ -38191,7 +38823,8 @@
         "summary": "Retire",
         "tags": [
           "geographic-places"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/harvest-inventory": {
@@ -38308,7 +38941,8 @@
         "summary": "List All",
         "tags": [
           "harvest inventory"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/harvest-inventory/{inventory_id}": {
@@ -38370,7 +39004,8 @@
         "summary": "Remove",
         "tags": [
           "harvest inventory"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "get": {
         "operationId": "getHarvestInventory",
@@ -38421,7 +39056,8 @@
         "summary": "Read",
         "tags": [
           "harvest inventory"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "put": {
         "operationId": "correctHarvestInventory",
@@ -38498,7 +39134,8 @@
         "summary": "Correct",
         "tags": [
           "harvest inventory"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/harvest-inventory/{inventory_id}/create-seed-lot": {
@@ -38577,7 +39214,8 @@
         "summary": "Create",
         "tags": [
           "Harvest seed conversions"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/harvest-inventory/{inventory_id}/dispositions": {
@@ -38634,7 +39272,8 @@
         "summary": "History",
         "tags": [
           "harvest inventory"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "post": {
         "operationId": "recordHarvestDisposition",
@@ -38715,7 +39354,8 @@
         "summary": "Disposition",
         "tags": [
           "harvest inventory"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/harvest-inventory/{record_id}/moves": {
@@ -38768,7 +39408,8 @@
         "summary": "List For Record",
         "tags": [
           "moves"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/harvest-items/{item_id}/inventory": {
@@ -38847,7 +39488,8 @@
         "summary": "Create",
         "tags": [
           "harvest inventory"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/harvest-seed-conversions": {
@@ -38928,7 +39570,8 @@
         "summary": "List All",
         "tags": [
           "Harvest seed conversions"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/harvest-seed-conversions/{conversion_id}/reversal": {
@@ -38981,7 +39624,8 @@
         "summary": "Eligibility",
         "tags": [
           "Harvest seed conversions"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/harvest-seed-conversions/{conversion_id}/reverse": {
@@ -39050,7 +39694,8 @@
         "summary": "Reverse",
         "tags": [
           "Harvest seed conversions"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/harvests": {
@@ -39153,6 +39798,46 @@
               ],
               "title": "Source Type"
             }
+          },
+          {
+            "description": "Page size. Omit both limit and cursor to receive the whole list.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 200,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. Omit both limit and cursor to receive the whole list.",
+              "title": "Limit"
+            }
+          },
+          {
+            "description": "Opaque value from the previous page's X-Next-Cursor header.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque value from the previous page's X-Next-Cursor header.",
+              "title": "Cursor"
+            }
           }
         ],
         "responses": {
@@ -39168,7 +39853,21 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "Link": {
+                "description": "RFC 8288 link to the next page (rel=\"next\").",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Next-Cursor": {
+                "description": "Cursor for the next page; absent on the last page.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "422": {
             "content": {
@@ -39194,7 +39893,8 @@
         "summary": "List All",
         "tags": [
           "harvests"
-        ]
+        ],
+        "x-florabase-stability": "stable"
       },
       "post": {
         "operationId": "createHarvest",
@@ -39261,7 +39961,8 @@
         "summary": "Create",
         "tags": [
           "harvests"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/harvests/{harvest_id}": {
@@ -39323,7 +40024,8 @@
         "summary": "Delete",
         "tags": [
           "harvests"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "get": {
         "operationId": "getHarvest",
@@ -39374,7 +40076,8 @@
         "summary": "Read",
         "tags": [
           "harvests"
-        ]
+        ],
+        "x-florabase-stability": "stable"
       },
       "put": {
         "operationId": "updateHarvest",
@@ -39451,7 +40154,8 @@
         "summary": "Update",
         "tags": [
           "harvests"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/health": {
@@ -39482,7 +40186,8 @@
         "summary": "Health",
         "tags": [
           "system"
-        ]
+        ],
+        "x-florabase-stability": "stable"
       }
     },
     "/api/v1/history": {
@@ -39618,7 +40323,8 @@
         "summary": "Read History",
         "tags": [
           "collection"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/imports/examples/{kind}.csv": {
@@ -39673,7 +40379,8 @@
         "summary": "Download Example",
         "tags": [
           "import-export"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/imports/formats/{kind}": {
@@ -39735,7 +40442,8 @@
         "summary": "Get Import Format",
         "tags": [
           "import-export"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/imports/templates/{kind}.csv": {
@@ -39790,7 +40498,8 @@
         "summary": "Download Template",
         "tags": [
           "import-export"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/imports/{kind}/apply": {
@@ -39915,7 +40624,8 @@
         "summary": "Apply Import",
         "tags": [
           "import-export"
-        ]
+        ],
+        "x-florabase-stability": "stable"
       }
     },
     "/api/v1/imports/{kind}/preview": {
@@ -39988,7 +40698,8 @@
         "summary": "Preview Import",
         "tags": [
           "import-export"
-        ]
+        ],
+        "x-florabase-stability": "stable"
       }
     },
     "/api/v1/lineage/identities/{identity_id}/graph": {
@@ -40053,7 +40764,8 @@
         "summary": "Read Identity Graph",
         "tags": [
           "lineage"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/lineage/{kind}/{item_id}": {
@@ -40135,7 +40847,8 @@
         "summary": "Read Ancestry",
         "tags": [
           "lineage"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/lineage/{kind}/{item_id}/children": {
@@ -40228,12 +40941,55 @@
         "summary": "Read Children",
         "tags": [
           "lineage"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/locations": {
       "get": {
         "operationId": "listLocations",
+        "parameters": [
+          {
+            "description": "Page size. Omit both limit and cursor to receive the whole list.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 200,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. Omit both limit and cursor to receive the whole list.",
+              "title": "Limit"
+            }
+          },
+          {
+            "description": "Opaque value from the previous page's X-Next-Cursor header.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque value from the previous page's X-Next-Cursor header.",
+              "title": "Cursor"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -40247,7 +41003,31 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "Link": {
+                "description": "RFC 8288 link to the next page (rel=\"next\").",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Next-Cursor": {
+                "description": "Cursor for the next page; absent on the last page.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           },
           "500": {
             "content": {
@@ -40263,7 +41043,8 @@
         "summary": "List All",
         "tags": [
           "locations"
-        ]
+        ],
+        "x-florabase-stability": "stable"
       },
       "post": {
         "operationId": "createLocation",
@@ -40330,7 +41111,8 @@
         "summary": "Create",
         "tags": [
           "locations"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/locations/{location_id}": {
@@ -40402,7 +41184,8 @@
         "summary": "Delete",
         "tags": [
           "locations"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "get": {
         "operationId": "getLocation",
@@ -40453,7 +41236,8 @@
         "summary": "Read",
         "tags": [
           "locations"
-        ]
+        ],
+        "x-florabase-stability": "stable"
       },
       "put": {
         "operationId": "updateLocation",
@@ -40530,7 +41314,8 @@
         "summary": "Update",
         "tags": [
           "locations"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/locations/{location_id}/reactivate": {
@@ -40599,7 +41384,8 @@
         "summary": "Reactivate",
         "tags": [
           "locations"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/locations/{location_id}/retire": {
@@ -40668,7 +41454,8 @@
         "summary": "Retire",
         "tags": [
           "locations"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/media-assets": {
@@ -40830,7 +41617,8 @@
         "summary": "List Media",
         "tags": [
           "media library"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/media-assets/external": {
@@ -40899,7 +41687,8 @@
         "summary": "Create External",
         "tags": [
           "media library"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/media-assets/local": {
@@ -40968,7 +41757,8 @@
         "summary": "Upload Media",
         "tags": [
           "media library"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/media-assets/{asset_id}": {
@@ -41030,7 +41820,8 @@
         "summary": "Delete Media",
         "tags": [
           "media library"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "get": {
         "operationId": "getMediaAsset",
@@ -41081,7 +41872,8 @@
         "summary": "Get Media",
         "tags": [
           "media library"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "patch": {
         "operationId": "updateMediaAsset",
@@ -41158,7 +41950,8 @@
         "summary": "Edit Media",
         "tags": [
           "media library"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/media-assets/{asset_id}/local-copy": {
@@ -41227,7 +42020,8 @@
         "summary": "Remove Local Copy",
         "tags": [
           "media library"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/media-assets/{asset_id}/refresh-local-copy": {
@@ -41296,7 +42090,8 @@
         "summary": "Refresh Local Copy",
         "tags": [
           "media library"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/media-assets/{asset_id}/save-local-copy": {
@@ -41365,7 +42160,8 @@
         "summary": "Save Local Copy",
         "tags": [
           "media library"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/media-assets/{asset_id}/thumbnail": {
@@ -41430,7 +42226,8 @@
         "summary": "Thumbnail",
         "tags": [
           "media library"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/media-links/{link_id}": {
@@ -41492,7 +42289,8 @@
         "summary": "Unlink Media",
         "tags": [
           "media library"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "patch": {
         "operationId": "updateRecordMediaLink",
@@ -41569,7 +42367,8 @@
         "summary": "Edit Link",
         "tags": [
           "media library"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/media-targets/{target_type}": {
@@ -41666,7 +42465,8 @@
         "summary": "List Targets",
         "tags": [
           "media library"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/moves": {
@@ -41735,7 +42535,8 @@
         "summary": "Create",
         "tags": [
           "moves"
-        ]
+        ],
+        "x-florabase-stability": "stable"
       }
     },
     "/api/v1/moves/preview": {
@@ -41804,7 +42605,36 @@
         "summary": "Preview",
         "tags": [
           "moves"
-        ]
+        ],
+        "x-florabase-stability": "stable"
+      }
+    },
+    "/api/v1/openapi-public.json": {
+      "get": {
+        "operationId": "getPublicOpenApi",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Successful Response"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Public Openapi",
+        "tags": [
+          "system"
+        ],
+        "x-florabase-stability": "stable"
       }
     },
     "/api/v1/orders": {
@@ -41921,7 +42751,8 @@
         "summary": "List All",
         "tags": [
           "orders"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "post": {
         "operationId": "createOrder",
@@ -41988,7 +42819,8 @@
         "summary": "Create",
         "tags": [
           "orders"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/orders/{order_id}": {
@@ -42050,7 +42882,8 @@
         "summary": "Delete",
         "tags": [
           "orders"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "get": {
         "operationId": "getOrder",
@@ -42125,7 +42958,8 @@
         "summary": "Read",
         "tags": [
           "orders"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "patch": {
         "operationId": "updateOrder",
@@ -42202,7 +43036,8 @@
         "summary": "Update",
         "tags": [
           "orders"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/orders/{order_id}/purchase-context/apply": {
@@ -42281,7 +43116,8 @@
         "summary": "Apply Purchase",
         "tags": [
           "orders"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/orders/{order_id}/purchase-context/preview": {
@@ -42344,7 +43180,8 @@
         "summary": "Preview Purchase",
         "tags": [
           "orders"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/orders/{order_id}/seed-lot-choices": {
@@ -42432,7 +43269,8 @@
         "summary": "Purchase Choices",
         "tags": [
           "orders"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/orders/{order_id}/seed-lots": {
@@ -42511,12 +43349,55 @@
         "summary": "Create Purchase Lot",
         "tags": [
           "orders"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/plant-groups": {
       "get": {
         "operationId": "listPlantGroups",
+        "parameters": [
+          {
+            "description": "Page size. Omit both limit and cursor to receive the whole list.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 200,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. Omit both limit and cursor to receive the whole list.",
+              "title": "Limit"
+            }
+          },
+          {
+            "description": "Opaque value from the previous page's X-Next-Cursor header.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque value from the previous page's X-Next-Cursor header.",
+              "title": "Cursor"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -42530,7 +43411,31 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "Link": {
+                "description": "RFC 8288 link to the next page (rel=\"next\").",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Next-Cursor": {
+                "description": "Cursor for the next page; absent on the last page.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           },
           "500": {
             "content": {
@@ -42546,7 +43451,8 @@
         "summary": "List All Plant Groups",
         "tags": [
           "plant-groups"
-        ]
+        ],
+        "x-florabase-stability": "stable"
       },
       "post": {
         "operationId": "createPlantGroup",
@@ -42613,7 +43519,8 @@
         "summary": "Create One Plant Group",
         "tags": [
           "plant-groups"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/plant-groups/{plant_group_id}": {
@@ -42685,7 +43592,8 @@
         "summary": "Delete Plant Group",
         "tags": [
           "plant-groups"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "get": {
         "operationId": "getPlantGroup",
@@ -42736,7 +43644,8 @@
         "summary": "Read Plant Group",
         "tags": [
           "plant-groups"
-        ]
+        ],
+        "x-florabase-stability": "stable"
       },
       "put": {
         "operationId": "updatePlantGroup",
@@ -42813,7 +43722,8 @@
         "summary": "Update One Plant Group",
         "tags": [
           "plant-groups"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/plant-groups/{plant_group_id}/events": {
@@ -42870,7 +43780,8 @@
         "summary": "List Plant Group Events",
         "tags": [
           "events"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "post": {
         "operationId": "createPlantGroupEvent",
@@ -42947,7 +43858,8 @@
         "summary": "Create Plant Group Event",
         "tags": [
           "events"
-        ]
+        ],
+        "x-florabase-stability": "stable"
       }
     },
     "/api/v1/plant-groups/{plant_group_id}/extract-batch": {
@@ -43026,7 +43938,8 @@
         "summary": "Extract Plants Batch Route",
         "tags": [
           "plant-groups"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/plant-groups/{plant_group_id}/extract-plant": {
@@ -43105,7 +44018,8 @@
         "summary": "Extract One Plant",
         "tags": [
           "plant-groups"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/plant-groups/{plant_group_id}/lineage": {
@@ -43158,7 +44072,8 @@
         "summary": "Read Plant Group Lineage",
         "tags": [
           "plant-groups"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/plant-groups/{plant_group_id}/transfer": {
@@ -43237,7 +44152,8 @@
         "summary": "Transfer One Plant Group",
         "tags": [
           "plant-groups"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/plant-groups/{record_id}/identifications": {
@@ -43290,7 +44206,8 @@
         "summary": "List For Record",
         "tags": [
           "identifications"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "post": {
         "operationId": "createPlantGroupIdentification",
@@ -43367,7 +44284,8 @@
         "summary": "Create For Record",
         "tags": [
           "identifications"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/plant-groups/{record_id}/identifications/{identification_id}": {
@@ -43439,7 +44357,8 @@
         "summary": "Delete For Record",
         "tags": [
           "identifications"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "patch": {
         "operationId": "updatePlantGroupIdentification",
@@ -43526,7 +44445,8 @@
         "summary": "Update For Record",
         "tags": [
           "identifications"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/plant-groups/{record_id}/moves": {
@@ -43579,7 +44499,8 @@
         "summary": "List For Record",
         "tags": [
           "moves"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/plant-groups/{record_id}/pedigree": {
@@ -43644,7 +44565,8 @@
         "summary": "Read Pedigree",
         "tags": [
           "lineage"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/plant-groups/{result_id}/creation-reversal": {
@@ -43697,7 +44619,8 @@
         "summary": "Plant Group Eligibility",
         "tags": [
           "propagation"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/plant-groups/{result_id}/reverse-creation": {
@@ -43776,12 +44699,55 @@
         "summary": "Reverse Plant Group Creation",
         "tags": [
           "propagation"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/plants": {
       "get": {
         "operationId": "listPlants",
+        "parameters": [
+          {
+            "description": "Page size. Omit both limit and cursor to receive the whole list.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 200,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. Omit both limit and cursor to receive the whole list.",
+              "title": "Limit"
+            }
+          },
+          {
+            "description": "Opaque value from the previous page's X-Next-Cursor header.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque value from the previous page's X-Next-Cursor header.",
+              "title": "Cursor"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -43795,7 +44761,31 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "Link": {
+                "description": "RFC 8288 link to the next page (rel=\"next\").",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Next-Cursor": {
+                "description": "Cursor for the next page; absent on the last page.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           },
           "500": {
             "content": {
@@ -43811,7 +44801,8 @@
         "summary": "List All Plants",
         "tags": [
           "plants"
-        ]
+        ],
+        "x-florabase-stability": "stable"
       },
       "post": {
         "operationId": "createPlant",
@@ -43878,7 +44869,8 @@
         "summary": "Create One Plant",
         "tags": [
           "plants"
-        ]
+        ],
+        "x-florabase-stability": "stable"
       }
     },
     "/api/v1/plants/{plant_id}": {
@@ -43950,7 +44942,8 @@
         "summary": "Delete Plant",
         "tags": [
           "plants"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "get": {
         "operationId": "getPlant",
@@ -44001,7 +44994,8 @@
         "summary": "Read Plant",
         "tags": [
           "plants"
-        ]
+        ],
+        "x-florabase-stability": "stable"
       },
       "put": {
         "operationId": "updatePlant",
@@ -44078,7 +45072,8 @@
         "summary": "Update One Plant",
         "tags": [
           "plants"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/plants/{plant_id}/events": {
@@ -44135,7 +45130,8 @@
         "summary": "List Plant Events",
         "tags": [
           "events"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "post": {
         "operationId": "createPlantEvent",
@@ -44212,7 +45208,8 @@
         "summary": "Create Plant Event",
         "tags": [
           "events"
-        ]
+        ],
+        "x-florabase-stability": "stable"
       }
     },
     "/api/v1/plants/{plant_id}/lineage": {
@@ -44265,7 +45262,8 @@
         "summary": "Read Plant Lineage",
         "tags": [
           "plants"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/plants/{plant_id}/reintegrate": {
@@ -44344,7 +45342,8 @@
         "summary": "Reintegrate One Plant",
         "tags": [
           "plants"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/plants/{plant_id}/reintegration": {
@@ -44397,7 +45396,8 @@
         "summary": "Read Plant Reintegration Eligibility",
         "tags": [
           "plants"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/plants/{plant_id}/transfer": {
@@ -44476,7 +45476,8 @@
         "summary": "Transfer One Plant",
         "tags": [
           "plants"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/plants/{record_id}/identifications": {
@@ -44529,7 +45530,8 @@
         "summary": "List For Record",
         "tags": [
           "identifications"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "post": {
         "operationId": "createPlantIdentification",
@@ -44606,7 +45608,8 @@
         "summary": "Create For Record",
         "tags": [
           "identifications"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/plants/{record_id}/identifications/{identification_id}": {
@@ -44678,7 +45681,8 @@
         "summary": "Delete For Record",
         "tags": [
           "identifications"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "patch": {
         "operationId": "updatePlantIdentification",
@@ -44765,7 +45769,8 @@
         "summary": "Update For Record",
         "tags": [
           "identifications"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/plants/{record_id}/moves": {
@@ -44818,7 +45823,8 @@
         "summary": "List For Record",
         "tags": [
           "moves"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/plants/{record_id}/pedigree": {
@@ -44883,7 +45889,8 @@
         "summary": "Read Pedigree",
         "tags": [
           "lineage"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/plants/{result_id}/creation-reversal": {
@@ -44936,7 +45943,8 @@
         "summary": "Plant Eligibility",
         "tags": [
           "propagation"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/plants/{result_id}/reverse-creation": {
@@ -45015,7 +46023,8 @@
         "summary": "Reverse Plant Creation",
         "tags": [
           "propagation"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/propagation-attempts": {
@@ -45233,7 +46242,8 @@
         "summary": "List Attempts",
         "tags": [
           "cuttings"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/propagation-attempts/fast-create": {
@@ -45302,7 +46312,8 @@
         "summary": "Fast Create",
         "tags": [
           "cuttings"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/propagation-attempts/{attempt_id}": {
@@ -45355,7 +46366,8 @@
         "summary": "Get Attempt",
         "tags": [
           "cuttings"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "put": {
         "operationId": "updatePropagationAttempt",
@@ -45432,7 +46444,8 @@
         "summary": "Update Attempt",
         "tags": [
           "cuttings"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/propagation-attempts/{attempt_id}/lineage": {
@@ -45485,7 +46498,8 @@
         "summary": "Attempt Lineage",
         "tags": [
           "cuttings"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/propagation-attempts/{attempt_id}/observations": {
@@ -45564,7 +46578,8 @@
         "summary": "Create Observation",
         "tags": [
           "cuttings"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/propagation-attempts/{attempt_id}/observations/{observation_id}": {
@@ -45636,7 +46651,8 @@
         "summary": "Delete Observation",
         "tags": [
           "cuttings"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "put": {
         "operationId": "updateRootingObservation",
@@ -45723,7 +46739,8 @@
         "summary": "Update Observation",
         "tags": [
           "cuttings"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/propagation-attempts/{attempt_id}/plant-groups": {
@@ -45802,7 +46819,8 @@
         "summary": "Establish Group",
         "tags": [
           "cuttings"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/propagation-attempts/{attempt_id}/plants": {
@@ -45881,7 +46899,8 @@
         "summary": "Establish Plant",
         "tags": [
           "cuttings"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/propagation-attempts/{attempt_id}/propagation-summary": {
@@ -45934,7 +46953,8 @@
         "summary": "Propagation Summary",
         "tags": [
           "cuttings"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/provenance-sites": {
@@ -45969,7 +46989,8 @@
         "summary": "List All",
         "tags": [
           "provenance-sites"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "post": {
         "operationId": "createProvenanceSite",
@@ -46036,7 +47057,8 @@
         "summary": "Create",
         "tags": [
           "provenance-sites"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/provenance-sites/map": {
@@ -46067,7 +47089,8 @@
         "summary": "Read Map",
         "tags": [
           "provenance-sites"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/provenance-sites/{site_id}": {
@@ -46129,7 +47152,8 @@
         "summary": "Delete",
         "tags": [
           "provenance-sites"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "get": {
         "operationId": "getProvenanceSite",
@@ -46180,7 +47204,8 @@
         "summary": "Read",
         "tags": [
           "provenance-sites"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "put": {
         "operationId": "updateProvenanceSite",
@@ -46257,7 +47282,8 @@
         "summary": "Update",
         "tags": [
           "provenance-sites"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/quick-add/plant": {
@@ -46329,7 +47355,8 @@
         "summary": "Quick Add Plant",
         "tags": [
           "quick add"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/ready": {
@@ -46360,7 +47387,8 @@
         "summary": "Readiness",
         "tags": [
           "system"
-        ]
+        ],
+        "x-florabase-stability": "stable"
       }
     },
     "/api/v1/reference-catalog/wfo/families": {
@@ -46441,7 +47469,8 @@
         "summary": "List Wfo Families",
         "tags": [
           "reference catalog"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/reference-catalog/wfo/families/{family_id}/genera": {
@@ -46535,7 +47564,8 @@
         "summary": "List Wfo Family Genera",
         "tags": [
           "reference catalog"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/reference-catalog/wfo/genera/{genus_id}/taxa": {
@@ -46686,7 +47716,8 @@
         "summary": "List Wfo Genus Taxa",
         "tags": [
           "reference catalog"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/reference-catalog/wfo/search": {
@@ -46835,7 +47866,8 @@
         "summary": "Search Wfo Catalog",
         "tags": [
           "reference catalog"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/saved-views": {
@@ -46910,7 +47942,8 @@
         "summary": "List All",
         "tags": [
           "saved-views"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "post": {
         "operationId": "createSavedView",
@@ -46977,7 +48010,8 @@
         "summary": "Create",
         "tags": [
           "saved-views"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/saved-views/{view_id}": {
@@ -47039,7 +48073,8 @@
         "summary": "Delete",
         "tags": [
           "saved-views"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "patch": {
         "operationId": "updateSavedView",
@@ -47116,7 +48151,8 @@
         "summary": "Update",
         "tags": [
           "saved-views"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/schedule": {
@@ -47371,7 +48407,8 @@
         "summary": "List All",
         "tags": [
           "schedule"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "post": {
         "operationId": "createScheduledActivity",
@@ -47457,7 +48494,8 @@
         "summary": "Create",
         "tags": [
           "schedule"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/schedule/targets/{kind}": {
@@ -47554,7 +48592,8 @@
         "summary": "Targets",
         "tags": [
           "schedule"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/schedule/targets/{kind}/{identifier}": {
@@ -47626,7 +48665,8 @@
         "summary": "Target",
         "tags": [
           "schedule"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/schedule/{identifier}": {
@@ -47698,7 +48738,8 @@
         "summary": "Read",
         "tags": [
           "schedule"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "put": {
         "operationId": "updateScheduledActivity",
@@ -47794,7 +48835,8 @@
         "summary": "Update",
         "tags": [
           "schedule"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/schedule/{identifier}/cancel": {
@@ -47892,7 +48934,8 @@
         "summary": "Cancel",
         "tags": [
           "schedule"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/schedule/{identifier}/complete": {
@@ -47990,7 +49033,8 @@
         "summary": "Complete",
         "tags": [
           "schedule"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/search": {
@@ -48222,12 +49266,55 @@
         "summary": "Read Search",
         "tags": [
           "collection"
-        ]
+        ],
+        "x-florabase-stability": "stable"
       }
     },
     "/api/v1/seed-lots": {
       "get": {
         "operationId": "listSeedLots",
+        "parameters": [
+          {
+            "description": "Page size. Omit both limit and cursor to receive the whole list.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 200,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. Omit both limit and cursor to receive the whole list.",
+              "title": "Limit"
+            }
+          },
+          {
+            "description": "Opaque value from the previous page's X-Next-Cursor header.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque value from the previous page's X-Next-Cursor header.",
+              "title": "Cursor"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -48241,7 +49328,31 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "Link": {
+                "description": "RFC 8288 link to the next page (rel=\"next\").",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Next-Cursor": {
+                "description": "Cursor for the next page; absent on the last page.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           },
           "500": {
             "content": {
@@ -48257,7 +49368,8 @@
         "summary": "List All",
         "tags": [
           "seed-lots"
-        ]
+        ],
+        "x-florabase-stability": "stable"
       },
       "post": {
         "operationId": "createSeedLot",
@@ -48324,7 +49436,8 @@
         "summary": "Create",
         "tags": [
           "seed-lots"
-        ]
+        ],
+        "x-florabase-stability": "stable"
       }
     },
     "/api/v1/seed-lots/{record_id}/identifications": {
@@ -48377,7 +49490,8 @@
         "summary": "List For Record",
         "tags": [
           "identifications"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "post": {
         "operationId": "createSeedLotIdentification",
@@ -48454,7 +49568,8 @@
         "summary": "Create For Record",
         "tags": [
           "identifications"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/seed-lots/{record_id}/identifications/{identification_id}": {
@@ -48526,7 +49641,8 @@
         "summary": "Delete For Record",
         "tags": [
           "identifications"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "patch": {
         "operationId": "updateSeedLotIdentification",
@@ -48613,7 +49729,8 @@
         "summary": "Update For Record",
         "tags": [
           "identifications"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/seed-lots/{record_id}/moves": {
@@ -48666,7 +49783,8 @@
         "summary": "List For Record",
         "tags": [
           "moves"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/seed-lots/{record_id}/pedigree": {
@@ -48731,7 +49849,8 @@
         "summary": "Read Pedigree",
         "tags": [
           "lineage"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/seed-lots/{seed_lot_id}": {
@@ -48803,7 +49922,8 @@
         "summary": "Delete",
         "tags": [
           "seed-lots"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "get": {
         "operationId": "getSeedLot",
@@ -48854,7 +49974,8 @@
         "summary": "Read",
         "tags": [
           "seed-lots"
-        ]
+        ],
+        "x-florabase-stability": "stable"
       },
       "put": {
         "operationId": "updateSeedLot",
@@ -48931,7 +50052,8 @@
         "summary": "Update",
         "tags": [
           "seed-lots"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/seed-lots/{seed_lot_id}/create-sowing": {
@@ -49010,7 +50132,8 @@
         "summary": "Create Sowing Transition",
         "tags": [
           "seed-lots"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/seed-lots/{seed_lot_id}/lineage": {
@@ -49063,7 +50186,8 @@
         "summary": "Read Lineage",
         "tags": [
           "seed-lots"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/sheet-imports/apply": {
@@ -49149,7 +50273,8 @@
         "tags": [
           "import-export",
           "import-export"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/sheet-imports/inspect": {
@@ -49201,7 +50326,8 @@
         "tags": [
           "import-export",
           "import-export"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/sheet-imports/preview": {
@@ -49253,12 +50379,55 @@
         "tags": [
           "import-export",
           "import-export"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/sowings": {
       "get": {
         "operationId": "listSowings",
+        "parameters": [
+          {
+            "description": "Page size. Omit both limit and cursor to receive the whole list.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 200,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. Omit both limit and cursor to receive the whole list.",
+              "title": "Limit"
+            }
+          },
+          {
+            "description": "Opaque value from the previous page's X-Next-Cursor header.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque value from the previous page's X-Next-Cursor header.",
+              "title": "Cursor"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -49272,7 +50441,31 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "Link": {
+                "description": "RFC 8288 link to the next page (rel=\"next\").",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Next-Cursor": {
+                "description": "Cursor for the next page; absent on the last page.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           },
           "500": {
             "content": {
@@ -49288,7 +50481,8 @@
         "summary": "List All",
         "tags": [
           "sowings"
-        ]
+        ],
+        "x-florabase-stability": "stable"
       },
       "post": {
         "operationId": "createSowing",
@@ -49355,7 +50549,8 @@
         "summary": "Create",
         "tags": [
           "sowings"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/sowings/{record_id}/moves": {
@@ -49408,7 +50603,8 @@
         "summary": "List For Record",
         "tags": [
           "moves"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/sowings/{result_id}/creation-reversal": {
@@ -49461,7 +50657,8 @@
         "summary": "Sowing Eligibility",
         "tags": [
           "propagation"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/sowings/{result_id}/reverse-creation": {
@@ -49540,7 +50737,8 @@
         "summary": "Reverse Sowing Creation",
         "tags": [
           "propagation"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/sowings/{sowing_id}": {
@@ -49612,7 +50810,8 @@
         "summary": "Delete",
         "tags": [
           "sowings"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "get": {
         "operationId": "getSowing",
@@ -49663,7 +50862,8 @@
         "summary": "Read",
         "tags": [
           "sowings"
-        ]
+        ],
+        "x-florabase-stability": "stable"
       },
       "put": {
         "operationId": "updateSowing",
@@ -49740,7 +50940,8 @@
         "summary": "Update",
         "tags": [
           "sowings"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/sowings/{sowing_id}/create-plant": {
@@ -49819,7 +51020,8 @@
         "summary": "Create Plant Transition",
         "tags": [
           "sowings"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/sowings/{sowing_id}/create-plant-group": {
@@ -49898,7 +51100,8 @@
         "summary": "Create Plant Group Transition",
         "tags": [
           "sowings"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/sowings/{sowing_id}/germination": {
@@ -49951,7 +51154,8 @@
         "summary": "Read Germination",
         "tags": [
           "sowings"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/sowings/{sowing_id}/germination-observations": {
@@ -50030,7 +51234,8 @@
         "summary": "Create Germination Observation",
         "tags": [
           "sowings"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/sowings/{sowing_id}/germination-observations/{observation_id}": {
@@ -50109,7 +51314,8 @@
         "summary": "Remove Germination Observation",
         "tags": [
           "sowings"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "put": {
         "operationId": "updateGerminationObservation",
@@ -50196,7 +51402,8 @@
         "summary": "Edit Germination Observation",
         "tags": [
           "sowings"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/sowings/{sowing_id}/pot-on": {
@@ -50275,7 +51482,8 @@
         "summary": "Pot On Sowing",
         "tags": [
           "propagation"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/sowings/{sowing_id}/propagation-summary": {
@@ -50328,12 +51536,55 @@
         "summary": "Read Propagation Summary",
         "tags": [
           "sowings"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/suppliers": {
       "get": {
         "operationId": "listSuppliers",
+        "parameters": [
+          {
+            "description": "Page size. Omit both limit and cursor to receive the whole list.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 200,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Page size. Omit both limit and cursor to receive the whole list.",
+              "title": "Limit"
+            }
+          },
+          {
+            "description": "Opaque value from the previous page's X-Next-Cursor header.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Opaque value from the previous page's X-Next-Cursor header.",
+              "title": "Cursor"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -50347,7 +51598,31 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "Link": {
+                "description": "RFC 8288 link to the next page (rel=\"next\").",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Next-Cursor": {
+                "description": "Cursor for the next page; absent on the last page.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           },
           "500": {
             "content": {
@@ -50363,7 +51638,8 @@
         "summary": "List All",
         "tags": [
           "suppliers"
-        ]
+        ],
+        "x-florabase-stability": "stable"
       },
       "post": {
         "operationId": "createSupplier",
@@ -50430,7 +51706,8 @@
         "summary": "Create",
         "tags": [
           "suppliers"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/suppliers/{supplier_id}": {
@@ -50483,7 +51760,8 @@
         "summary": "Read",
         "tags": [
           "suppliers"
-        ]
+        ],
+        "x-florabase-stability": "stable"
       },
       "put": {
         "operationId": "updateSupplier",
@@ -50560,7 +51838,8 @@
         "summary": "Update",
         "tags": [
           "suppliers"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/suppliers/{supplier_id}/reactivate": {
@@ -50629,7 +51908,8 @@
         "summary": "Reactivate",
         "tags": [
           "suppliers"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/suppliers/{supplier_id}/retire": {
@@ -50698,7 +51978,8 @@
         "summary": "Retire",
         "tags": [
           "suppliers"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/system/info": {
@@ -50729,7 +52010,8 @@
         "summary": "System Info",
         "tags": [
           "system"
-        ]
+        ],
+        "x-florabase-stability": "stable"
       }
     },
     "/api/v1/system/references": {
@@ -50760,7 +52042,8 @@
         "summary": "System References",
         "tags": [
           "system"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/taxonomy/recheck/apply": {
@@ -50829,7 +52112,8 @@
         "summary": "Recheck Apply",
         "tags": [
           "taxonomy"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/taxonomy/recheck/preview": {
@@ -50880,7 +52164,8 @@
         "summary": "Recheck Preview",
         "tags": [
           "taxonomy"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/vegetative-lots": {
@@ -51142,7 +52427,8 @@
         "summary": "List Lots",
         "tags": [
           "cuttings"
-        ]
+        ],
+        "x-florabase-stability": "stable"
       },
       "post": {
         "operationId": "createVegetativeLot",
@@ -51209,7 +52495,8 @@
         "summary": "Create Lot",
         "tags": [
           "cuttings"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/vegetative-lots/{lot_id}": {
@@ -51281,7 +52568,8 @@
         "summary": "Delete Lot",
         "tags": [
           "cuttings"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "get": {
         "operationId": "getVegetativeLot",
@@ -51332,7 +52620,8 @@
         "summary": "Get Lot",
         "tags": [
           "cuttings"
-        ]
+        ],
+        "x-florabase-stability": "stable"
       },
       "put": {
         "operationId": "updateVegetativeLot",
@@ -51409,7 +52698,8 @@
         "summary": "Update Lot",
         "tags": [
           "cuttings"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/vegetative-lots/{lot_id}/lineage": {
@@ -51462,7 +52752,8 @@
         "summary": "Lot Lineage",
         "tags": [
           "cuttings"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/vegetative-lots/{lot_id}/propagation-attempts": {
@@ -51541,7 +52832,8 @@
         "summary": "Start Attempt",
         "tags": [
           "cuttings"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/vegetative-lots/{record_id}/identifications": {
@@ -51594,7 +52886,8 @@
         "summary": "List For Record",
         "tags": [
           "identifications"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "post": {
         "operationId": "createVegetativeLotIdentification",
@@ -51671,7 +52964,8 @@
         "summary": "Create For Record",
         "tags": [
           "identifications"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/vegetative-lots/{record_id}/identifications/{identification_id}": {
@@ -51743,7 +53037,8 @@
         "summary": "Delete For Record",
         "tags": [
           "identifications"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       },
       "patch": {
         "operationId": "updateVegetativeLotIdentification",
@@ -51830,7 +53125,8 @@
         "summary": "Update For Record",
         "tags": [
           "identifications"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     },
     "/api/v1/vegetative-lots/{record_id}/moves": {
@@ -51883,7 +53179,8 @@
         "summary": "List For Record",
         "tags": [
           "moves"
-        ]
+        ],
+        "x-florabase-stability": "internal"
       }
     }
   }

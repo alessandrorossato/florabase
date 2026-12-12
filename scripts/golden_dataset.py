@@ -178,7 +178,7 @@ MODELS: dict[str, type[Base]] = {
 # This is the only timestamp exclusion: generation's clock makes every other timestamp reproducible.
 # A salted hash and a random object name differ per copy.
 # Media bytes are hashed separately, so excluding the object name hides no content.
-EXCLUDED_TABLES = {"auth_sessions", "login_throttles"}
+EXCLUDED_TABLES = {"auth_sessions", "login_throttles", "personal_access_tokens"}
 EXCLUDED_COLUMNS = {("users", "password_hash"), ("attachments", "storage_key")}
 # Random per copy like an id, and the only UUIDs that identify a row without being its key.
 VERSION_UUID_COLUMNS = {"wcvp_links": "version", "wfo_links": "version"}

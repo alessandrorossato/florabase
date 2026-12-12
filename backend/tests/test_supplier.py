@@ -7,6 +7,7 @@ from uuid import uuid7
 import pytest
 from fastapi import HTTPException, Response
 from pydantic import ValidationError
+from support.paging import WHOLE_LIST
 
 from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.plants.model import Plant, PlantGroup
@@ -221,7 +222,7 @@ def test_supplier_api_success_and_not_found(monkeypatch: pytest.MonkeyPatch) -> 
     database = MagicMock()
     summary = SimpleNamespace(id=item.id)
     monkeypatch.setattr(api, "list_suppliers", lambda _: [summary])
-    assert api.list_all(actor, database)[0].id == item.id
+    assert api.list_all(actor, database, **WHOLE_LIST)[0].id == item.id
 
     monkeypatch.setattr(api, "create_supplier", lambda _database, _payload: item)
     response = Response()

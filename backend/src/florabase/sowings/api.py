@@ -1,9 +1,10 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
+from florabase.api.pagination import PAGINATED_LIST, PageCursor, PageLimit, paginate
 from florabase.auth.dependencies import (
     AuthenticatedActor,
     require_authenticated_actor,
@@ -130,12 +131,18 @@ def _germination_conflict(error: GerminationConflictError) -> HTTPException:
     return HTTPException(409, detail={"code": error.code, "message": error.message})
 
 
-@router.get("", response_model=list[SowingResponse], operation_id="listSowings")
+@router.get(
+    "", response_model=list[SowingResponse], operation_id="listSowings", responses=PAGINATED_LIST
+)
 def list_all(
     _actor: Annotated[AuthenticatedActor, Depends(require_authenticated_actor)],
     database: Annotated[Session, Depends(get_database_session, scope="function")],
+    request: Request,
+    response: Response,
+    limit: PageLimit = None,
+    cursor: PageCursor = None,
 ) -> list[SowingResponse]:
-    return responses(database, list_sowings(database))
+    return paginate(responses(database, list_sowings(database)), request, response, limit, cursor)
 
 
 @router.post(
