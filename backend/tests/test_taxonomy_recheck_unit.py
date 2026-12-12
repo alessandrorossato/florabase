@@ -303,6 +303,7 @@ def _make_match(
             explanation="Manual review needed.",
             existing_link_posture=wfo_posture,
             auto_confirm_eligible=wfo_outcome == "auto_eligible",
+            advisory_authorship_candidate_id=None,
         ),
         wcvp_v16=SimpleNamespace(
             reason_codes=wcvp_codes or [],
@@ -1491,3 +1492,91 @@ def test_apply_recheck_edge_and_skip_branches(tmp_path: Path) -> None:
     assert conflict_msg is not None
     assert "concurrent change" in conflict_msg
     assert by_id[id_unexpected].status == "failed"
+
+
+def _evidence(
+    status: str = "accepted",
+    basis: str = "exact_literal",
+    eligible: bool = True,
+    external_id: str = "wfo-0000000001",
+    authorship_relation: str = "not_provided",
+) -> Any:
+    return SimpleNamespace(
+        taxonomic_status=status,
+        match_basis=basis,
+        provider_eligible=eligible,
+        authorship_relation=authorship_relation,
+        external_id=external_id,
+        scientific_name="Acer palmatum",
+        authorship="Thunb.",
+    )
+
+
+def test_relaxed_wfo_candidate_rules() -> None:
+    accepted = _evidence()
+    # Cultivar of an exact accepted species links to the species.
+    cultivar = _make_match(
+        wfo_codes=["cultivar_species_anchor"], wfo_outcome="review_required", wfo_selected=accepted
+    )
+    assert recheck._relaxed_wfo_candidate(cultivar) is accepted
+    # Any other review reason next to the cultivar still needs review.
+    assert (
+        recheck._relaxed_wfo_candidate(
+            _make_match(
+                wfo_codes=["cultivar_species_anchor", "authorship_mismatch"],
+                wfo_outcome="review_required",
+                wfo_selected=accepted,
+            )
+        )
+        is None
+    )
+    # Homonyms: exactly one accepted, exact candidate wins.
+    homonyms = _make_match(
+        wfo_codes=["homonym_ambiguity"],
+        wfo_outcome="ambiguous",
+        wfo_candidates=[accepted, _evidence("synonym")],
+    )
+    assert recheck._relaxed_wfo_candidate(homonyms) is accepted
+    for candidates in ([accepted, _evidence()], [_evidence(basis="rank_token_normalized")]):
+        assert (
+            recheck._relaxed_wfo_candidate(
+                _make_match(
+                    wfo_codes=["homonym_ambiguity"],
+                    wfo_outcome="ambiguous",
+                    wfo_candidates=candidates,
+                )
+            )
+            is None
+        )
+    truncated = _make_match(
+        wfo_codes=["homonym_ambiguity", "candidate_list_truncated"],
+        wfo_outcome="ambiguous",
+        wfo_candidates=[accepted],
+    )
+    assert recheck._relaxed_wfo_candidate(truncated) is None
+    disagreeing = _make_match(
+        wfo_codes=["cultivar_species_anchor"],
+        wfo_outcome="review_required",
+        wfo_selected=accepted,
+        disagreements=[SimpleNamespace(kind="x", message="y")],
+    )
+    assert recheck._relaxed_wfo_candidate(disagreeing) is None
+    # The user's authorship names another homonym (a synonym): never relink to the accepted one.
+    smith = _evidence("synonym", external_id="wfo-0000000002", authorship_relation="exact")
+    jones = _evidence(authorship_relation="mismatch")
+    pointed = _make_match(
+        wfo_codes=["homonym_ambiguity", "authorship_advisory_disambiguation"],
+        wfo_outcome="ambiguous",
+        wfo_candidates=[jones, smith],
+    )
+    pointed.wfo.advisory_authorship_candidate_id = "wfo-0000000002"
+    assert recheck._relaxed_wfo_candidate(pointed) is None
+    pointed.wfo.advisory_authorship_candidate_id = None
+    assert recheck._relaxed_wfo_candidate(pointed) is None  # authorship mismatch
+    agreeing = _make_match(
+        wfo_codes=["homonym_ambiguity", "authorship_advisory_disambiguation"],
+        wfo_outcome="ambiguous",
+        wfo_candidates=[accepted, smith],
+    )
+    agreeing.wfo.advisory_authorship_candidate_id = "wfo-0000000001"
+    assert recheck._relaxed_wfo_candidate(agreeing) is accepted

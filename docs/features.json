@@ -1922,6 +1922,25 @@
       "status": "planned"
     },
     {
+      "id": "ENRICHMENT-005",
+      "category": "enrichment",
+      "description": "Automatic enrichment from a pluggable source registry: saving a botanical identity runs every active source (local WFO and WCVP first) that fills only empty fields and links only deterministic matches, stores each source's outcome per identity, and offers a Sources panel, per-record exclusions and per-source switches in Settings (ADR 0022)",
+      "acceptance_criteria": [
+        "Creating a botanical identity commits it first and then runs the enabled, non-excluded sources in registry order (WFO, then WCVP native range and profile origin); a failing source is recorded as failed and never undoes the identity or stops the next source",
+        "Only deterministic results are applied and only to empty values: exact accepted WFO matches, a cultivar's exact accepted species, the single accepted name among exact homonyms, WCVP links the classifier marks auto-eligible, and empty native ranges and origin; everything else is stored as needs_review or not_found with a plain reason that Taxonomy Needs review shows",
+        "GET/POST/PUT /api/v1/botanical-identities/{id}/enrichment-sources (state, refresh, per-record exclusion) and GET/PUT /api/v1/enrichment-sources (switches with dataset availability) are owner-gated where they write, internal to API-001, and exclusions are honoured by refresh, catalogue add and Recheck all",
+        "The identity Reference tab shows one line per source (linked, not found, to review, not available with the missing dataset, excluded, switched off), a species-level note for cultivars, one Refresh all sources action and closed-by-default advanced options; Settings -> Data sources lists the automatic sources with their switches",
+        "Migration 20261212_0059 adds enrichment_source_states (identity FK cascade, regex-checked source keys so new sources need no migration) and application_settings.disabled_enrichment_sources; the state table is exported"
+      ],
+      "dependencies": [
+        "CATALOG-001",
+        "TAXONOMY-004",
+        "BOTANY-003"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "TAXONOMY-001",
       "category": "taxonomy",
       "description": "Add assisted accepted-name reconciliation / correction for BotanicalIdentity",
@@ -2784,6 +2803,20 @@
       "status": "implemented"
     },
     {
+      "id": "READ-CACHE-001",
+      "category": "ui",
+      "description": "On-device read cache: collection GET responses are kept per server URL and user so directories, Today and recently viewed records answer at once on slow or missing signal, refreshed from the server in the background, never cached for writes and cleared on any write and on sign-out",
+      "acceptance_criteria": [
+        "Only GET reads of collection endpoints are cached (frontend/src/cache/readCache.ts); writes, auth, previews and other endpoints always go to the network, and the cache is frontend-only with no backend change or migration",
+        "A read asks the network first; when the server has not answered within a short grace period or cannot be reached, the cached copy is served and the network answer refreshes the cache in the background; HTTP errors such as 404 or 403 are never hidden by a cached copy",
+        "Cache keys isolate server URL and user id; any successful write and sign-out clear the cache; entries are size- and count-bounded",
+        "Vitest covers scoping, stale-while-revalidate, offline fallback, error passthrough, write and sign-out purge, and is registered in scripts/verification-impact.json"
+      ],
+      "dependencies": [],
+      "priority": "P3",
+      "status": "implemented"
+    },
+    {
       "id": "TEST-DATA-001",
       "category": "testing",
       "description": "Deterministic synthetic golden dataset with independent copies for Feature Review, UAT and performance testing",
@@ -3505,6 +3538,21 @@
       ],
       "dependencies": [
         "UI-POLISH-007"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
+      "id": "RECORD-DELETE-002",
+      "category": "collection",
+      "description": "Previewed cascade deletion of a material record with everything that depends on it (descendants, activity, harvest stock, unshared photos), explicit typed confirmation and a token that refuses stale previews (ADR 0023)",
+      "acceptance_criteria": [
+        "GET /api/v1/{plants|plant-groups|seed-lots|sowings|vegetative-lots}/{id}/delete-preview (owner session, refused in demo read-only) returns the nested tree of records that would be deleted, the activity counts by kind, what is updated instead of deleted (pollen parents, harvest stock, field capture drafts), acquisitions left without records, reverse_instead, a parent-quantity warning, the 100 primary record cap and a v1 sha256 preview token",
+        "DELETE ...?cascade=true with X-Delete-Preview-Token recomputes the impact under lock_lineage_writes, refuses 409 delete_preview_stale on any change and 409 cascade_limit_exceeded above the cap, deletes children before parents in one transaction, detaches surviving pollen crosses, restores harvest stock only when the conversion reversal would be safe, keeps shared photos and removes unshared photo files only after commit; the plain DELETE keeps its RECORD-DELETE-001 contract and a CASCADE_REGISTRY contract test covers every FK into a deletable table",
+        "The detail-page Delete permanently dialog keeps the one-step confirmation when nothing depends on the record and otherwise shows the impact preview, needs the record label typed (case-insensitive) before deleting, offers Refresh preview on a stale token, and a replayed phone capture of a deleted record returns 410 capture_record_gone"
+      ],
+      "dependencies": [
+        "RECORD-DELETE-001"
       ],
       "priority": "P2",
       "status": "implemented"

@@ -1,8 +1,17 @@
 import { useEffect, useId, useState } from "react";
 
-import { ApiError, isExpectedAuthCancellation } from "../auth/api";
+import {
+  ApiError,
+  isExpectedAuthCancellation,
+  type ProtectedRequestCapability,
+} from "../auth/api";
 import { useAuth } from "../auth/context";
-import { getDashboard, type DashboardResponse } from "../collection/api";
+import {
+  cachedDashboard,
+  getDashboard,
+  rememberDashboard,
+  type DashboardResponse,
+} from "../collection/api";
 import { Icon } from "../components/Icon";
 import { PageHeader } from "../components/ReferenceUI";
 import { Page } from "../components/WorkspaceUI";
@@ -182,12 +191,16 @@ function useTodaySummary(): [Counts, () => void] {
   const { capability, sessionExpired } = auth;
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
-  const [state, setState] = useState<Counts>({ status: "loading" });
+  const [state, setState] = useState<Counts>(() => {
+    const cached = cachedDashboard(capability, localDay());
+    return cached ? { status: "ready", value: cached } : { status: "loading" };
+  });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!authorized) return;
     const controller = new AbortController();
-    getDashboard(capability, controller.signal, localDay())
+    const day = localDay();
+    getDashboard(capability, controller.signal, day)
       .then((value) => {
         if (controller.signal.aborted) return;
         // Tiles read both blocks; a summary without them counts as unavailable, not a crash.
@@ -195,13 +208,18 @@ function useTodaySummary(): [Counts, () => void] {
           typeof value === "object" &&
           (value as Partial<DashboardResponse>).counts != null &&
           (value as Partial<DashboardResponse>).overview != null;
+        if (complete) rememberDashboard(capability, day, value);
         setState(complete ? { status: "ready", value } : { status: "error" });
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted || isExpectedAuthCancellation(error))
           return;
         if (error instanceof ApiError && error.status === 401) sessionExpired();
-        else setState({ status: "error" });
+        // A failed quiet re-read keeps the counts already on screen.
+        else
+          setState((current) =>
+            current.status === "ready" ? current : { status: "error" },
+          );
       });
     return () => {
       controller.abort();
@@ -216,6 +234,12 @@ function useTodaySummary(): [Counts, () => void] {
   ];
 }
 
+// Last extras per session and workspace, so a revisit shows its indicators without a late pop-in.
+const lastExtras = new WeakMap<
+  ProtectedRequestCapability,
+  Partial<Record<WorkspaceHomeId, GlanceExtras>>
+>();
+
 /**
  * Optional reads behind Explore and Sourcing indicators. Each settles on its own; a failed
  * one only leaves its indicator out, and nothing is read for Collection or Activity.
@@ -225,19 +249,22 @@ function useGlanceExtras(id: WorkspaceHomeId): GlanceExtras {
   const { capability } = auth;
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
-  const [extras, setExtras] = useState<{ id: WorkspaceHomeId } & GlanceExtras>({
-    id,
-  });
+  const [extras, setExtras] = useState<{ id: WorkspaceHomeId } & GlanceExtras>(
+    () => ({ ...lastExtras.get(capability)?.[id], id }),
+  );
   useEffect(() => {
     if (!authorized || (id !== "explore" && id !== "sourcing")) return;
     const controller = new AbortController();
     const { signal } = controller;
     const settle = (patch: GlanceExtras) => {
-      if (!signal.aborted)
-        setExtras((value) => ({
-          ...(value.id === id ? value : { id }),
-          ...patch,
-        }));
+      if (signal.aborted) return;
+      const cached = lastExtras.get(capability) ?? {};
+      cached[id] = { ...cached[id], ...patch };
+      lastExtras.set(capability, cached);
+      setExtras((value) => ({
+        ...(value.id === id ? value : { id }),
+        ...patch,
+      }));
     };
     const ignore = () => undefined;
     if (id === "explore") {

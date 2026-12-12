@@ -21,6 +21,7 @@ export function ConfirmDialog({
   cancelLabel,
   tone = "danger",
   pending = false,
+  confirmDisabled = false,
   error,
   blockers,
   onConfirm,
@@ -37,6 +38,7 @@ export function ConfirmDialog({
   cancelLabel?: string;
   tone?: "danger" | "primary";
   pending?: boolean;
+  confirmDisabled?: boolean;
   error?: string | null;
   blockers?: readonly DeleteRefusalBlocker[];
   onConfirm: () => void;
@@ -114,7 +116,7 @@ export function ConfirmDialog({
         <button
           type="button"
           className={tone === "danger" ? "button--danger" : undefined}
-          disabled={pending}
+          disabled={pending || confirmDisabled}
           onClick={onConfirm}
         >
           {pending && pendingLabel ? pendingLabel : confirmLabel}

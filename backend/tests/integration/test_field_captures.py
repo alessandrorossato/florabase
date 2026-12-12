@@ -655,15 +655,13 @@ def test_photo_attach_lossless_strip_failure_recovery_404_and_410(
     assert foreign_status == 404, foreign_body
 
     # Ruling #4: 410 capture_record_gone when target record was deleted before photo arrived.
-    s_del, _, b_del = _post(
-        authenticated_browser,
-        {
-            "material": "plant",
-            "identity": {"new": {"scientific_name": "Ephemeral plant"}},
-            "captured_on": _today_dict(),
-        },
-        key=f"deleted-target-{uuid7().hex[:16]}",
-    )
+    deleted_payload = {
+        "material": "plant",
+        "identity": {"new": {"scientific_name": "Ephemeral plant"}},
+        "captured_on": _today_dict(),
+    }
+    deleted_key = f"deleted-target-{uuid7().hex[:16]}"
+    s_del, _, b_del = _post(authenticated_browser, deleted_payload, key=deleted_key)
     assert s_del == 201, b_del
     cookie, csrf = authenticated_browser
     del_status, _, del_body = request(
@@ -678,6 +676,10 @@ def test_photo_attach_lossless_strip_failure_recovery_404_and_410(
     )
     assert gone_status == 410, gone_body
     assert gone_body["detail"]["code"] == "capture_record_gone"
+    # RECORD-DELETE-002 R7: an outbox replay of the capture is gone too, not a stale 201.
+    replay_status, _, replay_body = _post(authenticated_browser, deleted_payload, key=deleted_key)
+    assert replay_status == 410, replay_body
+    assert replay_body["detail"]["code"] == "capture_record_gone"
 
 
 def _post_draft(

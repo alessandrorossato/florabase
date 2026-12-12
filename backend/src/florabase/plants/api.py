@@ -1,13 +1,15 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from florabase.acquisitions import service as acquisitions
 from florabase.acquisitions.http import acquisition_errors
 from florabase.api.pagination import PAGINATED_LIST, PageCursor, PageLimit, paginate
+from florabase.attachments.api import get_attachment_storage
+from florabase.attachments.storage import AttachmentStorage
 from florabase.auth.dependencies import (
     AuthenticatedActor,
     require_authenticated_actor,
@@ -31,6 +33,11 @@ from florabase.events.service import (
     transfer_target,
 )
 from florabase.identifications.service import resolve_actor_user_id
+from florabase.lineage.cascade import (
+    CascadeDeleteResult,
+    add_delete_preview_route,
+    cascade_delete_response,
+)
 from florabase.lineage.deletion import (
     MaterialDeleteConflictResponse,
     MaterialHasDependentsError,
@@ -533,15 +540,20 @@ def extract_plants_batch_route(
     "/{plant_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     operation_id="deletePlant",
-    responses={409: {"model": MaterialDeleteConflictResponse}},
+    responses={200: {"model": CascadeDeleteResult}, 409: {"model": MaterialDeleteConflictResponse}},
 )
 def delete_plant(
     plant_id: UUID,
     actor: Annotated[AuthenticatedActor, Depends(require_csrf)],
     database: Annotated[Session, Depends(get_database_session, scope="function")],
+    storage: Annotated[AttachmentStorage, Depends(get_attachment_storage)],
+    cascade: bool = False,
+    preview_token: Annotated[str | None, Header(alias="X-Delete-Preview-Token")] = None,
 ) -> Response:
     require_owner(actor)
     try:
+        if cascade:
+            return cascade_delete_response(database, storage, "plant", plant_id, preview_token)
         delete_material_record(database, "plant", plant_id)
     except MaterialNotFoundError as error:
         raise _not_found(error.code, error.message) from error
@@ -554,18 +566,35 @@ def delete_plant(
     "/{plant_group_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     operation_id="deletePlantGroup",
-    responses={409: {"model": MaterialDeleteConflictResponse}},
+    responses={200: {"model": CascadeDeleteResult}, 409: {"model": MaterialDeleteConflictResponse}},
 )
 def delete_plant_group(
     plant_group_id: UUID,
     actor: Annotated[AuthenticatedActor, Depends(require_csrf)],
     database: Annotated[Session, Depends(get_database_session, scope="function")],
+    storage: Annotated[AttachmentStorage, Depends(get_attachment_storage)],
+    cascade: bool = False,
+    preview_token: Annotated[str | None, Header(alias="X-Delete-Preview-Token")] = None,
 ) -> Response:
     require_owner(actor)
     try:
+        if cascade:
+            return cascade_delete_response(
+                database, storage, "plant_group", plant_group_id, preview_token
+            )
         delete_material_record(database, "plant_group", plant_group_id)
     except MaterialNotFoundError as error:
         raise _not_found(error.code, error.message) from error
     except MaterialHasDependentsError as error:
         raise material_delete_conflict_http(error) from error
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+add_delete_preview_route(
+    plants_router, "/{record_id}/delete-preview", "plant", "getPlantDeletePreview"
+)
+
+
+add_delete_preview_route(
+    plant_groups_router, "/{record_id}/delete-preview", "plant_group", "getPlantGroupDeletePreview"
+)

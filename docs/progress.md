@@ -2,6 +2,122 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), and milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-12 — Batch 17d integration (`ci/batch-17d`)
+
+- Integrated four reviewed sources on `origin/main` `2ceec91c`, in merge order: ENRICHMENT-005
+  (`feat/enrichment-005` `1d89d19a`), RECORD-DELETE-002 (`feat/record-delete-002` `9d3646f0`),
+  READ-CACHE-001 (`feat/read-cache-001` `f108e66e`) and the overview-cards fix
+  (`fix/overview-flash` `60024cc7`, batch id OVERVIEW-FLASH-001, no backlog entry). Every source
+  review passed after fixes, so the "review pending" lines in their milestones below are resolved.
+- One Alembic migration: `20261212_0059` (ENRICHMENT-005); golden pins refreshed at the source.
+- Online sources and a cross-identity enrichment page are deferred to 17d2 (operator decision).
+- Evidence: [wf-04-batch-17d.md](release/evidence/wf-04-batch-17d.md); manifest
+  [batch-17d.json](release/evidence/batches/batch-17d.json).
+
+## 2026-12-12 — Automatic local enrichment sources (`ENRICHMENT-005`, `feat/enrichment-005`)
+
+- On `origin/main` `2ceec91c` (writer `claude-enrichment-005`). Adding a botanical identity now
+  runs every active local source automatically through a small registry
+  (`backend/src/florabase/enrichment_sources/`): WFO taxonomy link, then WCVP v16 link, empty
+  native range and empty origin distribution. Only empty fields are filled; doubtful cases are
+  recorded per source with a plain reason and stay in Taxonomy "Needs review", which now shows
+  that stored reason. Cultivars whose only doubt is the species anchor, and homonyms with exactly
+  one accepted eligible candidate, are linked instead of reviewed.
+- Settings → Data sources has one switch per source (`PUT /enrichment-sources/{key}`, owner); the
+  identity Reference tab has a "Sources" panel with per-source status, "Refresh all sources" and a
+  per-record exclusion under "Advanced options". Bulk catalog add honours the switches and records
+  per-source state. Quick add and import do not run sources yet.
+- One Alembic migration `20261212_0059` (`enrichment_source_states` table and
+  `application_settings.disabled_enrichment_sources`); golden pins, export registry and reviewed
+  export columns updated. ADR 0022. Online sources (Wikimedia, GBIF) and the first-setup online
+  switch are deferred to batch 17d2.
+- Checks: `make check` (doc links, format, lint, typecheck, API drift, backend unit 1712 passed with
+  90.21% coverage, frontend 1906 passed); `make test-integration` 1021 passed with three
+  expectation updates afterwards (schema inventory, taxonomy tree query count 2 → 3, acquisition
+  concurrency test now upgrades to head because the ORM reads the new settings column), rerun green.
+- Independent review (`claude-review-17d-enrichment`): FAIL on one blocker, fixed: the homonym
+  rule now refuses a candidate whose authorship mismatches or that differs from the classifier's
+  authorship-advised homonym (unit-tested). Also fixed: WCVP no longer reports a WFO review as its
+  own result; Taxonomy shows only stored `needs_review`/`not_found` reasons and a manual WFO
+  confirm marks the stored state linked; availability errors are contained per source; toggles
+  lock the settings row; empty native-range proposals are not kept; Settings shows a loading line;
+  the identity Sources panel remounts per identity version. Left as nits: Recheck all counts a
+  WFO-excluded identity as ok; bulk WCVP off reports `source_unavailable`; "Refresh all sources"
+  reloads only the taxonomy panel. Re-review of the fixes: WCVP review also keeps cross-source
+  disagreement reasons (`cross_source_*`) in review.
+- Golden pins refreshed for `20261212_0059` (`application_settings` row digest, empty
+  `enrichment_source_states`, both canonical digests): `make golden-dataset-check` 35 passed,
+  `make golden-dataset-comprehensive-check` 29 passed.
+  Batch FULL pending.
+
+## 2026-12-12 — Previewed cascade deletion (`RECORD-DELETE-002`, `feat/record-delete-002`)
+
+- On `origin/main` `2ceec91c` plus the approved design note (writer `claude-record-delete-002`). New
+  `florabase.lineage.cascade`: `GET .../{id}/delete-preview` and `DELETE ...?cascade=true` with
+  `X-Delete-Preview-Token` for plants, plant groups, seed lots, sowings and cutting lots. The impact
+  walk follows `CASCADE_REGISTRY` (every FK into a deletable table, contract-tested); pollen crosses
+  are detached, harvest stock is restored only when the conversion reversal is safe, completed field
+  capture drafts are discarded, unshared photo files are removed after commit, acquisitions stay.
+  Cap 100 primary records, `v1:` sha256 token, children-first delete in one transaction under
+  `lock_lineage_writes`. A replayed field capture of a deleted record now answers
+  `410 capture_record_gone` (R7). The plain DELETE contract of RECORD-DELETE-001 is unchanged.
+- The detail-page delete dialog loads the preview: no dependents keeps the one-step confirmation;
+  otherwise it shows the impact tree, updated and kept items, Reverse / Undo and parent-quantity
+  hints, and needs the record label typed. ADR 0023. No migration. No result toast (navigation after
+  delete is unchanged).
+- Checks: backend ruff, mypy, `tests/test_cascade_deletion.py` + `tests/test_material_deletion.py`
+  (16 passed), integration `test_cascade_deletion.py` (4 passed: multi-generation tree with cross
+  diamond detach, acquisition kept and bulk care undo R4; cap; R3 conversions safe/blocked and
+  harvest deletion; API preview, stale 409 and shared/unshared media), Vitest `src/components`
+  (160 passed). Full `make check` EXIT 0 (backend coverage 90.18%, Vitest 1905 passed) and full
+  `make test-integration` (1026 passed).
+- Independent review (`claude-review-17d-delete`): PASS WITH NITS. Fixed: an already reversed
+  conversion now takes its compensated disposition with it (integration-tested); the delete
+  re-plans harvest restores with locked inventory (`evaluate(lock=True)`) so a concurrent
+  disposition cannot be overwritten; crosses that lose a seed lot but stay get
+  `refresh_status`; FK races (23503) and deadlocks (40P01) answer `409 delete_preview_stale`;
+  a kept conversion raises the parent-quantity warning; cross labels use the cross code; the
+  type-to-confirm compares letters and digits only (phone keyboards). Also in this change: the
+  provenance-site delete uses the house `ConfirmDialog` instead of `window.confirm`
+  (R12-adjacent UI consistency). Left: the 409 body is not a separate OpenAPI model; no result
+  toast; "Reverse instead" is a hint, not an action. After the fixes: `make check` EXIT 0 (backend
+  coverage 90.17%), integration `test_cascade_deletion.py`, `test_harvest_seed_conversion.py`,
+  `test_crosses.py` (58 passed). Batch FULL pending.
+
+## 2026-12-12 — On-device read cache (`READ-CACHE-001`, `feat/read-cache-001`)
+
+- On `origin/main` `2ceec91c` (writer `claude-read-cache-001`). New `frontend/src/cache/readCache.ts`
+  wraps `requestJson` for GET reads of collection endpoints (dashboard, plants, plant groups, seed
+  lots, sowings, cutting lots, propagation, locations, identities, schedule, events, harvests,
+  crosses, acquisitions). Network first; after 400 ms without an answer, or on a network failure, the
+  cached copy answers and the network answer refreshes the cache. HTTP errors are never masked.
+  Entries live in localStorage keyed by server URL + user id, single records only by UUID (so
+  previews such as `acquisitions/accession-preview` are never cached), within a 1.5 M-char budget
+  tracked by an index key, oldest evicted first. Any successful write and every session end (web
+  or Android sign-out, expiry, 401) clear the cache; a cached copy is returned only while the
+  capability is still valid. An open view is not re-rendered by the background refresh: other
+  devices' changes appear one visit late. Frontend-only, no migration.
+- Independent review (`claude-review-17d-cache`): FAIL on the native sign-out purge, plus regex,
+  quota and auth-fence findings; all fixed with tests. Not changed: any `TypeError` still counts
+  as a network failure (nit). Re-review: a full storage no longer turns a successful read into
+  a failure.
+- Checks: ESLint, Prettier, `tsc -b`, Vitest `src/cache` + `src/auth` + `App.test.tsx` (151 passed),
+  full `make check` EXIT 0 (1911 frontend tests). Batch FULL pending.
+
+## 2026-12-12 — Overview cards no longer flash on navigation (`fix/overview-flash`)
+
+- Workspace homes (`WorkspaceHome`) and Today (`DashboardOverview`) remount on every route change
+  and re-read `/api/v1/dashboard` from scratch, so tiles showed "Loading count…" and the
+  "Across …" indicator row appeared late and pushed the tile grid down (web and Android WebView).
+  The last summary (and Explore/Sourcing glance extras) is now kept in memory per session
+  capability (`WeakMap`, so sign-out or another account never sees it); a revisit paints it at
+  once and still re-reads quietly. The cached copy is validated, tied to the local day (no
+  yesterday's windows after midnight), and a failed quiet re-read keeps it on screen. The first
+  visit after sign-in is unchanged; no backend change.
+- Independent review: PASS; its four minor findings (validation, quiet failure, day, tests) are
+  applied. Checks: full frontend Vitest (208 files, 1,905 passed, including remount and
+  other-session tests), `pnpm lint`, `pnpm typecheck`, `pnpm format:check`. Pending: batch FULL.
+
 ## 2026-12-12 — Batch 17c integration (`ci/batch-17c`)
 
 - Integrated four reviewed sources on `origin/main` `9874c037`, in merge order: API-001

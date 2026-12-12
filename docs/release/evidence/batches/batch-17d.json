@@ -1,0 +1,99 @@
+{
+  "base": "2ceec91c1ff6aa0b2bc58e70a5165d7775fbaabf",
+  "bootstrap": "2ceec91c1ff6aa0b2bc58e70a5165d7775fbaabf",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-17d",
+  "reconciliation": {
+    "docs/progress.md": "Add the batch 17d integration milestone (ci/batch-17d) with migration 0059 at the top; the four source milestones keep their text and order.",
+    "docs/release/evidence/wf-04-batch-17d.md": "Record batch 17d source provenance and reviews, the dropped first candidate (golden pins for 0059), the additive progress conflicts, migration 0059 and open items."
+  },
+  "sources": [
+    {
+      "base": "2ceec91c1ff6aa0b2bc58e70a5165d7775fbaabf",
+      "branch": "feat/enrichment-005",
+      "claim": "2570482b713c",
+      "commits": [
+        "4f253dc5df3628d8914d1091f9f4237e3ce6f7bb",
+        "e3a73a31a2d40221237a11c697998c266e3385c7",
+        "baf4a474c7b9fd71e6733d710203926281fefd29",
+        "1d89d19a969a5b495aeddd7ad958d916af6ade85"
+      ],
+      "evidence": [
+        "docs/decisions/0022-automatic-enrichment-sources.md",
+        "docs/progress.md"
+      ],
+      "id": "ENRICHMENT-005",
+      "merge": "5e626f045b45f009aad9e1e8b9c77468110a4656",
+      "resolutions": [],
+      "reviewer": "claude-review-17d-enrichment",
+      "tip": "1d89d19a969a5b495aeddd7ad958d916af6ade85",
+      "writer": "claude-enrichment-005"
+    },
+    {
+      "base": "2ceec91c1ff6aa0b2bc58e70a5165d7775fbaabf",
+      "branch": "feat/record-delete-002",
+      "claim": "1774a17f0e29",
+      "commits": [
+        "218b455d2ff2001117278fba3101c1bc11315815",
+        "6d2f1307c4908d887b309d988b36b02f743495e7",
+        "886973edb6d35618048887819048918f727d19de",
+        "d7869c6821befa24df2c97cc894568aa5f8cd94a",
+        "9d3646f082637549e0b91ded24e1fa29fc1a38b3"
+      ],
+      "evidence": [
+        "docs/decisions/0023-previewed-cascade-deletion.md",
+        "docs/progress.md"
+      ],
+      "id": "RECORD-DELETE-002",
+      "merge": "9f546982691e67cd91dcf07e86050d8ac5bfa9ff",
+      "resolutions": [
+        "docs/progress.md"
+      ],
+      "reviewer": "claude-review-17d-delete",
+      "tip": "9d3646f082637549e0b91ded24e1fa29fc1a38b3",
+      "writer": "claude-record-delete-002"
+    },
+    {
+      "base": "2ceec91c1ff6aa0b2bc58e70a5165d7775fbaabf",
+      "branch": "feat/read-cache-001",
+      "claim": "0aa462c155e0",
+      "commits": [
+        "d25ed4c446da650723fc052be76d75ba355c5056",
+        "5f9c703992213c44ae213366d5c096d6e08585dd",
+        "f108e66ec392ace7022b8187a29b8b851e8276b0"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "READ-CACHE-001",
+      "merge": "5ecd4af3ee2a4f11bd5e36e186e3b0984067c696",
+      "resolutions": [
+        "docs/progress.md"
+      ],
+      "reviewer": "claude-review-17d-cache",
+      "tip": "f108e66ec392ace7022b8187a29b8b851e8276b0",
+      "writer": "claude-read-cache-001"
+    },
+    {
+      "base": "2ceec91c1ff6aa0b2bc58e70a5165d7775fbaabf",
+      "branch": "fix/overview-flash",
+      "claim": "3283f185fc77",
+      "commits": [
+        "60024cc7f736d54dfb3257915672e5fe9f350602"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "OVERVIEW-FLASH-001",
+      "merge": "bcd8fca7cd22441f4668d1eb5a8426d967b86b38",
+      "resolutions": [
+        "docs/progress.md"
+      ],
+      "reviewer": "claude-review-17d-overview",
+      "tip": "60024cc7f736d54dfb3257915672e5fe9f350602",
+      "writer": "claude-overview-flash"
+    }
+  ],
+  "summary": "Automatic local enrichment, cascade delete, read cache, overview fix",
+  "version": 1
+}

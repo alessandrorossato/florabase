@@ -14,6 +14,9 @@ for 1.0:
   China remains **deferred** due to low collection coverage (~6.3%). Its historical investigation
   and the three-record Kew SEPASAL / Flora Zambesiaca fallback audit remain preserved in
   [botany-003-audit.md](../../archive/BOTANY-003/botany-003-audit.md).
+- **Automatic runs (`ENRICHMENT-005`, 2026-12-12):** new identities, *Refresh all sources* and
+  catalogue add run every enabled local source through one registry, filling only empty values
+  ([ADR 0022](../../decisions/0022-automatic-enrichment-sources.md)).
 - **Online descriptions/media (`ENRICHMENT-004`):** opt-in, on-demand online sources (Wikipedia /
   Wikidata / Wikimedia Commons) remain a separate feature building on the generic provenance tables
   introduced by BOTANY-003.

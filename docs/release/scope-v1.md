@@ -123,14 +123,17 @@ recommendation and await an explicit ruling.
 | ID | Work | Note |
 | --- | --- | --- |
 | BOTANY-003 | Local WCVP profile enrichment (`origin_distribution` proposals, catalogue empty-only fill, display-only traits) and generic text-field provenance foundation | Re-scoped 2026-12-05 (Option A) from `post-1.0` to `best-effort`; offline WCVP half (`ENRICHMENT-004` builds online enrichment on the same provenance tables) |
+| ENRICHMENT-005 | Automatic enrichment from a source registry (local WFO and WCVP on identity save, Sources panel, per-record exclusion, per-source switches) | Registered 2026-12-12 (production feedback P7, P8, P16); [ADR 0022](../decisions/0022-automatic-enrichment-sources.md) |
 | ENG-02 | Baseline security headers in the bundled nginx | |
 | ENG-03 | A test that every route requires authentication | Confirmed optional (`best-effort`) by operator decision on 2026-11-22 |
 | ENG-04 | Request identifier logging and an unhandled-error log | Delivered (`best-effort`); activates G-DIAG's logging clause |
+| READ-CACHE-001 | On-device read cache for collection reads, per server and user, cleared on write and sign-out | Registered 2026-12-12 (Phase 2 slice f of `docs/design/mobile-ux-001/phase2-plan.md`) |
 | ENG-06 | A real-browser smoke test on the production images | |
 | FN-02 | Sorting in the Seeds, Sowings and Plants directories | |
 | FN-03 | Watering and feeding Journal kinds | Delivered with `CARE-BULK-001` (migration `20261125_0049_event_care_kinds.py`; evidence in [`care-bulk-001.md`](evidence/care-bulk-001.md)) |
 | FN-04 | Searchable pickers for large reference lists | |
 | FN-07 | PWA installation verified on physical devices | Otherwise labelled experimental |
+| RECORD-DELETE-002 | Previewed cascade deletion of a material record and its dependents, typed confirmation | Registered 2026-12-12 (design approved 2026-12-08); [ADR 0023](../decisions/0023-previewed-cascade-deletion.md) |
 | DOC-06 | Documentation reorganisation and archive | |
 
 ### 4. Deferred to POST-1.0
@@ -315,6 +318,7 @@ functional batch, with these requirements:
 | 2026-11-21 | CUTTING-001, UI-SYSTEM-001 | RC-SEQ-01 resolved: both move from `in_progress` to `implemented`, not `verified`; `verified` requires formal `G-CORE` and `G-UX` acceptance on RC images and operator acceptance. U02 accepted for the non-Preview clauses of `UI-SYSTEM-001 #9` subject to RC `G-UX`; UI-FLICKER-001 observations become `G-UX` measurement items. No class change ([decision record](evidence/uat-operator-feedback-intake.md#operator-decisions-recorded-2026-11-21)) | The release-candidate check blocked protected RC publication on certification that can only happen on RC images | Operator |
 | 2026-12-08 | MOBILE-001, MOBILE-002, MOBILE-003, MOBILE-004, MOBILE-005, BOTANY-003 | MOBILE-001 to MOBILE-005 move from `post-1.0` to `best-effort`, like MOBILE-006, FIELD-CAPTURE-001 and FIELD-OUTBOX-001. BOTANY-003 moves from `post-1.0` to `best-effort` (status `implemented`) after its 2026-12-05 re-scope to local WCVP profile enrichment. QR quick capture (MOBILE-005) and Schedule reminders (MOBILE-004) leave the deferred themes; full offline sync, calendar export and REMINDER-001 stay deferred. No certification requirement is added | All six are delivered on `main` or on the BOTANY-003 branch; the `post-1.0` class contradicted their status (docs audit 2026-12-08) | Operator |
 | 2026-12-04 | API-001 | Decision 4 amended: 1.0 declares a stable subset of `/api/v1` (operations marked `x-florabase-stability: stable`, listed in [public-api.md](../reference/public-api.md)) reached with personal access tokens, under the compatibility rule of [ADR 0021](../decisions/0021-public-api-and-personal-access-tokens.md). Registered with class `best-effort`. No other entry changes | SemVer needs a declared public API; scripts and other tools need a supported way in without the UI | Operator |
+| 2026-12-12 | ENRICHMENT-005 | Registered with class `best-effort`: saving a botanical identity runs every enabled local source (WFO, WCVP) that fills only empty values; doubtful matches wait in Needs review with a plain reason ([ADR 0022](../decisions/0022-automatic-enrichment-sources.md)). No other entry changes; `ENRICHMENT-004` becomes the first online source of the same registry in batch 17d2 | The owner asked for one form that matches every source by itself (production feedback 2026-12-12, P7, P8, P16) | Operator |
 
 ## History
 

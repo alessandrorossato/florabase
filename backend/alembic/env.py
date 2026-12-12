@@ -31,6 +31,7 @@ from florabase.crosses.model import Cross, ExternalParent
 from florabase.cuttings.model import PropagationAttempt, RootingObservation, VegetativeLot
 from florabase.db.base import Base
 from florabase.db.session import database_connect_args
+from florabase.enrichment_sources.model import EnrichmentSourceState
 from florabase.events.model import Event
 from florabase.external_botany.model import ExternalProviderCache, ExternalTaxonLink
 from florabase.field_captures.model import FieldCaptureIdempotency
@@ -94,6 +95,7 @@ assert all(
     for model in (WcvpLink, NativeRangeRevision, NativeRangeProposal, NativeRangeApplication)
 )
 assert WfoLink.__table__.metadata is target_metadata
+assert EnrichmentSourceState.__table__.metadata is target_metadata
 assert MaterialMovement.__table__.metadata is target_metadata
 assert Acquisition.__table__.metadata is target_metadata
 assert AccessionSequence.__table__.metadata is target_metadata

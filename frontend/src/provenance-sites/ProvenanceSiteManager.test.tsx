@@ -212,10 +212,14 @@ test("creates, edits, and deletes a path-aware ProvenanceSite", async () => {
   expect(
     await screen.findByText("Monte Pellegrino ridge was saved."),
   ).toBeInTheDocument();
-  vi.spyOn(window, "confirm").mockReturnValue(true);
   await user.click(screen.getByLabelText("More provenance site actions"));
   await user.click(
     screen.getByRole("button", { name: "Delete provenance site" }),
+  );
+  await user.click(
+    within(screen.getByRole("dialog")).getByRole("button", {
+      name: "Delete provenance site",
+    }),
   );
   expect(
     await screen.findByText("The provenance site was deleted."),
@@ -396,7 +400,6 @@ test("shows zero accuracy and distinguishes delete conflicts from other failures
       return Promise.resolve(response({ detail: "Unavailable" }, 500));
     return Promise.resolve(response([site]));
   });
-  vi.spyOn(window, "confirm").mockReturnValue(true);
   const user = userEvent.setup();
   render(siteManagerElement({ places: [world], csrfToken: "csrf" }));
   await user.click(
@@ -408,6 +411,11 @@ test("shows zero accuracy and distinguishes delete conflicts from other failures
   await user.click(screen.getByLabelText("More provenance site actions"));
   await user.click(
     screen.getByRole("button", { name: "Delete provenance site" }),
+  );
+  await user.click(
+    within(screen.getByRole("dialog")).getByRole("button", {
+      name: "Delete provenance site",
+    }),
   );
   expect(
     await screen.findByText("Florabase could not delete this provenance site."),

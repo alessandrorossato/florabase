@@ -2362,6 +2362,7 @@ export function SowingScreen({
               : name;
           })()}
           recordHref={`#/sowings/${selected.id}`}
+          apiPath={`/api/v1/sowings/${selected.id}`}
           onDelete={() => {
             const token = activeCsrfToken(auth.state);
             if (!token) return Promise.resolve();

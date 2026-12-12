@@ -6,6 +6,7 @@ import { ActionButton } from "../components/Action";
 import { PageHeader } from "../components/ReferenceUI";
 import { Page } from "../components/WorkspaceUI";
 import { TaxonomyRecheckDialog } from "../taxonomy/TaxonomyRecheckDialog";
+import { AutomaticSourcesPanel } from "../enrichment-sources/AutomaticSourcesPanel";
 import { CommonNamesLanguagePanel } from "./CommonNamesLanguagePanel";
 import {
   getSystemReferences,
@@ -240,6 +241,7 @@ export function DataSourcesScreen() {
             </table>
           </div>
         </section>
+        {isAuthenticated && <AutomaticSourcesPanel readOnly={demoReadOnly} />}
         <CommonNamesLanguagePanel />
         <section className="settings-panel" aria-labelledby="sources-standard">
           <h3 id="sources-standard">

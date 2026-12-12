@@ -518,14 +518,71 @@ def _evaluate_existing_wfo_link(
     return "refresh", None, None
 
 
+def _relaxed_wfo_candidate(match: IdentityMatchResult) -> CandidateEvidence | None:
+    """ENRICHMENT-005 rules: a cultivar links to its exact accepted species, and among exact
+    homonyms the single accepted name wins. Anything else still needs review."""
+    wfo = match.wfo
+    if match.disagreements:
+        return None
+    codes = set(wfo.reason_codes)
+    candidate: CandidateEvidence | None = None
+    if wfo.outcome == "review_required" and codes == {"cultivar_species_anchor"}:
+        candidate = wfo.selected_candidate
+    elif wfo.outcome == "ambiguous" and codes <= {
+        "homonym_ambiguity",
+        "authorship_advisory_disambiguation",
+    }:
+        accepted = [
+            item
+            for item in wfo.candidates
+            if item.taxonomic_status.casefold() == "accepted" and item.provider_eligible
+        ]
+        candidate = accepted[0] if len(accepted) == 1 else None
+        # The user's authorship pointed at a different homonym: never relink silently.
+        advisory = wfo.advisory_authorship_candidate_id
+        if candidate is not None and advisory is not None and advisory != candidate.external_id:
+            candidate = None
+    if (
+        candidate is None
+        or candidate.authorship_relation == "mismatch"
+        or candidate.taxonomic_status.casefold() != "accepted"
+        or candidate.match_basis != "exact_literal"
+        or not candidate.provider_eligible
+        or is_synthetic_golden_candidate(candidate)
+    ):
+        return None
+    return candidate
+
+
+def _excluded_sources(database: Session, identity_ids: Sequence[UUID]) -> set[tuple[UUID, str]]:
+    from florabase.enrichment_sources.model import EnrichmentSourceState
+
+    if not identity_ids:
+        return set()
+    return {
+        (row.identity_id, row.source_key)
+        for row in database.execute(
+            select(EnrichmentSourceState.identity_id, EnrichmentSourceState.source_key).where(
+                EnrichmentSourceState.identity_id.in_(identity_ids),
+                EnrichmentSourceState.excluded.is_(True),
+            )
+        )
+    }
+
+
 def preview_recheck(
     database: Session,
     payload: TaxonomyRecheckPreviewRequest,
     wfo_source: WfoSource,
     wcvp_source: WcvpSource | None,
     actor: AuthenticatedActor,
+    *,
+    report_wcvp_review: bool = False,
 ) -> TaxonomyRecheckPreviewResponse:
-    """Compute read-only recheck outcomes and a stateless HMAC confirmation token."""
+    """Compute read-only recheck outcomes and a stateless HMAC confirmation token.
+
+    Sources the owner excluded on a record (ENRICHMENT-005) are left alone.
+    """
     try:
         wfo_metadata = wfo_source.metadata()
     except WfoSourcePreparingError as error:
@@ -630,9 +687,13 @@ def preview_recheck(
     counts = RecheckCounts(total=len(target_rows))
     actions: list[RecheckActionItem] = []
     review_items: list[RecheckReviewItem] = []
+    excluded = _excluded_sources(database, selected_ids)
 
     for identity, _retained in target_rows:
         match = results_by_id[identity.id]
+        if (identity.id, "wfo") in excluded:
+            counts.ok += 1
+            continue
         wfo_link = wfo_links.get(identity.id)
         wcvp_link = wcvp_links.get(identity.id)
 
@@ -671,7 +732,12 @@ def preview_recheck(
                 continue
 
             # WFO is resolved; check WCVP if absent and WCVP v16 is available.
-            if wcvp_link is None and wcvp_available and wcvp_metadata is not None:
+            if (
+                wcvp_link is None
+                and wcvp_available
+                and wcvp_metadata is not None
+                and (identity.id, "wcvp") not in excluded
+            ):
                 v16 = match.wcvp_v16
                 cand = v16.selected_candidate
                 can_link_wcvp = (
@@ -697,7 +763,7 @@ def preview_recheck(
                     isinstance(wfo_link.evidence, dict)
                     and wfo_link.evidence.get("method") == "catalog_selection"
                 )
-                if is_catalog_badge:
+                if is_catalog_badge or report_wcvp_review:
                     wcvp_code, wcvp_sentence, wcvp_hints = _wcvp_review_reason(
                         match, wcvp_metadata.version
                     )
@@ -732,6 +798,9 @@ def preview_recheck(
             and not is_synthetic_golden_candidate(wfo_cand)
             and not match.disagreements
         )
+        if not can_auto_link:
+            wfo_cand = _relaxed_wfo_candidate(match)
+            can_auto_link = wfo_cand is not None
         if can_auto_link and wfo_cand is not None:
             counts.link += 1
             actions.append(

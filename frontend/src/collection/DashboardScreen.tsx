@@ -24,7 +24,13 @@ import {
   targetHref,
   targetLabels,
 } from "../schedule/state";
-import { getDashboard, type DashboardResponse } from "./api";
+import {
+  cachedDashboard,
+  getDashboard,
+  isDashboardResponse,
+  rememberDashboard,
+  type DashboardResponse,
+} from "./api";
 import { useDashboardSearch } from "./DashboardSearch";
 import "./dashboard.css";
 import "./today.css";
@@ -37,20 +43,6 @@ type State =
   | { status: "loading" }
   | { status: "ready"; value: DashboardResponse }
   | { status: "error" };
-
-function isDashboardResponse(value: unknown): value is DashboardResponse {
-  if (typeof value !== "object" || value === null) return false;
-  const candidate = value as Partial<DashboardResponse>;
-  return (
-    candidate.counts !== undefined &&
-    candidate.overview !== undefined &&
-    Array.isArray(candidate.overview.upcoming) &&
-    Array.isArray(candidate.overview.overdue_items) &&
-    Array.isArray(candidate.overview.due_today_items) &&
-    Array.isArray(candidate.overview.next_seven_days_items) &&
-    Array.isArray(candidate.overview.recent_activity)
-  );
-}
 
 /** The operator's local calendar day, written out; it is never a stored fact. */
 function dayLabel(day: string) {
@@ -100,7 +92,10 @@ export function DashboardOverview() {
   const { capability, sessionExpired } = auth;
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
-  const [state, setState] = useState<State>({ status: "loading" });
+  const [state, setState] = useState<State>(() => {
+    const cached = cachedDashboard(capability, localDay());
+    return cached ? { status: "ready", value: cached } : { status: "loading" };
+  });
   const [attempt, setAttempt] = useState(0);
   const [day, setDay] = useState(localDay);
   useEffect(() => {
@@ -120,22 +115,28 @@ export function DashboardOverview() {
         if (!isDashboardResponse(value))
           throw new Error(t("dashboardScreen.invalidDashboardResponse"));
         if (!controller.signal.aborted)
-          setState((current) => ({
-            status: "ready",
-            value: {
+          setState((current) => {
+            // Photos are a random pick: keep the shown ones so a re-read does not reshuffle them.
+            const next = {
               ...value,
               photos:
                 current.status === "ready"
                   ? current.value.photos
                   : value.photos,
-            },
-          }));
+            };
+            rememberDashboard(capability, day, next);
+            return { status: "ready", value: next };
+          });
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted || isExpectedAuthCancellation(error))
           return;
         if (error instanceof ApiError && error.status === 401) sessionExpired();
-        else setState({ status: "error" });
+        // A failed quiet re-read keeps the summary already on screen.
+        else
+          setState((current) =>
+            current.status === "ready" ? current : { status: "error" },
+          );
       });
     return () => {
       controller.abort();

@@ -316,7 +316,7 @@ def test_concurrent_creates_get_distinct_numbers(database_engine: Engine) -> Non
         conn.execute(text(f'CREATE DATABASE "{scratch_db}"'))
     engine = create_engine(scratch_url)
     try:
-        _alembic(engine, "upgrade", HEAD)
+        _alembic(engine, "upgrade", "head")  # the ORM reads every current column
         with Session(engine) as session:
             _template(session, "{year}-{seq:03}")
             session.commit()

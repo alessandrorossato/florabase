@@ -191,19 +191,26 @@ external reference:
 
 ### Fix a mistaken record
 
-If you added a **Plant**, **Plant group**, **Seed lot**, **Sowing**, or **Cutting lot** by mistake
-and nothing depends on it yet (no offspring, moves, journal entries, harvests, crosses, photos,
-scheduled activities, or extra identifications):
+If you added a **Plant**, **Plant group**, **Seed lot**, **Sowing**, or **Cutting lot** by mistake,
+use **Delete permanently**:
 
 1. Open the record's detail page.
 2. Open the **Actions** menu in the header and choose **Delete permanently** (last, after the
    separator).
 3. Confirm in the dialog. Florabase permanently deletes the record and returns you to its list.
 
-If anything depends on the record, Florabase refuses the delete and lists what blocks it. For a
-record created by a reversible propagation or conversion operation, use **Reverse / Undo** on that
-operation instead; otherwise update the record's **Lifecycle status** (for example, `Discarded` or
-`Dead`) to retire it while keeping your history intact.
+If other records depend on it, the dialog first shows everything the delete would remove: the
+records below it (with links), their journal entries, moves, harvests and other history, photo files
+used nowhere else, what is only updated (for example, a cross whose pollen parent becomes unknown,
+or harvest stock that is given back), and acquisitions that are kept with no records left. To go
+ahead, type the record's name shown in the dialog and click **Delete permanently**. If something
+changed meanwhile, Florabase asks you to **Refresh preview** first. At most 100 records can be
+deleted at once.
+
+Deleting cannot be undone. For a record created by a reversible propagation or conversion
+operation, **Reverse / Undo** on that operation is usually better because it gives back what the
+operation used; to retire a record but keep its history, update its **Lifecycle status** (for
+example, `Discarded` or `Dead`).
 
 ## Scheduling and completing activities
 

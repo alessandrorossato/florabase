@@ -9,7 +9,10 @@ import { acquireTestAuth } from "../test/auth";
 import { WorkspaceHome } from "./WorkspaceHome";
 
 const get = vi.hoisted(() => vi.fn());
-vi.mock("../collection/api", () => ({ getDashboard: get }));
+vi.mock("../collection/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../collection/api")>()),
+  getDashboard: get,
+}));
 const native = vi.hoisted(() => vi.fn());
 const origins = vi.hoisted(() => vi.fn());
 const suppliers = vi.hoisted(() => vi.fn());
@@ -190,4 +193,32 @@ test("a failed summary keeps every section usable and can be retried", async () 
   await user.click(screen.getByRole("button", { name: "Retry counts" }));
   expect(screen.queryByText(/Counts could not be loaded/)).toBeNull();
   expect(get).toHaveBeenCalledTimes(2);
+});
+
+test("a revisit paints the last counts at once and re-reads them quietly", async () => {
+  get.mockResolvedValue(summary);
+  show("collection");
+  expect(await screen.findByText("40")).toBeVisible();
+  cleanup();
+  get.mockReturnValue(new Promise(() => undefined));
+  show("collection");
+  // No loading placeholder or late indicator row: the cached summary renders on the first paint.
+  expect(screen.getByText("40")).toBeVisible();
+  expect(screen.queryByText("Loading count…")).toBeNull();
+  expect(
+    screen.getByRole("heading", { name: /Across Collection/ }),
+  ).toBeVisible();
+  expect(get).toHaveBeenCalledTimes(2);
+});
+
+test("another session never sees the previous session's counts", async () => {
+  get.mockResolvedValue(summary);
+  show("collection");
+  expect(await screen.findByText("40")).toBeVisible();
+  cleanup();
+  auth = (await acquireTestAuth()).auth;
+  get.mockReturnValue(new Promise(() => undefined));
+  show("collection");
+  expect(screen.queryByText("40")).toBeNull();
+  expect(screen.getAllByText("Loading count…").length).toBeGreaterThan(0);
 });

@@ -39,27 +39,48 @@ test("Data sources lists each external reference with its access rule and the pl
   ).toBeVisible();
 });
 
+/** System references answer; the automatic-sources panel gets an empty list. */
+function mockReferences(response: () => Response) {
+  return vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+    const url =
+      typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.toString()
+          : input.url;
+    return Promise.resolve(
+      url.includes("/api/v1/enrichment-sources")
+        ? new Response("[]", {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          })
+        : response(),
+    );
+  });
+}
+
 test("Data sources renders read-only reference index status when authenticated", async () => {
   const { auth } = await acquireTestAuth();
-  vi.spyOn(globalThis, "fetch").mockResolvedValue(
-    new Response(
-      JSON.stringify({
-        mode: "auto",
-        wfo: {
-          state: "preparing",
-          status: "preparing",
-          reason: null,
-          available: false,
-        },
-        wcvp_v16: {
-          state: "failed",
-          status: "failed: disk",
-          reason: "disk",
-          available: false,
-        },
-      }),
-      { status: 200, headers: { "Content-Type": "application/json" } },
-    ),
+  mockReferences(
+    () =>
+      new Response(
+        JSON.stringify({
+          mode: "auto",
+          wfo: {
+            state: "preparing",
+            status: "preparing",
+            reason: null,
+            available: false,
+          },
+          wcvp_v16: {
+            state: "failed",
+            status: "failed: disk",
+            reason: "disk",
+            available: false,
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
   );
 
   render(
@@ -80,25 +101,26 @@ test("Data sources renders read-only reference index status when authenticated",
 
 test("Data sources reports ready (setup off) and error states cleanly", async () => {
   const { auth } = await acquireTestAuth();
-  vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-    new Response(
-      JSON.stringify({
-        mode: "off",
-        wfo: {
-          state: "ready",
-          status: "ready (setup off)",
-          reason: null,
-          available: true,
-        },
-        wcvp_v16: {
-          state: "manual",
-          status: "manual",
-          reason: null,
-          available: true,
-        },
-      }),
-      { status: 200, headers: { "Content-Type": "application/json" } },
-    ),
+  mockReferences(
+    () =>
+      new Response(
+        JSON.stringify({
+          mode: "off",
+          wfo: {
+            state: "ready",
+            status: "ready (setup off)",
+            reason: null,
+            available: true,
+          },
+          wcvp_v16: {
+            state: "manual",
+            status: "manual",
+            reason: null,
+            available: true,
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
   );
 
   const { unmount } = render(
@@ -117,9 +139,7 @@ test("Data sources reports ready (setup off) and error states cleanly", async ()
   expect(within(statusRegion).getByText("off")).toBeVisible();
   unmount();
 
-  vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-    new Response("error", { status: 503 }),
-  );
+  mockReferences(() => new Response("error", { status: 503 }));
   render(
     <AuthContext.Provider value={auth}>
       <DataSourcesScreen />
