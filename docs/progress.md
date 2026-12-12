@@ -17,7 +17,8 @@
   devices' changes appear one visit late. Frontend-only, no migration.
 - Independent review (`claude-review-17d-cache`): FAIL on the native sign-out purge, plus regex,
   quota and auth-fence findings; all fixed with tests. Not changed: any `TypeError` still counts
-  as a network failure (nit).
+  as a network failure (nit). Re-review: a full storage no longer turns a successful read into
+  a failure.
 - Checks: ESLint, Prettier, `tsc -b`, Vitest `src/cache` + `src/auth` + `App.test.tsx` (151 passed),
   full `make check` EXIT 0 (1911 frontend tests). Batch FULL pending.
 

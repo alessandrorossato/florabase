@@ -118,4 +118,15 @@ describe("READ-CACHE-001 read cache", () => {
       ),
     ).rejects.toBe(ended);
   });
+  it("still answers a successful read when storage is full", async () => {
+    const full = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new DOMException("full", "QuotaExceededError");
+      });
+    await expect(
+      cachedRead(SCOPE_A, PATH, () => Promise.resolve(["new"])),
+    ).resolves.toEqual(["new"]);
+    full.mockRestore();
+  });
 });

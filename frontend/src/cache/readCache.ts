@@ -131,7 +131,11 @@ export async function cachedRead<T>(
   stillAllowed: () => void = () => undefined,
 ): Promise<T> {
   const network = load().then((body) => {
-    writeCached(scope, path, body);
+    try {
+      writeCached(scope, path, body);
+    } catch {
+      // A full storage never turns a successful read into a failure.
+    }
     return body;
   });
   const cached = readCached(scope, path);
