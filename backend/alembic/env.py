@@ -13,7 +13,12 @@ from florabase.botanical_identities.model import (
     BotanicalIdentityName,
     BotanicalIdentityReconciliation,
 )
-from florabase.botanical_profiles.model import BotanicalProfile, BotanicalProfileNativeRange
+from florabase.botanical_profiles.model import (
+    BotanicalProfile,
+    BotanicalProfileFieldApplication,
+    BotanicalProfileFieldAttribution,
+    BotanicalProfileNativeRange,
+)
 from florabase.collection_photos.model import (
     CollectionPrimaryPhoto,
     ExternalImageReference,
@@ -82,6 +87,8 @@ assert ExternalImageReference.__table__.metadata is target_metadata
 assert CollectionPrimaryPhoto.__table__.metadata is target_metadata
 assert BotanicalProfile.__table__.metadata is target_metadata
 assert BotanicalProfileNativeRange.__table__.metadata is target_metadata
+assert BotanicalProfileFieldApplication.__table__.metadata is target_metadata
+assert BotanicalProfileFieldAttribution.__table__.metadata is target_metadata
 assert all(
     model.__table__.metadata is target_metadata
     for model in (WcvpLink, NativeRangeRevision, NativeRangeProposal, NativeRangeApplication)

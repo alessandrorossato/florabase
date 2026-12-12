@@ -17,6 +17,7 @@ from typing import Literal
 
 from florabase.core.reference_index import DEFAULT_DOWNLOAD_MAX_SECONDS
 from florabase.native_range_enrichment import snapshot as wcvp_snapshot
+from florabase.native_range_enrichment.source import read_legacy_v1_metadata
 from florabase.reference_setup.lock import (
     STAGING_PREFIX,
     DiskUsageFn,
@@ -80,10 +81,19 @@ def _provision_wfo_staged(state_dir: Path, staging_dir: Path, max_seconds: float
 
 
 def _provision_wcvp_v16_staged(state_dir: Path, staging_dir: Path, max_seconds: float) -> None:
+    # Preserve retrieved_at when upgrading a legacy v1 index of the exact same release so
+    # existing confirmed WcvpLink rows remain valid without re-confirming.
+    legacy_metadata = read_legacy_v1_metadata(managed_wcvp_v16_path(state_dir), "16")
     staged_bundle = staging_dir / WCVP_V16_DIRNAME
     staged_bundle.mkdir(mode=0o700)
     staged_index = staged_bundle / WCVP_V16_FILENAME
-    wcvp_snapshot.download(staged_index, "16", staging_dir=staging_dir, max_seconds=max_seconds)
+    wcvp_snapshot.download(
+        staged_index,
+        "16",
+        staging_dir=staging_dir,
+        max_seconds=max_seconds,
+        retrieved_at=legacy_metadata.retrieved_at if legacy_metadata is not None else None,
+    )
     # publish_index leaves a per-destination .lock file; drop it before publishing the bundle.
     (staged_bundle / f"{WCVP_V16_FILENAME}.lock").unlink(missing_ok=True)
     _write_seal_file(staged_index)

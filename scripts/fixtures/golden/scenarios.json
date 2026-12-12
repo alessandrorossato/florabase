@@ -74,10 +74,10 @@
           "provenance.without_coordinates": 1
         },
         "baseline": {
-          "schema_revision": "20261208_0056",
+          "schema_revision": "20261208_0057",
           "volume": 12,
           "plan_sha256": "5afd6ffe46fce10ac62b1ef1233c9944d8c206bef9d407ce4396b5e6ce64b0d7",
-          "canonical_sha256": "59d947faa091517b5c915493d2d2c9ac5f799c65821db1547e48c78c71dbabbd",
+          "canonical_sha256": "39d8d57e96e801b1f40b2680de045c0eced04e916fcd1618039d0efdb257b588",
           "media_files": 3,
           "media_sha256": "d3583210516d857e6f7c8c8c78a2c3e051d8fe31d001bb0f420c226bc5b39f6e",
           "scenario_keys_sha256": "e7d0d666d58604b23a8d3a8d8cd661b839265743501ad742225c3998a9ec7ffa",
@@ -115,6 +115,14 @@
               "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
             },
             "botanical_identity_reconciliations": {
+              "rows": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "botanical_profile_field_applications": {
+              "rows": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "botanical_profile_field_attributions": {
               "rows": 0,
               "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
             },
@@ -426,10 +434,10 @@
           "taxonomy.unresolved": 84
         },
         "baseline": {
-          "schema_revision": "20261208_0056",
+          "schema_revision": "20261208_0057",
           "volume": 420,
           "plan_sha256": "8a1da67623c1f9c77071cf39e9bd0346a72483fa2a71cf5f1438877eb81c8c3f",
-          "canonical_sha256": "b194f67e6dac1531e736be0e880f23e71fa4a0c4a22411878f3fcca504b45af9",
+          "canonical_sha256": "43bd26f5b82bd0c6e96dfd3859991146a24d171146499db649f6122ee5dfa871",
           "media_files": 34,
           "media_sha256": "50894e8a2283bf88349875824e1d3615d70d15be2ff43f708038c72a715afb93",
           "scenario_keys_sha256": "f72fe62a3ec0bc139a4f6d18ba730e5218467d8a8fc98699214b38cfc5001971",
@@ -452,7 +460,7 @@
             },
             "botanical_identities": {
               "rows": 115,
-              "sha256": "ed3e85b1dfb488df423b77f08bf7b0bfb671b12211d505aa8bf9f4539c36fadf"
+              "sha256": "a69ebbe5ad2ff47f5211d96db8d232207bd07a35e67de048783adae1df2a1fec"
             },
             "botanical_identity_common_names": {
               "rows": 93,
@@ -469,6 +477,14 @@
             "botanical_identity_reconciliations": {
               "rows": 1,
               "sha256": "34ff3ece7ed66981571c43f37e2104887a222e7e6b9c94def2f61bbffab068d0"
+            },
+            "botanical_profile_field_applications": {
+              "rows": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "botanical_profile_field_attributions": {
+              "rows": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
             },
             "botanical_profile_native_ranges": {
               "rows": 32,

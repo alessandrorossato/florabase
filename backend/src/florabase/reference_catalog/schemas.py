@@ -37,6 +37,14 @@ BulkNativeRangeStatus = Literal[
     "not_applicable",
     "failed",
 ]
+BulkOriginDistributionStatus = Literal[
+    "applied",
+    "skipped_by_option",
+    "skipped_non_empty",
+    "not_available",
+    "not_applicable",
+    "failed",
+]
 
 
 class CatalogTaxonRow(BaseModel):
@@ -99,6 +107,7 @@ class BulkCatalogAddEntry(BaseModel):
     wcvp_classifier_outcome: ProviderOutcomeKind | None = None
     wcvp_reason_codes: list[str] = Field(default_factory=list)
     native_range_status: BulkNativeRangeStatus
+    origin_distribution_status: BulkOriginDistributionStatus = "not_applicable"
     applied_place_count: int = 0
     error_code: str | None = None
     message: str | None = None

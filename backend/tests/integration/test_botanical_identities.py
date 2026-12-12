@@ -121,6 +121,8 @@ def test_schema_uses_native_types_named_constraints_and_only_one_botanical_table
         "botanical_identity_names",
         "botanical_identity_reconciliations",
         "botanical_profiles",
+        "botanical_profile_field_applications",
+        "botanical_profile_field_attributions",
         "botanical_profile_native_ranges",
         "collection_primary_photos",
         "crosses",

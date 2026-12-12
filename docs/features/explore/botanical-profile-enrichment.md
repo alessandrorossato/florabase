@@ -1,55 +1,72 @@
-# Controlled BotanicalProfile text enrichment — approved, blocked
+# Local WCVP BotanicalProfile enrichment & text-field provenance (`BOTANY-003`)
 
-> Summary: Controlled BotanicalProfile text enrichment contract — approved, blocked on source gate (BOTANY-003).
+> Summary: Local Kew WCVP profile enrichment (`origin_distribution`, display-only traits) and generic text-field provenance foundation (`BOTANY-003`).
 
-BOTANY-003 remains **planned**. The [2026-10-09 source decisions](botanical-profile-enrichment-sources.md)
-confirm WCVP geographic text eligibility, reproduce the WFO / Flora of China TLS blocker, and approve
-only three exact Kew SEPASAL / Flora Zambesiaca descriptions. Those three records are insufficient
-coverage for general description enrichment. No text proposal API, Apply, provenance persistence or
-enrichment UI has been implemented.
+BOTANY-003 is **implemented** (`best-effort`) as the offline half of Option A decided on
+2026-12-05 (see [source decisions](botanical-profile-enrichment-sources.md)). It performs **zero
+runtime network calls** and builds the generic text-field provenance foundation that future opt-in
+online enrichment (`ENRICHMENT-004`) reuses without adding new tables.
 
-Canonical BotanicalProfile still has five optional sections: description, origin_distribution,
-cultivation, uses and warnings. Source evidence must remain separate from those canonical fields.
-ENRICHMENT-001 owns structured native ranges; BOTANY-003 must never derive them from prose or
-create distribution prose from source assertions or drawing geometry.
+## Local WCVP index v2
 
-The complete [approved contract](../../archive/BOTANY-003/botany-003-audit.md#31-approved-productsource-decision) remains:
+- `native_range_enrichment/snapshot.py` stores three additional `TEXT NOT NULL` columns on `taxa`
+  (`geographic_area`, `lifeform_description`, `climate_description`; empty string allowed) for both
+  reviewed releases (`v16` default, `v15` manual CLI) and updates the frozen `SCHEMA` contract in
+  `native_range_enrichment/source.py`.
+- `Taxon` fields remain unchanged so existing PostgreSQL `wcvp_links.taxon` and
+  `native_range_proposals.evidence` rows stay valid and non-stale after upgrading the index.
+- On upgrade of an existing `FLORABASE_REFERENCES_SETUP=auto` installation, `reference_setup`
+  detects the schema mismatch, marks `wcvp_v16` as `preparing` (while `WcvpSource._connect()`
+  raises `SourcePreparingError` instead of a generic error), downloads the pinned ~88 MB `wcvp.zip`
+  once, builds and seals the v2 index (~933 MiB / 978,141,184 bytes), and swaps the bundle
+  atomically. Manual/`off` setups (v15 or v16) can rebuild in place via the snapshot CLI, which
+  recognizes the hardened `LEGACY_SCHEMA_V1` layout for the exact same release.
 
-- Only the three source records explicitly allowlisted in the [source decision](botanical-profile-enrichment-sources.md)
-  currently have description source GO. WFO / Flora of China still requires secure acquisition and
-  current source verification before use. Kew WCVP geographic_area proposes origin_distribution.
-  Every source requires exact reviewed provider identity and retained source, version, retrieval,
-  checksum, element license and reference. Multiple descriptions stay separate; the three SEPASAL
-  records are not sufficient coverage for broad BOTANY-003 implementation.
-- Explicit retrieval freezes proposals against current canonical fields; it never writes profile
-  content or creates an empty profile. Optional missing source data never prevents normal startup,
-  identity creation, manual editing, native ranges or collection workflows.
-- Review shows Current, Proposed, Source/version, attribution and field-specific action. Populated
-  fields default to Keep current and require concrete Replace confirmation. Empty fields still
-  require explicit Apply. Apply all available may select only displayed empty-field proposals;
-  nonempty replacements require separate explicit intent. Identical value/source evidence is no change.
-- Immutable typed applications retain field, previous/applied values, provider/dataset/version,
-  exact taxon/reference, license/citation, retrieval/application times, actor where available and
-  destination revision. Each field has an explicit current application association. Manual change
-  clears only that field's association; unrelated edits preserve it and history never changes.
-- Field-level monotonic destination revisions must cover all canonical writers, deletion/recreation
-  and edit-and-restore. Locked Apply rechecks source/link/identity/destination and rejects stale
-  selections atomically; concurrent Apply must retain exactly one application. No prose merging.
-- Reprovisioning or source updates never reinterpret an old proposal or edit applied text. Link
-  changes, source removal and manual edits preserve immutable historical evidence. The future exact
-  frozen-source Apply policy must be documented separately from ENRICHMENT-001's range policy.
-- After successful identity creation, offer an optional Review botanical information step and Skip
-  for now. The identity already exists regardless of source failure. Existing identities expose
-  Check trusted sources for explicit later retrieval. These entry points remain unimplemented.
-- Authenticated reads; owner/Origin/CSRF-protected writes; fixed official provisioning only, no
-  arbitrary fetch. Validate download size/time/checksum, archive members/decompression/paths,
-  encoding/schema/IDs/references, markup conversion and the existing 20,000-character limit.
-- A new Alembic migration is required for text evidence/revisions. Current head remains 0039;
-  0040 is the next available sequence, not a migration created by this audit. Populated downgrade
-  must refuse loss of meaningful source evidence. Startup never migrates or downloads source data.
-- Review stacks Current/Proposed/source/actions on mobile, labels choices, provides readable long
-  text and attribution, and focuses useful conflict feedback. Validate 1440×844, 1024×844, 390×844.
+## Origin & distribution proposals and catalogue auto-fill
 
-Cultivation, uses and warnings remain manual pending the [separate source audit](botanical-knowledge-source-audit.md)
-and a future reviewed increment. Automatic refresh, taxonomy, phylogeny and broad visual redesign
-remain outside BOTANY-003. The [blocked handoff](../../archive/BOTANY-003/botany-003-handoff.md) records what actually ran.
+- `GET /api/v1/botanical-identities/{id}/profile/enrichment/wcvp` reads the confirmed `WcvpLink`'s
+  release (`v16` or `v15`), resolves synonym links to the accepted taxon, and returns:
+  - Display-only **Reference traits** (`lifeform_description`, `climate_description`) with Kew WCVP
+    and CC BY 3.0 links (never written to PostgreSQL; hidden when WCVP is unavailable, unlinked, or
+    both values are empty; remains visible in `FLORABASE_DEMO_READONLY`).
+  - Live `origin_distribution` proposal (`status`: `available`, `unchanged`, or `not_available`
+    when `geographic_area` is empty — never "absent").
+- `POST /api/v1/botanical-identities/{id}/profile/enrichment/apply` (owner-only, CSRF-protected,
+  refused in demo read-only) validates `expected_current_hash`, `expected_link_version`,
+  `expected_source_record_id`, `expected_source_checksum`, and `action` (`apply` for empty,
+  `replace` for populated) under `SELECT ... FOR UPDATE`, returning `409 Conflict`
+  (`profile_enrichment_stale`) on drift. **Keep** closes the review dialog without writing.
+- In `POST /api/v1/botanical-identities/from-catalog` ([ADR 0016 amendment](../../decisions/0016-catalog-auto-enrichment.md#amendment-2026-12-05--empty-only-origin_distribution-auto-fill-botany-003)),
+  when WCVP is `auto_eligible` and the bulk option (**Fill from local reference data**, API field
+  `apply_native_range`) is enabled, empty `origin_distribution` is filled inside an inner savepoint
+  with identical provenance.
+
+## Generic text-field provenance foundation
+
+Migration `20261208_0057_profile_field_provenance.py` introduces two tables generic across all five
+profile text fields (`description`, `origin_distribution`, `cultivation`, `uses`, `warnings`):
+
+1. **`botanical_profile_field_applications`** (immutable, `BEFORE UPDATE OR DELETE` trigger,
+   `botanical_identity_id` `ON DELETE RESTRICT`): records `field`, `provider` (`CHECK ('wcvp')`
+   now; `ENRICHMENT-004` extends to `'wikipedia'`), `source_record_id`, `source_version`,
+   `source_checksum`, `retrieved_at`, `applied_at`, `applied_value_hash`, `previous_value_hash`,
+   `action` (`apply`/`replace`), `licence_label`, `licence_url`, `attribution_text`, `source_url`,
+   `language`, and `applied_by_user_id`. Blocks identity deletion with `409` like
+   `native_range_applications`.
+2. **`botanical_profile_field_attributions`** (mutable current state, PK
+   `(botanical_identity_id, field)`, FK `botanical_profiles` `ON DELETE CASCADE`): points to
+   `application_id` with `modified` boolean.
+   - Manual edits via `PUT /profile` keep the attribution and recompute `modified` against
+     `applied_value_hash` (reverting to the exact original applied text clears `modified`).
+   - Clearing a field removes its attribution row while retaining immutable application history.
+   - Explicitly choosing **Replace with my own text** (`clear_attribution_fields`) removes the
+     attribution only if the submitted text hash differs from `applied_value_hash` (`422`
+     `profile_attribution_verbatim_clear` otherwise).
+   - Duplicate-identity merge copies active attributions for any copied profile fields onto the
+     survivor while preserving immutable applications on the retired tombstone.
+   - Both tables are exported in full data export (`data_export/registry.py`) so licence and
+     attribution notices accompany exported profile text.
+
+Cultivation, uses, and warnings remain manual (`BOTANY-004`), online sources remain separate
+(`ENRICHMENT-004`), and automatic refresh/bulk collection enrichment remain deferred
+(`ENRICHMENT-002`, `ENRICHMENT-003`).

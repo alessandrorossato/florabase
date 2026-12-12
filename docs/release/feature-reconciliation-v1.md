@@ -102,7 +102,7 @@ operator can close them with a one-line acceptance record.
 | PROFILE-001 | `verified` | 1.0 baseline | progress.md mentions only (1) |  |
 | PROFILE-002 | `verified` | 1.0 baseline | progress.md mentions only (1) |  |
 | BOTANY-002 | `verified` | 1.0 baseline | progress.md:3980 |  |
-| BOTANY-003 | `planned` | POST-1.0 | progress.md:1439, 2467, 2497, 2524 · `botany-003-audit.md`; `botany-003-handoff.md` | SOURCE_BLOCKED (`botanical-profile-enrichment-sources.md`). |
+| BOTANY-003 | `implemented` | Best-effort | `botany-003-audit.md`; re-scoped 2026-12-05 | Re-scoped to local WCVP `origin_distribution` proposals, catalogue empty-only fill, display-only traits, and generic text-field provenance foundation (`best-effort`, Option A). |
 | SUPPLIER-001 | `verified` | 1.0 baseline | no progress.md record |  |
 | LOCATION-001 | `verified` | 1.0 baseline | no progress.md record |  |
 | GEOGRAPHY-001 | `verified` | 1.0 baseline | progress.md mentions only (2) |  |

@@ -28,6 +28,58 @@
 - Checks: `make test-verification-impact`, `make workflow-check` (includes the Dependabot policy),
   `make doc-links`, `python3 scripts/check-features.py`. The workflow itself first runs on the batch PR.
 
+## 2026-12-08 — Local WCVP profile enrichment and text-field provenance foundation (`BOTANY-003`)
+
+- On `feat/botany-003` rebased onto `origin/main` `15dcb2c4` (writer `neon-botany-003`; one Alembic
+  migration `20261208_0057_profile_field_provenance.py`; zero runtime network calls; `BOTANY-003`
+  re-scoped in `docs/features.json` as `implemented` and moved to `best-effort` in
+  `docs/release/scope-v1.json`; amended [ADR 0016](decisions/0016-catalog-auto-enrichment.md)).
+- Local WCVP index v2 & upgrade path (`backend/src/florabase/native_range_enrichment/{source,snapshot}.py`,
+  `reference_setup/{state,worker}.py`):
+  - Extended `taxa` in the WCVP SQLite contract (`SCHEMA`, both v16 and v15) with `geographic_area`,
+    `lifeform_description`, and `climate_description` while keeping `Taxon` unchanged so existing
+    PostgreSQL `wcvp_links` and `native_range_proposals` JSONB stay valid.
+  - Added `WcvpSource.profile_facts(external_id)` with synonym-to-accepted resolution,
+    `SourcePreparingError` during managed v16 rebuild of a legacy v1 index, legacy-v1 in-place
+    CLI overwrite in `check_destination()` (both v15 and v16), and `retrieved_at` carryover when
+    replacing a legacy-v1 index of the exact same release and archive checksum so existing confirmed
+    `WcvpLink` rows stay valid without re-confirming.
+  - Measured real WCVP v16 v2 index from pinned `wcvp.zip`: archive `88,179,649` bytes, index
+    `978,141,184` bytes (`WCVP_V16_EXPECTED_INDEX_BYTES = 980_000_000`), build `25.5 s` (`52.9 s`
+    total with download on desktop). Documented automatic and manual/CLI upgrade paths in
+    `CHANGELOG.md` and `docs/user-guide/reference-data.md`.
+- Generic profile text-field provenance & WCVP enrichment (`backend/src/florabase/botanical_profiles/`,
+  `botanical_identities/{service,reconciliation}.py`, `reference_catalog/{schemas,bulk,api}.py`,
+  `data_export/registry.py`, `backend/alembic/versions/20261208_0057_profile_field_provenance.py`):
+  - Added immutable `botanical_profile_field_applications` (with `guard_profile_field_application`
+    `BEFORE UPDATE OR DELETE` trigger, `provider IN ('wcvp')` allowlist, `VARCHAR(2048)` URLs, and
+    trimmed/control-char length constraints) and current-state `botanical_profile_field_attributions`
+    (with `modified` recomputed via canonical `hash_profile_text()` on every PUT, `422`
+    `profile_attribution_verbatim_clear` on verbatim clear, `409` stale check on Apply, identity
+    delete guard, duplicate-identity merge propagation, and `data_export` registration + reviewed
+    columns).
+  - Added `GET /api/v1/botanical-identities/{id}/profile/enrichment/wcvp` (preview `origin_distribution`
+    proposal + display-only `lifeform` / `climate` traits read at request time without persisting in
+    PostgreSQL) and `POST /api/v1/botanical-identities/{id}/profile/enrichment/apply` (owner-only,
+    CSRF + `FLORABASE_DEMO_READONLY` guarded).
+  - Extended `POST /api/v1/botanical-identities/from-catalog` (`apply_native_range` reused under UI
+    label **Fill from local reference data**) to fill `origin_distribution` when empty inside an
+    inner savepoint, reporting per-row `origin_distribution_status`.
+- Frontend & i18n (`frontend/src/botanical-profiles/`, `reference-catalog/ReferenceCatalogScreen.tsx`,
+  `i18n/locales/en/{botanicalProfiles,referenceCatalog}.json`):
+  - Added `ProfileFieldAttributionLine`, responsive 390 px `WcvpOriginProposalDialog` (`TaskDialog`),
+    display-only **Reference traits** block (visible in demo read-only, hidden when unlinked or
+    unavailable), and **Replace with my own text** pre-save clear + undo in `BotanicalProfilePanel`.
+  - Updated `backend/openapi.json`, `frontend/src/api/schema.d.ts`, `scripts/verification-impact.json`,
+    and refreshed golden dataset baselines (`smoke` and `comprehensive`) for `20261208_0057`.
+- Completed by writer `claude-botany-003` after a 2026-12-09 operator takeover: unit test for the
+  enrichment write path, Replace guards and empty-only fill (unit coverage 90.10%, gate 90%); docs-only
+  scope record (MOBILE-001..005 and BOTANY-003 `post-1.0` -> `best-effort`, `scope-v1.md` section 4
+  deferred list, roadmap "Delivered since" table). No `THIRD-PARTY-NOTICES.md` change: BOTANY-003
+  reads only the already-listed Kew WCVP index.
+- Checks run: unit suite (1676 passed, 4 skipped), `ruff check`, `ruff format --check`, `mypy`,
+  `scripts/check-features.py`, `scripts/check-doc-links.py`. Canonical FULL still pending.
+
 ## 2026-12-08 — Batch 17a integration (`ci/batch-17a`, beta.14)
 
 - Integrated three reviewed sources on `origin/main` `b7f497b5`, in merge order: NAMES-001 +
