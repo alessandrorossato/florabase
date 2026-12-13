@@ -1648,10 +1648,9 @@ test.each([false, true])(
     const user = fromDashboard ? userEvent.setup() : await openSowings();
     if (fromDashboard) {
       render(<App />);
-      await user.click(
-        await screen.findByRole("button", { name: "New record" }),
-      );
-      await user.click(screen.getByRole("link", { name: "New sowing" }));
+      await screen.findByRole("heading", { name: "Today" });
+      await user.click(screen.getByRole("button", { name: "Collection" }));
+      await user.click(await screen.findByRole("link", { name: "New sowing" }));
     } else await user.click(screen.getByRole("button", { name: "New sowing" }));
     await screen.findByRole("heading", { name: "Record Sowing" });
     expect(window.location.hash).toBe("#/sowings?action=create");

@@ -2,6 +2,7 @@ import { PageHeader } from "../components/ReferenceUI";
 import { Page } from "../components/WorkspaceUI";
 import { workspaces } from "../shell/navigation";
 import { sectionDescriptions } from "../shell/sectionDescriptions";
+import { useReleaseDocs } from "./releaseDocs";
 import "./settings.css";
 import { getT } from "../i18n";
 import { settingsCatalog } from "../i18n/catalogs/settings";
@@ -9,6 +10,7 @@ const t = getT(settingsCatalog);
 
 /** Settings → Help: what each workspace and page is for, built from the navigation itself. */
 export function HelpScreen() {
+  const { blobBase, tag } = useReleaseDocs();
   return (
     <Page className="settings-workspace" titleId="help-heading">
       <PageHeader
@@ -18,6 +20,19 @@ export function HelpScreen() {
         description={t("helpScreen.whatEachPartOfFlorabase")}
       />
       <div className="settings-content help-content">
+        <section className="settings-panel" aria-labelledby="help-user-guide">
+          <h3 id="help-user-guide">{t("helpScreen.userGuideHeading")}</h3>
+          <p>{t("helpScreen.userGuideDescription")}</p>
+          <p>
+            <a
+              href={`${blobBase}/docs/user-guide/README.md`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t("helpScreen.userGuideLink", { tag })}
+            </a>
+          </p>
+        </section>
         <section className="settings-panel" aria-labelledby="help-concepts">
           <h3 id="help-concepts">{t("helpScreen.keyIdeas")}</h3>
           <dl className="help-concepts">

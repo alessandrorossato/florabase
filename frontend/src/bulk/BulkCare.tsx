@@ -5,9 +5,12 @@ import {
   isExpectedAuthCancellation,
 } from "../auth/api";
 import { useAuth } from "../auth/context";
+import { BottomSheet } from "../components/BottomSheet";
 import { FieldLabel } from "../components/FieldLabel";
 import { TaskDialog } from "../components/TaskDialog";
+import { usePhoneWidth } from "../components/usePhoneWidth";
 import { OccurrenceDateChoice } from "../events/OccurrenceDateChoice";
+import "./bulk-phone.css";
 import { localDay } from "../schedule/calendar";
 import type { PartialDate } from "../seed-lots/api";
 import { hasDateDraft, invalidDateControls } from "../seed-lots/dateControls";
@@ -196,6 +199,238 @@ export function BulkCareDialog({
   }
 
   const skippedRows = preview?.rows.filter((row) => row.status === "skipped");
+  const phone = usePhoneWidth();
+  const formId = useId();
+
+  const actions = (
+    <div className="form-actions">
+      <button
+        type="button"
+        className="button--secondary"
+        disabled={busy !== null}
+        onClick={onClose}
+      >
+        {t("bulkCare.cancel")}
+      </button>
+      {!preview ? (
+        <button
+          type="submit"
+          form={phone ? formId : undefined}
+          disabled={busy !== null || !token}
+        >
+          {busy === "preview"
+            ? t("bulkCare.checkingTargets")
+            : t("bulkCare.previewCareLog")}
+        </button>
+      ) : (
+        <>
+          <button
+            type="button"
+            className="button--secondary"
+            disabled={busy !== null}
+            onClick={() => {
+              setPreview(null);
+              setError("");
+              setStale(false);
+            }}
+          >
+            {t("bulkCare.editDetails")}
+          </button>
+          <button
+            type="submit"
+            form={phone ? formId : undefined}
+            disabled={busy !== null || !preview.can_apply || stale || !token}
+          >
+            {busy === "apply"
+              ? t("bulkCare.logging")
+              : t("bulkCare.logFor", {
+                  log_count: String(preview.log_count),
+                })}
+          </button>
+        </>
+      )}
+    </div>
+  );
+
+  const formBody = (
+    <form
+      id={formId}
+      className="bulk-move-form"
+      style={{ display: "grid", gap: "0.75rem" }}
+      ref={formRef}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (preview?.can_apply && !stale) void runApply();
+        else void runPreview();
+      }}
+    >
+      <div className="field">
+        {phone ? (
+          <fieldset className="bulk-care-fieldset">
+            <legend id={kindId}>{t("bulkCare.careType")}</legend>
+            <div
+              className="bulk-care-chips"
+              role="group"
+              aria-labelledby={kindId}
+            >
+              {bulkCareKinds.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="bulk-care-chip"
+                  aria-pressed={kind === item.id}
+                  disabled={busy !== null}
+                  onClick={() => {
+                    setKind(item.id);
+                    setPreview(null);
+                    setError("");
+                    setStale(false);
+                  }}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <p className="field-help">{t("bulkCare.otherEventsHint")}</p>
+          </fieldset>
+        ) : (
+          <>
+            <FieldLabel required htmlFor={kindId}>
+              {t("bulkCare.careType")}
+            </FieldLabel>
+            <select
+              id={kindId}
+              value={kind}
+              disabled={busy !== null}
+              onChange={(event) => {
+                setKind(event.currentTarget.value as BulkCareEventKind);
+                setPreview(null);
+                setError("");
+                setStale(false);
+              }}
+            >
+              {bulkCareKinds.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
+      </div>
+
+      {targets.mode === "location" && (
+        <label htmlFor={sublocationsId} className="checkbox-label">
+          <input
+            id={sublocationsId}
+            type="checkbox"
+            checked={includeSublocations}
+            disabled={busy !== null}
+            onChange={(event) => {
+              setIncludeSublocations(event.currentTarget.checked);
+              setPreview(null);
+              setError("");
+              setStale(false);
+            }}
+          />
+          {t("bulkCare.includeSubLocations")}
+        </label>
+      )}
+
+      <OccurrenceDateChoice
+        id={dateId}
+        value={occurredOn}
+        disabled={busy !== null}
+        initialChoice="today"
+        onChange={(next) => {
+          setOccurredOn(next);
+          setPreview(null);
+          setError("");
+        }}
+      />
+
+      <div className="field">
+        <FieldLabel htmlFor={notesId}>{t("bulkCare.notes")}</FieldLabel>
+        <textarea
+          id={notesId}
+          rows={2}
+          maxLength={20_000}
+          disabled={busy !== null}
+          value={notes}
+          placeholder={t("bulkCare.optionalProductDoseOrCare")}
+          onChange={(event) => {
+            setNotes(event.currentTarget.value);
+            setPreview(null);
+            setError("");
+          }}
+        />
+      </div>
+
+      {error && (
+        <div id={errorId} className="notice notice--error" role="alert">
+          <p>{error}</p>
+          {stale && (
+            <button
+              type="button"
+              className="button--secondary"
+              disabled={busy !== null}
+              onClick={() => void runPreview()}
+            >
+              {t("bulkCare.refreshPreview")}
+            </button>
+          )}
+        </div>
+      )}
+
+      {preview && (
+        <section
+          className="bulk-preview"
+          aria-label={t("bulkCare.careLogPreview")}
+          aria-live="polite"
+        >
+          {preview.can_apply ? (
+            <p>
+              <strong>{formatBulkCareSummary(preview)}</strong>
+            </p>
+          ) : (
+            <div className="notice notice--error" role="alert">
+              {t("bulkCare.nothingToLogThereAre")}
+            </div>
+          )}
+          {skippedRows && skippedRows.length > 0 && (
+            <details>
+              <summary>
+                {t("bulkCare.skippedRecords2", { count: skippedRows.length })}
+              </summary>
+              <ul>
+                {skippedRows.map((row) => (
+                  <li key={`${row.kind}-${row.id}`}>
+                    {row.label} — {row.reason ?? t("bulkCare.skipped")}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </section>
+      )}
+
+      {!phone && actions}
+    </form>
+  );
+
+  if (phone) {
+    return (
+      <BottomSheet
+        title={title}
+        onClose={onClose}
+        dismissOnBackdrop
+        className="bulk-move-dialog bulk-care-sheet"
+        footer={actions}
+      >
+        {formBody}
+      </BottomSheet>
+    );
+  }
 
   return (
     <TaskDialog
@@ -205,179 +440,7 @@ export function BulkCareDialog({
       className="bulk-move-dialog"
     >
       <h2 className="bulk-move-title">{title}</h2>
-      <form
-        className="bulk-move-form"
-        style={{ display: "grid", gap: "0.75rem" }}
-        ref={formRef}
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (preview?.can_apply && !stale) void runApply();
-          else void runPreview();
-        }}
-      >
-        <div className="field">
-          <FieldLabel required htmlFor={kindId}>
-            {t("bulkCare.careType")}
-          </FieldLabel>
-          <select
-            id={kindId}
-            value={kind}
-            disabled={busy !== null}
-            onChange={(event) => {
-              setKind(event.currentTarget.value as BulkCareEventKind);
-              setPreview(null);
-              setError("");
-              setStale(false);
-            }}
-          >
-            {bulkCareKinds.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {targets.mode === "location" && (
-          <label htmlFor={sublocationsId} className="checkbox-label">
-            <input
-              id={sublocationsId}
-              type="checkbox"
-              checked={includeSublocations}
-              disabled={busy !== null}
-              onChange={(event) => {
-                setIncludeSublocations(event.currentTarget.checked);
-                setPreview(null);
-                setError("");
-                setStale(false);
-              }}
-            />
-            {t("bulkCare.includeSubLocations")}
-          </label>
-        )}
-
-        <OccurrenceDateChoice
-          id={dateId}
-          value={occurredOn}
-          disabled={busy !== null}
-          initialChoice="today"
-          onChange={(next) => {
-            setOccurredOn(next);
-            setPreview(null);
-            setError("");
-          }}
-        />
-
-        <div className="field">
-          <FieldLabel htmlFor={notesId}>{t("bulkCare.notes")}</FieldLabel>
-          <textarea
-            id={notesId}
-            rows={2}
-            maxLength={20_000}
-            disabled={busy !== null}
-            value={notes}
-            placeholder={t("bulkCare.optionalProductDoseOrCare")}
-            onChange={(event) => {
-              setNotes(event.currentTarget.value);
-              setPreview(null);
-              setError("");
-            }}
-          />
-        </div>
-
-        {error && (
-          <div id={errorId} className="notice notice--error" role="alert">
-            <p>{error}</p>
-            {stale && (
-              <button
-                type="button"
-                className="button--secondary"
-                disabled={busy !== null}
-                onClick={() => void runPreview()}
-              >
-                {t("bulkCare.refreshPreview")}
-              </button>
-            )}
-          </div>
-        )}
-
-        {preview && (
-          <section
-            className="bulk-preview"
-            aria-label={t("bulkCare.careLogPreview")}
-            aria-live="polite"
-          >
-            {preview.can_apply ? (
-              <p>
-                <strong>{formatBulkCareSummary(preview)}</strong>
-              </p>
-            ) : (
-              <div className="notice notice--error" role="alert">
-                {t("bulkCare.nothingToLogThereAre")}
-              </div>
-            )}
-            {skippedRows && skippedRows.length > 0 && (
-              <details>
-                <summary>
-                  {t("bulkCare.skippedRecords2", { count: skippedRows.length })}
-                </summary>
-                <ul>
-                  {skippedRows.map((row) => (
-                    <li key={`${row.kind}-${row.id}`}>
-                      {row.label} — {row.reason ?? t("bulkCare.skipped")}
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            )}
-          </section>
-        )}
-
-        <div className="form-actions">
-          <button
-            type="button"
-            className="button--secondary"
-            disabled={busy !== null}
-            onClick={onClose}
-          >
-            {t("bulkCare.cancel")}
-          </button>
-          {!preview ? (
-            <button type="submit" disabled={busy !== null || !token}>
-              {busy === "preview"
-                ? t("bulkCare.checkingTargets")
-                : t("bulkCare.previewCareLog")}
-            </button>
-          ) : (
-            <>
-              <button
-                type="button"
-                className="button--secondary"
-                disabled={busy !== null}
-                onClick={() => {
-                  setPreview(null);
-                  setError("");
-                  setStale(false);
-                }}
-              >
-                {t("bulkCare.editDetails")}
-              </button>
-              <button
-                type="submit"
-                disabled={
-                  busy !== null || !preview.can_apply || stale || !token
-                }
-              >
-                {busy === "apply"
-                  ? t("bulkCare.logging")
-                  : t("bulkCare.logFor", {
-                      log_count: String(preview.log_count),
-                    })}
-              </button>
-            </>
-          )}
-        </div>
-      </form>
+      {formBody}
     </TaskDialog>
   );
 }

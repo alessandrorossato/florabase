@@ -68,14 +68,13 @@ Florabase uses a workspace layout called the **Workbench**:
     - **Data sources** (status of optional external botanical references)
     - **Help**
 - **Quick actions in the rail and panel**:
-  - **Record** (in the rail on desktop and the bottom bar on mobile): opens a quick sheet to log a
-    Journal entry, schedule work, complete due work, record a harvest or sowing, or open a printed
-    label from its QR link.
+  - **+ Record** (in the rail on desktop, the bottom bar centre button on mobile, or press `N`):
+    opens **What do you want to record?** (`#/record`), the single entry point for new material
+    (seeds, plants, cuttings, wild field capture), propagation (sowing, cuttings, harvest, cross),
+    care and observations, moves, adding a species, suppliers/orders, and opening a printed QR
+    label.
   - **Search** (in the rail, or press `Ctrl K` / `⌘K` or `/`): opens **Search and commands** so you
-    can jump straight to any record, section, saved view, or creation form.
-  - **+ New** (at the top of the section panel): creates a **New seed lot**, **New sowing**,
-    **New plant**, **New plant group**, **Record harvest**, **New botanical identity**,
-    **New supplier**, **New location**, or **New local place** from anywhere.
+    can jump straight to any item, section, saved view, or **+ Record** choice.
 - **Fields that point to your own records** (such as **Botanical identity**, **Supplier**,
   **SeedLot**, **Current location** or **Geographic place**) are searchable lists: click the field
   and start typing to narrow the list, use the arrow keys and Enter to pick an entry, or press

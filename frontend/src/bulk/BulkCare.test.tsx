@@ -161,7 +161,7 @@ test("selection bulk care flow previews, logs, and undoes (with partial edit kep
   await user.click(screen.getByRole("button", { name: "Log care…" }));
 
   const dialog = screen.getByRole("dialog", {
-    name: "Log care for 4 selected records",
+    name: "Log care for 4 selected items",
   });
   await user.type(within(dialog).getByLabelText("Notes"), "Rainwater");
   await user.click(
@@ -169,13 +169,11 @@ test("selection bulk care flow previews, logs, and undoes (with partial edit kep
   );
 
   expect(
-    await within(dialog).findByText(
-      "Watering on 4 records (3 plants, 1 group)",
-    ),
+    await within(dialog).findByText("Watering on 4 items (3 plants, 1 group)"),
   ).toBeVisible();
   await user.click(within(dialog).getByRole("button", { name: "Log for 4" }));
 
-  const status = await screen.findByText("Logged Watering for 4 records.");
+  const status = await screen.findByText("Logged Watering for 4 items.");
   expect(status).toBeVisible();
 
   await user.click(screen.getByRole("button", { name: "Undo" }));
@@ -264,10 +262,10 @@ test("location bulk care dialog handles sub-locations, empty scope, and stale pr
 
   expect(
     await screen.findByText(
-      "Feeding on 2 records (1 plant, 1 group) in Greenhouse → Bench 2 and 2 sub-locations",
+      "Feeding on 2 items (1 plant, 1 group) in Greenhouse → Bench 2 and 2 sub-locations",
     ),
   ).toBeVisible();
-  expect(screen.getByText("1 skipped record")).toBeVisible();
+  expect(screen.getByText("1 skipped item")).toBeVisible();
 
   // Trigger 409 stale_preview -> displays alert and Refresh preview button.
   await user.click(screen.getByRole("button", { name: "Log for 2" }));
@@ -440,7 +438,7 @@ test("single EventJournal supports Watering and Feeding and filters under Care (
       rows: [],
     }),
   ).toBe(
-    "Watering on 1 record (1 plant) in Greenhouse → Bench 2 and 1 sub-location",
+    "Watering on 1 item (1 plant) in Greenhouse → Bench 2 and 1 sub-location",
   );
 });
 

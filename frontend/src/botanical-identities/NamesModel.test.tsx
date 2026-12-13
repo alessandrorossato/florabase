@@ -75,7 +75,7 @@ describe("NAMES-001 frontend helpers and form", () => {
       "en",
     );
 
-    await user.click(screen.getByRole("button", { name: "Add common name" }));
+    await user.click(screen.getByRole("button", { name: "+ Add name" }));
     await user.type(screen.getByLabelText("Common name 2"), "Common bean");
     await user.selectOptions(
       screen.getByLabelText("Common name 2 language"),

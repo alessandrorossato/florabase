@@ -984,6 +984,37 @@
         "plants-regression",
         "identity-regression",
         "taxonomy-regression",
+        "entry-flow-regression",
+        "security-regression"
+      ]
+    },
+    "entry-flow": {
+      "backend_dirs": [
+        "backend/tests/entry/"
+      ],
+      "integration_dirs": [
+        "backend/tests/integration/entry/"
+      ],
+      "frontend_dirs": [
+        "frontend/src/record/"
+      ],
+      "backend": [
+        "backend/tests/test_entry_schemas.py"
+      ],
+      "integration": [
+        "backend/tests/integration/test_entry_acquire.py"
+      ],
+      "frontend": [],
+      "affects": [
+        "quick-add-regression",
+        "seeds-regression",
+        "plants-regression",
+        "propagation-regression",
+        "suppliers-regression",
+        "orders-regression",
+        "acquisitions-regression",
+        "events-regression",
+        "bulk-regression",
         "security-regression"
       ]
     },
@@ -1328,6 +1359,10 @@
       "suite_scope": "quick-add",
       "affects": []
     },
+    "entry-flow-regression": {
+      "suite_scope": "entry-flow",
+      "affects": []
+    },
     "saved-views-regression": {
       "suite_scope": "saved-views",
       "affects": []
@@ -1665,6 +1700,11 @@
       "layer": "backend"
     },
     {
+      "prefix": "backend/src/florabase/entry/",
+      "scope": "entry-flow",
+      "layer": "backend"
+    },
+    {
       "prefix": "backend/src/florabase/field_captures/",
       "scope": "field-captures",
       "layer": "backend"
@@ -1677,6 +1717,11 @@
     {
       "prefix": "frontend/src/quick-add/",
       "scope": "quick-add",
+      "layer": "frontend"
+    },
+    {
+      "prefix": "frontend/src/record/",
+      "scope": "entry-flow",
       "layer": "frontend"
     },
     {

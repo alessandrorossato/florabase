@@ -16,23 +16,20 @@ import { useAppearance } from "../appearance/theme";
 import { BottomSheet } from "../components/BottomSheet";
 import { Icon } from "../components/Icon";
 import { isFreshDirectoryNavigation } from "../components/recordNavigation";
-import { OverflowMenu } from "../components/ReferenceUI";
 import { TaskDialog } from "../components/TaskDialog";
 import { ThemeControl } from "../components/ThemeControl";
 import { CommandPalette } from "./CommandPalette";
-import { useServerCapability } from "../mobile/capabilities";
 import { installBackButton } from "../mobile/backButton";
 import { lightHaptic } from "../mobile/haptics";
 import { isNativeShell } from "../mobile/runtime";
 import { requestNativeScan } from "../mobile/scanRequest";
 import { syncSystemBars } from "../mobile/systemBars";
 import { useOutboxWaitingCount } from "../field-capture/outbox/context";
-import { RecordSheet } from "./RecordSheet";
 import { SavedViewRemoval } from "./SavedViewRemoval";
 import {
-  createActions,
   currentLink,
   destinationOfHash,
+  isRecordSection,
   isWorkspaceHome,
   phoneBarWorkspaces,
   sectionOfHash,
@@ -89,6 +86,11 @@ function isEditable(target: EventTarget | null) {
   return (
     target instanceof HTMLElement &&
     (target.isContentEditable ||
+      target.getAttribute("contenteditable") === "true" ||
+      target.getAttribute("contenteditable") === "" ||
+      Boolean(
+        target.closest("[contenteditable='true'], [contenteditable='']"),
+      ) ||
       ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
   );
 }
@@ -411,8 +413,6 @@ export function WorkbenchShell({
     .slice(0, 4)
     .map((item) => ({ key: item.href, href: item.href, name: item.label }));
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [recordOpen, setRecordOpen] = useState(false);
-  const recordReturn = useRef<HTMLElement | null>(null);
   const [sheet, setSheet] = useState<"more" | "saved-views" | null>(null);
   const moreTrigger = useRef<HTMLButtonElement>(null);
   const searchTrigger = useRef<HTMLButtonElement>(null);
@@ -575,7 +575,10 @@ export function WorkbenchShell({
 
   useEffect(() => {
     const open = (event: globalThis.KeyboardEvent) => {
-      if (event.defaultPrevented || document.querySelector("dialog[open]"))
+      if (
+        event.defaultPrevented ||
+        document.querySelector("dialog[open], [aria-modal='true']")
+      )
         return;
       const command =
         (event.metaKey || event.ctrlKey) &&
@@ -587,6 +590,20 @@ export function WorkbenchShell({
         !event.ctrlKey &&
         !event.altKey &&
         !isEditable(event.target);
+      const recordKey =
+        !demoReadOnly &&
+        !paletteOpen &&
+        sheet === null &&
+        event.key.toLowerCase() === "n" &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        !isEditable(event.target);
+      if (recordKey) {
+        event.preventDefault();
+        onNavigate("#/record");
+        return;
+      }
       if (!command && !slash) return;
       event.preventDefault();
       paletteReturn.current =
@@ -599,17 +616,16 @@ export function WorkbenchShell({
     return () => {
       document.removeEventListener("keydown", open);
     };
-  }, []);
+  }, [demoReadOnly, onNavigate, paletteOpen, sheet]);
 
   function openPalette(trigger: HTMLElement | null) {
     paletteReturn.current = trigger;
     setPaletteOpen(true);
   }
 
-  function openRecord(trigger: HTMLElement) {
-    recordReturn.current = trigger;
+  function openRecord() {
     setSheet(null);
-    setRecordOpen(true);
+    onNavigate("#/record");
   }
 
   function follow(event: MouseEvent<HTMLAnchorElement>, href: string) {
@@ -655,11 +671,7 @@ export function WorkbenchShell({
     tabs.current[next.id]?.focus();
   }
 
-  const hasFieldCapture = useServerCapability("field-capture");
-  const visibleCreateActions = hasFieldCapture
-    ? createActions
-    : createActions.filter(([, href]) => href !== "#/field-capture");
-
+  const isRecordRoute = isRecordSection(section);
   const visiblePanel = filterWorkspaceForDemo(panel, demoReadOnly);
   const workspaceSavedViews = savedViews.filter(
     (view) => view.workspace === visiblePanel.id,
@@ -674,9 +686,11 @@ export function WorkbenchShell({
   const moreWorkspaces = workspaces
     .filter((workspace) => !phoneBarWorkspaces.includes(workspace.id))
     .map((workspace) => filterWorkspaceForDemo(workspace, demoReadOnly));
-  const inMore = !phoneBarWorkspaces.includes(routeWorkspace.id);
-  // Today and record pages have no section strip on a phone (their header says where you are).
-  const noStrip = section === "dashboard" || recordPagePattern.test(hash);
+  const inMore =
+    !isRecordRoute && !phoneBarWorkspaces.includes(routeWorkspace.id);
+  // Today, Record, and detail pages have no section strip on a phone (their header says where you are).
+  const noStrip =
+    section === "dashboard" || isRecordRoute || recordPagePattern.test(hash);
   const canScan = isNativeShell() || !demoReadOnly;
 
   return (
@@ -706,19 +720,22 @@ export function WorkbenchShell({
               <span className="wb-brand__name">Florabase</span>
             </a>
             <span className="wb-mobile-title" aria-hidden="true">
-              {routeWorkspace.label}
+              {isRecordRoute
+                ? t("workbenchShell.record")
+                : routeWorkspace.label}
             </span>
           </div>
           {!demoReadOnly && (
             <button
               type="button"
               className="wb-rail__record"
-              aria-haspopup="dialog"
-              onClick={(event) => {
-                openRecord(event.currentTarget);
+              aria-current={isRecordRoute ? "page" : undefined}
+              aria-keyshortcuts="N"
+              onClick={() => {
+                openRecord();
               }}
             >
-              <Icon name="journal" shell />
+              <Icon name="add" shell />
               {t("workbenchShell.record")}
             </button>
           )}
@@ -729,8 +746,9 @@ export function WorkbenchShell({
             aria-orientation="vertical"
           >
             {workspaces.map((workspace, index) => {
-              const selected = workspace.id === panel.id && !collapsed;
-              const here = workspace.id === routeWorkspace.id;
+              const selected =
+                !isRecordRoute && workspace.id === panel.id && !collapsed;
+              const here = !isRecordRoute && workspace.id === routeWorkspace.id;
               return (
                 <button
                   key={workspace.id}
@@ -791,10 +809,13 @@ export function WorkbenchShell({
                 type="button"
                 className="wb-icon-button"
                 aria-label={t("workbenchShell.scanLabel")}
-                onClick={(event) => {
-                  // The Android app scans natively; the web scans in the Record sheet.
+                onClick={() => {
+                  // The Android app scans natively; the web opens the label-scan flow in #/record.
                   if (isNativeShell()) requestNativeScan();
-                  else openRecord(event.currentTarget);
+                  else {
+                    setSheet(null);
+                    onNavigate("#/record?flow=scan-label");
+                  }
                 }}
               >
                 <Icon name="scan" shell />
@@ -823,32 +844,6 @@ export function WorkbenchShell({
               <span>{t("workbenchShell.search")}</span>
               <kbd aria-hidden="true">{shortcutLabel}</kbd>
             </button>
-            {!demoReadOnly && (
-              <OverflowMenu
-                label={t("workbenchShell.new")}
-                ariaLabel={t("workbenchShell.newRecord")}
-                popoverClassName="wb-create-popover"
-                triggerContent={<Icon name="add" />}
-              >
-                <nav
-                  className="wb-create"
-                  aria-label={t("workbenchShell.create")}
-                >
-                  {visibleCreateActions.map(([label, href, icon]) => (
-                    <a
-                      key={href}
-                      href={href}
-                      onClick={(event) => {
-                        follow(event, href);
-                      }}
-                    >
-                      <Icon name={icon} />
-                      {label}
-                    </a>
-                  ))}
-                </nav>
-              </OverflowMenu>
-            )}
           </div>
           <header className="wb-panel__header">
             <p className="wb-panel__eyebrow">
@@ -928,15 +923,15 @@ export function WorkbenchShell({
             workspace.id === "today" ? "#/dashboard" : `#/${workspace.id}`;
           return (
             <Fragment key={workspace.id}>
-              {/* The centre slot: Record opens the Record sheet. */}
+              {/* The centre slot: Record opens #/record. */}
               {index === 2 && !demoReadOnly && (
                 <button
                   type="button"
                   className="wb-bottombar__record"
-                  aria-haspopup="dialog"
-                  onClick={(event) => {
+                  aria-current={isRecordRoute ? "page" : undefined}
+                  onClick={() => {
                     lightHaptic();
-                    openRecord(event.currentTarget);
+                    openRecord();
                   }}
                 >
                   <Icon name="add" shell />
@@ -951,7 +946,9 @@ export function WorkbenchShell({
               <button
                 type="button"
                 aria-current={
-                  workspace.id === routeWorkspace.id ? "page" : undefined
+                  !isRecordRoute && workspace.id === routeWorkspace.id
+                    ? "page"
+                    : undefined
                 }
                 onClick={() => {
                   setSheet(null);
@@ -1129,18 +1126,6 @@ export function WorkbenchShell({
           <NativeScanLayer hash={hash} onNavigate={onNavigate} />
           <NativeShareLayer onNavigate={onNavigate} />
         </Suspense>
-      )}
-
-      {recordOpen && (
-        <RecordSheet
-          hash={hash}
-          follow={follow}
-          onNavigate={onNavigate}
-          returnFocusTo={recordReturn}
-          onClose={() => {
-            setRecordOpen(false);
-          }}
-        />
       )}
 
       {paletteOpen && (

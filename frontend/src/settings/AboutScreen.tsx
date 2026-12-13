@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ActionButton } from "../components/Action";
 import { PageHeader } from "../components/ReferenceUI";
 import { Page } from "../components/WorkspaceUI";
-import { fetchReleaseInfo, type ReleaseInfo } from "../pwa/releaseWatcher";
+import { PROJECT_URL, useReleaseDocs } from "./releaseDocs";
 import { WHATS_NEW_RELEASES } from "../whats-new/releases";
 import {
   resolveWhatsNewVersion,
@@ -21,7 +21,7 @@ import { whatsNewCatalog } from "../i18n/catalogs/whatsNew";
 const t = getT(settingsCatalog);
 const tWhatsNew = getT(whatsNewCatalog);
 
-export const PROJECT_URL = "https://github.com/alessandrorossato/florabase";
+export { PROJECT_URL };
 
 /** Same short form as the container startup banner. */
 function shortRevision(revision: string): string {
@@ -32,21 +32,10 @@ function shortRevision(revision: string): string {
 
 /** Settings → About: running release, changelog, licence and project link. */
 export function AboutScreen() {
-  // undefined while loading; null when the server publishes no /release.json (development).
-  const [release, setRelease] = useState<ReleaseInfo | null | undefined>();
+  const { release, version, project, tag, blobBase } = useReleaseDocs();
   const whatsNewStore = useMemo(() => createWhatsNewStore(), []);
   const [whatsNewEnabled, setWhatsNewEnabled] = useState(true);
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    void fetchReleaseInfo().then((info) => {
-      if (active) setRelease(info);
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   useEffect(() => {
     let active = true;
@@ -63,12 +52,6 @@ export function AboutScreen() {
     };
   }, [whatsNewStore]);
 
-  const version = release?.version ?? __FLORABASE_APP_VERSION__;
-  // Only an https source from the image metadata replaces the canonical project URL.
-  const project = release?.source.startsWith("https://")
-    ? release.source.replace(/\/+$/, "")
-    : PROJECT_URL;
-  const tag = `v${version}`;
   const latestWhatsNew = useMemo(
     () =>
       selectLatestWhatsNewReleases(
@@ -115,7 +98,7 @@ export function AboutScreen() {
           <ul>
             <li>
               <a
-                href={`${project}/blob/${tag}/CHANGELOG.md`}
+                href={`${blobBase}/CHANGELOG.md`}
                 target="_blank"
                 rel="noopener noreferrer"
               >

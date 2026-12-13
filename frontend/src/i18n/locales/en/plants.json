@@ -78,6 +78,7 @@
   "plantScreen.editRecord": "Edit record",
   "plantScreen.essentials": "Essentials",
   "plantScreen.exactZeroIsOnlyValid": "Exact zero is only valid for completed, dead, or discarded groups.",
+  "plantScreen.addJournalEntry": "Add journal entry",
   "plantScreen.extractPlant": "Extract plant",
   "plantScreen.extracted": "extracted",
   "plantScreen.extractedFrom": "This Plant was extracted from {name}.",

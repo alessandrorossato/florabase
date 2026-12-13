@@ -19,10 +19,12 @@ collection:
 - **To review** highlights active sowings waiting for germination counts, purchased seed lots without
   an order link, and botanical identities you can enrich.
 
-## Quick add a plant you just bought
+## Record a plant, seeds, or cuttings you just got
 
-**Quick add plant** (on **Today**, in **+ New** and in **Record**) adds a plant or a group in one
-short form, even when its botanical identity does not exist yet.
+Click **+ Record** (in the rail, the phone centre button, Today's **Record** grid, or press `N` —
+old bookmarks to `#/quick-add` also open the plant flow) and choose **I got a plant**, **I got
+seeds**, or **I got cuttings / plant material**. Each guided flow creates missing species,
+suppliers, and orders inline in one atomic save:
 
 1. Type the **Scientific name**. After two letters Florabase suggests the identities you already
    have (**In your collection**) and names from the local WFO index (**WFO · accepted** or
@@ -49,7 +51,7 @@ seedlings…** also offer **Create identity “…”** for a name that is not i
 
 ## Field capture and saving for later
 
-Open **Field capture** (`#/field-capture`, or via **Record** / **+ New**) on mobile or desktop to record wild-collected material in one flow:
+Open **Field capture** (`#/field-capture`, or via **+ Record** → **I collected in the wild**) on mobile or desktop to record wild-collected material in one flow:
 
 - **Complete now:** take or choose a photo, choose **Seeds**, **Cutting**, or **Whole plant**, pick or type a species name, review the GPS position, and click **Save field capture**.
 - **Save for later:** with at least a photo or a position (no species or material required yet), click **Save for later**. Florabase saves the draft immediately and confirms *"Saved. Complete it later from Field capture → To complete."*
@@ -276,8 +278,7 @@ is dated and kept in the record's **Moves** history.
 
 ### Create a Location (if you do not have one yet)
 
-1. In the left rail, open **Collection** → **Locations**, then click **New location** (or choose
-   **+ New** → **New location**).
+1. In the left rail, open **Collection** → **Locations**, then click **New location**.
 2. In the **New location** dialog (**Create a location**):
    - Enter a **Name** (required), for example `Greenhouse Bench 1` or `Cold Frame`.
    - Choose a **Parent location** (or keep `No parent (root location)`).

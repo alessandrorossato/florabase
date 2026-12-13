@@ -202,10 +202,10 @@ const AboutScreen = lazy(() =>
   }),
 );
 
-const QuickAddScreen = lazy(() =>
+const RecordScreen = lazy(() =>
   loadWorkspaceChunk(async () => {
-    const module = await import("./quick-add/QuickAddScreen");
-    return { default: module.QuickAddScreen };
+    const module = await import("./record/RecordScreen");
+    return { default: module.RecordScreen };
   }),
 );
 
@@ -340,6 +340,7 @@ interface Route {
   seedLotId?: string;
   sowingId?: string;
   creationKind?: "plant" | "group";
+  recordFlow?: string;
   fieldCaptureCamera?: boolean;
   fieldCaptureView?: "capture" | "drafts" | "outbox";
   fieldCaptureDraftId?: string;
@@ -473,6 +474,7 @@ function currentRoute(): Route {
     "about",
     "account",
     "media",
+    "record",
     "quick-add",
     "field-capture",
     "reference-catalog",
@@ -484,6 +486,8 @@ function currentRoute(): Route {
     recordId: id,
     tab,
     placeId,
+    recordFlow:
+      first === "record" ? (params.get("flow") ?? undefined) : undefined,
     labelKind: params.get("kind") ?? undefined,
     labelQr: first === "labels" && params.get("qr") === "edit",
     labelRecord: params.get("record") ?? undefined,
@@ -944,8 +948,18 @@ function ApplicationShell({
                 <DataSourcesScreen />
               ) : route.section === "about" ? (
                 <AboutScreen />
+              ) : route.section === "record" ? (
+                <RecordScreen
+                  key={route.recordFlow ?? "hub"}
+                  initialFlow={route.recordFlow}
+                  onNavigate={navigateTo}
+                />
               ) : route.section === "quick-add" ? (
-                <QuickAddScreen />
+                <RecordScreen
+                  key="quick-add"
+                  initialFlow="got-plant"
+                  onNavigate={navigateTo}
+                />
               ) : route.section === "field-capture" ? (
                 route.fieldCaptureView === "drafts" ? (
                   <FieldCaptureDraftsScreen />

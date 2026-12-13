@@ -213,11 +213,11 @@ function IdentityLink({
   );
 }
 
-/** Drops ?action=edit once the dialog closes, so a reload does not reopen it. */
-function clearEditRequest() {
-  if (!editRequested()) return;
+/** Drops ?action=edit or ?action=start-attempt so Back or reload never reopens the dialog. */
+function clearActionRequest(expected: string) {
   const [path, query = ""] = window.location.hash.split("?", 2);
   const params = new URLSearchParams(query);
+  if (params.get("action") !== expected) return;
   params.delete("action");
   const next = params.toString();
   window.history.replaceState(
@@ -227,11 +227,23 @@ function clearEditRequest() {
   );
 }
 
+function clearEditRequest() {
+  clearActionRequest("edit");
+}
+
 function editRequested() {
   return (
     new URLSearchParams(window.location.hash.split("?", 2)[1] ?? "").get(
       "action",
     ) === "edit"
+  );
+}
+
+function startAttemptRequested() {
+  return (
+    new URLSearchParams(window.location.hash.split("?", 2)[1] ?? "").get(
+      "action",
+    ) === "start-attempt"
   );
 }
 
@@ -246,10 +258,15 @@ export function LotPage({
 }) {
   const { capability } = useAuth();
   const [data, retry] = useCuttingData<LotDetail>(`${lots}/${id}`, true);
-  // Directory rows open Edit through ?action=edit, like the other collection directories.
+  // Directory rows open Edit through ?action=edit; ENTRY-FLOW-001 opens StartDialog via ?action=start-attempt.
   const [dialog, setDialog] = useState<
     "start" | "edit" | "reidentify" | "move" | "delete" | undefined
-  >(editRequested() ? "edit" : undefined);
+  >(() =>
+    editRequested() ? "edit" : startAttemptRequested() ? "start" : undefined,
+  );
+  useEffect(() => {
+    clearActionRequest("start-attempt");
+  }, []);
   const editTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [identificationVersion, setIdentificationVersion] = useState(0);
   const lot = data.state === "ready" ? data.value : undefined;

@@ -9,6 +9,11 @@ to know.
 
 ### Added
 
+- **Post-1.0 SemVer & automated version bump (`RELEASE-SEMVER-001`):** release tooling now accepts
+  and orders `MAJOR.MINOR.PATCH(-rc.N)?` versions after `1.0.0` (while keeping `0.1.0-beta.N`
+  valid), cross-checks `mobile/package.json` alongside the other synchronized version files, and
+  provides `make release-set-version VERSION=<version>` (`scripts/beta_release.py set-version`) to
+  update the 7 version-bearing files idempotently and derive `release-upgrade-from.json` from tags.
 - **Local WCVP profile enrichment & field provenance (`BOTANY-003`):** reviewable **Origin &
   distribution** proposals from local Kew WCVP (`geographic_area`), empty-only catalogue auto-fill
   under **Fill from local reference data** ([ADR 0016](docs/decisions/0016-catalog-auto-enrichment.md)),
@@ -33,6 +38,23 @@ to know.
   Silent on fresh installs and in read-only demo mode, deferred behind update banners and active
   share/scan layers, with per-device seen/opt-out storage and a **"Show 'What's new' after
   updates"** toggle plus **"View what's new"** button in **Settings → About**.
+- **Unified `+ Record` entry flow (`ENTRY-FLOW-001`):** replaces duplicate creation menus (panel
+  `+ New`, Today `Quick add plant`, `RecordSheet`, and Journal's `RecordLauncher`) with a single
+  event-oriented **`+ Record`** page (`#/record`, keyboard shortcut `N`) covering 13 choices,
+  per-device **Recently used** (top 3), synonym search, guided short steps with an atomic
+  `POST /api/v1/entry/acquire` endpoint (no migration), inline species/supplier/order creation,
+  smart defaults, and **Save and record another**. `#/quick-add` stays as an alias to the plant
+  flow. Also puts **Add journal entry** as the primary action on Plant and Plant group pages,
+  scopes Journal creation to care/observation/status-change kinds (routing moves, harvests, and
+  transfers to their dedicated workflows while keeping existing entries editable), refreshes the
+  species Common names editor, removes noun uses of "record" on in-scope casual surfaces, and adds
+  tag-pinned **User guide** (Settings → Help) and paired-backup (Import / Export) links.
+- **Phone entry flows, work-first Today, multi-plant logging, and outbox indicators
+  (`MOBILE-UX-001` slice d):** phone-width (`<= 48rem`, desktop unchanged) sticky keyboard-safe
+  step-flow footer replacing the bottom tab bar (`VisualViewport`), Android Back closing an open
+  flow before navigating, work-first Today with one-tap **Complete** confirmation, Plants
+  multi-select sticky **Log event (N)** bar opening a `BottomSheet` layout of `BulkCare`, and a
+  shared 5-state Field capture outbox strip across Field capture, Today, and Journal.
 
 ### Upgrade notes
 

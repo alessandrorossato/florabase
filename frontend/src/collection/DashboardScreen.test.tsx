@@ -14,7 +14,7 @@ import { DashboardOverview } from "./DashboardScreen";
 import { emptyOverview, journalFixture } from "./dashboardFixtures";
 import type { DashboardResponse } from "./api";
 import { ApiError } from "../auth/api";
-import { recordWorkflows } from "../events/recordWorkflows";
+import { getRecordChoices } from "../record/choices";
 import type { Activity } from "../schedule/api";
 import { localDay } from "../schedule/state";
 
@@ -259,15 +259,15 @@ test("Today composes its summary only from returned counts and states every sour
   const records = screen.getByRole("region", { name: "To review" });
   expect(records.querySelector("details")).toBeNull();
   expect(records).toHaveTextContent(
-    "Derived counts of current records. Prompts to review, not tasks or conclusions.",
+    "Derived counts of your current collection. Prompts to review, not tasks or conclusions.",
   );
   for (const [term, value] of [
     ["Active sowings without a germination count", "3"],
     ["Active sowings with zero germinated recorded", "1"],
     ["Active sowings with germination recorded", "2"],
     ["Purchased seed lots without an Order link", "6"],
-    ["Current identities with reference knowledge", "4 of 5"],
-    ["Current identities with a confirmed WFO link", "0 of 5"],
+    ["Current species with reference knowledge", "4 of 5"],
+    ["Current species with a confirmed WFO link", "0 of 5"],
   ]) {
     const row = within(records).getByText(term).closest("div");
     expect(row).toHaveTextContent(`${term}${value}`);
@@ -373,7 +373,9 @@ test("planned work is grouped by window with calendar-day ages, caps and links t
     within(rows[0]).getByRole("link", { name: "Bench lemon" }),
   ).toHaveAttribute("href", "#/plants/p1");
   expect(rows[0]).toHaveTextContent("Bench lemon · Plant · Citrus limon");
-  expect(rows[1]).toHaveTextContent("Collection-wide · not tied to a record");
+  expect(rows[1]).toHaveTextContent(
+    "Collection-wide · not tied to a specific item",
+  );
   expect(
     within(overdue).getByRole("link", {
       name: "Overdue: all 30 in Schedule",
@@ -401,26 +403,26 @@ test("planned work beyond the three windows is acknowledged, not shown as an emp
   expect(screen.queryByText("Work far")).toBeNull();
 });
 
-test("Record reuses the launcher's workflow links and adds Journal and Schedule entry points", async () => {
+test("Record renders the shared Record choice grid and links to #/record", async () => {
   get.mockResolvedValue(empty);
   mountOverview();
-  const record = within(
-    await screen.findByRole("navigation", { name: "Record choices" }),
+  const list = within(
+    await screen.findByRole("list", { name: "Record choices" }),
   );
-  for (const { label, href } of recordWorkflows)
-    expect(record.getByRole("link", { name: label })).toHaveAttribute(
+  for (const choice of getRecordChoices()) {
+    expect(list.getByRole("link", { name: choice.label })).toHaveAttribute(
       "href",
-      href,
+      choice.href,
     );
-  expect(
-    record.getByRole("link", { name: "Add Journal entry" }),
-  ).toHaveAttribute("href", "#/events");
-  expect(
-    record.getByRole("link", { name: "Schedule activity" }),
-  ).toHaveAttribute("href", "#/schedule?action=create");
-  expect(
-    screen.getByRole("link", { name: "Botanical identities: 0" }),
-  ).toHaveAttribute("href", "#/species-distribution?scope=current");
+  }
+  expect(screen.getByRole("link", { name: "Open all" })).toHaveAttribute(
+    "href",
+    "#/record",
+  );
+  expect(screen.getByRole("link", { name: "Species: 0" })).toHaveAttribute(
+    "href",
+    "#/species-distribution?scope=current",
+  );
 });
 
 test("a revisit paints the last summary at once and a failed quiet re-read keeps it", async () => {

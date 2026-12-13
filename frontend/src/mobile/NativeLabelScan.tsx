@@ -1,6 +1,6 @@
 /**
  * MOBILE-005 native label scanning UI. Imported only through React.lazy from native-only
- * branches in RecordSheet and WorkbenchShell, so the web/PWA path never loads it.
+ * branches in LabelScanFlow and WorkbenchShell, so the web/PWA path never loads it.
  */
 import {
   useEffect,

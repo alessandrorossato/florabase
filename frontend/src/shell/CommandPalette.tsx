@@ -17,7 +17,12 @@ import {
 import { Icon, type IconName } from "../components/Icon";
 import { TaskDialog } from "../components/TaskDialog";
 import { useServerCapability } from "../mobile/capabilities";
-import { allDestinations, createActions } from "./navigation";
+import {
+  getRecordChoices,
+  isExactChoiceLabel,
+  matchesRecordChoice,
+} from "../record/choices";
+import { allDestinations } from "./navigation";
 import { recordContext } from "./recordContext";
 import type { SavedViewLink } from "./useSavedViewLinks";
 import { getT } from "../i18n";
@@ -157,31 +162,40 @@ export function CommandPalette({
         href: item.href,
         icon: item.icon,
       }));
-    const actions = createActions
-      .filter(
-        ([label, href]) =>
-          (hasFieldCapture || href !== "#/field-capture") &&
-          (!trimmed || includes(label, trimmed)),
-      )
-      .map(([label, href, icon]) => ({
-        key: `new:${href}`,
-        label,
-        detail: t("commandPalette.create"),
-        href,
-        icon,
-      }));
+    const matchingChoices = getRecordChoices().filter(
+      (choice) =>
+        (hasFieldCapture || !choice.requiresFieldCapture) &&
+        matchesRecordChoice(choice, trimmed),
+    );
+    const exactChoices = trimmed
+      ? matchingChoices.filter((choice) => isExactChoiceLabel(choice, trimmed))
+      : [];
+    const otherChoices = trimmed
+      ? matchingChoices.filter((choice) => !isExactChoiceLabel(choice, trimmed))
+      : matchingChoices;
+    const toActionOption = (
+      choice: (typeof matchingChoices)[number],
+    ): Option => ({
+      key: `record-choice:${choice.id}`,
+      label: choice.label,
+      detail: choice.description,
+      href: choice.href,
+      icon: choice.icon,
+    });
+    const actions = [...exactChoices, ...otherChoices].map(toActionOption);
+    const hasExactAction = exactChoices.length > 0;
     const context = recordContext(hash);
     const here = (context?.actions ?? [])
       .filter(({ label }) => !trimmed || includes(label, trimmed))
       .map(({ label, href, icon }) => ({
         key: `here:${href}`,
         label,
-        detail: t("commandPalette.this", { value: context?.noun ?? "record" }),
+        detail: t("commandPalette.this", { value: context?.noun ?? "item" }),
         href,
         icon,
       }));
     const hereLabel = t("commandPalette.this", {
-      value: context?.noun ?? "record",
+      value: context?.noun ?? "item",
     });
     const views = savedViews
       .filter(
@@ -218,10 +232,15 @@ export function CommandPalette({
     const all: Group[] = trimmed
       ? [
           { label: hereLabel, options: here },
+          ...(hasExactAction
+            ? [{ label: t("commandPalette.create"), options: actions }]
+            : []),
           { label: t("commandPalette.records"), options: found },
           { label: t("commandPalette.savedViews"), options: views },
           { label: t("commandPalette.goTo"), options: destinations },
-          { label: t("commandPalette.create"), options: actions },
+          ...(!hasExactAction
+            ? [{ label: t("commandPalette.create"), options: actions }]
+            : []),
           {
             label: t("commandPalette.search"),
             options:

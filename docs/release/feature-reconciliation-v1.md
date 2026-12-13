@@ -87,6 +87,7 @@ operator can close them with a one-line acceptance record.
 | AGENT-WORKFLOW-001 | `implemented` | tooling (not a release deliverable) | progress.md:7332 · `agent-workflow-001-handoff.md` | Log: "pending re-review, then a new canonical FULL"; status stays `implemented`. |
 | PREVIEW-001 | `verified` | 1.0 baseline | progress.md:2013, 2089, 2140, 4634 · `preview-001-handoff.md` |  |
 | RELEASE-001 | `planned` | PRE-1.0 release work | progress.md mentions only (9) | Legacy reference: written for a 0.1.0 release; text left unchanged. Superseded for 1.0 by the `scope-v1.md` gates; re-scope or close with the release-target schema. |
+| RELEASE-SEMVER-001 | `implemented` | Best-effort | `scripts/beta_release.py`, `scripts/test-beta-images.py`, `docs/release/rel-01-tooling.md` | Generalized post-1.0 SemVer validation/ordering, `mobile/package.json` cross-check, and idempotent `set-version` / `make release-set-version` helper (batch 17e; proposed `best-effort`). |
 | PERF-001 | `verified` | 1.0 baseline | progress.md:3275 | Depends on unverified: UX-006. |
 | SECURITY-001 | `verified` | 1.0 baseline | progress.md mentions only (1) |  |
 | SECURITY-002 | `verified` | 1.0 baseline | progress.md mentions only (1) |  |
@@ -240,3 +241,4 @@ operator can close them with a one-line acceptance record.
 | BOTANICAL-MATCH-1A | `implemented` | internal foundation (exempt) | progress.md:8 | No route or UI. Exempt from user-facing completion certification; its unit and PostgreSQL tests stay in the canonical gate. Later slices are post-1.0. |
 | UX-DATE-001 | `implemented` | PRE-1.0 certify | progress.md:8674 | Delivered in #177 with nothing preselected. Decision D1 is now approved (Today preselected); the change is task FN-05 in the functional batch, so the entry cannot be certified before FN-05 lands. |
 | UX-TODAY-001 | `implemented` | PRE-1.0 certify | progress.md:8740 | Delivered in #177; log status IMPLEMENTED_UNVERIFIED. |
+| ENTRY-FLOW-001 | `implemented` | best-effort (not certified) | `docs/design/entry-flow-001/README.md` | Unified `+ Record` (`#/record`) entry flow, atomic `POST /api/v1/entry/acquire`, UX-02/10/12/15/23, and tag-pinned docs links (`best-effort`, batch 17e). |

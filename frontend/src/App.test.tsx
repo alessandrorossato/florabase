@@ -3711,10 +3711,13 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
   for (const button of within(mobile).getAllByRole("button")) {
     await user.click(button);
     if (button.textContent === "Record") {
-      const recordSheet = screen.getByRole("dialog", { name: "Record" });
-      await user.click(
-        within(recordSheet).getByRole("button", { name: "Close" }),
-      );
+      expect(window.location.hash).toBe("#/record");
+      expect(
+        await screen.findByRole("heading", {
+          name: "What do you want to record?",
+          level: 1,
+        }),
+      ).toBeVisible();
       continue;
     }
     if (button.textContent === "Today") {
@@ -4719,33 +4722,43 @@ test("identity section keyboard navigation uses roving focus and replaceState hi
   pushSpy.mockRestore();
 });
 
-test("Workbench New menu keeps all creation destinations and labels with distinct decorative icons", async () => {
+test("Workbench + Record hub lists all approved choices and removes the duplicate New menu (ENTRY-FLOW-001)", async () => {
   window.history.replaceState(null, "", "#/dashboard");
   authenticatedThen(() => jsonResponse({ status: "ok" }));
   const user = userEvent.setup();
   render(<App />);
-  await user.click(await screen.findByRole("button", { name: "New record" }));
-  const actions = screen.getByRole("navigation", { name: "Create" });
+  await screen.findByRole("heading", { name: "Today" });
+  expect(screen.queryByRole("button", { name: "New record" })).toBeNull();
+  const railRecord = screen.getAllByRole("button", { name: "Record" })[0];
+  await user.click(railRecord);
+  expect(window.location.hash).toBe("#/record");
+  expect(
+    await screen.findByRole("heading", {
+      name: "What do you want to record?",
+      level: 1,
+    }),
+  ).toBeVisible();
+  const list = screen.getByRole("list", { name: "All choices" });
   const expected = [
-    ["New seed lot", "#/seeds?action=create"],
-    ["New sowing", "#/sowings?action=create"],
-    ["New plant", "#/plants?action=create&kind=plant"],
-    ["New plant group", "#/plants?action=create&kind=group"],
-    ["Record harvest", "#/harvests?action=create"],
-    ["New botanical identity", "#/identities?action=create"],
-    ["New supplier", "#/suppliers?action=create"],
-    ["New location", "#/locations?action=create"],
-    ["New local place", "#/geography?action=create"],
+    ["I got seeds", "#/record?flow=got-seeds"],
+    ["I got a plant", "#/record?flow=got-plant"],
+    ["I got cuttings / plant material", "#/record?flow=got-cuttings"],
+    ["I collected in the wild", "#/field-capture"],
+    ["I sowed", "#/record?flow=sowed"],
+    ["I took cuttings", "#/record?flow=took-cuttings"],
+    ["I harvested seeds / fruit from my plant", "#/record?flow=harvested"],
+    ["I made a cross", "#/record?flow=cross"],
+    ["Something happened to my plants", "#/record?flow=journal"],
+    ["I moved something", "#/record?flow=moved"],
+    ["Just add a species", "#/record?flow=add-species"],
+    ["A new supplier / order", "#/record?flow=supplier-order"],
+    ["Open a label", "#/record?flow=scan-label"],
   ];
-  const icons = expected.map(([label, href]) => {
-    const action = within(actions).getByRole("link", {
-      name: label,
-    });
-    expect(action).toHaveAttribute("href", href);
-    expect(action.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
-    return action.querySelector("svg")?.getAttribute("data-icon");
-  });
-  expect(new Set(icons).size).toBe(9);
+  for (const [label, href] of expected) {
+    const link = within(list).getByRole("link", { name: new RegExp(label) });
+    expect(link).toHaveAttribute("href", href);
+    expect(link.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+  }
 });
 
 test("Location creation protects changed names and scopes on Escape and Cancel", async () => {

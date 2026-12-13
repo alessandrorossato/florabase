@@ -6,6 +6,7 @@ import { useDismissable } from "../components/useDismissable";
 import { searchNames, type Candidate } from "../taxonomy/api";
 import { getT } from "../i18n";
 import { quickAddCatalog } from "../i18n/catalogs/quickAdd";
+import "./quick-add.css";
 const t = getT(quickAddCatalog);
 
 /** What the typed name resolves to when the plant is added. */
@@ -70,6 +71,7 @@ export function QuickAddNameField({
   value,
   choice,
   disabled,
+  label,
   onChange,
 }: {
   identities: BotanicalIdentityResponse[];
@@ -77,6 +79,7 @@ export function QuickAddNameField({
   value: string;
   choice: NameChoice;
   disabled: boolean;
+  label?: string;
   onChange: (value: string, choice: NameChoice) => void;
 }) {
   const inputId = useId();
@@ -171,7 +174,7 @@ export function QuickAddNameField({
   return (
     <div ref={rootRef} className="field quick-add-name">
       <FieldLabel required htmlFor={inputId}>
-        {t("nameField.scientificName")}
+        {label ?? t("nameField.scientificName")}
       </FieldLabel>
       <input
         ref={inputRef}

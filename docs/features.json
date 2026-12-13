@@ -232,6 +232,22 @@
       "status": "planned"
     },
     {
+      "id": "RELEASE-SEMVER-001",
+      "category": "operations",
+      "description": "Generalize release tooling SemVer validation and ordering to MAJOR.MINOR.PATCH(-rc.N)? after 1.0, add mobile/package.json to inputs() cross-checks, and provide an idempotent set-version subcommand and Make target",
+      "acceptance_criteria": [
+        "RELEASE_VERSION, _release_version_key(), release/manifest.schema.json, require_release_scope(), and upgrade-from tag discovery accept 0.1.0-beta.N for history and MAJOR.MINOR.PATCH(-rc.N)? for >= 1.0 with numeric component ordering where beta < rc < stable, and reject malformed versions (1.0, v1.0.0, 1.0.0-beta.1, 01.0.0, 0.1.0)",
+        "python3 scripts/beta_release.py set-version <version> and make release-set-version VERSION=<version> idempotently update the 7 synchronized version files (release/inputs.json, backend/pyproject.toml, backend/src/florabase/__init__.py, backend/Dockerfile, frontend/Dockerfile, frontend/package.json, mobile/package.json), remind the operator to run make api-generate, print the expected backend/alembic/release-upgrade-from.json derived from git tags (writing it only with --write-upgrade-from), refuse invalid or lower-than-current versions without --allow-downgrade, and touch nothing else",
+        "inputs() cross-checks mobile/package.json alongside the other synchronized version surfaces and fails on any mismatch",
+        "scripts/test-beta-images.py covers post-1.0 versions, ordering, rejections, set-version file isolation/idempotency/downgrade guards/upgrade-from output, and mobile mismatch failure; docs/release/rel-01-tooling.md names release-set-version, lists all 9 version surfaces, and documents MAJOR.MINOR.PATCH(-rc.N) after 1.0"
+      ],
+      "dependencies": [
+        "BETA-IMAGE-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "RELEASE-SCOPE-001",
       "category": "documentation",
       "description": "Record the operator-approved v1.0.0 release scope as the authoritative contract and reconcile the feature graph against it",
@@ -3781,6 +3797,27 @@
       "status": "implemented"
     },
     {
+      "id": "ENTRY-FLOW-001",
+      "category": "ux",
+      "description": "Unified event-oriented + Record entry flow (#/record) replacing duplicate creation menus, with atomic acquisition API (POST /api/v1/entry/acquire), guided step flows, per-device Recently used and smart defaults, Save and record another, plus UX-02, UX-10, UX-12, UX-15, UX-23 and docs-audit fixes",
+      "acceptance_criteria": [
+        "POST /api/v1/entry/acquire (internal under API-001, no migration) atomically resolves/creates botanical identity (reusing quick_add resolve_identity and WFO linking), optional supplier (existing/new/none), optional order (existing/new/none, inheriting order supplier when omitted, rejecting explicit non-purchased source_kind with 422 and order/supplier mismatch with 409), optional acquisition, and one SeedLot, Plant, PlantGroup or VegetativeLot in a single transaction that leaves nothing behind on any failure; POST /api/v1/quick-add/plant stays unchanged",
+        "+ Record (rail, phone centre button, keyboard shortcut N ignored inside inputs/contenteditable/dialogs/modals/palette/sheets) opens #/record ('What do you want to record?') with all 13 approved choices, per-device server+user-scoped Recently used (top 3), English synonym search, live 'Will create' summary, 'More details' disclosure, double-click submit guard, 'Save and record another' (returning to Step 1 with species preselected and focused while retaining supplier, order, location, date and origin), and demo read-only disabled state; #/quick-add aliases to the plant flow",
+        "Duplicate creation entry points are removed (panel + New menu, Today Quick add plant button, RecordSheet, Journal RecordLauncher); Today's Record section renders the shared choice grid; Journal's '+ Record' opens #/record?flow=journal; CommandPalette lists all 13 choices matched by label and synonyms with exact label matches ranked above collection search hits; Cuttings LotPage ?action=start-attempt opens StartDialog once and clears action via replaceState",
+        "Plant and Plant group pages put 'Add journal entry' as the primary action and move 'Extract plant' and 'Record harvest' to Actions preserving exact availability (UX-10); Journal Create hides harvest/transfer/movement/flowering/fruiting, puts death/loss/discarded in a Status change optgroup, merges flowering/fruiting into the phenological stage selector, links to dedicated workflows, and still renders and edits legacy entries cleanly (UX-12); CommonNamesField uses explicit Preferred toggle, secondary '+ Add name', help text under label, no lone star or raw bullet (UX-23); casual surfaces say 'Species' with a 'What's this?' note and in-scope UI strings avoid 'record' as a noun; Help links to docs/user-guide/README.md and FullExportCard links to docs/operate/installation.md#paired-backup at the running tag",
+        "Backend schema unit tests, PostgreSQL integration tests (success, 404/409/422 paths, rollback, untouched test_quick_add.py), and Vitest tests cover every acceptance criterion and stay registered in scripts/verification-impact.json"
+      ],
+      "dependencies": [
+        "QUICK-ADD-001",
+        "ACQUISITION-001",
+        "CARE-BULK-001",
+        "CUTTING-001",
+        "MOBILE-UX-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "FIELD-CAPTURE-001",
       "category": "collection",
       "description": "Idempotent mobile-first field capture creating a wild-collected SeedLot, VegetativeLot, Plant or PlantGroup with botanical identity, nearby ProvenanceSite reuse, ITF2 W acquisition, and lossless GPS-stripped photo attachment across PWA and Android app",
@@ -4266,19 +4303,20 @@
     {
       "id": "MOBILE-UX-001",
       "category": "mobile",
-      "description": "Phone navigation shell and phone directories (MOBILE-UX-001 Phase 2 slices a, b and c): 5-slot bottom bar with centre Record and a More hub, compact 52 px header with Search and Scan, shared BottomSheet primitive, Android Back dismissal stack, status bar theme sync, light haptics, scroll restoration, a first-boot Can't reach your server screen, one-row directory toolbars with a Filter & sort bottom sheet, and a phone record-detail layer (parent Back link, scrolling 44 px tabs, sticky CTA bar with an Actions bottom sheet) plus the post-scan and share-sheet upgrades; frontend and Capacitor plugins only, desktop layout unchanged",
+      "description": "Phone navigation shell, phone directories, record detail layer, and phone entry/work/bulk/outbox flows (MOBILE-UX-001 Phase 2 slices a, b, c and d): 5-slot bottom bar with centre + Record (#/record) and a More hub, compact 52 px header with Search and Scan, shared BottomSheet primitive, Android Back dismissal stack, status bar theme sync, light haptics, scroll restoration, a first-boot Can't reach your server screen, one-row directory toolbars with a Filter & sort bottom sheet, a phone record-detail layer plus post-scan and share-sheet upgrades, keyboard-safe sticky step-flow footer, work-first phone Today with 1-tap Complete confirm and outbox status strip, and phone Plants multi-select 'Log event (N)' bar opening a phone BottomSheet BulkCare flow; frontend and Capacitor plugins only, desktop layout unchanged",
       "acceptance_criteria": [
-        "At <= 48rem the bottom bar has exactly Today, Collection, + Record (opens the existing Record sheet until ENTRY-FLOW-001 adds #/record), Activity and More; More is current on Explore, Sourcing and Settings pages and opens a BottomSheet with the account, Appearance, Reminders (Android app), every Explore, Sourcing and Settings destination, and Sign out; #/quick-add and #/field-capture highlight Collection",
-        "The phone header is 52 px with the current workspace title, Search (command palette) and Scan (native scanner in the Android app, Record sheet scan on the web); the section strip is hidden on Today and record pages and scrolls the current pill into view; a page that renders [data-phone-action-bar] replaces the bottom bar; the desktop rail and panel are unchanged",
+        "At <= 48rem the bottom bar has exactly Today, Collection, + Record (opens #/record), Activity and More; More is current on Explore, Sourcing and Settings pages and opens a BottomSheet with the account, Appearance, Reminders (Android app), every Explore, Sourcing and Settings destination, and Sign out; #/record and #/quick-add highlight + Record (no workspace tab current), while #/field-capture highlights Collection",
+        "The phone header is 52 px with the current workspace title, Search (command palette) and Scan (native scanner in the Android app, #/record?flow=scan-label on the web); the section strip is hidden on Today, #/record and record detail pages and scrolls the current pill into view; a page that renders [data-phone-action-bar] replaces the bottom bar; the desktop rail and panel are unchanged",
         "components/BottomSheet.tsx builds on TaskDialog (focus trap, Escape, backdrop) with a drag handle, swipe-down to close, a Close button, a scrolling body and a sticky footer; sheet titles are <h2>",
-        "Android Back (mobile/backButton.ts, @capacitor/app) closes the open menu or popover, then the topmost sheet or dialog through its own cancel path, then goes back in history (Today after a deep link), and on Today asks once before leaving the app; the web keeps the browser Back",
-        "@capacitor/status-bar 8.0.4 follows the header colour of the active palette and appearance (PWA: meta theme-color); @capacitor/haptics 8.0.2 gives one light tap on the Record button and a decoded scan, never with reduced motion or on the web; both MIT and free of Google Play Services; frontend/package.json keeps zero @capacitor/* packages",
+        "Android Back (mobile/backButton.ts, @capacitor/app) closes the open menu or popover, then the topmost sheet or dialog through its own cancel path, then closes an open #/record step flow back to #/record, then goes back in history (Today after a deep link), and on Today asks once before leaving the app; the web keeps the browser Back",
+        "@capacitor/status-bar 8.0.4 follows the header colour of the active palette and appearance (PWA: meta theme-color); @capacitor/haptics 8.0.2 gives one light tap on the Record button, task completion and a decoded scan, never with reduced motion or on the web; both MIT and free of Google Play Services; frontend/package.json keeps zero @capacitor/* packages",
         "Back in history restores the scroll position the page was left at; forward navigation still starts at the top",
         "First boot with no signal and nothing cached shows Can't reach your server with Retry and Change server instead of the onboarding error; a stored token with cached metadata still starts offline (FIELD-OUTBOX-001)",
         "At <= 48rem directory toolbars are one row (search and Filter & sort with the active filter count); view, sort, filters and saved views move into a Filter & sort BottomSheet with Reset and Done; list rows are compact cards with >= 44 px controls",
         "At <= 48rem record detail pages show one ← parent link instead of the breadcrumb trail, a scrolling tab row with >= 44 px tabs that keeps the current tab in view, and a sticky CTA bar (primary action + Actions) that replaces the bottom bar; Actions opens a BottomSheet with Delete last after a divider; Add photo and PhotosDropZone triggers are >= 44 px",
-        "The post-scan sheet pins Add Journal entry (or the record's field entry), Take photo, Move… and Scan next in that order with Print label below; the Record sheet and scan actions open the canonical activity tab; the share sheet debounces record search and, when the server offers field capture, starts a new Field capture with the shared photo",
-        "Vitest covers the phone shell, BottomSheet, the Back stack, status bar and haptics bridges, the unreachable screen and the phone directory toolbar, registered in scripts/verification-impact.json; make test-beta-runtime and make mobile-android-debug pass; a device pass checks 360 and 390 px for horizontal overflow"
+        "The post-scan sheet pins Add Journal entry (or the record's field entry), Take photo, Move… and Scan next in that order with Print label below; scan actions open the canonical activity tab; the share sheet debounces record search and, when the server offers field capture, starts a new Field capture with the shared photo",
+        "Slice d (<= 48rem only, desktop unchanged): step flows on #/record render a sticky keyboard-safe footer ([data-phone-action-bar], VisualViewport-aware) replacing the bottom tab bar; Today puts overdue/due-today task cards first with one-tap Complete (short ConfirmDialog calling existing /schedule complete), a shared 5-state Field capture OutboxStatusStrip (pending, sending, photo_pending, sent, needs_attention, from useOptionalFieldOutbox() with no duplicate IndexedDB logic, also shown in Field capture and Journal/Activity), then the Record grid; Plants multi-select renders a sticky [data-phone-action-bar] 'Log event (N)' bar opening a phone BottomSheet layout of BulkCare (event-kind chip grid, preview -> apply -> batch_id undo)",
+        "Vitest covers the phone shell, BottomSheet, the Back stack, status bar and haptics bridges, the unreachable screen, phone directory toolbar, and slice d (390 px contract, zero horizontal overflow at 360 px on #/record, Today and a step flow, >= 44 px targets, single <h1> with sheets open, Back closing flow before navigating, Today Complete confirm, phone BulkCare bar/sheet, 5-state OutboxStatusStrip), registered in scripts/verification-impact.json; APK on-device checklist updated in docs/design/mobile-ux-001/audit.md"
       ],
       "dependencies": [
         "MOBILE-006",

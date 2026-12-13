@@ -5,10 +5,11 @@ import { useEffect, useMemo, useState } from "react";
 
 import { ApiError, isExpectedAuthCancellation } from "../auth/api";
 import { useAuth } from "../auth/context";
+import { ActionLink } from "../components/Action";
 import { ActivityPage } from "../components/ActivityPage";
+import { OutboxStatusStrip } from "../field-capture/outbox/OutboxStatusStrip";
 import "./activity.css";
 import { listGlobalEvents, type EventResponse } from "../collection/api";
-import { RecordLauncher } from "./RecordLauncher";
 import { ActivityPageHeader } from "./ActivityPageHeader";
 import { ActivityChoices } from "./ActivityFilters";
 import { selectionLabel } from "./filterSelection";
@@ -108,7 +109,11 @@ export function GlobalEventsScreen() {
           name="Journal"
           titleId="global-events-title"
           subtitle={t("globalEventsScreen.recordCollectionWorkAndKeep")}
-          primaryAction={<RecordLauncher />}
+          primaryAction={
+            <ActionLink variant="primary" href="#/record?flow=journal">
+              {t("globalEventsScreen.record")}
+            </ActionLink>
+          }
           query={view.state.q}
           onSearch={(q) => {
             view.update("q", q);
@@ -147,6 +152,7 @@ export function GlobalEventsScreen() {
       }
       chronology={
         <>
+          <OutboxStatusStrip compact />
           {state.status === "loading" && (
             <p role="status">{t("globalEventsScreen.loadingJournal")}</p>
           )}

@@ -1374,6 +1374,7 @@ class ReleaseTests(unittest.TestCase):
                 for path in (
                     "release/inputs.json",
                     "frontend/package.json",
+                    "mobile/package.json",
                     "backend/src/florabase/__init__.py",
                     "backend/pyproject.toml",
                     "backend/Dockerfile",
@@ -3090,7 +3091,7 @@ class UpgradeFromGuardTests(unittest.TestCase):
             (root / "backend/alembic/release-upgrade-from.json").write_text(
                 json.dumps({"version": "0.1.0-beta.12", "alembic_head": "20261129_0054"}) + "\n"
             )
-            with self.assertRaisesRegex(ValueError, "requires published v0.1.0-beta.N tags"):
+            with self.assertRaisesRegex(ValueError, "requires published release tags"):
                 beta_release.require_upgrade_from(root, "0.1.0-beta.13")
 
     def test_release_workflows_fetch_tags_explicitly(self) -> None:
@@ -3123,6 +3124,216 @@ class UpgradeFromGuardTests(unittest.TestCase):
             promote.assert_not_called()
             state = read(output / "diagnostics/publication-state.json")
             self.assertEqual(state["stages"]["PREPARE"]["status"], "failed")
+
+
+class ReleaseSemverAndSetVersionTests(unittest.TestCase):
+    VERSION_FILES: ClassVar[tuple[str, ...]] = (
+        "release/inputs.json",
+        "backend/pyproject.toml",
+        "backend/src/florabase/__init__.py",
+        "backend/Dockerfile",
+        "frontend/Dockerfile",
+        "frontend/package.json",
+        "mobile/package.json",
+    )
+
+    def _copy_release_tree(self, root: Path) -> None:
+        for rel in (
+            *self.VERSION_FILES,
+            "LICENSE",
+            "backend/LICENSE",
+            "frontend/LICENSE",
+            "postgres/LICENSE",
+            "postgres/Dockerfile",
+        ):
+            target = root / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes((ROOT / rel).read_bytes())
+
+    def test_post_v1_semver_versions_accepted_ordered_and_invalid_rejected(self) -> None:
+        ordered = [
+            "0.1.0-beta.14",
+            "1.0.0-rc.1",
+            "1.0.0",
+            "1.0.1-rc.1",
+            "1.0.1",
+            "1.1.0-rc.1",
+            "2.0.0",
+        ]
+        for version in ordered:
+            with self.subTest(valid=version):
+                self.assertIsNotNone(beta_release.RELEASE_VERSION.fullmatch(version))
+        keys = [beta_release._release_version_key(v) for v in ordered]
+        self.assertEqual(keys, sorted(keys))
+        self.assertEqual(len(set(keys)), len(ordered))
+
+        for version, prerelease in (
+            ("1.0.1", False),
+            ("1.1.0-rc.1", True),
+            ("2.0.0", False),
+        ):
+            with self.subTest(manifest=version):
+                value = candidate()
+                value["version"] = value["build_inputs"]["version"] = version
+                with patch(
+                    "beta_release.read",
+                    side_effect=lambda path, locked=value["build_inputs"]: (
+                        locked if path.name == "inputs.json" else read(path)
+                    ),
+                ):
+                    validate_manifest(value)
+                names = (
+                    "RELEASE.md",
+                    "release-manifest.json",
+                    beta_release.POSTGRES_SBOM,
+                    f"florabase-{version}-source.tar.gz",
+                )
+                inventory = {name: (42, "sha256:" + "a" * 64) for name in names}
+                request = release_finalization_inputs(value, value["source"]["revision"], inventory)
+                self.assertEqual(request["tag"], f"v{version}")
+                self.assertIs(request["prerelease"], prerelease)
+
+        for invalid in ("1.0", "v1.0.0", "1.0.0-beta.1", "01.0.0", "1.01.0", "1.0.01", "0.1.0"):
+            with self.subTest(invalid=invalid):
+                self.assertIsNone(beta_release.RELEASE_VERSION.fullmatch(invalid))
+                with self.assertRaises(ValueError):
+                    beta_release._release_version_key(invalid)
+
+    def test_mobile_package_version_mismatch_fails_inputs_check(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self._copy_release_tree(root)
+            inputs(root)
+            mobile_pkg = root / "mobile/package.json"
+            data = json.loads(mobile_pkg.read_text())
+            data["version"] = "0.1.0-beta.1"
+            mobile_pkg.write_text(json.dumps(data, indent=2) + "\n")
+            with self.assertRaisesRegex(ValueError, "mobile version mismatch"):
+                inputs(root)
+
+    def test_set_version_writes_only_the_seven_places_is_idempotent_and_guards_downgrade(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self._copy_release_tree(root)
+            openapi_path = root / "backend/openapi.json"
+            openapi_path.parent.mkdir(parents=True, exist_ok=True)
+            openapi_path.write_text('{"info": {"version": "0.1.0-beta.13"}}\n')
+            upgrade_path = root / "backend/alembic/release-upgrade-from.json"
+            upgrade_path.parent.mkdir(parents=True, exist_ok=True)
+            original_upgrade = '{"version": "0.1.0-beta.12", "alembic_head": "20261129_0054"}\n'
+            upgrade_path.write_text(original_upgrade)
+            sentinel = root / "README.md"
+            sentinel.write_text("untouched\n")
+
+            before_all = {
+                str(p.relative_to(root)): p.read_bytes() for p in root.rglob("*") if p.is_file()
+            }
+
+            result = beta_release.set_version(root, "1.0.1")
+            self.assertEqual(result["version"], "1.0.1")
+            self.assertEqual(set(result["changed_files"]), set(self.VERSION_FILES))
+
+            after_all = {
+                str(p.relative_to(root)): p.read_bytes() for p in root.rglob("*") if p.is_file()
+            }
+            actually_changed = {k for k in after_all if after_all[k] != before_all.get(k)}
+            self.assertEqual(actually_changed, set(self.VERSION_FILES))
+            self.assertEqual(openapi_path.read_text(), '{"info": {"version": "0.1.0-beta.13"}}\n')
+            self.assertEqual(upgrade_path.read_text(), original_upgrade)
+            self.assertEqual(sentinel.read_text(), "untouched\n")
+
+            # Cross-check passes on the updated tree.
+            self.assertEqual(inputs(root)["version"], "1.0.1")
+
+            # Idempotent re-run changes nothing.
+            rerun = beta_release.set_version(root, "1.0.1")
+            self.assertEqual(rerun["changed_files"], [])
+
+            # Refuses invalid version and refuses downgrade unless --allow-downgrade.
+            for bad in ("1.0", "v1.0.2", "1.0.2-beta.1", "01.0.2"):
+                with self.assertRaises(ValueError):
+                    beta_release.set_version(root, bad)
+            with self.assertRaisesRegex(ValueError, "refusing to downgrade"):
+                beta_release.set_version(root, "1.0.0")
+            downgraded = beta_release.set_version(root, "1.0.0", allow_downgrade=True)
+            self.assertEqual(downgraded["version"], "1.0.0")
+            self.assertEqual(inputs(root)["version"], "1.0.0")
+
+    def test_set_version_cli_prints_and_optionally_writes_upgrade_from_across_post_v1_tags(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self._copy_release_tree(root)
+
+            def git(*args: str) -> None:
+                subprocess.run(
+                    ["git", "-C", str(root), *args],
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                )
+
+            git("init", "-b", "main")
+            git("config", "user.email", "test@localhost")
+            git("config", "user.name", "Test")
+            versions = root / "backend/alembic/versions"
+            versions.mkdir(parents=True)
+            (versions / "20261213_0060_base.py").write_text(
+                'revision: str = "20261213_0060"\ndown_revision: str | None = None\n'
+            )
+            upgrade_path = root / "backend/alembic/release-upgrade-from.json"
+            upgrade_path.write_text(
+                json.dumps({"version": "0.1.0-beta.12", "alembic_head": "20261129_0054"}) + "\n"
+            )
+            git("add", ".")
+            git("commit", "-m", "v1.0.0")
+            git("tag", "-a", "v1.0.0", "-m", "v1.0.0")
+
+            # CLI without --write-upgrade-from prints expected upgrade-from and reminder, leaves file alone.
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "scripts/beta_release.py"),
+                    "set-version",
+                    "1.0.1-rc.1",
+                    "--root",
+                    str(root),
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            self.assertIn("make api-generate", proc.stdout)
+            self.assertIn('"version": "1.0.0"', proc.stdout)
+            self.assertIn('"alembic_head": "20261213_0060"', proc.stdout)
+            self.assertEqual(json.loads(upgrade_path.read_text())["version"], "0.1.0-beta.12")
+
+            # With --write-upgrade-from, writes release-upgrade-from.json matching require_upgrade_from.
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "scripts/beta_release.py"),
+                    "set-version",
+                    "1.0.1-rc.1",
+                    "--root",
+                    str(root),
+                    "--write-upgrade-from",
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(
+                json.loads(upgrade_path.read_text()),
+                {"version": "1.0.0", "alembic_head": "20261213_0060"},
+            )
+            self.assertEqual(
+                beta_release.require_upgrade_from(root, "1.0.1-rc.1")["tag"],
+                "v1.0.0",
+            )
 
 
 if __name__ == "__main__":
