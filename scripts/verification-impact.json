@@ -297,7 +297,8 @@
         "backend/tests/integration/enrichment/"
       ],
       "frontend_dirs": [
-        "frontend/src/enrichment-sources/"
+        "frontend/src/enrichment-sources/",
+        "frontend/src/ui-pages/Enrichment/"
       ],
       "backend": [
         "backend/tests/test_enrichment_management.py",

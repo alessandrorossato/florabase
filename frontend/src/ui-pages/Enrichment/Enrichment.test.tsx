@@ -425,7 +425,7 @@ describe("Enrichment page", () => {
       return Promise.resolve(jsonResponse({}));
     });
 
-    await renderEnrichment();
+    await renderEnrichment({ hash: "#/enrichment?status=never_checked" });
     expect(
       await screen.findByText(
         "Florabase could not load the enrichment status.",
@@ -445,6 +445,18 @@ describe("Enrichment page", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(/Quick add or CSV import start as never checked/i),
+    ).toBeInTheDocument();
+
+    // Clearing the never_checked filter when no identities exist shows the plain empty state
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(
+      await screen.findByText("No botanical identities yet."),
+    ).toBeInTheDocument();
+
+    // Active search with no matches shows the filtered empty state
+    await user.type(screen.getByRole("searchbox"), "ZZZ");
+    expect(
+      await screen.findByText("No species match these filters."),
     ).toBeInTheDocument();
 
     // 2. Read-only (non-owner) hides checkboxes and bulk run actions
@@ -706,5 +718,78 @@ describe("Enrichment page", () => {
       within(list).getByRole("link", { name: "Acer rubrum" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("supports keyboard arrow navigation on tabs and aborts preparing phase on Cancel", async () => {
+    const user = userEvent.setup();
+    const row = makeRow("01960000-0000-7000-8000-000000000401", "Acer rubrum", {
+      wfo: {
+        status: "never_checked",
+        excluded: false,
+        pending: false,
+        reason_code: null,
+        reason: null,
+        checked_at: null,
+      },
+    });
+    let prepareAborted = false;
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = urlOf(input);
+      if (url.includes("/api/v1/enrichment-sources")) {
+        return Promise.resolve(jsonResponse(DEFAULT_SOURCES));
+      }
+      if (url.includes("/api/v1/enrichment/review")) {
+        return Promise.resolve(jsonResponse([], 200, { "X-Total-Count": "0" }));
+      }
+      if (
+        url.includes("/api/v1/enrichment/identities") &&
+        url.includes("limit=200")
+      ) {
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            prepareAborted = true;
+            reject(new DOMException("Aborted", "AbortError"));
+          });
+        });
+      }
+      return Promise.resolve(
+        jsonResponse([row], 200, { "X-Total-Count": "1" }),
+      );
+    });
+
+    await renderEnrichment();
+    await screen.findByRole("table");
+
+    // Cancel during preparing phase aborts the id-collection request immediately
+    await user.click(
+      screen.getByRole("button", { name: "Run on all 1 matching" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Run on 1 species" }),
+    );
+    expect(
+      await screen.findByText("Collecting matching species…"),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => {
+      expect(prepareAborted).toBe(true);
+    });
+    expect(
+      screen.queryByText("Collecting matching species…"),
+    ).not.toBeInTheDocument();
+
+    // Keyboard ArrowRight switches tabs with roving tabindex
+    const overviewTab = screen.getByRole("tab", { name: "Overview" });
+    const reviewTab = screen.getByRole("tab", { name: "To review" });
+    expect(overviewTab).toHaveAttribute("tabindex", "0");
+    expect(reviewTab).toHaveAttribute("tabindex", "-1");
+    overviewTab.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(reviewTab).toHaveAttribute("aria-selected", "true");
+    expect(reviewTab).toHaveAttribute("tabindex", "0");
+    expect(overviewTab).toHaveAttribute("tabindex", "-1");
+    expect(window.location.hash).toBe("#/enrichment?tab=review");
   });
 });

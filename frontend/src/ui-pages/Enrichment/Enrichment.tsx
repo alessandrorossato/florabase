@@ -8,6 +8,7 @@ import {
 } from "../../auth/api";
 import { useAuth } from "../../auth/context";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { RecordTabs } from "../../components/detail";
 import { DirectoryPage } from "../../components/DirectoryPage";
 import {
   DirectoryFilterSelect,
@@ -232,6 +233,7 @@ export function Enrichment() {
   const [reviewError, setReviewError] = useState<string | null>(null);
 
   const cancelRequestedRef = useRef(false);
+  const prepareAbortRef = useRef<AbortController | null>(null);
   const selectAllRef = useRef<HTMLInputElement | null>(null);
   const runAllTriggerRef = useRef<HTMLButtonElement | null>(null);
 
@@ -528,6 +530,8 @@ export function Enrichment() {
     setConfirmAllOpen(false);
     cancelRequestedRef.current = false;
     setBulkSummary(null);
+    const controller = new AbortController();
+    prepareAbortRef.current = controller;
     setBulkProgress({
       preparing: true,
       done: 0,
@@ -543,7 +547,9 @@ export function Enrichment() {
           sort: state.sort,
         },
         capability,
+        controller.signal,
       );
+      prepareAbortRef.current = null;
       const isCancelRequested = () => cancelRequestedRef.current;
       if (isCancelRequested() || ids.length === 0) {
         setBulkProgress(null);
@@ -551,23 +557,28 @@ export function Enrichment() {
       }
       await runBulkIds(ids);
     } catch (error: unknown) {
+      prepareAbortRef.current = null;
       setBulkProgress(null);
-      if (!isExpectedAuthCancellation(error)) {
-        setBulkSummary({
-          done: 0,
-          total:
-            overviewState.status === "ready" ? overviewState.totalCount : 0,
-          cancelled: false,
-          linked: 0,
-          needsReview: 0,
-          notFound: 0,
-          unavailable: 0,
-          failed: 0,
-          skipped: 0,
-          onlineScheduled: 0,
-          batchErrors: 1,
-        });
+      if (
+        (error instanceof DOMException && error.name === "AbortError") ||
+        controller.signal.aborted ||
+        isExpectedAuthCancellation(error)
+      ) {
+        return;
       }
+      setBulkSummary({
+        done: 0,
+        total: overviewState.status === "ready" ? overviewState.totalCount : 0,
+        cancelled: false,
+        linked: 0,
+        needsReview: 0,
+        notFound: 0,
+        unavailable: 0,
+        failed: 0,
+        skipped: 0,
+        onlineScheduled: 0,
+        batchErrors: 1,
+      });
     }
   };
 
@@ -678,40 +689,24 @@ export function Enrichment() {
   const bulkRunning = bulkProgress !== null;
 
   const tabsControl = (
-    <div
-      className="enrichment-tabs"
-      role="tablist"
-      aria-label={t("page.tabsLabel")}
-    >
-      <button
-        type="button"
-        role="tab"
-        id="enrichment-tab-overview"
-        aria-selected={state.tab === "overview"}
-        aria-controls="enrichment-panel-overview"
-        className="enrichment-tabs__tab"
-        onClick={() => {
-          updateState({ tab: "overview" });
-        }}
-      >
-        {t("page.tabOverview")}
-      </button>
-      <button
-        type="button"
-        role="tab"
-        id="enrichment-tab-review"
-        aria-selected={state.tab === "review"}
-        aria-controls="enrichment-panel-review"
-        className="enrichment-tabs__tab"
-        onClick={() => {
-          updateState({ tab: "review" });
-        }}
-      >
-        {reviewTotalBadge !== null && reviewTotalBadge > 0
-          ? t("page.tabReviewCount", { count: reviewTotalBadge })
-          : t("page.tabReview")}
-      </button>
-    </div>
+    <RecordTabs
+      tabs={[
+        { id: "overview" as const, label: t("page.tabOverview") },
+        {
+          id: "review" as const,
+          label: t("page.tabReview"),
+          ...(reviewTotalBadge !== null && reviewTotalBadge > 0
+            ? { count: reviewTotalBadge }
+            : {}),
+        },
+      ]}
+      activeTab={state.tab}
+      onSelect={(next) => {
+        updateState({ tab: next });
+      }}
+      syncHash={false}
+      ariaLabel={t("page.tabsLabel")}
+    />
   );
 
   const renderOverviewContent = () => {
@@ -731,10 +726,20 @@ export function Enrichment() {
       );
     }
     if (overviewState.items.length === 0) {
+      const onlyNeverCheckedFilter =
+        state.status === "never_checked" && !state.source && !state.q.trim();
       return (
         <div className="enrichment-empty" role="status">
-          <EmptyState>{t("page.emptyUpToDate")}</EmptyState>
-          <p className="field-help">{t("page.emptyNeverCheckedHint")}</p>
+          <EmptyState>
+            {onlyNeverCheckedFilter
+              ? t("page.emptyUpToDate")
+              : hasFilters
+                ? t("page.emptyFiltered")
+                : t("page.emptyNoIdentities")}
+          </EmptyState>
+          {(onlyNeverCheckedFilter || !hasFilters) && (
+            <p className="field-help">{t("page.emptyNeverCheckedHint")}</p>
+          )}
           {hasFilters && (
             <button
               type="button"
@@ -1218,7 +1223,7 @@ export function Enrichment() {
               }
               activeFilters={activeFilters}
               onReset={() => {
-                updateState({ source: "", status: "" });
+                updateState({ source: "", status: "", q: "" });
               }}
             />
           }
@@ -1292,6 +1297,7 @@ export function Enrichment() {
                   disabled={bulkProgress.cancelling}
                   onClick={() => {
                     cancelRequestedRef.current = true;
+                    prepareAbortRef.current?.abort();
                     setBulkProgress((current) =>
                       current ? { ...current, cancelling: true } : null,
                     );
@@ -1408,18 +1414,14 @@ export function Enrichment() {
       content={
         state.tab === "overview" ? (
           <div
-            id="enrichment-panel-overview"
+            id="panel-overview"
             role="tabpanel"
-            aria-labelledby="enrichment-tab-overview"
+            aria-labelledby="tab-overview"
           >
             {renderOverviewContent()}
           </div>
         ) : (
-          <div
-            id="enrichment-panel-review"
-            role="tabpanel"
-            aria-labelledby="enrichment-tab-review"
-          >
+          <div id="panel-review" role="tabpanel" aria-labelledby="tab-review">
             {renderReviewContent()}
           </div>
         )

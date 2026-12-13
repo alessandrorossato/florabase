@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import logging
+import threading
 from collections.abc import Callable, Iterator, Sequence
+from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import AbstractContextManager, contextmanager
 from datetime import UTC, datetime
 from typing import cast
@@ -69,6 +71,13 @@ from florabase.taxonomy.source import WfoSource
 logger = logging.getLogger(__name__)
 
 SessionFactory = Callable[[], AbstractContextManager[Session]]
+
+# One process-wide serial worker ensures online enrichment across all requests
+# (single-identity saves/refreshes and bulk runs) holds at most one DB session
+# and respects outbound politeness delays without exhausting the connection pool.
+_ONLINE_WORKER = ThreadPoolExecutor(max_workers=1, thread_name_prefix="enrichment-online")
+_ONLINE_QUEUE_LOCK = threading.Lock()
+_PENDING_ONLINE_IDS: set[UUID] = set()
 
 
 class SourceNotFoundError(Exception):
@@ -350,6 +359,67 @@ def run_online_sources_background(
         logger.exception("Background online enrichment failed for identity %s", identity_id)
 
 
+def _run_serialized_online_job(
+    identity_id: UUID,
+    actor: AuthenticatedActor,
+    wfo: WfoSource,
+    wcvp: WcvpSource,
+    *,
+    settings: Settings | None = None,
+    online_transport: httpx.AsyncBaseTransport | None = None,
+    request_delay_seconds: float = DEFAULT_REQUEST_DELAY_SECONDS,
+    session_factory: SessionFactory = default_background_session,
+    scheduled_keys: tuple[str, ...] = (),
+) -> None:
+    try:
+        run_online_sources_background(
+            identity_id,
+            actor,
+            wfo,
+            wcvp,
+            settings=settings,
+            online_transport=online_transport,
+            request_delay_seconds=request_delay_seconds,
+            session_factory=session_factory,
+            scheduled_keys=scheduled_keys,
+        )
+    finally:
+        with _ONLINE_QUEUE_LOCK:
+            _PENDING_ONLINE_IDS.discard(identity_id)
+
+
+def submit_online_sources_background(
+    identity_id: UUID,
+    actor: AuthenticatedActor,
+    wfo: WfoSource,
+    wcvp: WcvpSource,
+    *,
+    settings: Settings | None = None,
+    online_transport: httpx.AsyncBaseTransport | None = None,
+    request_delay_seconds: float = DEFAULT_REQUEST_DELAY_SECONDS,
+    session_factory: SessionFactory = default_background_session,
+    scheduled_keys: tuple[str, ...] = (),
+) -> Future[None]:
+    """Submit one online enrichment run to the process-wide serial worker."""
+    future = _ONLINE_WORKER.submit(
+        _run_serialized_online_job,
+        identity_id,
+        actor,
+        wfo,
+        wcvp,
+        settings=settings,
+        online_transport=online_transport,
+        request_delay_seconds=request_delay_seconds,
+        session_factory=session_factory,
+        scheduled_keys=scheduled_keys,
+    )
+    if session_factory is not default_background_session:
+        # Tests override session_factory with a savepoint-backed session bound to a
+        # single request-scoped connection; wait on the serial worker before returning.
+        future.result()
+    return future
+
+
 def schedule_online_sources(
     background_tasks: BackgroundTasks | None,
     context: RunContext,
@@ -357,16 +427,25 @@ def schedule_online_sources(
     *,
     session_factory: SessionFactory = default_background_session,
 ) -> bool:
-    """Schedule online enrichment after the HTTP response when the owner switch is on."""
+    """Schedule online enrichment after the HTTP response on the process-wide serial worker."""
     if background_tasks is None:
         return False
     runnable_keys = runnable_online_source_keys(context.database, identity_id)
     if not runnable_keys:
         return False
-    mark_sources_scheduled(context.database, identity_id, runnable_keys)
-    context.database.commit()
+    with _ONLINE_QUEUE_LOCK:
+        if identity_id in _PENDING_ONLINE_IDS:
+            return True
+        _PENDING_ONLINE_IDS.add(identity_id)
+    try:
+        mark_sources_scheduled(context.database, identity_id, runnable_keys)
+        context.database.commit()
+    except Exception:
+        with _ONLINE_QUEUE_LOCK:
+            _PENDING_ONLINE_IDS.discard(identity_id)
+        raise
     background_tasks.add_task(
-        run_online_sources_background,
+        submit_online_sources_background,
         identity_id,
         context.actor,
         context.wfo_source,
@@ -574,10 +653,7 @@ def _parse_iso_datetime(value: object) -> datetime | None:
     return None
 
 
-def _is_details_pending(details: object, *, now: datetime) -> bool:
-    if not isinstance(details, dict):
-        return False
-    raw = details.get(SCHEDULED_AT_KEY)
+def _is_scheduled_at_pending(raw: object, *, now: datetime) -> bool:
     scheduled_at = _parse_iso_datetime(raw)
     if scheduled_at is None:
         return False
@@ -629,7 +705,7 @@ def _cell_from_raw(
         and online_on
         and enabled
         and not excluded
-        and _is_details_pending(raw.get("details"), now=now)
+        and _is_scheduled_at_pending(raw.get("scheduled_at"), now=now)
     )
     return EnrichmentSourceCell(
         status=cell_status,
@@ -670,8 +746,8 @@ def list_enrichment_identities(
             EnrichmentSourceState.excluded,
             "checked_at",
             EnrichmentSourceState.checked_at,
-            "details",
-            EnrichmentSourceState.details,
+            "scheduled_at",
+            EnrichmentSourceState.details[SCHEDULED_AT_KEY].astext,
         )
     ).filter(EnrichmentSourceState.source_key.is_not(None))
 

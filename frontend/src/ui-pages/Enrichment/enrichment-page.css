@@ -15,32 +15,6 @@
   flex: 0 0 auto;
 }
 
-.enrichment-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1, 0.25rem);
-  border-bottom: 1px solid var(--border-subtle, var(--border));
-  margin-block-end: var(--space-3, 0.75rem);
-}
-
-.enrichment-tabs__tab {
-  min-height: 2.75rem;
-  padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: var(--radius-small, 0.25rem) var(--radius-small, 0.25rem) 0 0;
-  background: transparent;
-  color: var(--text-muted);
-  font: var(--type-body);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.enrichment-tabs__tab[aria-selected="true"] {
-  border-bottom-color: var(--primary);
-  color: var(--text);
-}
-
 .enrichment-bulk-bar {
   display: flex;
   flex-wrap: wrap;
@@ -49,7 +23,7 @@
   gap: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
   padding: var(--space-3, 0.75rem);
   margin-block-end: var(--space-3, 0.75rem);
-  border: 1px solid var(--border-subtle, var(--border));
+  border: 1px solid var(--border);
   border-radius: var(--radius-normal);
   background: var(--surface-subtle);
 }
@@ -72,7 +46,7 @@
   gap: var(--space-2, 0.5rem);
   padding: var(--space-3, 0.75rem);
   margin-block-end: var(--space-3, 0.75rem);
-  border: 1px solid var(--border-subtle, var(--border));
+  border: 1px solid var(--border);
   border-radius: var(--radius-normal);
   background: var(--surface-subtle);
 }
@@ -117,7 +91,7 @@
 .enrichment-table-wrap {
   width: 100%;
   overflow-x: auto;
-  border: 1px solid var(--border-subtle, var(--border));
+  border: 1px solid var(--border);
   border-radius: var(--radius-normal);
   background: var(--surface);
 }
@@ -131,7 +105,7 @@
 .enrichment-table th,
 .enrichment-table td {
   padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
-  border-bottom: 1px solid var(--border-subtle, var(--border));
+  border-bottom: 1px solid var(--border);
   vertical-align: middle;
 }
 
@@ -215,7 +189,7 @@
   display: grid;
   gap: var(--space-2, 0.5rem);
   padding: var(--space-3, 0.75rem);
-  border: 1px solid var(--border-subtle, var(--border));
+  border: 1px solid var(--border);
   border-radius: var(--radius-normal);
   background: var(--surface);
 }
@@ -281,7 +255,7 @@
   gap: var(--space-2, 0.5rem);
   justify-items: start;
   padding: var(--space-4, 1rem);
-  border: 1px solid var(--border-subtle, var(--border));
+  border: 1px solid var(--border);
   border-radius: var(--radius-normal);
   background: var(--surface-subtle);
 }
@@ -302,7 +276,7 @@
   display: grid;
   gap: var(--space-2, 0.5rem);
   padding: var(--space-3, 0.75rem);
-  border: 1px solid var(--border-subtle, var(--border));
+  border: 1px solid var(--border);
   border-radius: var(--radius-normal);
   background: var(--surface);
 }

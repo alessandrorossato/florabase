@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import threading
+import time
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any, cast
@@ -15,7 +17,6 @@ from pydantic import ValidationError
 from florabase.enrichment_sources import api, service
 from florabase.enrichment_sources.registry import SOURCES, RunContext
 from florabase.enrichment_sources.schemas import BulkEnrichmentRunRequest
-from florabase.enrichment_sources.state import SCHEDULED_AT_KEY
 
 
 def _actor(*, owner: bool = True) -> Any:
@@ -58,19 +59,13 @@ def test_parse_iso_datetime_and_pending_helpers() -> None:
     assert service._parse_iso_datetime("2026-12-13T11:59:00") == datetime(
         2026, 12, 13, 11, 59, tzinfo=UTC
     )
-    assert service._is_details_pending(None, now=now) is False
-    assert service._is_details_pending({}, now=now) is False
-    assert service._is_details_pending({SCHEDULED_AT_KEY: "bad"}, now=now) is False
+    assert service._is_scheduled_at_pending(None, now=now) is False
+    assert service._is_scheduled_at_pending("bad", now=now) is False
     assert (
-        service._is_details_pending(
-            {SCHEDULED_AT_KEY: (now - timedelta(seconds=30)).isoformat()}, now=now
-        )
-        is True
+        service._is_scheduled_at_pending((now - timedelta(seconds=30)).isoformat(), now=now) is True
     )
     assert (
-        service._is_details_pending(
-            {SCHEDULED_AT_KEY: (now - timedelta(seconds=600)).isoformat()}, now=now
-        )
+        service._is_scheduled_at_pending((now - timedelta(seconds=600)).isoformat(), now=now)
         is False
     )
 
@@ -107,7 +102,7 @@ def test_cell_from_raw_covers_all_states() -> None:
             "reason": None,
             "excluded": False,
             "checked_at": None,
-            "details": {SCHEDULED_AT_KEY: now.isoformat()},
+            "scheduled_at": now.isoformat(),
         },
         is_online=True,
         enabled=True,
@@ -378,3 +373,78 @@ def test_api_handlers_enforce_owner_and_map_invalid_source(monkeypatch: pytest.M
             source="bad",
         )
     assert exc_info.value.status_code == 422
+
+
+def test_online_serial_worker_runs_sequentially_and_survives_failures(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    id_first = uuid7()
+    id_second = uuid7()
+    active = 0
+    max_concurrent = 0
+    order: list[UUID] = []
+    lock = threading.Lock()
+    first_started = threading.Event()
+    release_first = threading.Event()
+
+    def fake_run_background(identity_id: UUID, *_args: Any, **_kwargs: Any) -> None:
+        nonlocal active, max_concurrent
+        with lock:
+            active += 1
+            max_concurrent = max(max_concurrent, active)
+            order.append(identity_id)
+        try:
+            if identity_id == id_first:
+                first_started.set()
+                release_first.wait(timeout=5)
+                raise RuntimeError("simulated worker crash")
+            time.sleep(0.02)
+        finally:
+            with lock:
+                active -= 1
+
+    monkeypatch.setattr(service, "run_online_sources_background", fake_run_background)
+
+    database = MagicMock()
+    database.get.return_value = SimpleNamespace(
+        online_enrichment_enabled=True,
+        disabled_enrichment_sources=[],
+    )
+    database.scalars.return_value = []
+    monkeypatch.setattr(service, "mark_sources_scheduled", lambda *_a, **_k: None)
+
+    ctx = _context(database)
+    bg1 = BackgroundTasks()
+    bg2 = BackgroundTasks()
+    bg_dup = BackgroundTasks()
+
+    assert service.schedule_online_sources(bg1, ctx, id_first) is True
+    assert len(bg1.tasks) == 1
+    # Duplicate schedule while pending must not enqueue another background task.
+    assert service.schedule_online_sources(bg_dup, ctx, id_first) is True
+    assert len(bg_dup.tasks) == 0
+    assert service.schedule_online_sources(bg2, ctx, id_second) is True
+    assert len(bg2.tasks) == 1
+
+    t1 = cast(Any, bg1.tasks[0])
+    t2 = cast(Any, bg2.tasks[0])
+    assert t1.func is service.submit_online_sources_background
+    assert t2.func is service.submit_online_sources_background
+    f1 = t1.func(*t1.args, **t1.kwargs)
+    f2 = t2.func(*t2.args, **t2.kwargs)
+
+    assert first_started.wait(timeout=5)
+    # While first job is still blocked, second job must not have started concurrently.
+    time.sleep(0.05)
+    assert order == [id_first]
+    release_first.set()
+
+    with pytest.raises(RuntimeError, match="simulated worker crash"):
+        f1.result(timeout=5)
+    f2.result(timeout=5)
+
+    assert max_concurrent == 1
+    assert order == [id_first, id_second]
+    # Both identities are cleared from pending set after completion/failure.
+    assert id_first not in service._PENDING_ONLINE_IDS
+    assert id_second not in service._PENDING_ONLINE_IDS
