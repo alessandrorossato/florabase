@@ -1,16 +1,27 @@
 # Release tooling for v1.0.0
 
-The supported sequence is `v0.1.0-beta.N` → `v1.0.0-rc.N` → `v1.0.0`. Beta and
-RC releases are GitHub prereleases. Stable uses the same protected workflow and immutable
-assets. Each application image is promoted under its exact version tag. Portable Compose
-selects all three images by digest and explicitly targets `linux/amd64`. PostgreSQL retains its
-independent version and pinned index and platform digests.
+The supported sequence is `v0.1.0-beta.N` → `v1.0.0-rc.N` → `v1.0.0`, and `MAJOR.MINOR.PATCH(-rc.N)`
+(with a leading `v` on the Git tag) after 1.0. Beta and RC releases are GitHub prereleases. Stable
+uses the same protected workflow and immutable assets. Each application image is promoted under its
+exact version tag. Portable Compose selects all three images by digest and explicitly targets
+`linux/amd64`. PostgreSQL retains its independent version and pinned index and platform digests.
 
 ## Prepare and rehearse
 
-1. In an isolated checkout, set the same version without the leading `v` in
-   `release/inputs.json`, `backend/pyproject.toml`, `backend/src/florabase/__init__.py`,
-   `frontend/package.json` and every `ARG VERSION` default in both Dockerfiles.
+1. In an isolated checkout, run `make release-set-version VERSION=<version>` (without the leading
+   `v`; wrapper around `python3 scripts/beta_release.py set-version <version>`). It updates the 7
+   synchronized version files, prints the expected `backend/alembic/release-upgrade-from.json`
+   content (write it with `WRITE_UPGRADE_FROM=1` / `--write-upgrade-from`), and reminds you to
+   regenerate OpenAPI. Across a release bump, all 9 version surfaces stay synchronized:
+   - `release/inputs.json`
+   - `backend/pyproject.toml`
+   - `backend/src/florabase/__init__.py`
+   - `backend/Dockerfile` (`ARG VERSION`, 1 occurrence)
+   - `frontend/Dockerfile` (`ARG VERSION`, 2 occurrences)
+   - `frontend/package.json`
+   - `mobile/package.json`
+   - `backend/openapi.json` (regenerated in step 2)
+   - `backend/alembic/release-upgrade-from.json` (previous published release tag and Alembic head)
 2. Run `make api-generate`, check the generated artifacts, and commit the synchronized version locally.
 3. From the clean commit on native Linux amd64 with the workflow-pinned Docker Buildx, run
    `make release-preflight-local`. The command prints the directory holding the log, release

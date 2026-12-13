@@ -232,6 +232,22 @@
       "status": "planned"
     },
     {
+      "id": "RELEASE-SEMVER-001",
+      "category": "operations",
+      "description": "Generalize release tooling SemVer validation and ordering to MAJOR.MINOR.PATCH(-rc.N)? after 1.0, add mobile/package.json to inputs() cross-checks, and provide an idempotent set-version subcommand and Make target",
+      "acceptance_criteria": [
+        "RELEASE_VERSION, _release_version_key(), release/manifest.schema.json, require_release_scope(), and upgrade-from tag discovery accept 0.1.0-beta.N for history and MAJOR.MINOR.PATCH(-rc.N)? for >= 1.0 with numeric component ordering where beta < rc < stable, and reject malformed versions (1.0, v1.0.0, 1.0.0-beta.1, 01.0.0, 0.1.0)",
+        "python3 scripts/beta_release.py set-version <version> and make release-set-version VERSION=<version> idempotently update the 7 synchronized version files (release/inputs.json, backend/pyproject.toml, backend/src/florabase/__init__.py, backend/Dockerfile, frontend/Dockerfile, frontend/package.json, mobile/package.json), remind the operator to run make api-generate, print the expected backend/alembic/release-upgrade-from.json derived from git tags (writing it only with --write-upgrade-from), refuse invalid or lower-than-current versions without --allow-downgrade, and touch nothing else",
+        "inputs() cross-checks mobile/package.json alongside the other synchronized version surfaces and fails on any mismatch",
+        "scripts/test-beta-images.py covers post-1.0 versions, ordering, rejections, set-version file isolation/idempotency/downgrade guards/upgrade-from output, and mobile mismatch failure; docs/release/rel-01-tooling.md names release-set-version, lists all 9 version surfaces, and documents MAJOR.MINOR.PATCH(-rc.N) after 1.0"
+      ],
+      "dependencies": [
+        "BETA-IMAGE-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "RELEASE-SCOPE-001",
       "category": "documentation",
       "description": "Record the operator-approved v1.0.0 release scope as the authoritative contract and reconcile the feature graph against it",

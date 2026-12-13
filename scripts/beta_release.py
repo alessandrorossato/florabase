@@ -26,7 +26,10 @@ from workflow_resources import Disposable, Owner, ResourceError
 
 DIGEST = re.compile(r"sha256:[a-f0-9]{64}")
 SHA = re.compile(r"[a-f0-9]{40}")
-RELEASE_VERSION = re.compile(r"0\.1\.0-beta\.[1-9][0-9]*|1\.0\.0(?:-rc\.[1-9][0-9]*)?")
+RELEASE_VERSION = re.compile(
+    r"0\.1\.0-beta\.[1-9][0-9]*|[1-9][0-9]*\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-rc\.[1-9][0-9]*)?"
+)
+RELEASE_TAG = re.compile(rf"v({RELEASE_VERSION.pattern})")
 BETA_RELEASE_TAG = re.compile(r"v(0\.1\.0-beta\.([1-9][0-9]*))")
 UPGRADE_FROM_FILE = "backend/alembic/release-upgrade-from.json"
 SOURCE = "https://github.com/alessandrorossato/florabase"
@@ -55,8 +58,8 @@ def read(path: Path) -> dict[str, Any]:
 
 
 def require_release_scope(root: Path, version: str) -> None:
-    """Require the DOC-02 checker for every protected v1 release."""
-    if not version.startswith("1.0.0"):
+    """Require the DOC-02 checker for every protected v1+ release."""
+    if _release_version_key(version)[0] < 1:
         return
     checker = [sys.executable, str(root / "scripts/check-features.py")]
     help_text = subprocess.check_output([*checker, "--help"], cwd=root, text=True)
@@ -69,11 +72,15 @@ def _release_version_key(version: str) -> tuple[int, int, int, int, int]:
     beta = re.fullmatch(r"0\.1\.0-beta\.([1-9][0-9]*)", version)
     if beta:
         return (0, 1, 0, 0, int(beta.group(1)))
-    rc = re.fullmatch(r"1\.0\.0-rc\.([1-9][0-9]*)", version)
-    if rc:
-        return (1, 0, 0, 1, int(rc.group(1)))
-    if version == "1.0.0":
-        return (1, 0, 0, 2, 0)
+    post = re.fullmatch(
+        r"([1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-rc\.([1-9][0-9]*))?",
+        version,
+    )
+    if post:
+        major, minor, patch = int(post.group(1)), int(post.group(2)), int(post.group(3))
+        if post.group(4) is not None:
+            return (major, minor, patch, 1, int(post.group(4)))
+        return (major, minor, patch, 2, 0)
     raise ValueError("invalid release version: " + version)
 
 
@@ -117,12 +124,12 @@ def _tag_alembic_head(root: Path, tag: str) -> str:
         raise ValueError(f"failed to resolve Alembic head at tag {tag}: {error}") from None
 
 
-def require_upgrade_from(root: Path, version: str) -> dict[str, str]:
-    """Fail closed unless backend/alembic/release-upgrade-from.json matches the newest beta tag below version."""
+def expected_upgrade_from(root: Path, version: str) -> dict[str, str]:
+    """Derive the newest published release tag strictly below version and its Alembic head."""
     target_key = _release_version_key(version)
     try:
         raw_tags = subprocess.check_output(
-            ["git", "-C", str(root), "tag", "--list", "v0.1.0-beta.*"],
+            ["git", "-C", str(root), "tag", "--list", "v*"],
             stderr=subprocess.PIPE,
             text=True,
         ).splitlines()
@@ -133,7 +140,7 @@ def require_upgrade_from(root: Path, version: str) -> dict[str, str]:
     candidates: list[tuple[tuple[int, int, int, int, int], str, str]] = []
     for tag in raw_tags:
         stripped = tag.strip()
-        match = BETA_RELEASE_TAG.fullmatch(stripped)
+        match = RELEASE_TAG.fullmatch(stripped)
         if not match:
             continue
         tag_version = match.group(1)
@@ -142,11 +149,24 @@ def require_upgrade_from(root: Path, version: str) -> dict[str, str]:
             candidates.append((tag_key, stripped, tag_version))
     if not candidates:
         raise ValueError(
-            f"upgrade-from guard requires published v0.1.0-beta.N tags below {version}; "
+            f"upgrade-from guard requires published release tags below {version}; "
             "fetch git tags first"
         )
     _, previous_tag, previous_version = max(candidates)
     expected_head = _tag_alembic_head(root, previous_tag)
+    return {
+        "version": previous_version,
+        "tag": previous_tag,
+        "alembic_head": expected_head,
+    }
+
+
+def require_upgrade_from(root: Path, version: str) -> dict[str, str]:
+    """Fail closed unless backend/alembic/release-upgrade-from.json matches the newest release tag below version."""
+    expected = expected_upgrade_from(root, version)
+    previous_version = expected["version"]
+    previous_tag = expected["tag"]
+    expected_head = expected["alembic_head"]
     upgrade_from_path = root / UPGRADE_FROM_FILE
     if not upgrade_from_path.is_file():
         raise ValueError(f"missing upgrade-from declaration: {UPGRADE_FROM_FILE}")
@@ -166,10 +186,146 @@ def require_upgrade_from(root: Path, version: str) -> dict[str, str]:
             f"{UPGRADE_FROM_FILE} alembic_head {declared_head!r} does not match "
             f"Alembic head {expected_head!r} at {previous_tag}"
         )
+    return expected
+
+
+def _replace_pyproject_version(text: str, version: str) -> str:
+    """Replace only [project].version in pyproject.toml without altering any other line."""
+    lines = text.splitlines(keepends=True)
+    in_project = False
+    replaced = 0
+    for idx, line in enumerate(lines):
+        stripped = line.strip()
+        if stripped.startswith("[") and not stripped.startswith("[["):
+            in_project = stripped == "[project]"
+            continue
+        if in_project and re.match(r'^version\s*=\s*"[^"]*"\s*$', stripped):
+            lines[idx] = re.sub(
+                r'^(version\s*=\s*)"[^"]*"',
+                rf'\1"{version}"',
+                line,
+                count=1,
+            )
+            replaced += 1
+    if replaced != 1:
+        raise ValueError(
+            f"expected exactly 1 [project] version line in backend/pyproject.toml, found {replaced}"
+        )
+    updated = "".join(lines)
+    if tomllib.loads(updated)["project"]["version"] != version:
+        raise ValueError("backend/pyproject.toml version update verification failed")
+    return updated
+
+
+def set_version(
+    root: Path,
+    version: str,
+    *,
+    allow_downgrade: bool = False,
+    write_upgrade_from: bool = False,
+) -> dict[str, Any]:
+    """Synchronize the release version across the 7 version-bearing files (idempotent).
+
+    Never touches backend/openapi.json (regenerated via `make api-generate`) or any unrelated file.
+    Prints/returns the expected backend/alembic/release-upgrade-from.json content and writes it
+    only when ``write_upgrade_from`` is True.
+    """
+    target_key = _release_version_key(version)
+    inputs_path = root / "release/inputs.json"
+    inputs_data = read(inputs_path)
+    current_version = inputs_data.get("version")
+    if not isinstance(current_version, str):
+        raise ValueError("release/inputs.json is missing string version")
+    current_key = _release_version_key(current_version)
+    if target_key < current_key and not allow_downgrade:
+        raise ValueError(
+            f"refusing to downgrade version from {current_version} to {version} "
+            "(pass --allow-downgrade to override)"
+        )
+
+    planned: list[tuple[str, str]] = []
+
+    for rel in ("release/inputs.json", "frontend/package.json", "mobile/package.json"):
+        data = read(root / rel)
+        if not isinstance(data.get("version"), str):
+            raise ValueError(f"{rel} is missing string version")
+        data["version"] = version
+        planned.append((rel, json.dumps(data, indent=2) + "\n"))
+
+    pyproject_rel = "backend/pyproject.toml"
+    planned.append(
+        (pyproject_rel, _replace_pyproject_version((root / pyproject_rel).read_text(), version))
+    )
+
+    init_rel = "backend/src/florabase/__init__.py"
+    init_text = (root / init_rel).read_text()
+    init_matches = re.findall(r'^__version__ = "([^"]+)"$', init_text, re.M)
+    if len(init_matches) != 1:
+        raise ValueError(f"expected exactly 1 __version__ assignment in {init_rel}")
+    planned.append(
+        (
+            init_rel,
+            re.sub(
+                r'^__version__ = "[^"]+"$',
+                f'__version__ = "{version}"',
+                init_text,
+                count=1,
+                flags=re.M,
+            ),
+        )
+    )
+
+    for area, expected_count in (("backend", 1), ("frontend", 2)):
+        df_rel = f"{area}/Dockerfile"
+        df_text = (root / df_rel).read_text()
+        matches = re.findall(r"^ARG VERSION=.*$", df_text, re.M)
+        if len(matches) != expected_count:
+            raise ValueError(
+                f"expected {expected_count} ARG VERSION line(s) in {df_rel}, found {len(matches)}"
+            )
+        planned.append(
+            (df_rel, re.sub(r"^ARG VERSION=.*$", f"ARG VERSION={version}", df_text, flags=re.M))
+        )
+
+    upgrade_from_info: dict[str, str] | None = None
+    upgrade_from_note: str | None = None
+    try:
+        upgrade_from_info = expected_upgrade_from(root, version)
+    except ValueError as error:
+        if write_upgrade_from:
+            raise
+        upgrade_from_note = str(error)
+
+    written: list[str] = []
+    for rel, content in planned:
+        path = root / rel
+        if path.read_text() != content:
+            path.write_text(content)
+            written.append(rel)
+
+    upgrade_from_payload = (
+        {"version": upgrade_from_info["version"], "alembic_head": upgrade_from_info["alembic_head"]}
+        if upgrade_from_info is not None
+        else None
+    )
+    upgrade_from_written = False
+    if write_upgrade_from:
+        assert upgrade_from_payload is not None
+        upgrade_path = root / UPGRADE_FROM_FILE
+        upgrade_content = json.dumps(upgrade_from_payload, indent=2) + "\n"
+        if not upgrade_path.is_file() or upgrade_path.read_text() != upgrade_content:
+            upgrade_path.parent.mkdir(parents=True, exist_ok=True)
+            upgrade_path.write_text(upgrade_content)
+        upgrade_from_written = True
+
     return {
-        "version": previous_version,
-        "tag": previous_tag,
-        "alembic_head": expected_head,
+        "previous_version": current_version,
+        "version": version,
+        "files": [rel for rel, _ in planned],
+        "changed_files": written,
+        "upgrade_from": upgrade_from_payload,
+        "upgrade_from_written": upgrade_from_written,
+        "upgrade_from_note": upgrade_from_note,
     }
 
 
@@ -218,6 +374,8 @@ def inputs(root: Path, publication: bool = False) -> dict[str, Any]:
         raise ValueError("only the native amd64 candidate is supported by this workflow")
     if read(root / "frontend/package.json")["version"] != version:
         raise ValueError("frontend version mismatch")
+    if read(root / "mobile/package.json")["version"] != version:
+        raise ValueError("mobile version mismatch")
     if re.findall(
         r'^__version__ = "([^"]+)"$', (root / "backend/src/florabase/__init__.py").read_text(), re.M
     ) != [version]:
@@ -1563,7 +1721,10 @@ def scan_images(refs: dict[str, str], output: Path, scanner: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "command", choices=("check", "manifest", "postgres-identity", "upgrade-from")
+        "command", choices=("check", "manifest", "postgres-identity", "upgrade-from", "set-version")
+    )
+    parser.add_argument(
+        "version", nargs="?", help="set-version: target release version (no leading v)"
     )
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--publication", action="store_true")
@@ -1577,7 +1738,46 @@ def main() -> None:
         action="store_true",
         help="postgres-identity: report drift and apk checksums without failing",
     )
+    parser.add_argument(
+        "--allow-downgrade",
+        action="store_true",
+        help="set-version: allow lowering the version below the current inputs.json version",
+    )
+    parser.add_argument(
+        "--write-upgrade-from",
+        action="store_true",
+        help="set-version: also write backend/alembic/release-upgrade-from.json",
+    )
     args = parser.parse_args()
+    if args.command == "set-version":
+        if not args.version:
+            parser.error("set-version requires a target <version>")
+        result = set_version(
+            args.root,
+            args.version,
+            allow_downgrade=args.allow_downgrade,
+            write_upgrade_from=args.write_upgrade_from,
+        )
+        print(f"Release version set: {result['previous_version']} -> {result['version']}")
+        for path in result["files"]:
+            marker = "updated" if path in result["changed_files"] else "unchanged"
+            print(f"  {marker}: {path}")
+        if result["upgrade_from"] is not None:
+            action = (
+                "written"
+                if result["upgrade_from_written"]
+                else "expected (not written; pass --write-upgrade-from to write)"
+            )
+            print(f"\n{UPGRADE_FROM_FILE} [{action}]:")
+            print(json.dumps(result["upgrade_from"], indent=2))
+        elif result["upgrade_from_note"]:
+            print(f"\n{UPGRADE_FROM_FILE} [not derived]: {result['upgrade_from_note']}")
+        print(
+            "\nNext step: run 'make api-generate' to update backend/openapi.json and frontend/src/api/schema.d.ts."
+        )
+        return
+    if args.version:
+        parser.error(f"unexpected positional argument for {args.command}: {args.version}")
     locked = inputs(args.root, args.publication)
     if args.command == "upgrade-from":
         result = require_upgrade_from(args.root, locked["version"])

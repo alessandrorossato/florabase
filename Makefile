@@ -615,6 +615,13 @@ test-beta-runtime: ## Offline disclosure gate and production compose.yaml contra
 smoke-beta-lifecycle: ## Real disposable Compose SIGTERM and late-create cleanup probe; manual
 	@python3 ./scripts/test-beta-lifecycle.py
 
+.PHONY: release-set-version
+release-set-version: ## Set the release version across synchronized version files (VERSION=x.y.z)
+	@test -n "$(VERSION)" || { echo "Usage: make release-set-version VERSION=1.0.0-rc.1 [WRITE_UPGRADE_FROM=1] [ALLOW_DOWNGRADE=1]"; exit 2; }
+	@python3 ./scripts/beta_release.py set-version "$(VERSION)" \
+		$(if $(filter 1 true yes,$(WRITE_UPGRADE_FROM)),--write-upgrade-from,) \
+		$(if $(filter 1 true yes,$(ALLOW_DOWNGRADE)),--allow-downgrade,)
+
 .PHONY: release-preflight-local
 release-preflight-local: ## Rehearse protected release preparation and promotion in an owned local registry
 	@set -eo pipefail; \
