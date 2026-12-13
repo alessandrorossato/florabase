@@ -16,6 +16,7 @@
     "AGENT-WORKFLOW-001": "tooling",
     "PREVIEW-001": "baseline",
     "RELEASE-001": "release-work",
+    "RELEASE-SEMVER-001": "best-effort",
     "RELEASE-SCOPE-001": "release-work",
     "PERF-001": "baseline",
     "SECURITY-001": "baseline",

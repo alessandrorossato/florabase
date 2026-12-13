@@ -9,6 +9,11 @@ to know.
 
 ### Added
 
+- **Post-1.0 SemVer & automated version bump (`RELEASE-SEMVER-001`):** release tooling now accepts
+  and orders `MAJOR.MINOR.PATCH(-rc.N)?` versions after `1.0.0` (while keeping `0.1.0-beta.N`
+  valid), cross-checks `mobile/package.json` alongside the other synchronized version files, and
+  provides `make release-set-version VERSION=<version>` (`scripts/beta_release.py set-version`) to
+  update the 7 version-bearing files idempotently and derive `release-upgrade-from.json` from tags.
 - **Local WCVP profile enrichment & field provenance (`BOTANY-003`):** reviewable **Origin &
   distribution** proposals from local Kew WCVP (`geographic_area`), empty-only catalogue auto-fill
   under **Fill from local reference data** ([ADR 0016](docs/decisions/0016-catalog-auto-enrichment.md)),
