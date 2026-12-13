@@ -15,6 +15,7 @@ import {
 import { useAppearance } from "../appearance/theme";
 import { BottomSheet } from "../components/BottomSheet";
 import { Icon } from "../components/Icon";
+import { isFreshDirectoryNavigation } from "../components/recordNavigation";
 import { OverflowMenu } from "../components/ReferenceUI";
 import { TaskDialog } from "../components/TaskDialog";
 import { ThemeControl } from "../components/ThemeControl";
@@ -528,7 +529,8 @@ export function WorkbenchShell({
     const record = () => {
       scrollPositions.current.set(scrolledHash.current, window.scrollY);
     };
-    const popped = () => {
+    const popped = (event: Event) => {
+      if (isFreshDirectoryNavigation(event)) return;
       poppedHistory.current = true;
     };
     window.addEventListener("scroll", record, { passive: true });

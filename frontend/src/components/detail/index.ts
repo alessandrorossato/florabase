@@ -1,3 +1,4 @@
+export { CountSlot } from "./CountSlot";
 export {
   RecordActions,
   RecordHeader,

@@ -11,6 +11,7 @@ import { MaterialDeleteDialog } from "../../components/MaterialDeleteDialog";
 import { DetailPage } from "../../components/CollectionUI";
 import {
   ActivityTimeline,
+  CountSlot,
   FactsList,
   IdentificationFact,
   NotRecordedInline,
@@ -1678,7 +1679,7 @@ function AttemptRecord({
           {
             id: "established",
             label: t("cuttingDetails.established"),
-            value: offspringCount === null ? "…" : String(offspringCount),
+            value: <CountSlot value={offspringCount} />,
             onClick: () => {
               setTab("offspring");
             },
