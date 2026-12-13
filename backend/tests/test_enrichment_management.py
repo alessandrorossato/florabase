@@ -420,18 +420,23 @@ def test_online_serial_worker_runs_sequentially_and_survives_failures(
 
     assert service.schedule_online_sources(bg1, ctx, id_first) is True
     assert len(bg1.tasks) == 1
-    # Duplicate schedule while pending must not enqueue another background task.
     assert service.schedule_online_sources(bg_dup, ctx, id_first) is True
-    assert len(bg_dup.tasks) == 0
+    assert len(bg_dup.tasks) == 1
     assert service.schedule_online_sources(bg2, ctx, id_second) is True
     assert len(bg2.tasks) == 1
 
     t1 = cast(Any, bg1.tasks[0])
+    t_dup = cast(Any, bg_dup.tasks[0])
     t2 = cast(Any, bg2.tasks[0])
     assert t1.func is service.submit_online_sources_background
+    assert t_dup.func is service.submit_online_sources_background
     assert t2.func is service.submit_online_sources_background
     f1 = t1.func(*t1.args, **t1.kwargs)
+    assert f1 is not None
+    # Duplicate submission while already queued/running is deduplicated.
+    assert t_dup.func(*t_dup.args, **t_dup.kwargs) is None
     f2 = t2.func(*t2.args, **t2.kwargs)
+    assert f2 is not None
 
     assert first_started.wait(timeout=5)
     # While first job is still blocked, second job must not have started concurrently.
@@ -448,3 +453,137 @@ def test_online_serial_worker_runs_sequentially_and_survives_failures(
     # Both identities are cleared from pending set after completion/failure.
     assert id_first not in service._PENDING_ONLINE_IDS
     assert id_second not in service._PENDING_ONLINE_IDS
+
+
+def test_unexecuted_schedule_does_not_stick_pending_online_id(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    identity_id = uuid7()
+    ran: list[UUID] = []
+
+    monkeypatch.setattr(
+        service,
+        "run_online_sources_background",
+        lambda ident, *_a, **_k: ran.append(ident),
+    )
+    database = MagicMock()
+    database.get.return_value = SimpleNamespace(
+        online_enrichment_enabled=True,
+        disabled_enrichment_sources=[],
+    )
+    database.scalars.return_value = []
+    monkeypatch.setattr(service, "mark_sources_scheduled", lambda *_a, **_k: None)
+
+    ctx = _context(database)
+    aborted_bg = BackgroundTasks()
+    assert service.schedule_online_sources(aborted_bg, ctx, identity_id) is True
+    assert len(aborted_bg.tasks) == 1
+    # Request failed before Starlette ran BackgroundTasks: identity must not be stuck.
+    assert identity_id not in service._PENDING_ONLINE_IDS
+
+    retry_bg = BackgroundTasks()
+    assert service.schedule_online_sources(retry_bg, ctx, identity_id) is True
+    task = cast(Any, retry_bg.tasks[0])
+    future = task.func(*task.args, **task.kwargs)
+    assert future is not None
+    future.result(timeout=5)
+    assert ran == [identity_id]
+    assert identity_id not in service._PENDING_ONLINE_IDS
+
+
+def test_shutdown_online_worker_cancels_queued_jobs_and_allows_future_schedules(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    id_running = uuid7()
+    id_queued = uuid7()
+    id_after = uuid7()
+    started = threading.Event()
+    release = threading.Event()
+    ran: list[UUID] = []
+
+    def fake_run(ident: UUID, *_args: Any, **_kwargs: Any) -> None:
+        ran.append(ident)
+        if ident == id_running:
+            started.set()
+            release.wait(timeout=5)
+
+    monkeypatch.setattr(service, "run_online_sources_background", fake_run)
+    database = MagicMock()
+    database.get.return_value = SimpleNamespace(
+        online_enrichment_enabled=True,
+        disabled_enrichment_sources=[],
+    )
+    database.scalars.return_value = []
+    monkeypatch.setattr(service, "mark_sources_scheduled", lambda *_a, **_k: None)
+    ctx = _context(database)
+
+    bg_running = BackgroundTasks()
+    bg_queued = BackgroundTasks()
+    assert service.schedule_online_sources(bg_running, ctx, id_running) is True
+    assert service.schedule_online_sources(bg_queued, ctx, id_queued) is True
+
+    t_running = cast(Any, bg_running.tasks[0])
+    t_queued = cast(Any, bg_queued.tasks[0])
+    f_running = t_running.func(*t_running.args, **t_running.kwargs)
+    f_queued = t_queued.func(*t_queued.args, **t_queued.kwargs)
+    assert f_running is not None
+    assert f_queued is not None
+    assert started.wait(timeout=5)
+
+    service.shutdown_online_worker()
+    assert f_queued.cancelled() is True
+    assert not service._PENDING_ONLINE_IDS
+    assert service._ONLINE_WORKER is None
+
+    # A new schedule after shutdown lazily creates a fresh worker and runs cleanly.
+    bg_after = BackgroundTasks()
+    assert service.schedule_online_sources(bg_after, ctx, id_after) is True
+    t_after = cast(Any, bg_after.tasks[0])
+    f_after = t_after.func(*t_after.args, **t_after.kwargs)
+    assert f_after is not None
+    f_after.result(timeout=5)
+    release.set()
+    f_running.result(timeout=5)
+
+    assert id_after in ran
+    assert id_queued not in ran
+    service.wait_for_online_worker_idle(timeout=5)
+
+
+def test_run_online_sources_background_refreshes_scheduled_marker_on_start(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    identity_id = uuid7()
+    events: list[str] = []
+
+    from contextlib import contextmanager
+
+    @contextmanager
+    def fake_factory() -> Any:
+        yield MagicMock()
+
+    monkeypatch.setattr(
+        service,
+        "mark_sources_scheduled",
+        lambda *_a, **_k: events.append("mark"),
+    )
+    monkeypatch.setattr(
+        service,
+        "run_sources",
+        lambda *_a, **_k: events.append("run"),
+    )
+    monkeypatch.setattr(
+        service,
+        "clear_scheduled_markers",
+        lambda *_a, **_k: events.append("clear"),
+    )
+
+    service.run_online_sources_background(
+        identity_id,
+        _actor(owner=True),
+        MagicMock(),
+        MagicMock(),
+        session_factory=fake_factory,
+        scheduled_keys=("gbif",),
+    )
+    assert events == ["mark", "run", "clear"]

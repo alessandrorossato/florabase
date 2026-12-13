@@ -54,7 +54,9 @@ def request(
             parsed = response.json() if response.content else None
             return response.status_code, dict(response.headers), parsed
 
-    return asyncio.run(send())
+    result = asyncio.run(send())
+    enrichment_service.wait_for_online_worker_idle()
+    return result
 
 
 FAMILY = "wfo-4000005001"
@@ -193,6 +195,7 @@ def env(
             "online_requests": online_requests,
         }
     finally:
+        enrichment_service.wait_for_online_worker_idle()
         for dep in overrides:
             app.dependency_overrides.pop(dep, None)
 

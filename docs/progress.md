@@ -42,13 +42,15 @@
   and `test_online_enrichment_sources.py` (11 passed); `python3 ./scripts/check-features.py` (240
   valid); `make test-verification-impact` (96 passed); `make test-ui-page` (3 passed).
 - Review fixes addressed: routed all online background enrichment (single-identity and bulk) through
-  one process-wide serial worker (`ThreadPoolExecutor(max_workers=1)`) with in-flight identity
-  deduplication so bulk runs never exhaust the DB pool or bypass politeness delays; aggregated only
-  `details->>'scheduled_at'` instead of the full `details` JSONB in `list_enrichment_identities`;
-  switched page tabs to shared `RecordTabs`, differentiated filtered/empty states, cleared `q` on
-  reset, aborted preparing-phase ID collection on Cancel, removed `--border-subtle` fallback in
-  `enrichment-page.css`, and added `frontend/src/ui-pages/Enrichment/` to
-  `scripts/verification-impact.json`.
+  one lazily-created process-wide serial worker (`ThreadPoolExecutor(max_workers=1)`, cancelled
+  without blocking via `shutdown_online_worker()` in FastAPI lifespan shutdown) with in-flight
+  identity deduplication at submission time, refreshing `details->>'scheduled_at'` when each queued
+  job starts (note: "Checking…" can still expire after its 300 s TTL for identities waiting deep in
+  a long queue until their job begins); aggregated only `details->>'scheduled_at'` instead of the
+  full `details` JSONB in `list_enrichment_identities`; switched page tabs to shared `RecordTabs`,
+  differentiated filtered/empty states, cleared `q` on reset, aborted preparing-phase ID collection
+  on Cancel, removed `--border-subtle` fallback in `enrichment-page.css`, and added
+  `frontend/src/ui-pages/Enrichment/` to `scripts/verification-impact.json`.
 - Open / deferred: batch FULL verification deferred to the batch reviewer.
 
 ## 2026-12-13 — Online enrichment sources behind one owner switch (`ENRICHMENT-006`, `feat/enrichment-006`)

@@ -72,10 +72,8 @@ logger = logging.getLogger(__name__)
 
 SessionFactory = Callable[[], AbstractContextManager[Session]]
 
-# One process-wide serial worker ensures online enrichment across all requests
-# (single-identity saves/refreshes and bulk runs) holds at most one DB session
-# and respects outbound politeness delays without exhausting the connection pool.
-_ONLINE_WORKER = ThreadPoolExecutor(max_workers=1, thread_name_prefix="enrichment-online")
+# One serial queue per process; each uvicorn worker has its own (default 1; demo is read-only).
+_ONLINE_WORKER: ThreadPoolExecutor | None = None
 _ONLINE_QUEUE_LOCK = threading.Lock()
 _PENDING_ONLINE_IDS: set[UUID] = set()
 
@@ -336,6 +334,8 @@ def run_online_sources_background(
     try:
         with session_factory() as background_session:
             try:
+                mark_sources_scheduled(background_session, identity_id, keys_to_clear)
+                background_session.commit()
                 bg_context = RunContext(
                     database=background_session,
                     actor=actor,
@@ -359,7 +359,36 @@ def run_online_sources_background(
         logger.exception("Background online enrichment failed for identity %s", identity_id)
 
 
+def _get_online_worker_locked() -> ThreadPoolExecutor:
+    global _ONLINE_WORKER
+    if _ONLINE_WORKER is None:
+        _ONLINE_WORKER = ThreadPoolExecutor(max_workers=1, thread_name_prefix="enrichment-online")
+    return _ONLINE_WORKER
+
+
+def shutdown_online_worker() -> None:
+    """Cancel queued online enrichment jobs without blocking process shutdown."""
+    global _ONLINE_WORKER
+    with _ONLINE_QUEUE_LOCK:
+        worker = _ONLINE_WORKER
+        _ONLINE_WORKER = None
+        _PENDING_ONLINE_IDS.clear()
+    if worker is not None:
+        worker.shutdown(wait=False, cancel_futures=True)
+
+
+def wait_for_online_worker_idle(timeout: float | None = 30.0) -> None:
+    """Block until all currently queued online enrichment jobs finish (for tests)."""
+    with _ONLINE_QUEUE_LOCK:
+        worker = _ONLINE_WORKER
+    if worker is None:
+        return
+    barrier = worker.submit(lambda: None)
+    barrier.result(timeout=timeout)
+
+
 def _run_serialized_online_job(
+    worker: ThreadPoolExecutor,
     identity_id: UUID,
     actor: AuthenticatedActor,
     wfo: WfoSource,
@@ -385,7 +414,8 @@ def _run_serialized_online_job(
         )
     finally:
         with _ONLINE_QUEUE_LOCK:
-            _PENDING_ONLINE_IDS.discard(identity_id)
+            if _ONLINE_WORKER is worker:
+                _PENDING_ONLINE_IDS.discard(identity_id)
 
 
 def submit_online_sources_background(
@@ -399,25 +429,30 @@ def submit_online_sources_background(
     request_delay_seconds: float = DEFAULT_REQUEST_DELAY_SECONDS,
     session_factory: SessionFactory = default_background_session,
     scheduled_keys: tuple[str, ...] = (),
-) -> Future[None]:
+) -> Future[None] | None:
     """Submit one online enrichment run to the process-wide serial worker."""
-    future = _ONLINE_WORKER.submit(
-        _run_serialized_online_job,
-        identity_id,
-        actor,
-        wfo,
-        wcvp,
-        settings=settings,
-        online_transport=online_transport,
-        request_delay_seconds=request_delay_seconds,
-        session_factory=session_factory,
-        scheduled_keys=scheduled_keys,
-    )
-    if session_factory is not default_background_session:
-        # Tests override session_factory with a savepoint-backed session bound to a
-        # single request-scoped connection; wait on the serial worker before returning.
-        future.result()
-    return future
+    with _ONLINE_QUEUE_LOCK:
+        if identity_id in _PENDING_ONLINE_IDS:
+            return None
+        _PENDING_ONLINE_IDS.add(identity_id)
+        try:
+            worker = _get_online_worker_locked()
+            return worker.submit(
+                _run_serialized_online_job,
+                worker,
+                identity_id,
+                actor,
+                wfo,
+                wcvp,
+                settings=settings,
+                online_transport=online_transport,
+                request_delay_seconds=request_delay_seconds,
+                session_factory=session_factory,
+                scheduled_keys=scheduled_keys,
+            )
+        except Exception:
+            _PENDING_ONLINE_IDS.discard(identity_id)
+            raise
 
 
 def schedule_online_sources(
@@ -433,17 +468,8 @@ def schedule_online_sources(
     runnable_keys = runnable_online_source_keys(context.database, identity_id)
     if not runnable_keys:
         return False
-    with _ONLINE_QUEUE_LOCK:
-        if identity_id in _PENDING_ONLINE_IDS:
-            return True
-        _PENDING_ONLINE_IDS.add(identity_id)
-    try:
-        mark_sources_scheduled(context.database, identity_id, runnable_keys)
-        context.database.commit()
-    except Exception:
-        with _ONLINE_QUEUE_LOCK:
-            _PENDING_ONLINE_IDS.discard(identity_id)
-        raise
+    mark_sources_scheduled(context.database, identity_id, runnable_keys)
+    context.database.commit()
     background_tasks.add_task(
         submit_online_sources_background,
         identity_id,
