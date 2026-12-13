@@ -6580,6 +6580,802 @@
         "title": "EnrichmentSourceCell",
         "type": "object"
       },
+      "EntryAcquireRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "acquisition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntryAcquisitionChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "identity": {
+            "$ref": "#/components/schemas/QuickAddIdentity"
+          },
+          "material": {
+            "discriminator": {
+              "mapping": {
+                "plant": "#/components/schemas/EntryPlantMaterial",
+                "plant_group": "#/components/schemas/EntryPlantGroupMaterial",
+                "seed_lot": "#/components/schemas/EntrySeedLotMaterial",
+                "vegetative_lot": "#/components/schemas/EntryVegetativeLotMaterial"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EntrySeedLotMaterial"
+              },
+              {
+                "$ref": "#/components/schemas/EntryPlantMaterial"
+              },
+              {
+                "$ref": "#/components/schemas/EntryPlantGroupMaterial"
+              },
+              {
+                "$ref": "#/components/schemas/EntryVegetativeLotMaterial"
+              }
+            ],
+            "title": "Material"
+          },
+          "order": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntryOrderChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "supplier": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntrySupplierChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "identity",
+          "material"
+        ],
+        "title": "EntryAcquireRequest",
+        "type": "object"
+      },
+      "EntryAcquireResponse": {
+        "properties": {
+          "acquisition_created": {
+            "default": false,
+            "title": "Acquisition Created",
+            "type": "boolean"
+          },
+          "acquisition_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acquisition Id"
+          },
+          "identity_created": {
+            "title": "Identity Created",
+            "type": "boolean"
+          },
+          "identity_display_label": {
+            "title": "Identity Display Label",
+            "type": "string"
+          },
+          "identity_id": {
+            "format": "uuid",
+            "title": "Identity Id",
+            "type": "string"
+          },
+          "order_created": {
+            "default": false,
+            "title": "Order Created",
+            "type": "boolean"
+          },
+          "order_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Id"
+          },
+          "record_id": {
+            "format": "uuid",
+            "title": "Record Id",
+            "type": "string"
+          },
+          "record_kind": {
+            "enum": [
+              "seed_lot",
+              "plant",
+              "plant_group",
+              "vegetative_lot"
+            ],
+            "title": "Record Kind",
+            "type": "string"
+          },
+          "supplier_created": {
+            "default": false,
+            "title": "Supplier Created",
+            "type": "boolean"
+          },
+          "supplier_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplier Id"
+          },
+          "wfo_linked": {
+            "title": "Wfo Linked",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "record_kind",
+          "record_id",
+          "identity_id",
+          "identity_display_label",
+          "identity_created",
+          "wfo_linked"
+        ],
+        "title": "EntryAcquireResponse",
+        "type": "object"
+      },
+      "EntryAcquisitionChoice": {
+        "additionalProperties": false,
+        "description": "Exactly one of an existing acquisition id or a new AcquisitionCreate payload.",
+        "properties": {
+          "existing_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Existing Id"
+          },
+          "new": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AcquisitionCreate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "EntryAcquisitionChoice",
+        "type": "object"
+      },
+      "EntryOrderChoice": {
+        "additionalProperties": false,
+        "description": "Exactly one of an existing order id or a new inline order payload.",
+        "properties": {
+          "existing_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Existing Id"
+          },
+          "new": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntryOrderCreate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "EntryOrderChoice",
+        "type": "object"
+      },
+      "EntryOrderCreate": {
+        "additionalProperties": false,
+        "description": "Order fields for inline creation; supplier_id is supplied by the top-level supplier.",
+        "properties": {
+          "currency": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{3}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "order_reference": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Reference"
+          },
+          "ordered_on": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartialDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "total_price": {
+            "anyOf": [
+              {
+                "description": "Exact transaction total supplied and returned as decimal text.",
+                "pattern": "^[0-9]{1,24}(\\.[0-9]{1,24})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Price"
+          }
+        },
+        "title": "EntryOrderCreate",
+        "type": "object"
+      },
+      "EntryPlantGroupMaterial": {
+        "additionalProperties": false,
+        "properties": {
+          "collection_entry_date": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartialDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "direct_origin_detail": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direct Origin Detail"
+          },
+          "direct_origin_kind": {
+            "$ref": "#/components/schemas/DirectOriginKind",
+            "default": "unknown"
+          },
+          "kind": {
+            "const": "plant_group",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "location_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Id"
+          },
+          "material_provenance_place_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Provenance Place Id"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "provenance_site_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provenance Site Id"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlantGroupQuantity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "EntryPlantGroupMaterial",
+        "type": "object"
+      },
+      "EntryPlantMaterial": {
+        "additionalProperties": false,
+        "properties": {
+          "collection_entry_date": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartialDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "direct_origin_detail": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direct Origin Detail"
+          },
+          "direct_origin_kind": {
+            "$ref": "#/components/schemas/DirectOriginKind",
+            "default": "unknown"
+          },
+          "kind": {
+            "const": "plant",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "location_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Id"
+          },
+          "material_provenance_place_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Provenance Place Id"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "provenance_site_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provenance Site Id"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "EntryPlantMaterial",
+        "type": "object"
+      },
+      "EntrySeedLotMaterial": {
+        "additionalProperties": false,
+        "properties": {
+          "acquisition_date": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartialDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expected_viability_until": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartialDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "harvest_date": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartialDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "const": "seed_lot",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "location_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Id"
+          },
+          "material_provenance_place_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Provenance Place Id"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "provenance_site_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provenance Site Id"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SeedQuantity-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_detail": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Detail"
+          },
+          "source_kind": {
+            "$ref": "#/components/schemas/SeedLotSourceKind",
+            "default": "unknown"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "EntrySeedLotMaterial",
+        "type": "object"
+      },
+      "EntrySupplierChoice": {
+        "additionalProperties": false,
+        "description": "Exactly one of an existing supplier id or a new SupplierCreate payload.",
+        "properties": {
+          "existing_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Existing Id"
+          },
+          "new": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SupplierCreate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "EntrySupplierChoice",
+        "type": "object"
+      },
+      "EntryVegetativeLotMaterial": {
+        "additionalProperties": false,
+        "properties": {
+          "initial_quantity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PositiveCuttingQuantity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "const": "vegetative_lot",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "location_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Id"
+          },
+          "material_provenance_place_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Provenance Place Id"
+          },
+          "material_type": {
+            "enum": [
+              "stem_cutting",
+              "leaf_cutting",
+              "root_cutting"
+            ],
+            "title": "Material Type",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "provenance_site_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provenance Site Id"
+          },
+          "source_detail": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Detail"
+          },
+          "source_kind": {
+            "default": "unknown",
+            "enum": [
+              "purchased",
+              "gift_exchange",
+              "wild_collected",
+              "other",
+              "unknown"
+            ],
+            "title": "Source Kind",
+            "type": "string"
+          },
+          "taken_on": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartialDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "material_type"
+        ],
+        "title": "EntryVegetativeLotMaterial",
+        "type": "object"
+      },
       "EstablishPlant": {
         "additionalProperties": false,
         "properties": {
@@ -37980,6 +38776,79 @@
         "summary": "Run Bulk Enrichment",
         "tags": [
           "enrichment sources"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
+    "/api/v1/entry/acquire": {
+      "post": {
+        "description": "Create a newly acquired seed lot, plant, plant group, or vegetative lot atomically.",
+        "operationId": "entryAcquire",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EntryAcquireRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntryAcquireResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Referenced identity, supplier, order, location, place, or acquisition not found"
+          },
+          "409": {
+            "description": "Conflict with existing identity, link, order, supplier, location, or accession"
+          },
+          "422": {
+            "description": "Invalid payload or WFO choice mismatch"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "description": "WFO index unavailable for a picked WFO name"
+          }
+        },
+        "summary": "Acquire Entry",
+        "tags": [
+          "entry"
         ],
         "x-florabase-stability": "internal"
       }

@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { OverflowMenu } from "../components/ReferenceUI";
+import { usePhoneWidth } from "../components/usePhoneWidth";
 import { MoveDialog } from "../move/MoveDialog";
 import type { BulkResult } from "./api";
 import { BulkCareDialog, BulkCareSuccessNotice } from "./BulkCare";
 import type { BulkCareApplyResponse, BulkCareRecordReference } from "./careApi";
+import "./bulk-phone.css";
 import {
   BULK_LIMIT,
   type BulkChoice,
@@ -85,6 +87,7 @@ export function BulkToolbar({
   const [careResult, setCareResult] = useState<BulkCareApplyResponse | null>(
     null,
   );
+  const phone = usePhoneWidth();
   const toolbar = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!selection.active) return;
@@ -199,6 +202,40 @@ export function BulkToolbar({
               ? t("bulkLocation.narrowTheFiltersOrSelect")
               : ""}
           </small>
+        </div>
+      )}
+      {selection.active && phone && canLogCare && (
+        <div
+          className="bulk-phone-bar"
+          data-phone-action-bar="true"
+          role="region"
+          aria-label={t("bulkLocation.phoneSelectionBar")}
+        >
+          <div className="bulk-phone-bar__actions">
+            <button
+              type="button"
+              className="button--secondary"
+              onClick={() => {
+                setMessage("");
+                setCareResult(null);
+                selection.openDialog();
+              }}
+            >
+              {t("bulkLocation.moveShort")}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMessage("");
+                setCareResult(null);
+                setCareOpen(true);
+              }}
+            >
+              {t("bulkLocation.logEventCount", {
+                count: String(careRecords.length),
+              })}
+            </button>
+          </div>
         </div>
       )}
       {selection.dialog && (

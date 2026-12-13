@@ -59,6 +59,7 @@ import {
 import { readPhotoExifGps, type ExifCoordinates } from "./exifGps";
 import { requestCurrentPosition } from "./geolocation";
 import { useOptionalFieldOutbox } from "./outbox/context";
+import { OutboxStatusStrip } from "./outbox/OutboxStatusStrip";
 import {
   loadCachedReferences,
   OutboxQuotaError,
@@ -1595,6 +1596,8 @@ export function FieldCaptureScreen({
           </div>
         }
       />
+
+      <OutboxStatusStrip compact />
 
       {phase !== "done" &&
         phase !== "draft_saved" &&

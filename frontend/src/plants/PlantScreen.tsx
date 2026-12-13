@@ -4,7 +4,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type ReactNode,
   type RefObject,
   type SyntheticEvent,
 } from "react";
@@ -499,7 +498,7 @@ function Detail({
   onIdentityCreated,
   onReturnToList,
   onPrimaryChanged,
-  primaryActions,
+  onExtract,
   extractedPlants,
   initialTab,
   onMove,
@@ -525,7 +524,7 @@ function Detail({
   onIdentityCreated: (identity: BotanicalIdentityResponse) => void;
   onReturnToList?: () => void;
   onPrimaryChanged?: (photo: PrimaryPhoto | null) => void;
-  primaryActions?: ReactNode;
+  onExtract?: (trigger: HTMLButtonElement | null) => void;
   extractedPlants: PlantResponse[];
   initialTab?: string;
 }) {
@@ -538,6 +537,8 @@ function Detail({
 
   const value = record.value;
   const currentRecordKey = recordKey(record);
+  const [journalEntryRequest, setJournalEntryRequest] = useState(0);
+  const harvestHref = `#/harvests?action=create&sourceType=${record.kind === "plant" ? "plant" : "plant_group"}&source=${value.id}`;
   const [harvestState, setHarvestState] = useState<{
     capability: ProtectedRequestCapability;
     key: string;
@@ -614,6 +615,7 @@ function Detail({
     setLastRecordKey(currentRecordKey);
     setLastRouteTab(initialTab);
     setTab(tabOf(initialTab));
+    setJournalEntryRequest(0);
     setShowIdHistory(false);
     setCrossing(false);
     setConfirmDelete(false);
@@ -645,15 +647,22 @@ function Detail({
   );
 
   const menuActions: RecordActionItem[] = [
-    ...(record.kind === "group" && value.lifecycle === "active"
+    ...(record.kind === "group" && value.lifecycle === "active" && onExtract
       ? [
           {
-            id: "record-harvest",
-            label: t("plantScreen.recordHarvest"),
-            href: `#/harvests?action=create&sourceType=plant_group&source=${value.id}`,
+            id: "extract",
+            label: t("plantScreen.extractPlant"),
+            onSelect: (trigger: HTMLButtonElement | null) => {
+              onExtract(trigger);
+            },
           },
         ]
       : []),
+    {
+      id: "record-harvest",
+      label: t("plantScreen.recordHarvest"),
+      href: harvestHref,
+    },
     ...(canWrite && onMove && value.lifecycle === "active"
       ? [
           {
@@ -862,25 +871,15 @@ function Detail({
             ) : undefined
           }
           primaryAction={
-            record.kind === "plant" ? (
-              <a
-                className="button-link"
-                data-collection-return="harvest"
-                href={`#/harvests?action=create&sourceType=plant&source=${value.id}`}
-              >
-                {t("plantScreen.recordHarvest")}
-              </a>
-            ) : value.lifecycle === "active" && primaryActions ? (
-              primaryActions
-            ) : (
-              <a
-                className="button-link"
-                data-collection-return="harvest"
-                href={`#/harvests?action=create&sourceType=plant_group&source=${value.id}`}
-              >
-                {t("plantScreen.recordHarvest")}
-              </a>
-            )
+            <button
+              type="button"
+              onClick={() => {
+                selectTab("activity");
+                setJournalEntryRequest((count) => count + 1);
+              }}
+            >
+              {t("plantScreen.addJournalEntry")}
+            </button>
           }
           actions={menuActions}
           deleteAction={
@@ -1202,6 +1201,21 @@ function Detail({
               targetLabel={title}
               locations={locations}
               onTargetRefresh={onEventTargetRefresh}
+              openCreateRequest={journalEntryRequest}
+              onCreateRequestHandled={() => {
+                setJournalEntryRequest(0);
+              }}
+              onMove={
+                canWrite && onMove && value.lifecycle === "active"
+                  ? onMove
+                  : undefined
+              }
+              onTransfer={
+                value.lifecycle === "active" && onTransfer
+                  ? onTransfer
+                  : undefined
+              }
+              harvestHref={harvestHref}
             />
             <div style={{ marginTop: "var(--space-4)" }}>
               <MoveHistoryCard
@@ -4146,20 +4160,14 @@ export function PlantScreen({
                             );
                           }}
                           onReturnToList={returnToList}
-                          primaryActions={
+                          onExtract={
                             selected.kind === "group" &&
-                            selected.value.lifecycle === "active" ? (
-                              <button
-                                ref={extractionTrigger}
-                                data-collection-return="extract"
-                                type="button"
-                                onClick={() => {
+                            selected.value.lifecycle === "active"
+                              ? (trigger) => {
+                                  extractionTrigger.current = trigger;
                                   startExtraction(selected.value);
-                                }}
-                              >
-                                {t("plantScreen.extractPlant")}
-                              </button>
-                            ) : undefined
+                                }
+                              : undefined
                           }
                           onTransfer={(trigger) => {
                             recordMoreTrigger.current = trigger;

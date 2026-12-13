@@ -2,6 +2,58 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), and milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-13 — Single "+ Record" entry flow and phone mobile UX slice d (`ENTRY-FLOW-001` + `MOBILE-UX-001`, `feat/entry-flow-001`)
+
+- On `origin/main` `3cad9755` (writer `neon-entry-flow-001`, no database migration). Implemented
+  Phase 1 design note ([`docs/design/entry-flow-001/README.md`](design/entry-flow-001/README.md))
+  with recorded rulings, Phase 2 (`ENTRY-FLOW-001`), and Phase 3 (`MOBILE-UX-001` slice d):
+  - **Backend (`POST /api/v1/entry/acquire`, `internal` under API-001)**: single-transaction
+    composite acquisition endpoint in `backend/src/florabase/entry/` reusing `QuickAddIdentity` and
+    `resolve_identity` without altering `POST /api/v1/quick-add/plant` or
+    `backend/tests/integration/test_quick_add.py` (R1). Supports existing/new species (optional WFO
+    link), existing/new/none supplier, existing/new/none order (with supplier inheritance and
+    409/422 origin guards), optional acquisition, and `seed_lot` | `plant` | `plant_group` |
+    `vegetative_lot`. Regenerated `backend/openapi.json` and `frontend/src/api/schema.d.ts`
+    (`make api-check` clean).
+  - **Frontend `#/record` hub & step flows (`frontend/src/record/`)**: unified `+ Record` entry
+    point (rail, phone centre button, `N` shortcut with R7 guards, `#/quick-add` alias, Command
+    Palette with exact-label ranking), 13 event-oriented choices, server+user-scoped "Recently
+    used" (top 3), synonym search, 4-step guided acquire flows with live "Will create" summary,
+    smart defaults, double-click submit lock (R2), and "Save and record another" (Q2). Removed
+    duplicate creation menus (`createActions` "+" panel menu, Today "Quick add plant",
+    `RecordSheet`, `RecordLauncher`). Replaced Today's Record section with the shared choice grid.
+  - **Folded UX & docs-audit items**: Plant / Plant group primary action switched to "Add journal
+    entry" while moving "Record harvest" and "Extract plant" to Actions with unchanged availability
+    (UX-10); Journal create form omits workflow-duplicating kinds (`harvest`, `transfer`,
+    `movement`, `flowering`, `fruiting`), keeps lifecycle kinds in a "Status change" `<optgroup>`,
+    links to Move / Record harvest / Transfer, and still displays/edits legacy entries (UX-12);
+    Common names editor redesigned with explicit "Preferred" toggle and help text (UX-23); "record"
+    as a noun removed across in-scope shell/Today/Record/palette/menu strings (R5); Cuttings
+    `?action=start-attempt` auto-opens once and clears via `history.replaceState` (R9); Help links
+    to tag-pinned `docs/user-guide/README.md` and `FullExportCard` links to tag-pinned
+    `docs/operate/installation.md#paired-backup`.
+  - **Phone mobile UX slice d (`MOBILE-UX-001`, `<= 48rem` only; desktop unchanged)**: sticky
+    `VisualViewport`-aware footer replacing the bottom tab bar inside step flows, Android Back
+    handler closing open flows before navigating, phone work-first Today layout with one-tap
+    confirmed Complete on overdue/due-today tasks, phone Plants multi-select sticky `"Log event (N)"`
+    bar opening the phone `BulkCare` sheet (preview → apply → `batch_id` undo), and 5-state
+    `OutboxStatusStrip` (`pending`, `sending`, `photo_pending`, `sent`, `needs_attention`) from
+    `useOptionalFieldOutbox()` on Field capture, Today, and Journal. Updated on-device APK UAT
+    checklist in [`docs/design/mobile-ux-001/audit.md`](design/mobile-ux-001/audit.md).
+- Checks:
+  - `make check` passed (`doc-links` 488 docs, `ruff format --check` + `prettier --check`,
+    `ruff check .` + `eslint . --max-warnings 0`, `mypy --strict` 533 files + `tsc -b`,
+    `make api-check`, backend unit `1,771 passed` at `90.23%` coverage, frontend Vitest
+    `219 files / 1,963 passed`).
+  - `./scripts/test-integration.sh backend/tests/integration/test_entry_acquire.py backend/tests/integration/test_quick_add.py`:
+    `12 passed` (`test_entry_acquire.py` 5/5 including forced rollback + `test_quick_add.py` 7/7
+    unmodified), clean resource teardown.
+  - `python3 scripts/check-features.py` (`243 features valid`) and
+    `python3 scripts/verification_impact.py --json` passed.
+- Unresolved / deferred to operator & batch assembly: canonical FULL verification, PR delivery,
+  on-device APK UAT verification of slice d items 6–11, and batch 17f follow-ups (UX-COPY-001
+  remaining catalogue copy, Schedule log-by-default).
+
 ## 2026-12-13 — Post-1.0 SemVer release tooling & `set-version` (`RELEASE-SEMVER-001`, `ci/release-semver-001`)
 
 - On `origin/main` `3cad9755` (writer `neon-release-semver`; release tooling only, no product code

@@ -135,6 +135,32 @@ const lifecycleKinds = new Set<EventKind>([
   "discarded",
 ]);
 
+/** UX-12: care & observation kinds offered when creating a new Journal entry. */
+const createCareKinds: readonly EventKind[] = [
+  "observation",
+  "watering",
+  "feeding",
+  "repotting",
+  "pruning",
+  "treatment",
+  "measurement",
+  "other",
+];
+
+/** UX-12 (Q4): lifecycle status-change kinds without a separate workflow. */
+const createStatusKinds: readonly EventKind[] = ["death", "loss", "discarded"];
+
+/** UX-12: kinds hidden on Create because they have dedicated workflows or merge into phenology. */
+const legacyOnlyKinds = new Set<EventKind>([
+  "movement",
+  "harvest",
+  "transfer",
+  "flowering",
+  "fruiting",
+  "extraction",
+  "reintegration",
+]);
+
 function blankForm(dateChoice: DateChoice = "today"): EventFormState {
   const [year, month, day] = localDay().split("-").map(Number);
   return {
@@ -207,6 +233,11 @@ export function EventJournal({
   locations,
   onTargetRefresh,
   newEntryDateChoice = "today",
+  openCreateRequest = 0,
+  onCreateRequestHandled,
+  onMove,
+  onTransfer,
+  harvestHref,
 }: {
   targetKind: EventTargetKind;
   targetId: string;
@@ -215,6 +246,14 @@ export function EventJournal({
   onTargetRefresh: () => Promise<void>;
   /** Date choice a new entry opens with; defaults to "today" (decision D1). */
   newEntryDateChoice?: DateChoice;
+  /** UX-10: one-shot request that opens the Add entry dialog in one click. */
+  openCreateRequest?: number;
+  /** Called once openCreateRequest has been consumed so remounts stay closed. */
+  onCreateRequestHandled?: () => void;
+  /** UX-12: dedicated workflow handlers shown inside the Create dialog. */
+  onMove?: () => void;
+  onTransfer?: (trigger: HTMLButtonElement | null) => void;
+  harvestHref?: string;
 }) {
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
@@ -225,10 +264,11 @@ export function EventJournal({
   });
   const [attempt, setAttempt] = useState(0);
   const [filter, setFilter] = useState<EventFilter>("all");
-  // "?entry=new" (Record sheet, palette) opens this form once; see entryRequest.ts.
+  // "?entry=new" (Record sheet, palette) or UX-10 one-click CTA opens this form once.
   const [editor, setEditor] = useState<EventResponse | "create" | null>(() =>
-    hasEntryRequest() ? "create" : null,
+    hasEntryRequest() || openCreateRequest > 0 ? "create" : null,
   );
+  const lastCreateRequest = useRef(openCreateRequest);
   useEffect(() => {
     clearEntryRequest();
   }, []);
@@ -243,6 +283,23 @@ export function EventJournal({
   const [initialForm, setInitialForm] = useState<EventFormState>(form);
   const [mutation, setMutation] = useState<MutationState>({ status: "idle" });
   const [notice, setNotice] = useState<JournalNotice | null>(null);
+  useEffect(() => {
+    if (openCreateRequest <= 0) {
+      lastCreateRequest.current = 0;
+      return;
+    }
+    if (openCreateRequest > lastCreateRequest.current) {
+      lastCreateRequest.current = openCreateRequest;
+      setPhenologyEntry(false);
+      const next = blankForm(newEntryDateChoice);
+      setForm(next);
+      setInitialForm(next);
+      setMutation({ status: "idle" });
+      setNotice(null);
+      setEditor("create");
+    }
+    onCreateRequestHandled?.();
+  }, [openCreateRequest, newEntryDateChoice, onCreateRequestHandled]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -918,7 +975,11 @@ export function EventJournal({
                   aria-describedby={`event-kind-help-${targetId}`}
                   id={`event-kind-${targetId}`}
                   aria-required="true"
-                  value={form.kind}
+                  value={
+                    editor === "create" && stagedKind(form.kind)
+                      ? "observation"
+                      : form.kind
+                  }
                   disabled={pending}
                   onChange={(event) => {
                     const kind = event.currentTarget.value as EventKind;
@@ -930,31 +991,83 @@ export function EventJournal({
                           ? current.destinationLocationId
                           : "",
                       // A stage from another kind is cleared with its approximate flag.
-                      ...(stagedKind(kind) &&
-                      current.phenophase &&
-                      phenophaseKinds[kind].includes(current.phenophase)
+                      ...(editor === "create" && kind === "observation"
                         ? {}
-                        : { phenophase: "", phenologyApproximate: false }),
+                        : stagedKind(kind) &&
+                            current.phenophase &&
+                            phenophaseKinds[kind].includes(current.phenophase)
+                          ? {}
+                          : { phenophase: "", phenologyApproximate: false }),
                     }));
                     setMutation({ status: "idle" });
                   }}
                 >
-                  {(Object.keys(eventKindLabels) as EventKind[])
+                  {createCareKinds
                     .filter(
                       (kind) =>
-                        (!["extraction", "reintegration"].includes(kind) ||
-                          (editor !== "create" && editor.kind === kind)) &&
-                        (kind !== "measurement" || targetKind === "plant"),
+                        kind !== "measurement" || targetKind === "plant",
                     )
                     .map((kind) => (
                       <option value={kind} key={kind}>
                         {eventKindLabels[kind]}
                       </option>
                     ))}
+                  <optgroup label={t("eventJournal.statusChange")}>
+                    {createStatusKinds.map((kind) => (
+                      <option value={kind} key={kind}>
+                        {eventKindLabels[kind]}
+                      </option>
+                    ))}
+                  </optgroup>
+                  {editor !== "create" && legacyOnlyKinds.has(editor.kind) && (
+                    <option value={editor.kind} key={editor.kind}>
+                      {eventKindLabels[editor.kind]}
+                    </option>
+                  )}
                 </select>
                 <FieldHelp id={`event-kind-help-${targetId}`}>
                   {t("eventJournal.chooseObservationOrOtherFor")}
                 </FieldHelp>
+                {editor === "create" &&
+                  Boolean(onMove ?? harvestHref ?? onTransfer) && (
+                    <p className="field-help event-workflow-links">
+                      {t("eventJournal.dedicatedWorkflowsPrompt")}{" "}
+                      {onMove && (
+                        <button
+                          type="button"
+                          className="button--quiet"
+                          onClick={() => {
+                            setEditor(null);
+                            onMove();
+                          }}
+                        >
+                          {t("eventJournal.workflowMove")}
+                        </button>
+                      )}
+                      {harvestHref && (
+                        <a
+                          href={harvestHref}
+                          onClick={() => {
+                            setEditor(null);
+                          }}
+                        >
+                          {t("eventJournal.workflowRecordHarvest")}
+                        </a>
+                      )}
+                      {onTransfer && (
+                        <button
+                          type="button"
+                          className="button--quiet"
+                          onClick={() => {
+                            setEditor(null);
+                            onTransfer(null);
+                          }}
+                        >
+                          {t("eventJournal.workflowTransfer")}
+                        </button>
+                      )}
+                    </p>
+                  )}
               </div>
             )}
             {(phenologyEntry || stagedKind(form.kind)) && (
@@ -977,7 +1090,11 @@ export function EventJournal({
                     setForm((current) => ({
                       ...current,
                       phenophase,
-                      kind: phenophase ? kindOfPhase(phenophase) : current.kind,
+                      kind: phenophase
+                        ? kindOfPhase(phenophase)
+                        : editor === "create"
+                          ? "observation"
+                          : current.kind,
                       phenologyApproximate: phenophase
                         ? current.phenologyApproximate
                         : false,
@@ -991,7 +1108,12 @@ export function EventJournal({
                       : t("eventJournal.noStageNoteOnly")}
                   </option>
                   {(Object.keys(phenophaseKinds) as StagedKind[])
-                    .filter((kind) => phenologyEntry || kind === form.kind)
+                    .filter(
+                      (kind) =>
+                        phenologyEntry ||
+                        editor === "create" ||
+                        kind === form.kind,
+                    )
                     .map((kind) => (
                       <optgroup
                         key={kind}

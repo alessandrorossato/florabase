@@ -1,16 +1,3 @@
-.quick-add-form {
-  display: grid;
-  gap: var(--space-4);
-  max-width: 48rem;
-}
-
-.quick-add-row {
-  display: grid;
-  gap: var(--space-3);
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  align-items: end;
-}
-
 .quick-add-name {
   position: relative;
 }
@@ -48,12 +35,4 @@
 
 .quick-add-suggestions small {
   color: var(--text-muted);
-}
-
-.quick-add-material {
-  display: grid;
-  gap: 0.5rem;
-  border: 0;
-  padding: 0;
-  margin: 0;
 }

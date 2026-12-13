@@ -1487,6 +1487,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/entry/acquire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Acquire Entry
+         * @description Create a newly acquired seed lot, plant, plant group, or vegetative lot atomically.
+         */
+        post: operations["entryAcquire"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/events": {
         parameters: {
             query?: never;
@@ -6632,6 +6652,208 @@ export interface components {
              * @enum {string}
              */
             status: "linked" | "not_found" | "needs_review" | "unavailable" | "failed" | "never_checked" | "dismissed";
+        };
+        /** EntryAcquireRequest */
+        EntryAcquireRequest: {
+            acquisition?: components["schemas"]["EntryAcquisitionChoice"] | null;
+            identity: components["schemas"]["QuickAddIdentity"];
+            /** Material */
+            material: components["schemas"]["EntrySeedLotMaterial"] | components["schemas"]["EntryPlantMaterial"] | components["schemas"]["EntryPlantGroupMaterial"] | components["schemas"]["EntryVegetativeLotMaterial"];
+            order?: components["schemas"]["EntryOrderChoice"] | null;
+            supplier?: components["schemas"]["EntrySupplierChoice"] | null;
+        };
+        /** EntryAcquireResponse */
+        EntryAcquireResponse: {
+            /**
+             * Acquisition Created
+             * @default false
+             */
+            acquisition_created: boolean;
+            /** Acquisition Id */
+            acquisition_id?: string | null;
+            /** Identity Created */
+            identity_created: boolean;
+            /** Identity Display Label */
+            identity_display_label: string;
+            /**
+             * Identity Id
+             * Format: uuid
+             */
+            identity_id: string;
+            /**
+             * Order Created
+             * @default false
+             */
+            order_created: boolean;
+            /** Order Id */
+            order_id?: string | null;
+            /**
+             * Record Id
+             * Format: uuid
+             */
+            record_id: string;
+            /**
+             * Record Kind
+             * @enum {string}
+             */
+            record_kind: "seed_lot" | "plant" | "plant_group" | "vegetative_lot";
+            /**
+             * Supplier Created
+             * @default false
+             */
+            supplier_created: boolean;
+            /** Supplier Id */
+            supplier_id?: string | null;
+            /** Wfo Linked */
+            wfo_linked: boolean;
+        };
+        /**
+         * EntryAcquisitionChoice
+         * @description Exactly one of an existing acquisition id or a new AcquisitionCreate payload.
+         */
+        EntryAcquisitionChoice: {
+            /** Existing Id */
+            existing_id?: string | null;
+            new?: components["schemas"]["AcquisitionCreate"] | null;
+        };
+        /**
+         * EntryOrderChoice
+         * @description Exactly one of an existing order id or a new inline order payload.
+         */
+        EntryOrderChoice: {
+            /** Existing Id */
+            existing_id?: string | null;
+            new?: components["schemas"]["EntryOrderCreate"] | null;
+        };
+        /**
+         * EntryOrderCreate
+         * @description Order fields for inline creation; supplier_id is supplied by the top-level supplier.
+         */
+        EntryOrderCreate: {
+            /** Currency */
+            currency?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Order Reference */
+            order_reference?: string | null;
+            ordered_on?: components["schemas"]["PartialDate"] | null;
+            /** Total Price */
+            total_price?: string | null;
+        };
+        /** EntryPlantGroupMaterial */
+        EntryPlantGroupMaterial: {
+            collection_entry_date?: components["schemas"]["PartialDate"] | null;
+            /** Direct Origin Detail */
+            direct_origin_detail?: string | null;
+            /** @default unknown */
+            direct_origin_kind: components["schemas"]["DirectOriginKind"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "plant_group";
+            /** Label */
+            label?: string | null;
+            /** Location Id */
+            location_id?: string | null;
+            /** Material Provenance Place Id */
+            material_provenance_place_id?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Provenance Site Id */
+            provenance_site_id?: string | null;
+            quantity?: components["schemas"]["PlantGroupQuantity"] | null;
+        };
+        /** EntryPlantMaterial */
+        EntryPlantMaterial: {
+            collection_entry_date?: components["schemas"]["PartialDate"] | null;
+            /** Direct Origin Detail */
+            direct_origin_detail?: string | null;
+            /** @default unknown */
+            direct_origin_kind: components["schemas"]["DirectOriginKind"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "plant";
+            /** Label */
+            label?: string | null;
+            /** Location Id */
+            location_id?: string | null;
+            /** Material Provenance Place Id */
+            material_provenance_place_id?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Provenance Site Id */
+            provenance_site_id?: string | null;
+        };
+        /** EntrySeedLotMaterial */
+        EntrySeedLotMaterial: {
+            acquisition_date?: components["schemas"]["PartialDate"] | null;
+            expected_viability_until?: components["schemas"]["PartialDate"] | null;
+            harvest_date?: components["schemas"]["PartialDate"] | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "seed_lot";
+            /** Label */
+            label?: string | null;
+            /** Location Id */
+            location_id?: string | null;
+            /** Material Provenance Place Id */
+            material_provenance_place_id?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Provenance Site Id */
+            provenance_site_id?: string | null;
+            quantity?: components["schemas"]["SeedQuantity-Input"] | null;
+            /** Source Detail */
+            source_detail?: string | null;
+            /** @default unknown */
+            source_kind: components["schemas"]["SeedLotSourceKind"];
+        };
+        /**
+         * EntrySupplierChoice
+         * @description Exactly one of an existing supplier id or a new SupplierCreate payload.
+         */
+        EntrySupplierChoice: {
+            /** Existing Id */
+            existing_id?: string | null;
+            new?: components["schemas"]["SupplierCreate"] | null;
+        };
+        /** EntryVegetativeLotMaterial */
+        EntryVegetativeLotMaterial: {
+            initial_quantity?: components["schemas"]["PositiveCuttingQuantity"] | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "vegetative_lot";
+            /** Label */
+            label?: string | null;
+            /** Location Id */
+            location_id?: string | null;
+            /** Material Provenance Place Id */
+            material_provenance_place_id?: string | null;
+            /**
+             * Material Type
+             * @enum {string}
+             */
+            material_type: "stem_cutting" | "leaf_cutting" | "root_cutting";
+            /** Notes */
+            notes?: string | null;
+            /** Provenance Site Id */
+            provenance_site_id?: string | null;
+            /** Source Detail */
+            source_detail?: string | null;
+            /**
+             * Source Kind
+             * @default unknown
+             * @enum {string}
+             */
+            source_kind: "purchased" | "gift_exchange" | "wild_collected" | "other" | "unknown";
+            taken_on?: components["schemas"]["PartialDate"] | null;
         };
         /** EstablishPlant */
         EstablishPlant: {
@@ -19381,6 +19603,69 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["InternalErrorResponse"];
                 };
+            };
+        };
+    };
+    entryAcquire: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntryAcquireRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntryAcquireResponse"];
+                };
+            };
+            /** @description Referenced identity, supplier, order, location, place, or acquisition not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict with existing identity, link, order, supplier, location, or accession */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid payload or WFO choice mismatch */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+            /** @description WFO index unavailable for a picked WFO name */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

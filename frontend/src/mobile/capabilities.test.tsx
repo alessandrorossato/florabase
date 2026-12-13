@@ -1,14 +1,13 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AuthContext, type AuthContextValue } from "../auth/context";
 import { FieldCaptureDraftsScreen } from "../field-capture/FieldCaptureDraftsScreen";
 import { FieldCaptureScreen } from "../field-capture/FieldCaptureScreen";
 import { CommandPalette } from "../shell/CommandPalette";
-import { RecordSheet } from "../shell/RecordSheet";
+import { RecordScreen } from "../record/RecordScreen";
 import { WorkbenchShell } from "../shell/WorkbenchShell";
 import { acquireTestAuth } from "../test/auth";
 import {
@@ -75,7 +74,6 @@ afterEach(() => {
 
 describe("FIELD-CAPTURE-001 native server-capability gating", () => {
   it('native with only ["device-auth"] hides Field capture entry points and shows update-server screen for #/field-capture and launcher shortcut', async () => {
-    const user = userEvent.setup();
     setNativePlatform(true);
     applyServerCapabilities({
       capabilities: ["device-auth"],
@@ -106,27 +104,22 @@ describe("FIELD-CAPTURE-001 native server-capability gating", () => {
       </AuthContext.Provider>,
     );
     expect(screen.getByText("Dashboard works")).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "New record" }));
-    expect(screen.getByRole("link", { name: "Quick add plant" })).toBeVisible();
-    expect(screen.queryByRole("link", { name: "Field capture" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "New record" })).toBeNull();
     unmountShell();
 
-    // 2. RecordSheet hides Field capture while keeping Quick add plant
+    // 2. RecordScreen hides "I collected in the wild" while keeping "I got a plant"
     const { unmount: unmountRecord } = render(
       <AuthContext.Provider value={auth}>
-        <RecordSheet
-          hash="#/dashboard"
-          follow={vi.fn()}
-          onNavigate={vi.fn()}
-          onClose={vi.fn()}
-        />
+        <RecordScreen onNavigate={vi.fn()} />
       </AuthContext.Provider>,
     );
-    expect(screen.getByRole("link", { name: "Quick add plant" })).toBeVisible();
-    expect(screen.queryByRole("link", { name: "Field capture" })).toBeNull();
+    expect(screen.getByRole("link", { name: /I got a plant/ })).toBeVisible();
+    expect(
+      screen.queryByRole("link", { name: /I collected in the wild/ }),
+    ).toBeNull();
     unmountRecord();
 
-    // 3. CommandPalette hides Field capture
+    // 3. CommandPalette hides "I collected in the wild"
     const { unmount: unmountPalette } = render(
       <AuthContext.Provider value={auth}>
         <CommandPalette
@@ -137,8 +130,8 @@ describe("FIELD-CAPTURE-001 native server-capability gating", () => {
         />
       </AuthContext.Provider>,
     );
-    expect(screen.getByText("Quick add plant")).toBeVisible();
-    expect(screen.queryByText("Field capture")).toBeNull();
+    expect(screen.getByText("I got a plant")).toBeVisible();
+    expect(screen.queryByText("I collected in the wild")).toBeNull();
     unmountPalette();
 
     // 4. Launcher shortcut (#/field-capture?camera=1) strips camera=1, shows update-server message with Back to home, and makes no API calls
@@ -306,7 +299,8 @@ describe("FIELD-CAPTURE-001 native server-capability gating", () => {
       "../field-capture/FieldCaptureDraftsScreen.tsx",
       "../shell/WorkbenchShell.tsx",
       "../shell/CommandPalette.tsx",
-      "../shell/RecordSheet.tsx",
+      "../record/RecordScreen.tsx",
+      "../record/LabelScanFlow.tsx",
     ]) {
       const source = readFileSync(resolve(__dirname, file), "utf-8");
       expect(source).not.toMatch(/from\s+["'][^"']*systemInfo/);

@@ -205,8 +205,12 @@ html:has(.wb-shell) {
   border-radius: var(--radius-normal);
   font: 600 0.6875rem/1.2 var(--font-ui);
 }
-.wb-shell .wb-rail__record:hover {
+.wb-shell .wb-rail__record:hover,
+.wb-shell .wb-rail__record[aria-current="page"] {
   background: var(--primary-hover);
+}
+.wb-shell .wb-rail__record[aria-current="page"] {
+  box-shadow: inset 0 0 0 2px var(--on-primary);
 }
 .wb-shell .wb-search-trigger {
   display: flex;
@@ -968,6 +972,10 @@ html:has(.wb-shell) {
   .wb-shell .wb-bottombar .wb-bottombar__record {
     color: var(--on-primary);
     background: var(--primary);
+  }
+  .wb-shell .wb-bottombar .wb-bottombar__record[aria-current="page"] {
+    background: var(--primary-hover);
+    box-shadow: inset 0 0 0 2px var(--on-primary);
   }
   .wb-shell .wb-bottombar .wb-bottombar__record .control-icon {
     color: inherit;
