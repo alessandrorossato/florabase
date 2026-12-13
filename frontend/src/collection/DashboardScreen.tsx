@@ -93,12 +93,20 @@ export function DashboardOverview() {
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
   const [day, setDay] = useState(localDay);
+  const [seenDay, setSeenDay] = useState(day);
   const [state, setState] = useState<State>(() => {
     const cached = cachedDashboard(capability, day);
     return cached
       ? { status: "ready", day, value: cached }
       : { status: "loading" };
   });
+  if (seenDay !== day) {
+    setSeenDay(day);
+    const cached = cachedDashboard(capability, day);
+    setState(
+      cached ? { status: "ready", day, value: cached } : { status: "loading" },
+    );
+  }
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     // Check the calendar locally; no network polling while the day is unchanged.

@@ -1,45 +1,24 @@
 import { useContext, useEffect, useState } from "react";
 
-import type { ProtectedRequestCapability } from "../auth/api";
+import {
+  isExpectedAuthCancellation,
+  type ProtectedRequestCapability,
+} from "../auth/api";
 import { useAuth } from "../auth/context";
+import {
+  clearJournalEntryCountCache,
+  journalEntryCountCache,
+} from "../cache/detailCountCaches";
 import type { EventTargetKind } from "./api";
 import { JournalScopeContext, useJournalReader } from "./journalReader";
 
-// Last known Journal count per session capability and record key (`${target}:${id}`),
-// so revisiting a record renders its count immediately while refreshing in the background.
-let cachedCounts = new WeakMap<
-  ProtectedRequestCapability,
-  Map<string, number>
->();
-
-export function clearJournalEntryCountCache(): void {
-  cachedCounts = new WeakMap();
-}
-
-function readCachedCount(
-  capability: ProtectedRequestCapability,
-  key: string,
-): number | null {
-  return cachedCounts.get(capability)?.get(key) ?? null;
-}
-
-function writeCachedCount(
-  capability: ProtectedRequestCapability,
-  key: string,
-  count: number,
-): void {
-  let entries = cachedCounts.get(capability);
-  if (!entries) {
-    entries = new Map();
-    cachedCounts.set(capability, entries);
-  }
-  entries.set(key, count);
-}
+export { clearJournalEntryCountCache };
 
 /**
  * A record's Journal entry count, read through the surrounding JournalScope so it shares the
  * one Journal request with the Almanac and the Journal tab. Returns the cached count for this
- * key synchronously when already known, `null` for an unknown key, and refreshes in the background.
+ * key synchronously when already known, `null` for an unknown key or failed refresh, and
+ * refreshes in the background.
  */
 export function useJournalEntryCount(
   target: EventTargetKind,
@@ -62,7 +41,7 @@ export function useJournalEntryCount(
   const [result, setResult] = useState<{
     capability: ProtectedRequestCapability;
     key: string;
-    count: number;
+    count: number | null;
   } | null>(null);
   useEffect(() => {
     const controller = new AbortController();
@@ -70,12 +49,16 @@ export function useJournalEntryCount(
       .read(target, id)
       .then((events) => {
         if (!controller.signal.aborted && Array.isArray(events)) {
-          writeCachedCount(capability, key, events.length);
+          journalEntryCountCache.set(capability, key, events.length);
           setResult({ capability, key, count: events.length });
         }
       })
-      .catch(() => {
-        // The Almanac and Journal tab report Journal failures; the count stays hidden.
+      .catch((error: unknown) => {
+        if (controller.signal.aborted || isExpectedAuthCancellation(error))
+          return;
+        // Drop any cached count on failure so a stale number never masquerades as current.
+        journalEntryCountCache.delete(capability, key);
+        setResult({ capability, key, count: null });
       });
     return () => {
       controller.abort();
@@ -83,5 +66,5 @@ export function useJournalEntryCount(
   }, [capability, id, key, reader, revision, target]);
   if (result?.capability === capability && result.key === key)
     return result.count;
-  return readCachedCount(capability, key);
+  return journalEntryCountCache.get(capability, key) ?? null;
 }

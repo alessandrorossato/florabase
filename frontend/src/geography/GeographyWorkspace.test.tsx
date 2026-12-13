@@ -258,3 +258,66 @@ test("Geography breadcrumb opens canonical Overview from a legacy map and histor
     screen.getByRole("navigation", { name: "Breadcrumb" }),
   ).toHaveTextContent("Native ranges");
 });
+
+test("same-section navigation to a place's ?tab=edit route opens the local place editor without remounting", async () => {
+  const place = {
+    id: "place-local-1",
+    name: "Doi Suthep",
+    display_path: "Thailand → Doi Suthep",
+    place_kind: "custom",
+    place_type: "locality",
+    parent_id: null,
+    source_code: null,
+    created_at: "2026-01-01T00:00:00Z",
+    updated_at: "2026-01-01T00:00:00Z",
+  };
+  vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+    const path =
+      typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.toString()
+          : input.url;
+    let body: unknown = [];
+    if (path.endsWith("/auth/session"))
+      body = {
+        user_id: "01900000-0000-7000-8000-000000000001",
+        login_name: "owner",
+        display_name: "Owner",
+        owner: true,
+        canonical_origin: "http://localhost",
+      };
+    else if (path.endsWith("/auth/csrf")) body = { csrf_token: "csrf" };
+    else if (path.endsWith("/health")) body = { status: "ok" };
+    else if (path.endsWith("/api/v1/geographic-places")) body = [place];
+    else if (path.endsWith("/api/v1/geographic-places/place-local-1"))
+      body = { ...place, children: [], records: [] };
+    else if (path.endsWith("/api/v1/provenance-sites")) body = [];
+    return Promise.resolve(
+      new Response(JSON.stringify(body), {
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+  });
+  window.history.replaceState(null, "", "#/geography?place=place-local-1");
+  render(<App />);
+  await screen.findByRole("heading", { name: "Doi Suthep" });
+  expect(
+    screen.queryByRole("dialog", { name: "Edit local place" }),
+  ).not.toBeInTheDocument();
+
+  act(() => {
+    window.history.pushState(
+      null,
+      "",
+      "#/geography?place=place-local-1&tab=edit",
+    );
+    window.dispatchEvent(
+      new PopStateEvent("popstate", { state: { resetDirectory: true } }),
+    );
+  });
+
+  expect(
+    await screen.findByRole("dialog", { name: "Edit local place" }),
+  ).toBeVisible();
+});

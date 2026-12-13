@@ -50,6 +50,7 @@ import {
   clearReadCache,
   isCacheableRead,
 } from "../cache/readCache";
+import { clearDetailCountCaches } from "../cache/detailCountCaches";
 import { clearDashboardCache } from "../collection/dashboardCache";
 import { clearWorkspaceExtrasCache } from "../workspaces/extrasCache";
 import { getT } from "../i18n";
@@ -795,6 +796,7 @@ async function executeProtectedFetch<T>(
       clearReadCache();
       clearDashboardCache();
       clearWorkspaceExtrasCache();
+      clearDetailCountCaches();
     }
     return parsed;
   } catch (error: unknown) {
@@ -1069,6 +1071,7 @@ export async function logout(csrfToken: string): Promise<void> {
   clearReadCache();
   clearDashboardCache();
   clearWorkspaceExtrasCache();
+  clearDetailCountCaches();
   await fetchJson("/api/v1/auth/logout", {
     method: "POST",
     headers: { "X-CSRF-Token": csrfToken },
@@ -1199,6 +1202,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearReadCache();
       clearDashboardCache();
       clearWorkspaceExtrasCache();
+      clearDetailCountCaches();
     }
     stateRef.current = next;
     setState(next);

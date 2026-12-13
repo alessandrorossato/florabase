@@ -3,6 +3,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { logout, requestJson } from "../auth/AuthProvider";
 import { AuthContext, type AuthContextValue } from "../auth/context";
+import {
+  clearDetailCountCaches,
+  journalEntryCountCache,
+  photoCountCache,
+  plantHarvestsCache,
+  seedLotSowingsCache,
+  sowingGerminationCache,
+  sowingSummaryCache,
+} from "../cache/detailCountCaches";
 import { localDay } from "../schedule/state";
 import { acquireTestAuth } from "../test/auth";
 import {
@@ -65,15 +74,46 @@ afterEach(() => {
   cleanup();
   clearDashboardCache();
   clearWorkspaceExtrasCache();
+  clearDetailCountCaches();
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
 describe("KPI-NO-REMOUNT-001: overview cache invalidation and midnight date change", () => {
-  it("clears lastDashboard and lastExtras on a successful write, logout, and session expiry", async () => {
+  it("clears lastDashboard, lastExtras, and detail count caches on a successful write, logout, and session expiry", async () => {
     const { auth, capability } = await acquireTestAuth({ csrfToken: "csrf" });
     const today = localDay();
     const sample = dashboardWithWork("Water Monstera");
+
+    const seedAll = () => {
+      rememberDashboard(capability, today, sample);
+      rememberWorkspaceExtras(capability, "sourcing", {
+        suppliers: 4,
+        orders: 2,
+      });
+      journalEntryCountCache.set(capability, "plant:p1", 3);
+      photoCountCache.set(capability, "plant:p1", 2);
+      plantHarvestsCache.set(capability, "plant:p1", [{ id: "h1" }]);
+      seedLotSowingsCache.set(capability, "lot-1", [{ id: "s1" }]);
+      sowingSummaryCache.set(capability, "s1", {
+        plants: [],
+        plant_groups: [],
+      });
+      sowingGerminationCache.set(capability, "s1", { observations: [] });
+    };
+
+    const expectAllCleared = () => {
+      expect(cachedDashboard(capability, today)).toBeUndefined();
+      expect(cachedWorkspaceExtras(capability, "sourcing")).toBeUndefined();
+      expect(
+        journalEntryCountCache.get(capability, "plant:p1"),
+      ).toBeUndefined();
+      expect(photoCountCache.get(capability, "plant:p1")).toBeUndefined();
+      expect(plantHarvestsCache.get(capability, "plant:p1")).toBeUndefined();
+      expect(seedLotSowingsCache.get(capability, "lot-1")).toBeUndefined();
+      expect(sowingSummaryCache.get(capability, "s1")).toBeUndefined();
+      expect(sowingGerminationCache.get(capability, "s1")).toBeUndefined();
+    };
 
     vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
       const url = input instanceof Request ? input.url : input.toString();
@@ -90,43 +130,31 @@ describe("KPI-NO-REMOUNT-001: overview cache invalidation and midnight date chan
       );
     });
 
-    // 1. Successful non-GET request clears both overview caches.
-    rememberDashboard(capability, today, sample);
-    rememberWorkspaceExtras(capability, "sourcing", {
-      suppliers: 4,
-      orders: 2,
-    });
+    // 1. Successful non-GET request clears all overview and detail count caches.
+    seedAll();
     expect(cachedDashboard(capability, today)).toBeDefined();
-    expect(cachedWorkspaceExtras(capability, "sourcing")).toEqual({
-      suppliers: 4,
-      orders: 2,
-    });
+    expect(journalEntryCountCache.get(capability, "plant:p1")).toBe(3);
 
     await requestJson("/api/v1/plants", {
       capability,
       method: "POST",
       body: "{}",
     });
-    expect(cachedDashboard(capability, today)).toBeUndefined();
-    expect(cachedWorkspaceExtras(capability, "sourcing")).toBeUndefined();
+    expectAllCleared();
 
-    // 2. logout() clears both overview caches.
-    rememberDashboard(capability, today, sample);
-    rememberWorkspaceExtras(capability, "sourcing", { suppliers: 4 });
+    // 2. logout() clears all overview and detail count caches.
+    seedAll();
     await logout("csrf").catch(() => undefined);
-    expect(cachedDashboard(capability, today)).toBeUndefined();
-    expect(cachedWorkspaceExtras(capability, "sourcing")).toBeUndefined();
+    expectAllCleared();
 
-    // 3. Session expiry (unauthenticated transition) clears both overview caches.
-    rememberDashboard(capability, today, sample);
-    rememberWorkspaceExtras(capability, "sourcing", { orders: 2 });
+    // 3. Session expiry (unauthenticated transition) clears all overview and detail count caches.
+    seedAll();
     await act(async () => {
       auth.sessionExpired();
       await Promise.resolve();
     });
     await waitFor(() => {
-      expect(cachedDashboard(capability, today)).toBeUndefined();
-      expect(cachedWorkspaceExtras(capability, "sourcing")).toBeUndefined();
+      expectAllCleared();
     });
   });
 

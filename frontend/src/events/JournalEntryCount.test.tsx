@@ -130,6 +130,49 @@ describe("KPI-NO-REMOUNT-001: JournalEntryCount and fixed-width CountSlot", () =
     });
   });
 
+  it("drops a cached count when a background refresh fails so stale data is not shown", async () => {
+    const auth: AuthContextValue = (await acquireTestAuth()).auth;
+    const req1 = deferred<EventResponse[]>();
+    const req2 = deferred<EventResponse[]>();
+
+    listEventsMock
+      .mockReturnValueOnce(req1.promise)
+      .mockReturnValueOnce(req2.promise);
+
+    const view = render(
+      <AuthContext.Provider value={auth}>
+        <JournalScope version="v1">
+          <JournalEntryCount target="plant" id="plant-a" />
+        </JournalScope>
+      </AuthContext.Provider>,
+    );
+
+    req1.resolve([fakeEvent("e1"), fakeEvent("e2"), fakeEvent("e3")]);
+    await waitFor(() => {
+      expect(
+        view.container.querySelector(".record-stat__count"),
+      ).toHaveTextContent("3");
+    });
+
+    // Re-render with a new scope version to trigger a background refresh while cached 3 is shown.
+    view.rerender(
+      <AuthContext.Provider value={auth}>
+        <JournalScope version="v2">
+          <JournalEntryCount target="plant" id="plant-a" />
+        </JournalScope>
+      </AuthContext.Provider>,
+    );
+    const slot = view.container.querySelector(".record-stat__count");
+    expect(slot).toHaveTextContent("3");
+
+    // When the background refresh fails, the stale 3 is dropped and the slot returns to loading/hidden.
+    req2.reject(new Error("offline"));
+    await waitFor(() => {
+      expect(slot).toHaveAttribute("aria-busy", "true");
+    });
+    expect(slot).not.toHaveTextContent("3");
+  });
+
   it("isolates cached counts per session capability", async () => {
     const auth1 = (await acquireTestAuth()).auth;
     const auth2 = (await acquireTestAuth()).auth;
@@ -164,13 +207,13 @@ describe("KPI-NO-REMOUNT-001: JournalEntryCount and fixed-width CountSlot", () =
     expect(slot).not.toHaveTextContent("2");
   });
 
-  it("styles KPI count slots with tabular-nums and a ch min-width", () => {
+  it("styles KPI count slots with tabular-nums and a 3ch min-width", () => {
     const css = readFileSync(
       resolve(process.cwd(), "src/components/detail/detail-redesign.css"),
       "utf8",
     );
     expect(css).toMatch(
-      /\.record-stat__count\s*\{[^}]*min-width:\s*\d+ch;[^}]*font-variant-numeric:\s*tabular-nums;/s,
+      /\.record-stat__count\s*\{[^}]*min-width:\s*3ch;[^}]*font-variant-numeric:\s*tabular-nums;/s,
     );
     expect(css).toMatch(
       /\.record-stat__value\s*\{[^}]*font-variant-numeric:\s*tabular-nums;/s,

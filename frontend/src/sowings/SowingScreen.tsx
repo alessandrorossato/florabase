@@ -53,6 +53,10 @@ import { CreationReversal } from "../propagation/CreationReversal";
 import { PotOnDialog } from "../propagation/PotOnDialog";
 import { SavedViews } from "../saved-views/SavedViews";
 import { useDirectoryView } from "../saved-views/useDirectoryView";
+import {
+  sowingGerminationCache,
+  sowingSummaryCache,
+} from "../cache/detailCountCaches";
 import { RecordAlmanac } from "../timeline/RecordAlmanac";
 import { LineagePanel } from "../lineage/LineagePanel";
 import { ReadOnlyLocationField } from "../move/LocationField";
@@ -334,15 +338,6 @@ function seedLotLabel(lot: SeedLotResponse): string {
   return `${lot.botanical_identity.display_label}${detail}${lifecycle}`;
 }
 
-const cachedSowingSummaries = new WeakMap<
-  ProtectedRequestCapability,
-  Map<string, SowingPropagationSummary>
->();
-const cachedSowingGerminations = new WeakMap<
-  ProtectedRequestCapability,
-  Map<string, SowingGerminationDetail>
->();
-
 function Detail({
   sowing,
   headingRef,
@@ -392,12 +387,7 @@ function Detail({
         if (!Array.isArray(value.plants) || !Array.isArray(value.plant_groups))
           throw new Error(t("sowingScreen.invalidPropagationSummary"));
         if (controller.signal.aborted) return;
-        let entries = cachedSowingSummaries.get(capability);
-        if (!entries) {
-          entries = new Map();
-          cachedSowingSummaries.set(capability, entries);
-        }
-        entries.set(sowing.id, value);
+        sowingSummaryCache.set(capability, sowing.id, value);
         setSummaryState({
           capability,
           id: sowing.id,
@@ -407,6 +397,7 @@ function Detail({
       .catch((error: unknown) => {
         if (controller.signal.aborted || isExpectedAuthCancellation(error))
           return;
+        sowingSummaryCache.delete(capability, sowing.id);
         if (error instanceof ApiError && error.status === 401) sessionExpired();
         else
           setSummaryState({
@@ -424,25 +415,22 @@ function Detail({
           value !== null &&
           "summary" in value
         ) {
-          let entries = cachedSowingGerminations.get(capability);
-          if (!entries) {
-            entries = new Map();
-            cachedSowingGerminations.set(capability, entries);
-          }
-          entries.set(sowing.id, value);
+          sowingGerminationCache.set(capability, sowing.id, value);
           setGerminationState({ capability, id: sowing.id, value });
         }
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted || isExpectedAuthCancellation(error))
           return;
+        sowingGerminationCache.delete(capability, sowing.id);
         if (error instanceof ApiError && error.status === 401) sessionExpired();
       });
     return () => {
       controller.abort();
     };
   }, [sowing.id, sowing.updated_at, authorized, capability, sessionExpired]);
-  const cachedSummary = cachedSowingSummaries.get(capability)?.get(sowing.id);
+  const cachedSummary = sowingSummaryCache.get(capability, sowing.id) as
+    SowingPropagationSummary | undefined;
   const summary:
     | { status: "loading" }
     | { status: "ready"; value: SowingPropagationSummary }
@@ -456,7 +444,8 @@ function Detail({
     germinationState?.capability === capability &&
     germinationState.id === sowing.id
       ? germinationState.value
-      : (cachedSowingGerminations.get(capability)?.get(sowing.id) ?? null);
+      : ((sowingGerminationCache.get(capability, sowing.id) as
+          SowingGerminationDetail | undefined) ?? null);
   const sowingTabs = [
     "overview",
     "germination",

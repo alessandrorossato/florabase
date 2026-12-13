@@ -6,18 +6,13 @@ import {
   type ProtectedRequestCapability,
 } from "../auth/api";
 import { useAuth } from "../auth/context";
+import {
+  clearPhotoCountCache,
+  photoCountCache,
+} from "../cache/detailCountCaches";
 import { listPhotos, type PhotoTarget } from "./api";
 
-// Last known photo count per session capability and target key (`${target}:${id}`),
-// so revisiting a record keeps its Photos badge steady while refreshing in the background.
-let cachedPhotoCounts = new WeakMap<
-  ProtectedRequestCapability,
-  Map<string, number>
->();
-
-export function clearPhotoCountCache(): void {
-  cachedPhotoCounts = new WeakMap();
-}
+export { clearPhotoCountCache };
 
 /**
  * How many photos a record has, for the Photos tab's count badge. `revision` re-reads the
@@ -37,7 +32,7 @@ export function usePhotoCount(
   const [result, setResult] = useState<{
     capability: ProtectedRequestCapability;
     key: string;
-    count: number;
+    count: number | null;
   } | null>(null);
   useEffect(() => {
     if (!authorized || !id) return;
@@ -45,18 +40,15 @@ export function usePhotoCount(
     void listPhotos(target, id, capability, controller.signal)
       .then((photos) => {
         if (!controller.signal.aborted && Array.isArray(photos)) {
-          let entries = cachedPhotoCounts.get(capability);
-          if (!entries) {
-            entries = new Map();
-            cachedPhotoCounts.set(capability, entries);
-          }
-          entries.set(key, photos.length);
+          photoCountCache.set(capability, key, photos.length);
           setResult({ capability, key, count: photos.length });
         }
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted || isExpectedAuthCancellation(error))
           return;
+        photoCountCache.delete(capability, key);
+        setResult({ capability, key, count: null });
         if (error instanceof ApiError && error.status === 401) sessionExpired();
       });
     return () => {
@@ -66,5 +58,5 @@ export function usePhotoCount(
   if (!id) return null;
   if (result?.capability === capability && result.key === key)
     return result.count;
-  return cachedPhotoCounts.get(capability)?.get(key) ?? null;
+  return photoCountCache.get(capability, key) ?? null;
 }

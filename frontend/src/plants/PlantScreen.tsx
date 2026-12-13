@@ -60,6 +60,7 @@ import { RecordAlmanac } from "../timeline/RecordAlmanac";
 import { JournalScope } from "../events/JournalScope";
 import { JournalEntryCount } from "../events/JournalEntryCount";
 import { useJournalEntryCount } from "../events/useJournalEntryCount";
+import { plantHarvestsCache } from "../cache/detailCountCaches";
 import { usePhotoCount } from "../photos/usePhotoCount";
 import { daysLabel, daysSince } from "../components/keyFactValues";
 import {
@@ -447,13 +448,6 @@ interface PlantHarvestItem {
   occurred_on?: PartialDate | null;
 }
 
-// Last known harvests per session capability and record key (`${kind}:${id}`),
-// so revisiting a Plant or Plant group renders its Harvests KPI immediately.
-const cachedPlantHarvests = new WeakMap<
-  ProtectedRequestCapability,
-  Map<string, PlantHarvestItem[]>
->();
-
 /** Plant record tabs; inside JournalScope so the Activity count shares the Journal request. */
 function PlantDetailTabs({
   target,
@@ -547,7 +541,7 @@ function Detail({
   const [harvestState, setHarvestState] = useState<{
     capability: ProtectedRequestCapability;
     key: string;
-    items: PlantHarvestItem[];
+    items: PlantHarvestItem[] | null;
   } | null>(null);
   const offspringKey = `${record.kind}:${value.id}:${value.updated_at}`;
   useEffect(() => {
@@ -563,12 +557,7 @@ function Detail({
         if (controller.signal.aborted) return;
         const harvestList = Array.isArray(harvestsData) ? harvestsData : [];
         const items = harvestList.filter((item) => typeof item.id === "string");
-        let entries = cachedPlantHarvests.get(capability);
-        if (!entries) {
-          entries = new Map();
-          cachedPlantHarvests.set(capability, entries);
-        }
-        entries.set(currentRecordKey, items);
+        plantHarvestsCache.set(capability, currentRecordKey, items);
         setHarvestState({
           capability,
           key: currentRecordKey,
@@ -578,6 +567,12 @@ function Detail({
       .catch((error: unknown) => {
         if (controller.signal.aborted || isExpectedAuthCancellation(error))
           return;
+        plantHarvestsCache.delete(capability, currentRecordKey);
+        setHarvestState({
+          capability,
+          key: currentRecordKey,
+          items: null,
+        });
         if (error instanceof ApiError && error.status === 401) sessionExpired();
       });
     return () => {
@@ -596,7 +591,8 @@ function Detail({
     harvestState?.capability === capability &&
     harvestState.key === currentRecordKey
       ? harvestState.items
-      : (cachedPlantHarvests.get(capability)?.get(currentRecordKey) ?? null);
+      : ((plantHarvestsCache.get(capability, currentRecordKey) as
+          PlantHarvestItem[] | undefined) ?? null);
   const originatingGroup =
     record.kind === "plant" ? record.value.originating_plant_group : null;
   const tabOf = (val?: string): PlantDetailTab =>

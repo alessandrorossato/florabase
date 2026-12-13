@@ -272,7 +272,7 @@
 
 .record-stat__count {
   display: inline-block;
-  min-width: 2ch;
+  min-width: 3ch;
   font-variant-numeric: tabular-nums;
 }
 

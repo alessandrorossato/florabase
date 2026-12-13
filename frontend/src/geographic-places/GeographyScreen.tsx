@@ -323,6 +323,26 @@ export function GeographyScreen({
         "tab",
       ) === "edit",
   );
+  useEffect(() => {
+    const syncEditRoute = () => {
+      const params = new URLSearchParams(
+        window.location.hash.split("?", 2)[1] ?? "",
+      );
+      const placeId = params.get("place");
+      if (placeId && params.get("tab") === "edit") {
+        setSelectedId(placeId);
+        setEditing(true);
+      } else if (params.get("tab") !== "edit") {
+        setEditing(false);
+      }
+    };
+    window.addEventListener("hashchange", syncEditRoute);
+    window.addEventListener("popstate", syncEditRoute);
+    return () => {
+      window.removeEventListener("hashchange", syncEditRoute);
+      window.removeEventListener("popstate", syncEditRoute);
+    };
+  }, []);
   const [siteCreating, setSiteCreating] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const initialExpansionApplied = useRef(false);

@@ -73,6 +73,7 @@ import {
 } from "../orders/purchaseApi";
 import { SavedViews } from "../saved-views/SavedViews";
 import { useDirectoryView } from "../saved-views/useDirectoryView";
+import { seedLotSowingsCache } from "../cache/detailCountCaches";
 import { RecordAlmanac } from "../timeline/RecordAlmanac";
 import "./seed-refinement.css";
 
@@ -481,11 +482,6 @@ function RelatedSowings({ sowings }: { sowings: SowingResponse[] | null }) {
   );
 }
 
-const cachedLotSowings = new WeakMap<
-  ProtectedRequestCapability,
-  Map<string, SowingResponse[]>
->();
-
 function Detail({
   lot,
   onEdit,
@@ -541,12 +537,7 @@ function Detail({
           const filtered = Array.isArray(items)
             ? items.filter(({ seed_lot_id }) => seed_lot_id === lot.id)
             : [];
-          let entries = cachedLotSowings.get(capability);
-          if (!entries) {
-            entries = new Map();
-            cachedLotSowings.set(capability, entries);
-          }
-          entries.set(lot.id, filtered);
+          seedLotSowingsCache.set(capability, lot.id, filtered);
           setRelatedSowings({
             capability,
             lotId: lot.id,
@@ -557,6 +548,7 @@ function Detail({
       .catch((error: unknown) => {
         if (controller.signal.aborted || isExpectedAuthCancellation(error))
           return;
+        seedLotSowingsCache.delete(capability, lot.id);
         if (error instanceof ApiError && error.status === 401) sessionExpired();
         else setRelatedSowings({ capability, lotId: lot.id, items: [] });
       });
@@ -567,7 +559,8 @@ function Detail({
   const sowingsForLot =
     relatedSowings?.capability === capability && relatedSowings.lotId === lot.id
       ? relatedSowings.items
-      : (cachedLotSowings.get(capability)?.get(lot.id) ?? null);
+      : ((seedLotSowingsCache.get(capability, lot.id) as
+          SowingResponse[] | undefined) ?? null);
   useEffect(() => {
     if (!lot.order_id || !authorized) return;
     const controller = new AbortController();
