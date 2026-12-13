@@ -15,9 +15,10 @@
     `.field-capture-badge` and `.wb-outbox-badge` foreground `#fff` with `var(--on-primary)` so
     dark themes keep contrast), `--danger-surface` → `--danger-subtle`, `--danger-ink` → `--danger`,
     `--warning-surface` / `--warning-bg` → `--warning-subtle`, `--warning-ink` → `--warning-text`,
-    `--success-ink` / `--success-text` → `--success`, and `--space-7` →
-    `var(--space-3) + var(--space-4)` (matching `collection-visual.css:538`). `workspace-home.css`
-    uses `--space-6` to preserve its `1.5rem` margin.
+    `--success-ink` / `--success-text` → `--success`; deleted the dead
+    `.app-content .stored-directory-actions` rule in `harvests/collection-visual.css` (unused in
+    any TSX file, removing the lone `--space-7` reference). `workspace-home.css` uses `--space-6`
+    to preserve its `1.5rem` margin.
   - Added `--space-5: 1.25rem` to `:root` and four derived status tokens on
     `:root, [data-preview-palette]` (`--success-subtle`, `--success-border`, `--warning-border`,
     `--danger-border`) composed via `color-mix` from existing theme tokens, with `@media print` and
@@ -39,13 +40,42 @@
   - Generic dark (`@media (prefers-color-scheme: dark)`, `#b1beb4`): **7.98:1** vs `--surface`
     (`#1d2721`), **8.99:1** vs `--background` (`#151c18`), **7.20:1** vs `--surface-subtle`
     (`#242f28`) — up from 2.50:1.
+- Deliberate light-theme palette alignment changes (all badge contrasts ≥ 4.5:1 across Field
+  Ledger / Herbarium / Mineral light):
+  - Radii: `--radius-md` (`8px`) → `--radius-normal` (`12px` in Field Ledger, `10px` elsewhere);
+    `--radius-sm` (`6px`) → `--radius-small` (`8px` in Field Ledger, `6px` elsewhere).
+  - Field-capture and outbox badges (`.field-capture-badge`, `.wb-outbox-badge`) and active choice
+    border (`.field-capture-choice--active`): fixed `#153a2c` → `--primary` (with `--on-primary`
+    text; light contrast **6.92:1** Field Ledger, **6.38:1** Herbarium, **6.83:1** Mineral).
+  - Identification provisional badge (`.identification-badge--provisional`): green-tinted fallback
+    → `--warning-subtle` (amber) with `--warning-text` (**6.11:1** Field Ledger, **5.98:1**
+    Herbarium, **5.98:1** Mineral); current badge (`.identification-badge--current`) text `--text`
+    → `--success` on `--success-subtle` (**5.80:1** Field Ledger, **5.16:1** Herbarium, **5.16:1**
+    Mineral). Field-capture status badges/notices share the same tokens (danger **6.23:1** Field
+    Ledger, **5.83:1** Herbarium/Mineral).
+  - `.common-names-row__star.is-preferred`: inherited colour → `--primary`;
+    `.mobile-onboarding__next` left border: `currentColor` → `--primary`.
+- Visual check of all 8 `--space-5` no-fallback sites in light and dark on isolated Feature Review
+  (`http://localhost:15174`, removed after check; `1.25rem` kept on all 8):
+  - `styles.css:3777` (`.reference-detail > .stat-strip, .geography-place-inspector > .stat-strip`):
+    `12px` top / `20px` bottom padding matches neighbouring `--space-4`/`--space-6` rhythm.
+  - `styles.css:3877` (`.supplier-material .record-section + .record-section`): verified on
+    `#/suppliers/<id>?tab=material` between `Seed lots (1)` and `Plants (0)`; `1.25rem` below the
+    divider balances `margin-top: var(--space-6)`.
+  - `styles.css:4160, 4193, 4256` (`.dashboard-filter-panel`, `.dashboard-results`,
+    `.dashboard-result-category`): verified on `#/search?q=Preview` (results and Filters drawer);
+    `1.25rem` block/inline padding and `16px`/`20px` category margins separate groups cleanly.
+  - `components/material-delete-dialog.css:11` (`.material-delete ul`): verified on `#/plants/<id>`
+    → `Actions` → `Delete…`; `1.25rem` indents the bullet list cleanly under the disclosure.
+  - `botanical-identities.css:1023, 1427` (`.identity-media-gallery`, `.identity-cover-feature`):
+    verified on `#/identities/<id>?tab=photos`; `1.25rem` bottom margin and cover bottom padding
+    above the divider separate Cover from Collection record photos cleanly.
 - Live spot-check on isolated Feature Review (`http://localhost:15174`, seeded v4 + draft +
   provisional identification + cross, removed after check) in headless Chromium: verified
   `#/field-capture`, `#/field-capture/drafts`, plant detail `#/plants/<id>` (Overview,
   Re-identify dialog, Activity tab Moves & Crosses, Lineage tab Pedigree) in Field Ledger light
-  and dark plus computed styles across Herbarium/Mineral dark. Light themes stayed visually
-  unchanged; dark themes rendered legible secondary text (`6.60:1`–`7.21:1`), badges
-  (`6.06:1`–`9.86:1`), and borders cleanly.
+  and dark plus computed styles across Herbarium/Mineral dark; dark themes rendered legible
+  secondary text (`6.60:1`–`7.21:1`), badges (`6.06:1`–`9.86:1`), and borders cleanly.
 - Checks: `make check` passed (`doc-links` 483 docs; `ruff format --check` 587 files; Prettier
   clean; `ruff check` clean; `eslint --max-warnings 0` clean; `mypy` 520 files clean; `tsc -b`
   clean; `api-check` no drift; backend unit 1,729 passed, 4 skipped, 90.27% coverage; frontend
