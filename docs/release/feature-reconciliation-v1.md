@@ -175,6 +175,7 @@ operator can close them with a one-line acceptance record.
 | TAXONOMY-002 | `implemented` | PRE-1.0 certify | progress.md:172 | Delivered in #167; log: no individual canonical receipt (consolidated integration policy). |
 | WEATHER-001 | `planned` | POST-1.0 | no progress.md record | No work recorded. |
 | READ-CACHE-001 | `implemented` | Best-effort | progress.md 2026-12-12 | Frontend-only read cache (Phase 2 slice f). |
+| KPI-NO-REMOUNT-001 | `implemented` | Best-effort | progress.md 2026-12-13 | Per-key detail count caches, fixed-width KPI slots, no-remount record/section navigation, and overview cache/midnight follow-ups. |
 | REMINDER-001 | `planned` | POST-1.0 | no progress.md record | No work recorded. |
 | ANALYSIS-001 | `planned` | POST-1.0 | no progress.md record | No work recorded. |
 | TRANSFER-001 | `planned` | POST-1.0 | no progress.md record | No work recorded. Not required by decision 4 (paired backup and CSV are the 1.0 data contracts). |

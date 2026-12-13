@@ -264,9 +264,21 @@
   font: var(--type-metric);
   font-size: 1.5rem;
   line-height: 1.25;
+  font-variant-numeric: tabular-nums;
   color: var(--text);
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+.record-stat__count {
+  display: inline-block;
+  min-width: 2ch;
+  font-variant-numeric: tabular-nums;
+}
+
+.record-stat__count--loading {
+  border-radius: var(--radius-small);
+  background: var(--surface-hover);
 }
 
 .record-stat__value--muted {

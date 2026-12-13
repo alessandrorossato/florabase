@@ -2817,6 +2817,23 @@
       "status": "implemented"
     },
     {
+      "id": "KPI-NO-REMOUNT-001",
+      "category": "ui",
+      "description": "Counts that do not flash and overview follow-ups: keep per-key detail count caches, render KPI counts in fixed-width tabular-nums slots, remove remount keys on Plant, Sowing, SeedLot and same-section App navigation with explicit state resets, clear overview caches on write/sign-out/expiry, and clear stale day-scoped Today lists after midnight failures",
+      "acceptance_criteria": [
+        "Opening record A, then B, then A again, with counts already loaded, shows no ellipsis on the second visit to A, and B never shows A's number",
+        "A record seen for the first time shows a fixed-width tabular-nums loading slot with accessible loading state and stable width between loading and loaded",
+        "Same-section navigation does not remount the workspace and still applies the new route, Back/history, scroll to top, and collectionPageParent",
+        "Changing the selected record resets the form draft and closes open dialogs without remount keys",
+        "A successful write, logout, or session expiry clears lastDashboard and lastExtras, and after a local date change with a failing re-read Today shows its error state instead of yesterday's lists"
+      ],
+      "dependencies": [
+        "READ-CACHE-001"
+      ],
+      "priority": "P3",
+      "status": "implemented"
+    },
+    {
       "id": "TEST-DATA-001",
       "category": "testing",
       "description": "Deterministic synthetic golden dataset with independent copies for Feature Review, UAT and performance testing",

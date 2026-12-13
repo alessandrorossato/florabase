@@ -81,6 +81,7 @@ import {
   activeCsrfToken,
   isExpectedAuthCancellation,
   isPresentationRetainedState,
+  type ProtectedRequestCapability,
 } from "../auth/api";
 import { useAuth } from "../auth/context";
 import {
@@ -101,6 +102,7 @@ import {
 } from "../components/CollectionUI";
 import {
   ActivityTimeline,
+  CountSlot,
   FactsList,
   IdentificationFact,
   NotRecordedInline,
@@ -479,6 +481,11 @@ function RelatedSowings({ sowings }: { sowings: SowingResponse[] | null }) {
   );
 }
 
+const cachedLotSowings = new WeakMap<
+  ProtectedRequestCapability,
+  Map<string, SowingResponse[]>
+>();
+
 function Detail({
   lot,
   onEdit,
@@ -521,6 +528,7 @@ function Detail({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const canWrite = Boolean(activeCsrfToken(auth.state));
   const [relatedSowings, setRelatedSowings] = useState<{
+    capability: ProtectedRequestCapability;
     lotId: string;
     items: SowingResponse[];
   } | null>(null);
@@ -530,11 +538,19 @@ function Detail({
     void listSowings(capability, controller.signal)
       .then((items) => {
         if (!controller.signal.aborted) {
+          const filtered = Array.isArray(items)
+            ? items.filter(({ seed_lot_id }) => seed_lot_id === lot.id)
+            : [];
+          let entries = cachedLotSowings.get(capability);
+          if (!entries) {
+            entries = new Map();
+            cachedLotSowings.set(capability, entries);
+          }
+          entries.set(lot.id, filtered);
           setRelatedSowings({
+            capability,
             lotId: lot.id,
-            items: Array.isArray(items)
-              ? items.filter(({ seed_lot_id }) => seed_lot_id === lot.id)
-              : [],
+            items: filtered,
           });
         }
       })
@@ -542,14 +558,16 @@ function Detail({
         if (controller.signal.aborted || isExpectedAuthCancellation(error))
           return;
         if (error instanceof ApiError && error.status === 401) sessionExpired();
-        else setRelatedSowings({ lotId: lot.id, items: [] });
+        else setRelatedSowings({ capability, lotId: lot.id, items: [] });
       });
     return () => {
       controller.abort();
     };
   }, [lot.id, lot.updated_at, authorized, capability, sessionExpired]);
   const sowingsForLot =
-    relatedSowings?.lotId === lot.id ? relatedSowings.items : null;
+    relatedSowings?.capability === capability && relatedSowings.lotId === lot.id
+      ? relatedSowings.items
+      : (cachedLotSowings.get(capability)?.get(lot.id) ?? null);
   useEffect(() => {
     if (!lot.order_id || !authorized) return;
     const controller = new AbortController();
@@ -588,8 +606,15 @@ function Detail({
   const [tab, setTab] = useState<SeedTab>(() => tabOf(initialTab));
   const [showIdHistory, setShowIdHistory] = useState(false);
   const photoCount = usePhotoCount("seed_lot", lot.id, tab);
+  const [lastLotId, setLastLotId] = useState(lot.id);
   const [lastRouteTab, setLastRouteTab] = useState(initialTab);
-  if (lastRouteTab !== initialTab) {
+  if (lastLotId !== lot.id) {
+    setLastLotId(lot.id);
+    setLastRouteTab(initialTab);
+    setTab(tabOf(initialTab));
+    setShowIdHistory(false);
+    setConfirmDelete(false);
+  } else if (lastRouteTab !== initialTab) {
     setLastRouteTab(initialTab);
     if (initialTab !== "edit") setTab(tabOf(initialTab));
   }
@@ -690,6 +715,7 @@ function Detail({
       aria-label={t("seedLotScreen.seedLotDetail")}
     >
       <RecordHeader
+        resetKey={lot.id}
         breadcrumbs={[
           { label: t("seedLotScreen.collection"), href: "#/dashboard" },
           { label: t("seedLotScreen.seeds"), href: "#/seeds" },
@@ -774,7 +800,9 @@ function Detail({
             label: t("seedLotScreen.sowingCountNoun", {
               count: sowingsForLot?.length ?? 0,
             }),
-            value: sowingsForLot ? String(sowingsForLot.length) : "…",
+            value: (
+              <CountSlot value={sowingsForLot ? sowingsForLot.length : null} />
+            ),
             onClick: () => {
               selectTab("sowings");
             },
@@ -1188,9 +1216,33 @@ export function SeedLotScreen({
   );
   const [detailOpen, setDetailOpen] = useState(Boolean(initialId));
   const detailHeading = useRef<HTMLHeadingElement>(null);
+  const {
+    expanded: creationExpanded,
+    triggerRef: creationTriggerRef,
+    panelRef: creationPanelRef,
+    open: openCreation,
+    close: closeCreation,
+    focusFirst: focusCreation,
+  } = useCreationDisclosure();
+
+  const [editing, setEditing] = useState(false);
+  const [reidentifyOpen, setReidentifyOpen] = useState(false);
+  const [moveOpen, setMoveOpen] = useState(false);
+  const [locationCorrection, setLocationCorrection] = useState(false);
+  const [identificationVersion, setIdentificationVersion] = useState(0);
+  const [form, setForm] = useState<FormState>(blankForm);
+  const [formResetVersion, setFormResetVersion] = useState(0);
+  const formElement = useRef<HTMLFormElement>(null);
+  const addAnother = useRef(false);
+  const [save, setSave] = useState<SaveState>({ status: "idle" });
   const view = useDirectoryView("seed_lots", () => {
     setSelectedId(null);
     setDetailOpen(false);
+    setEditing(false);
+    setForm(blankForm());
+    setFormResetVersion((value) => value + 1);
+    setSave({ status: "idle" });
+    closeCreation({ returnFocus: false });
   });
   const filter = view.state.lifecycle;
   const setFilter = (value: "active" | "history" | "all") => {
@@ -1201,16 +1253,6 @@ export function SeedLotScreen({
   const setSearch = (value: string) => {
     view.update("q", value);
   };
-
-  const [editing, setEditing] = useState(false);
-  const [reidentifyOpen, setReidentifyOpen] = useState(false);
-  const [moveOpen, setMoveOpen] = useState(false);
-  const [locationCorrection, setLocationCorrection] = useState(false);
-  const [identificationVersion, setIdentificationVersion] = useState(0);
-  const [form, setForm] = useState<FormState>(blankForm);
-  const formElement = useRef<HTMLFormElement>(null);
-  const addAnother = useRef(false);
-  const [save, setSave] = useState<SaveState>({ status: "idle" });
   const [context, setContext] = useState<{
     kind: ContextKind;
     query: string;
@@ -1219,7 +1261,7 @@ export function SeedLotScreen({
   const [contextSaving, setContextSaving] = useState(false);
   const feedback = useRef<HTMLDivElement>(null);
   const contextTrigger = useRef<HTMLElement | null>(null);
-  const contextualCreationStarted = useRef(false);
+  const contextualCreationKey = useRef<string | null>(null);
   const [candidateOrderId, setCandidateOrderId] = useState("");
   const [purchaseConfirmation, setPurchaseConfirmation] =
     useState<PurchaseApply | null>(null);
@@ -1228,6 +1270,17 @@ export function SeedLotScreen({
   const creationCsrf = activeCsrfToken(auth.state);
   const [orderContext, setOrderContext] = useState<OrderDetail | null>(null);
   const [orderContextError, setOrderContextError] = useState(false);
+  const [lastSelectedId, setLastSelectedId] = useState(selectedId);
+  if (lastSelectedId !== selectedId) {
+    setLastSelectedId(selectedId);
+    setReidentifyOpen(false);
+    setMoveOpen(false);
+    setLocationCorrection(false);
+    setContext(null);
+    setContextError(null);
+    setCandidateOrderId("");
+    setPurchaseConfirmation(null);
+  }
   const editBaseline = useRef("");
   const editTrigger = useRef<HTMLButtonElement | null>(null);
   const selectedTrigger = useRef<HTMLButtonElement | null>(null);
@@ -1263,14 +1316,28 @@ export function SeedLotScreen({
     if (lastRouteId.current === initialId) return;
     lastRouteId.current = initialId;
     if (edit.modal) return;
+    directEditHandled.current = false;
+    if (initialId && initialId === selectedId) {
+      const timeout = window.setTimeout(() => {
+        setDetailOpen(true);
+      }, 0);
+      return () => {
+        window.clearTimeout(timeout);
+      };
+    }
     const timeout = window.setTimeout(() => {
       if (initialId) setSelectedId(initialId);
       setDetailOpen(Boolean(initialId));
+      setEditing(false);
+      setForm(blankForm());
+      setFormResetVersion((value) => value + 1);
+      setSave({ status: "idle" });
+      closeCreation({ returnFocus: false });
     }, 0);
     return () => {
       window.clearTimeout(timeout);
     };
-  }, [initialId, edit.modal]);
+  }, [initialId, selectedId, edit.modal, closeCreation]);
 
   useEffect(() => {
     if (!initialOrderId || !startCreating || !creationCsrf || !authorized)
@@ -1322,14 +1389,6 @@ export function SeedLotScreen({
     capability,
     sessionExpired,
   ]);
-  const {
-    expanded: creationExpanded,
-    triggerRef: creationTriggerRef,
-    panelRef: creationPanelRef,
-    open: openCreation,
-    close: closeCreation,
-    focusFirst: focusCreation,
-  } = useCreationDisclosure();
   const previousCreateRoute = useRef(startCreating);
   useEffect(() => {
     if (previousCreateRoute.current && !startCreating && creationExpanded) {
@@ -1339,19 +1398,20 @@ export function SeedLotScreen({
       closeCreation();
     }
     previousCreateRoute.current = startCreating;
-    if (!startCreating) contextualCreationStarted.current = false;
+    if (!startCreating) contextualCreationKey.current = null;
   }, [startCreating, creationExpanded, closeCreation]);
   useCollectionPageReturnFocus(Boolean(references) && !editing);
 
+  const createKey = `${initialIdentityId ?? ""}:${initialOrderId ?? ""}`;
   useEffect(() => {
     if (
       !startCreating ||
       !references ||
       (initialOrderId && (!orderContext || !creationPurchaseContext)) ||
-      contextualCreationStarted.current
+      contextualCreationKey.current === createKey
     )
       return;
-    contextualCreationStarted.current = true;
+    contextualCreationKey.current = createKey;
     setSelectedId(null);
     setEditing(true);
     setDetailOpen(true);
@@ -1370,9 +1430,11 @@ export function SeedLotScreen({
           }
         : {}),
     });
+    setFormResetVersion((value) => value + 1);
     setSave({ status: "idle" });
     openCreation();
   }, [
+    createKey,
     initialIdentityId,
     initialOrderId,
     orderContext,
@@ -1450,6 +1512,7 @@ export function SeedLotScreen({
       const values = formFrom(selected);
       editBaseline.current = JSON.stringify(values);
       setForm(values);
+      setFormResetVersion((value) => value + 1);
       setEditing(true);
       setDetailOpen(true);
     }, 0);
@@ -1589,6 +1652,7 @@ export function SeedLotScreen({
     setEditing(true);
     setDetailOpen(true);
     setForm(blankForm());
+    setFormResetVersion((value) => value + 1);
     setSave({ status: "idle" });
     openCreation();
   }
@@ -1603,6 +1667,7 @@ export function SeedLotScreen({
     const values = formFrom(lot);
     editBaseline.current = JSON.stringify(values);
     setForm(values);
+    setFormResetVersion((value) => value + 1);
     setLocationCorrection(false);
     edit.open(`#/seeds/${lot.id}?tab=edit`);
     setSave({ status: "idle" });
@@ -1716,6 +1781,7 @@ export function SeedLotScreen({
           ...blankForm(),
           botanicalIdentityId: form.botanicalIdentityId,
         });
+        setFormResetVersion((value) => value + 1);
         setSave({
           status: "success",
           message: t("seedLotScreen.seedLotWasAddedTo"),
@@ -2153,7 +2219,7 @@ export function SeedLotScreen({
           </div>
         )}
         <FormSections
-          key={selectedId ?? "new"}
+          resetKey={`${selectedId ?? "new"}:${String(formResetVersion)}`}
           mode={selected ? "edit" : "page"}
           disabled={pending}
           error={save.status === "error" ? save : undefined}
@@ -2933,6 +2999,8 @@ export function SeedLotScreen({
                               setDetailOpen(true);
                               setRecordRoute(`#/seeds/${lot.id}`);
                               setEditing(false);
+                              setForm(blankForm());
+                              setFormResetVersion((value) => value + 1);
                               setSave({ status: "idle" });
                             }}
                           >

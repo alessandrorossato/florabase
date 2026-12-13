@@ -135,7 +135,11 @@
     "frontend/src/focusModality.test.ts",
     "frontend/src/whats-new/whatsNew.test.tsx",
     "frontend/src/cache/readCache.test.ts",
-    "frontend/src/cache/readCacheAuth.test.ts"
+    "frontend/src/cache/readCacheAuth.test.ts",
+    "frontend/src/events/JournalEntryCount.test.tsx",
+    "frontend/src/App.sameSection.test.tsx",
+    "frontend/src/collection/OverviewCacheFollowup.test.tsx",
+    "frontend/src/components/detail/RecordResetNoRemount.test.tsx"
   ],
   "documentation_prefixes": [
     "docs/"

@@ -63,6 +63,7 @@ import { useJournalEntryCount } from "../events/useJournalEntryCount";
 import { usePhotoCount } from "../photos/usePhotoCount";
 import { daysLabel, daysSince } from "../components/keyFactValues";
 import {
+  CountSlot,
   FactsList,
   IdentificationFact,
   NotRecordedInline,
@@ -85,6 +86,7 @@ import {
   isExpectedAuthCancellation,
   isPresentationRetainedState,
   requestJson,
+  type ProtectedRequestCapability,
 } from "../auth/api";
 import { useAuth } from "../auth/context";
 import {
@@ -445,6 +447,13 @@ interface PlantHarvestItem {
   occurred_on?: PartialDate | null;
 }
 
+// Last known harvests per session capability and record key (`${kind}:${id}`),
+// so revisiting a Plant or Plant group renders its Harvests KPI immediately.
+const cachedPlantHarvests = new WeakMap<
+  ProtectedRequestCapability,
+  Map<string, PlantHarvestItem[]>
+>();
+
 /** Plant record tabs; inside JournalScope so the Activity count shares the Journal request. */
 function PlantDetailTabs({
   target,
@@ -534,7 +543,9 @@ function Detail({
   const canWrite = Boolean(activeCsrfToken(auth.state));
 
   const value = record.value;
+  const currentRecordKey = recordKey(record);
   const [harvestState, setHarvestState] = useState<{
+    capability: ProtectedRequestCapability;
     key: string;
     items: PlantHarvestItem[];
   } | null>(null);
@@ -551,9 +562,17 @@ function Detail({
       .then((harvestsData) => {
         if (controller.signal.aborted) return;
         const harvestList = Array.isArray(harvestsData) ? harvestsData : [];
+        const items = harvestList.filter((item) => typeof item.id === "string");
+        let entries = cachedPlantHarvests.get(capability);
+        if (!entries) {
+          entries = new Map();
+          cachedPlantHarvests.set(capability, entries);
+        }
+        entries.set(currentRecordKey, items);
         setHarvestState({
-          key: offspringKey,
-          items: harvestList.filter((item) => typeof item.id === "string"),
+          capability,
+          key: currentRecordKey,
+          items,
         });
       })
       .catch((error: unknown) => {
@@ -567,13 +586,17 @@ function Detail({
   }, [
     authorized,
     capability,
+    currentRecordKey,
     offspringKey,
     record.kind,
     sessionExpired,
     value.id,
   ]);
   const harvests =
-    harvestState?.key === offspringKey ? harvestState.items : null;
+    harvestState?.capability === capability &&
+    harvestState.key === currentRecordKey
+      ? harvestState.items
+      : (cachedPlantHarvests.get(capability)?.get(currentRecordKey) ?? null);
   const originatingGroup =
     record.kind === "plant" ? record.value.originating_plant_group : null;
   const tabOf = (val?: string): PlantDetailTab =>
@@ -589,8 +612,17 @@ function Detail({
     value.id,
     tab,
   );
+  const [lastRecordKey, setLastRecordKey] = useState(currentRecordKey);
   const [lastRouteTab, setLastRouteTab] = useState(initialTab);
-  if (lastRouteTab !== initialTab) {
+  if (lastRecordKey !== currentRecordKey) {
+    setLastRecordKey(currentRecordKey);
+    setLastRouteTab(initialTab);
+    setTab(tabOf(initialTab));
+    setShowIdHistory(false);
+    setCrossing(false);
+    setConfirmDelete(false);
+    setCrossVersion(0);
+  } else if (lastRouteTab !== initialTab) {
     setLastRouteTab(initialTab);
     if (initialTab !== "edit") setTab(tabOf(initialTab));
   }
@@ -758,6 +790,7 @@ function Detail({
     <JournalScope version={value.updated_at}>
       <DetailPage className="plant-detail record-detail-shell">
         <RecordHeader
+          resetKey={currentRecordKey}
           breadcrumbs={[
             { label: t("plantScreen.collection"), href: "#/dashboard" },
             {
@@ -891,7 +924,9 @@ function Detail({
                   {
                     id: "harvests",
                     label: t("plantScreen.harvests"),
-                    value: harvests ? String(harvests.length) : "…",
+                    value: (
+                      <CountSlot value={harvests ? harvests.length : null} />
+                    ),
                     onClick: () => {
                       selectTab("harvests");
                     },
@@ -923,7 +958,9 @@ function Detail({
                   {
                     id: "harvests",
                     label: t("plantScreen.harvests"),
-                    value: harvests ? String(harvests.length) : "…",
+                    value: (
+                      <CountSlot value={harvests ? harvests.length : null} />
+                    ),
                     onClick: () => {
                       selectTab("harvests");
                     },
@@ -1227,7 +1264,7 @@ function Detail({
             aria-labelledby="tab-lineage"
           >
             <LineagePanel
-              key={value.updated_at}
+              key={`${record.kind}:${value.id}:${value.updated_at}`}
               kind={record.kind === "plant" ? "plants" : "plant-groups"}
               id={value.id}
             />
@@ -1405,11 +1442,40 @@ export function PlantScreen({
   const routedKey = initialId ? `${initialKind}:${initialId}` : null;
   const lastRoutedKey = useRef(routedKey);
   const [mobileDetail, setMobileDetail] = useState(Boolean(initialId));
+  const {
+    expanded: creationExpanded,
+    triggerRef: creationTriggerRef,
+    panelRef: creationPanelRef,
+    open: openCreation,
+    close: closeCreation,
+    focusFirst: focusCreation,
+  } = useCreationDisclosure();
+
+  const [editing, setEditing] = useState(false);
+  const [moving, setMoving] = useState<PlantRecord | null>(null);
+  const [potOnOpen, setPotOnOpen] = useState(false);
+  const [reversalOpen, setReversalOpen] = useState(false);
+  const [locationCorrection, setLocationCorrection] = useState(false);
+  const [creationKind, setCreationKind] = useState<RecordKind | null>(null);
+  const [form, setForm] = useState<FormState>(blankForm);
+  const [formResetVersion, setFormResetVersion] = useState(0);
+  const formElement = useRef<HTMLFormElement>(null);
+  const addAnother = useRef(false);
+  const [save, setSave] = useState<SaveState>({ status: "idle" });
+  const [extractionSource, setExtractionSource] =
+    useState<PlantGroupResponse | null>(null);
   const view = useDirectoryView(
     "plants",
     () => {
       setSelectedKey(null);
       setMobileDetail(false);
+      setEditing(false);
+      setExtractionSource(null);
+      setCreationKind(null);
+      setForm(blankForm());
+      setFormResetVersion((value) => value + 1);
+      setSave({ status: "idle" });
+      closeCreation({ returnFocus: false });
     },
     { type: initialTypeFilter },
   );
@@ -1426,19 +1492,6 @@ export function PlantScreen({
   const setSearch = (value: string) => {
     view.update("q", value);
   };
-
-  const [editing, setEditing] = useState(false);
-  const [moving, setMoving] = useState<PlantRecord | null>(null);
-  const [potOnOpen, setPotOnOpen] = useState(false);
-  const [reversalOpen, setReversalOpen] = useState(false);
-  const [locationCorrection, setLocationCorrection] = useState(false);
-  const [creationKind, setCreationKind] = useState<RecordKind | null>(null);
-  const [form, setForm] = useState<FormState>(blankForm);
-  const formElement = useRef<HTMLFormElement>(null);
-  const addAnother = useRef(false);
-  const [save, setSave] = useState<SaveState>({ status: "idle" });
-  const [extractionSource, setExtractionSource] =
-    useState<PlantGroupResponse | null>(null);
   const [transferTarget, setTransferTarget] = useState<PlantRecord | null>(
     null,
   );
@@ -1454,6 +1507,18 @@ export function PlantScreen({
   const [reintegrationOpen, setReintegrationOpen] = useState(false);
   const [reintegrationMutation, setReintegrationMutation] =
     useState<ReintegrationMutationState>({ status: "idle" });
+  const [lastSelectedKey, setLastSelectedKey] = useState(selectedKey);
+  if (lastSelectedKey !== selectedKey) {
+    setLastSelectedKey(selectedKey);
+    setMoving(null);
+    setReidentifying(null);
+    setPotOnOpen(false);
+    setReversalOpen(false);
+    setTransferTarget(null);
+    setReintegrationOpen(false);
+    setLocationCorrection(false);
+    setIdentityDraft(null);
+  }
   const feedback = useRef<HTMLDivElement>(null);
   const detailHeading = useRef<HTMLHeadingElement>(null);
   const editorHeading = useRef<HTMLHeadingElement>(null);
@@ -1510,14 +1575,6 @@ export function PlantScreen({
   const creationRouteKey = startCreating
     ? `${initialCreationKind ?? ""}:${initialIdentityId ?? ""}`
     : null;
-  const {
-    expanded: creationExpanded,
-    triggerRef: creationTriggerRef,
-    panelRef: creationPanelRef,
-    open: openCreation,
-    close: closeCreation,
-    focusFirst: focusCreation,
-  } = useCreationDisclosure();
   const previousCreateRoute = useRef(startCreating);
   useEffect(() => {
     if (previousCreateRoute.current && !startCreating && creationExpanded) {
@@ -1578,12 +1635,15 @@ export function PlantScreen({
       setMobileDetail(true);
       setEditing(false);
       setCreationKind(null);
+      setForm(blankForm());
+      setFormResetVersion((value) => value + 1);
       setSave({ status: "idle" });
+      closeCreation({ returnFocus: false });
     }, 0);
     return () => {
       window.clearTimeout(timeout);
     };
-  }, [routedKey, selectedKey, edit.modal, initialExtractionId]);
+  }, [routedKey, selectedKey, edit.modal, initialExtractionId, closeCreation]);
 
   const extractionRouteStarted = useRef<string | undefined>(undefined);
   const extractionRouteSource =
@@ -1636,6 +1696,7 @@ export function PlantScreen({
         botanicalIdentityId: source.value.botanical_identity_id,
         locationId: source.value.location_id ?? "",
       });
+      setFormResetVersion((value) => value + 1);
       setSave({ status: "idle" });
       openCreation();
     }, 0);
@@ -1662,7 +1723,11 @@ export function PlantScreen({
 
   useEffect(() => {
     if (!isCreationActive || !creationBaseline.current) return;
-    const unregister = registerFormDeparture?.(canDiscardCreation);
+    const unregister = registerFormDeparture?.(() => {
+      if (!canDiscardCreation()) return false;
+      creationBaseline.current = "";
+      return true;
+    });
     const navigation = browserNavigation();
     const guardNativeNavigation = (event: Event) => {
       const next = event as BrowserNavigateEvent;
@@ -1770,6 +1835,7 @@ export function PlantScreen({
     setEditing(true);
     setMobileDetail(true);
     setForm(nextForm);
+    setFormResetVersion((value) => value + 1);
     setSave({ status: "idle" });
     openCreation();
   }, [
@@ -2037,6 +2103,7 @@ export function PlantScreen({
       const values = formFrom(selected);
       editBaseline.current = JSON.stringify(values);
       setForm(values);
+      setFormResetVersion((value) => value + 1);
       setEditing(true);
       setMobileDetail(true);
     }, 0);
@@ -2118,6 +2185,7 @@ export function PlantScreen({
     setEditing(true);
     setMobileDetail(true);
     setForm(nextForm);
+    setFormResetVersion((value) => value + 1);
     setSave({ status: "idle" });
     openCreation();
   }
@@ -2136,6 +2204,7 @@ export function PlantScreen({
     creationHistoryIndex.current = browserHistoryIndex();
     setCreationKind(kind);
     setForm(nextForm);
+    setFormResetVersion((value) => value + 1);
     setSave({ status: "idle" });
   }
 
@@ -2150,6 +2219,7 @@ export function PlantScreen({
     const values = formFrom(record);
     editBaseline.current = JSON.stringify(values);
     setForm(values);
+    setFormResetVersion((value) => value + 1);
     setLocationCorrection(false);
     setEditing(true);
 
@@ -2208,6 +2278,8 @@ export function PlantScreen({
     );
     setEditing(false);
     setCreationKind(null);
+    setForm(blankForm());
+    setFormResetVersion((value) => value + 1);
     setSave({ status: "idle" });
   }
 
@@ -2218,6 +2290,8 @@ export function PlantScreen({
     setDetail({ status: "idle" });
     setMobileDetail(false);
     setEditing(false);
+    setForm(blankForm());
+    setFormResetVersion((value) => value + 1);
     setRecordRoute("#/plants", true);
     window.setTimeout(() => {
       (trigger?.isConnected ? trigger : directoryList.current)?.focus();
@@ -2575,6 +2649,7 @@ export function PlantScreen({
         };
         creationBaseline.current = JSON.stringify(nextForm);
         setForm(nextForm);
+        setFormResetVersion((value) => value + 1);
         setSave({
           status: "success",
           message: t("plantScreen.wasAddedToTheCollection", {
@@ -2971,11 +3046,11 @@ export function PlantScreen({
               : t("plantScreen.multipleIndividualsOfOneBotanical")}
           </p>
           <FormSections
-            key={
+            resetKey={`${
               selectedKey ??
               extractionSource?.id ??
               `new:${creationRouteKey ?? formKind}`
-            }
+            }:${String(formResetVersion)}`}
             mode={selected && !extractionSource ? "edit" : "page"}
             disabled={pending}
             error={save.status === "error" ? save : undefined}
@@ -3033,7 +3108,6 @@ export function PlantScreen({
                     ) : (
                       <>
                         <ReferencePicker
-                          key={`${selectedKey ?? "new"}-${formKind}-identity`}
                           label={t("plantScreen.botanicalIdentity")}
                           help={t("plantScreen.aSharedBotanicalIdentityKeeps")}
                           required
@@ -3177,7 +3251,6 @@ export function PlantScreen({
                         {form.originMode === "sowing" ? (
                           <div className="field--full">
                             <ReferencePicker
-                              key={`${selectedKey ?? "new"}-${formKind}-sowing`}
                               label={t("plantScreen.originatingSowing")}
                               required
                               disabled={pending}
@@ -3950,7 +4023,6 @@ export function PlantScreen({
                     mobileDetail ? (
                       <div className="selected-seed selected-plant">
                         <Detail
-                          key={recordKey(selected)}
                           record={selected}
                           onDelete={() => {
                             const token = activeCsrfToken(auth.state);
@@ -4119,7 +4191,6 @@ export function PlantScreen({
                             open={reversalOpen}
                             onOpenChange={setReversalOpen}
                             triggerRef={recordMoreTrigger}
-                            key={`reversal:${recordKey(selected)}`}
                             kind={
                               selected.kind === "plant"
                                 ? "plant"

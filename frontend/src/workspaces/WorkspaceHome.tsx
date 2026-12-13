@@ -1,10 +1,6 @@
 import { useEffect, useId, useState } from "react";
 
-import {
-  ApiError,
-  isExpectedAuthCancellation,
-  type ProtectedRequestCapability,
-} from "../auth/api";
+import { ApiError, isExpectedAuthCancellation } from "../auth/api";
 import { useAuth } from "../auth/context";
 import {
   cachedDashboard,
@@ -12,6 +8,7 @@ import {
   rememberDashboard,
   type DashboardResponse,
 } from "../collection/api";
+import { cachedWorkspaceExtras, rememberWorkspaceExtras } from "./extrasCache";
 import { Icon } from "../components/Icon";
 import { PageHeader } from "../components/ReferenceUI";
 import { Page } from "../components/WorkspaceUI";
@@ -34,7 +31,7 @@ const t = getT(workspacesCatalog);
 
 type Counts =
   | { status: "loading" }
-  | { status: "ready"; value: DashboardResponse }
+  | { status: "ready"; day: string; value: DashboardResponse }
   | { status: "error" };
 
 interface TileLink {
@@ -192,8 +189,11 @@ function useTodaySummary(): [Counts, () => void] {
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
   const [state, setState] = useState<Counts>(() => {
-    const cached = cachedDashboard(capability, localDay());
-    return cached ? { status: "ready", value: cached } : { status: "loading" };
+    const day = localDay();
+    const cached = cachedDashboard(capability, day);
+    return cached
+      ? { status: "ready", day, value: cached }
+      : { status: "loading" };
   });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -209,16 +209,20 @@ function useTodaySummary(): [Counts, () => void] {
           (value as Partial<DashboardResponse>).counts != null &&
           (value as Partial<DashboardResponse>).overview != null;
         if (complete) rememberDashboard(capability, day, value);
-        setState(complete ? { status: "ready", value } : { status: "error" });
+        setState(
+          complete ? { status: "ready", day, value } : { status: "error" },
+        );
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted || isExpectedAuthCancellation(error))
           return;
         if (error instanceof ApiError && error.status === 401) sessionExpired();
-        // A failed quiet re-read keeps the counts already on screen.
+        // A failed quiet re-read keeps the counts already on screen only for the same day.
         else
           setState((current) =>
-            current.status === "ready" ? current : { status: "error" },
+            current.status === "ready" && current.day === day
+              ? current
+              : { status: "error" },
           );
       });
     return () => {
@@ -234,12 +238,6 @@ function useTodaySummary(): [Counts, () => void] {
   ];
 }
 
-// Last extras per session and workspace, so a revisit shows its indicators without a late pop-in.
-const lastExtras = new WeakMap<
-  ProtectedRequestCapability,
-  Partial<Record<WorkspaceHomeId, GlanceExtras>>
->();
-
 /**
  * Optional reads behind Explore and Sourcing indicators. Each settles on its own; a failed
  * one only leaves its indicator out, and nothing is read for Collection or Activity.
@@ -250,7 +248,7 @@ function useGlanceExtras(id: WorkspaceHomeId): GlanceExtras {
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
   const [extras, setExtras] = useState<{ id: WorkspaceHomeId } & GlanceExtras>(
-    () => ({ ...lastExtras.get(capability)?.[id], id }),
+    () => ({ ...cachedWorkspaceExtras(capability, id), id }),
   );
   useEffect(() => {
     if (!authorized || (id !== "explore" && id !== "sourcing")) return;
@@ -258,9 +256,7 @@ function useGlanceExtras(id: WorkspaceHomeId): GlanceExtras {
     const { signal } = controller;
     const settle = (patch: GlanceExtras) => {
       if (signal.aborted) return;
-      const cached = lastExtras.get(capability) ?? {};
-      cached[id] = { ...cached[id], ...patch };
-      lastExtras.set(capability, cached);
+      rememberWorkspaceExtras(capability, id, patch);
       setExtras((value) => ({
         ...(value.id === id ? value : { id }),
         ...patch,

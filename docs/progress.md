@@ -2,6 +2,41 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), and milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-13 — Steady detail KPI counts, no-remount navigation, and overview follow-ups (`KPI-NO-REMOUNT-001`, `fix/kpi-no-remount-001`)
+
+- On `origin/main` `1fe5dffe` (writer `neon-kpi`; frontend-only, no backend or migration changes).
+- Per-key session-scoped caches (`WeakMap<ProtectedRequestCapability, Map<...>>`) added for
+  `useJournalEntryCount`, `usePhotoCount`, Plant harvests, Seed lot related sowings, and Sowing
+  propagation/germination summaries so revisiting a record renders its counts immediately while
+  refreshing in the background and unknown records never display another record's number.
+- Added fixed-width `CountSlot` (`min-width: 2ch`, `font-variant-numeric: tabular-nums`,
+  `aria-busy`, screen-reader `"Loading count"`) and wired it into `JournalEntryCount` and detail
+  KPI tiles across Plants, Plant groups, Seed lots, Harvests, and Cuttings so loading and loaded
+  widths match without flashing `"…"`.
+- Removed remount keys on Plant detail/reversal, Sowing detail/reversal/form, and Seed lot form,
+  and replaced `navigationReset` workspace remounting in `App.tsx` with route prop updates plus
+  same-section `popstate` dispatch (ignoring `isFreshDirectoryNavigation` in `WorkbenchShell`'s
+  Back scroll restoration). Form drafts (`FormSections`, `PartialDateField`, `ReferencePicker`),
+  tab selection, `RecordHeader` sheets, `CreationReversal`, and screen dialogs reset explicitly on
+  record change; single-draft wizards and `FieldCaptureScreen` keep narrow sub-part keys.
+- Extracted `dashboardCache.ts` and `extrasCache.ts` so `AuthProvider` clears `lastDashboard` and
+  `lastExtras` alongside `clearReadCache()` on every successful non-GET write, `logout()`, and
+  `unauthenticated` transition. `DashboardOverview` (and `WorkspaceHome`) now tag ready state with
+  its local calendar day so a failed re-read after midnight transitions to the normal error state
+  instead of keeping yesterday's day-scoped lists.
+- Registered `KPI-NO-REMOUNT-001` (`implemented`, proposed `best-effort`, depends on
+  `READ-CACHE-001`) and added four Vitest suites (`JournalEntryCount.test.tsx`,
+  `App.sameSection.test.tsx`, `RecordResetNoRemount.test.tsx`, `OverviewCacheFollowup.test.tsx`) to
+  `scripts/verification-impact.json`.
+- Checks: `make check` passed (483 doc links, `ruff format --check` 587 files, `prettier --check`,
+  `ruff` + `eslint --max-warnings 0`, `mypy` 520 files + `tsc -b`, `api-check` no drift, backend
+  unit 1729 passed / 4 skipped / 90.27% coverage, frontend Vitest 215 files / 1930 passed);
+  `check-features.py` (239 features valid); live Vite dev server + headless Chromium check on
+  Plants detail verified 28.8px fixed width before/after load (`tabular-nums`), zero cross-record
+  count leakage, and zero `"…"` / `aria-busy` flicker on revisit by list click or direct hash
+  switch (0 console errors). No backend integration test run (no backend files touched). Independent
+  review and batch FULL pending.
+
 ## 2026-12-12 — Batch 17d integration (`ci/batch-17d`)
 
 - Integrated four reviewed sources on `origin/main` `2ceec91c`, in merge order: ENRICHMENT-005

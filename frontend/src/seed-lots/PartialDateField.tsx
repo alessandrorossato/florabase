@@ -1,6 +1,7 @@
 import "./partial-date.css";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { FieldLabel } from "../components/FieldLabel";
+import { FormResetContext } from "../components/formResetContext";
 import type { PartialDate } from "./api";
 import { FieldHelp } from "../components/ContextualHelp";
 import { getT } from "../i18n";
@@ -104,10 +105,13 @@ export function PartialDateField({
   unknownOption?: boolean;
 }) {
   const fallback = unknownOption ? "" : "day";
+  const resetKey = useContext(FormResetContext);
   const [draft, setDraft] = useState(() => draftOf(value, fallback));
-  // The value this draft stands for; a different `value` means the form replaced it.
+  // The value this draft stands for; a different `value` or enclosing form reset replaces it.
   const [seen, setSeen] = useState(value);
-  if (!sameDate(seen, value)) {
+  const [seenResetKey, setSeenResetKey] = useState(resetKey);
+  if (seenResetKey !== resetKey || !sameDate(seen, value)) {
+    setSeenResetKey(resetKey);
     setSeen(value);
     setDraft(draftOf(value, fallback));
   }

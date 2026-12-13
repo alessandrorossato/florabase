@@ -2197,6 +2197,16 @@ export function BotanicalIdentityScreen({
     focusFirst: focusCreation,
   } = useCreationDisclosure();
   const dashboardCreationStarted = useRef(false);
+  const previousCreateRoute = useRef(startCreating);
+  useEffect(() => {
+    if (previousCreateRoute.current && !startCreating && creationExpanded) {
+      formRef.current?.reset();
+      setCreateState({ status: "idle" });
+      closeCreation();
+    }
+    previousCreateRoute.current = startCreating;
+    if (!startCreating) dashboardCreationStarted.current = false;
+  }, [startCreating, creationExpanded, closeCreation]);
   useEffect(() => {
     if (
       !startCreating ||

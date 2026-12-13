@@ -17,17 +17,17 @@ export function useCreationDisclosure() {
     focusFirst();
   }, [expanded, focusFirst]);
 
-  function open() {
+  const open = useCallback(() => {
     setExpanded(true);
-  }
+  }, []);
 
-  function close({ returnFocus = true } = {}) {
+  const close = useCallback(({ returnFocus = true } = {}) => {
     setExpanded(false);
     if (returnFocus)
       window.setTimeout(() => {
         triggerRef.current?.focus();
       }, 0);
-  }
+  }, []);
 
   return { expanded, triggerRef, panelRef, open, close, focusFirst };
 }

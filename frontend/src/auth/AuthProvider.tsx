@@ -50,6 +50,8 @@ import {
   clearReadCache,
   isCacheableRead,
 } from "../cache/readCache";
+import { clearDashboardCache } from "../collection/dashboardCache";
+import { clearWorkspaceExtrasCache } from "../workspaces/extrasCache";
 import { getT } from "../i18n";
 import { authCatalog } from "../i18n/catalogs/auth";
 const t = getT(authCatalog);
@@ -788,8 +790,12 @@ async function executeProtectedFetch<T>(
     }
     const parsed = await parseSuccess(response);
     if (!isCurrentContext()) throw new StaleAuthEpochError();
-    // READ-CACHE-001: a successful write makes every cached read possibly stale.
-    if ((requestInit.method ?? "GET").toUpperCase() !== "GET") clearReadCache();
+    // READ-CACHE-001 & KPI-NO-REMOUNT-001: a successful write makes cached reads and overviews stale.
+    if ((requestInit.method ?? "GET").toUpperCase() !== "GET") {
+      clearReadCache();
+      clearDashboardCache();
+      clearWorkspaceExtrasCache();
+    }
     return parsed;
   } catch (error: unknown) {
     if (
@@ -1061,6 +1067,8 @@ export function login(
 
 export async function logout(csrfToken: string): Promise<void> {
   clearReadCache();
+  clearDashboardCache();
+  clearWorkspaceExtrasCache();
   await fetchJson("/api/v1/auth/logout", {
     method: "POST",
     headers: { "X-CSRF-Token": csrfToken },
@@ -1186,8 +1194,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const commitState = useCallback((next: AuthState) => {
-    // READ-CACHE-001: every way a session ends (sign-out on web or Android, expiry, 401) purges it.
-    if (next.status === "unauthenticated") clearReadCache();
+    // READ-CACHE-001 & KPI-NO-REMOUNT-001: every way a session ends (sign-out, expiry, 401) purges caches.
+    if (next.status === "unauthenticated") {
+      clearReadCache();
+      clearDashboardCache();
+      clearWorkspaceExtrasCache();
+    }
     stateRef.current = next;
     setState(next);
   }, []);
