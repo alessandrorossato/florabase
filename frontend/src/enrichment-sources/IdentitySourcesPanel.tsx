@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import { isExpectedAuthCancellation } from "../auth/api";
+import { ApiError, isExpectedAuthCancellation } from "../auth/api";
 import { useAuth } from "../auth/context";
 import { getT } from "../i18n";
 import { enrichmentSourcesCatalog } from "../i18n/catalogs/enrichmentSources";
@@ -28,6 +28,22 @@ function isSafeHttpsUrl(value: string | null | undefined): value is string {
   } catch {
     return false;
   }
+}
+
+function conflictMessage(error: unknown): string | null {
+  if (!(error instanceof ApiError) || error.status !== 409) return null;
+  if (typeof error.body === "object" && error.body !== null) {
+    const detail = (error.body as { detail?: unknown }).detail;
+    if (
+      typeof detail === "object" &&
+      detail !== null &&
+      typeof (detail as { message?: unknown }).message === "string"
+    ) {
+      return (detail as { message: string }).message;
+    }
+    if (typeof detail === "string") return detail;
+  }
+  return null;
 }
 
 /** Identity → Reference: one line per source, a single refresh, photo suggestions and exclusions. */
@@ -155,7 +171,7 @@ export function IdentitySourcesPanel({
       onChanged();
     } catch (caught: unknown) {
       if (!isExpectedAuthCancellation(caught))
-        setError(t("panel.photoActionFailed"));
+        setError(conflictMessage(caught) ?? t("panel.photoActionFailed"));
     } finally {
       setPhotoBusy(null);
     }
@@ -174,13 +190,11 @@ export function IdentitySourcesPanel({
       setData(next);
     } catch (caught: unknown) {
       if (!isExpectedAuthCancellation(caught))
-        setError(t("panel.photoActionFailed"));
+        setError(conflictMessage(caught) ?? t("panel.photoActionFailed"));
     } finally {
       setPhotoBusy(null);
     }
   }
-
-  const showChecking = pollingOnline || Boolean(data?.online_pending);
 
   return (
     <section className="identity-sources" aria-labelledby="identity-sources">
@@ -222,9 +236,9 @@ export function IdentitySourcesPanel({
                     </span>
                   </span>
                   <span
-                    className={`identity-sources__status identity-sources__status--${statusTone(source, showChecking)}`}
+                    className={`identity-sources__status identity-sources__status--${statusTone(source)}`}
                   >
-                    {statusLabel(source, showChecking)}
+                    {statusLabel(source)}
                   </span>
                 </div>
                 {suggestion && !source.excluded && (

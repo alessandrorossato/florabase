@@ -42,6 +42,7 @@ class PhotoSuggestion(BaseModel):
 
 class IdentitySourceState(SourceSetting):
     excluded: bool
+    pending: bool = False
     status: SourceStatus | None
     reason_code: str | None
     reason: str | None

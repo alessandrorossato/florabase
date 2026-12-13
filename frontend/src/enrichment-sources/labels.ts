@@ -50,35 +50,27 @@ export function availabilityLabel(
   return null;
 }
 
-export function isOnlineChecking(
-  source: IdentitySource,
-  onlinePending: boolean,
-): boolean {
-  if (
-    source.kind !== "online" ||
-    source.excluded ||
-    !source.enabled ||
-    source.availability !== "ready"
-  ) {
-    return false;
-  }
-  return source.status === null || onlinePending;
+export function isOnlineChecking(source: IdentitySource): boolean {
+  return (
+    source.kind === "online" &&
+    !source.excluded &&
+    source.enabled &&
+    source.availability === "ready" &&
+    source.pending
+  );
 }
 
-export function statusLabel(
-  source: IdentitySource,
-  onlinePending = false,
-): string {
+export function statusLabel(source: IdentitySource): string {
   if (source.excluded) return t("status.excluded");
   if (!source.enabled) return t("status.disabled");
   if (source.availability === "online_disabled") {
     return t("availability.online_disabled");
   }
+  if (isOnlineChecking(source)) {
+    return t("status.checking");
+  }
   if (source.reason_code === "photo_dismissed" && source.status === null) {
     return t("status.dismissed");
-  }
-  if (isOnlineChecking(source, onlinePending)) {
-    return t("status.checking");
   }
   switch (source.status) {
     case "linked":
@@ -96,15 +88,12 @@ export function statusLabel(
   }
 }
 
-export function statusTone(
-  source: IdentitySource,
-  onlinePending = false,
-): string {
+export function statusTone(source: IdentitySource): string {
   if (
     source.excluded ||
     !source.enabled ||
     source.availability === "online_disabled" ||
-    isOnlineChecking(source, onlinePending) ||
+    isOnlineChecking(source) ||
     !source.status
   ) {
     return "neutral";

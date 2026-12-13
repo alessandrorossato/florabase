@@ -60,7 +60,7 @@
   "settings.loadDataset": "Load the dataset in Reference data first.",
   "settings.onlineSwitchTitle": "Online enrichment",
   "settings.onlineSwitchLabel": "Enable online enrichment sources",
-  "settings.onlineSwitchHelp": "When turned on, Florabase queries GBIF, Wikidata, Wikipedia, and Wikimedia Commons in the background after saving or refreshing an identity. Only scientific names and public taxon identifiers are sent — never your collection, locations, or personal data.",
+  "settings.onlineSwitchHelp": "When turned on, Florabase queries GBIF, Wikidata, Wikipedia, and Wikimedia Commons in the background after saving or refreshing an identity. Only scientific names and public taxon identifiers are sent — never your collection, locations, or personal data. Wikimedia Commons photo suggestion thumbnails load from Wikimedia in your browser when you view a suggestion.",
   "settings.onlineSwitchOffHint": "Turn on Online enrichment above to run this source.",
   "settings.languagesLabel": "Online enrichment languages",
   "settings.languagesHelp": "Comma-separated ISO 639 codes in preference order (for example: en, de, it). Used for Wikidata common names and Wikipedia descriptions.",

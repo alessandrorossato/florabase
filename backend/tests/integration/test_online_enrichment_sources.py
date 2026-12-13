@@ -325,6 +325,16 @@ def test_switch_on_runs_all_online_sources_preserves_user_data_and_handles_commo
     with _override_online(
         database_connection, tmp_path, _full_online_transport(requests_log), bg_sessions
     ):
+        # Create an identity while the switch is still OFF (never run online).
+        status, _, never_run = request(
+            "POST",
+            "/api/v1/botanical-identities",
+            body={"scientific_name": "Ginkgo biloba"},
+            headers=write,
+        )
+        assert status == 201, never_run
+        never_run_id = UUID(str(never_run["id"]))
+
         status, _, updated = request(
             "PUT",
             "/api/v1/enrichment-sources/online",
@@ -335,6 +345,19 @@ def test_switch_on_runs_all_online_sources_preserves_user_data_and_handles_commo
         assert updated["enabled"] is True
         assert updated["languages"] == ["en", "it"]
         assert updated["prompted_at"] is not None
+
+        # A never-run identity must NOT appear pending once the owner switch is turned on.
+        status, _, never_run_states = request(
+            "GET",
+            f"/api/v1/botanical-identities/{never_run_id}/enrichment-sources",
+            headers=read,
+        )
+        assert status == 200, never_run_states
+        assert never_run_states["online_pending"] is False
+        for item in never_run_states["sources"]:
+            if item["kind"] == "online":
+                assert item["pending"] is False
+                assert item["status"] is None
 
         status, _, created = request(
             "POST",
@@ -354,6 +377,9 @@ def test_switch_on_runs_all_online_sources_preserves_user_data_and_handles_commo
             headers=read,
         )
         assert status == 200, states_body
+        # After a finished background run, online_pending is False and no source is pending.
+        assert states_body["online_pending"] is False
+        assert all(item["pending"] is False for item in states_body["sources"])
         by_key = {item["key"]: item for item in states_body["sources"]}
         assert by_key["gbif"]["status"] == "linked"
         assert by_key["wikidata"]["status"] == "linked"
@@ -418,7 +444,9 @@ def test_switch_on_runs_all_online_sources_preserves_user_data_and_handles_commo
             headers=write,
         )
         assert status == 200, accepted
+        assert accepted["online_pending"] is False
         commons_after = next(item for item in accepted["sources"] if item["key"] == "commons")
+        assert commons_after["pending"] is False
         assert commons_after["status"] == "linked"
         assert commons_after["photo_suggestion"] is None
         assert commons_after["media_asset_id"] is not None
@@ -456,10 +484,43 @@ def test_switch_on_runs_all_online_sources_preserves_user_data_and_handles_commo
             headers=write,
         )
         assert status == 200, dismissed
+        assert dismissed["online_pending"] is False
         commons_dismissed = next(item for item in dismissed["sources"] if item["key"] == "commons")
+        assert commons_dismissed["pending"] is False
         assert commons_dismissed["status"] is None
         assert commons_dismissed["reason_code"] == "photo_dismissed"
         assert commons_dismissed["photo_suggestion"] is None
+
+        # Reloading after dismiss stays not-pending (never stuck in Checking...).
+        status, _, reloaded = request(
+            "GET",
+            f"/api/v1/botanical-identities/{custom_id}/enrichment-sources",
+            headers=read,
+        )
+        assert status == 200, reloaded
+        assert reloaded["online_pending"] is False
+
+        # Refreshing after dismiss keeps the same file dismissed instead of re-suggesting it.
+        status, _, refreshed = request(
+            "POST",
+            f"/api/v1/botanical-identities/{custom_id}/enrichment-sources/refresh",
+            headers=write,
+        )
+        assert status == 200, refreshed
+        status, _, after_refresh = request(
+            "GET",
+            f"/api/v1/botanical-identities/{custom_id}/enrichment-sources",
+            headers=read,
+        )
+        assert status == 200, after_refresh
+        assert after_refresh["online_pending"] is False
+        commons_after_refresh = next(
+            item for item in after_refresh["sources"] if item["key"] == "commons"
+        )
+        assert commons_after_refresh["pending"] is False
+        assert commons_after_refresh["status"] is None
+        assert commons_after_refresh["reason_code"] == "photo_dismissed"
+        assert commons_after_refresh["photo_suggestion"] is None
 
         with Session(bind=database_connection) as session:
             en_names = [
@@ -472,6 +533,51 @@ def test_switch_on_runs_all_online_sources_preserves_user_data_and_handles_commo
                 )
             ]
             assert en_names == ["My Red Maple"]
+
+        # Accepting a Commons suggestion when the user already added a cover returns 409.
+        from florabase.attachments.storage import AttachmentStorage
+        from florabase.collection_photos.schemas import ExternalCoverWrite
+        from florabase.collection_photos.service import set_external_identity_cover
+
+        status, _, conflict_identity = request(
+            "POST",
+            "/api/v1/botanical-identities",
+            body={"scientific_name": "Acer palmatum", "cultivar_name": "Atropurpureum"},
+            headers=write,
+        )
+        assert status == 201, conflict_identity
+        conflict_id = UUID(str(conflict_identity["id"]))
+        with Session(bind=database_connection) as session:
+            set_external_identity_cover(
+                session,
+                AttachmentStorage(tmp_path),
+                conflict_id,
+                ExternalCoverWrite(
+                    image_url="https://upload.wikimedia.org/wikipedia/commons/user-photo.jpg",
+                    source_url="https://commons.wikimedia.org/wiki/File:User_photo.jpg",
+                    attribution="Owner photo",
+                    licence_label="CC0",
+                    privacy_acknowledged=True,
+                ),
+            )
+            session.commit()
+        status, _, conflict_resp = request(
+            "POST",
+            f"/api/v1/botanical-identities/{conflict_id}/enrichment-sources/commons/accept",
+            headers=write,
+        )
+        assert status == 409, conflict_resp
+        assert "already has a cover photo" in str(conflict_resp["detail"]["message"])
+        with Session(bind=database_connection) as session:
+            existing_cover = session.scalar(
+                select(BotanicalIdentityCoverImage).where(
+                    BotanicalIdentityCoverImage.botanical_identity_id == conflict_id
+                )
+            )
+            assert existing_cover is not None
+            existing_asset = session.get(MediaAsset, existing_cover.media_asset_id)
+            assert existing_asset is not None
+            assert existing_asset.attribution == "Owner photo"
 
 
 def test_source_failure_429_still_allows_next_online_sources_to_run(
@@ -542,7 +648,6 @@ def test_one_time_prompt_owner_only_and_persists_both_answers(
         owner=False,
         session=AuthSession(id=uuid7()),
         transport="bearer",
-        online_enrichment_prompt_needed=False,
     )
     app.dependency_overrides[require_authenticated_actor] = lambda: member_actor
     try:

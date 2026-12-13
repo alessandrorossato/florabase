@@ -469,8 +469,22 @@ def change_owner_password(
     return _session_response(response, result, settings)
 
 
+def _owner_online_prompt_needed(database: Session, *, actor: AuthenticatedActor) -> bool:
+    if not actor.owner or actor.transport == "token":
+        return False
+    from florabase.application_settings.model import ApplicationSettings
+
+    row = database.get(ApplicationSettings, 1)
+    return row is None or row.online_enrichment_prompted_at is None
+
+
 @router.get("/session", response_model=SessionResponse, operation_id="getSession")
-def get_session(response: Response, actor: SessionActor, settings: AuthSettings) -> SessionResponse:
+def get_session(
+    response: Response,
+    actor: SessionActor,
+    settings: AuthSettings,
+    database: Database,
+) -> SessionResponse:
     response.headers["Cache-Control"] = "no-store"
     if settings.demo_readonly:
         return SessionResponse(
@@ -488,7 +502,7 @@ def get_session(response: Response, actor: SessionActor, settings: AuthSettings)
         owner=actor.owner,
         canonical_origin=settings.canonical_origin,
         demo_readonly=False,
-        online_enrichment_prompt_needed=actor.online_enrichment_prompt_needed,
+        online_enrichment_prompt_needed=_owner_online_prompt_needed(database, actor=actor),
     )
 
 

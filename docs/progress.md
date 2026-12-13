@@ -28,12 +28,19 @@
   and golden pins for `20261213_0060` updated.
 - Checks: `make check` EXIT 0 (`doc-links` 485 docs, `ruff format --check` 593 files, `prettier`,
   `ruff check`, `eslint --max-warnings 0`, `mypy` 525 files, `tsc -b`, `make api-check`, backend
-  unit 1742 passed / 4 skipped with 90.16% coverage, frontend Vitest 211 files / 1927 passed);
+  unit 1746 passed / 4 skipped with 90.14% coverage, frontend Vitest 211 files / 1929 passed);
   `./scripts/test-integration.sh` on 6 touched integration suites (45 passed);
   `make test-verification-impact` (96 passed); `python3 ./scripts/check-features.py` (239 valid);
   `make golden-dataset-check` (35 passed); `make golden-dataset-comprehensive-check` (29 passed).
-- Open / deferred: independent review, live rendered-browser check, and batch FULL verification
-  deferred to the batch reviewer.
+- Review fixes addressed: explicit `scheduled_at` pending marker in `enrichment_source_states.details`
+  with per-source `pending` flag (so dismissed suggestions and never-run identities never stay stuck
+  on "Checking…"); sticky Commons dismiss per file title; 409 conflict under identity lock when
+  accepting a Commons suggestion on an identity that already has a cover photo; `_owner_online_prompt_needed`
+  moved into `GET /auth/session` only; Wikidata common-name check under identity lock; same-host
+  redirect handling for Wikipedia summaries; direct `Special:FilePath` fallback for Commons
+  `image_url` plus browser thumbnail disclosure; `docs/README.md` ADR range updated to `0001`–`0024`.
+- Open / deferred: re-review, live rendered-browser check, and batch FULL verification deferred to
+  the batch reviewer.
 
 ## 2026-12-12 — Batch 17d integration (`ci/batch-17d`)
 

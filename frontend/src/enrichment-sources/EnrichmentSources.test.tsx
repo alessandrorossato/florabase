@@ -46,6 +46,7 @@ const setting = (overrides: Partial<SourceSetting> = {}): SourceSetting => ({
 const state = (overrides: Partial<IdentitySource> = {}): IdentitySource => ({
   ...setting(),
   excluded: false,
+  pending: false,
   status: null,
   reason_code: null,
   reason: null,
@@ -199,6 +200,7 @@ describe("IdentitySourcesPanel", () => {
           kind: "online",
           fills: ["occurrence"],
           availability: "ready",
+          pending: true,
           status: null,
         }),
         state({
@@ -325,6 +327,98 @@ describe("IdentitySourcesPanel", () => {
 
     await user.click(await screen.findByRole("button", { name: "Dismiss" }));
     expect(await screen.findByText("Dismissed")).toBeInTheDocument();
+    expect(screen.queryByText("Checking…")).not.toBeInTheDocument();
+  });
+
+  it("shows Not run yet instead of Checking… for a never-run identity when online sources are on", async () => {
+    const neverRun: IdentitySources = {
+      identity_id: "id-1",
+      species_level: false,
+      online_pending: false,
+      sources: [
+        state({
+          key: "gbif",
+          kind: "online",
+          fills: ["occurrence"],
+          availability: "ready",
+          pending: false,
+          status: null,
+        }),
+      ],
+    };
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(jsonResponse(neverRun));
+    await renderWithAuth(
+      <IdentitySourcesPanel
+        identityId="id-1"
+        csrfToken="csrf-test-token"
+        onChanged={vi.fn()}
+      />,
+    );
+    expect(await screen.findByText("Not run yet")).toBeInTheDocument();
+    expect(screen.queryByText("Checking…")).not.toBeInTheDocument();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the 409 conflict message when a cover photo already exists", async () => {
+    const user = userEvent.setup();
+    const initial: IdentitySources = {
+      identity_id: "id-1",
+      species_level: false,
+      online_pending: false,
+      sources: [
+        state({
+          key: "commons",
+          kind: "online",
+          fills: ["photo"],
+          availability: "ready",
+          status: "needs_review",
+          reason_code: "photo_suggestion",
+          photo_suggestion: {
+            file_title: "File:Sample.jpg",
+            image_url: "https://upload.wikimedia.org/sample.jpg",
+            file_page_url: "https://commons.wikimedia.org/wiki/File:Sample.jpg",
+            thumbnail_url: null,
+            author: "Jane",
+            licence_label: "CC0",
+            licence_url: null,
+            attribution: "Jane · CC0 · Wikimedia Commons",
+          },
+        }),
+      ],
+    };
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = urlOf(input);
+      if (url.endsWith("/commons/accept")) {
+        return Promise.resolve(
+          jsonResponse(
+            {
+              detail: {
+                code: "photo_suggestion_conflict",
+                message: "This botanical identity already has a cover photo.",
+              },
+            },
+            409,
+          ),
+        );
+      }
+      return Promise.resolve(jsonResponse(initial));
+    });
+    await renderWithAuth(
+      <IdentitySourcesPanel
+        identityId="id-1"
+        csrfToken="csrf-test-token"
+        onChanged={vi.fn()}
+      />,
+    );
+
+    await user.click(
+      await screen.findByRole("button", { name: "Add as photo" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This botanical identity already has a cover photo.",
+    );
   });
 
   it("reports a failed load", async () => {

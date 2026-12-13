@@ -114,66 +114,90 @@ class OnlineHttpClient:
         url: str,
         *,
         params: Mapping[str, str] | None = None,
+        max_same_host_redirects: int = 0,
     ) -> dict[str, object] | None:
-        """Fetch JSON over HTTPS; returns None on 404 or raises on transient errors."""
-        if self._last_request_at is not None and self._min_interval > 0:
-            elapsed = time.monotonic() - self._last_request_at
-            remaining = self._min_interval - elapsed
-            if remaining > 0:
-                await asyncio.sleep(remaining)
-        self._last_request_at = time.monotonic()
-
+        """Fetch JSON over HTTPS; returns None on 404 or disallowed redirect."""
         headers = {
             "Accept": "application/json",
             "User-Agent": ENRICHMENT_USER_AGENT,
         }
+        initial_url = httpx.URL(url)
+        current_url = url
+        current_params: Mapping[str, str] | None = params
+        hops = 0
+
         try:
-            async with (
-                httpx.AsyncClient(
-                    timeout=self._timeout,
-                    transport=self._transport,
-                    follow_redirects=False,
-                    cookies=httpx.Cookies(),
-                ) as client,
-                client.stream("GET", url, params=params, headers=headers) as response,
-            ):
-                if response.status_code == 404:
-                    return None
-                if response.status_code == 429:
-                    retry_after = response.headers.get("Retry-After")
-                    cleaned_retry = retry_after.strip()[:64] if retry_after else None
-                    raise OnlineRateLimitedError(cleaned_retry)
-                if response.status_code >= 500:
-                    raise OnlineSourceUnavailableError(
-                        "upstream_unavailable",
-                        f"Upstream service returned HTTP {response.status_code}.",
-                    )
-                if response.status_code >= 400:
-                    raise OnlineSourceUnavailableError(
-                        "upstream_rejected",
-                        f"Upstream service rejected the request (HTTP {response.status_code}).",
-                    )
-                content_length = response.headers.get("Content-Length")
-                if content_length is not None:
-                    try:
-                        if int(content_length) > MAX_RESPONSE_BYTES:
+            async with httpx.AsyncClient(
+                timeout=self._timeout,
+                transport=self._transport,
+                follow_redirects=False,
+                cookies=httpx.Cookies(),
+            ) as client:
+                while True:
+                    if self._last_request_at is not None and self._min_interval > 0:
+                        elapsed = time.monotonic() - self._last_request_at
+                        remaining = self._min_interval - elapsed
+                        if remaining > 0:
+                            await asyncio.sleep(remaining)
+                    self._last_request_at = time.monotonic()
+
+                    async with client.stream(
+                        "GET", current_url, params=current_params, headers=headers
+                    ) as response:
+                        if response.status_code in {301, 302, 303, 307, 308}:
+                            location = response.headers.get("Location")
+                            if (
+                                location is None
+                                or max_same_host_redirects <= 0
+                                or hops >= max_same_host_redirects
+                            ):
+                                return None
+                            target = httpx.URL(current_url).join(location.strip())
+                            if target.scheme != "https" or target.host != initial_url.host:
+                                return None
+                            current_url = str(target)
+                            current_params = None
+                            hops += 1
+                            continue
+                        if 300 <= response.status_code < 400 or response.status_code == 404:
+                            return None
+                        if response.status_code == 429:
+                            retry_after = response.headers.get("Retry-After")
+                            cleaned_retry = retry_after.strip()[:64] if retry_after else None
+                            raise OnlineRateLimitedError(cleaned_retry)
+                        if response.status_code >= 500:
                             raise OnlineSourceUnavailableError(
-                                "response_too_large",
-                                "Upstream response exceeded the safe size limit.",
+                                "upstream_unavailable",
+                                f"Upstream service returned HTTP {response.status_code}.",
                             )
-                    except ValueError as error:
-                        raise OnlineSourceUnavailableError(
-                            "invalid_response",
-                            "Upstream service returned an invalid content length.",
-                        ) from error
-                content = bytearray()
-                async for chunk in response.aiter_bytes():
-                    content.extend(chunk)
-                    if len(content) > MAX_RESPONSE_BYTES:
-                        raise OnlineSourceUnavailableError(
-                            "response_too_large",
-                            "Upstream response exceeded the safe size limit.",
-                        )
+                        if response.status_code >= 400:
+                            code = response.status_code
+                            raise OnlineSourceUnavailableError(
+                                "upstream_rejected",
+                                f"Upstream service rejected the request (HTTP {code}).",
+                            )
+                        content_length = response.headers.get("Content-Length")
+                        if content_length is not None:
+                            try:
+                                if int(content_length) > MAX_RESPONSE_BYTES:
+                                    raise OnlineSourceUnavailableError(
+                                        "response_too_large",
+                                        "Upstream response exceeded the safe size limit.",
+                                    )
+                            except ValueError as error:
+                                raise OnlineSourceUnavailableError(
+                                    "invalid_response",
+                                    "Upstream service returned an invalid content length.",
+                                ) from error
+                        content = bytearray()
+                        async for chunk in response.aiter_bytes():
+                            content.extend(chunk)
+                            if len(content) > MAX_RESPONSE_BYTES:
+                                raise OnlineSourceUnavailableError(
+                                    "response_too_large",
+                                    "Upstream response exceeded the safe size limit.",
+                                )
+                        break
         except httpx.TimeoutException as error:
             raise OnlineSourceUnavailableError(
                 "request_timeout", "Online lookup timed out. Try again later."

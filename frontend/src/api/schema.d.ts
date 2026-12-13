@@ -7868,6 +7868,11 @@ export interface components {
             kind: "local" | "online";
             /** Media Asset Id */
             media_asset_id?: string | null;
+            /**
+             * Pending
+             * @default false
+             */
+            pending: boolean;
             photo_suggestion?: components["schemas"]["PhotoSuggestion"] | null;
             /** Reason */
             reason: string | null;

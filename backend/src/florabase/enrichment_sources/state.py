@@ -1,5 +1,6 @@
 """Stored source outcomes and switches, kept free of source imports (no import cycles)."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID
@@ -12,11 +13,13 @@ from florabase.enrichment_sources.model import EnrichmentSourceState
 from florabase.enrichment_sources.schemas import SourceStatus
 
 DEFAULT_ONLINE_LANGUAGES: tuple[str, ...] = ("en",)
+SCHEDULED_AT_KEY = "scheduled_at"
+SCHEDULED_PENDING_TTL_SECONDS = 300
 
 
 @dataclass(frozen=True, slots=True)
 class SourceResult:
-    status: SourceStatus
+    status: SourceStatus | None
     reason_code: str | None = None
     reason: str | None = None
     details: dict[str, object] | None = None
@@ -42,6 +45,67 @@ def online_enrichment_languages(database: Session) -> list[str]:
 def online_enrichment_prompt_needed(database: Session) -> bool:
     row = database.get(ApplicationSettings, 1)
     return row is None or row.online_enrichment_prompted_at is None
+
+
+def is_scheduled_pending(
+    state: EnrichmentSourceState | None, *, now: datetime | None = None
+) -> bool:
+    details = getattr(state, "details", None)
+    if state is None or not isinstance(details, dict):
+        return False
+    raw = details.get(SCHEDULED_AT_KEY)
+    if not isinstance(raw, str):
+        return False
+    try:
+        scheduled_at = datetime.fromisoformat(raw)
+    except ValueError:
+        return False
+    if scheduled_at.tzinfo is None:
+        scheduled_at = scheduled_at.replace(tzinfo=UTC)
+    current = now or datetime.now(UTC)
+    return (current - scheduled_at).total_seconds() <= SCHEDULED_PENDING_TTL_SECONDS
+
+
+def mark_sources_scheduled(
+    database: Session,
+    identity_id: UUID,
+    keys: Iterable[str],
+    *,
+    scheduled_at: datetime | None = None,
+) -> None:
+    timestamp = (scheduled_at or datetime.now(UTC)).isoformat()
+    for key in keys:
+        existing = database.get(EnrichmentSourceState, (identity_id, key))
+        existing_details = getattr(existing, "details", None)
+        merged: dict[str, object] = (
+            dict(existing_details) if isinstance(existing_details, dict) else {}
+        )
+        merged[SCHEDULED_AT_KEY] = timestamp
+        database.execute(
+            insert(EnrichmentSourceState)
+            .values(identity_id=identity_id, source_key=key, details=merged)
+            .on_conflict_do_update(
+                index_elements=[
+                    EnrichmentSourceState.identity_id,
+                    EnrichmentSourceState.source_key,
+                ],
+                set_={"details": merged},
+            )
+        )
+
+
+def clear_scheduled_markers(
+    database: Session,
+    identity_id: UUID,
+    keys: Iterable[str],
+) -> None:
+    for key in keys:
+        existing = database.get(EnrichmentSourceState, (identity_id, key))
+        details = getattr(existing, "details", None)
+        if existing is None or not isinstance(details, dict) or SCHEDULED_AT_KEY not in details:
+            continue
+        remaining = {k: v for k, v in details.items() if k != SCHEDULED_AT_KEY}
+        existing.details = remaining or None
 
 
 def record_state(database: Session, identity_id: UUID, key: str, result: SourceResult) -> None:

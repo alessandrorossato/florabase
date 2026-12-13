@@ -388,6 +388,7 @@ def test_wikidata_source_p7715_p846_and_empty_language_only(
             return settings_row
 
         db.get.side_effect = _get
+        db.scalar.return_value = identity
         db.scalars.return_value = existing_langs or []
         return db
 
@@ -597,11 +598,15 @@ def test_commons_source_suggests_without_attaching(monkeypatch: pytest.MonkeyPat
     def _make_db(wd_details: dict[str, object] | None) -> MagicMock:
         db = MagicMock()
 
-        def _get(model: Any, _pk: Any, **_k: Any) -> Any:
+        def _get(model: Any, pk: Any, **_k: Any) -> Any:
             if model is BotanicalIdentity:
                 return identity
             if model is EnrichmentSourceState:
-                return SimpleNamespace(details=wd_details) if wd_details else None
+                if isinstance(pk, tuple) and pk[1] == "wikidata":
+                    return (
+                        SimpleNamespace(status="linked", details=wd_details) if wd_details else None
+                    )
+                return None
             return None
 
         db.get.side_effect = _get
@@ -867,17 +872,21 @@ def test_online_settings_commons_actions_and_api_unit(
         "set_external_identity_cover",
         lambda *_a: SimpleNamespace(media_asset_id=asset_id),
     )
+    monkeypatch.setattr(service, "get_identity_cover", lambda *_a: None)
+    db_accept.scalar.return_value = identity_row
     assert service.accept_commons_photo_suggestion(db_accept, MagicMock(), IDENTITY_ID) == asset_id
 
     # Missing identity -> SourceNotFoundError; missing suggestion -> PhotoSuggestionConflictError.
     db_missing = MagicMock()
     db_missing.get.return_value = None
+    db_missing.scalar.return_value = None
     with pytest.raises(service.SourceNotFoundError):
         service.accept_commons_photo_suggestion(db_missing, MagicMock(), IDENTITY_ID)
     with pytest.raises(service.SourceNotFoundError):
         service.dismiss_commons_photo_suggestion(db_missing, IDENTITY_ID)
 
     db_no_sugg = MagicMock()
+    db_no_sugg.scalar.return_value = identity_row
     db_no_sugg.get.side_effect = lambda model, _pk, **_k: (
         identity_row if model is BotanicalIdentity else None
     )
@@ -885,6 +894,7 @@ def test_online_settings_commons_actions_and_api_unit(
         service.accept_commons_photo_suggestion(db_no_sugg, MagicMock(), IDENTITY_ID)
 
     db_bad_sugg = MagicMock()
+    db_bad_sugg.scalar.return_value = identity_row
     db_bad_sugg.get.side_effect = lambda model, _pk, **_k: (
         identity_row
         if model is BotanicalIdentity
@@ -1003,18 +1013,25 @@ def test_online_sources_edge_branches_and_fallbacks(monkeypatch: pytest.MonkeyPa
             online_enrichment_languages=["en"],
         )
 
-        def _get(model: Any, _pk: Any, **_k: Any) -> Any:
+        def _get(model: Any, pk: Any, **_k: Any) -> Any:
             if model is BotanicalIdentity:
                 return identity
             if model is WfoLink:
                 return None
             if model is EnrichmentSourceState:
-                return SimpleNamespace(details=wd_details) if wd_details is not None else None
+                if isinstance(pk, tuple) and pk[1] == "wikidata":
+                    return (
+                        SimpleNamespace(status="linked", details=wd_details)
+                        if wd_details is not None
+                        else None
+                    )
+                return None
             if model is BotanicalProfile:
                 return None
             return settings_row
 
         db.get.side_effect = _get
+        db.scalar.return_value = identity
         db.scalars.return_value = []
         return db
 
@@ -1133,3 +1150,194 @@ def test_online_sources_edge_branches_and_fallbacks(monkeypatch: pytest.MonkeyPa
     )
     assert wd.run(_context(db_wd, transport=latin_label_t), IDENTITY_ID).status == "linked"
     assert added_calls == []
+
+
+def test_http_client_redirects_same_host_only() -> None:
+    seen: list[str] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append(str(req.url))
+        if req.url.path.endswith("/Old_title"):
+            return httpx.Response(
+                302,
+                headers={"Location": "/api/rest_v1/page/summary/New_title"},
+            )
+        if req.url.path.endswith("/New_title"):
+            return _json_response({"title": "New title", "extract": "Redirected."})
+        if req.url.path.endswith("/Off_host"):
+            return httpx.Response(
+                302,
+                headers={"Location": "https://evil.example/api/rest_v1/page/summary/Evil"},
+            )
+        return httpx.Response(404)
+
+    client = OnlineHttpClient(
+        Settings(),
+        transport=httpx.MockTransport(handler),
+        min_request_interval_seconds=0.0,
+    )
+    # Same-host redirect succeeds when enabled.
+    result = asyncio.run(
+        client.get_json(
+            "https://en.wikipedia.org/api/rest_v1/page/summary/Old_title",
+            max_same_host_redirects=3,
+        )
+    )
+    assert result == {"title": "New title", "extract": "Redirected."}
+    assert len(seen) == 2
+
+    # Redirects return None (not_found) when disabled.
+    seen.clear()
+    disabled_result = asyncio.run(
+        client.get_json(
+            "https://en.wikipedia.org/api/rest_v1/page/summary/Old_title",
+            max_same_host_redirects=0,
+        )
+    )
+    assert disabled_result is None
+    assert len(seen) == 1
+
+    # Off-host redirects are refused and return None without following.
+    seen.clear()
+    off_host_result = asyncio.run(
+        client.get_json(
+            "https://en.wikipedia.org/api/rest_v1/page/summary/Off_host",
+            max_same_host_redirects=3,
+        )
+    )
+    assert off_host_result is None
+    assert len(seen) == 1
+
+
+def test_commons_dismiss_sticks_and_image_url_uses_special_filepath(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    commons = CommonsOnlineSource()
+    monkeypatch.setattr(online_sources, "get_identity_cover", lambda *_a: None)
+
+    def _make_commons_db(wd_details: dict[str, object], commons_state: object | None) -> MagicMock:
+        db = MagicMock()
+        identity = SimpleNamespace(
+            id=IDENTITY_ID, scientific_name="Acer palmatum", merged_into_id=None
+        )
+
+        def _get(model: object, key: object) -> object:
+            name = getattr(model, "__name__", "")
+            if name == "ApplicationSettings":
+                return SimpleNamespace(
+                    online_enrichment_enabled=True, online_enrichment_languages=["en"]
+                )
+            if name == "BotanicalIdentity":
+                return identity
+            if name == "EnrichmentSourceState":
+                if isinstance(key, tuple) and key[1] == "wikidata":
+                    return SimpleNamespace(status="linked", details=wd_details)
+                if isinstance(key, tuple) and key[1] == "commons":
+                    return commons_state
+            return None
+
+        db.get.side_effect = _get
+        return db
+
+    # Dismissed file title is skipped with zero outbound requests.
+    dismissed_state = SimpleNamespace(
+        status=None,
+        reason_code="photo_dismissed",
+        details={"file_title": "File:Acer palmatum leaf.jpg"},
+    )
+    res = commons.run(
+        _context(
+            _make_commons_db(
+                {"qid": "Q161364", "image": "Acer_palmatum_leaf.jpg"}, dismissed_state
+            ),
+            transport=_failing_transport(),
+        ),
+        IDENTITY_ID,
+    )
+    assert res.status is None
+    assert res.reason_code == "photo_dismissed"
+    assert res.details == {"file_title": "File:Acer palmatum leaf.jpg"}
+
+    # When Commons omits info.url, image_url falls back to Special:FilePath (never HTML file page).
+    no_url_payload = {
+        "query": {
+            "pages": {
+                "123": {
+                    "title": "File:Acer palmatum leaf.jpg",
+                    "imageinfo": [
+                        {
+                            "descriptionurl": "https://commons.wikimedia.org/wiki/File:Acer_palmatum_leaf.jpg",
+                            "thumburl": "https://upload.wikimedia.org/thumb.jpg",
+                            "extmetadata": {},
+                        }
+                    ],
+                }
+            }
+        }
+    }
+    res_filepath = commons.run(
+        _context(
+            _make_commons_db({"qid": "Q161364", "image": "Acer palmatum leaf.jpg"}, None),
+            transport=httpx.MockTransport(lambda _r: _json_response(no_url_payload)),
+        ),
+        IDENTITY_ID,
+    )
+    assert res_filepath.status == "needs_review"
+    assert res_filepath.details is not None
+    assert (
+        res_filepath.details["image_url"]
+        == "https://commons.wikimedia.org/wiki/Special:FilePath/Acer_palmatum_leaf.jpg"
+    )
+    assert res_filepath.details["image_url"] != res_filepath.details["file_page_url"]
+
+
+def test_scheduled_pending_marker_and_ttl() -> None:
+    from datetime import timedelta
+
+    from florabase.enrichment_sources.state import (
+        SCHEDULED_AT_KEY,
+        clear_scheduled_markers,
+        is_scheduled_pending,
+    )
+
+    now = datetime(2026, 12, 13, 12, 0, tzinfo=UTC)
+    fresh = SimpleNamespace(details={SCHEDULED_AT_KEY: (now - timedelta(seconds=10)).isoformat()})
+    stale = SimpleNamespace(details={SCHEDULED_AT_KEY: (now - timedelta(seconds=600)).isoformat()})
+    dismissed = SimpleNamespace(details={"file_title": "File:A.jpg"})
+
+    assert is_scheduled_pending(fresh, now=now) is True  # type: ignore[arg-type]
+    assert is_scheduled_pending(stale, now=now) is False  # type: ignore[arg-type]
+    assert is_scheduled_pending(dismissed, now=now) is False  # type: ignore[arg-type]
+    assert is_scheduled_pending(None, now=now) is False
+
+    # clear_scheduled_markers preserves non-scheduled keys and removes scheduled_at.
+    state_row = SimpleNamespace(
+        details={SCHEDULED_AT_KEY: now.isoformat(), "file_title": "File:A.jpg"}
+    )
+    db = MagicMock()
+    db.get.return_value = state_row
+    clear_scheduled_markers(db, IDENTITY_ID, ("commons",))
+    assert state_row.details == {"file_title": "File:A.jpg"}
+
+
+def test_accept_commons_photo_rejects_when_cover_already_exists(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db = MagicMock()
+    db.scalar.return_value = SimpleNamespace(
+        id=IDENTITY_ID, scientific_name="Acer palmatum", merged_into_id=None
+    )
+    monkeypatch.setattr(
+        service,
+        "get_identity_cover",
+        lambda *_a: SimpleNamespace(media_asset_id=IDENTITY_ID),
+    )
+    called: list[bool] = []
+    monkeypatch.setattr(
+        service,
+        "set_external_identity_cover",
+        lambda *_a, **_k: called.append(True),
+    )
+    with pytest.raises(service.PhotoSuggestionConflictError, match="already has"):
+        service.accept_commons_photo_suggestion(db, MagicMock(), IDENTITY_ID)
+    assert called == []

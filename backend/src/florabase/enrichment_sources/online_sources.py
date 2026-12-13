@@ -391,6 +391,12 @@ class WikidataOnlineSource:
                 "not_found", "no_match_found", "The matched Wikidata item could not be loaded."
             )
 
+        locked_identity = database.scalar(
+            select(BotanicalIdentity).where(BotanicalIdentity.id == identity_id).with_for_update()
+        )
+        if locked_identity is None or locked_identity.merged_into_id is not None:
+            return SourceResult("not_found", "identity_not_found")
+
         languages = online_enrichment_languages(database)
         existing_languages = set(
             database.scalars(
@@ -409,12 +415,12 @@ class WikidataOnlineSource:
                 for name in p1843:
                     entries_to_add.append((lang, name))
             else:
-                fallback = _extract_label_fallback(entity, lang, identity.scientific_name)
+                fallback = _extract_label_fallback(entity, lang, locked_identity.scientific_name)
                 if fallback:
                     entries_to_add.append((lang, fallback))
 
         if entries_to_add:
-            add_missing_common_names(database, identity, entries_to_add, source="wikidata")
+            add_missing_common_names(database, locked_identity, entries_to_add, source="wikidata")
 
         details: dict[str, object] = {
             "qid": qid,
@@ -485,7 +491,9 @@ class WikipediaOnlineSource:
         encoded_title = quote(sitelink_title.replace(" ", "_"), safe="")
         summary_url = f"https://{lang}.wikipedia.org/api/rest_v1/page/summary/{encoded_title}"
         try:
-            payload = run_async(context.http_client().get_json(summary_url))
+            payload = run_async(
+                context.http_client().get_json(summary_url, max_same_host_redirects=3)
+            )
         except OnlineSourceUnavailableError as error:
             return SourceResult("unavailable", error.code, error.message[:500])
 
@@ -568,6 +576,36 @@ class WikipediaOnlineSource:
         )
 
 
+def _normalize_commons_file_key(title: str) -> str:
+    stripped = title.strip()
+    if stripped.lower().startswith("file:"):
+        stripped = stripped[5:].strip()
+    return " ".join(stripped.replace("_", " ").split())
+
+
+def _commons_special_filepath_url(file_title: str) -> str | None:
+    filename = _normalize_commons_file_key(file_title)
+    if not filename:
+        return None
+    return (
+        "https://commons.wikimedia.org/wiki/Special:FilePath/"
+        f"{quote(filename.replace(' ', '_'), safe='()')}"
+    )
+
+
+def _dismissed_commons_file_title(database: Session, identity_id: UUID) -> str | None:
+    existing = database.get(EnrichmentSourceState, (identity_id, "commons"))
+    if (
+        existing is None
+        or existing.status is not None
+        or existing.reason_code != "photo_dismissed"
+        or not isinstance(existing.details, dict)
+    ):
+        return None
+    raw = existing.details.get("file_title")
+    return raw.strip() if isinstance(raw, str) and raw.strip() else None
+
+
 class CommonsOnlineSource:
     """Wikimedia Commons: fetch image metadata only and store a reviewable photo suggestion."""
 
@@ -613,6 +651,16 @@ class CommonsOnlineSource:
             )
 
         file_title = image_name if image_name.startswith("File:") else f"File:{image_name}"
+        dismissed_title = _dismissed_commons_file_title(database, identity_id)
+        if dismissed_title is not None and _normalize_commons_file_key(
+            dismissed_title
+        ) == _normalize_commons_file_key(file_title):
+            return SourceResult(
+                None,
+                "photo_dismissed",
+                details={"file_title": dismissed_title},
+            )
+
         try:
             payload = run_async(
                 context.http_client().get_json(
@@ -670,11 +718,27 @@ class CommonsOnlineSource:
             return entry.get("value") if isinstance(entry, dict) else None
 
         normalized_title = _normalize_single_line(page.get("title"), max_length=255) or file_title
+        if dismissed_title is not None and _normalize_commons_file_key(
+            dismissed_title
+        ) == _normalize_commons_file_key(normalized_title):
+            return SourceResult(
+                None,
+                "photo_dismissed",
+                details={"file_title": dismissed_title},
+            )
         file_page_url = _safe_https_url(info.get("descriptionurl")) or (
             "https://commons.wikimedia.org/wiki/"
             f"{quote(normalized_title.replace(' ', '_'), safe='/:()')}"
         )
-        image_url = _safe_https_url(info.get("url")) or file_page_url
+        image_url = _safe_https_url(info.get("url")) or _commons_special_filepath_url(
+            normalized_title
+        )
+        if image_url is None:
+            return SourceResult(
+                "not_found",
+                "commons_file_missing",
+                "No direct image URL was returned by Wikimedia Commons.",
+            )
         thumbnail_url = _safe_https_url(info.get("thumburl"))
         author = strip_html_text(_ext_val("Artist"), max_length=200)
         licence_label = strip_html_text(

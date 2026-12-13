@@ -10890,6 +10890,11 @@
             ],
             "title": "Media Asset Id"
           },
+          "pending": {
+            "default": false,
+            "title": "Pending",
+            "type": "boolean"
+          },
           "photo_suggestion": {
             "anyOf": [
               {
