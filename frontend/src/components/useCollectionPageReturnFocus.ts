@@ -15,9 +15,20 @@ export function useCollectionPageReturnFocus(ready: boolean) {
     if (target !== "create" && target !== "extract" && target !== "harvest")
       return;
     const frame = requestAnimationFrame(() => {
-      document
-        .querySelector<HTMLElement>(`[data-collection-return="${target}"]`)
-        ?.focus();
+      const exact = document.querySelector<HTMLElement>(
+        `[data-collection-return="${target}"]`,
+      );
+      if (exact) {
+        exact.focus();
+        return;
+      }
+      if (target === "extract" || target === "harvest") {
+        document
+          .querySelector<HTMLElement>(
+            '.record-header__actions .overflow-trigger, .record-cta-bar button[aria-haspopup="dialog"]',
+          )
+          ?.focus();
+      }
     });
     return () => {
       cancelAnimationFrame(frame);

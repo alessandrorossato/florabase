@@ -485,3 +485,29 @@ All 18 backend `EventKind` enum values remain valid in the database, API, timeli
    - **Recommended:** Show the 13 `#/record` choices directly in the palette's **Record** group (with synonym matching), so keyboard power users can still press `Ctrl+K` → `"seed"` → Enter to jump straight into `#/record?flow=got-seeds`.
 6. **`WorkspaceHome` tile quick actions (`WorkspaceHome.tsx:64-184`):** Keep them as per-section shortcuts (matching per-page directory buttons), or remove them?
    - **Recommended:** Keep them unchanged; each tile is scoped to its own workspace section (just like the directory page button inside that section) and is not a global creation menu.
+
+---
+
+## 7. Rulings (2026-12-13)
+
+Phase 1 design approved with the following binding rulings for Phase 2 and Phase 3:
+
+- **Q1 (Journal page action):** `#/record?flow=journal` with a visible back-link to all choices; label `"+ Record"` (verb only).
+- **Q2 ("Save and record another"):** Return to Step 1 with the last species preselected; retain supplier, order, location, date, and origin; focus moves to the species field.
+- **Q3 (UX-10):** `"Add journal entry"` is always primary on Plant and Plant group detail pages when the Journal accepts a new entry on that state; `"Record harvest"` and `"Extract plant"` move into `Actions` (first items) with their exact existing availability conditions (including inactive groups). Do not change what the Journal accepts.
+- **Q4 (UX-12):** Keep `death`, `loss`, `discarded` under a separate `"Status change"` `<optgroup>` at the bottom of Create; remove `harvest`, `transfer`, `movement`, `flowering`, `fruiting` from Create only, showing short links to Move / Record harvest / Transfer in the dialog.
+- **Q5 (Command palette):** Show the 13 choices in the palette's **Record** group matched by label and synonyms; rank an exact label match above collection search hits without reworking the rest of palette ranking.
+- **Q6 (`WorkspaceHome` tiles):** Keep unchanged.
+- **R1 (Quick add delegation):** `POST /api/v1/quick-add/plant` keeps its exact request/response schema, status codes, error codes/messages, and `Location` header; `backend/tests/integration/test_quick_add.py` must pass **unchanged**. Share `resolve_identity` + common helpers (or delegate only where behaviour is 100% identical).
+- **R2 (Idempotency):** No `Idempotency-Key`, no new table; client disables every submit control while saving (`"Save and open"` and `"Save and record another"`), verified by a double-click Vitest test.
+- **R3 (Order + `source_kind`):** API rejects an explicit non-purchased `source_kind` with an order (`422`); UI sets `purchased` automatically when an order is chosen and hides the order picker for non-purchased origins.
+- **R4 (Existing order without supplier):** Inherit the order's supplier; cover order/supplier mismatch `409` in integration tests.
+- **R5 (Copy):** `bulkCare.records` → `{count} item(s)`; `dashboardScreen.activePropagationRecords` → `"Active sowings"`; `activeIndividualRecords` → `"Active individual plants"`; `commandPalette.records` → `"Your collection"`; catalogue guard test covers the explicit in-scope key list from §1.2.
+- **R6 (Scan button on web):** `#/record?flow=scan-label`; native keeps `requestNativeScan()`; post-scan sheet and Android shortcuts unchanged.
+- **R7 (`N` shortcut):** Also ignored while command palette, any `BottomSheet`, or any `[aria-modal="true"]` element is open, and inside `contenteditable`.
+- **R8 (Rail state):** On `#/record` and `#/quick-add`, rail and phone centre `+ Record` buttons get `aria-current="page"` and no other rail/bar item is current; update the `MOBILE-UX-001` acceptance line and test that previously said `#/quick-add` highlights Collection.
+- **R9 ("I took cuttings" `action=start-attempt`):** Open `StartDialog` once and clear the query parameter with `history.replaceState` (like `entryRequest.ts`), with a test verifying Back does not reopen it.
+- **R10 (CHANGELOG):** Add an `## Unreleased` entry in this branch.
+- **R11 (Docs):** Update `docs/user-guide/` where it points to Quick add or `+ New` (point to `+ Record`), and `docs/develop/ui-contract.md` only if it names removed menus; no screenshots.
+- **R12 (Scope guard):** Do not change Schedule completion, label printing, or catalogue strings outside §1.2.
+

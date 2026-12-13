@@ -19,6 +19,7 @@ from florabase.crosses.api import pedigree_routers
 from florabase.crosses.api import router as crosses_router
 from florabase.cuttings.api import router as cuttings_router
 from florabase.enrichment_sources.api import router as enrichment_sources_router
+from florabase.entry.api import router as entry_router
 from florabase.events.api import events_router, plant_groups_events_router, plants_events_router
 from florabase.explore.api import router as explore_router
 from florabase.external_botany.api import router as external_botany_router
@@ -91,6 +92,7 @@ api_router.include_router(plant_groups_identifications_router)
 api_router.include_router(seed_lots_identifications_router)
 api_router.include_router(vegetative_lots_identifications_router)
 api_router.include_router(quick_add_router)
+api_router.include_router(entry_router)
 api_router.include_router(field_captures_router)
 api_router.include_router(plants_events_router)
 api_router.include_router(plant_groups_events_router)

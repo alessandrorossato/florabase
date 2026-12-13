@@ -13,12 +13,10 @@ import { listGlobalEvents, type EventResponse } from "../collection/api";
 import * as saved from "../saved-views/api";
 import { listJournalRootingObservations } from "./api";
 import { GlobalEventsScreen } from "./GlobalEventsScreen";
-import * as schedule from "../schedule/api";
 import { filteredEvents } from "./eventData";
 
 vi.mock("./api", () => ({ listJournalRootingObservations: vi.fn() }));
 vi.mock("../collection/api", () => ({ listGlobalEvents: vi.fn() }));
-vi.mock("../schedule/api", () => ({ listTargets: vi.fn() }));
 vi.mock("../saved-views/api", () => ({ listSavedViews: vi.fn() }));
 let auth: AuthContextValue;
 const event: EventResponse = {
@@ -88,7 +86,7 @@ test("Journal uses compact header and toolbar with authored content and source l
     within(toolbar).getByRole("button", { name: "Saved views" }),
   ).toBeVisible();
   expect(
-    screen.getByRole("button", { name: "Record" }).closest("header"),
+    screen.getByRole("link", { name: "+ Record" }).closest("header"),
   ).not.toBeNull();
   expect(screen.queryByText(/How Event corrections/)).not.toBeInTheDocument();
   await screen.findByText("Observation");
@@ -193,102 +191,12 @@ test("legacy Journal Saved Views and Event kind memberships stay valid", async (
   });
 });
 
-test("Record routes every delivered structured workflow and closes accessibly", async () => {
-  const user = userEvent.setup();
+test("Journal + Record action opens #/record?flow=journal (ENTRY-FLOW-001 Q1)", () => {
   mount();
-  const trigger = screen.getByRole("button", { name: "Record" });
-  await user.click(trigger);
-  const menu = screen.getByRole("navigation", { name: "Record choices" });
-  for (const [label, href] of [
-    ["Record harvest", "#/harvests?action=create"],
-    ["Record sowing", "#/sowings?action=create"],
-    ["Move plants / groups", "#/plants"],
-    ["Complete scheduled work", "#/schedule"],
-  ]) {
-    expect(within(menu).getByRole("link", { name: label })).toHaveAttribute(
-      "href",
-      href,
-    );
-  }
-  await user.keyboard("{Escape}");
-  expect(trigger).toHaveFocus();
-  expect(
-    screen.queryByRole("navigation", { name: "Record choices" }),
-  ).not.toBeInTheDocument();
-  await user.click(trigger);
-  await user.click(screen.getByRole("heading", { name: "Journal" }));
-  expect(
-    screen.queryByRole("navigation", { name: "Record choices" }),
-  ).not.toBeInTheDocument();
-  await waitFor(() => {
-    expect(trigger).toHaveFocus();
-  });
-  await user.keyboard("{ArrowDown}");
-  await waitFor(() => {
-    expect(
-      screen.getByRole("button", { name: "Add observation / note" }),
-    ).toHaveFocus();
-  });
-  await user.keyboard("{ArrowDown}");
-  expect(screen.getByRole("link", { name: "Record harvest" })).toHaveFocus();
-  await user.keyboard("{Escape}");
-  expect(trigger).toHaveFocus();
+  const link = screen.getByRole("link", { name: "+ Record" });
+  expect(link).toHaveAttribute("href", "#/record?flow=journal");
+  expect(screen.queryByRole("button", { name: "Record" })).toBeNull();
 });
-
-test.each([
-  "Add observation / note",
-  "Other journal entry",
-  "Record germination",
-])(
-  "%s reuses the correct contextual workflow and preserves dialog focus",
-  async (label) => {
-    vi.mocked(schedule.listTargets).mockImplementation((kind) =>
-      Promise.resolve({
-        total: 1,
-        items: [
-          { id: "target", kind, label: "Review specimen", lifecycle: "dead" },
-        ],
-      }),
-    );
-    const user = userEvent.setup();
-    mount();
-    await user.click(screen.getByRole("button", { name: "Record" }));
-    await user.click(screen.getByRole("button", { name: label }));
-    const germination = label === "Record germination";
-    const dialog = screen.getByRole("dialog", {
-      name: germination ? "Record germination" : "Record a Journal entry",
-    });
-    if (!germination)
-      await user.selectOptions(
-        within(dialog).getByLabelText("Record type"),
-        "plant_group",
-      );
-    const picker = await within(dialog).findByRole("combobox", {
-      name: "Target record",
-    });
-    await user.click(picker);
-    await user.click(
-      within(
-        await within(dialog).findByRole("option", { name: /Review specimen/ }),
-      ).getByRole("button"),
-    );
-    expect(
-      within(dialog).getByRole("link", {
-        name: germination
-          ? "Open germination observations"
-          : "Continue to Journal",
-      }),
-    ).toHaveAttribute(
-      "href",
-      germination
-        ? "#/sowings/target?tab=germination"
-        : "#/plant-groups/target?tab=events",
-    );
-    await user.keyboard("{Escape}");
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Record" })).toHaveFocus();
-  },
-);
 
 test("operation-owned backing records stay out of the global notebook without removing explanatory notes", async () => {
   vi.mocked(listJournalRootingObservations).mockResolvedValue([]);

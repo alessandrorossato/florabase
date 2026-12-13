@@ -1,0 +1,555 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { AuthContext, type AuthContextValue } from "../auth/context";
+import { CommonNamesField } from "../botanical-identities/CommonNamesField";
+import { EventJournal } from "../events/EventJournal";
+import * as eventsApi from "../events/api";
+import { HelpScreen } from "../settings/HelpScreen";
+import { acquireTestAuth } from "../test/auth";
+import { Cuttings } from "../ui-pages/Cuttings/Cuttings";
+import { RecordScreen } from "./RecordScreen";
+import { recordChoiceUsage, recordScopeKey } from "./storage";
+
+let auth: AuthContextValue;
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+beforeEach(async () => {
+  window.localStorage.clear();
+  window.history.replaceState(null, "", "#/record");
+  auth = (
+    await acquireTestAuth({
+      session: { user_id: "user-1", display_name: "Grower" },
+      csrfToken: "csrf-1",
+    })
+  ).auth;
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe("ENTRY-FLOW-001 RecordScreen hub, flows & rulings", () => {
+  it("renders single h1, Recently used top 3, synonym search, and demo read-only state", async () => {
+    const scope = recordScopeKey("user-1");
+    recordChoiceUsage(scope, "got-seeds");
+    recordChoiceUsage(scope, "got-seeds");
+    recordChoiceUsage(scope, "journal");
+    recordChoiceUsage(scope, "moved");
+    recordChoiceUsage(scope, "cross");
+
+    const user = userEvent.setup();
+    const { unmount } = render(
+      <AuthContext.Provider value={auth}>
+        <RecordScreen onNavigate={vi.fn()} />
+      </AuthContext.Provider>,
+    );
+
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(
+      screen.getByRole("heading", {
+        name: "What do you want to record?",
+        level: 1,
+      }),
+    ).toBeVisible();
+
+    const recent = screen.getByRole("list", { name: "Recently used" });
+    expect(within(recent).getAllByRole("link")).toHaveLength(3);
+    expect(
+      within(recent).getByRole("link", { name: /I got seeds/ }),
+    ).toBeVisible();
+
+    await user.type(screen.getByRole("searchbox"), "water");
+    const all = screen.getByRole("list", { name: "All choices" });
+    expect(
+      within(all).getByRole("link", {
+        name: /Something happened to my plants/,
+      }),
+    ).toBeVisible();
+    expect(within(all).queryByRole("link", { name: /I got seeds/ })).toBeNull();
+    unmount();
+
+    const demoAuth = (
+      await acquireTestAuth({
+        session: {
+          user_id: "demo",
+          display_name: "Demo",
+          demo_readonly: true,
+        },
+        csrfToken: "csrf-demo",
+      })
+    ).auth;
+    render(
+      <AuthContext.Provider value={demoAuth}>
+        <RecordScreen onNavigate={vi.fn()} />
+      </AuthContext.Provider>,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(/read-only/i);
+    for (const button of screen.getAllByRole("button")) {
+      expect(button).toBeDisabled();
+    }
+  });
+
+  it("I got seeds creates species + supplier + order in one request, guards double-click (R2), and Save and record another retains shared defaults (Q2)", async () => {
+    const user = userEvent.setup();
+    let acquireCalls = 0;
+    let releaseFirst!: () => void;
+    let lastBody: Record<string, unknown> | null = null;
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url =
+          typeof input === "string"
+            ? input
+            : input instanceof URL
+              ? input.toString()
+              : input.url;
+        if (url.startsWith("/api/v1/botanical-identities"))
+          return jsonResponse([]);
+        if (url.startsWith("/api/v1/suppliers")) return jsonResponse([]);
+        if (url.startsWith("/api/v1/orders"))
+          return jsonResponse({ items: [], total: 0, offset: 0, limit: 50 });
+        if (url.startsWith("/api/v1/locations")) return jsonResponse([]);
+        if (url.startsWith("/api/v1/taxonomy/wfo/search"))
+          return jsonResponse({ items: [], total: 0, offset: 0, limit: 10 });
+        if (url === "/api/v1/entry/acquire" && init?.method === "POST") {
+          acquireCalls += 1;
+          lastBody = JSON.parse(
+            typeof init.body === "string" ? init.body : "{}",
+          ) as Record<string, unknown>;
+          if (acquireCalls === 1) {
+            await new Promise<void>((resolve) => {
+              releaseFirst = resolve;
+            });
+          }
+          return jsonResponse(
+            {
+              record_kind: "seed_lot",
+              record_id: `lot-${String(acquireCalls)}`,
+              identity_id: "id-1",
+              identity_display_label: "Acer palmatum",
+              identity_created: acquireCalls === 1,
+              wfo_linked: false,
+              supplier_id: "sup-1",
+              supplier_created: acquireCalls === 1,
+              order_id: "ord-1",
+              order_created: acquireCalls === 1,
+              acquisition_id: null,
+              acquisition_created: false,
+            },
+            201,
+          );
+        }
+        return jsonResponse({});
+      }),
+    );
+
+    const onNavigate = vi.fn();
+    render(
+      <AuthContext.Provider value={auth}>
+        <RecordScreen initialFlow="got-seeds" onNavigate={onNavigate} />
+      </AuthContext.Provider>,
+    );
+
+    // Step 1: Species (+ casual "What's this?" explanation)
+    const speciesInput = await screen.findByLabelText(/Species/i);
+    expect(screen.getByText("What’s this?")).toBeVisible();
+    await user.type(speciesInput, "Acer palmatum");
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    // Step 2: Source — new supplier + new order
+    await user.click(screen.getByRole("radio", { name: "+ New supplier" }));
+    await user.type(screen.getByLabelText(/Supplier name/i), "Alpine Seeds");
+    await user.click(screen.getByRole("radio", { name: "+ New order" }));
+    await user.type(screen.getByLabelText(/Order reference/i), "ORD-99");
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    // Step 3: Details
+    await user.type(screen.getByLabelText(/Label/i), "Packet A");
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    // Step 4: Review shows live "Will create" summary
+    expect(screen.getAllByText("1 new species").length).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText("1 new supplier (Alpine Seeds)").length,
+    ).toBeGreaterThan(0);
+    expect(screen.getAllByText("1 new order (ORD-99)").length).toBeGreaterThan(
+      0,
+    );
+
+    // R2: double-click "Save and record another" sends exactly 1 request and disables both buttons
+    const saveAnother = screen.getByRole("button", {
+      name: "Save and record another",
+    });
+    const saveOpen = screen.getByRole("button", { name: "Save and open" });
+    const clickPromise = user.dblClick(saveAnother);
+    await waitFor(() => {
+      expect(acquireCalls).toBe(1);
+    });
+    expect(saveAnother).toBeDisabled();
+    expect(saveOpen).toBeDisabled();
+    releaseFirst();
+    await clickPromise;
+
+    expect(acquireCalls).toBe(1);
+    expect(lastBody).toMatchObject({
+      identity: { new: { scientific_name: "Acer palmatum" } },
+      supplier: { new: { name: "Alpine Seeds", kind: "seller" } },
+      order: { new: { order_reference: "ORD-99" } },
+      material: {
+        kind: "seed_lot",
+        source_kind: "purchased",
+        label: "Packet A",
+      },
+    });
+
+    // Q2: returned to Step 1 with species preselected & focused, link to saved seed lot visible
+    const savedLink = await screen.findByRole("link", {
+      name: "Acer palmatum",
+    });
+    expect(savedLink).toHaveAttribute("href", "#/seeds/lot-1");
+    const step1Input = screen.getByLabelText(/Species/i);
+    expect(step1Input).toHaveValue("Acer palmatum");
+    await waitFor(() => {
+      expect(step1Input).toHaveFocus();
+    });
+    expect(onNavigate).not.toHaveBeenCalled();
+  });
+
+  it("deep-link parent picker navigates to existing workflow with parent preselected", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) => {
+        const url =
+          typeof input === "string"
+            ? input
+            : input instanceof URL
+              ? input.toString()
+              : input.url;
+        if (url.startsWith("/api/v1/seed-lots")) {
+          return Promise.resolve(
+            jsonResponse([
+              {
+                id: "seed-1",
+                label: "Basil packet",
+                lifecycle: "active",
+                botanical_identity: {
+                  id: "id-1",
+                  display_label: "Ocimum basilicum",
+                },
+              },
+            ]),
+          );
+        }
+        return Promise.resolve(jsonResponse({ items: [], total: 0 }));
+      }),
+    );
+
+    const onNavigate = vi.fn();
+    render(
+      <AuthContext.Provider value={auth}>
+        <RecordScreen initialFlow="sowed" onNavigate={onNavigate} />
+      </AuthContext.Provider>,
+    );
+
+    const row = await screen.findByRole("button", { name: /Basil packet/ });
+    await user.click(row);
+    expect(onNavigate).toHaveBeenCalledWith(
+      "#/sowings?action=start&seedLot=seed-1",
+    );
+  });
+
+  it("Cuttings LotPage ?action=start-attempt opens StartDialog once and clears action via replaceState (R9)", async () => {
+    const lotId = "0190d2a8-0000-7000-8000-000000000099";
+    window.history.replaceState(
+      null,
+      "",
+      `#/cuttings/lots/${lotId}?action=start-attempt`,
+    );
+    const replaceSpy = vi.spyOn(window.history, "replaceState");
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) => {
+        const url =
+          typeof input === "string"
+            ? input
+            : input instanceof URL
+              ? input.toString()
+              : input.url;
+        if (url.includes(`/api/v1/vegetative-lots/${lotId}`)) {
+          return Promise.resolve(
+            jsonResponse({
+              id: lotId,
+              label: "Rosemary cuttings",
+              material_type: "stem_cutting",
+              lifecycle: "active",
+              quantity_count: 4,
+              quantity_is_approximate: false,
+              source_kind: "collection_produced",
+              source_detail: null,
+              source_plant: null,
+              source_plant_group: null,
+              botanical_identity: {
+                id: "id-1",
+                display_label: "Salvia rosmarinus",
+                scientific_name: "Salvia rosmarinus",
+              },
+              location: null,
+              location_id: null,
+              supplier: null,
+              supplier_id: null,
+              order: null,
+              order_id: null,
+              acquisition: null,
+              acquisition_id: null,
+              acquired_on: null,
+              notes: null,
+              identification_qualifier: null,
+              primary_photo: null,
+              photos: [],
+              attempts: [],
+              created_at: "2026-10-01T00:00:00Z",
+              updated_at: "2026-10-01T00:00:00Z",
+            }),
+          );
+        }
+        return Promise.resolve(jsonResponse([]));
+      }),
+    );
+
+    const user = userEvent.setup();
+    render(
+      <AuthContext.Provider value={auth}>
+        <Cuttings route="lots" id={lotId} />
+      </AuthContext.Provider>,
+    );
+
+    const dialog = await screen.findByRole("dialog", {
+      name: /Start rooting attempt/i,
+    });
+    expect(dialog).toBeVisible();
+    expect(replaceSpy).toHaveBeenCalled();
+    expect(window.location.hash).not.toContain("action=start-attempt");
+
+    await user.keyboard("{Escape}");
+    expect(
+      screen.queryByRole("dialog", { name: /Start rooting attempt/i }),
+    ).toBeNull();
+    // Firing popstate (Back) does not reopen the dialog because action was cleared.
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    expect(
+      screen.queryByRole("dialog", { name: /Start rooting attempt/i }),
+    ).toBeNull();
+  });
+
+  it("HelpScreen renders the User guide link at the running release tag", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve(
+          jsonResponse({
+            version: "0.1.0-beta.14",
+            commit: "abc1234",
+            built_at: "2026-12-13T00:00:00Z",
+            source: "https://github.com/alessandrorossato/florabase",
+          }),
+        ),
+      ),
+    );
+    render(
+      <AuthContext.Provider value={auth}>
+        <HelpScreen />
+      </AuthContext.Provider>,
+    );
+    const link = await screen.findByRole("link", { name: /User guide/i });
+    await waitFor(() => {
+      expect(link).toHaveAttribute(
+        "href",
+        "https://github.com/alessandrorossato/florabase/blob/v0.1.0-beta.14/docs/user-guide/README.md",
+      );
+    });
+  });
+
+  it("UX-23 CommonNamesField uses explicit Preferred toggle, secondary + Add name, help text under label, no lone star or raw bullet", () => {
+    const { container } = render(
+      <CommonNamesField
+        idPrefix="ux23"
+        value={[
+          {
+            id: "cn-1",
+            name: "Sweet basil",
+            language: "en",
+            is_preferred: true,
+          },
+        ]}
+        onChange={vi.fn()}
+      />,
+    );
+    expect(container.textContent).not.toContain("★");
+    expect(container.textContent).not.toContain("☆");
+    expect(container.textContent).not.toContain("•");
+    const preferred = screen.getByRole("button", {
+      name: /Preferred/i,
+    });
+    expect(preferred).toHaveAttribute("aria-pressed", "true");
+    const addBtn = screen.getByRole("button", { name: "+ Add name" });
+    expect(addBtn).toHaveClass("button--secondary");
+  });
+
+  it("UX-12 legacy harvest/movement/flowering events still display and edit cleanly", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(eventsApi, "listEvents").mockResolvedValue([
+      {
+        id: "ev-legacy",
+        target: {
+          type: "plant",
+          id: "p-1",
+          label: "Specimen #1",
+          lifecycle: "active",
+          botanical_identity: { id: "id-1", display_label: "Rosa canina" },
+        },
+        kind: "flowering",
+        occurred_on: { precision: "day", year: 2026, month: 5, day: 12 },
+        notes: "First blooms",
+        destination_location_id: null,
+        destination_location: null,
+        recipient: null,
+        resulting_plant_id: null,
+        resulting_plant: null,
+        measurement_corrections: [],
+        created_at: "2026-05-12T10:00:00Z",
+        updated_at: "2026-05-12T10:00:00Z",
+      },
+    ]);
+
+    render(
+      <AuthContext.Provider value={auth}>
+        <EventJournal
+          targetKind="plant"
+          targetId="p-1"
+          targetLabel="Specimen #1"
+          locations={[]}
+          onTargetRefresh={() => Promise.resolve()}
+        />
+      </AuthContext.Provider>,
+    );
+
+    expect(await screen.findByText("First blooms")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getByLabelText("Entry type")).toHaveValue("flowering");
+  });
+
+  it("R5 catalogue guard: no in-scope string uses 'record' as a noun", () => {
+    const readCatalog = (name: string) =>
+      JSON.parse(
+        readFileSync(
+          resolve(__dirname, `../i18n/locales/en/${name}.json`),
+          "utf-8",
+        ),
+      ) as Record<string, string>;
+
+    const shell = readCatalog("shell");
+    const collection = readCatalog("collection");
+    const bulk = readCatalog("bulk");
+    const record = readCatalog("record");
+
+    const inScope: [string, string][] = [
+      // Shell / CommandPalette (§1.2 + R5)
+      ["shell.commandPalette.records", shell["commandPalette.records"]],
+      [
+        "shell.commandPalette.searchingRecords",
+        shell["commandPalette.searchingRecords"],
+      ],
+      [
+        "shell.commandPalette.recordSearchIsUnavailableRight",
+        shell["commandPalette.recordSearchIsUnavailableRight"],
+      ],
+      [
+        "shell.commandPalette.matchingRecords",
+        shell["commandPalette.matchingRecords"],
+      ],
+      [
+        "shell.commandPalette.matchingRecordsShowing",
+        shell["commandPalette.matchingRecordsShowing"],
+      ],
+      [
+        "shell.commandPalette.noRecordsMatch",
+        shell["commandPalette.noRecordsMatch"],
+      ],
+      [
+        "shell.commandPalette.jumpToAnySectionOr",
+        shell["commandPalette.jumpToAnySectionOr"],
+      ],
+      [
+        "shell.commandPalette.searchRecordsSectionsAndActions",
+        shell["commandPalette.searchRecordsSectionsAndActions"],
+      ],
+      // Collection / Today (§1.2 + R5)
+      [
+        "collection.dashboardScreen.activeIndividualRecords",
+        collection["dashboardScreen.activeIndividualRecords"],
+      ],
+      [
+        "collection.dashboardScreen.activePropagationRecords",
+        collection["dashboardScreen.activePropagationRecords"],
+      ],
+      [
+        "collection.dashboardScreen.activeRecords",
+        collection["dashboardScreen.activeRecords"],
+      ],
+      [
+        "collection.dashboardScreen.collectionWideNotTiedTo",
+        collection["dashboardScreen.collectionWideNotTiedTo"],
+      ],
+      [
+        "collection.dashboardScreen.derivedCountsOfCurrentRecords",
+        collection["dashboardScreen.derivedCountsOfCurrentRecords"],
+      ],
+      [
+        "collection.dashboardSearch.noRecordsMatchThisSearch",
+        collection["dashboardSearch.noRecordsMatchThisSearch"],
+      ],
+      // Bulk (R5)
+      ["bulk.bulkCare.records", bulk["bulkCare.records"]],
+      ["bulk.bulkCare.selectedRecords", bulk["bulkCare.selectedRecords"]],
+      ["bulk.bulkCare.skippedRecords2", bulk["bulkCare.skippedRecords2"]],
+      ["bulk.careApi.records", bulk["careApi.records"]],
+      // Every string in the new record catalogue
+      ...Object.entries(record).map(([k, v]): [string, string] => [
+        `record.${k}`,
+        v,
+      ]),
+    ];
+
+    // Noun uses: "records" (plural), "a record", "the record", "new record", "each record", "record search"
+    const nounRecordPattern =
+      /\b(records|a record|the record|new record|each record|matching record|skipped record|selected record|record search)\b/i;
+
+    for (const [key, value] of inScope) {
+      expect(value, `missing in-scope key ${key}`).toBeDefined();
+      expect(
+        value,
+        `in-scope key ${key} must not use "record" as a noun`,
+      ).not.toMatch(nounRecordPattern);
+    }
+  });
+});

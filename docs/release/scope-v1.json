@@ -217,6 +217,7 @@
     "UX-ENTRY-001": "best-effort",
     "UX-ENTRY-002": "best-effort",
     "QUICK-ADD-001": "best-effort",
+    "ENTRY-FLOW-001": "best-effort",
     "FIELD-CAPTURE-001": "best-effort",
     "FIELD-OUTBOX-001": "best-effort",
     "PHOTO-RESIZE-001": "best-effort",

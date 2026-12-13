@@ -11,15 +11,13 @@ import {
 import { useAuth } from "../auth/context";
 import { isNativeBearerTransport } from "../auth/transport";
 import type { components } from "../api/schema";
+import { useReleaseDocs } from "../settings/releaseDocs";
 import { photosTooLargeForApp } from "./fullExportLimits";
 import { getT } from "../i18n";
 import { importExportCatalog } from "../i18n/catalogs/importExport";
 const t = getT(importExportCatalog);
 
 type FullExportSummary = components["schemas"]["FullExportSummary"];
-
-const BACKUP_GUIDE_URL =
-  "https://github.com/alessandrorossato/florabase/blob/main/docs/operate/backup-restore.md";
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024)
@@ -31,6 +29,8 @@ function formatBytes(bytes: number): string {
 
 /** DATA-EXPORT-001: one ZIP with every collection record as CSV, photos optional. */
 export function FullExportCard() {
+  const { blobBase } = useReleaseDocs();
+  const backupGuideUrl = `${blobBase}/docs/operate/installation.md#paired-backup`;
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
   const authorized =
@@ -164,7 +164,7 @@ export function FullExportCard() {
         {t.rich("fullExportCard.thisIsNotABackup", {
           strong: (chunks) => <strong>{chunks}</strong>,
           a: (chunks) => (
-            <a href={BACKUP_GUIDE_URL} target="_blank" rel="noreferrer">
+            <a href={backupGuideUrl} target="_blank" rel="noopener noreferrer">
               {chunks}
             </a>
           ),

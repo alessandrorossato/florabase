@@ -189,7 +189,8 @@ UX-TODAY-001 supersedes that Today arrangement and every later photo-bench state
 document: see [Today, work first](../archive/DASHBOARD-001/dashboard-001-handoff.md#layout-reversal--ux-today-001).
 Dashboard uses document scrolling and the available workspace width; no independently trapped
 content panels. Its sidebar remains sticky on desktop. The toolbar orders flexible Search,
-Filters, Saved views, Quick add and wraps on mobile. Quick add reuses OverflowMenu; SavedViews
+Filters, and Saved views and wraps on mobile (`ENTRY-FLOW-001` moved global creation into
+`+ Record` / `#/record` and Today's shared choice grid); SavedViews
 can use its optional compact dialog presentation with the same state/routing and CRUD behavior. Mobile uses the existing
 shell navigation, reachable actions and naturally growing rows. Inspect representative old
 Directory, Detail and Schedule screens whenever global base/shell styles change. GLOBAL-VISUAL-001

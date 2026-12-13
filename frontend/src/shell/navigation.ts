@@ -34,6 +34,7 @@ export type Section =
   | "data-sources"
   | "about"
   | "media"
+  | "record"
   | "quick-add"
   | "field-capture"
   | "reference-catalog";
@@ -92,7 +93,7 @@ const overview = (section: WorkspaceHomeId): Destination => ({
 });
 
 const destination = (
-  section: Exclude<Section, WorkspaceHomeId>,
+  section: keyof typeof navigationIcons,
   label: string,
   children?: SubDestination[],
 ): Destination => ({
@@ -231,13 +232,16 @@ export const phoneBarWorkspaces: readonly WorkspaceId[] = [
   "activity",
 ];
 
-/** Pages reached from a create action rather than a menu, with their owning workspace. */
+/** Pages reached from a task entry rather than a menu, with their owning workspace. */
 const workspaceOfTask: Partial<Record<Section, WorkspaceId>> = {
   "reference-catalog": "explore",
-  // MOBILE-UX-001 audit: these highlighted Today although their breadcrumb says Collection.
-  "quick-add": "collection",
   "field-capture": "collection",
 };
+
+/** Sections owned by the "+ Record" action rather than a workspace tab (ENTRY-FLOW-001 R8). */
+export function isRecordSection(section: Section): boolean {
+  return section === "record" || section === "quick-add";
+}
 
 export function workspaceOf(section: Section): Workspace {
   const owner = workspaceOfTask[section];
@@ -252,29 +256,6 @@ export function workspaceOf(section: Section): Workspace {
     ) ?? workspaces[0]
   );
 }
-
-/** The single list of creation entry points; each is an existing create route. */
-export const createActions = [
-  [t("navigation.newSeedLot"), "#/seeds?action=create", "seed"],
-  [t("navigation.newSowing"), "#/sowings?action=create", "sprout"],
-  [t("navigation.newPlant"), "#/plants?action=create&kind=plant", "plant"],
-  [
-    t("navigation.newPlantGroup"),
-    "#/plants?action=create&kind=group",
-    "layers",
-  ],
-  [t("navigation.recordHarvest"), "#/harvests?action=create", "harvest"],
-  [
-    t("navigation.newBotanicalIdentity"),
-    "#/identities?action=create",
-    "flower",
-  ],
-  [t("navigation.newSupplier"), "#/suppliers?action=create", "store"],
-  [t("navigation.newLocation"), "#/locations?action=create", "pin"],
-  [t("navigation.newLocalPlace"), "#/geography?action=create", "globe"],
-  [t("navigation.quickAddPlant"), "#/quick-add", "add"],
-  [t("navigation.fieldCapture"), "#/field-capture", "camera"],
-] as const satisfies readonly (readonly [string, string, IconName])[];
 
 /** Flattened destinations, used by the command palette. */
 export function allDestinations() {

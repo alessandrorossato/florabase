@@ -104,7 +104,10 @@ test("downloads the full export, shows progress and the photo size estimate", as
   expect(screen.getByText("This is not a backup.")).toBeInTheDocument();
   expect(
     screen.getByRole("link", { name: "backup and restore" }),
-  ).toHaveAttribute("href", expect.stringContaining("backup-restore.md"));
+  ).toHaveAttribute(
+    "href",
+    expect.stringContaining("docs/operate/installation.md#paired-backup"),
+  );
   expect(paths.some((path) => path.endsWith("/exports/full/summary"))).toBe(
     false,
   );

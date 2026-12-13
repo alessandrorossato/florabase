@@ -144,28 +144,14 @@ test("Dashboard keeps its counts, actions, and chronological Event context", asy
       within(snapshot).getByRole("link", { name: `${name}: ${count}` }),
     ).toBeInTheDocument();
   }
-  const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "New record" }));
-  const actions = screen.getByRole("navigation", { name: "Create" });
-  expect(within(actions).getAllByRole("link")).toHaveLength(11);
-  for (const [name, href] of [
-    ["New seed lot", "#/seeds?action=create"],
-    ["New sowing", "#/sowings?action=create"],
-    ["New plant", "#/plants?action=create&kind=plant"],
-    ["New plant group", "#/plants?action=create&kind=group"],
-    ["Record harvest", "#/harvests?action=create"],
-    ["New botanical identity", "#/identities?action=create"],
-    ["New supplier", "#/suppliers?action=create"],
-    ["New location", "#/locations?action=create"],
-    ["New local place", "#/geography?action=create"],
-    ["Quick add plant", "#/quick-add"],
-  ]) {
-    expect(within(actions).getByRole("link", { name })).toHaveAttribute(
-      "href",
-      href,
-    );
-  }
-  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("button", { name: "New record" })).toBeNull();
+  const recordGrid = screen.getByRole("list", { name: "Record choices" });
+  expect(
+    within(recordGrid).getByRole("link", { name: "I got seeds" }),
+  ).toHaveAttribute("href", "#/record?flow=got-seeds");
+  expect(
+    within(recordGrid).getByRole("link", { name: "I got a plant" }),
+  ).toHaveAttribute("href", "#/record?flow=got-plant");
   const activity = screen.getByRole("region", { name: "Recent activity" });
   expect(
     within(activity).getByRole("link", { name: "Open Journal" }),
@@ -197,7 +183,8 @@ test("Dashboard identity and all search tools share the PageHeader grammar", asy
   );
   expect(tools.getByRole("button", { name: "Filters" })).toBeVisible();
   expect(tools.getByRole("button", { name: "Saved views" })).toBeVisible();
-  expect(screen.getByRole("button", { name: "New record" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "New record" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Quick add plant" })).toBeNull();
   expect(search.closest(".page-tools")).toBeInTheDocument();
 });
 
@@ -246,28 +233,7 @@ test("Dashboard search replaces overview, groups results, and restores the norma
     await screen.findByRole("heading", { name: "Collection snapshot" }),
   ).toBeInTheDocument();
   expect(screen.queryByRole("navigation", { name: "Create" })).toBeNull();
-  await user.click(screen.getByRole("button", { name: "New record" }));
-  const quickActions = screen.getByRole("navigation", {
-    name: "Create",
-  });
-  for (const [name, href] of [
-    ["New seed lot", "#/seeds?action=create"],
-    ["New sowing", "#/sowings?action=create"],
-    ["New plant", "#/plants?action=create&kind=plant"],
-    ["New plant group", "#/plants?action=create&kind=group"],
-    ["Record harvest", "#/harvests?action=create"],
-    ["New botanical identity", "#/identities?action=create"],
-    ["New supplier", "#/suppliers?action=create"],
-    ["New location", "#/locations?action=create"],
-    ["New local place", "#/geography?action=create"],
-  ]) {
-    expect(within(quickActions).getByRole("link", { name })).toHaveAttribute(
-      "href",
-      href,
-    );
-  }
   expect(screen.queryByRole("link", { name: "Browse Plants" })).toBeNull();
-  await user.keyboard("{Escape}");
   await user.type(
     screen.getByRole("searchbox", { name: "Search your collection" }),
     "acmella",
@@ -350,7 +316,7 @@ test("filters work without query text and active chips can be removed", async ()
   expect(window.location.hash).toContain("kind=plant");
   expect(window.location.hash).toContain("lifecycle=active");
   expect(
-    await screen.findByText("No records match this search and its filters."),
+    await screen.findByText("No items match this search and its filters."),
   ).toBeInTheDocument();
   expect(calls.some((path) => path.includes("kind=plant"))).toBe(true);
   const storedHash = window.location.hash;
@@ -358,7 +324,7 @@ test("filters work without query text and active chips can be removed", async ()
   window.history.replaceState(null, "", storedHash);
   render(<App />);
   expect(
-    await screen.findByText("No records match this search and its filters."),
+    await screen.findByText("No items match this search and its filters."),
   ).toBeInTheDocument();
   expect(
     calls.some(
@@ -625,7 +591,7 @@ test("Harvest kind offers occurrence year and restores mixed kinds through brows
     ).toBe(true);
   });
   expect(
-    await screen.findByText("No records match this search and its filters."),
+    await screen.findByText("No items match this search and its filters."),
   ).toBeInTheDocument();
   await user.click(within(panel).getByRole("checkbox", { name: "Media" }));
   expect(window.location.hash).toContain("kind=harvest&kind=media_asset");
@@ -803,28 +769,10 @@ test("Today toolbar keeps compact controls and the Workbench New menu supports k
   expect(
     screen.queryByRole("heading", { name: "Record in your collection" }),
   ).toBeNull();
-  const trigger = screen.getByRole("button", { name: "New record" });
-  trigger.focus();
-  await user.keyboard("{ArrowDown}");
-  const menu = await screen.findByRole("group", { name: "New record menu" });
-  await waitFor(() => {
-    expect(
-      within(menu).getByRole("link", { name: "New seed lot" }),
-    ).toHaveFocus();
-  });
-  await user.keyboard("{End}");
-  expect(
-    within(menu).getByRole("link", { name: "Field capture" }),
-  ).toHaveFocus();
-  await user.keyboard("{Escape}");
-  expect(screen.queryByRole("group", { name: "New record menu" })).toBeNull();
-  expect(trigger).toHaveFocus();
-  await user.click(trigger);
-  await user.click(screen.getByRole("heading", { name: "Today" }));
-  expect(screen.queryByRole("group", { name: "New record menu" })).toBeNull();
-  await waitFor(() => {
-    expect(trigger).toHaveFocus();
-  });
+  expect(screen.queryByRole("button", { name: "New record" })).toBeNull();
+  const record = screen.getAllByRole("button", { name: "Record" })[0];
+  await user.click(record);
+  expect(window.location.hash).toBe("#/record");
 });
 
 test("filter drawer retains applied state on Escape and backdrop dismissal, and resets filters without clearing search", async () => {

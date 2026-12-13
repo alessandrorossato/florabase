@@ -6,6 +6,7 @@ import {
   type CommonNameDraft,
   nextCommonNameDraftId,
 } from "./names";
+import "./common-names-field.css";
 
 const t = getT(botanicalIdentitiesCatalog);
 
@@ -110,14 +111,9 @@ export function CommonNamesField({
         <span className="common-names-field__label">
           {t("commonNames.label")}
         </span>
-        <button
-          type="button"
-          className="ghost small"
-          onClick={addRow}
-          disabled={disabled}
-        >
-          {t("commonNames.add")}
-        </button>
+        <p className="field-help common-names-field__help">
+          {t("commonNames.emptyHint")}
+        </p>
       </div>
       <ul className="common-names-list">
         {rows.map((row, index) => (
@@ -180,7 +176,7 @@ export function CommonNamesField({
             </select>
             <button
               type="button"
-              className={`ghost small common-names-row__star${row.is_preferred ? " is-preferred" : ""}`}
+              className={`button--secondary common-names-row__preferred${row.is_preferred ? " is-preferred" : ""}`}
               aria-pressed={row.is_preferred}
               aria-label={t("commonNames.preferredAriaLabel", {
                 index: index + 1,
@@ -191,12 +187,12 @@ export function CommonNamesField({
                 togglePreferred(row.id);
               }}
             >
-              {row.is_preferred ? "★" : "☆"}
+              {t("commonNames.preferred")}
             </button>
             {value.length > 0 && (
               <button
                 type="button"
-                className="ghost small"
+                className="button--quiet common-names-row__remove"
                 aria-label={t("commonNames.removeAriaLabel", {
                   index: index + 1,
                 })}
@@ -211,9 +207,16 @@ export function CommonNamesField({
           </li>
         ))}
       </ul>
-      {value.length === 0 && (
-        <p className="field-hint">{t("commonNames.emptyHint")}</p>
-      )}
+      <div className="common-names-field__actions">
+        <button
+          type="button"
+          className="button--secondary common-names-field__add"
+          onClick={addRow}
+          disabled={disabled}
+        >
+          {t("commonNames.add")}
+        </button>
+      </div>
     </div>
   );
 }

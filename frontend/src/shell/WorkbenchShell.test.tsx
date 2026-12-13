@@ -169,20 +169,35 @@ test("sub-destinations, not their parent, are current on their own view", () => 
   ).not.toHaveAttribute("aria-current");
 });
 
-test("the New menu lists every creation route", async () => {
+test("the removed panel New menu is absent and + Record / N open #/record (ENTRY-FLOW-001)", async () => {
   const user = userEvent.setup();
   const { onNavigate } = renderShell();
-  await user.click(screen.getByRole("button", { name: "New record" }));
-  const create = screen.getByRole("navigation", { name: "Create" });
-  expect(within(create).getAllByRole("link")).toHaveLength(11);
-  expect(
-    within(create).getByRole("link", { name: "Field capture" }),
-  ).toHaveAttribute("href", "#/field-capture");
-  expect(
-    within(create).getByRole("link", { name: "Quick add plant" }),
-  ).toHaveAttribute("href", "#/quick-add");
-  await user.click(within(create).getByRole("link", { name: "New sowing" }));
-  expect(onNavigate).toHaveBeenCalledWith("#/sowings?action=create");
+  expect(screen.queryByRole("button", { name: "New record" })).toBeNull();
+  const railRecord = screen.getAllByRole("button", { name: "Record" })[0];
+  await user.click(railRecord);
+  expect(onNavigate).toHaveBeenCalledWith("#/record");
+  onNavigate.mockClear();
+
+  await user.keyboard("n");
+  expect(onNavigate).toHaveBeenCalledWith("#/record");
+  onNavigate.mockClear();
+
+  // Ignored inside contenteditable and aria-modal="true" (R7).
+  const editable = document.createElement("div");
+  editable.setAttribute("contenteditable", "true");
+  editable.tabIndex = 0;
+  document.body.append(editable);
+  editable.focus();
+  await user.keyboard("n");
+  expect(onNavigate).not.toHaveBeenCalled();
+  editable.remove();
+
+  const modal = document.createElement("div");
+  modal.setAttribute("aria-modal", "true");
+  document.body.append(modal);
+  await user.keyboard("n");
+  expect(onNavigate).not.toHaveBeenCalled();
+  modal.remove();
 });
 
 test("Ctrl+K opens the palette; sections and actions need no network", async () => {
@@ -194,15 +209,15 @@ test("Ctrl+K opens the palette; sections and actions need no network", async () 
   await user.keyboard("{Control>}k{/Control}");
   const dialog = screen.getByRole("dialog", { name: "Search and commands" });
   const input = within(dialog).getByRole("combobox", {
-    name: "Search records, sections and actions",
+    name: "Search your collection, sections and actions",
   });
   expect(input).toHaveFocus();
   expect(within(dialog).getByRole("option", { name: /Orders/ })).toBeVisible();
   expect(
-    within(dialog).getByRole("option", { name: /New seed lot/ }),
+    within(dialog).getByRole("option", { name: /I got seeds/ }),
   ).toBeVisible();
   expect(dialog).toHaveTextContent(
-    "Jump to any section or start a new record.",
+    "Jump to any section or record something new.",
   );
   await user.type(input, "ord");
   const first = within(dialog).getAllByRole("option")[0];
@@ -217,7 +232,7 @@ test("Ctrl+K opens the palette; sections and actions need no network", async () 
   });
 });
 
-test("palette record search shows loading, results, keyboard choice and full search", async () => {
+test("palette record search shows loading, results, keyboard choice, exact Record ranking and full search", async () => {
   const fetch = vi.fn((path: string) =>
     Promise.resolve(
       new Response(
@@ -237,13 +252,13 @@ test("palette record search shows loading, results, keyboard choice and full sea
   const dialog = screen.getByRole("dialog", { name: "Search and commands" });
   await user.type(within(dialog).getByRole("combobox"), "basil");
   expect(within(dialog).getByRole("status")).toHaveTextContent(
-    "Searching records…",
+    "Searching your collection…",
   );
   expect(
     await within(dialog).findByRole("option", { name: /Basil counted packet/ }),
   ).toHaveTextContent("Seed lot · Ocimum basilicum");
   expect(within(dialog).getByRole("status")).toHaveTextContent(
-    "2 matching records.",
+    "2 matching items.",
   );
   expect(fetch).toHaveBeenCalledWith(
     "/api/v1/search?q=basil&limit=5",
@@ -261,6 +276,27 @@ test("palette record search shows loading, results, keyboard choice and full sea
   );
 });
 
+test("palette exact Record label match ranks above collection search hits (Q5)", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() =>
+      Promise.resolve(
+        new Response(JSON.stringify(searchResponse("I got seeds")), {
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    ),
+  );
+  const user = userEvent.setup();
+  renderShell();
+  await user.click(screen.getByRole("button", { name: "Search" }));
+  const dialog = screen.getByRole("dialog", { name: "Search and commands" });
+  await user.type(within(dialog).getByRole("combobox"), "I got seeds");
+  await within(dialog).findByRole("option", { name: /Basil counted packet/ });
+  const options = within(dialog).getAllByRole("option");
+  expect(options[0]).toHaveTextContent("I got seeds");
+});
+
 test("palette search failure keeps sections and actions usable", async () => {
   vi.stubGlobal(
     "fetch",
@@ -273,7 +309,7 @@ test("palette search failure keeps sections and actions usable", async () => {
   await user.type(within(dialog).getByRole("combobox"), "seed");
   expect(
     await within(dialog).findByText(
-      "Record search is unavailable right now. Sections and actions still work.",
+      "Collection search is unavailable right now. Sections and actions still work.",
     ),
   ).toBeInTheDocument();
   expect(within(dialog).getByRole("option", { name: /Seeds/ })).toBeVisible();
@@ -361,27 +397,51 @@ test("phone bar: Today, Collection, Record, Activity and More; More holds the re
   expect(screen.queryByRole("dialog", { name: "More" })).toBeNull();
 });
 
-test("the phone header has Search and Scan; on the web Scan opens the Record sheet", async () => {
+test("the phone header has Search and Scan; on the web Scan opens #/record?flow=scan-label (R6)", async () => {
   const user = userEvent.setup();
-  renderShell();
+  const { onNavigate } = renderShell();
   const header = screen.getByRole("complementary", {
     name: "Application sidebar",
   });
   await user.click(within(header).getByRole("button", { name: "Scan label" }));
-  expect(screen.getByRole("dialog", { name: "Record" })).toBeInTheDocument();
+  expect(onNavigate).toHaveBeenCalledWith("#/record?flow=scan-label");
 });
 
-test("quick add and field capture belong to Collection, not Today", () => {
-  renderShell({ section: "quick-add", hash: "#/quick-add" });
+test("#/record and #/quick-add highlight + Record (not Collection or Today), while field capture belongs to Collection (R8)", () => {
+  const { unmount } = renderShell({ section: "record", hash: "#/record" });
   const mobile = screen.getByRole("navigation", {
     name: "Mobile primary navigation",
   });
   expect(
-    within(mobile).getByRole("button", { name: "Collection" }),
+    within(mobile).getByRole("button", { name: "Record" }),
   ).toHaveAttribute("aria-current", "page");
+  expect(
+    within(mobile).getByRole("button", { name: "Collection" }),
+  ).not.toHaveAttribute("aria-current");
   expect(
     within(mobile).getByRole("button", { name: "Today" }),
   ).not.toHaveAttribute("aria-current");
+  unmount();
+
+  const quickAdd = renderShell({ section: "quick-add", hash: "#/quick-add" });
+  const qaMobile = screen.getByRole("navigation", {
+    name: "Mobile primary navigation",
+  });
+  expect(
+    within(qaMobile).getByRole("button", { name: "Record" }),
+  ).toHaveAttribute("aria-current", "page");
+  expect(
+    within(qaMobile).getByRole("button", { name: "Collection" }),
+  ).not.toHaveAttribute("aria-current");
+  quickAdd.unmount();
+
+  renderShell({ section: "field-capture", hash: "#/field-capture" });
+  const fcMobile = screen.getByRole("navigation", {
+    name: "Mobile primary navigation",
+  });
+  expect(
+    within(fcMobile).getByRole("button", { name: "Collection" }),
+  ).toHaveAttribute("aria-current", "page");
 });
 
 test("Today and record pages drop the phone section strip; directories keep it", () => {

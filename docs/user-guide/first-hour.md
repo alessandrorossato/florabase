@@ -23,9 +23,9 @@ that group, and reverse an operation.
      **Sowings**, and **Botanical identities**.
    - **To review** lists helpful follow-up checks (all `0` at the start) and links to **Sowings**,
      **Seeds**, and **Botanical identities**.
-4. To create your first record, either click **Botanical identities** at the bottom of **To review**,
-   click **+ New** → **New botanical identity** at the top of the left navigation panel, or select
-   **Explore** → **Botanical identities** in the left rail.
+4. To create your first item, click **+ Record** (or press `N`) and pick **Just add a species**,
+   click **Botanical identities** at the bottom of **To review**, or select **Explore** →
+   **Botanical identities** in the left rail.
 
 <!-- TODO(DOC-04 screenshot): Today screen on a fresh database, zero state, highlight Collection snapshot, To review and + New menu -->
 
@@ -35,8 +35,8 @@ Every packet of seeds or living plant in your collection refers to a **Botanical
 
 ### Create the botanical identity
 
-1. In **Explore** → **Botanical identities**, click **New botanical identity** (or choose **+ New** →
-   **New botanical identity** from the left panel).
+1. In **Explore** → **Botanical identities**, click **New botanical identity** (or choose
+   **+ Record** → **Just add a species**).
 2. In the **Create a botanical identity** dialog, fill in the **Botanical name** section:
    - **Scientific name** (required): enter the botanical name, for example `Solanum lycopersicum`.
    - **Cultivar** (optional): enter a cultivar name without quotation marks, for example
@@ -94,7 +94,7 @@ quantities](concepts.md#partial-and-unknown-dates-and-approximate-quantities)).
 ### Create a supplier
 
 1. In the left rail, select **Sourcing** → **Suppliers**, then click **New supplier** (or use
-   **+ New** → **New supplier**).
+   **+ Record** → **A new supplier / order**).
 2. On the **Essentials** tab of the **Add supplier** dialog:
    - Enter the supplier **Name** (required), for example `Alpine Seed Exchange`.
    - Select the **Kind** (required): `Seller`, `Nursery`, `Supermarket`, `Person`, `Exchange`, or

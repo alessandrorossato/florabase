@@ -176,11 +176,8 @@ test("Dashboard is the default workspace with Workbench workspaces and mobile wo
   expect(
     within(snapshot).getByRole("link", { name: /Plant groups.*3/ }),
   ).toHaveAttribute("href", "#/plants?type=group");
-  await user.click(screen.getByRole("button", { name: "New record" }));
-  expect(screen.getByRole("navigation", { name: "Create" })).toHaveTextContent(
-    "New seed lot",
-  );
-  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("button", { name: "New record" })).toBeNull();
+  expect(within(mobile).getByRole("button", { name: "Record" })).toBeVisible();
   await user.click(within(mobile).getByRole("button", { name: "Activity" }));
   expect(window.location.hash).toBe("#/activity");
   expect(
