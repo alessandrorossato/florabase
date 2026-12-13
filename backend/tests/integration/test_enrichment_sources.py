@@ -186,14 +186,37 @@ def test_exclusion_and_switches_are_respected(
 
     status, _, sources = request("GET", "/api/v1/enrichment-sources", headers=read)
     assert status == 200
-    assert [item["key"] for item in sources] == ["wfo", "wcvp"]
-    assert all(item["enabled"] and item["availability"] == "ready" for item in sources)
+    assert [item["key"] for item in sources] == [
+        "wfo",
+        "wcvp",
+        "gbif",
+        "wikidata",
+        "wikipedia",
+        "commons",
+    ]
+    assert all(
+        item["enabled"] and item["availability"] == "ready"
+        for item in sources
+        if item["kind"] == "local"
+    )
+    assert all(
+        item["enabled"] and item["availability"] == "online_disabled"
+        for item in sources
+        if item["kind"] == "online"
+    )
 
     status, _, sources = request(
         "PUT", "/api/v1/enrichment-sources/wcvp", body={"enabled": False}, headers=write
     )
     assert status == 200
-    assert {item["key"]: item["enabled"] for item in sources} == {"wfo": True, "wcvp": False}
+    assert {item["key"]: item["enabled"] for item in sources} == {
+        "wfo": True,
+        "wcvp": False,
+        "gbif": True,
+        "wikidata": True,
+        "wikipedia": True,
+        "commons": True,
+    }
     status, _, _ = request(
         "PUT", "/api/v1/enrichment-sources/nope", body={"enabled": False}, headers=write
     )

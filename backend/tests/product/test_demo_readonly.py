@@ -204,6 +204,7 @@ def test_demo_readonly_neutral_session_empty_devices_and_thumbnail_headers(tmp_p
             "owner": False,
             "canonical_origin": "https://demo.example.org",
             "demo_readonly": True,
+            "online_enrichment_prompt_needed": False,
         }
         assert "golden-owner" not in session.text
 

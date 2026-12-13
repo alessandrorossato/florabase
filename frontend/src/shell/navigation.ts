@@ -17,6 +17,7 @@ export type Section =
   | "history"
   | "schedule"
   | "taxonomy"
+  | "enrichment"
   | "lineage"
   | "identities"
   | "suppliers"
@@ -159,6 +160,7 @@ export const workspaces: Workspace[] = [
       overview("explore"),
       destination("identities", t("navigation.botanicalIdentities")),
       destination("taxonomy", t("navigation.taxonomy")),
+      destination("enrichment", t("navigation.enrichment")),
       destination("lineage", t("navigation.lineage")),
       destination("media", t("navigation.media")),
       destination("geography", t("navigation.geography"), [

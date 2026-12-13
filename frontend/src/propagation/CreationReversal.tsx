@@ -91,6 +91,23 @@ export function CreationReversal({
   const [completed, setCompleted] = useState(false);
   const submitting = useRef(false);
   const feedback = useRef<HTMLParagraphElement>(null);
+  const targetKey = `${kind}:${id}`;
+  const [lastTargetKey, setLastTargetKey] = useState(targetKey);
+  if (lastTargetKey !== targetKey) {
+    setLastTargetKey(targetKey);
+    setUncontrolledOpen(false);
+    setEligibility(null);
+    setAttempt(0);
+    setError("");
+    setPending(false);
+    setConfirmed(false);
+    setCompleted(false);
+  }
+  const activeTarget = useRef(targetKey);
+  useEffect(() => {
+    activeTarget.current = targetKey;
+    submitting.current = false;
+  }, [targetKey]);
   const url = `/api/v1/${paths[kind]}/${encodeURIComponent(id)}`;
   useEffect(() => {
     if (!authorized || !open || lifecycle === "reversed" || completed) return;
@@ -144,6 +161,7 @@ export function CreationReversal({
     )
       return;
     if (eligibility.status === "confirmation_required" && !confirmed) return;
+    const submittedTarget = targetKey;
     submitting.current = true;
     setPending(true);
     setError("");
@@ -160,10 +178,12 @@ export function CreationReversal({
           body: JSON.stringify({ confirm_retained_observations: confirmed }),
         },
       );
+      if (activeTarget.current !== submittedTarget) return;
       setCompleted(true);
       onReversed(result);
       window.setTimeout(() => feedback.current?.focus(), 0);
     } catch (error: unknown) {
+      if (activeTarget.current !== submittedTarget) return;
       if (isExpectedAuthCancellation(error)) return;
       if (error instanceof ApiError && error.status === 401) sessionExpired();
       else {
@@ -175,8 +195,10 @@ export function CreationReversal({
         setEligibility(null);
       }
     } finally {
-      submitting.current = false;
-      setPending(false);
+      if (activeTarget.current === submittedTarget) {
+        submitting.current = false;
+        setPending(false);
+      }
     }
   }
 

@@ -9,9 +9,15 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AuthContext } from "../auth/context";
 import { acquireTestAuth } from "../test/auth";
-import type { IdentitySource, IdentitySources, SourceSetting } from "./api";
+import type {
+  IdentitySource,
+  IdentitySources,
+  OnlineEnrichmentSettings,
+  SourceSetting,
+} from "./api";
 import { AutomaticSourcesPanel } from "./AutomaticSourcesPanel";
 import { IdentitySourcesPanel } from "./IdentitySourcesPanel";
+import { OnlineEnrichmentPromptLayer } from "./OnlineEnrichmentPromptLayer";
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -40,18 +46,32 @@ const setting = (overrides: Partial<SourceSetting> = {}): SourceSetting => ({
 const state = (overrides: Partial<IdentitySource> = {}): IdentitySource => ({
   ...setting(),
   excluded: false,
+  pending: false,
   status: null,
   reason_code: null,
   reason: null,
   checked_at: null,
+  photo_suggestion: null,
+  media_asset_id: null,
   ...overrides,
 });
 
-async function renderWithAuth(ui: React.ReactElement) {
+async function renderWithAuth(
+  ui: React.ReactElement,
+  sessionOverrides: Partial<{
+    owner: boolean;
+    demo_readonly: boolean;
+    online_enrichment_prompt_needed: boolean;
+  }> = {},
+) {
   const acquired = await acquireTestAuth({
     session: {
       display_name: "Owner",
       canonical_origin: "https://flora.example",
+      owner: true,
+      demo_readonly: false,
+      online_enrichment_prompt_needed: false,
+      ...sessionOverrides,
     },
     csrfToken: "csrf-test-token",
   });
@@ -73,6 +93,7 @@ describe("IdentitySourcesPanel", () => {
     const initial: IdentitySources = {
       identity_id: "id-1",
       species_level: true,
+      online_pending: false,
       sources: [
         state({
           status: "needs_review",
@@ -154,6 +175,252 @@ describe("IdentitySourcesPanel", () => {
     );
   });
 
+  it("shows Checking… for pending online sources, and supports Commons photo accept and dismiss", async () => {
+    const user = userEvent.setup();
+    const suggestion = {
+      file_title: "File:Acer palmatum.jpg",
+      image_url:
+        "https://upload.wikimedia.org/wikipedia/commons/a/a1/Acer_palmatum.jpg",
+      file_page_url:
+        "https://commons.wikimedia.org/wiki/File:Acer_palmatum.jpg",
+      thumbnail_url:
+        "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/Acer_palmatum.jpg/320px-Acer_palmatum.jpg",
+      author: "Jane Botanist",
+      licence_label: "CC BY-SA 4.0",
+      licence_url: "https://creativecommons.org/licenses/by-sa/4.0/",
+      attribution: "Jane Botanist · CC BY-SA 4.0 · Wikimedia Commons",
+    };
+    const initial: IdentitySources = {
+      identity_id: "id-1",
+      species_level: false,
+      online_pending: false,
+      sources: [
+        state({
+          key: "gbif",
+          kind: "online",
+          fills: ["occurrence"],
+          availability: "ready",
+          pending: true,
+          status: null,
+        }),
+        state({
+          key: "commons",
+          kind: "online",
+          fills: ["photo"],
+          availability: "ready",
+          status: "needs_review",
+          reason_code: "photo_suggestion",
+          reason:
+            "A photo suggestion from Wikimedia Commons is ready to review.",
+          photo_suggestion: suggestion,
+        }),
+      ],
+    };
+    const afterAccept: IdentitySources = {
+      ...initial,
+      sources: [
+        initial.sources[0],
+        state({
+          key: "commons",
+          kind: "online",
+          fills: ["photo"],
+          availability: "ready",
+          status: "linked",
+          reason_code: "photo_added",
+          media_asset_id: "asset-42",
+        }),
+      ],
+    };
+    const calls: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = urlOf(input);
+      calls.push(`${init?.method ?? "GET"} ${url}`);
+      if (url.endsWith("/commons/accept")) {
+        return Promise.resolve(jsonResponse(afterAccept));
+      }
+      if (url.endsWith("/media-assets/asset-42/save-local-copy")) {
+        return Promise.resolve(jsonResponse({ id: "asset-42" }));
+      }
+      return Promise.resolve(jsonResponse(initial));
+    });
+    const onChanged = vi.fn();
+    await renderWithAuth(
+      <IdentitySourcesPanel
+        identityId="id-1"
+        csrfToken="csrf-test-token"
+        onChanged={onChanged}
+      />,
+    );
+
+    expect(await screen.findByText("Checking…")).toBeInTheDocument();
+    expect(screen.getByText("Author: Jane Botanist")).toBeInTheDocument();
+    expect(screen.getByText("Licence: CC BY-SA 4.0")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Add as photo" }));
+    expect(
+      await screen.findByText("Photo added as cover image."),
+    ).toBeInTheDocument();
+    expect(calls).toContain(
+      "POST /api/v1/botanical-identities/id-1/enrichment-sources/commons/accept",
+    );
+    expect(calls).toContain(
+      "POST /api/v1/media-assets/asset-42/save-local-copy",
+    );
+    expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it("dismisses a Commons photo suggestion", async () => {
+    const user = userEvent.setup();
+    const initial: IdentitySources = {
+      identity_id: "id-1",
+      species_level: false,
+      online_pending: false,
+      sources: [
+        state({
+          key: "commons",
+          kind: "online",
+          fills: ["photo"],
+          availability: "ready",
+          status: "needs_review",
+          reason_code: "photo_suggestion",
+          photo_suggestion: {
+            file_title: "File:Sample.jpg",
+            image_url: "https://upload.wikimedia.org/sample.jpg",
+            file_page_url: "https://commons.wikimedia.org/wiki/File:Sample.jpg",
+            thumbnail_url: null,
+            author: "Jane",
+            licence_label: "CC0",
+            licence_url: null,
+            attribution: "Jane · CC0 · Wikimedia Commons",
+          },
+        }),
+      ],
+    };
+    const afterDismiss: IdentitySources = {
+      ...initial,
+      sources: [
+        state({
+          key: "commons",
+          kind: "online",
+          fills: ["photo"],
+          availability: "ready",
+          status: null,
+          reason_code: "photo_dismissed",
+          photo_suggestion: null,
+        }),
+      ],
+    };
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = urlOf(input);
+      if (url.endsWith("/commons/dismiss")) {
+        return Promise.resolve(jsonResponse(afterDismiss));
+      }
+      return Promise.resolve(jsonResponse(initial));
+    });
+    await renderWithAuth(
+      <IdentitySourcesPanel
+        identityId="id-1"
+        csrfToken="csrf-test-token"
+        onChanged={vi.fn()}
+      />,
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Dismiss" }));
+    expect(await screen.findByText("Dismissed")).toBeInTheDocument();
+    expect(screen.queryByText("Checking…")).not.toBeInTheDocument();
+  });
+
+  it("shows Not run yet instead of Checking… for a never-run identity when online sources are on", async () => {
+    const neverRun: IdentitySources = {
+      identity_id: "id-1",
+      species_level: false,
+      online_pending: false,
+      sources: [
+        state({
+          key: "gbif",
+          kind: "online",
+          fills: ["occurrence"],
+          availability: "ready",
+          pending: false,
+          status: null,
+        }),
+      ],
+    };
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(jsonResponse(neverRun));
+    await renderWithAuth(
+      <IdentitySourcesPanel
+        identityId="id-1"
+        csrfToken="csrf-test-token"
+        onChanged={vi.fn()}
+      />,
+    );
+    expect(await screen.findByText("Not run yet")).toBeInTheDocument();
+    expect(screen.queryByText("Checking…")).not.toBeInTheDocument();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the 409 conflict message when a cover photo already exists", async () => {
+    const user = userEvent.setup();
+    const initial: IdentitySources = {
+      identity_id: "id-1",
+      species_level: false,
+      online_pending: false,
+      sources: [
+        state({
+          key: "commons",
+          kind: "online",
+          fills: ["photo"],
+          availability: "ready",
+          status: "needs_review",
+          reason_code: "photo_suggestion",
+          photo_suggestion: {
+            file_title: "File:Sample.jpg",
+            image_url: "https://upload.wikimedia.org/sample.jpg",
+            file_page_url: "https://commons.wikimedia.org/wiki/File:Sample.jpg",
+            thumbnail_url: null,
+            author: "Jane",
+            licence_label: "CC0",
+            licence_url: null,
+            attribution: "Jane · CC0 · Wikimedia Commons",
+          },
+        }),
+      ],
+    };
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = urlOf(input);
+      if (url.endsWith("/commons/accept")) {
+        return Promise.resolve(
+          jsonResponse(
+            {
+              detail: {
+                code: "photo_suggestion_conflict",
+                message: "This botanical identity already has a cover photo.",
+              },
+            },
+            409,
+          ),
+        );
+      }
+      return Promise.resolve(jsonResponse(initial));
+    });
+    await renderWithAuth(
+      <IdentitySourcesPanel
+        identityId="id-1"
+        csrfToken="csrf-test-token"
+        onChanged={vi.fn()}
+      />,
+    );
+
+    await user.click(
+      await screen.findByRole("button", { name: "Add as photo" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This botanical identity already has a cover photo.",
+    );
+  });
+
   it("reports a failed load", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(() =>
       Promise.resolve(jsonResponse({}, 500)),
@@ -177,25 +444,59 @@ describe("AutomaticSourcesPanel", () => {
     vi.restoreAllMocks();
   });
 
-  it("switches a source off and explains a missing dataset", async () => {
+  it("switches a source off, toggles online enrichment, and saves languages", async () => {
     const user = userEvent.setup();
-    const sources = [
+    let onlineSettings: OnlineEnrichmentSettings = {
+      enabled: false,
+      prompted_at: null,
+      languages: ["en"],
+    };
+    let sources: SourceSetting[] = [
       setting(),
       setting({
         key: "wcvp",
         fills: ["native_range", "profile"],
         availability: "dataset_missing",
       }),
+      setting({
+        key: "gbif",
+        kind: "online",
+        fills: ["occurrence"],
+        availability: "online_disabled",
+      }),
     ];
     vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
-      if (init?.method === "PUT") {
-        expect(urlOf(input)).toContain("/api/v1/enrichment-sources/wcvp");
+      const url = urlOf(input);
+      if (url.endsWith("/api/v1/enrichment-sources/online")) {
+        if (init?.method === "PUT") {
+          const body = JSON.parse(
+            typeof init.body === "string" ? init.body : "{}",
+          ) as { enabled?: boolean; languages?: string[] };
+          onlineSettings = {
+            enabled: body.enabled ?? onlineSettings.enabled,
+            prompted_at: "2026-12-13T08:00:00Z",
+            languages: body.languages ?? onlineSettings.languages,
+          };
+          if (onlineSettings.enabled) {
+            sources = sources.map((s) =>
+              s.kind === "online" ? { ...s, availability: "ready" } : s,
+            );
+          }
+          return Promise.resolve(jsonResponse(onlineSettings));
+        }
+        return Promise.resolve(jsonResponse(onlineSettings));
+      }
+      if (
+        init?.method === "PUT" &&
+        url.includes("/api/v1/enrichment-sources/wcvp")
+      ) {
         expect(
           JSON.parse(typeof init.body === "string" ? init.body : ""),
         ).toEqual({ enabled: false });
-        return Promise.resolve(
-          jsonResponse([sources[0], { ...sources[1], enabled: false }]),
+        sources = sources.map((s) =>
+          s.key === "wcvp" ? { ...s, enabled: false } : s,
         );
+        return Promise.resolve(jsonResponse(sources));
       }
       return Promise.resolve(jsonResponse(sources));
     });
@@ -208,23 +509,170 @@ describe("AutomaticSourcesPanel", () => {
         /Dataset not loaded\. Load the dataset in Reference data first\./,
       ),
     ).toBeInTheDocument();
+    expect(screen.getByText(/Online sources are off\./)).toBeInTheDocument();
     await user.click(wcvp);
     await waitFor(() => {
       expect(
         screen.getByLabelText("Run Kew WCVP automatically"),
       ).not.toBeChecked();
     });
+
+    const onlineToggle = screen.getByLabelText(
+      "Enable online enrichment sources",
+    );
+    expect(onlineToggle).not.toBeChecked();
+    await user.click(onlineToggle);
+    await waitFor(() => {
+      expect(
+        screen.getByLabelText("Enable online enrichment sources"),
+      ).toBeChecked();
+    });
+
+    const langInput = screen.getByLabelText("Online enrichment languages");
+    await user.clear(langInput);
+    await user.type(langInput, "invalid-code");
+    await user.click(screen.getByRole("button", { name: "Save languages" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /2- or 3-letter language codes/,
+    );
+
+    await user.clear(langInput);
+    await user.type(langInput, "en, it, de");
+    await user.click(screen.getByRole("button", { name: "Save languages" }));
+    expect(
+      await screen.findByText("Online enrichment languages saved."),
+    ).toBeInTheDocument();
   });
 
   it("keeps switches read-only in the demo", async () => {
-    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
-      Promise.resolve(jsonResponse([setting()])),
-    );
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      if (urlOf(input).endsWith("/online")) {
+        return Promise.resolve(
+          jsonResponse({
+            enabled: false,
+            prompted_at: null,
+            languages: ["en"],
+          }),
+        );
+      }
+      return Promise.resolve(jsonResponse([setting()]));
+    });
     await renderWithAuth(<AutomaticSourcesPanel readOnly />);
     expect(
       await screen.findByLabelText(
         "Run World Flora Online (WFO) automatically",
       ),
     ).toBeDisabled();
+    expect(
+      screen.getByLabelText("Enable online enrichment sources"),
+    ).toBeDisabled();
+  });
+});
+
+describe("OnlineEnrichmentPromptLayer", () => {
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it("shows once to the owner and posts Turn on or Not now", async () => {
+    const user = userEvent.setup();
+    const answers: { enabled: boolean }[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      expect(urlOf(input)).toContain(
+        "/api/v1/enrichment-sources/online/prompt",
+      );
+      const parsed = JSON.parse(
+        typeof init?.body === "string" ? init.body : "{}",
+      ) as { enabled: boolean };
+      answers.push(parsed);
+      return Promise.resolve(
+        jsonResponse({
+          enabled: parsed.enabled,
+          prompted_at: "2026-12-13T08:00:00Z",
+          languages: ["en"],
+        }),
+      );
+    });
+
+    await renderWithAuth(<OnlineEnrichmentPromptLayer />, {
+      owner: true,
+      demo_readonly: false,
+      online_enrichment_prompt_needed: true,
+    });
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "Turn on online enrichment?",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/GBIF, Wikidata, Wikipedia, and Wikimedia Commons/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Only scientific names and public taxon identifiers/),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Turn on" }));
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("heading", { name: "Turn on online enrichment?" }),
+      ).not.toBeInTheDocument();
+    });
+    expect(answers).toEqual([{ enabled: true }]);
+  });
+
+  it("stores Not now when declined", async () => {
+    const user = userEvent.setup();
+    const answers: { enabled: boolean }[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation((_input, init) => {
+      const parsed = JSON.parse(
+        typeof init?.body === "string" ? init.body : "{}",
+      ) as { enabled: boolean };
+      answers.push(parsed);
+      return Promise.resolve(
+        jsonResponse({
+          enabled: false,
+          prompted_at: "2026-12-13T08:00:00Z",
+          languages: ["en"],
+        }),
+      );
+    });
+
+    await renderWithAuth(<OnlineEnrichmentPromptLayer />, {
+      owner: true,
+      demo_readonly: false,
+      online_enrichment_prompt_needed: true,
+    });
+
+    await user.click(await screen.findByRole("button", { name: "Not now" }));
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("heading", { name: "Turn on online enrichment?" }),
+      ).not.toBeInTheDocument();
+    });
+    expect(answers).toEqual([{ enabled: false }]);
+  });
+
+  it("never shows to non-owner members or read-only visitors", async () => {
+    await renderWithAuth(<OnlineEnrichmentPromptLayer />, {
+      owner: false,
+      demo_readonly: false,
+      online_enrichment_prompt_needed: true,
+    });
+    expect(
+      screen.queryByRole("heading", { name: "Turn on online enrichment?" }),
+    ).not.toBeInTheDocument();
+
+    cleanup();
+
+    await renderWithAuth(<OnlineEnrichmentPromptLayer />, {
+      owner: true,
+      demo_readonly: true,
+      online_enrichment_prompt_needed: true,
+    });
+    expect(
+      screen.queryByRole("heading", { name: "Turn on online enrichment?" }),
+    ).not.toBeInTheDocument();
   });
 });

@@ -171,10 +171,13 @@ operator can close them with a one-line acceptance record.
 | WGSRPD-CROSSWALK-V2 | `implemented` | PRE-1.0 certify | progress.md:8657 | Delivered in #175; verification recorded only in the worktree receipt. |
 | ENRICHMENT-002 | `planned` | POST-1.0 | progress.md mentions only (6) | Deferred in the roadmap. |
 | ENRICHMENT-005 | `implemented` | Best-effort | progress.md 2026-12-12 | Automatic local enrichment on identity save ([ADR 0022](../decisions/0022-automatic-enrichment-sources.md)). |
+| ENRICHMENT-006 | `implemented` | Best-effort | progress.md 2026-12-13 | Online enrichment sources (GBIF, Wikidata, Wikipedia, Commons) behind one off-by-default owner switch ([ADR 0024](../decisions/0024-online-enrichment-sources.md)). |
+| ENRICHMENT-007 | `implemented` | Best-effort | progress.md 2026-12-13 | Cross-identity Enrichment page under Explore with chunked bulk run and To review queue. |
 | TAXONOMY-001 | `verified` | 1.0 baseline | progress.md:266, 8422 · 48f35ea#165 | Two concurrency findings fixed in #185; ENG-05 closed on branch (a) ([evidence](evidence/eng-05.md)). |
 | TAXONOMY-002 | `implemented` | PRE-1.0 certify | progress.md:172 | Delivered in #167; log: no individual canonical receipt (consolidated integration policy). |
 | WEATHER-001 | `planned` | POST-1.0 | no progress.md record | No work recorded. |
 | READ-CACHE-001 | `implemented` | Best-effort | progress.md 2026-12-12 | Frontend-only read cache (Phase 2 slice f). |
+| KPI-NO-REMOUNT-001 | `implemented` | Best-effort | progress.md 2026-12-13 | Per-key detail count caches, fixed-width KPI slots, no-remount record/section navigation, and overview cache/midnight follow-ups. |
 | REMINDER-001 | `planned` | POST-1.0 | no progress.md record | No work recorded. |
 | ANALYSIS-001 | `planned` | POST-1.0 | no progress.md record | No work recorded. |
 | TRANSFER-001 | `planned` | POST-1.0 | no progress.md record | No work recorded. Not required by decision 4 (paired backup and CSV are the 1.0 data contracts). |
@@ -208,6 +211,7 @@ operator can close them with a one-line acceptance record.
 | ACTIVITY-CONCEPT-001 | `implemented` | historical record | progress.md mentions only (1) | Audit and prototype record; SCHEDULE-UX-001 (verified) built on it. Close without certification. |
 | SCHEDULE-UX-001 | `verified` | 1.0 baseline | progress.md:555 | Depends on unverified: ACTIVITY-CONCEPT-001. |
 | UI-POLISH-001 | `implemented` | PRE-1.0 certify | progress.md:7352, 7376 · `ui-polish-001-review.md` | "independently reviewed does not mean canonically verified, delivered or merged". |
+| UI-TOKENS-001 | `implemented` | Best-effort | progress.md 2026-12-13 | Missing CSS custom properties resolved to semantic tokens with Vitest guard test; Field capture dark-theme contrast fixed. |
 | TEST-DATA-001 | `in_progress` | tooling (not a release deliverable) | progress.md:7393, 7407, 7424 · `test-data-001-design.md` · af2372c#139 | Stays `in_progress`: criterion 5 names a STRESS profile that is not generated (`test-data-001-design.md:204`). |
 | BETA-FOUNDATION-001 | `implemented` | historical record | progress.md:441, 470 · `beta-foundation-001.md`; `beta-foundation-001-qa-corrections.md` | Beta acceptance contract and audit. Its gates are absorbed by `scope-v1.md`; retained as history. |
 | BETA-IMAGE-001 | `in_progress` | PRE-1.0 release work | progress.md:7439, 7492, 7501 · `beta-image-001-qa-corrections.md`; `beta-image-001.md` | Legacy reference: a genuine beta.1 milestone; text left unchanged. Images are published through beta.5; its pipeline feeds G-DIST. |

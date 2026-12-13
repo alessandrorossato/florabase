@@ -2,6 +2,7 @@ from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, String, Uuid, false
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from florabase.db.base import Base
@@ -35,5 +36,6 @@ class EnrichmentSourceState(Base):
     status: Mapped[str | None] = mapped_column(String(24))
     reason_code: Mapped[str | None] = mapped_column(String(64))
     reason: Mapped[str | None] = mapped_column(String(500))
+    details: Mapped[dict[str, object] | None] = mapped_column(JSONB(), nullable=True)
     excluded: Mapped[bool] = mapped_column(Boolean(), server_default=false(), nullable=False)
     checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -3666,6 +3666,7 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
     "Schedule",
     "Botanical identities",
     "Taxonomy",
+    "Enrichment",
     "Lineage",
     "Media",
     "Geography",
@@ -3692,9 +3693,9 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
     "Overview",
     ...destinations.slice(7, 10),
     "Overview",
-    ...destinations.slice(10, 15),
+    ...destinations.slice(10, 16),
     "Overview",
-    ...destinations.slice(15),
+    ...destinations.slice(16),
   ];
   expect(reachable).toEqual(panelLinks);
   await user.click(within(sidebar).getByRole("tab", { name: /^Today/ }));
@@ -3765,6 +3766,7 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
     "schedule",
     "identities",
     "taxonomy",
+    "enrichment",
     "lineage",
     "media",
     "geography",
@@ -3783,6 +3785,7 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
     "Activity",
     "Activity",
     "Activity",
+    "Explore",
     "Explore",
     "Explore",
     "Explore",

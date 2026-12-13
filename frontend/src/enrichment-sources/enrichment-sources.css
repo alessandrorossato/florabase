@@ -22,6 +22,33 @@
   display: grid;
   gap: 0.25rem;
 }
+.automatic-sources__online {
+  display: grid;
+  gap: var(--space-3, 0.75rem);
+  padding: var(--space-3, 0.75rem);
+  margin-block-end: var(--space-3, 0.75rem);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  background: var(--surface-subtle);
+}
+.automatic-sources__online-heading {
+  margin: 0;
+  font-size: 1rem;
+}
+.automatic-sources__languages {
+  display: grid;
+  gap: var(--space-2, 0.5rem);
+}
+.automatic-sources__languages-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+}
+.automatic-sources__languages-row input {
+  min-width: 12rem;
+  flex: 1 1 12rem;
+}
 .identity-sources__row {
   display: flex;
   flex-wrap: wrap;
@@ -55,4 +82,66 @@
   padding: 0.125rem var(--space-2, 0.5rem);
   border-radius: var(--radius-small);
   font: var(--type-small);
+}
+.identity-sources__photo-suggestion {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3, 0.75rem);
+  align-items: flex-start;
+  padding: var(--space-3, 0.75rem);
+  margin-block: var(--space-2, 0.5rem);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  background: var(--surface-subtle);
+}
+.identity-sources__photo-thumb {
+  width: 6rem;
+  height: 6rem;
+  object-fit: cover;
+  border-radius: var(--radius-small);
+  flex: 0 0 auto;
+}
+.identity-sources__photo-meta {
+  display: grid;
+  gap: 0.25rem;
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.identity-sources__photo-meta p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.identity-sources__photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2, 0.5rem);
+  margin-block-start: var(--space-2, 0.5rem);
+}
+.online-enrichment-dialog__body {
+  display: grid;
+  gap: var(--space-3, 0.75rem);
+}
+.online-enrichment-dialog__body p {
+  margin: 0;
+}
+.online-enrichment-dialog__details {
+  display: grid;
+  gap: var(--space-2, 0.5rem);
+  margin: 0;
+  padding: var(--space-3, 0.75rem);
+  border-radius: var(--radius-small);
+  background: var(--surface-subtle);
+}
+.online-enrichment-dialog__details dt {
+  font-weight: 600;
+}
+.online-enrichment-dialog__details dd {
+  margin: 0;
+}
+.online-enrichment-dialog__footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2, 0.5rem);
+  margin-block-start: var(--space-4, 1rem);
 }

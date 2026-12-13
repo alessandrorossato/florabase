@@ -19,6 +19,7 @@ from florabase.core.config import Environment, get_settings
 from florabase.core.cors import NativeAppCorsMiddleware
 from florabase.core.logging import configure_logging
 from florabase.core.request_id import RequestIdMiddleware, UnhandledErrorMiddleware
+from florabase.enrichment_sources.service import shutdown_online_worker
 from florabase.reference_setup.runner import ReferenceSetupCoordinator
 
 logger = logging.getLogger(__name__)
@@ -39,6 +40,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
+        shutdown_online_worker()
         await coordinator.stop()
 
 
@@ -62,7 +64,7 @@ def create_app() -> FastAPI:
             allow_credentials=True,
             allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
             allow_headers=["Content-Type", "Idempotency-Key", "X-CSRF-Token", "X-Request-ID"],
-            expose_headers=["Link", "X-Next-Cursor", "X-Request-ID"],
+            expose_headers=["Link", "X-Next-Cursor", "X-Request-ID", "X-Total-Count"],
         )
     application.add_middleware(NativeAppCorsMiddleware)
     if settings.demo_readonly:

@@ -45,10 +45,12 @@ export function RecordActions({
   primaryAction,
   actions,
   deleteAction,
+  resetKey,
 }: {
   primaryAction?: ReactNode;
   actions: RecordActionItem[];
   deleteAction?: RecordActionItem | null;
+  resetKey?: string;
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const phone = usePhoneWidth();
@@ -59,6 +61,7 @@ export function RecordActions({
         primaryAction={primaryAction}
         actions={actions}
         deleteAction={deleteAction}
+        resetKey={resetKey}
       />
     );
   return (
@@ -149,13 +152,20 @@ function PhoneRecordActions({
   primaryAction,
   actions,
   deleteAction,
+  resetKey,
 }: {
   primaryAction?: ReactNode;
   actions: RecordActionItem[];
   deleteAction?: RecordActionItem | null;
+  resetKey?: string;
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const [seenResetKey, setSeenResetKey] = useState(resetKey);
+  if (seenResetKey !== resetKey) {
+    setSeenResetKey(resetKey);
+    if (open) setOpen(false);
+  }
   const hasMenu = actions.length > 0 || Boolean(deleteAction);
   if (!primaryAction && !hasMenu) return null;
   const select = (item: RecordActionItem) => {
@@ -309,6 +319,7 @@ export function RecordHeader({
   stats = [],
   collapsed = false,
   navControls,
+  resetKey,
 }: {
   breadcrumbs?: BreadcrumbItem[];
   kindLabel: string;
@@ -327,6 +338,7 @@ export function RecordHeader({
   stats?: RecordStatItem[];
   collapsed?: boolean;
   navControls?: ReactNode;
+  resetKey?: string;
 }) {
   const titleText = typeof title === "string" ? title : kindLabel;
   const phone = usePhoneWidth();
@@ -396,6 +408,7 @@ export function RecordHeader({
           primaryAction={primaryAction}
           actions={actions}
           deleteAction={deleteAction}
+          resetKey={resetKey}
         />
       </div>
 

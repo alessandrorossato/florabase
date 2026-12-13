@@ -93,7 +93,7 @@
 
 /* Cross-section indicators above the tiles (UI-POLISH-004). */
 .workspace-home__glance {
-  margin-block-end: var(--space-5, 1.5rem);
+  margin-block-end: var(--space-6);
 }
 .workspace-home__glance > h3 {
   margin: 0 0 var(--space-2);

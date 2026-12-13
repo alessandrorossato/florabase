@@ -14,6 +14,7 @@ import {
   DetailPage,
 } from "../components/CollectionUI";
 import {
+  CountSlot,
   FactsList,
   NotRecordedInline,
   RecordHeader,
@@ -154,6 +155,11 @@ export function HarvestScreen({
   const [editor, setEditor] = useState<Harvest | null>(null);
   const moreTrigger = useRef<HTMLButtonElement>(null);
   const [deleting, setDeleting] = useState(false);
+  const [lastInitialId, setLastInitialId] = useState(initialId);
+  if (lastInitialId !== initialId) {
+    setLastInitialId(initialId);
+    setDeleting(false);
+  }
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -801,15 +807,17 @@ export function HarvestScreen({
                   id: "held",
                   label: t("harvestScreen.held"),
                   value:
-                    activeInventories === null
-                      ? "…"
-                      : activeInventories.length === 1
-                        ? remainingLabel(activeInventories[0])
-                        : activeInventories.length === 0
-                          ? t("harvestScreen.nothingHeld")
-                          : t("harvestScreen.materialsCount", {
-                              count: activeInventories.length,
-                            }),
+                    activeInventories === null ? (
+                      <CountSlot value={null} />
+                    ) : activeInventories.length === 1 ? (
+                      remainingLabel(activeInventories[0])
+                    ) : activeInventories.length === 0 ? (
+                      t("harvestScreen.nothingHeld")
+                    ) : (
+                      t("harvestScreen.materialsCount", {
+                        count: activeInventories.length,
+                      })
+                    ),
                 },
                 {
                   id: "materials",
@@ -823,9 +831,11 @@ export function HarvestScreen({
                   label: t("harvestScreen.seedLotsConverted", {
                     count: activeConversions.length,
                   }),
-                  value: conversionsReady
-                    ? String(activeConversions.length)
-                    : "…",
+                  value: (
+                    <CountSlot
+                      value={conversionsReady ? activeConversions.length : null}
+                    />
+                  ),
                   onClick: () => {
                     selectDetailTab("lots");
                   },

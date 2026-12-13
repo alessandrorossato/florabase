@@ -139,7 +139,7 @@
   display: grid;
   grid-template-columns: minmax(6.5rem, 8rem) minmax(0, 1fr);
   gap: var(--space-6);
-  padding: var(--space-5, 1.25rem) 0 var(--space-6);
+  padding: var(--space-5) 0 var(--space-6);
   border-top: 1px solid var(--border);
 }
 .event-feed.journal-feed--periods > section > ol > li:first-child > article {

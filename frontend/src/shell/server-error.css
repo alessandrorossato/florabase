@@ -28,7 +28,7 @@
 }
 
 .error-reference__id {
-  font-family: var(--font-mono);
+  font-family: var(--font-data);
   word-break: break-all;
 }
 

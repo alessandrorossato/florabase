@@ -614,6 +614,7 @@ def test_production_public_and_authenticated_api_routes_remain_intact(tmp_path: 
                 "owner": True,
                 "canonical_origin": "https://florabase.example",
                 "demo_readonly": False,
+                "online_enrichment_prompt_needed": False,
             }
         finally:
             production_app.dependency_overrides.clear()

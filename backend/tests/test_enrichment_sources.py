@@ -7,7 +7,7 @@ from unittest.mock import MagicMock
 from uuid import uuid7
 
 import pytest
-from fastapi import HTTPException
+from fastapi import BackgroundTasks, HTTPException
 
 from florabase.botanical_profiles.enrichment import ProfileEnrichmentConflictError
 from florabase.enrichment_sources import api, registry, service
@@ -289,7 +289,10 @@ def test_identity_sources_view(monkeypatch: pytest.MonkeyPatch) -> None:
     with pytest.raises(service.SourceNotFoundError):
         service.identity_sources(_context(database), IDENTITY)
 
-    database.get.return_value = SimpleNamespace(merged_into_id=None, cultivar_name="Red")
+    identity = SimpleNamespace(merged_into_id=None, cultivar_name="Red")
+    database.get.side_effect = lambda model, _pk, **_k: (
+        identity if model.__name__ == "BotanicalIdentity" else None
+    )
     monkeypatch.setattr("florabase.enrichment_sources.service.disabled_keys", lambda _db: set())
     reference = MagicMock()
     checked = datetime.now(UTC)
@@ -314,25 +317,40 @@ def test_identity_sources_view(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_api_handlers(monkeypatch: pytest.MonkeyPatch) -> None:
     actor = cast(Any, SimpleNamespace(owner=True))
-    database, wfo, wcvp = MagicMock(), MagicMock(), MagicMock()
+    database, wfo, wcvp, settings = MagicMock(), MagicMock(), MagicMock(), MagicMock()
     view = cast(Any, object())
     calls: list[str] = []
     monkeypatch.setattr(service, "source_settings", lambda _c: [])
     monkeypatch.setattr(service, "set_source_enabled", lambda *_a: calls.append("switch"))
-    monkeypatch.setattr(service, "identity_sources", lambda *_a: view)
-    monkeypatch.setattr(service, "run_sources", lambda *_a: calls.append("run"))
+    monkeypatch.setattr(service, "identity_sources", lambda *_a, **_k: view)
+    monkeypatch.setattr(service, "run_sources", lambda *_a, **_k: calls.append("run"))
+    monkeypatch.setattr(service, "schedule_online_sources", lambda *_a, **_k: False)
     monkeypatch.setattr(service, "set_excluded", lambda *_a: calls.append("exclude"))
 
     assert api.list_sources(actor, database, wfo, wcvp) == []
     write = SourceSettingWrite(enabled=False)
     assert api.set_enabled("wfo", write, actor, database, wfo, wcvp) == []
     assert api.identity_sources(IDENTITY, actor, database, wfo, wcvp) is view
-    assert api.refresh(IDENTITY, actor, database, wfo, wcvp) is view
+    assert (
+        api.refresh(
+            IDENTITY,
+            actor,
+            database,
+            wfo,
+            wcvp,
+            BackgroundTasks(),
+            settings,
+            None,
+            service.default_background_session,
+            0.0,
+        )
+        is view
+    )
     excluded = IdentitySourceWrite(excluded=True)
     assert api.set_excluded(IDENTITY, "wfo", excluded, actor, database, wfo, wcvp) is view
     assert calls == ["switch", "run", "exclude"]
 
-    def missing(*_args: object) -> None:
+    def missing(*_args: object, **_kwargs: object) -> None:
         raise service.SourceNotFoundError("x")
 
     for name in ("set_source_enabled", "identity_sources"):
@@ -340,7 +358,18 @@ def test_api_handlers(monkeypatch: pytest.MonkeyPatch) -> None:
     for call in (
         lambda: api.set_enabled("x", write, actor, database, wfo, wcvp),
         lambda: api.identity_sources(IDENTITY, actor, database, wfo, wcvp),
-        lambda: api.refresh(IDENTITY, actor, database, wfo, wcvp),
+        lambda: api.refresh(
+            IDENTITY,
+            actor,
+            database,
+            wfo,
+            wcvp,
+            BackgroundTasks(),
+            settings,
+            None,
+            service.default_background_session,
+            0.0,
+        ),
         lambda: api.set_excluded(IDENTITY, "x", excluded, actor, database, wfo, wcvp),
     ):
         with pytest.raises(HTTPException) as error:
@@ -348,5 +377,16 @@ def test_api_handlers(monkeypatch: pytest.MonkeyPatch) -> None:
         assert error.value.status_code == 404
 
     with pytest.raises(HTTPException) as forbidden:
-        api.refresh(IDENTITY, cast(Any, SimpleNamespace(owner=False)), database, wfo, wcvp)
+        api.refresh(
+            IDENTITY,
+            cast(Any, SimpleNamespace(owner=False)),
+            database,
+            wfo,
+            wcvp,
+            BackgroundTasks(),
+            settings,
+            None,
+            service.default_background_session,
+            0.0,
+        )
     assert forbidden.value.status_code == 403

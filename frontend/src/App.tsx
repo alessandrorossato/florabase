@@ -42,12 +42,12 @@ import { FieldLabel } from "./components/FieldLabel";
 import { TaskDialog } from "./components/TaskDialog";
 import { WorkspaceBoundary } from "./components/WorkspaceBoundary";
 import { loadWorkspaceChunk } from "./components/workspaceChunk";
-import { isFreshDirectoryNavigation } from "./components/recordNavigation";
 import { FieldOutboxProvider } from "./field-capture/outbox/OutboxProvider";
 import { useOptionalFieldOutbox } from "./field-capture/outbox/context";
 import { fieldCaptureCatalog } from "./i18n/catalogs/fieldCapture";
 import { WorkbenchShell } from "./shell/WorkbenchShell";
 import { ServerErrorNotice } from "./shell/ServerErrorNotice";
+import { OnlineEnrichmentPromptLayer } from "./enrichment-sources/OnlineEnrichmentPromptLayer";
 import { WhatsNewLayer } from "./whats-new/WhatsNewLayer";
 import type { Section } from "./shell/navigation";
 import { isWorkspaceHome, workspaceHomes } from "./shell/navigation";
@@ -312,6 +312,12 @@ const CuttingsScreen = lazy(() =>
     default: module.Cuttings,
   })),
 );
+const EnrichmentScreen = lazy(() =>
+  loadWorkspaceChunk(async () => {
+    const module = await import("./ui-pages/Enrichment/Enrichment");
+    return { default: module.Enrichment };
+  }),
+);
 
 type HealthState =
   | { status: "loading" }
@@ -451,6 +457,7 @@ function currentRoute(): Route {
     "history",
     "schedule",
     "taxonomy",
+    "enrichment",
     "identities",
     "suppliers",
     "orders",
@@ -527,7 +534,6 @@ function ApplicationShell({
   const passwordChange = useContext(PasswordChangeContext);
   const [health, setHealth] = useState<HealthState>({ status: "loading" });
   const [route, setRoute] = useState<Route>(currentRoute);
-  const [navigationReset, setNavigationReset] = useState(0);
   const formChanged = useRef(false);
   const formDeparture = useRef<(() => boolean) | null>(null);
   const clearFormChanged = useCallback(() => {
@@ -541,13 +547,8 @@ function ApplicationShell({
   }, []);
 
   useEffect(() => {
-    const update = (event: Event) => {
-      const next = currentRoute();
-      setRoute(next);
-      // Explicit directory opens start fresh; detail/history transitions retain
-      // their existing focus and interaction behavior.
-      if (isFreshDirectoryNavigation(event))
-        setNavigationReset((value) => value + 1);
+    const update = () => {
+      setRoute(currentRoute());
     };
     window.addEventListener("hashchange", update);
     window.addEventListener("popstate", update);
@@ -595,8 +596,12 @@ function ApplicationShell({
     else window.history.pushState(null, "", target);
     const next = currentRoute();
     setRoute(next);
-    // Same-section targets remount the workspace so initial props apply.
-    if (next.section === previous) setNavigationReset((value) => value + 1);
+    // Deliver same-section navigations to the already-mounted workspace without remounting it.
+    if (next.section === previous) {
+      window.dispatchEvent(
+        new PopStateEvent("popstate", { state: { resetDirectory: true } }),
+      );
+    }
     if (window.scrollY > 0) window.scrollTo(0, 0);
   }
 
@@ -761,9 +766,7 @@ function ApplicationShell({
               route.section === "geography")
           }
         >
-          <WorkspaceBoundary
-            key={`${route.section}:${String(navigationReset)}`}
-          >
+          <WorkspaceBoundary key={route.section}>
             <Suspense fallback={<WorkspaceLoading />}>
               {offlineMode && !offlineRouteAllowed ? (
                 <section className="card" role="status">
@@ -819,12 +822,18 @@ function ApplicationShell({
               ) : route.section === "sowings" &&
                 route.action === "start" &&
                 route.seedLotId ? (
-                <SeedLotSowingWizard seedLotId={route.seedLotId} />
+                // Each seed-lot sowing wizard owns an independent multi-step form draft.
+                <SeedLotSowingWizard
+                  key={route.seedLotId}
+                  seedLotId={route.seedLotId}
+                />
               ) : route.section === "plants" &&
                 route.action === "from-sowing" &&
                 route.sowingId &&
                 route.creationKind ? (
+                // Each descendant wizard owns an independent form draft per sowing and kind.
                 <SowingDescendantWizard
+                  key={`${route.sowingId}:${route.creationKind}`}
                   sowingId={route.sowingId}
                   kind={route.creationKind}
                 />
@@ -902,6 +911,8 @@ function ApplicationShell({
                 <GlobalEventsScreen />
               ) : route.section === "taxonomy" ? (
                 <TaxonomyScreen />
+              ) : route.section === "enrichment" ? (
+                <EnrichmentScreen />
               ) : route.section === "reference-catalog" ? (
                 <ReferenceCatalogScreen />
               ) : route.section === "identities" ? (
@@ -941,7 +952,9 @@ function ApplicationShell({
                 ) : route.fieldCaptureView === "outbox" ? (
                   <FieldOutboxScreen />
                 ) : (
+                  // Field capture initializes its local draft and camera prompt once per target.
                   <FieldCaptureScreen
+                    key={`${route.fieldCaptureDraftId ?? ""}:${route.fieldCaptureOutboxId ?? ""}:${String(Boolean(route.fieldCaptureCamera))}`}
                     cameraPrompt={route.fieldCaptureCamera}
                     draftId={route.fieldCaptureDraftId}
                     outboxId={route.fieldCaptureOutboxId}
@@ -1016,6 +1029,9 @@ function ApplicationShell({
             }}
           />
         )}
+        <OnlineEnrichmentPromptLayer
+          deferred={isReauthenticationState(state)}
+        />
         <WhatsNewLayer
           demoReadOnly={demoReadOnly}
           deferred={isReauthenticationState(state)}

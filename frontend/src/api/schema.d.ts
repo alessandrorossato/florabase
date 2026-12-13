@@ -847,6 +847,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/botanical-identities/{identity_id}/enrichment-sources/commons/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept Commons Photo */
+        post: operations["acceptCommonsPhotoSuggestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/botanical-identities/{identity_id}/enrichment-sources/commons/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dismiss Commons Photo */
+        post: operations["dismissCommonsPhotoSuggestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/botanical-identities/{identity_id}/enrichment-sources/refresh": {
         parameters: {
             query?: never;
@@ -1350,6 +1384,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/enrichment-sources/online": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Online Settings */
+        get: operations["getOnlineEnrichmentSettings"];
+        /** Update Online Settings */
+        put: operations["updateOnlineEnrichmentSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/enrichment-sources/online/prompt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Answer Online Prompt */
+        post: operations["answerOnlineEnrichmentPrompt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/enrichment-sources/{key}": {
         parameters: {
             query?: never;
@@ -1361,6 +1430,57 @@ export interface paths {
         /** Set Enabled */
         put: operations["setEnrichmentSourceEnabled"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/enrichment/identities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Enrichment Identities */
+        get: operations["listEnrichmentIdentities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/enrichment/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Enrichment Review */
+        get: operations["listEnrichmentReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/enrichment/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Bulk Enrichment */
+        post: operations["runBulkEnrichment"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5575,6 +5695,77 @@ export interface components {
             /** Requested */
             requested: number;
         };
+        /** BulkEnrichmentIdentityResult */
+        BulkEnrichmentIdentityResult: {
+            /**
+             * Identity Id
+             * Format: uuid
+             */
+            identity_id: string;
+            /**
+             * Online Scheduled
+             * @default false
+             */
+            online_scheduled: boolean;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "linked" | "needs_review" | "not_found" | "unavailable" | "failed" | "scheduled" | "skipped";
+            /** Skip Reason */
+            skip_reason?: ("missing" | "merged" | "excluded" | "no_active_sources") | null;
+            /** Sources */
+            sources?: {
+                [key: string]: "linked" | "not_found" | "needs_review" | "unavailable" | "failed";
+            };
+        };
+        /** BulkEnrichmentRunRequest */
+        BulkEnrichmentRunRequest: {
+            /** Identity Ids */
+            identity_ids: string[];
+        };
+        /** BulkEnrichmentRunResponse */
+        BulkEnrichmentRunResponse: {
+            /**
+             * Failed
+             * @default 0
+             */
+            failed: number;
+            /**
+             * Linked
+             * @default 0
+             */
+            linked: number;
+            /**
+             * Needs Review
+             * @default 0
+             */
+            needs_review: number;
+            /**
+             * Not Found
+             * @default 0
+             */
+            not_found: number;
+            /**
+             * Online Scheduled
+             * @default 0
+             */
+            online_scheduled: number;
+            /** Requested */
+            requested: number;
+            /** Results */
+            results: components["schemas"]["BulkEnrichmentIdentityResult"][];
+            /**
+             * Skipped
+             * @default 0
+             */
+            skipped: number;
+            /**
+             * Unavailable
+             * @default 0
+             */
+            unavailable: number;
+        };
         /** BulkLocationApplyRequest */
         BulkLocationApplyRequest: {
             /**
@@ -6368,6 +6559,79 @@ export interface components {
              * Format: date-time
              */
             survivor_updated_at: string;
+        };
+        /** EnrichmentIdentityRow */
+        EnrichmentIdentityRow: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Display Label */
+            display_label: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last Checked At */
+            last_checked_at?: string | null;
+            /** Scientific Name */
+            scientific_name: string;
+            /** Sources */
+            sources: {
+                [key: string]: components["schemas"]["EnrichmentSourceCell"];
+            };
+        };
+        /** EnrichmentReviewItem */
+        EnrichmentReviewItem: {
+            /** Checked At */
+            checked_at?: string | null;
+            /** Display Label */
+            display_label: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Identity Id
+             * Format: uuid
+             */
+            identity_id: string;
+            photo_suggestion?: components["schemas"]["PhotoSuggestion"] | null;
+            /** Reason */
+            reason?: string | null;
+            /** Reason Code */
+            reason_code?: string | null;
+            /** Scientific Name */
+            scientific_name: string;
+            /** Source Key */
+            source_key: string;
+        };
+        /** EnrichmentSourceCell */
+        EnrichmentSourceCell: {
+            /** Checked At */
+            checked_at?: string | null;
+            /**
+             * Excluded
+             * @default false
+             */
+            excluded: boolean;
+            /**
+             * Pending
+             * @default false
+             */
+            pending: boolean;
+            /** Reason */
+            reason?: string | null;
+            /** Reason Code */
+            reason_code?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "linked" | "not_found" | "needs_review" | "unavailable" | "failed" | "never_checked" | "dismissed";
         };
         /** EstablishPlant */
         EstablishPlant: {
@@ -7781,7 +8045,7 @@ export interface components {
              * Availability
              * @enum {string}
              */
-            availability: "ready" | "preparing" | "dataset_missing";
+            availability: "ready" | "preparing" | "dataset_missing" | "online_disabled";
             /** Checked At */
             checked_at: string | null;
             /** Enabled */
@@ -7789,7 +8053,7 @@ export interface components {
             /** Excluded */
             excluded: boolean;
             /** Fills */
-            fills: ("taxonomy" | "native_range" | "profile")[];
+            fills: ("taxonomy" | "native_range" | "profile" | "occurrence" | "common_names" | "photo")[];
             /** Key */
             key: string;
             /**
@@ -7797,6 +8061,14 @@ export interface components {
              * @enum {string}
              */
             kind: "local" | "online";
+            /** Media Asset Id */
+            media_asset_id?: string | null;
+            /**
+             * Pending
+             * @default false
+             */
+            pending: boolean;
+            photo_suggestion?: components["schemas"]["PhotoSuggestion"] | null;
             /** Reason */
             reason: string | null;
             /** Reason Code */
@@ -7816,6 +8088,11 @@ export interface components {
              * Format: uuid
              */
             identity_id: string;
+            /**
+             * Online Pending
+             * @default false
+             */
+            online_pending: boolean;
             /** Sources */
             sources: components["schemas"]["IdentitySourceState"][];
             /** Species Level */
@@ -8759,6 +9036,27 @@ export interface components {
             /** Occurrence Status */
             occurrence_status: string;
         };
+        /** OnlineEnrichmentPromptWrite */
+        OnlineEnrichmentPromptWrite: {
+            /** Enabled */
+            enabled: boolean;
+        };
+        /** OnlineEnrichmentSettings */
+        OnlineEnrichmentSettings: {
+            /** Enabled */
+            enabled: boolean;
+            /** Languages */
+            languages: string[];
+            /** Prompted At */
+            prompted_at: string | null;
+        };
+        /** OnlineEnrichmentSettingsWrite */
+        OnlineEnrichmentSettingsWrite: {
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Languages */
+            languages?: string[] | null;
+        };
         /** OperatorSynonymCreate */
         OperatorSynonymCreate: {
             /** Authorship */
@@ -9083,6 +9381,25 @@ export interface components {
          * @enum {string}
          */
         Phenophase: "bud_break" | "leaf_color_change" | "leaf_fall" | "dormancy_entry" | "dormancy_exit" | "flowering_onset" | "flowering_ongoing" | "flowering_end" | "fruit_set" | "fruit_ripening" | "fruit_ripe";
+        /** PhotoSuggestion */
+        PhotoSuggestion: {
+            /** Attribution */
+            attribution: string;
+            /** Author */
+            author?: string | null;
+            /** File Page Url */
+            file_page_url: string;
+            /** File Title */
+            file_title: string;
+            /** Image Url */
+            image_url: string;
+            /** Licence Label */
+            licence_label?: string | null;
+            /** Licence Url */
+            licence_url?: string | null;
+            /** Thumbnail Url */
+            thumbnail_url?: string | null;
+        };
         /** PlantCreate */
         PlantCreate: {
             acquisition?: components["schemas"]["AcquisitionCreate"] | null;
@@ -9686,9 +10003,9 @@ export interface components {
             previous_value_hash: string | null;
             /**
              * Provider
-             * @constant
+             * @enum {string}
              */
-            provider: "wcvp";
+            provider: "wcvp" | "wikipedia";
             /**
              * Retrieved At
              * Format: date-time
@@ -9728,9 +10045,9 @@ export interface components {
             field: "description" | "origin_distribution" | "cultivation" | "uses" | "warnings";
             /**
              * Provider
-             * @constant
+             * @enum {string}
              */
-            provider: "wcvp";
+            provider: "wcvp" | "wikipedia";
         };
         /** ProfileFieldApplyResponse */
         ProfileFieldApplyResponse: {
@@ -9766,9 +10083,9 @@ export interface components {
             modified: boolean;
             /**
              * Provider
-             * @constant
+             * @enum {string}
              */
-            provider: "wcvp";
+            provider: "wcvp" | "wikipedia";
             /** Source Checksum */
             source_checksum: string | null;
             /** Source Record Id */
@@ -11466,6 +11783,11 @@ export interface components {
             display_name: string | null;
             /** Login Name */
             login_name: string;
+            /**
+             * Online Enrichment Prompt Needed
+             * @default false
+             */
+            online_enrichment_prompt_needed: boolean;
             /** Owner */
             owner: boolean;
             /** User Id */
@@ -11785,11 +12107,11 @@ export interface components {
              * Availability
              * @enum {string}
              */
-            availability: "ready" | "preparing" | "dataset_missing";
+            availability: "ready" | "preparing" | "dataset_missing" | "online_disabled";
             /** Enabled */
             enabled: boolean;
             /** Fills */
-            fills: ("taxonomy" | "native_range" | "profile")[];
+            fills: ("taxonomy" | "native_range" | "profile" | "occurrence" | "common_names" | "photo")[];
             /** Key */
             key: string;
             /**
@@ -16735,6 +17057,132 @@ export interface operations {
             };
         };
     };
+    acceptCommonsPhotoSuggestion: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                identity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentitySourcesResponse"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Source or botanical identity not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    dismissCommonsPhotoSuggestion: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                identity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentitySourcesResponse"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Source or botanical identity not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
     refreshIdentityEnrichmentSources: {
         parameters: {
             query?: never;
@@ -18479,6 +18927,186 @@ export interface operations {
             };
         };
     };
+    getOnlineEnrichmentSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnlineEnrichmentSettings"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Source or botanical identity not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    updateOnlineEnrichmentSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnlineEnrichmentSettingsWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnlineEnrichmentSettings"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Source or botanical identity not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    answerOnlineEnrichmentPrompt: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnlineEnrichmentPromptWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnlineEnrichmentSettings"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Source or botanical identity not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
     setEnrichmentSourceEnabled: {
         parameters: {
             query?: never;
@@ -18503,6 +19131,216 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SourceSetting"][];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Source or botanical identity not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    listEnrichmentIdentities: {
+        parameters: {
+            query?: {
+                source?: string | null;
+                status?: ("linked" | "not_found" | "needs_review" | "unavailable" | "failed" | "never_checked" | "excluded") | null;
+                q?: string | null;
+                sort?: "name" | "name_desc" | "last_checked" | "last_checked_asc";
+                /** @description Page size. Omit both limit and cursor to receive the whole list. */
+                limit?: number | null;
+                /** @description Opaque value from the previous page's X-Next-Cursor header. */
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description RFC 8288 link to the next page (rel="next"). */
+                    Link?: string;
+                    /** @description Cursor for the next page; absent on the last page. */
+                    "X-Next-Cursor"?: string;
+                    /** @description Total number of matching rows across all pages. */
+                    "X-Total-Count"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnrichmentIdentityRow"][];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Source or botanical identity not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    listEnrichmentReview: {
+        parameters: {
+            query?: {
+                source?: string | null;
+                /** @description Page size. Omit both limit and cursor to receive the whole list. */
+                limit?: number | null;
+                /** @description Opaque value from the previous page's X-Next-Cursor header. */
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description RFC 8288 link to the next page (rel="next"). */
+                    Link?: string;
+                    /** @description Cursor for the next page; absent on the last page. */
+                    "X-Next-Cursor"?: string;
+                    /** @description Total number of matching rows across all pages. */
+                    "X-Total-Count"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnrichmentReviewItem"][];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Source or botanical identity not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    runBulkEnrichment: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkEnrichmentRunRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkEnrichmentRunResponse"];
                 };
             };
             /** @description Authentication required */

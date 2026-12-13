@@ -2,6 +2,227 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), and milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-13 — Batch 17d2 integration (`ci/batch-17d2`)
+
+- Integrated four reviewed sources on `origin/main` `1fe5dffe`, in merge order: UI-TOKENS-001
+  (`fix/ui-tokens-001` `82034132`), KPI-NO-REMOUNT-001 (`fix/kpi-no-remount-001` `9d06d1c3`),
+  ENRICHMENT-006 (`feat/enrichment-006` `0f3b3a84`) and ENRICHMENT-007 (`feat/enrichment-007`
+  `5544897c`, stacked on the ENRICHMENT-006 tip). Every source review passed after fixes, so the
+  "review pending" / "deferred to the batch reviewer" lines in their milestones below are resolved.
+- One Alembic migration: `20261213_0060` (ENRICHMENT-006); golden pins refreshed at the source.
+- Reconciliation corrects the UI-TOKENS-001 radii line (12px/8px apply to every palette, not only
+  Field Ledger).
+- Evidence: [wf-04-batch-17d2.md](release/evidence/wf-04-batch-17d2.md); manifest
+  [batch-17d2.json](release/evidence/batches/batch-17d2.json).
+
+## 2026-12-13 — Missing CSS tokens and dark-theme contrast (`UI-TOKENS-001`, `fix/ui-tokens-001`)
+
+- On `origin/main` `1fe5dffe` (writer `neon-ui-tokens`). Resolved all 25 undeclared CSS custom
+  properties under `frontend/src` without inventing hex colours or changing any existing token
+  values:
+  - Renamed use sites directly to existing semantic tokens and removed literal fallbacks:
+    `--ink-muted` → `--text-muted`, `--radius-sm` → `--radius-small`, `--radius-md` →
+    `--radius-normal`, `--font-mono` → `--font-data`, `--border-subtle` → `--border`,
+    `--surface-2` / `--surface-muted` / `--surface-selected` → `--surface-subtle`,
+    `--surface-base` / `--surface-panel` → `--surface`, `--accent` → `--primary` (pairing
+    `.field-capture-badge` and `.wb-outbox-badge` foreground `#fff` with `var(--on-primary)` so
+    dark themes keep contrast), `--danger-surface` → `--danger-subtle`, `--danger-ink` → `--danger`,
+    `--warning-surface` / `--warning-bg` → `--warning-subtle`, `--warning-ink` → `--warning-text`,
+    `--success-ink` / `--success-text` → `--success`; deleted the dead
+    `.app-content .stored-directory-actions` rule in `harvests/collection-visual.css` (unused in
+    any TSX file, removing the lone `--space-7` reference). `workspace-home.css` uses `--space-6`
+    to preserve its `1.5rem` margin.
+  - Added `--space-5: 1.25rem` to `:root` and four derived status tokens on
+    `:root, [data-preview-palette]` (`--success-subtle`, `--success-border`, `--warning-border`,
+    `--danger-border`) composed via `color-mix` from existing theme tokens, with `@media print` and
+    `@media (forced-colors: active)` overrides in `frontend/src/styles/tokens.css`.
+  - Added Vitest guard test `frontend/src/appearance/cssTokens.test.ts` (owned under
+    `product_frontend_prefixes` `frontend/src/appearance/`): scans every `.css`, `.ts`, and `.tsx`
+    file under `frontend/src` for `var(--name` (multiline-safe), detects runtime setters
+    (`style={{ "--x": ... }}`, `.setProperty(...)`, bracket assignments) from non-test code, and
+    verifies dark-theme WCAG contrast. Proven to fail when a temporary undeclared property
+    `--totally-undeclared-proof` was inserted in `field-capture.css` (reverted).
+- Field capture secondary text (`--text-muted`) WCAG contrast ratios (all ≥ 4.5:1):
+  - Field Ledger dark (`#9ca79f`): **7.02:1** vs `--surface` (`#151b18`), **7.54:1** vs
+    `--background` (`#0e1311`), **6.60:1** vs `--surface-subtle` (`#1a211d`) — up from 2.83:1 /
+    3.04:1 with the `#5c635f` fallback.
+  - Herbarium dark (`#c4bba8`): **8.02:1** vs `--surface` (`#28251f`), **9.02:1** vs
+    `--background` (`#1d1b17`), **7.21:1** vs `--surface-subtle` (`#302d25`).
+  - Mineral dark (`#b2c2d0`): **8.22:1** vs `--surface` (`#1d2832`), **9.43:1** vs
+    `--background` (`#151c23`), **7.18:1** vs `--surface-subtle` (`#25323e`).
+  - Generic dark (`@media (prefers-color-scheme: dark)`, `#b1beb4`): **7.98:1** vs `--surface`
+    (`#1d2721`), **8.99:1** vs `--background` (`#151c18`), **7.20:1** vs `--surface-subtle`
+    (`#242f28`) — up from 2.50:1.
+- Deliberate light-theme palette alignment changes (all badge contrasts ≥ 4.5:1 across Field
+  Ledger / Herbarium / Mineral light):
+  - Radii: `--radius-md` (`8px`) → `--radius-normal` (`12px` whenever a palette is applied, i.e.
+    every `[data-palette]`/`[data-preview-palette]` theme; `10px` only in the unpaletted base);
+    `--radius-sm` (`6px`) → `--radius-small` (`8px` with a palette, `6px` in the base).
+  - Field-capture and outbox badges (`.field-capture-badge`, `.wb-outbox-badge`) and active choice
+    border (`.field-capture-choice--active`): fixed `#153a2c` → `--primary` (with `--on-primary`
+    text; light contrast **6.92:1** Field Ledger, **6.38:1** Herbarium, **6.83:1** Mineral).
+  - Identification provisional badge (`.identification-badge--provisional`): green-tinted fallback
+    → `--warning-subtle` (amber) with `--warning-text` (**6.11:1** Field Ledger, **5.98:1**
+    Herbarium, **5.98:1** Mineral); current badge (`.identification-badge--current`) text `--text`
+    → `--success` on `--success-subtle` (**5.80:1** Field Ledger, **5.16:1** Herbarium, **5.16:1**
+    Mineral). Field-capture status badges/notices share the same tokens (danger **6.23:1** Field
+    Ledger, **5.83:1** Herbarium/Mineral).
+  - `.common-names-row__star.is-preferred`: inherited colour → `--primary`;
+    `.mobile-onboarding__next` left border: `currentColor` → `--primary`.
+- Visual check of all 8 `--space-5` no-fallback sites in light and dark on isolated Feature Review
+  (`http://localhost:15174`, removed after check; `1.25rem` kept on all 8):
+  - `styles.css:3777` (`.reference-detail > .stat-strip, .geography-place-inspector > .stat-strip`):
+    `12px` top / `20px` bottom padding matches neighbouring `--space-4`/`--space-6` rhythm.
+  - `styles.css:3877` (`.supplier-material .record-section + .record-section`): verified on
+    `#/suppliers/<id>?tab=material` between `Seed lots (1)` and `Plants (0)`; `1.25rem` below the
+    divider balances `margin-top: var(--space-6)`.
+  - `styles.css:4160, 4193, 4256` (`.dashboard-filter-panel`, `.dashboard-results`,
+    `.dashboard-result-category`): verified on `#/search?q=Preview` (results and Filters drawer);
+    `1.25rem` block/inline padding and `16px`/`20px` category margins separate groups cleanly.
+  - `components/material-delete-dialog.css:11` (`.material-delete ul`): verified on `#/plants/<id>`
+    → `Actions` → `Delete…`; `1.25rem` indents the bullet list cleanly under the disclosure.
+  - `botanical-identities.css:1023, 1427` (`.identity-media-gallery`, `.identity-cover-feature`):
+    verified on `#/identities/<id>?tab=photos`; `1.25rem` bottom margin and cover bottom padding
+    above the divider separate Cover from Collection record photos cleanly.
+- Live spot-check on isolated Feature Review (`http://localhost:15174`, seeded v4 + draft +
+  provisional identification + cross, removed after check) in headless Chromium: verified
+  `#/field-capture`, `#/field-capture/drafts`, plant detail `#/plants/<id>` (Overview,
+  Re-identify dialog, Activity tab Moves & Crosses, Lineage tab Pedigree) in Field Ledger light
+  and dark plus computed styles across Herbarium/Mineral dark; dark themes rendered legible
+  secondary text (`6.60:1`–`7.21:1`), badges (`6.06:1`–`9.86:1`), and borders cleanly.
+- Checks: `make check` passed (`doc-links` 483 docs; `ruff format --check` 587 files; Prettier
+  clean; `ruff check` clean; `eslint --max-warnings 0` clean; `mypy` 520 files clean; `tsc -b`
+  clean; `api-check` no drift; backend unit 1,729 passed, 4 skipped, 90.27% coverage; frontend
+  Vitest 212 files, 1,925 passed); `scripts/check-features.py` (239 features valid);
+  `make test-verification-impact` (96 tests OK). Frontend-only change (no backend/schema changes,
+  so no PostgreSQL integration test run required). Pending: independent review and batch FULL.
+
+## 2026-12-13 — Steady detail KPI counts, no-remount navigation, and overview follow-ups (`KPI-NO-REMOUNT-001`, `fix/kpi-no-remount-001`)
+
+- On `origin/main` `1fe5dffe` (writer `neon-kpi`; frontend-only, no backend or migration changes).
+- Per-key session-scoped caches (`WeakMap<ProtectedRequestCapability, Map<...>>`) added for
+  `useJournalEntryCount`, `usePhotoCount`, Plant harvests, Seed lot related sowings, and Sowing
+  propagation/germination summaries so revisiting a record renders its counts immediately while
+  refreshing in the background and unknown records never display another record's number.
+- Added fixed-width `CountSlot` (`min-width: 2ch`, `font-variant-numeric: tabular-nums`,
+  `aria-busy`, screen-reader `"Loading count"`) and wired it into `JournalEntryCount` and detail
+  KPI tiles across Plants, Plant groups, Seed lots, Harvests, and Cuttings so loading and loaded
+  widths match without flashing `"…"`.
+- Removed remount keys on Plant detail/reversal, Sowing detail/reversal/form, and Seed lot form,
+  and replaced `navigationReset` workspace remounting in `App.tsx` with route prop updates plus
+  same-section `popstate` dispatch (ignoring `isFreshDirectoryNavigation` in `WorkbenchShell`'s
+  Back scroll restoration). Form drafts (`FormSections`, `PartialDateField`, `ReferencePicker`),
+  tab selection, `RecordHeader` sheets, `CreationReversal`, and screen dialogs reset explicitly on
+  record change; single-draft wizards and `FieldCaptureScreen` keep narrow sub-part keys.
+- Extracted `dashboardCache.ts` and `extrasCache.ts` so `AuthProvider` clears `lastDashboard` and
+  `lastExtras` alongside `clearReadCache()` on every successful non-GET write, `logout()`, and
+  `unauthenticated` transition. `DashboardOverview` (and `WorkspaceHome`) now tag ready state with
+  its local calendar day so a failed re-read after midnight transitions to the normal error state
+  instead of keeping yesterday's day-scoped lists.
+- Registered `KPI-NO-REMOUNT-001` (`implemented`, proposed `best-effort`, depends on
+  `READ-CACHE-001`) and added four Vitest suites (`JournalEntryCount.test.tsx`,
+  `App.sameSection.test.tsx`, `RecordResetNoRemount.test.tsx`, `OverviewCacheFollowup.test.tsx`) to
+  `scripts/verification-impact.json`.
+- Checks: `make check` passed (483 doc links, `ruff format --check` 587 files, `prettier --check`,
+  `ruff` + `eslint --max-warnings 0`, `mypy` 520 files + `tsc -b`, `api-check` no drift, backend
+  unit 1729 passed / 4 skipped / 90.27% coverage, frontend Vitest 215 files / 1930 passed);
+  `check-features.py` (239 features valid); live Vite dev server + headless Chromium check on
+  Plants detail verified 28.8px fixed width before/after load (`tabular-nums`), zero cross-record
+  count leakage, and zero `"…"` / `aria-busy` flicker on revisit by list click or direct hash
+  switch (0 console errors). No backend integration test run (no backend files touched). Independent
+  review and batch FULL pending.
+
+## 2026-12-13 — Cross-identity Enrichment management page (`ENRICHMENT-007`, `feat/enrichment-007`)
+
+- Branched from `feat/enrichment-006` (`0f3b3a846a7939efc673afeef244934f69fbd2a1`, writer
+  `neon-enrichment-007`, no Alembic migration). Added three internal `/api/v1` endpoints to
+  `backend/src/florabase/enrichment_sources/`:
+  - `GET /api/v1/enrichment/identities` (`listEnrichmentIdentities`, readers allowed): single
+    aggregated PostgreSQL query (`LEFT OUTER JOIN` + `jsonb_agg`, verified constant query count with
+    200 identities), server-paginated via `florabase.api.pagination.paginate` with `X-Total-Count`
+    (exposed in CORS), supporting `source`, `status` (including `never_checked` and `excluded`),
+    `q` name/common-name/synonym search, and `name` / `last_checked` sorting.
+  - `POST /api/v1/enrichment/run` (`runBulkEnrichment`, owner only + CSRF): runs 1–100 identity IDs
+    (0 or 101 returns 422), executing active local sources in-request and scheduling active online
+    sources via `BackgroundTasks`, respecting global/per-source switches and per-identity
+    exclusions, isolating per-identity failures, and returning per-outcome counts including skipped
+    (`missing`, `merged`, `excluded`, `no_active_sources`).
+  - `GET /api/v1/enrichment/review` (`listEnrichmentReview`, readers allowed): paginated,
+    source-filterable `needs_review` queue with plain reasons and Wikimedia Commons thumbnail
+    metadata.
+- Added Explore navigation destination `enrichment` ("Enrichment") right after `taxonomy`, an
+  optional "Enrichment status" link (`#/enrichment?status=never_checked`) on the Botanical
+  identities directory, and `frontend/src/ui-pages/Enrichment/` (scaffolded with `make ui-page` and
+  using `DirectoryPage`, `PageHeader`, `DirectoryTools`, `ConfirmDialog`, `Tooltip`, and semantic
+  tokens):
+  - **Overview tab**: dynamic columns from `listEnrichmentSources`, icon+text status chips with
+    hover/focus last-checked tooltips, URL-hash filter round-trip, phone card layout, and owner-only
+    row or all-matching chunked bulk runs (100 IDs/batch) with progress bar, cancel between chunks,
+    outcome/partial-failure summary, reload, disabled-sources explanation, and read-only view.
+  - **To review tab**: plain reasons, links to each identity's Sources panel and to Taxonomy →
+    Needs review for WFO/WCVP items, and Commons photo suggestion approval/dismissal reusing
+    `ENRICHMENT-006` actions.
+- Live Feature Review browser check (headless Chromium at 1440×844 desktop and 390×844 phone)
+  verified both tabs, caught and fixed a `directory.css` flex-basis height override on desktop
+  `PageHeader` and full-width phone card checkboxes, then removed the review stack cleanly.
+- Checks: `make check` EXIT 0 (`doc-links` 486 docs, `ruff format --check` 595 files, `prettier`,
+  `ruff check`, `eslint --max-warnings 0`, `mypy` 527 files, `tsc -b`, `make api-check`, backend
+  unit 1755 passed / 4 skipped with 90.19% coverage, frontend Vitest 212 files / 1936 passed);
+  `./scripts/test-integration.sh` on `test_enrichment_management.py`, `test_enrichment_sources.py`,
+  and `test_online_enrichment_sources.py` (11 passed); `python3 ./scripts/check-features.py` (240
+  valid); `make test-verification-impact` (96 passed); `make test-ui-page` (3 passed).
+- Review fixes addressed: routed all online background enrichment (single-identity and bulk) through
+  one lazily-created process-wide serial worker (`ThreadPoolExecutor(max_workers=1)`, cancelled
+  without blocking via `shutdown_online_worker()` in FastAPI lifespan shutdown) with in-flight
+  identity deduplication at submission time, refreshing `details->>'scheduled_at'` when each queued
+  job starts (note: "Checking…" can still expire after its 300 s TTL for identities waiting deep in
+  a long queue until their job begins); aggregated only `details->>'scheduled_at'` instead of the
+  full `details` JSONB in `list_enrichment_identities`; switched page tabs to shared `RecordTabs`,
+  differentiated filtered/empty states, cleared `q` on reset, aborted preparing-phase ID collection
+  on Cancel, removed `--border-subtle` fallback in `enrichment-page.css`, and added
+  `frontend/src/ui-pages/Enrichment/` to `scripts/verification-impact.json`.
+- Open / deferred: batch FULL verification deferred to the batch reviewer.
+
+## 2026-12-13 — Online enrichment sources behind one owner switch (`ENRICHMENT-006`, `feat/enrichment-006`)
+
+- On `origin/main` `1fe5dffe` (writer `neon-enrichment-006`). Added four online enrichment sources
+  to the `enrichment_sources` registry in order after `wfo` and `wcvp`: `gbif` (exact accepted
+  Plantae link via `external_botany`), `wikidata` (single item by confirmed WFO P7715 else GBIF
+  P846, filling missing common names per configured language with `source='wikidata'`), `wikipedia`
+  (first configured language sitelink summary filling an empty profile `description` with
+  `CC BY-SA 4.0` provenance and revision id), and `commons` (reviewable `photo_suggestion` only,
+  never auto-attached; **Add as photo** saves via ATTACHMENT-005 / MEDIA-FETCH-001 and **Dismiss**
+  marks handled).
+- Controlled by one off-by-default owner switch (`application_settings.online_enrichment_enabled`),
+  configurable language list (`online_enrichment_languages`, default `["en"]`), per-source switches
+  (`disabled_enrichment_sources`), and a one-time owner-only prompt (`online_enrichment_prompted_at`,
+  exposed via `SessionResponse.online_enrichment_prompt_needed`, hidden from non-owners and
+  `demo_readonly`). Creation and "Refresh all sources" run local sources in-request and schedule
+  online sources in FastAPI `BackgroundTasks` with an independent DB session, fixed non-identifying
+  `User-Agent`, serialised paced requests, and `unavailable` containment on timeout/5xx/429.
+- Alembic migration `20261213_0060` adds the settings columns, `enrichment_source_states.details`,
+  and extends the common-name `source` (`wikidata`) and profile-attribution `provider` (`wikipedia`)
+  checks with a guarded downgrade that refuses when rows use the new values. ADR 0024
+  ([0024-online-enrichment-sources.md](decisions/0024-online-enrichment-sources.md)),
+  [decisions/README.md](decisions/README.md), user guide
+  ([reference-data.md](user-guide/reference-data.md)), reviewed export columns, OpenAPI/TS schema,
+  and golden pins for `20261213_0060` updated.
+- Checks: `make check` EXIT 0 (`doc-links` 485 docs, `ruff format --check` 593 files, `prettier`,
+  `ruff check`, `eslint --max-warnings 0`, `mypy` 525 files, `tsc -b`, `make api-check`, backend
+  unit 1746 passed / 4 skipped with 90.14% coverage, frontend Vitest 211 files / 1929 passed);
+  `./scripts/test-integration.sh` on 6 touched integration suites (45 passed);
+  `make test-verification-impact` (96 passed); `python3 ./scripts/check-features.py` (239 valid);
+  `make golden-dataset-check` (35 passed); `make golden-dataset-comprehensive-check` (29 passed).
+- Review fixes addressed: explicit `scheduled_at` pending marker in `enrichment_source_states.details`
+  with per-source `pending` flag (so dismissed suggestions and never-run identities never stay stuck
+  on "Checking…"); sticky Commons dismiss per file title; 409 conflict under identity lock when
+  accepting a Commons suggestion on an identity that already has a cover photo; `_owner_online_prompt_needed`
+  moved into `GET /auth/session` only; Wikidata common-name check under identity lock; same-host
+  redirect handling for Wikipedia summaries; direct `Special:FilePath` fallback for Commons
+  `image_url` plus browser thumbnail disclosure; `docs/README.md` ADR range updated to `0001`–`0024`.
+- Open / deferred: re-review, live rendered-browser check, and batch FULL verification deferred to
+  the batch reviewer.
+
 ## 2026-12-12 — Batch 17d integration (`ci/batch-17d`)
 
 - Integrated four reviewed sources on `origin/main` `2ceec91c`, in merge order: ENRICHMENT-005

@@ -1,4 +1,5 @@
 import {
+  useContext,
   useEffect,
   useId,
   useLayoutEffect,
@@ -10,6 +11,7 @@ import {
 } from "react";
 
 import { FieldLabel } from "../components/FieldLabel";
+import { FormResetContext } from "../components/formResetContext";
 import { FieldHelp } from "../components/ContextualHelp";
 import { describedBy } from "../components/aria";
 import { BotanicalName } from "../components/ReferenceUI";
@@ -71,16 +73,30 @@ export function ReferencePicker({
   const menu = useRef<HTMLDivElement>(null);
   const [menuSpace, setMenuSpace] = useState({ above: false, height: 256 });
   const selected = choices.find((choice) => choice.id === value);
+  const resetKey = useContext(FormResetContext);
+  const [seenResetKey, setSeenResetKey] = useState(resetKey);
   const [query, setQuery] = useState(selected?.label ?? "");
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  if (seenResetKey !== resetKey) {
+    setSeenResetKey(resetKey);
+    setQuery(selected?.label ?? "");
+    setOpen(false);
+    setActiveIndex(0);
+  }
   const typing = useRef(false);
   const previousValue = useRef(value);
+  const lastEffectResetKey = useRef(resetKey);
   const suppressFocusOpen = useRef(false);
   // Keep the visible query aligned with controlled value changes. Typing emits an
   // empty value first, so only a real external clear should also clear the query;
   // a parent re-render that just rebuilds `choices` must preserve typed text.
   useEffect(() => {
+    if (lastEffectResetKey.current !== resetKey) {
+      lastEffectResetKey.current = resetKey;
+      previousValue.current = value;
+      typing.current = false;
+    }
     const timeout = window.setTimeout(() => {
       if (value) {
         const label = choices.find((choice) => choice.id === value)?.label;
@@ -94,7 +110,7 @@ export function ReferencePicker({
     return () => {
       window.clearTimeout(timeout);
     };
-  }, [choices, value]);
+  }, [choices, resetKey, value]);
   const matches = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase();
     return choices.filter(

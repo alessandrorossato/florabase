@@ -1941,6 +1941,42 @@
       "status": "implemented"
     },
     {
+      "id": "ENRICHMENT-006",
+      "category": "enrichment",
+      "description": "Online automatic enrichment sources (GBIF, Wikidata, Wikipedia, Wikimedia Commons) behind one off-by-default owner switch, one-time owner prompt, configured languages, background execution, field-level provenance and reviewable Commons photo suggestions (ADR 0024)",
+      "acceptance_criteria": [
+        "With the owner switch off (default), creating or refreshing a botanical identity makes zero outbound HTTP requests and reports online_disabled availability",
+        "With the owner switch on, creating or refreshing an identity runs local sources in the request and schedules online sources in FastAPI BackgroundTasks with an independent DB session; GBIF links only a single exact accepted Plantae match, Wikidata matches a single item by WFO P7715 or GBIF P846 and adds common names only for configured languages without one (source='wikidata'), Wikipedia fills only an empty profile description with CC BY-SA 4.0 provenance, and existing user data is never overwritten",
+        "Wikimedia Commons never downloads or attaches automatically; it stores a needs_review photo_suggestion with thumbnail, author and licence, attached through the existing external cover flow only when the owner clicks Add as photo, and Dismiss marks it handled",
+        "A one-time post-sign-in prompt explains what online enrichment does, which services are contacted and that only scientific names and public taxon IDs are sent; both Turn on and Not now store online_enrichment_prompted_at through an owner-only endpoint, and non-owner members and read-only users never see it",
+        "Timeouts, connection errors, HTTP 429 (Retry-After) and 5xx store unavailable while the next source still runs; migration 20261213_0060 adds online enrichment settings, source details and wikidata/wikipedia checks with a guarded downgrade; golden pins, API artifacts, ADR 0024 and user guide are updated"
+      ],
+      "dependencies": [
+        "ENRICHMENT-005",
+        "MEDIA-FETCH-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
+      "id": "ENRICHMENT-007",
+      "category": "enrichment",
+      "description": "Cross-identity Enrichment management page under Explore: server-paginated per-source status matrix, URL-backed filters, owner-only chunked bulk run with progress and cancel, and a To review tab with Taxonomy links and Commons photo actions",
+      "acceptance_criteria": [
+        "GET /api/v1/enrichment/identities (listEnrichmentIdentities, readers allowed) returns server-paginated rows in a single aggregated query (no N+1, verified with 200 identities) with display_label, created_at and per-source status, reason, excluded and checked_at (or never_checked), supporting source, status (including never_checked and excluded), q name search and name/last_checked sorting via florabase.api.pagination.paginate",
+        "POST /api/v1/enrichment/run (owner only, CSRF) accepts 1 to 100 identity_ids (0 or 101 returns 422), runs active local sources in-request and schedules active online sources in background tasks, respects global/per-source switches and exclusions, isolates per-identity failures so one failure never aborts the rest, and returns per-outcome counts including skipped (missing, merged, excluded)",
+        "GET /api/v1/enrichment/review (readers allowed) returns paginated, source-filterable needs_review states with identity, source, reason, checked_at and Commons photo_suggestion thumbnail metadata; identities created via quick add and CSV import show never_checked and move to real states after a bulk run",
+        "Explore navigation adds Enrichment after Taxonomy; Overview renders one column per registered source with icon-plus-text status chips, hover/focus last-checked tooltips, phone card layout, URL-hash filters, owner-only row/all-matching chunked bulk runs (100 per batch) with progress bar, cancel between chunks, outcome summary and reload, plus empty, error-with-retry, partial-failure, disabled-sources and read-only states",
+        "To review tab lists needs_review items with plain reasons, links to each identity's Sources panel and to Taxonomy -> Needs review for WFO items, and renders Commons thumbnails with Add as photo and Dismiss actions; no migration is added and make api-check and make check pass"
+      ],
+      "dependencies": [
+        "ENRICHMENT-005",
+        "ENRICHMENT-006"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "TAXONOMY-001",
       "category": "taxonomy",
       "description": "Add assisted accepted-name reconciliation / correction for BotanicalIdentity",
@@ -2817,6 +2853,23 @@
       "status": "implemented"
     },
     {
+      "id": "KPI-NO-REMOUNT-001",
+      "category": "ui",
+      "description": "Counts that do not flash and overview follow-ups: keep per-key detail count caches, render KPI counts in fixed-width tabular-nums slots, remove remount keys on Plant, Sowing, SeedLot and same-section App navigation with explicit state resets, clear overview caches on write/sign-out/expiry, and clear stale day-scoped Today lists after midnight failures",
+      "acceptance_criteria": [
+        "Opening record A, then B, then A again, with counts already loaded, shows no ellipsis on the second visit to A, and B never shows A's number",
+        "A record seen for the first time shows a fixed-width tabular-nums loading slot with accessible loading state and stable width between loading and loaded",
+        "Same-section navigation does not remount the workspace and still applies the new route, Back/history, scroll to top, and collectionPageParent",
+        "Changing the selected record resets the form draft and closes open dialogs without remount keys",
+        "A successful write, logout, or session expiry clears lastDashboard and lastExtras, and after a local date change with a failing re-read Today shows its error state instead of yesterday's lists"
+      ],
+      "dependencies": [
+        "READ-CACHE-001"
+      ],
+      "priority": "P3",
+      "status": "implemented"
+    },
+    {
       "id": "TEST-DATA-001",
       "category": "testing",
       "description": "Deterministic synthetic golden dataset with independent copies for Feature Review, UAT and performance testing",
@@ -3570,6 +3623,21 @@
         "RECORD-DELETE-001",
         "TAXONOMY-004"
       ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
+      "id": "UI-TOKENS-001",
+      "category": "ui",
+      "description": "Resolve all undeclared CSS custom properties under frontend/src to semantic tokens, fix Field capture dark-theme secondary text contrast, and add a guard test preventing undeclared var(--...) regressions",
+      "acceptance_criteria": [
+        "Guard test parses every .css, .ts and .tsx file under frontend/src, collects every var(--name use, and fails when a name is neither declared in any stylesheet nor set at runtime from code",
+        "No var(--..., literal) fallback remains for the 25 previously undeclared properties",
+        "Field capture secondary text has WCAG contrast >= 4.5:1 against both surface and background in Field Ledger dark, Herbarium dark, Mineral dark and generic dark",
+        "Undeclared properties are mapped to palette tokens; light-theme differences are deliberate palette alignment with no contrast regression (all >= 4.5:1)",
+        "make check passes"
+      ],
+      "dependencies": [],
       "priority": "P2",
       "status": "implemented"
     },

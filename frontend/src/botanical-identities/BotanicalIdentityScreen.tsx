@@ -2034,6 +2034,7 @@ function IdentityDetails({
                   onIdentityUpdated={onSaved}
                 />
                 <BotanicalProfilePanel
+                  key={`profile-${identity.id}:${String(taxonomyAttempt)}`}
                   identityId={identity.id}
                   includeNativeRange={false}
                   onEditRequest={() => {
@@ -2042,6 +2043,7 @@ function IdentityDetails({
                 />
                 <section id="identity-source">
                   <ExternalBotanicalDataPanel
+                    key={`external-${identity.id}:${String(taxonomyAttempt)}`}
                     identityId={identity.id}
                     csrfToken={csrfToken}
                     scientificName={identity.scientific_name}
@@ -2197,6 +2199,16 @@ export function BotanicalIdentityScreen({
     focusFirst: focusCreation,
   } = useCreationDisclosure();
   const dashboardCreationStarted = useRef(false);
+  const previousCreateRoute = useRef(startCreating);
+  useEffect(() => {
+    if (previousCreateRoute.current && !startCreating && creationExpanded) {
+      formRef.current?.reset();
+      setCreateState({ status: "idle" });
+      closeCreation();
+    }
+    previousCreateRoute.current = startCreating;
+    if (!startCreating) dashboardCreationStarted.current = false;
+  }, [startCreating, creationExpanded, closeCreation]);
   useEffect(() => {
     if (
       !startCreating ||
@@ -2658,6 +2670,13 @@ export function BotanicalIdentityScreen({
             }
             actions={
               <>
+                <ActionLink
+                  className="button--secondary"
+                  icon="refresh"
+                  href="#/enrichment?status=never_checked"
+                >
+                  {t("botanicalIdentityScreen.enrichmentStatus")}
+                </ActionLink>
                 <ActionLink
                   className="button--secondary"
                   icon="search"

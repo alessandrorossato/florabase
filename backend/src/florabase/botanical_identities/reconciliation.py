@@ -1621,7 +1621,7 @@ def merge_duplicate_identity(
                 (
                     row.language,
                     row.name,
-                    cast(Literal["operator", "gbif", "import"], row.source),
+                    cast(Literal["operator", "gbif", "import", "wikidata"], row.source),
                 )
                 for row in dup_common_names
             ],

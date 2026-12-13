@@ -106,6 +106,7 @@ def test_demo_readonly_allows_unauthenticated_reads_and_blocks_all_writes(
                 "owner": False,
                 "canonical_origin": ORIGIN,
                 "demo_readonly": True,
+                "online_enrichment_prompt_needed": False,
             }
 
             devices_resp = client.get("/api/v1/auth/device-sessions")

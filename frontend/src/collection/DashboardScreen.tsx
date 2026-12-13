@@ -41,7 +41,7 @@ const t = getT(collectionCatalog);
 
 type State =
   | { status: "loading" }
-  | { status: "ready"; value: DashboardResponse }
+  | { status: "ready"; day: string; value: DashboardResponse }
   | { status: "error" };
 
 /** The operator's local calendar day, written out; it is never a stored fact. */
@@ -92,12 +92,22 @@ export function DashboardOverview() {
   const { capability, sessionExpired } = auth;
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
-  const [state, setState] = useState<State>(() => {
-    const cached = cachedDashboard(capability, localDay());
-    return cached ? { status: "ready", value: cached } : { status: "loading" };
-  });
-  const [attempt, setAttempt] = useState(0);
   const [day, setDay] = useState(localDay);
+  const [seenDay, setSeenDay] = useState(day);
+  const [state, setState] = useState<State>(() => {
+    const cached = cachedDashboard(capability, day);
+    return cached
+      ? { status: "ready", day, value: cached }
+      : { status: "loading" };
+  });
+  if (seenDay !== day) {
+    setSeenDay(day);
+    const cached = cachedDashboard(capability, day);
+    setState(
+      cached ? { status: "ready", day, value: cached } : { status: "loading" },
+    );
+  }
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     // Check the calendar locally; no network polling while the day is unchanged.
     const timer = window.setInterval(() => {
@@ -116,26 +126,29 @@ export function DashboardOverview() {
           throw new Error(t("dashboardScreen.invalidDashboardResponse"));
         if (!controller.signal.aborted)
           setState((current) => {
-            // Photos are a random pick: keep the shown ones so a re-read does not reshuffle them.
+            // Photos are a random pick: keep the shown ones so a same-day re-read does not reshuffle them.
             const next = {
               ...value,
               photos:
-                current.status === "ready"
+                current.status === "ready" && current.day === day
                   ? current.value.photos
                   : value.photos,
             };
             rememberDashboard(capability, day, next);
-            return { status: "ready", value: next };
+            return { status: "ready", day, value: next };
           });
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted || isExpectedAuthCancellation(error))
           return;
         if (error instanceof ApiError && error.status === 401) sessionExpired();
-        // A failed quiet re-read keeps the summary already on screen.
+        // A failed quiet re-read keeps the summary already on screen only when it belongs to today.
+        // After midnight, yesterday's day-scoped lists must not stay shown.
         else
           setState((current) =>
-            current.status === "ready" ? current : { status: "error" },
+            current.status === "ready" && current.day === day
+              ? current
+              : { status: "error" },
           );
       });
     return () => {

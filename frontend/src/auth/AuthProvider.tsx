@@ -50,13 +50,21 @@ import {
   clearReadCache,
   isCacheableRead,
 } from "../cache/readCache";
+import { clearDetailCountCaches } from "../cache/detailCountCaches";
+import { clearDashboardCache } from "../collection/dashboardCache";
+import { clearWorkspaceExtrasCache } from "../workspaces/extrasCache";
 import { getT } from "../i18n";
 import { authCatalog } from "../i18n/catalogs/auth";
 const t = getT(authCatalog);
 
 export type LoginRequest = components["schemas"]["LoginRequest"];
 export type LoginResponse = components["schemas"]["LoginResponse"];
-export type SessionResponse = components["schemas"]["SessionResponse"];
+export type SessionResponse = Omit<
+  components["schemas"]["SessionResponse"],
+  "online_enrichment_prompt_needed"
+> & {
+  online_enrichment_prompt_needed?: boolean;
+};
 export type CsrfResponse = components["schemas"]["CsrfResponse"];
 export type DeviceSessionCreateRequest =
   components["schemas"]["DeviceSessionCreateRequest"];
@@ -206,6 +214,7 @@ interface AuthProviderGateController {
 
 export interface ProtectedRequestInit extends RequestInit {
   capability: ProtectedRequestCapability;
+  onResponseHeaders?: (headers: Headers) => void;
 }
 
 export interface ProtectedBlobResult {
@@ -788,8 +797,13 @@ async function executeProtectedFetch<T>(
     }
     const parsed = await parseSuccess(response);
     if (!isCurrentContext()) throw new StaleAuthEpochError();
-    // READ-CACHE-001: a successful write makes every cached read possibly stale.
-    if ((requestInit.method ?? "GET").toUpperCase() !== "GET") clearReadCache();
+    // READ-CACHE-001 & KPI-NO-REMOUNT-001: a successful write makes cached reads and overviews stale.
+    if ((requestInit.method ?? "GET").toUpperCase() !== "GET") {
+      clearReadCache();
+      clearDashboardCache();
+      clearWorkspaceExtrasCache();
+      clearDetailCountCaches();
+    }
     return parsed;
   } catch (error: unknown) {
     if (
@@ -811,22 +825,25 @@ export function requestJson<T>(
   path: string,
   init: ProtectedRequestInit,
 ): Promise<T> {
+  const { onResponseHeaders, ...requestInit } = init;
   const load = () =>
     executeProtectedFetch<T>(
       path,
-      init,
+      requestInit,
       "application/json",
       async (response) => {
+        onResponseHeaders?.(response.headers);
         if (response.status === 204) return undefined as T;
         return (await response.json()) as T;
       },
     );
-  if (!isCacheableRead(path, init.method)) return load();
+  if (onResponseHeaders || !isCacheableRead(path, requestInit.method))
+    return load();
   // Scope by the capability's own user; an invalid capability is rejected by load() as before.
-  const owner = capabilityRecords.get(init.capability)?.ownerId;
+  const owner = capabilityRecords.get(requestInit.capability)?.ownerId;
   if (!owner) return load();
   return cachedRead(`${resolveCurrentServerUrl()}|${owner}`, path, load, () => {
-    validateCapability(init.capability);
+    validateCapability(requestInit.capability);
   });
 }
 
@@ -1061,6 +1078,9 @@ export function login(
 
 export async function logout(csrfToken: string): Promise<void> {
   clearReadCache();
+  clearDashboardCache();
+  clearWorkspaceExtrasCache();
+  clearDetailCountCaches();
   await fetchJson("/api/v1/auth/logout", {
     method: "POST",
     headers: { "X-CSRF-Token": csrfToken },
@@ -1186,8 +1206,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const commitState = useCallback((next: AuthState) => {
-    // READ-CACHE-001: every way a session ends (sign-out on web or Android, expiry, 401) purges it.
-    if (next.status === "unauthenticated") clearReadCache();
+    // READ-CACHE-001 & KPI-NO-REMOUNT-001: every way a session ends (sign-out, expiry, 401) purges caches.
+    if (next.status === "unauthenticated") {
+      clearReadCache();
+      clearDashboardCache();
+      clearWorkspaceExtrasCache();
+      clearDetailCountCaches();
+    }
     stateRef.current = next;
     setState(next);
   }, []);
@@ -1408,6 +1433,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                   owner: cached.owner,
                   demo_readonly: false,
                   canonical_origin: null,
+                  online_enrichment_prompt_needed: false,
                 },
               });
               return;

@@ -1655,7 +1655,7 @@
   align-items: center;
 }
 .common-names-row__star.is-preferred {
-  color: var(--accent);
+  color: var(--primary);
 }
 .identity-trade-name,
 .identity-common-names-extra {
