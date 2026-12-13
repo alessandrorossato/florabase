@@ -2,6 +2,32 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), and milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-13 — Post-1.0 SemVer release tooling & `set-version` (`RELEASE-SEMVER-001`, `ci/release-semver-001`)
+
+- On `origin/main` `3cad9755` (writer `neon-release-semver`; release tooling only, no product code
+  or migration, current version unchanged at `0.1.0-beta.13`):
+  - Generalized `RELEASE_VERSION`, `_release_version_key()`, `require_release_scope()`,
+    `expected_upgrade_from()` / `require_upgrade_from()`, and `release/manifest.schema.json` to
+    accept `MAJOR.MINOR.PATCH(-rc.N)?` after `1.0` while keeping `0.1.0-beta.N` valid for history,
+    with numeric component ordering where `beta < rc < stable` for the same core version.
+  - Added `mobile/package.json` to `inputs()` version cross-checks so all 7 synchronized files are
+    checked before build or publication.
+  - Added `python3 scripts/beta_release.py set-version <version>` (with `--allow-downgrade` and
+    `--write-upgrade-from`) and `make release-set-version VERSION=<version>`: updates the 7
+    synchronized version files idempotently, prints the expected
+    `backend/alembic/release-upgrade-from.json` derived from git tags (writing it only with
+    `--write-upgrade-from`), reminds to run `make api-generate`, and leaves every other file
+    untouched.
+  - Extended `scripts/test-beta-images.py` with post-1.0 versions/ordering/rejections, `set-version`
+    isolation/idempotency/downgrade/upgrade-from CLI checks, and `mobile/package.json` mismatch
+    regression; updated `docs/release/rel-01-tooling.md`, `CHANGELOG.md`, and backlog/scope docs
+    (`RELEASE-SEMVER-001`, proposed class `best-effort`).
+- Checks: `make workflow-check` (passed: `test-dependabot-policy`, `test-beta-images` 96 + 4 tests,
+  `test-beta-runtime`, `ruff` check/format, `mypy --strict`, `mobile-assets-determinism`),
+  `make check` (passed: `doc-links` 487 docs, `format-check`, `lint`, `typecheck`, `api-check`,
+  backend pytest 1,759 passed at 90.19% coverage, frontend Vitest 217 files / 1,950 passed),
+  `check-features.py` (243 features valid). Ready for independent review and batch assembly.
+
 ## 2026-12-13 — Batch 17d2 integration (`ci/batch-17d2`)
 
 - Integrated four reviewed sources on `origin/main` `1fe5dffe`, in merge order: UI-TOKENS-001
