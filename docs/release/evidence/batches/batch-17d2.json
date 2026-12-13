@@ -1,0 +1,98 @@
+{
+  "base": "1fe5dffe5cb4415dc2beb5b6d9334b5b603d0ce6",
+  "bootstrap": "1fe5dffe5cb4415dc2beb5b6d9334b5b603d0ce6",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-17d2",
+  "reconciliation": {
+    "docs/progress.md": "Add the batch 17d2 integration milestone (ci/batch-17d2) with migration 0060 at the top and correct the UI-TOKENS-001 radii line (12px/8px apply to every palette, not only Field Ledger); the four source milestones otherwise keep their text and order.",
+    "docs/release/evidence/wf-04-batch-17d2.md": "Record batch 17d2 source provenance and reviews (including the ENRICHMENT-007 serial online worker fixes), the dropped first candidate, the stacked ENRICHMENT-006/007 sources, migration 0060 and open nits."
+  },
+  "sources": [
+    {
+      "base": "1fe5dffe5cb4415dc2beb5b6d9334b5b603d0ce6",
+      "branch": "fix/ui-tokens-001",
+      "claim": "0728c54ee018",
+      "commits": [
+        "9c424a146c92ef6f7787e34298beccc277487843",
+        "8203413222306f4ecc478ee04a27cfac5964f7bb"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "UI-TOKENS-001",
+      "merge": "6fc74d9abcf89bbd35e6d1d09c12ce00c292d007",
+      "resolutions": [],
+      "reviewer": "claude-review-17d2-tokens",
+      "tip": "8203413222306f4ecc478ee04a27cfac5964f7bb",
+      "writer": "neon-ui-tokens"
+    },
+    {
+      "base": "1fe5dffe5cb4415dc2beb5b6d9334b5b603d0ce6",
+      "branch": "fix/kpi-no-remount-001",
+      "claim": "8dd9ebffa2f8",
+      "commits": [
+        "529fcc8922e107d6f106490e7bcec9332b954d48",
+        "9d06d1c38f82bb93ee5c39bc8e4d5b5b120730eb"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "KPI-NO-REMOUNT-001",
+      "merge": "19070e53294e64df20553ff2eaddbf567a9a64eb",
+      "resolutions": [
+        "docs/progress.md"
+      ],
+      "reviewer": "claude-review-17d2-kpi",
+      "tip": "9d06d1c38f82bb93ee5c39bc8e4d5b5b120730eb",
+      "writer": "neon-kpi"
+    },
+    {
+      "base": "1fe5dffe5cb4415dc2beb5b6d9334b5b603d0ce6",
+      "branch": "feat/enrichment-006",
+      "claim": "1e3e8f35fc10",
+      "commits": [
+        "b97b05b0886d794d7c6dbc0c58cbe5c88da430e8",
+        "0f3b3a846a7939efc673afeef244934f69fbd2a1"
+      ],
+      "evidence": [
+        "docs/decisions/0024-online-enrichment-sources.md",
+        "docs/progress.md"
+      ],
+      "id": "ENRICHMENT-006",
+      "merge": "aa671792a981387585d82b8b3d3f98cd64ea8880",
+      "resolutions": [
+        "docs/progress.md"
+      ],
+      "reviewer": "claude-review-17d2-online",
+      "tip": "0f3b3a846a7939efc673afeef244934f69fbd2a1",
+      "writer": "neon-enrichment-006"
+    },
+    {
+      "base": "1fe5dffe5cb4415dc2beb5b6d9334b5b603d0ce6",
+      "branch": "feat/enrichment-007",
+      "claim": "489d765a9173",
+      "commits": [
+        "b97b05b0886d794d7c6dbc0c58cbe5c88da430e8",
+        "0f3b3a846a7939efc673afeef244934f69fbd2a1",
+        "f7bfa52c608ef5d8222fa0fee325af098e11104a",
+        "b17404fa43de85d08712ece31ca1d8eb3b1feb36",
+        "6eab063206e51815090901658ebaf8a0fe90af00",
+        "5544897cfaac5c2e970a9ddf9bf892cbfd56d483"
+      ],
+      "evidence": [
+        "docs/progress.md",
+        "docs/user-guide/reference-data.md"
+      ],
+      "id": "ENRICHMENT-007",
+      "merge": "f6104dd549c6ba84ba7c34b88b37c06889530d45",
+      "resolutions": [
+        "docs/progress.md"
+      ],
+      "reviewer": "claude-review-17d2-page",
+      "tip": "5544897cfaac5c2e970a9ddf9bf892cbfd56d483",
+      "writer": "neon-enrichment-007"
+    }
+  ],
+  "summary": "Online enrichment sources, Enrichment page, KPI and CSS tokens",
+  "version": 1
+}

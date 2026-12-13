@@ -2,6 +2,19 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), and milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-13 — Batch 17d2 integration (`ci/batch-17d2`)
+
+- Integrated four reviewed sources on `origin/main` `1fe5dffe`, in merge order: UI-TOKENS-001
+  (`fix/ui-tokens-001` `82034132`), KPI-NO-REMOUNT-001 (`fix/kpi-no-remount-001` `9d06d1c3`),
+  ENRICHMENT-006 (`feat/enrichment-006` `0f3b3a84`) and ENRICHMENT-007 (`feat/enrichment-007`
+  `5544897c`, stacked on the ENRICHMENT-006 tip). Every source review passed after fixes, so the
+  "review pending" / "deferred to the batch reviewer" lines in their milestones below are resolved.
+- One Alembic migration: `20261213_0060` (ENRICHMENT-006); golden pins refreshed at the source.
+- Reconciliation corrects the UI-TOKENS-001 radii line (12px/8px apply to every palette, not only
+  Field Ledger).
+- Evidence: [wf-04-batch-17d2.md](release/evidence/wf-04-batch-17d2.md); manifest
+  [batch-17d2.json](release/evidence/batches/batch-17d2.json).
+
 ## 2026-12-13 — Missing CSS tokens and dark-theme contrast (`UI-TOKENS-001`, `fix/ui-tokens-001`)
 
 - On `origin/main` `1fe5dffe` (writer `neon-ui-tokens`). Resolved all 25 undeclared CSS custom
@@ -42,8 +55,9 @@
     (`#242f28`) — up from 2.50:1.
 - Deliberate light-theme palette alignment changes (all badge contrasts ≥ 4.5:1 across Field
   Ledger / Herbarium / Mineral light):
-  - Radii: `--radius-md` (`8px`) → `--radius-normal` (`12px` in Field Ledger, `10px` elsewhere);
-    `--radius-sm` (`6px`) → `--radius-small` (`8px` in Field Ledger, `6px` elsewhere).
+  - Radii: `--radius-md` (`8px`) → `--radius-normal` (`12px` whenever a palette is applied, i.e.
+    every `[data-palette]`/`[data-preview-palette]` theme; `10px` only in the unpaletted base);
+    `--radius-sm` (`6px`) → `--radius-small` (`8px` with a palette, `6px` in the base).
   - Field-capture and outbox badges (`.field-capture-badge`, `.wb-outbox-badge`) and active choice
     border (`.field-capture-choice--active`): fixed `#153a2c` → `--primary` (with `--on-primary`
     text; light contrast **6.92:1** Field Ledger, **6.38:1** Herbarium, **6.83:1** Mineral).
