@@ -208,6 +208,7 @@ operator can close them with a one-line acceptance record.
 | ACTIVITY-CONCEPT-001 | `implemented` | historical record | progress.md mentions only (1) | Audit and prototype record; SCHEDULE-UX-001 (verified) built on it. Close without certification. |
 | SCHEDULE-UX-001 | `verified` | 1.0 baseline | progress.md:555 | Depends on unverified: ACTIVITY-CONCEPT-001. |
 | UI-POLISH-001 | `implemented` | PRE-1.0 certify | progress.md:7352, 7376 · `ui-polish-001-review.md` | "independently reviewed does not mean canonically verified, delivered or merged". |
+| UI-TOKENS-001 | `implemented` | Best-effort | progress.md 2026-12-13 | Missing CSS custom properties resolved to semantic tokens with Vitest guard test; Field capture dark-theme contrast fixed. |
 | TEST-DATA-001 | `in_progress` | tooling (not a release deliverable) | progress.md:7393, 7407, 7424 · `test-data-001-design.md` · af2372c#139 | Stays `in_progress`: criterion 5 names a STRESS profile that is not generated (`test-data-001-design.md:204`). |
 | BETA-FOUNDATION-001 | `implemented` | historical record | progress.md:441, 470 · `beta-foundation-001.md`; `beta-foundation-001-qa-corrections.md` | Beta acceptance contract and audit. Its gates are absorbed by `scope-v1.md`; retained as history. |
 | BETA-IMAGE-001 | `in_progress` | PRE-1.0 release work | progress.md:7439, 7492, 7501 · `beta-image-001-qa-corrections.md`; `beta-image-001.md` | Legacy reference: a genuine beta.1 milestone; text left unchanged. Images are published through beta.5; its pipeline feeds G-DIST. |

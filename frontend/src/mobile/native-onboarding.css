@@ -17,7 +17,7 @@
 }
 
 .mobile-onboarding__result {
-  margin-top: var(--space-5, 1.25rem);
+  margin-top: var(--space-5);
   padding: var(--space-4, 1rem);
   border: 1px solid var(--border);
   border-radius: var(--radius-normal, 0.5rem);
@@ -54,7 +54,7 @@
 .mobile-onboarding__next {
   margin: 0;
   padding: var(--space-3, 0.75rem);
-  border-left: 3px solid var(--accent, currentColor);
+  border-left: 3px solid var(--primary);
   background: var(--background);
   font: var(--type-body);
 }
