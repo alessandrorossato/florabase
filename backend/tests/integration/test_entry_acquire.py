@@ -9,6 +9,7 @@ from sqlalchemy import Connection, func, select
 from sqlalchemy.orm import Session
 from test_taxonomy import META, SECOND, SPECIES, UNPLACED, data
 
+from florabase.acquisitions import service as acquisitions_service
 from florabase.acquisitions.model import Acquisition
 from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.cuttings.model import VegetativeLot
@@ -392,19 +393,25 @@ def test_error_paths_404_409_422_503_and_auth_leave_nothing_behind(
         app.dependency_overrides.pop(source_dependency, None)
 
 
-def test_forced_failure_on_final_insert_rolls_back_everything(
+def test_forced_failure_after_seed_lot_flush_rolls_back_everything(
     database_connection: Connection,
     authenticated_browser: tuple[str, str],
     source: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """When the final material insert fails after flush, nothing commits."""
+    """When acquisition attachment fails AFTER the seed lot is flushed, nothing commits."""
     before = counts(database_connection)
+    flushed_seed_lot_id: list[Any] = []
 
-    def boom(*_args: Any, **_kwargs: Any) -> Any:
-        raise entry_service.EntryError(409, "forced_final_failure", "Simulated insert failure")
+    def boom(database: Session, _kind: str, record: Any, **_kwargs: Any) -> Any:
+        # Confirm the seed lot row is already flushed inside the open transaction.
+        assert database.get(SeedLot, record.id) is not None
+        flushed_seed_lot_id.append(record.id)
+        raise entry_service.EntryError(
+            409, "forced_post_flush_failure", "Simulated failure after seed lot flush"
+        )
 
-    monkeypatch.setattr(entry_service, "create_seed_lot", boom)
+    monkeypatch.setattr(acquisitions_service, "attach_on_create", boom)
 
     status, _, body = post(
         authenticated_browser,
@@ -422,5 +429,6 @@ def test_forced_failure_on_final_insert_rolls_back_everything(
         },
     )
     assert status == 409, body
-    assert body["detail"]["code"] == "forced_final_failure"
+    assert body["detail"]["code"] == "forced_post_flush_failure"
+    assert len(flushed_seed_lot_id) == 1
     assert counts(database_connection) == before

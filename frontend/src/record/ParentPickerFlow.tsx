@@ -19,11 +19,28 @@ import type { MoveTarget } from "../move/api";
 import { listPlantGroups, listPlants } from "../plants/api";
 import { listSeedLots } from "../seed-lots/api";
 import { listSowings } from "../sowings/api";
-import { lots as cuttingsLotsPath, type Lot } from "../ui-pages/Cuttings/api";
+import {
+  lots as cuttingsLotsPath,
+  materialLabels,
+  type Lot,
+} from "../ui-pages/Cuttings/api";
 import { getT } from "../i18n";
 import { recordCatalog } from "../i18n/catalogs/record";
 
 const t = getT(recordCatalog);
+
+function formatSubtitleWithKind(
+  species: string | null | undefined,
+  kindLabel: string,
+): string {
+  return species
+    ? t("picker.subtitleWithKind", { species, kind: kindLabel })
+    : kindLabel;
+}
+
+function cuttingMaterialLabel(materialType: Lot["material_type"]): string {
+  return materialLabels[materialType];
+}
 
 export type PickerFlowId =
   "sowed" | "took-cuttings" | "harvested" | "cross" | "journal" | "moved";
@@ -117,6 +134,8 @@ export function ParentPickerFlow({
             }).catch(() => [] as Lot[]),
           ]);
           if (cancelled) return;
+          const plantKind = t("picker.kindPlant");
+          const groupKind = t("picker.kindPlantGroup");
           const plantList: PickableItem[] = [
             ...plants
               .filter((p) => p.lifecycle === "active")
@@ -125,9 +144,10 @@ export function ParentPickerFlow({
                 id: p.id,
                 kind: "plant" as const,
                 title: p.label ?? p.botanical_identity.display_label,
-                subtitle: p.label
-                  ? `${p.botanical_identity.display_label} · Plant`
-                  : "Plant",
+                subtitle: formatSubtitleWithKind(
+                  p.label ? p.botanical_identity.display_label : null,
+                  plantKind,
+                ),
                 identityId: p.botanical_identity_id,
               })),
             ...groups
@@ -137,22 +157,26 @@ export function ParentPickerFlow({
                 id: g.id,
                 kind: "plant_group" as const,
                 title: g.label ?? g.botanical_identity.display_label,
-                subtitle: g.label
-                  ? `${g.botanical_identity.display_label} · Plant group`
-                  : "Plant group",
+                subtitle: formatSubtitleWithKind(
+                  g.label ? g.botanical_identity.display_label : null,
+                  groupKind,
+                ),
                 identityId: g.botanical_identity_id,
               })),
           ];
           const cuttingLots: PickableItem[] = lots
             .filter((lot) => lot.lifecycle === "active")
-            .map((lot) => ({
-              key: `vegetative_lot:${lot.id}`,
-              id: lot.id,
-              kind: "vegetative_lot" as const,
-              title: lot.label ?? lot.material_type.replace(/_/g, " "),
-              subtitle: lot.material_type.replace(/_/g, " "),
-              identityId: lot.botanical_identity_id,
-            }));
+            .map((lot) => {
+              const materialLabel = cuttingMaterialLabel(lot.material_type);
+              return {
+                key: `vegetative_lot:${lot.id}`,
+                id: lot.id,
+                kind: "vegetative_lot" as const,
+                title: lot.label ?? materialLabel,
+                subtitle: materialLabel,
+                identityId: lot.botanical_identity_id,
+              };
+            });
           setItems(plantList);
           setLotItems(cuttingLots);
         } else if (
@@ -166,6 +190,8 @@ export function ParentPickerFlow({
           ]);
           if (cancelled) return;
           const filterActive = flow !== "journal";
+          const plantKind = t("picker.kindPlant");
+          const groupKind = t("picker.kindPlantGroup");
           setItems([
             ...plants
               .filter((p) => !filterActive || p.lifecycle === "active")
@@ -174,9 +200,10 @@ export function ParentPickerFlow({
                 id: p.id,
                 kind: "plant" as const,
                 title: p.label ?? p.botanical_identity.display_label,
-                subtitle: p.label
-                  ? `${p.botanical_identity.display_label} · Plant`
-                  : "Plant",
+                subtitle: formatSubtitleWithKind(
+                  p.label ? p.botanical_identity.display_label : null,
+                  plantKind,
+                ),
                 identityId: p.botanical_identity_id,
               })),
             ...groups
@@ -186,9 +213,10 @@ export function ParentPickerFlow({
                 id: g.id,
                 kind: "plant_group" as const,
                 title: g.label ?? g.botanical_identity.display_label,
-                subtitle: g.label
-                  ? `${g.botanical_identity.display_label} · Plant group`
-                  : "Plant group",
+                subtitle: formatSubtitleWithKind(
+                  g.label ? g.botanical_identity.display_label : null,
+                  groupKind,
+                ),
                 identityId: g.botanical_identity_id,
               })),
           ]);
@@ -206,6 +234,11 @@ export function ParentPickerFlow({
             }).catch(() => [] as Lot[]),
           ]);
           if (cancelled) return;
+          const plantKind = t("picker.kindPlant");
+          const groupKind = t("picker.kindPlantGroup");
+          const seedKind = t("picker.kindSeedLot");
+          const sowingKind = t("picker.kindSowing");
+          const lotKind = t("picker.kindVegetativeLot");
           setItems([
             ...plants
               .filter((p) => p.lifecycle === "active")
@@ -214,7 +247,10 @@ export function ParentPickerFlow({
                 id: p.id,
                 kind: "plant" as const,
                 title: p.label ?? p.botanical_identity.display_label,
-                subtitle: `${p.botanical_identity.display_label} · Plant`,
+                subtitle: formatSubtitleWithKind(
+                  p.botanical_identity.display_label,
+                  plantKind,
+                ),
               })),
             ...groups
               .filter((g) => g.lifecycle === "active")
@@ -223,7 +259,10 @@ export function ParentPickerFlow({
                 id: g.id,
                 kind: "plant_group" as const,
                 title: g.label ?? g.botanical_identity.display_label,
-                subtitle: `${g.botanical_identity.display_label} · Plant group`,
+                subtitle: formatSubtitleWithKind(
+                  g.botanical_identity.display_label,
+                  groupKind,
+                ),
               })),
             ...seeds
               .filter((s) => s.lifecycle === "active")
@@ -232,7 +271,10 @@ export function ParentPickerFlow({
                 id: s.id,
                 kind: "seed_lot" as const,
                 title: s.label ?? s.botanical_identity.display_label,
-                subtitle: `${s.botanical_identity.display_label} · Seed lot`,
+                subtitle: formatSubtitleWithKind(
+                  s.botanical_identity.display_label,
+                  seedKind,
+                ),
               })),
             ...sowings
               .filter((s) => s.lifecycle === "active")
@@ -241,7 +283,10 @@ export function ParentPickerFlow({
                 id: s.id,
                 kind: "sowing" as const,
                 title: s.label ?? s.seed_lot.botanical_identity_display_label,
-                subtitle: `${s.seed_lot.botanical_identity_display_label} · Sowing`,
+                subtitle: formatSubtitleWithKind(
+                  s.seed_lot.botanical_identity_display_label,
+                  sowingKind,
+                ),
               })),
             ...lots
               .filter((l) => l.lifecycle === "active")
@@ -249,8 +294,8 @@ export function ParentPickerFlow({
                 key: `vegetative_lot:${l.id}`,
                 id: l.id,
                 kind: "vegetative_lot" as const,
-                title: l.label ?? l.material_type.replace(/_/g, " "),
-                subtitle: "Cuttings lot",
+                title: l.label ?? cuttingMaterialLabel(l.material_type),
+                subtitle: lotKind,
               })),
           ]);
           setLotItems([]);

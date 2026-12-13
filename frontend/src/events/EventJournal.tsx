@@ -234,6 +234,7 @@ export function EventJournal({
   onTargetRefresh,
   newEntryDateChoice = "today",
   openCreateRequest = 0,
+  onCreateRequestHandled,
   onMove,
   onTransfer,
   harvestHref,
@@ -245,8 +246,10 @@ export function EventJournal({
   onTargetRefresh: () => Promise<void>;
   /** Date choice a new entry opens with; defaults to "today" (decision D1). */
   newEntryDateChoice?: DateChoice;
-  /** UX-10: incrementing counter that opens the Add entry dialog in one click. */
+  /** UX-10: one-shot request that opens the Add entry dialog in one click. */
   openCreateRequest?: number;
+  /** Called once openCreateRequest has been consumed so remounts stay closed. */
+  onCreateRequestHandled?: () => void;
   /** UX-12: dedicated workflow handlers shown inside the Create dialog. */
   onMove?: () => void;
   onTransfer?: (trigger: HTMLButtonElement | null) => void;
@@ -281,6 +284,10 @@ export function EventJournal({
   const [mutation, setMutation] = useState<MutationState>({ status: "idle" });
   const [notice, setNotice] = useState<JournalNotice | null>(null);
   useEffect(() => {
+    if (openCreateRequest <= 0) {
+      lastCreateRequest.current = 0;
+      return;
+    }
     if (openCreateRequest > lastCreateRequest.current) {
       lastCreateRequest.current = openCreateRequest;
       setPhenologyEntry(false);
@@ -291,7 +298,8 @@ export function EventJournal({
       setNotice(null);
       setEditor("create");
     }
-  }, [openCreateRequest, newEntryDateChoice]);
+    onCreateRequestHandled?.();
+  }, [openCreateRequest, newEntryDateChoice, onCreateRequestHandled]);
 
   useEffect(() => {
     const controller = new AbortController();

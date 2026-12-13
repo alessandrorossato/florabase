@@ -22,7 +22,7 @@ import { historyHref } from "../history/api";
 import { historyDateLabel, historyOrigin } from "../history/presentation";
 import { lightHaptic } from "../mobile/haptics";
 import { RecordChoiceGrid } from "../record/RecordChoiceGrid";
-import { recordChoiceUsage, recordScopeKey } from "../record/storage";
+import { currentRecordScope, recordChoiceUsage } from "../record/storage";
 import { SavedViews } from "../saved-views/SavedViews";
 import { transitionActivity, type Activity } from "../schedule/api";
 import { ScheduleTargetLabel } from "../schedule/ScheduleTargetLabel";
@@ -104,9 +104,7 @@ export function DashboardOverview() {
     auth.state.status === "authenticated" && auth.state.session.demo_readonly;
   const csrfToken = activeCsrfToken(auth.state);
   const phone = usePhoneWidth();
-  const userId =
-    auth.state.status === "authenticated" ? auth.state.session.user_id : "anon";
-  const storageScope = recordScopeKey(userId);
+  const storageScope = currentRecordScope(auth.state);
   const [confirmComplete, setConfirmComplete] = useState<Activity | null>(null);
   const [completing, setCompleting] = useState(false);
   const [completeError, setCompleteError] = useState<string | null>(null);

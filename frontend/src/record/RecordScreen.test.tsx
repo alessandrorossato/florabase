@@ -552,4 +552,184 @@ describe("ENTRY-FLOW-001 RecordScreen hub, flows & rulings", () => {
       ).not.toMatch(nounRecordPattern);
     }
   });
+
+  it("cuttings flow filters locations by vegetative_lots scope (Fix 1)", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) => {
+        const url =
+          typeof input === "string"
+            ? input
+            : input instanceof URL
+              ? input.toString()
+              : input.url;
+        if (url.includes("/api/v1/botanical-identities"))
+          return jsonResponse([]);
+        if (url.includes("/api/v1/locations")) {
+          return jsonResponse([
+            {
+              id: "loc-veg",
+              name: "Mist bench",
+              display_path: "Mist bench",
+              kind: "bench",
+              usage_scopes: ["vegetative_lots"],
+              retired_at: null,
+            },
+            {
+              id: "loc-plant",
+              name: "Garden bed",
+              display_path: "Garden bed",
+              kind: "bed",
+              usage_scopes: ["plants"],
+              retired_at: null,
+            },
+            {
+              id: "loc-seed",
+              name: "Seed fridge",
+              display_path: "Seed fridge",
+              kind: "storage",
+              usage_scopes: ["seed_lots"],
+              retired_at: null,
+            },
+          ]);
+        }
+        if (url.includes("/api/v1/suppliers")) return jsonResponse([]);
+        if (url.includes("/api/v1/orders"))
+          return jsonResponse({ items: [], total: 0, offset: 0, limit: 100 });
+        return jsonResponse({});
+      }),
+    );
+
+    render(
+      <AuthContext.Provider value={auth}>
+        <RecordScreen initialFlow="got-cuttings" />
+      </AuthContext.Provider>,
+    );
+
+    await user.type(await screen.findByLabelText(/Species/i), "Ficus carica");
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    const locInput = screen.getByLabelText("Location");
+    await user.click(locInput);
+    expect(await screen.findByText("Mist bench")).toBeVisible();
+    expect(screen.queryByText("Garden bed")).toBeNull();
+    expect(screen.queryByText("Seed fridge")).toBeNull();
+  });
+
+  it("got-plant flow omits wild origin and links to Field capture (Fix 4)", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) => {
+        const url =
+          typeof input === "string"
+            ? input
+            : input instanceof URL
+              ? input.toString()
+              : input.url;
+        if (url.includes("/api/v1/botanical-identities"))
+          return jsonResponse([]);
+        if (url.includes("/api/v1/locations")) return jsonResponse([]);
+        if (url.includes("/api/v1/suppliers")) return jsonResponse([]);
+        if (url.includes("/api/v1/orders"))
+          return jsonResponse({ items: [], total: 0, offset: 0, limit: 100 });
+        return jsonResponse({});
+      }),
+    );
+
+    render(
+      <AuthContext.Provider value={auth}>
+        <RecordScreen initialFlow="got-plant" />
+      </AuthContext.Provider>,
+    );
+
+    await user.type(await screen.findByLabelText(/Species/i), "Olea europaea");
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    const originSelect = screen.getByLabelText("How did you get it?");
+    const options = within(originSelect).getAllByRole("option");
+    expect(options.map((o) => o.textContent)).not.toContain(
+      "Collected in the wild",
+    );
+    const wildLink = screen.getByRole("link", {
+      name: "I collected in the wild",
+    });
+    expect(wildLink).toHaveAttribute("href", "#/field-capture");
+  });
+
+  it("AddSpeciesFlow shows warning with species link when WFO linking fails (Nit 12)", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url =
+          typeof input === "string"
+            ? input
+            : input instanceof URL
+              ? input.toString()
+              : input.url;
+        if (url.includes("/api/v1/botanical-identities") && !init?.method)
+          return jsonResponse([]);
+        if (url.includes("/api/v1/explore/taxonomy/candidates")) {
+          return jsonResponse([
+            {
+              taxon: {
+                source_taxon_id: "wfo-0001",
+                scientific_name: "Quercus suber",
+                authorship: "L.",
+                taxonomic_status: "Accepted",
+                rank: "species",
+              },
+              classification: [{ rank: "family", scientific_name: "Fagaceae" }],
+              accepted: null,
+            },
+          ]);
+        }
+        if (
+          url.includes("/api/v1/botanical-identities") &&
+          init?.method === "POST"
+        ) {
+          return jsonResponse(
+            {
+              id: "id-qsuber",
+              display_label: "Quercus suber",
+              scientific_name: "Quercus suber",
+              updated_at: "2026-12-13T10:00:00Z",
+            },
+            201,
+          );
+        }
+        if (url.includes("/api/v1/taxonomy/status")) {
+          return jsonResponse(
+            { detail: { code: "taxonomy_unavailable" } },
+            503,
+          );
+        }
+        return jsonResponse({});
+      }),
+    );
+
+    render(
+      <AuthContext.Provider value={auth}>
+        <RecordScreen initialFlow="add-species" />
+      </AuthContext.Provider>,
+    );
+
+    const input = await screen.findByRole("combobox", { name: /Species/i });
+    await user.type(input, "Quercus");
+    await user.click(
+      await screen.findByRole("option", { name: /Quercus suber/i }),
+    );
+    await user.click(screen.getByRole("button", { name: "Save species" }));
+
+    const status = await screen.findByText(
+      /World Flora Online link could not/i,
+    );
+    expect(status).toHaveClass("notice--warning");
+    expect(
+      within(status).getByRole("link", { name: "Quercus suber" }),
+    ).toHaveAttribute("href", "#/identities/id-qsuber");
+  });
 });

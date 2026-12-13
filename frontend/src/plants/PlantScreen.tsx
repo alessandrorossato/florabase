@@ -615,6 +615,7 @@ function Detail({
     setLastRecordKey(currentRecordKey);
     setLastRouteTab(initialTab);
     setTab(tabOf(initialTab));
+    setJournalEntryRequest(0);
     setShowIdHistory(false);
     setCrossing(false);
     setConfirmDelete(false);
@@ -1201,6 +1202,9 @@ function Detail({
               locations={locations}
               onTargetRefresh={onEventTargetRefresh}
               openCreateRequest={journalEntryRequest}
+              onCreateRequestHandled={() => {
+                setJournalEntryRequest(0);
+              }}
               onMove={
                 canWrite && onMove && value.lifecycle === "active"
                   ? onMove

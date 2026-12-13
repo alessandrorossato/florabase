@@ -1,10 +1,6 @@
 import { useEffect, useId, useMemo, useState } from "react";
 
 import { useAuth } from "../auth/context";
-import {
-  isPresentationRetainedState,
-  isReauthenticationState,
-} from "../auth/api";
 import { PageHeader } from "../components/ReferenceUI";
 import { EmptyState, Page } from "../components/WorkspaceUI";
 import { useServerCapability } from "../mobile/capabilities";
@@ -24,8 +20,8 @@ import { LabelScanFlow } from "./LabelScanFlow";
 import { ParentPickerFlow, type PickerFlowId } from "./ParentPickerFlow";
 import { RecordChoiceGrid } from "./RecordChoiceGrid";
 import {
+  currentRecordScope,
   recordChoiceUsage,
-  recordScopeKey,
   topRecentChoiceIds,
 } from "./storage";
 import { SupplierOrderFlow } from "./SupplierOrderFlow";
@@ -58,12 +54,7 @@ export function RecordScreen({
 
   const demoReadOnly =
     auth.state.status === "authenticated" && auth.state.session.demo_readonly;
-  const userId = isPresentationRetainedState(auth.state)
-    ? isReauthenticationState(auth.state)
-      ? auth.state.retainedIdentity.user_id
-      : auth.state.session.user_id
-    : "anonymous";
-  const scope = recordScopeKey(userId);
+  const scope = currentRecordScope(auth.state);
 
   const resolvedFlow: RecordChoiceId | null = isRecordChoiceId(initialFlow)
     ? initialFlow

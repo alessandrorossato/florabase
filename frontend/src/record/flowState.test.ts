@@ -9,6 +9,7 @@ import {
   acquireReducer,
   buildAcquirePayload,
   createInitialAcquireState,
+  locationScopeForAcquireFlow,
   validateAcquireStep,
 } from "./flowState";
 import {
@@ -246,5 +247,25 @@ describe("ENTRY-FLOW-001 step-flow reducer, validation, payload & Save and recor
     expect(next.seedQuantityValue).toBe("");
     expect(next.notes).toBe("");
     expect(next.accessionNumber).toBe("");
+  });
+
+  it("maps each acquire flow to its backend location scope (seeds, plants, vegetative_lots)", () => {
+    expect(locationScopeForAcquireFlow("got-seeds")).toBe("seed_lots");
+    expect(locationScopeForAcquireFlow("got-plant")).toBe("plants");
+    expect(locationScopeForAcquireFlow("got-cuttings")).toBe("vegetative_lots");
+  });
+
+  it("plant payload never writes English 'Collected in the wild' into direct_origin_detail", () => {
+    let state = createInitialAcquireState("got-plant", {});
+    state = acquireReducer(state, {
+      type: "PATCH",
+      patch: { speciesName: "Olea europaea", origin: "wild_collected" },
+    });
+    const payload = buildAcquirePayload(state);
+    expect(payload.material).toMatchObject({
+      kind: "plant",
+      direct_origin_kind: "unknown",
+      direct_origin_detail: null,
+    });
   });
 });

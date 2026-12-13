@@ -4592,3 +4592,77 @@ test("editing a Journal entry with an unknown date treats a half-typed date as u
     screen.getByRole("dialog", { name: "Discard unsaved Journal changes?" }),
   ).toBeInTheDocument();
 });
+
+test("Add journal entry is one-shot across tab switches and status-change remounts, and reopens on repeat clicks", async () => {
+  let currentPlant = plant();
+  const events: ReturnType<typeof journalEvent>[] = [];
+  mockApi(
+    plantHandler([currentPlant], [], (path, init) => {
+      if (path === `/api/v1/plants/${plantId}` && !init?.method) {
+        return json(currentPlant);
+      }
+      if (path === `/api/v1/plants/${plantId}/events` && !init?.method) {
+        return json(events);
+      }
+      if (
+        path === `/api/v1/plants/${plantId}/events` &&
+        init?.method === "POST"
+      ) {
+        const created = journalEvent("loss", { notes: "Frost damage" });
+        events.push(created);
+        currentPlant = plant({
+          lifecycle: "lost",
+          updated_at: "2026-12-13T21:30:00Z",
+        });
+        return json(created, 201);
+      }
+      return undefined;
+    }),
+  );
+
+  const user = await openPlants();
+  await user.click(
+    await screen.findByRole("button", {
+      name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Avocado #1/,
+    }),
+  );
+  await assertDedicatedDetails();
+
+  // First click opens the create dialog in one click.
+  await user.click(screen.getByRole("button", { name: "Add journal entry" }));
+  expect(
+    await screen.findByRole("dialog", { name: "Add entry" }),
+  ).toBeVisible();
+
+  // Close, switch to Overview and back to Activity -> dialog must stay closed.
+  await user.keyboard("{Escape}");
+  expect(
+    screen.queryByRole("dialog", { name: "Add entry" }),
+  ).not.toBeInTheDocument();
+  await user.click(screen.getByRole("tab", { name: "Overview" }));
+  await user.click(activityTab());
+  expect(
+    screen.queryByRole("dialog", { name: "Add entry" }),
+  ).not.toBeInTheDocument();
+
+  // Repeat click still opens it.
+  await user.click(screen.getByRole("button", { name: "Add journal entry" }));
+  const dialog = await screen.findByRole("dialog", {
+    name: "Add entry",
+  });
+  // Save a status-change entry (changes updated_at, remounting EventJournal) -> must NOT reopen.
+  await user.selectOptions(within(dialog).getByLabelText("Entry type"), "loss");
+  await user.type(within(dialog).getByLabelText("Notes"), "Frost damage");
+  await user.click(within(dialog).getByRole("button", { name: "Add entry" }));
+  await waitFor(() => {
+    expect(
+      screen.queryByRole("dialog", { name: "Add entry" }),
+    ).not.toBeInTheDocument();
+  });
+
+  // Clicking Add journal entry again still opens it.
+  await user.click(screen.getByRole("button", { name: "Add journal entry" }));
+  expect(
+    await screen.findByRole("dialog", { name: "Add entry" }),
+  ).toBeVisible();
+});

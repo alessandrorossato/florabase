@@ -46,6 +46,7 @@ import {
   acquireReducer,
   buildAcquirePayload,
   createInitialAcquireState,
+  locationScopeForAcquireFlow,
   validateAcquireStep,
   type AcquireFlowState,
   type CuttingMaterialType,
@@ -229,7 +230,7 @@ export function AcquireFlow({
           const validSup = new Set(
             suppliers.filter((s) => !s.retired_at).map((s) => s.id),
           );
-          const locScope = flow === "got-seeds" ? "seed_lots" : "plants";
+          const locScope = locationScopeForAcquireFlow(flow);
           const validLoc = new Set(
             locationsForScope(locations, locScope)
               .filter((l) => !l.retired_at)
@@ -419,7 +420,7 @@ export function AcquireFlow({
   }
 
   const refs = refsState.data;
-  const locationScope = flow === "got-seeds" ? "seed_lots" : "plants";
+  const locationScope = locationScopeForAcquireFlow(flow);
   const scopedLocations = locationsForScope(refs.locations, locationScope);
   const orderAllowed =
     flow !== "got-plant" &&
@@ -430,16 +431,9 @@ export function AcquireFlow({
       ? refs.orders.filter(
           (o) => !o.supplier_id || o.supplier_id === state.supplierId,
         )
-      : refs.orders;
-
-  const savedKindLabel =
-    savedNotice?.record_kind === "seed_lot"
-      ? "seed lot"
-      : savedNotice?.record_kind === "plant_group"
-        ? "plant group"
-        : savedNotice?.record_kind === "vegetative_lot"
-          ? "cuttings lot"
-          : "plant";
+      : state.supplierMode === "new"
+        ? refs.orders.filter((o) => !o.supplier_id)
+        : refs.orders;
 
   return (
     <div className="record-acquire">
@@ -455,7 +449,7 @@ export function AcquireFlow({
         {savedNotice && (
           <p className="notice notice--success" role="status">
             {t.rich("review.savedBanner", {
-              kind: savedKindLabel,
+              kind: savedNotice.record_kind,
               species: savedNotice.identity_display_label,
               a: (chunks) => (
                 <a href={entryRecordHref(savedNotice)}>{chunks}</a>
@@ -589,11 +583,20 @@ export function AcquireFlow({
                   <option value="gift_exchange">
                     {t("source.originGift")}
                   </option>
-                  <option value="wild_collected">
-                    {t("source.originWild")}
-                  </option>
+                  {flow !== "got-plant" && (
+                    <option value="wild_collected">
+                      {t("source.originWild")}
+                    </option>
+                  )}
                   <option value="other">{t("source.originOther")}</option>
                 </select>
+                {flow === "got-plant" && (
+                  <p className="field-help">
+                    {t.rich("source.wildPlantHint", {
+                      a: (chunks) => <a href="#/field-capture">{chunks}</a>,
+                    })}
+                  </p>
+                )}
               </div>
               {state.origin === "other" && (
                 <div className="field">
@@ -1187,6 +1190,22 @@ export function AcquireFlow({
                         dispatch({
                           type: "PATCH",
                           patch: { collector: event.currentTarget.value },
+                        });
+                      }}
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor={`${id}-collector-number`}>
+                      {t("details.collectorNumber")}
+                    </label>
+                    <input
+                      id={`${id}-collector-number`}
+                      value={state.collectorNumber}
+                      disabled={saving}
+                      onChange={(event) => {
+                        dispatch({
+                          type: "PATCH",
+                          patch: { collectorNumber: event.currentTarget.value },
                         });
                       }}
                     />

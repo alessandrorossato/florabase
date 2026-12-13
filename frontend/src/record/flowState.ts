@@ -3,6 +3,7 @@ import {
   commonNamesToPayload,
   type CommonNameDraft,
 } from "../botanical-identities/names";
+import type { LocationUsageScope } from "../locations/api";
 import type { NameChoice } from "../quick-add/NameField";
 import { localDay } from "../schedule/calendar";
 import type { PartialDate } from "../seed-lots/api";
@@ -11,6 +12,14 @@ import type { AcquireFlowId } from "./choices";
 import type { RecordSmartDefaults } from "./storage";
 
 export type AcquireStep = "species" | "source" | "details" | "review";
+
+export function locationScopeForAcquireFlow(
+  flow: AcquireFlowId,
+): LocationUsageScope {
+  if (flow === "got-seeds") return "seed_lots";
+  if (flow === "got-cuttings") return "vegetative_lots";
+  return "plants";
+}
 
 export const ACQUIRE_STEPS: readonly AcquireStep[] = [
   "species",
@@ -475,15 +484,11 @@ export function buildAcquirePayload(
     const direct_origin_kind: components["schemas"]["DirectOriginKind"] =
       state.origin === "purchased_fruit" || state.origin === "purchased"
         ? "purchased"
-        : state.origin === "wild_collected"
-          ? "other"
-          : state.origin;
+        : state.origin === "gift_exchange" || state.origin === "other"
+          ? state.origin
+          : "unknown";
     const direct_origin_detail =
-      direct_origin_kind === "other"
-        ? state.origin === "wild_collected"
-          ? "Collected in the wild"
-          : state.originDetail.trim() || null
-        : null;
+      direct_origin_kind === "other" ? state.originDetail.trim() || null : null;
     if (state.plantKind === "plant_group") {
       const rawCount = state.groupCount.trim();
       material = {

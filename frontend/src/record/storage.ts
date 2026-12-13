@@ -1,3 +1,8 @@
+import {
+  isPresentationRetainedState,
+  isReauthenticationState,
+} from "../auth/api";
+import type { AuthState } from "../auth/context";
 import { resolveCurrentServerUrl } from "../field-capture/outbox/types";
 import type { RecordChoiceId } from "./choices";
 
@@ -21,6 +26,18 @@ export function recordScopeKey(userId: string, serverUrl?: string): string {
     .trim()
     .replace(/\/+$/, "");
   return `${resolvedServer}|${userId}`;
+}
+
+export function currentRecordScope(
+  authState: AuthState,
+  serverUrl?: string,
+): string {
+  const userId = isPresentationRetainedState(authState)
+    ? isReauthenticationState(authState)
+      ? authState.retainedIdentity.user_id
+      : authState.session.user_id
+    : "anonymous";
+  return recordScopeKey(userId, serverUrl);
 }
 
 function getStorage(): Storage | null {

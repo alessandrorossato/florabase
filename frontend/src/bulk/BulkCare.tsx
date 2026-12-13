@@ -266,15 +266,12 @@ export function BulkCareDialog({
     >
       <div className="field">
         {phone ? (
-          <>
-            <FieldLabel required htmlFor={kindId}>
-              {t("bulkCare.careType")}
-            </FieldLabel>
+          <fieldset className="bulk-care-fieldset">
+            <legend id={kindId}>{t("bulkCare.careType")}</legend>
             <div
-              id={kindId}
               className="bulk-care-chips"
               role="group"
-              aria-label={t("bulkCare.careType")}
+              aria-labelledby={kindId}
             >
               {bulkCareKinds.map((item) => (
                 <button
@@ -295,7 +292,7 @@ export function BulkCareDialog({
               ))}
             </div>
             <p className="field-help">{t("bulkCare.otherEventsHint")}</p>
-          </>
+          </fieldset>
         ) : (
           <>
             <FieldLabel required htmlFor={kindId}>

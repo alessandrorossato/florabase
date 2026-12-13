@@ -45,9 +45,11 @@ export function AddSpeciesFlow({ onSaved }: { onSaved?: () => void }) {
   const [commonNames, setCommonNames] = useState<CommonNameDraft[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState<{ id: string; label: string } | null>(
-    null,
-  );
+  const [saved, setSaved] = useState<{
+    id: string;
+    label: string;
+    wfoWarning: boolean;
+  } | null>(null);
 
   useEffect(() => {
     if (!authorized) return;
@@ -99,6 +101,7 @@ export function AddSpeciesFlow({ onSaved }: { onSaved?: () => void }) {
         token,
         capability,
       );
+      let wfoWarning = false;
       if (choice.kind === "wfo") {
         // Best-effort WFO link confirmation using the local index checksum if available.
         try {
@@ -124,12 +127,14 @@ export function AddSpeciesFlow({ onSaved }: { onSaved?: () => void }) {
                 }),
               },
             );
+          } else {
+            wfoWarning = true;
           }
         } catch {
-          // Identity is already created; link can be confirmed from the identity page.
+          wfoWarning = true;
         }
       }
-      setSaved({ id: created.id, label: created.display_label });
+      setSaved({ id: created.id, label: created.display_label, wfoWarning });
       onSaved?.();
       setName("");
       setChoice({ kind: "text" });
@@ -175,13 +180,25 @@ export function AddSpeciesFlow({ onSaved }: { onSaved?: () => void }) {
           noValidate
         >
           {saved && (
-            <p className="notice notice--success" role="status">
-              {t.rich("addSpecies.saved", {
-                name: saved.label,
-                a: (chunks) => (
-                  <a href={`#/identities/${saved.id}`}>{chunks}</a>
-                ),
-              })}
+            <p
+              className={
+                saved.wfoWarning
+                  ? "notice notice--warning"
+                  : "notice notice--success"
+              }
+              role="status"
+            >
+              {t.rich(
+                saved.wfoWarning
+                  ? "addSpecies.savedWithoutWfo"
+                  : "addSpecies.saved",
+                {
+                  name: saved.label,
+                  a: (chunks) => (
+                    <a href={`#/identities/${saved.id}`}>{chunks}</a>
+                  ),
+                },
+              )}
             </p>
           )}
           <QuickAddNameField
