@@ -1436,6 +1436,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/enrichment/identities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Enrichment Identities */
+        get: operations["listEnrichmentIdentities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/enrichment/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Enrichment Review */
+        get: operations["listEnrichmentReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/enrichment/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Bulk Enrichment */
+        post: operations["runBulkEnrichment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/events": {
         parameters: {
             query?: never;
@@ -5644,6 +5695,77 @@ export interface components {
             /** Requested */
             requested: number;
         };
+        /** BulkEnrichmentIdentityResult */
+        BulkEnrichmentIdentityResult: {
+            /**
+             * Identity Id
+             * Format: uuid
+             */
+            identity_id: string;
+            /**
+             * Online Scheduled
+             * @default false
+             */
+            online_scheduled: boolean;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "linked" | "needs_review" | "not_found" | "unavailable" | "failed" | "scheduled" | "skipped";
+            /** Skip Reason */
+            skip_reason?: ("missing" | "merged" | "excluded" | "no_active_sources") | null;
+            /** Sources */
+            sources?: {
+                [key: string]: "linked" | "not_found" | "needs_review" | "unavailable" | "failed";
+            };
+        };
+        /** BulkEnrichmentRunRequest */
+        BulkEnrichmentRunRequest: {
+            /** Identity Ids */
+            identity_ids: string[];
+        };
+        /** BulkEnrichmentRunResponse */
+        BulkEnrichmentRunResponse: {
+            /**
+             * Failed
+             * @default 0
+             */
+            failed: number;
+            /**
+             * Linked
+             * @default 0
+             */
+            linked: number;
+            /**
+             * Needs Review
+             * @default 0
+             */
+            needs_review: number;
+            /**
+             * Not Found
+             * @default 0
+             */
+            not_found: number;
+            /**
+             * Online Scheduled
+             * @default 0
+             */
+            online_scheduled: number;
+            /** Requested */
+            requested: number;
+            /** Results */
+            results: components["schemas"]["BulkEnrichmentIdentityResult"][];
+            /**
+             * Skipped
+             * @default 0
+             */
+            skipped: number;
+            /**
+             * Unavailable
+             * @default 0
+             */
+            unavailable: number;
+        };
         /** BulkLocationApplyRequest */
         BulkLocationApplyRequest: {
             /**
@@ -6437,6 +6559,79 @@ export interface components {
              * Format: date-time
              */
             survivor_updated_at: string;
+        };
+        /** EnrichmentIdentityRow */
+        EnrichmentIdentityRow: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Display Label */
+            display_label: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last Checked At */
+            last_checked_at?: string | null;
+            /** Scientific Name */
+            scientific_name: string;
+            /** Sources */
+            sources: {
+                [key: string]: components["schemas"]["EnrichmentSourceCell"];
+            };
+        };
+        /** EnrichmentReviewItem */
+        EnrichmentReviewItem: {
+            /** Checked At */
+            checked_at?: string | null;
+            /** Display Label */
+            display_label: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Identity Id
+             * Format: uuid
+             */
+            identity_id: string;
+            photo_suggestion?: components["schemas"]["PhotoSuggestion"] | null;
+            /** Reason */
+            reason?: string | null;
+            /** Reason Code */
+            reason_code?: string | null;
+            /** Scientific Name */
+            scientific_name: string;
+            /** Source Key */
+            source_key: string;
+        };
+        /** EnrichmentSourceCell */
+        EnrichmentSourceCell: {
+            /** Checked At */
+            checked_at?: string | null;
+            /**
+             * Excluded
+             * @default false
+             */
+            excluded: boolean;
+            /**
+             * Pending
+             * @default false
+             */
+            pending: boolean;
+            /** Reason */
+            reason?: string | null;
+            /** Reason Code */
+            reason_code?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "linked" | "not_found" | "needs_review" | "unavailable" | "failed" | "never_checked" | "dismissed";
         };
         /** EstablishPlant */
         EstablishPlant: {
@@ -18936,6 +19131,216 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SourceSetting"][];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Source or botanical identity not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    listEnrichmentIdentities: {
+        parameters: {
+            query?: {
+                source?: string | null;
+                status?: ("linked" | "not_found" | "needs_review" | "unavailable" | "failed" | "never_checked" | "excluded") | null;
+                q?: string | null;
+                sort?: "name" | "name_desc" | "last_checked" | "last_checked_asc";
+                /** @description Page size. Omit both limit and cursor to receive the whole list. */
+                limit?: number | null;
+                /** @description Opaque value from the previous page's X-Next-Cursor header. */
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description RFC 8288 link to the next page (rel="next"). */
+                    Link?: string;
+                    /** @description Cursor for the next page; absent on the last page. */
+                    "X-Next-Cursor"?: string;
+                    /** @description Total number of matching rows across all pages. */
+                    "X-Total-Count"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnrichmentIdentityRow"][];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Source or botanical identity not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    listEnrichmentReview: {
+        parameters: {
+            query?: {
+                source?: string | null;
+                /** @description Page size. Omit both limit and cursor to receive the whole list. */
+                limit?: number | null;
+                /** @description Opaque value from the previous page's X-Next-Cursor header. */
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    /** @description RFC 8288 link to the next page (rel="next"). */
+                    Link?: string;
+                    /** @description Cursor for the next page; absent on the last page. */
+                    "X-Next-Cursor"?: string;
+                    /** @description Total number of matching rows across all pages. */
+                    "X-Total-Count"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnrichmentReviewItem"][];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Source or botanical identity not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    runBulkEnrichment: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkEnrichmentRunRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkEnrichmentRunResponse"];
                 };
             };
             /** @description Authentication required */

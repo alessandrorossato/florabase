@@ -1,0 +1,380 @@
+"""Unit tests for the cross-identity enrichment page API and service (ENRICHMENT-007)."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+from typing import Any, cast
+from unittest.mock import MagicMock
+from uuid import UUID, uuid7
+
+import pytest
+from fastapi import BackgroundTasks, HTTPException, Request, Response
+from pydantic import ValidationError
+
+from florabase.enrichment_sources import api, service
+from florabase.enrichment_sources.registry import SOURCES, RunContext
+from florabase.enrichment_sources.schemas import BulkEnrichmentRunRequest
+from florabase.enrichment_sources.state import SCHEDULED_AT_KEY
+
+
+def _actor(*, owner: bool = True) -> Any:
+    return cast(Any, SimpleNamespace(user_id=uuid7(), owner=owner))
+
+
+def _context(database: Any = None, *, owner: bool = True) -> RunContext:
+    return RunContext(database or MagicMock(), _actor(owner=owner), MagicMock(), MagicMock())
+
+
+def _fake_request(path: str = "/api/v1/enrichment/identities") -> Request:
+    scope = {
+        "type": "http",
+        "method": "GET",
+        "path": path,
+        "query_string": b"",
+        "headers": [],
+        "scheme": "http",
+        "server": ("testserver", 80),
+    }
+    return Request(scope)
+
+
+def test_bulk_run_request_limits() -> None:
+    with pytest.raises(ValidationError):
+        BulkEnrichmentRunRequest(identity_ids=[])
+    with pytest.raises(ValidationError):
+        BulkEnrichmentRunRequest(identity_ids=[uuid7() for _ in range(101)])
+    valid = BulkEnrichmentRunRequest(identity_ids=[uuid7() for _ in range(100)])
+    assert len(valid.identity_ids) == 100
+
+
+def test_parse_iso_datetime_and_pending_helpers() -> None:
+    now = datetime(2026, 12, 13, 12, 0, tzinfo=UTC)
+    assert service._parse_iso_datetime(None) is None
+    assert service._parse_iso_datetime(123) is None
+    assert service._parse_iso_datetime("not-a-date") is None
+    naive = datetime.fromisoformat("2026-12-13T11:59:00")
+    assert service._parse_iso_datetime(naive) == datetime(2026, 12, 13, 11, 59, tzinfo=UTC)
+    assert service._parse_iso_datetime("2026-12-13T11:59:00") == datetime(
+        2026, 12, 13, 11, 59, tzinfo=UTC
+    )
+    assert service._is_details_pending(None, now=now) is False
+    assert service._is_details_pending({}, now=now) is False
+    assert service._is_details_pending({SCHEDULED_AT_KEY: "bad"}, now=now) is False
+    assert (
+        service._is_details_pending(
+            {SCHEDULED_AT_KEY: (now - timedelta(seconds=30)).isoformat()}, now=now
+        )
+        is True
+    )
+    assert (
+        service._is_details_pending(
+            {SCHEDULED_AT_KEY: (now - timedelta(seconds=600)).isoformat()}, now=now
+        )
+        is False
+    )
+
+
+def test_cell_from_raw_covers_all_states() -> None:
+    now = datetime(2026, 12, 13, 12, 0, tzinfo=UTC)
+    empty = service._cell_from_raw(None, is_online=False, enabled=True, online_on=False, now=now)
+    assert empty.status == "never_checked"
+    assert empty.excluded is False
+
+    dismissed = service._cell_from_raw(
+        {
+            "source_key": "commons",
+            "status": None,
+            "reason_code": "photo_dismissed",
+            "reason": None,
+            "excluded": False,
+            "checked_at": now.isoformat(),
+            "details": None,
+        },
+        is_online=True,
+        enabled=True,
+        online_on=True,
+        now=now,
+    )
+    assert dismissed.status == "dismissed"
+    assert dismissed.checked_at == now
+
+    pending_online = service._cell_from_raw(
+        {
+            "source_key": "gbif",
+            "status": None,
+            "reason_code": None,
+            "reason": None,
+            "excluded": False,
+            "checked_at": None,
+            "details": {SCHEDULED_AT_KEY: now.isoformat()},
+        },
+        is_online=True,
+        enabled=True,
+        online_on=True,
+        now=now,
+    )
+    assert pending_online.status == "never_checked"
+    assert pending_online.pending is True
+
+    linked = service._cell_from_raw(
+        {
+            "source_key": "wfo",
+            "status": "linked",
+            "reason_code": None,
+            "reason": None,
+            "excluded": True,
+            "checked_at": now,
+            "details": None,
+        },
+        is_online=False,
+        enabled=True,
+        online_on=False,
+        now=now,
+    )
+    assert linked.status == "linked"
+    assert linked.excluded is True
+    assert linked.pending is False
+
+
+def test_classify_identity_outcome_priority() -> None:
+    assert (
+        service._classify_identity_outcome(
+            {"wfo": "linked", "wcvp": "failed"}, online_scheduled=False
+        )
+        == "failed"
+    )
+    assert (
+        service._classify_identity_outcome(
+            {"wfo": "linked", "wcvp": "needs_review"}, online_scheduled=False
+        )
+        == "needs_review"
+    )
+    assert (
+        service._classify_identity_outcome(
+            {"wfo": "linked", "wcvp": "not_found"}, online_scheduled=False
+        )
+        == "linked"
+    )
+    assert (
+        service._classify_identity_outcome(
+            {"wfo": "unavailable", "wcvp": "not_found"}, online_scheduled=False
+        )
+        == "unavailable"
+    )
+    assert (
+        service._classify_identity_outcome({"wfo": "not_found"}, online_scheduled=False)
+        == "not_found"
+    )
+    assert service._classify_identity_outcome({}, online_scheduled=True) == "scheduled"
+    assert service._classify_identity_outcome({}, online_scheduled=False) == "skipped"
+
+
+def test_list_enrichment_identities_builds_cells_and_rejects_unknown_source() -> None:
+    database = MagicMock()
+    database.get.return_value = SimpleNamespace(
+        disabled_enrichment_sources=["wcvp"], online_enrichment_enabled=False
+    )
+    ident_id = uuid7()
+    created = datetime(2026, 12, 10, 9, 0, tzinfo=UTC)
+    checked = datetime(2026, 12, 13, 10, 0, tzinfo=UTC)
+    database.execute.return_value.all.return_value = [
+        (
+            ident_id,
+            "Acer palmatum",
+            "Bloodgood",
+            created,
+            checked,
+            [
+                {
+                    "source_key": "wfo",
+                    "status": "linked",
+                    "reason_code": None,
+                    "reason": None,
+                    "excluded": False,
+                    "checked_at": checked.isoformat(),
+                    "details": None,
+                }
+            ],
+        )
+    ]
+
+    for sort in ("name", "name_desc", "last_checked", "last_checked_asc"):
+        rows = service.list_enrichment_identities(
+            database, source="wfo", status="linked", q="Acer%", sort=cast(Any, sort)
+        )
+        assert len(rows) == 1
+        assert rows[0].id == ident_id
+        assert rows[0].display_label == "Acer palmatum \u2018Bloodgood\u2019"
+        assert rows[0].sources["wfo"].status == "linked"
+        assert rows[0].sources["wcvp"].status == "never_checked"
+        assert set(rows[0].sources.keys()) == {s.key for s in SOURCES}
+
+    # Additional filter branches (excluded, never_checked with and without source)
+    assert service.list_enrichment_identities(database, status="excluded")
+    assert service.list_enrichment_identities(database, source="wfo", status="excluded")
+    assert service.list_enrichment_identities(database, status="never_checked")
+    assert service.list_enrichment_identities(database, source="gbif", status="never_checked")
+
+    with pytest.raises(service.InvalidSourceError):
+        service.list_enrichment_identities(database, source="nonexistent")
+
+
+def test_list_enrichment_review_builds_items_and_rejects_unknown_source() -> None:
+    database = MagicMock()
+    ident_id = uuid7()
+    checked = datetime(2026, 12, 13, 10, 0, tzinfo=UTC)
+    state = SimpleNamespace(
+        identity_id=ident_id,
+        source_key="commons",
+        status="needs_review",
+        reason_code="photo_suggestion",
+        reason="Suggested photo from Wikimedia Commons.",
+        checked_at=checked,
+        details={
+            "file_title": "File:Acer.jpg",
+            "image_url": "https://upload.wikimedia.org/acer.jpg",
+            "file_page_url": "https://commons.wikimedia.org/wiki/File:Acer.jpg",
+            "thumbnail_url": "https://upload.wikimedia.org/thumb/acer.jpg",
+            "author": "Botanist",
+            "licence_label": "CC BY-SA 4.0",
+            "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+            "attribution": "Botanist (CC BY-SA 4.0)",
+        },
+    )
+    identity = SimpleNamespace(id=ident_id, scientific_name="Acer palmatum", cultivar_name=None)
+    database.execute.return_value.all.return_value = [(state, identity)]
+
+    items = service.list_enrichment_review(database, source="commons")
+    assert len(items) == 1
+    assert items[0].identity_id == ident_id
+    assert items[0].source_key == "commons"
+    assert items[0].photo_suggestion is not None
+    assert items[0].photo_suggestion.thumbnail_url == "https://upload.wikimedia.org/thumb/acer.jpg"
+
+    with pytest.raises(service.InvalidSourceError):
+        service.list_enrichment_review(database, source="nope")
+
+
+def test_run_bulk_enrichment_handles_skips_isolation_and_online(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    id_missing = uuid7()
+    id_merged = uuid7()
+    id_excluded = uuid7()
+    id_failing = uuid7()
+    id_ok = uuid7()
+
+    database = MagicMock()
+    identities: dict[UUID, Any] = {
+        id_merged: SimpleNamespace(id=id_merged, merged_into_id=uuid7()),
+        id_excluded: SimpleNamespace(id=id_excluded, merged_into_id=None),
+        id_failing: SimpleNamespace(id=id_failing, merged_into_id=None),
+        id_ok: SimpleNamespace(id=id_ok, merged_into_id=None),
+    }
+    database.get.side_effect = lambda model, key, **_k: (
+        SimpleNamespace(disabled_enrichment_sources=[], online_enrichment_enabled=True)
+        if model.__name__ == "ApplicationSettings"
+        else identities.get(key)
+    )
+
+    all_keys = [s.key for s in SOURCES]
+    scalars_calls = iter(
+        [
+            all_keys,  # id_excluded: excluded keys
+            [],  # id_failing: excluded keys
+            [],  # id_ok: excluded keys
+            [SimpleNamespace(source_key="wfo", status="linked")],  # id_ok: local state readout
+        ]
+    )
+    database.scalars.side_effect = lambda *_a, **_k: next(scalars_calls)
+
+    def fake_run_sources(_ctx: RunContext, identity_id: UUID, **_k: Any) -> None:
+        if identity_id == id_failing:
+            raise RuntimeError("boom")
+
+    scheduled_ids: list[UUID] = []
+
+    def fake_schedule(_bt: Any, _ctx: RunContext, identity_id: UUID, **_k: Any) -> bool:
+        scheduled_ids.append(identity_id)
+        return True
+
+    monkeypatch.setattr(service, "run_sources", fake_run_sources)
+    monkeypatch.setattr(service, "schedule_online_sources", fake_schedule)
+
+    result = service.run_bulk_enrichment(
+        _context(database),
+        [id_missing, id_merged, id_excluded, id_failing, id_ok, id_ok],
+        background_tasks=BackgroundTasks(),
+    )
+    assert result.requested == 5
+    assert result.skipped == 3
+    assert result.failed == 1
+    assert result.linked == 1
+    assert result.online_scheduled == 1
+    assert scheduled_ids == [id_ok]
+    assert [r.skip_reason for r in result.results[:3]] == ["missing", "merged", "excluded"]
+    assert result.results[3].outcome == "failed"
+    assert result.results[4].outcome == "linked"
+    assert result.results[4].online_scheduled is True
+    database.rollback.assert_called_once()
+
+
+def test_run_bulk_enrichment_no_active_sources() -> None:
+    ident_id = uuid7()
+    database = MagicMock()
+    database.get.side_effect = lambda model, key, **_k: (
+        SimpleNamespace(
+            disabled_enrichment_sources=[s.key for s in SOURCES],
+            online_enrichment_enabled=False,
+        )
+        if model.__name__ == "ApplicationSettings"
+        else SimpleNamespace(id=ident_id, merged_into_id=None)
+    )
+    result = service.run_bulk_enrichment(_context(database), [ident_id])
+    assert result.skipped == 1
+    assert result.results[0].skip_reason == "no_active_sources"
+
+
+def test_api_handlers_enforce_owner_and_map_invalid_source(monkeypatch: pytest.MonkeyPatch) -> None:
+    response = Response()
+    with pytest.raises(HTTPException) as exc_info:
+        api.run_bulk_enrichment(
+            BulkEnrichmentRunRequest(identity_ids=[uuid7()]),
+            _actor(owner=False),
+            MagicMock(),
+            MagicMock(),
+            MagicMock(),
+            BackgroundTasks(),
+            MagicMock(),
+            None,
+            MagicMock(),
+            0.0,
+        )
+    assert exc_info.value.status_code == 403
+
+    monkeypatch.setattr(
+        service,
+        "list_enrichment_identities",
+        lambda *_a, **_k: (_ for _ in ()).throw(service.InvalidSourceError("bad")),
+    )
+    with pytest.raises(HTTPException) as exc_info:
+        api.list_enrichment_identities(
+            _fake_request(), response, _actor(owner=False), MagicMock(), source="bad"
+        )
+    assert exc_info.value.status_code == 422
+
+    monkeypatch.setattr(
+        service,
+        "list_enrichment_review",
+        lambda *_a, **_k: (_ for _ in ()).throw(service.InvalidSourceError("bad")),
+    )
+    with pytest.raises(HTTPException) as exc_info:
+        api.list_enrichment_review(
+            _fake_request("/api/v1/enrichment/review"),
+            response,
+            _actor(owner=False),
+            MagicMock(),
+            source="bad",
+        )
+    assert exc_info.value.status_code == 422

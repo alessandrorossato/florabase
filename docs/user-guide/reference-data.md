@@ -112,6 +112,21 @@ to switch **Enable online enrichment sources** on or off, edit your preferred **
 languages**, or turn individual sources off. You can also exclude any source on a single identity
 under **Reference → Sources → Advanced options**.
 
+## Managing enrichment across your collection
+
+Open **Explore → Enrichment** to inspect enrichment status across every botanical identity at once,
+including species added through Quick add or CSV import (which start as **Never checked**).
+
+- **Overview** shows one column per registered source with status chips and last-checked times on
+  hover or focus. Filter by source, status (including **Never checked** and **Excluded**), or text
+  search; filters stay in the URL.
+- **Bulk run (owner only):** select individual species or choose **Run on all N matching** to run
+  active local sources and schedule active online sources in batches of 100 with a progress bar,
+  **Cancel** between batches, and an outcome summary.
+- **To review** lists every waiting review item with its plain reason, links to the identity's
+  **Sources** panel and to **Taxonomy → Needs review** for WFO items, and **Add as photo** /
+  **Dismiss** buttons for Wikimedia Commons photo suggestions.
+
 ## Upgrading the local Kew WCVP index (`BOTANY-003`)
 
 To store `geographic_area`, `lifeform_description`, and `climate_description`, Florabase extends

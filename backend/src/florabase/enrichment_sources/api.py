@@ -2,9 +2,19 @@ from typing import Annotated, NoReturn
 from uuid import UUID
 
 import httpx
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    status,
+)
 from sqlalchemy.orm import Session
 
+from florabase.api.pagination import PAGINATED_LIST, PageCursor, PageLimit, paginate
 from florabase.attachments.api import get_attachment_storage
 from florabase.attachments.storage import AttachmentStorage
 from florabase.auth.dependencies import (
@@ -21,6 +31,12 @@ from florabase.enrichment_sources import service
 from florabase.enrichment_sources.online_client import DEFAULT_REQUEST_DELAY_SECONDS
 from florabase.enrichment_sources.registry import RunContext
 from florabase.enrichment_sources.schemas import (
+    BulkEnrichmentRunRequest,
+    BulkEnrichmentRunResponse,
+    EnrichmentFilterStatus,
+    EnrichmentIdentityRow,
+    EnrichmentReviewItem,
+    EnrichmentSort,
     IdentitySourcesResponse,
     IdentitySourceWrite,
     OnlineEnrichmentPromptWrite,
@@ -57,12 +73,31 @@ _ERRORS: dict[int | str, dict[str, object]] = {
     status.HTTP_403_FORBIDDEN: {"description": "Request forbidden"},
     status.HTTP_404_NOT_FOUND: {"description": "Source or botanical identity not found"},
 }
+_PAGINATED_WITH_TOTAL: dict[int | str, dict[str, object]] = {
+    **_ERRORS,
+    200: {
+        "headers": {
+            **PAGINATED_LIST[200]["headers"],
+            "X-Total-Count": {
+                "description": "Total number of matching rows across all pages.",
+                "schema": {"type": "integer"},
+            },
+        }
+    },
+}
 
 
 def _not_found(error: service.SourceNotFoundError) -> NoReturn:
     raise HTTPException(
         status_code=status.HTTP_404_NOT_FOUND,
         detail={"code": "enrichment_source_not_found", "message": "Not found"},
+    ) from error
+
+
+def _invalid_source(error: service.InvalidSourceError) -> NoReturn:
+    raise HTTPException(
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        detail={"code": "invalid_enrichment_source", "message": f"Unknown source: {error}"},
     ) from error
 
 
@@ -290,3 +325,96 @@ def set_excluded(
         return service.identity_sources(context, identity_id)
     except service.SourceNotFoundError as error:
         _not_found(error)
+
+
+@router.get(
+    "/enrichment/identities",
+    response_model=list[EnrichmentIdentityRow],
+    operation_id="listEnrichmentIdentities",
+    responses=_PAGINATED_WITH_TOTAL,
+)
+def list_enrichment_identities(
+    request: Request,
+    response: Response,
+    actor: Reader,
+    database: Database,
+    source: Annotated[str | None, Query(max_length=32)] = None,
+    status_filter: Annotated[EnrichmentFilterStatus | None, Query(alias="status")] = None,
+    q: Annotated[str | None, Query(max_length=200)] = None,
+    sort: EnrichmentSort = "name",
+    limit: PageLimit = None,
+    cursor: PageCursor = None,
+) -> list[EnrichmentIdentityRow]:
+    del actor
+    try:
+        rows = service.list_enrichment_identities(
+            database,
+            source=source,
+            status=status_filter,
+            q=q,
+            sort=sort,
+        )
+    except service.InvalidSourceError as error:
+        _invalid_source(error)
+    response.headers["X-Total-Count"] = str(len(rows))
+    return paginate(rows, request, response, limit, cursor)
+
+
+@router.post(
+    "/enrichment/run",
+    response_model=BulkEnrichmentRunResponse,
+    operation_id="runBulkEnrichment",
+    responses=_ERRORS,
+)
+def run_bulk_enrichment(
+    payload: BulkEnrichmentRunRequest,
+    actor: Writer,
+    database: Database,
+    wfo: WfoDep,
+    wcvp: WcvpDep,
+    background_tasks: BackgroundTasks,
+    settings: SettingsDep,
+    online_transport: TransportDep,
+    session_factory: BgSessionFactoryDep,
+    request_delay: DelayDep,
+) -> BulkEnrichmentRunResponse:
+    require_owner(actor)
+    context = _context(
+        database,
+        actor,
+        wfo,
+        wcvp,
+        settings=settings,
+        transport=online_transport,
+        delay=request_delay,
+    )
+    return service.run_bulk_enrichment(
+        context,
+        payload.identity_ids,
+        background_tasks=background_tasks,
+        session_factory=session_factory,
+    )
+
+
+@router.get(
+    "/enrichment/review",
+    response_model=list[EnrichmentReviewItem],
+    operation_id="listEnrichmentReview",
+    responses=_PAGINATED_WITH_TOTAL,
+)
+def list_enrichment_review(
+    request: Request,
+    response: Response,
+    actor: Reader,
+    database: Database,
+    source: Annotated[str | None, Query(max_length=32)] = None,
+    limit: PageLimit = None,
+    cursor: PageCursor = None,
+) -> list[EnrichmentReviewItem]:
+    del actor
+    try:
+        items = service.list_enrichment_review(database, source=source)
+    except service.InvalidSourceError as error:
+        _invalid_source(error)
+    response.headers["X-Total-Count"] = str(len(items))
+    return paginate(items, request, response, limit, cursor)

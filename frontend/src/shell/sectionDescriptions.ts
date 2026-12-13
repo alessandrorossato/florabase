@@ -23,6 +23,7 @@ export const sectionDescriptions: Partial<Record<string, string>> = {
   schedule: t("sectionDescriptions.plannedWorkAndItsCalendar"),
   identities: t("sectionDescriptions.speciesAndCultivarsWithProfiles"),
   taxonomy: t("sectionDescriptions.familiesAndGeneraRepresentedIn"),
+  enrichment: t("sectionDescriptions.enrichmentStatusAndReview"),
   lineage: t("sectionDescriptions.recordedAncestryFromSeedLot"),
   media: t("sectionDescriptions.photosAndReferenceImages"),
   geography: t("sectionDescriptions.whereMaterialComesFromAnd"),

@@ -1,6 +1,11 @@
+import type { IconName } from "../components/Icon";
 import { getT } from "../i18n";
 import { enrichmentSourcesCatalog } from "../i18n/catalogs/enrichmentSources";
-import type { IdentitySource, SourceSetting } from "./api";
+import type {
+  EnrichmentSourceCell,
+  IdentitySource,
+  SourceSetting,
+} from "./api";
 const t = getT(enrichmentSourcesCatalog);
 
 export function sourceName(key: string): string {
@@ -102,4 +107,67 @@ export function statusTone(source: IdentitySource): string {
   if (source.status === "needs_review" || source.status === "failed")
     return "warning";
   return "neutral";
+}
+
+export interface EnrichmentChipMeta {
+  label: string;
+  icon: IconName;
+  tone: "ready" | "warning" | "danger" | "neutral";
+}
+
+export function cellChipMeta(cell: EnrichmentSourceCell): EnrichmentChipMeta {
+  if (cell.excluded) {
+    return {
+      label: t("page.chipExcluded"),
+      icon: "ban",
+      tone: "neutral",
+    };
+  }
+  if (cell.pending) {
+    return {
+      label: t("status.checking"),
+      icon: "refresh",
+      tone: "neutral",
+    };
+  }
+  switch (cell.status) {
+    case "linked":
+      return { label: t("status.linked"), icon: "check", tone: "ready" };
+    case "needs_review":
+      return {
+        label: t("status.needs_review"),
+        icon: "eye",
+        tone: "warning",
+      };
+    case "not_found":
+      return {
+        label: t("status.not_found"),
+        icon: "search",
+        tone: "neutral",
+      };
+    case "unavailable":
+      return {
+        label: t("status.unavailable"),
+        icon: "clock",
+        tone: "neutral",
+      };
+    case "failed":
+      return {
+        label: t("status.failed"),
+        icon: "warning",
+        tone: "danger",
+      };
+    case "dismissed":
+      return {
+        label: t("status.dismissed"),
+        icon: "close",
+        tone: "neutral",
+      };
+    default:
+      return {
+        label: t("page.chipNeverChecked"),
+        icon: "minus",
+        tone: "neutral",
+      };
+  }
 }

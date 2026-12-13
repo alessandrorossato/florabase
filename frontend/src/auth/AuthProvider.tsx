@@ -211,6 +211,7 @@ interface AuthProviderGateController {
 
 export interface ProtectedRequestInit extends RequestInit {
   capability: ProtectedRequestCapability;
+  onResponseHeaders?: (headers: Headers) => void;
 }
 
 export interface ProtectedBlobResult {
@@ -816,22 +817,25 @@ export function requestJson<T>(
   path: string,
   init: ProtectedRequestInit,
 ): Promise<T> {
+  const { onResponseHeaders, ...requestInit } = init;
   const load = () =>
     executeProtectedFetch<T>(
       path,
-      init,
+      requestInit,
       "application/json",
       async (response) => {
+        onResponseHeaders?.(response.headers);
         if (response.status === 204) return undefined as T;
         return (await response.json()) as T;
       },
     );
-  if (!isCacheableRead(path, init.method)) return load();
+  if (onResponseHeaders || !isCacheableRead(path, requestInit.method))
+    return load();
   // Scope by the capability's own user; an invalid capability is rejected by load() as before.
-  const owner = capabilityRecords.get(init.capability)?.ownerId;
+  const owner = capabilityRecords.get(requestInit.capability)?.ownerId;
   if (!owner) return load();
   return cachedRead(`${resolveCurrentServerUrl()}|${owner}`, path, load, () => {
-    validateCapability(init.capability);
+    validateCapability(requestInit.capability);
   });
 }
 

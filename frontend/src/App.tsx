@@ -313,6 +313,12 @@ const CuttingsScreen = lazy(() =>
     default: module.Cuttings,
   })),
 );
+const EnrichmentScreen = lazy(() =>
+  loadWorkspaceChunk(async () => {
+    const module = await import("./ui-pages/Enrichment/Enrichment");
+    return { default: module.Enrichment };
+  }),
+);
 
 type HealthState =
   | { status: "loading" }
@@ -452,6 +458,7 @@ function currentRoute(): Route {
     "history",
     "schedule",
     "taxonomy",
+    "enrichment",
     "identities",
     "suppliers",
     "orders",
@@ -903,6 +910,8 @@ function ApplicationShell({
                 <GlobalEventsScreen />
               ) : route.section === "taxonomy" ? (
                 <TaxonomyScreen />
+              ) : route.section === "enrichment" ? (
+                <EnrichmentScreen />
               ) : route.section === "reference-catalog" ? (
                 <ReferenceCatalogScreen />
               ) : route.section === "identities" ? (

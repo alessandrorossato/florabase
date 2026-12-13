@@ -62,7 +62,7 @@ def create_app() -> FastAPI:
             allow_credentials=True,
             allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
             allow_headers=["Content-Type", "Idempotency-Key", "X-CSRF-Token", "X-Request-ID"],
-            expose_headers=["Link", "X-Next-Cursor", "X-Request-ID"],
+            expose_headers=["Link", "X-Next-Cursor", "X-Request-ID", "X-Total-Count"],
         )
     application.add_middleware(NativeAppCorsMiddleware)
     if settings.demo_readonly:

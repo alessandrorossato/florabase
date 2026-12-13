@@ -1,0 +1,710 @@
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { AuthContext } from "../../auth/context";
+import type {
+  BulkEnrichmentRunResponse,
+  EnrichmentIdentityRow,
+  EnrichmentReviewItem,
+  SourceSetting,
+} from "../../enrichment-sources/api";
+import { acquireTestAuth } from "../../test/auth";
+import { createMediaQueryList } from "../../test/mediaQuery";
+import { Enrichment } from "./Enrichment";
+
+function jsonResponse(
+  body: unknown,
+  status = 200,
+  extraHeaders: Record<string, string> = {},
+): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json", ...extraHeaders },
+  });
+}
+
+function urlOf(input: RequestInfo | URL): string {
+  return typeof input === "string"
+    ? input
+    : input instanceof URL
+      ? input.toString()
+      : input.url;
+}
+
+const DEFAULT_SOURCES: SourceSetting[] = [
+  {
+    key: "wfo",
+    kind: "local",
+    fills: ["taxonomy"],
+    enabled: true,
+    availability: "ready",
+  },
+  {
+    key: "wcvp",
+    kind: "local",
+    fills: ["native_range", "profile"],
+    enabled: true,
+    availability: "ready",
+  },
+  {
+    key: "commons",
+    kind: "online",
+    fills: ["photo"],
+    enabled: true,
+    availability: "online_disabled",
+  },
+];
+
+function makeRow(
+  id: string,
+  name: string,
+  sources: EnrichmentIdentityRow["sources"],
+): EnrichmentIdentityRow {
+  return {
+    id,
+    display_label: name,
+    scientific_name: name,
+    created_at: "2026-12-10T10:00:00Z",
+    last_checked_at: "2026-12-13T10:00:00Z",
+    sources,
+  };
+}
+
+async function renderEnrichment(options?: {
+  owner?: boolean;
+  demoReadOnly?: boolean;
+  hash?: string;
+}) {
+  window.history.replaceState(null, "", options?.hash ?? "#/enrichment");
+  const acquired = await acquireTestAuth({
+    session: {
+      display_name: "Owner",
+      canonical_origin: "https://flora.example",
+      owner: options?.owner ?? true,
+      demo_readonly: options?.demoReadOnly ?? false,
+      online_enrichment_prompt_needed: false,
+    },
+    csrfToken: "csrf-test-token",
+  });
+  return render(
+    <AuthContext.Provider value={{ ...acquired.auth, sessionExpired: vi.fn() }}>
+      <Enrichment />
+    </AuthContext.Provider>,
+  );
+}
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  window.history.replaceState(null, "", "#/");
+});
+
+describe("Enrichment page", () => {
+  it("renders one column per registered source with icon+text status chips and links", async () => {
+    const sources: SourceSetting[] = [
+      ...DEFAULT_SOURCES,
+      {
+        key: "custom_herbarium",
+        kind: "online",
+        fills: ["profile"],
+        enabled: true,
+        availability: "ready",
+      },
+    ];
+    const row = makeRow(
+      "01960000-0000-7000-8000-000000000001",
+      "Acer palmatum",
+      {
+        wfo: {
+          status: "linked",
+          excluded: false,
+          pending: false,
+          reason_code: null,
+          reason: null,
+          checked_at: "2026-12-13T10:00:00Z",
+        },
+        wcvp: {
+          status: "needs_review",
+          excluded: false,
+          pending: false,
+          reason_code: "homonym_ambiguity",
+          reason: "Multiple homonyms match.",
+          checked_at: "2026-12-13T10:00:00Z",
+        },
+        commons: {
+          status: "never_checked",
+          excluded: false,
+          pending: false,
+          reason_code: null,
+          reason: null,
+          checked_at: null,
+        },
+        custom_herbarium: {
+          status: "failed",
+          excluded: false,
+          pending: false,
+          reason_code: "source_failed",
+          reason: null,
+          checked_at: "2026-12-13T10:00:00Z",
+        },
+      },
+    );
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = urlOf(input);
+      if (url.includes("/api/v1/enrichment-sources")) {
+        return Promise.resolve(jsonResponse(sources));
+      }
+      if (url.includes("/api/v1/enrichment/review")) {
+        return Promise.resolve(jsonResponse([], 200, { "X-Total-Count": "1" }));
+      }
+      if (url.includes("/api/v1/enrichment/identities")) {
+        return Promise.resolve(
+          jsonResponse([row], 200, { "X-Total-Count": "1" }),
+        );
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+
+    await renderEnrichment();
+
+    const table = await screen.findByRole("table");
+    const headers = within(table).getAllByRole("columnheader");
+    expect(headers.map((h) => h.textContent)).toEqual([
+      "",
+      "Botanical identity",
+      "World Flora Online (WFO)",
+      "Kew WCVP",
+      "Wikimedia Commons",
+      "Source custom_herbarium",
+    ]);
+
+    const link = within(table).getByRole("link", { name: "Acer palmatum" });
+    expect(link).toHaveAttribute(
+      "href",
+      "#/identities/01960000-0000-7000-8000-000000000001?tab=reference",
+    );
+
+    expect(within(table).getByText("Linked")).toBeInTheDocument();
+    expect(within(table).getByText("To review")).toBeInTheDocument();
+    expect(within(table).getByText("Never checked")).toBeInTheDocument();
+    expect(within(table).getByText("Could not run")).toBeInTheDocument();
+    // Every chip includes an icon alongside text (never colour alone)
+    const chips = table.querySelectorAll(".enrichment-chip");
+    expect(chips).toHaveLength(4);
+    for (const chip of chips) {
+      expect(chip.querySelector("svg")).not.toBeNull();
+    }
+  });
+
+  it("round-trips source, status, search and sort filters through the URL hash", async () => {
+    const user = userEvent.setup();
+    const requestedUrls: string[] = [];
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = urlOf(input);
+      requestedUrls.push(url);
+      if (url.includes("/api/v1/enrichment-sources")) {
+        return Promise.resolve(jsonResponse(DEFAULT_SOURCES));
+      }
+      if (url.includes("/api/v1/enrichment/review")) {
+        return Promise.resolve(jsonResponse([], 200, { "X-Total-Count": "0" }));
+      }
+      return Promise.resolve(jsonResponse([], 200, { "X-Total-Count": "0" }));
+    });
+
+    await renderEnrichment({
+      hash: "#/enrichment?source=wfo&status=never_checked&q=Acer&sort=last_checked",
+    });
+
+    await waitFor(() => {
+      expect(
+        requestedUrls.some(
+          (url) =>
+            url.includes("/api/v1/enrichment/identities") &&
+            url.includes("source=wfo") &&
+            url.includes("status=never_checked") &&
+            url.includes("q=Acer") &&
+            url.includes("sort=last_checked"),
+        ),
+      ).toBe(true);
+    });
+
+    expect(screen.getByRole("searchbox")).toHaveValue("Acer");
+    expect(screen.getByLabelText("Sort by")).toHaveValue("last_checked");
+
+    // Change sort and verify URL hash updates
+    await user.selectOptions(screen.getByLabelText("Sort by"), "name_desc");
+    expect(window.location.hash).toContain("sort=name_desc");
+    expect(window.location.hash).toContain("source=wfo");
+    expect(window.location.hash).toContain("status=never_checked");
+    expect(window.location.hash).toContain("q=Acer");
+
+    // Clear filters via empty state button and verify URL hash clears
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(window.location.hash).toBe("#/enrichment?sort=name_desc");
+  });
+
+  it("runs chunked batches of 100, shows progress, supports cancel between chunks, and shows summary", async () => {
+    const user = userEvent.setup();
+    const allIds = Array.from(
+      { length: 250 },
+      (_, idx) =>
+        `01960000-0000-7000-8000-${String(idx + 1).padStart(12, "0")}`,
+    );
+    const firstRow = makeRow(allIds[0], "Acer palmatum", {
+      wfo: {
+        status: "never_checked",
+        excluded: false,
+        pending: false,
+        reason_code: null,
+        reason: null,
+        checked_at: null,
+      },
+      wcvp: {
+        status: "never_checked",
+        excluded: false,
+        pending: false,
+        reason_code: null,
+        reason: null,
+        checked_at: null,
+      },
+      commons: {
+        status: "never_checked",
+        excluded: false,
+        pending: false,
+        reason_code: null,
+        reason: null,
+        checked_at: null,
+      },
+    });
+
+    let resolveChunk1: ((value: Response) => void) | undefined;
+    const chunkSizes: number[] = [];
+    let reloadCount = 0;
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = urlOf(input);
+      if (url.includes("/api/v1/enrichment-sources")) {
+        return Promise.resolve(jsonResponse(DEFAULT_SOURCES));
+      }
+      if (url.includes("/api/v1/enrichment/review")) {
+        return Promise.resolve(jsonResponse([], 200, { "X-Total-Count": "0" }));
+      }
+      if (url.includes("/api/v1/enrichment/identities")) {
+        if (url.includes("limit=200")) {
+          if (url.includes("cursor=page2")) {
+            return Promise.resolve(
+              jsonResponse(
+                allIds.slice(200).map((id) => makeRow(id, `Sp ${id}`, {})),
+                200,
+                { "X-Total-Count": "250" },
+              ),
+            );
+          }
+          return Promise.resolve(
+            jsonResponse(
+              allIds.slice(0, 200).map((id) => makeRow(id, `Sp ${id}`, {})),
+              200,
+              { "X-Next-Cursor": "page2", "X-Total-Count": "250" },
+            ),
+          );
+        }
+        reloadCount += 1;
+        return Promise.resolve(
+          jsonResponse([firstRow], 200, { "X-Total-Count": "250" }),
+        );
+      }
+      if (url.includes("/api/v1/enrichment/run")) {
+        const parsed = JSON.parse(
+          typeof init?.body === "string" ? init.body : "{}",
+        ) as {
+          identity_ids: string[];
+        };
+        chunkSizes.push(parsed.identity_ids.length);
+        const body: BulkEnrichmentRunResponse = {
+          requested: parsed.identity_ids.length,
+          linked: 90,
+          needs_review: 5,
+          not_found: 3,
+          unavailable: 0,
+          failed: 1,
+          skipped: 1,
+          online_scheduled: 0,
+          results: [],
+        };
+        if (chunkSizes.length === 1) {
+          return new Promise<Response>((resolve) => {
+            resolveChunk1 = resolve;
+          }).then(() => jsonResponse(body));
+        }
+        return Promise.resolve(jsonResponse(body));
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+
+    await renderEnrichment();
+
+    const runAllButton = await screen.findByRole("button", {
+      name: "Run on all 250 matching",
+    });
+    await user.click(runAllButton);
+
+    // ConfirmDialog shows count before running
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("250");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Run on 250 species" }),
+    );
+
+    // Wait for first chunk (100 ids) to be in flight, then click Cancel
+    await waitFor(() => {
+      expect(chunkSizes).toEqual([100]);
+    });
+    expect(
+      screen.getByText("Running enrichment: 0 / 250 completed"),
+    ).toBeInTheDocument();
+
+    const cancelBtn = screen.getByRole("button", { name: "Cancel" });
+    await user.click(cancelBtn);
+    expect(
+      screen.getByRole("button", { name: "Stopping after current batch…" }),
+    ).toBeDisabled();
+
+    // Resolve chunk 1; loop must stop before chunk 2!
+    resolveChunk1?.(jsonResponse({}));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("Enrichment run stopped early (100 / 250)"),
+      ).toBeInTheDocument();
+    });
+    expect(chunkSizes).toEqual([100]);
+    expect(screen.getByText("Linked: 90")).toBeInTheDocument();
+    expect(screen.getByText("To review: 5")).toBeInTheDocument();
+    expect(screen.getByText("Not found: 3")).toBeInTheDocument();
+    expect(screen.getByText("Failed: 1")).toBeInTheDocument();
+    expect(screen.getByText("Skipped: 1")).toBeInTheDocument();
+    // Table reloaded after completion
+    await waitFor(() => {
+      expect(reloadCount).toBeGreaterThanOrEqual(2);
+    });
+  });
+
+  it("shows empty, error with retry, disabled-sources explanation, and read-only states", async () => {
+    const user = userEvent.setup();
+
+    // 1. Error state with Retry -> recovers to empty state with disabled sources notice
+    let failIdentities = true;
+    const allDisabled: SourceSetting[] = DEFAULT_SOURCES.map((s) => ({
+      ...s,
+      enabled: false,
+    }));
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = urlOf(input);
+      if (url.includes("/api/v1/enrichment-sources")) {
+        return Promise.resolve(jsonResponse(allDisabled));
+      }
+      if (url.includes("/api/v1/enrichment/review")) {
+        return Promise.resolve(jsonResponse([], 200, { "X-Total-Count": "0" }));
+      }
+      if (url.includes("/api/v1/enrichment/identities")) {
+        if (failIdentities) {
+          return Promise.resolve(jsonResponse({ detail: "err" }, 500));
+        }
+        return Promise.resolve(jsonResponse([], 200, { "X-Total-Count": "0" }));
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+
+    await renderEnrichment();
+    expect(
+      await screen.findByText(
+        "Florabase could not load the enrichment status.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/No enrichment source is active/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Run active sources" }),
+    ).toBeDisabled();
+
+    failIdentities = false;
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(
+      await screen.findByText("All species are up to date."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Quick add or CSV import start as never checked/i),
+    ).toBeInTheDocument();
+
+    // 2. Read-only (non-owner) hides checkboxes and bulk run actions
+    cleanup();
+    const row = makeRow(
+      "01960000-0000-7000-8000-000000000002",
+      "Betula pendula",
+      {
+        wfo: {
+          status: "linked",
+          excluded: false,
+          pending: false,
+          reason_code: null,
+          reason: null,
+          checked_at: "2026-12-13T10:00:00Z",
+        },
+      },
+    );
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = urlOf(input);
+      if (url.includes("/api/v1/enrichment-sources")) {
+        return Promise.resolve(jsonResponse(DEFAULT_SOURCES));
+      }
+      if (url.includes("/api/v1/enrichment/review")) {
+        return Promise.resolve(jsonResponse([], 200, { "X-Total-Count": "0" }));
+      }
+      return Promise.resolve(
+        jsonResponse([row], 200, { "X-Total-Count": "1" }),
+      );
+    });
+
+    await renderEnrichment({ owner: false });
+    expect(
+      await screen.findByText(/Read-only access: only the collection owner/i),
+    ).toBeInTheDocument();
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+    expect(
+      screen.queryByRole("button", { name: /Run active sources/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("renders the To review tab with WFO links and Commons photo suggestion actions", async () => {
+    const user = userEvent.setup();
+    const wfoItem: EnrichmentReviewItem = {
+      id: "01960000-0000-7000-8000-000000000101",
+      identity_id: "01960000-0000-7000-8000-000000000011",
+      display_label: "Acer ambiguum",
+      scientific_name: "Acer ambiguum",
+      source_key: "wfo",
+      reason_code: "homonym_ambiguity",
+      reason: "Two accepted WFO entries share this name.",
+      checked_at: "2026-12-13T10:00:00Z",
+      photo_suggestion: null,
+    };
+    const commonsItem: EnrichmentReviewItem = {
+      id: "01960000-0000-7000-8000-000000000102",
+      identity_id: "01960000-0000-7000-8000-000000000012",
+      display_label: "Acer palmatum",
+      scientific_name: "Acer palmatum",
+      source_key: "commons",
+      reason_code: "photo_suggestion",
+      reason: "Wikimedia Commons photo waiting for approval.",
+      checked_at: "2026-12-13T10:05:00Z",
+      photo_suggestion: {
+        file_title: "File:Acer palmatum.jpg",
+        image_url: "https://upload.wikimedia.org/acer.jpg",
+        file_page_url:
+          "https://commons.wikimedia.org/wiki/File:Acer_palmatum.jpg",
+        thumbnail_url: "https://upload.wikimedia.org/thumb/acer.jpg",
+        author: "Alice Botanist",
+        licence_label: "CC BY-SA 4.0",
+        licence_url: "https://creativecommons.org/licenses/by-sa/4.0/",
+        attribution: "Alice Botanist (CC BY-SA 4.0)",
+      },
+    };
+
+    const calls: string[] = [];
+    let accepted = false;
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = urlOf(input);
+      calls.push(`${init?.method ?? "GET"} ${url}`);
+      if (url.includes("/api/v1/enrichment-sources")) {
+        return Promise.resolve(jsonResponse(DEFAULT_SOURCES));
+      }
+      if (url.includes("/commons/accept")) {
+        accepted = true;
+        return Promise.resolve(
+          jsonResponse({
+            identity_id: commonsItem.identity_id,
+            species_level: false,
+            online_pending: false,
+            sources: [
+              {
+                key: "commons",
+                kind: "online",
+                fills: ["photo"],
+                enabled: true,
+                availability: "ready",
+                excluded: false,
+                pending: false,
+                status: "linked",
+                reason_code: "photo_added",
+                reason: null,
+                checked_at: "2026-12-13T10:10:00Z",
+                photo_suggestion: null,
+                media_asset_id: "01960000-0000-7000-8000-000000000999",
+              },
+            ],
+          }),
+        );
+      }
+      if (
+        url.includes("/api/v1/media-assets/") &&
+        url.includes("/save-local")
+      ) {
+        return Promise.resolve(jsonResponse({}));
+      }
+      if (url.includes("/api/v1/enrichment/review")) {
+        const items = accepted ? [wfoItem] : [wfoItem, commonsItem];
+        return Promise.resolve(
+          jsonResponse(items, 200, { "X-Total-Count": String(items.length) }),
+        );
+      }
+      return Promise.resolve(jsonResponse([], 200, { "X-Total-Count": "0" }));
+    });
+
+    await renderEnrichment({ hash: "#/enrichment?tab=review" });
+
+    expect(
+      await screen.findByText("Two accepted WFO entries share this name."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Review in Taxonomy → Needs review" }),
+    ).toHaveAttribute(
+      "href",
+      "#/taxonomy?panel=unresolved&identity=01960000-0000-7000-8000-000000000011",
+    );
+
+    const thumb = screen.getByRole("img", {
+      name: /Suggested photo from Wikimedia Commons: File:Acer palmatum\.jpg/i,
+    });
+    expect(thumb).toHaveAttribute(
+      "src",
+      "https://upload.wikimedia.org/thumb/acer.jpg",
+    );
+    expect(screen.getByText("Author: Alice Botanist")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Add as photo" }));
+    expect(
+      await screen.findByText("Photo added as cover image."),
+    ).toBeInTheDocument();
+    expect(
+      calls.some((entry) =>
+        entry.includes(
+          "POST /api/v1/botanical-identities/01960000-0000-7000-8000-000000000012/enrichment-sources/commons/accept",
+        ),
+      ),
+    ).toBe(true);
+  });
+
+  it("supports row selection, select-all on page, and partial batch failure reporting", async () => {
+    const user = userEvent.setup();
+    const row1 = makeRow(
+      "01960000-0000-7000-8000-000000000201",
+      "Acer rubrum",
+      {
+        wfo: {
+          status: "never_checked",
+          excluded: false,
+          pending: false,
+          reason_code: null,
+          reason: null,
+          checked_at: null,
+        },
+      },
+    );
+    const row2 = makeRow(
+      "01960000-0000-7000-8000-000000000202",
+      "Betula nigra",
+      {
+        wfo: {
+          status: "never_checked",
+          excluded: true,
+          pending: false,
+          reason_code: null,
+          reason: null,
+          checked_at: null,
+        },
+      },
+    );
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = urlOf(input);
+      if (url.includes("/api/v1/enrichment-sources")) {
+        return Promise.resolve(jsonResponse(DEFAULT_SOURCES));
+      }
+      if (url.includes("/api/v1/enrichment/review")) {
+        return Promise.resolve(jsonResponse([], 200, { "X-Total-Count": "0" }));
+      }
+      if (url.includes("/api/v1/enrichment/run")) {
+        return Promise.resolve(jsonResponse({ detail: "boom" }, 500));
+      }
+      return Promise.resolve(
+        jsonResponse([row1, row2], 200, { "X-Total-Count": "2" }),
+      );
+    });
+
+    await renderEnrichment();
+    await screen.findByRole("table");
+
+    await user.click(screen.getByLabelText("Select all on this page"));
+    const runBtn = screen.getByRole("button", {
+      name: "Run active sources (2)",
+    });
+    expect(runBtn).toBeEnabled();
+    await user.click(runBtn);
+
+    expect(
+      await screen.findByText("Enrichment run finished with partial failures"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/1 batch request\(s\) failed while running/i),
+    ).toBeInTheDocument();
+  });
+
+  it("renders phone cards instead of a table at phone width", async () => {
+    vi.spyOn(window, "matchMedia").mockImplementation((query: string) =>
+      createMediaQueryList(query, query === "(max-width: 48rem)"),
+    );
+    const row = makeRow("01960000-0000-7000-8000-000000000301", "Acer rubrum", {
+      wfo: {
+        status: "linked",
+        excluded: false,
+        pending: false,
+        reason_code: null,
+        reason: null,
+        checked_at: "2026-12-13T10:00:00Z",
+      },
+    });
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = urlOf(input);
+      if (url.includes("/api/v1/enrichment-sources")) {
+        return Promise.resolve(jsonResponse(DEFAULT_SOURCES));
+      }
+      if (url.includes("/api/v1/enrichment/review")) {
+        return Promise.resolve(jsonResponse([], 200, { "X-Total-Count": "0" }));
+      }
+      return Promise.resolve(
+        jsonResponse([row], 200, { "X-Total-Count": "1" }),
+      );
+    });
+
+    await renderEnrichment();
+    const list = await screen.findByRole("list", {
+      name: "Botanical identities enrichment status",
+    });
+    expect(
+      within(list).getByRole("link", { name: "Acer rubrum" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+});

@@ -300,6 +300,7 @@
         "frontend/src/enrichment-sources/"
       ],
       "backend": [
+        "backend/tests/test_enrichment_management.py",
         "backend/tests/test_enrichment_sources.py",
         "backend/tests/test_native_range_enrichment.py",
         "backend/tests/test_native_range_enrichment_api.py",
@@ -308,6 +309,7 @@
         "backend/tests/test_reference_index.py"
       ],
       "integration": [
+        "backend/tests/integration/test_enrichment_management.py",
         "backend/tests/integration/test_enrichment_sources.py",
         "backend/tests/integration/test_native_range_enrichment.py",
         "backend/tests/integration/test_native_range_enrichment_api.py",
@@ -316,7 +318,8 @@
         "backend/tests/integration/test_online_enrichment_sources.py"
       ],
       "frontend": [
-        "frontend/src/enrichment-sources/EnrichmentSources.test.tsx"
+        "frontend/src/enrichment-sources/EnrichmentSources.test.tsx",
+        "frontend/src/ui-pages/Enrichment/Enrichment.test.tsx"
       ],
       "affects": [
         "profile-regression",

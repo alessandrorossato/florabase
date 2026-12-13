@@ -2,6 +2,47 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), and milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-13 — Cross-identity Enrichment management page (`ENRICHMENT-007`, `feat/enrichment-007`)
+
+- Branched from `feat/enrichment-006` (`0f3b3a846a7939efc673afeef244934f69fbd2a1`, writer
+  `neon-enrichment-007`, no Alembic migration). Added three internal `/api/v1` endpoints to
+  `backend/src/florabase/enrichment_sources/`:
+  - `GET /api/v1/enrichment/identities` (`listEnrichmentIdentities`, readers allowed): single
+    aggregated PostgreSQL query (`LEFT OUTER JOIN` + `jsonb_agg`, verified constant query count with
+    200 identities), server-paginated via `florabase.api.pagination.paginate` with `X-Total-Count`
+    (exposed in CORS), supporting `source`, `status` (including `never_checked` and `excluded`),
+    `q` name/common-name/synonym search, and `name` / `last_checked` sorting.
+  - `POST /api/v1/enrichment/run` (`runBulkEnrichment`, owner only + CSRF): runs 1–100 identity IDs
+    (0 or 101 returns 422), executing active local sources in-request and scheduling active online
+    sources via `BackgroundTasks`, respecting global/per-source switches and per-identity
+    exclusions, isolating per-identity failures, and returning per-outcome counts including skipped
+    (`missing`, `merged`, `excluded`, `no_active_sources`).
+  - `GET /api/v1/enrichment/review` (`listEnrichmentReview`, readers allowed): paginated,
+    source-filterable `needs_review` queue with plain reasons and Wikimedia Commons thumbnail
+    metadata.
+- Added Explore navigation destination `enrichment` ("Enrichment") right after `taxonomy`, an
+  optional "Enrichment status" link (`#/enrichment?status=never_checked`) on the Botanical
+  identities directory, and `frontend/src/ui-pages/Enrichment/` (scaffolded with `make ui-page` and
+  using `DirectoryPage`, `PageHeader`, `DirectoryTools`, `ConfirmDialog`, `Tooltip`, and semantic
+  tokens):
+  - **Overview tab**: dynamic columns from `listEnrichmentSources`, icon+text status chips with
+    hover/focus last-checked tooltips, URL-hash filter round-trip, phone card layout, and owner-only
+    row or all-matching chunked bulk runs (100 IDs/batch) with progress bar, cancel between chunks,
+    outcome/partial-failure summary, reload, disabled-sources explanation, and read-only view.
+  - **To review tab**: plain reasons, links to each identity's Sources panel and to Taxonomy →
+    Needs review for WFO/WCVP items, and Commons photo suggestion approval/dismissal reusing
+    `ENRICHMENT-006` actions.
+- Live Feature Review browser check (headless Chromium at 1440×844 desktop and 390×844 phone)
+  verified both tabs, caught and fixed a `directory.css` flex-basis height override on desktop
+  `PageHeader` and full-width phone card checkboxes, then removed the review stack cleanly.
+- Checks: `make check` EXIT 0 (`doc-links` 486 docs, `ruff format --check` 595 files, `prettier`,
+  `ruff check`, `eslint --max-warnings 0`, `mypy` 527 files, `tsc -b`, `make api-check`, backend
+  unit 1755 passed / 4 skipped with 90.19% coverage, frontend Vitest 212 files / 1936 passed);
+  `./scripts/test-integration.sh` on `test_enrichment_management.py`, `test_enrichment_sources.py`,
+  and `test_online_enrichment_sources.py` (11 passed); `python3 ./scripts/check-features.py` (240
+  valid); `make test-verification-impact` (96 passed); `make test-ui-page` (3 passed).
+- Open / deferred: independent review and batch FULL verification deferred to the batch reviewer.
+
 ## 2026-12-13 — Online enrichment sources behind one owner switch (`ENRICHMENT-006`, `feat/enrichment-006`)
 
 - On `origin/main` `1fe5dffe` (writer `neon-enrichment-006`). Added four online enrichment sources
