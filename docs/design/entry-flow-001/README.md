@@ -2,10 +2,10 @@
 
 > Summary: Phase 1 design specification for ENTRY-FLOW-001 (unified + Record page, guided acquisition flows, deep-link parent pickers, UX-02/10/12/15/23, and Settings/Export doc-tag links) prepared against origin/main 3cad9755 (DB head 20261213_0060; zero migrations).
 
-**Branch:** `feat/entry-flow-001`  
-**Base:** `origin/main` `3cad9755` (DB head `20261213_0060`)  
-**Migrations:** None  
-**API stability:** New endpoint classified `internal` under `API-001` (`backend/src/florabase/api/stability.py`).  
+**Branch:** `feat/entry-flow-001`
+**Base:** `origin/main` `3cad9755` (DB head `20261213_0060`)
+**Migrations:** None
+**API stability:** New endpoint classified `internal` under `API-001` (`backend/src/florabase/api/stability.py`).
 **Scope boundaries:** Implements `ENTRY-FLOW-001` (Phase 2) and prepares `frontend/src/record/` cleanly for `MOBILE-UX-001` slice d (Phase 3 on the same branch). Does **not** alter Schedule's completion flow (batch 17f), label printing, or non-inventory i18n catalogues (`UX-COPY-001`, batch 17f).
 
 ---
@@ -236,12 +236,12 @@ Consistent with `quick_add/api.py`, every domain error returns `{"code": ..., "m
 
 ### 2.5 Refactoring `quick_add/service.py`
 
-**Recommendation: Yes, delegate `quick_add()` to `entry_acquire()`.**  
+**Recommendation: Yes, delegate `quick_add()` to `entry_acquire()`.**
 `POST /api/v1/quick-add/plant` keeps its exact URL, `QuickAddRequest`, `QuickAddResponse`, `operation_id="quickAddPlant"`, and `Location` header, while `quick_add()` constructs an `EntryAcquireRequest` (`supplier=EntrySupplierChoice(existing_id=payload.supplier_id)` if set, `order=None`, `acquisition=None`, `material=EntryPlantMaterial|EntryPlantGroupMaterial`) and maps `EntryAcquireResponse` back to `QuickAddResponse`. This eliminates duplicate plant/plant-group construction logic and guarantees `QUICK-ADD-001` and `ENTRY-FLOW-001` share one tested path (including `resolve_identity`).
 
 ### 2.6 Idempotency (`Idempotency-Key`)
 
-**Recommendation: Do not attach `Idempotency-Key` to `POST /api/v1/entry/acquire`.**  
+**Recommendation: Do not attach `Idempotency-Key` to `POST /api/v1/entry/acquire`.**
 The existing `FieldCaptureIdempotency` table (`backend/src/florabase/field_captures/model.py:38-72`) is dedicated to the offline field-capture outbox (`POST /api/v1/field-captures`, ADR 0018), carrying field-capture-specific columns (`photo_sha256`, `draft` status, 90-day retention). Adding a general idempotency ledger would require a new table/migration, which is explicitly out of scope for this batch. `POST /api/v1/entry/acquire` is an online interactive flow (like `POST /api/v1/quick-add/plant`, `POST /api/v1/seed-lots`, and `POST /api/v1/plants`); duplicate submissions from double-clicks are prevented client-side by disabling submit actions while a request is in flight (`saving === true`).
 
 ---
@@ -378,7 +378,7 @@ All 13 approved choices are declared in `frontend/src/record/choices.ts` as a si
 | **Plant detail — Actions menu** | Move, Re-identify, Record a cross, Take cuttings, Transfer, Print label, Edit plant, Undo creation | **Record harvest** (when active, placed first in Actions menu), Move, Re-identify, Record a cross, Take cuttings, Transfer, Print label, Edit plant, Undo creation. |
 | **Plant group detail — Actions menu** | Record harvest, Move, Re-identify, Record a cross, Take cuttings, Split into plants, Transfer group, Print label, Edit plant group, Undo creation | **Extract plant** (when active), **Record harvest** (when active), Move, Re-identify, Record a cross, Take cuttings, Split into plants, Transfer group, Print label, Edit plant group, Undo creation. |
 
-**Why "Record harvest" should stay secondary even when the plant already has harvests:**  
+**Why "Record harvest" should stay secondary even when the plant already has harvests:**
 1. `harvests` loads asynchronously (`PlantScreen.tsx:553`); mutating the primary CTA label after fetch causes a jarring button-swap under the user's pointer/thumb.
 2. Everyday care and observations outnumber harvests even on mature fruiting plants; a predictable primary button across all Plants and Plant groups builds muscle memory, while "Record harvest" remains one tap away in `Actions` and on the `Harvests` tab. (Listed in Open Question 3 in case Claude prefers conditional promotion.)
 
@@ -510,4 +510,3 @@ Phase 1 design approved with the following binding rulings for Phase 2 and Phase
 - **R10 (CHANGELOG):** Add an `## Unreleased` entry in this branch.
 - **R11 (Docs):** Update `docs/user-guide/` where it points to Quick add or `+ New` (point to `+ Record`), and `docs/develop/ui-contract.md` only if it names removed menus; no screenshots.
 - **R12 (Scope guard):** Do not change Schedule completion, label printing, or catalogue strings outside §1.2.
-

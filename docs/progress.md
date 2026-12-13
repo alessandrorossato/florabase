@@ -2,6 +2,17 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), and milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-13 — Batch 17e integration (`ci/batch-17e`)
+
+- Integrated two reviewed sources on `origin/main` `3cad9755`, in merge order: RELEASE-SEMVER-001
+  (`ci/release-semver-001` `6294c8f2`) and ENTRY-FLOW-001 + MOBILE-UX-001 slice d
+  (`feat/entry-flow-001` `e6d73f9a`, which already merges the RELEASE-SEMVER-001 tip). Both source
+  reviews passed (ENTRY-FLOW-001 after one fix round), so the "ready for independent review"
+  lines in their milestones below are resolved.
+- No Alembic migration (head stays `20261213_0060`).
+- Evidence: [wf-04-batch-17e.md](release/evidence/wf-04-batch-17e.md); manifest
+  [batch-17e.json](release/evidence/batches/batch-17e.json).
+
 ## 2026-12-13 — Single "+ Record" entry flow and phone mobile UX slice d (`ENTRY-FLOW-001` + `MOBILE-UX-001`, `feat/entry-flow-001`)
 
 - On `origin/main` `3cad9755` (writer `neon-entry-flow-001`, no database migration). Implemented
