@@ -1,9 +1,12 @@
 from typing import Annotated, NoReturn
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+import httpx
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from florabase.attachments.api import get_attachment_storage
+from florabase.attachments.storage import AttachmentStorage
 from florabase.auth.dependencies import (
     AuthenticatedActor,
     require_authenticated_actor,
@@ -11,12 +14,18 @@ from florabase.auth.dependencies import (
     require_owner,
 )
 from florabase.botanical_identities.api import wcvp_v16_source_dependency, wfo_source_dependency
+from florabase.collection_photos.service import CollectionPhotoError
+from florabase.core.config import Settings, get_settings
 from florabase.db.session import get_database_session
 from florabase.enrichment_sources import service
+from florabase.enrichment_sources.online_client import DEFAULT_REQUEST_DELAY_SECONDS
 from florabase.enrichment_sources.registry import RunContext
 from florabase.enrichment_sources.schemas import (
     IdentitySourcesResponse,
     IdentitySourceWrite,
+    OnlineEnrichmentPromptWrite,
+    OnlineEnrichmentSettings,
+    OnlineEnrichmentSettingsWrite,
     SourceSetting,
     SourceSettingWrite,
 )
@@ -29,6 +38,20 @@ Reader = Annotated[AuthenticatedActor, Depends(require_authenticated_actor)]
 Writer = Annotated[AuthenticatedActor, Depends(require_csrf)]
 WfoDep = Annotated[WfoSource, Depends(wfo_source_dependency)]
 WcvpDep = Annotated[WcvpSource, Depends(wcvp_v16_source_dependency)]
+SettingsDep = Annotated[Settings, Depends(get_settings)]
+StorageDep = Annotated[AttachmentStorage, Depends(get_attachment_storage)]
+
+
+online_transport_dependency = service.online_transport_dependency
+background_session_factory_dependency = service.background_session_factory_dependency
+request_delay_dependency = service.request_delay_dependency
+
+TransportDep = Annotated[httpx.AsyncBaseTransport | None, Depends(online_transport_dependency)]
+BgSessionFactoryDep = Annotated[
+    service.SessionFactory, Depends(background_session_factory_dependency)
+]
+DelayDep = Annotated[float, Depends(request_delay_dependency)]
+
 _ERRORS: dict[int | str, dict[str, object]] = {
     status.HTTP_401_UNAUTHORIZED: {"description": "Authentication required"},
     status.HTTP_403_FORBIDDEN: {"description": "Request forbidden"},
@@ -43,6 +66,27 @@ def _not_found(error: service.SourceNotFoundError) -> NoReturn:
     ) from error
 
 
+def _context(
+    database: Session,
+    actor: AuthenticatedActor,
+    wfo: WfoSource,
+    wcvp: WcvpSource,
+    *,
+    settings: Settings | None = None,
+    transport: httpx.AsyncBaseTransport | None = None,
+    delay: float = DEFAULT_REQUEST_DELAY_SECONDS,
+) -> RunContext:
+    return RunContext(
+        database=database,
+        actor=actor,
+        wfo_source=wfo,
+        wcvp_source=wcvp,
+        settings=settings,
+        online_transport=transport,
+        request_delay_seconds=delay,
+    )
+
+
 @router.get(
     "/enrichment-sources",
     response_model=list[SourceSetting],
@@ -52,7 +96,48 @@ def _not_found(error: service.SourceNotFoundError) -> NoReturn:
 def list_sources(
     actor: Reader, database: Database, wfo: WfoDep, wcvp: WcvpDep
 ) -> list[SourceSetting]:
-    return service.source_settings(RunContext(database, actor, wfo, wcvp))
+    return service.source_settings(_context(database, actor, wfo, wcvp))
+
+
+@router.get(
+    "/enrichment-sources/online",
+    response_model=OnlineEnrichmentSettings,
+    operation_id="getOnlineEnrichmentSettings",
+    responses=_ERRORS,
+)
+def get_online_settings(actor: Reader, database: Database) -> OnlineEnrichmentSettings:
+    del actor
+    return service.online_enrichment_settings(database)
+
+
+@router.put(
+    "/enrichment-sources/online",
+    response_model=OnlineEnrichmentSettings,
+    operation_id="updateOnlineEnrichmentSettings",
+    responses=_ERRORS,
+)
+def update_online_settings(
+    payload: OnlineEnrichmentSettingsWrite,
+    actor: Writer,
+    database: Database,
+) -> OnlineEnrichmentSettings:
+    require_owner(actor)
+    return service.update_online_enrichment_settings(database, payload)
+
+
+@router.post(
+    "/enrichment-sources/online/prompt",
+    response_model=OnlineEnrichmentSettings,
+    operation_id="answerOnlineEnrichmentPrompt",
+    responses=_ERRORS,
+)
+def answer_online_prompt(
+    payload: OnlineEnrichmentPromptWrite,
+    actor: Writer,
+    database: Database,
+) -> OnlineEnrichmentSettings:
+    require_owner(actor)
+    return service.answer_online_enrichment_prompt(database, payload.enabled)
 
 
 @router.put(
@@ -74,7 +159,7 @@ def set_enabled(
         service.set_source_enabled(database, key, payload.enabled)
     except service.SourceNotFoundError as error:
         _not_found(error)
-    return service.source_settings(RunContext(database, actor, wfo, wcvp))
+    return service.source_settings(_context(database, actor, wfo, wcvp))
 
 
 @router.get(
@@ -87,7 +172,7 @@ def identity_sources(
     identity_id: UUID, actor: Reader, database: Database, wfo: WfoDep, wcvp: WcvpDep
 ) -> IdentitySourcesResponse:
     try:
-        return service.identity_sources(RunContext(database, actor, wfo, wcvp), identity_id)
+        return service.identity_sources(_context(database, actor, wfo, wcvp), identity_id)
     except service.SourceNotFoundError as error:
         _not_found(error)
 
@@ -99,14 +184,85 @@ def identity_sources(
     responses=_ERRORS,
 )
 def refresh(
-    identity_id: UUID, actor: Writer, database: Database, wfo: WfoDep, wcvp: WcvpDep
+    identity_id: UUID,
+    actor: Writer,
+    database: Database,
+    wfo: WfoDep,
+    wcvp: WcvpDep,
+    background_tasks: BackgroundTasks,
+    settings: SettingsDep,
+    online_transport: TransportDep,
+    session_factory: BgSessionFactoryDep,
+    request_delay: DelayDep,
 ) -> IdentitySourcesResponse:
     require_owner(actor)
-    context = RunContext(database, actor, wfo, wcvp)
+    context = _context(
+        database,
+        actor,
+        wfo,
+        wcvp,
+        settings=settings,
+        transport=online_transport,
+        delay=request_delay,
+    )
     try:
         service.identity_sources(context, identity_id)
-        service.run_sources(context, identity_id)
-        return service.identity_sources(context, identity_id)
+        service.run_sources(context, identity_id, kinds=("local",))
+        scheduled = service.schedule_online_sources(
+            background_tasks,
+            context,
+            identity_id,
+            session_factory=session_factory,
+        )
+        return service.identity_sources(context, identity_id, online_pending_override=scheduled)
+    except service.SourceNotFoundError as error:
+        _not_found(error)
+
+
+@router.post(
+    "/botanical-identities/{identity_id}/enrichment-sources/commons/accept",
+    response_model=IdentitySourcesResponse,
+    operation_id="acceptCommonsPhotoSuggestion",
+    responses=_ERRORS,
+)
+def accept_commons_photo(
+    identity_id: UUID,
+    actor: Writer,
+    database: Database,
+    storage: StorageDep,
+    wfo: WfoDep,
+    wcvp: WcvpDep,
+) -> IdentitySourcesResponse:
+    require_owner(actor)
+    try:
+        service.accept_commons_photo_suggestion(database, storage, identity_id)
+        return service.identity_sources(_context(database, actor, wfo, wcvp), identity_id)
+    except service.SourceNotFoundError as error:
+        _not_found(error)
+    except (service.PhotoSuggestionConflictError, CollectionPhotoError) as error:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "photo_suggestion_conflict", "message": str(error)},
+        ) from error
+
+
+@router.post(
+    "/botanical-identities/{identity_id}/enrichment-sources/commons/dismiss",
+    response_model=IdentitySourcesResponse,
+    operation_id="dismissCommonsPhotoSuggestion",
+    responses=_ERRORS,
+)
+def dismiss_commons_photo(
+    identity_id: UUID,
+    actor: Writer,
+    database: Database,
+    wfo: WfoDep,
+    wcvp: WcvpDep,
+) -> IdentitySourcesResponse:
+    require_owner(actor)
+    try:
+        service.dismiss_commons_photo_suggestion(database, identity_id)
+        return service.identity_sources(_context(database, actor, wfo, wcvp), identity_id)
     except service.SourceNotFoundError as error:
         _not_found(error)
 
@@ -127,7 +283,7 @@ def set_excluded(
     wcvp: WcvpDep,
 ) -> IdentitySourcesResponse:
     require_owner(actor)
-    context = RunContext(database, actor, wfo, wcvp)
+    context = _context(database, actor, wfo, wcvp)
     try:
         service.identity_sources(context, identity_id)
         service.set_excluded(database, identity_id, key, payload.excluded)

@@ -16,6 +16,7 @@ export function defaultTestSession(
     owner: true,
     canonical_origin: "http://localhost",
     demo_readonly: false,
+    online_enrichment_prompt_needed: false,
     ...overrides,
   };
 }

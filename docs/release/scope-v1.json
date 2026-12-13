@@ -115,6 +115,7 @@
     "REF-SETUP-001": "best-effort",
     "ENRICHMENT-002": "post-1.0",
     "ENRICHMENT-005": "best-effort",
+    "ENRICHMENT-006": "best-effort",
     "TAXONOMY-001": "baseline",
     "TAXONOMY-002": "certify",
     "NAMES-001": "best-effort",

@@ -82,6 +82,34 @@ them again. Under **Advanced options** you can exclude a source for that record 
 and Recheck all then leave it alone. **Settings → Data sources → Automatic sources** switches a
 source off for the whole collection.
 
+## Online sources
+
+Online automatic enrichment is **off by default** so Florabase stays completely offline until the
+owner turns it on. After sign-in, the owner is shown a one-time prompt explaining online enrichment
+with **Turn on** and **Not now** buttons; non-owner members and read-only visitors never see it.
+
+When online enrichment is enabled, saving or refreshing a botanical identity runs four online
+sources in the background after the local WFO and WCVP checks finish:
+
+- **GBIF** — links a single exact, accepted `Plantae` taxon so the species occurrence map works.
+- **Wikidata** — matches by confirmed WFO ID (`P7715`) or GBIF taxon key (`P846`) and adds missing
+  common names for your configured languages.
+- **Wikipedia** — fills an empty profile **Description** from the plain-text article summary in the
+  first configured language that has an article, storing the `CC BY-SA 4.0` licence and article
+  attribution.
+- **Wikimedia Commons** — fetches file metadata only and stores a **photo suggestion** in the
+  identity's **Sources** panel showing the thumbnail, author, and licence. Nothing is downloaded or
+  attached automatically; press **Add as photo** to attach it or **Dismiss** to clear it.
+
+**What is sent:** Florabase sends only botanical scientific names and public taxon identifiers
+(WFO IDs, GBIF taxon keys, Wikidata QIDs, and public Wikipedia/Commons titles). Collection records,
+locations, notes, cookies, and personal data are never sent.
+
+**How to change or turn it off:** Open **Settings → Data sources → Automatic sources** at any time
+to switch **Enable online enrichment sources** on or off, edit your preferred **Online enrichment
+languages**, or turn individual sources off. You can also exclude any source on a single identity
+under **Reference → Sources → Advanced options**.
+
 ## Upgrading the local Kew WCVP index (`BOTANY-003`)
 
 To store `geographic_area`, `lifeform_description`, and `climate_description`, Florabase extends

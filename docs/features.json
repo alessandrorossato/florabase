@@ -1941,6 +1941,24 @@
       "status": "implemented"
     },
     {
+      "id": "ENRICHMENT-006",
+      "category": "enrichment",
+      "description": "Online automatic enrichment sources (GBIF, Wikidata, Wikipedia, Wikimedia Commons) behind one off-by-default owner switch, one-time owner prompt, configured languages, background execution, field-level provenance and reviewable Commons photo suggestions (ADR 0024)",
+      "acceptance_criteria": [
+        "With the owner switch off (default), creating or refreshing a botanical identity makes zero outbound HTTP requests and reports online_disabled availability",
+        "With the owner switch on, creating or refreshing an identity runs local sources in the request and schedules online sources in FastAPI BackgroundTasks with an independent DB session; GBIF links only a single exact accepted Plantae match, Wikidata matches a single item by WFO P7715 or GBIF P846 and adds common names only for configured languages without one (source='wikidata'), Wikipedia fills only an empty profile description with CC BY-SA 4.0 provenance, and existing user data is never overwritten",
+        "Wikimedia Commons never downloads or attaches automatically; it stores a needs_review photo_suggestion with thumbnail, author and licence, attached through the existing external cover flow only when the owner clicks Add as photo, and Dismiss marks it handled",
+        "A one-time post-sign-in prompt explains what online enrichment does, which services are contacted and that only scientific names and public taxon IDs are sent; both Turn on and Not now store online_enrichment_prompted_at through an owner-only endpoint, and non-owner members and read-only users never see it",
+        "Timeouts, connection errors, HTTP 429 (Retry-After) and 5xx store unavailable while the next source still runs; migration 20261213_0060 adds online enrichment settings, source details and wikidata/wikipedia checks with a guarded downgrade; golden pins, API artifacts, ADR 0024 and user guide are updated"
+      ],
+      "dependencies": [
+        "ENRICHMENT-005",
+        "MEDIA-FETCH-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "TAXONOMY-001",
       "category": "taxonomy",
       "description": "Add assisted accepted-name reconciliation / correction for BotanicalIdentity",

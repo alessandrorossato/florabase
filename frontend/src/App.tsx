@@ -48,6 +48,7 @@ import { useOptionalFieldOutbox } from "./field-capture/outbox/context";
 import { fieldCaptureCatalog } from "./i18n/catalogs/fieldCapture";
 import { WorkbenchShell } from "./shell/WorkbenchShell";
 import { ServerErrorNotice } from "./shell/ServerErrorNotice";
+import { OnlineEnrichmentPromptLayer } from "./enrichment-sources/OnlineEnrichmentPromptLayer";
 import { WhatsNewLayer } from "./whats-new/WhatsNewLayer";
 import type { Section } from "./shell/navigation";
 import { isWorkspaceHome, workspaceHomes } from "./shell/navigation";
@@ -1016,6 +1017,9 @@ function ApplicationShell({
             }}
           />
         )}
+        <OnlineEnrichmentPromptLayer
+          deferred={isReauthenticationState(state)}
+        />
         <WhatsNewLayer
           demoReadOnly={demoReadOnly}
           deferred={isReauthenticationState(state)}

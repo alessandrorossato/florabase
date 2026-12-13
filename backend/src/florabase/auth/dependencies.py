@@ -45,6 +45,16 @@ class AuthenticatedActor:
     # A personal access token stands in for the session: callers only read .id and .token_digest.
     session: AuthSession | PersonalAccessToken
     transport: SessionTransport = "cookie"
+    online_enrichment_prompt_needed: bool = False
+
+
+def _owner_online_prompt_needed(database: Session, *, owner: bool) -> bool:
+    if not owner:
+        return False
+    from florabase.application_settings.model import ApplicationSettings
+
+    row = database.get(ApplicationSettings, 1)
+    return row is None or row.online_enrichment_prompted_at is None
 
 
 def session_cookie_name(settings: Settings) -> str:
@@ -171,6 +181,7 @@ def require_authenticated_actor(
             owner=user.owner,
             session=auth_session,
             transport="bearer",
+            online_enrichment_prompt_needed=_owner_online_prompt_needed(database, owner=user.owner),
         )
 
     if cookie_token is None:
@@ -192,6 +203,7 @@ def require_authenticated_actor(
         owner=user.owner,
         session=auth_session,
         transport="cookie",
+        online_enrichment_prompt_needed=_owner_online_prompt_needed(database, owner=user.owner),
     )
 
 

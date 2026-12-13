@@ -46,6 +46,7 @@
   "botanicalProfilePanel.noBotanicalProfileYet": "No botanical profile yet.",
   "botanicalProfilePanel.originDistribution": "Origin & distribution",
   "botanicalProfilePanel.providerWcvpLabel": "Kew WCVP v{version}",
+  "botanicalProfilePanel.providerWikipediaLabel": "Wikipedia (rev. {version})",
   "botanicalProfilePanel.referenceTraitsHeading": "Reference traits",
   "botanicalProfilePanel.referenceTraitsHint": "Display-only botanical reference context from the local snapshot; not copied into your profile.",
   "botanicalProfilePanel.replaceWithMyOwnText": "Replace with my own text",

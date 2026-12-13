@@ -304,13 +304,16 @@
         "backend/tests/test_native_range_enrichment.py",
         "backend/tests/test_native_range_enrichment_api.py",
         "backend/tests/test_native_range_enrichment_service.py",
+        "backend/tests/test_online_enrichment_sources.py",
         "backend/tests/test_reference_index.py"
       ],
       "integration": [
         "backend/tests/integration/test_enrichment_sources.py",
         "backend/tests/integration/test_native_range_enrichment.py",
         "backend/tests/integration/test_native_range_enrichment_api.py",
-        "backend/tests/integration/test_native_range_enrichment_migration.py"
+        "backend/tests/integration/test_native_range_enrichment_migration.py",
+        "backend/tests/integration/test_online_enrichment_migration.py",
+        "backend/tests/integration/test_online_enrichment_sources.py"
       ],
       "frontend": [
         "frontend/src/enrichment-sources/EnrichmentSources.test.tsx"

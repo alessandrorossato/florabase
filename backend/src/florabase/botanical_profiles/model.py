@@ -24,7 +24,7 @@ ProfileFieldName = Literal[
     "uses",
     "warnings",
 ]
-ProfileFieldProvider = Literal["wcvp"]
+ProfileFieldProvider = Literal["wcvp", "wikipedia"]
 ProfileFieldAction = Literal["apply", "replace"]
 
 PROFILE_FIELDS: tuple[ProfileFieldName, ...] = (
@@ -98,7 +98,7 @@ class BotanicalProfileFieldApplication(Base):
     __tablename__ = "botanical_profile_field_applications"
     __table_args__ = (
         CheckConstraint(_FIELD_CHECK_SQL, name="ck_bpfa_field"),
-        CheckConstraint("provider IN ('wcvp')", name="ck_bpfa_provider"),
+        CheckConstraint("provider IN ('wcvp', 'wikipedia')", name="ck_bpfa_provider"),
         CheckConstraint(
             "char_length(source_record_id) BETWEEN 1 AND 255 "
             "AND source_record_id = btrim(source_record_id) "

@@ -171,6 +171,7 @@ class SessionResponse(BaseModel):
     owner: bool
     canonical_origin: str | None
     demo_readonly: bool = False
+    online_enrichment_prompt_needed: bool = False
 
 
 class LogoutResponse(BaseModel):
@@ -487,6 +488,7 @@ def get_session(response: Response, actor: SessionActor, settings: AuthSettings)
         owner=actor.owner,
         canonical_origin=settings.canonical_origin,
         demo_readonly=False,
+        online_enrichment_prompt_needed=actor.online_enrichment_prompt_needed,
     )
 
 

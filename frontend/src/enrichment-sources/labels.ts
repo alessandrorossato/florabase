@@ -4,15 +4,41 @@ import type { IdentitySource, SourceSetting } from "./api";
 const t = getT(enrichmentSourcesCatalog);
 
 export function sourceName(key: string): string {
-  if (key === "wfo") return t("source.wfo");
-  if (key === "wcvp") return t("source.wcvp");
-  return t("source.other", { key });
+  switch (key) {
+    case "wfo":
+      return t("source.wfo");
+    case "wcvp":
+      return t("source.wcvp");
+    case "gbif":
+      return t("source.gbif");
+    case "wikidata":
+      return t("source.wikidata");
+    case "wikipedia":
+      return t("source.wikipedia");
+    case "commons":
+      return t("source.commons");
+    default:
+      return t("source.other", { key });
+  }
 }
 
 export function sourceFills(key: string): string {
-  if (key === "wfo") return t("fills.wfo");
-  if (key === "wcvp") return t("fills.wcvp");
-  return t("fills.other");
+  switch (key) {
+    case "wfo":
+      return t("fills.wfo");
+    case "wcvp":
+      return t("fills.wcvp");
+    case "gbif":
+      return t("fills.gbif");
+    case "wikidata":
+      return t("fills.wikidata");
+    case "wikipedia":
+      return t("fills.wikipedia");
+    case "commons":
+      return t("fills.commons");
+    default:
+      return t("fills.other");
+  }
 }
 
 export function availabilityLabel(
@@ -20,12 +46,40 @@ export function availabilityLabel(
 ): string | null {
   if (value === "preparing") return t("availability.preparing");
   if (value === "dataset_missing") return t("availability.dataset_missing");
+  if (value === "online_disabled") return t("availability.online_disabled");
   return null;
 }
 
-export function statusLabel(source: IdentitySource): string {
+export function isOnlineChecking(
+  source: IdentitySource,
+  onlinePending: boolean,
+): boolean {
+  if (
+    source.kind !== "online" ||
+    source.excluded ||
+    !source.enabled ||
+    source.availability !== "ready"
+  ) {
+    return false;
+  }
+  return source.status === null || onlinePending;
+}
+
+export function statusLabel(
+  source: IdentitySource,
+  onlinePending = false,
+): string {
   if (source.excluded) return t("status.excluded");
   if (!source.enabled) return t("status.disabled");
+  if (source.availability === "online_disabled") {
+    return t("availability.online_disabled");
+  }
+  if (source.reason_code === "photo_dismissed" && source.status === null) {
+    return t("status.dismissed");
+  }
+  if (isOnlineChecking(source, onlinePending)) {
+    return t("status.checking");
+  }
   switch (source.status) {
     case "linked":
       return t("status.linked");
@@ -42,8 +96,19 @@ export function statusLabel(source: IdentitySource): string {
   }
 }
 
-export function statusTone(source: IdentitySource): string {
-  if (source.excluded || !source.enabled || !source.status) return "neutral";
+export function statusTone(
+  source: IdentitySource,
+  onlinePending = false,
+): string {
+  if (
+    source.excluded ||
+    !source.enabled ||
+    source.availability === "online_disabled" ||
+    isOnlineChecking(source, onlinePending) ||
+    !source.status
+  ) {
+    return "neutral";
+  }
   if (source.status === "linked") return "ready";
   if (source.status === "needs_review" || source.status === "failed")
     return "warning";

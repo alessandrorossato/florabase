@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 from uuid import uuid7
 
 import pytest
-from fastapi import HTTPException, Response
+from fastapi import BackgroundTasks, HTTPException, Response
 from support.paging import WHOLE_LIST
 
 from florabase.botanical_identities import api
@@ -69,20 +69,53 @@ def test_botanical_identity_api_success_paths(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(api, "create_botanical_identity", lambda _database, _payload: item)
     enriched: list[object] = []
     monkeypatch.setattr(
-        api, "run_sources", lambda _context, identity_id: enriched.append(identity_id)
+        api,
+        "run_sources",
+        lambda _context, identity_id, **_k: enriched.append(identity_id),
     )
+    monkeypatch.setattr(api, "schedule_online_sources", lambda *_a, **_k: False)
     settings = cast(Any, SimpleNamespace())
     response = Response()
-    assert api.create(payload, response, actor, database, settings, settings).id == item.id
+    assert (
+        api.create(
+            payload,
+            response,
+            BackgroundTasks(),
+            actor,
+            database,
+            settings,
+            settings,
+            settings,
+            None,
+            cast(Any, None),
+            0.0,
+        ).id
+        == item.id
+    )
     assert response.headers["location"].endswith(str(item.id))
     assert enriched == [item.id]
 
-    def failing_sources(_context: object, _identity_id: object) -> None:
+    def failing_sources(_context: object, _identity_id: object, **_kwargs: object) -> None:
         raise RuntimeError("source down")
 
     # Enrichment never undoes a saved identity.
     monkeypatch.setattr(api, "run_sources", failing_sources)
-    assert api.create(payload, Response(), actor, database, settings, settings).id == item.id
+    assert (
+        api.create(
+            payload,
+            Response(),
+            BackgroundTasks(),
+            actor,
+            database,
+            settings,
+            settings,
+            settings,
+            None,
+            cast(Any, None),
+            0.0,
+        ).id
+        == item.id
+    )
 
     monkeypatch.setattr(api, "get_botanical_identity", lambda _database, _id: item)
     assert api.read(item.id, actor, database).id == item.id
@@ -124,7 +157,19 @@ def test_botanical_identity_api_translates_failures(monkeypatch: pytest.MonkeyPa
         lambda _database, _payload: (_ for _ in ()).throw(BotanicalIdentityConflictError(item.id)),
     )
     with pytest.raises(HTTPException) as create_conflict:
-        api.create(payload, Response(), actor, database, cast(Any, None), cast(Any, None))
+        api.create(
+            payload,
+            Response(),
+            BackgroundTasks(),
+            actor,
+            database,
+            cast(Any, None),
+            cast(Any, None),
+            cast(Any, None),
+            None,
+            cast(Any, None),
+            0.0,
+        )
     assert create_conflict.value.status_code == 409
 
     monkeypatch.setattr(api, "get_botanical_identity", lambda _database, _id: item)
@@ -164,10 +209,15 @@ def test_botanical_identity_api_translates_failures(monkeypatch: pytest.MonkeyPa
         api.create(
             payload,
             Response(),
+            BackgroundTasks(),
             cast(Any, SimpleNamespace(owner=False)),
             database,
             cast(Any, None),
             cast(Any, None),
+            cast(Any, None),
+            None,
+            cast(Any, None),
+            0.0,
         )
     assert forbidden.value.status_code == 403
 
