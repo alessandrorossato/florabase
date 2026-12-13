@@ -2,6 +2,57 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), and milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-13 — Missing CSS tokens and dark-theme contrast (`UI-TOKENS-001`, `fix/ui-tokens-001`)
+
+- On `origin/main` `1fe5dffe` (writer `neon-ui-tokens`). Resolved all 25 undeclared CSS custom
+  properties under `frontend/src` without inventing hex colours or changing any existing token
+  values:
+  - Renamed use sites directly to existing semantic tokens and removed literal fallbacks:
+    `--ink-muted` → `--text-muted`, `--radius-sm` → `--radius-small`, `--radius-md` →
+    `--radius-normal`, `--font-mono` → `--font-data`, `--border-subtle` → `--border`,
+    `--surface-2` / `--surface-muted` / `--surface-selected` → `--surface-subtle`,
+    `--surface-base` / `--surface-panel` → `--surface`, `--accent` → `--primary` (pairing
+    `.field-capture-badge` and `.wb-outbox-badge` foreground `#fff` with `var(--on-primary)` so
+    dark themes keep contrast), `--danger-surface` → `--danger-subtle`, `--danger-ink` → `--danger`,
+    `--warning-surface` / `--warning-bg` → `--warning-subtle`, `--warning-ink` → `--warning-text`,
+    `--success-ink` / `--success-text` → `--success`, and `--space-7` →
+    `var(--space-3) + var(--space-4)` (matching `collection-visual.css:538`). `workspace-home.css`
+    uses `--space-6` to preserve its `1.5rem` margin.
+  - Added `--space-5: 1.25rem` to `:root` and four derived status tokens on
+    `:root, [data-preview-palette]` (`--success-subtle`, `--success-border`, `--warning-border`,
+    `--danger-border`) composed via `color-mix` from existing theme tokens, with `@media print` and
+    `@media (forced-colors: active)` overrides in `frontend/src/styles/tokens.css`.
+  - Added Vitest guard test `frontend/src/appearance/cssTokens.test.ts` (owned under
+    `product_frontend_prefixes` `frontend/src/appearance/`): scans every `.css`, `.ts`, and `.tsx`
+    file under `frontend/src` for `var(--name` (multiline-safe), detects runtime setters
+    (`style={{ "--x": ... }}`, `.setProperty(...)`, bracket assignments) from non-test code, and
+    verifies dark-theme WCAG contrast. Proven to fail when a temporary undeclared property
+    `--totally-undeclared-proof` was inserted in `field-capture.css` (reverted).
+- Field capture secondary text (`--text-muted`) WCAG contrast ratios (all ≥ 4.5:1):
+  - Field Ledger dark (`#9ca79f`): **7.02:1** vs `--surface` (`#151b18`), **7.54:1** vs
+    `--background` (`#0e1311`), **6.60:1** vs `--surface-subtle` (`#1a211d`) — up from 2.83:1 /
+    3.04:1 with the `#5c635f` fallback.
+  - Herbarium dark (`#c4bba8`): **8.02:1** vs `--surface` (`#28251f`), **9.02:1** vs
+    `--background` (`#1d1b17`), **7.21:1** vs `--surface-subtle` (`#302d25`).
+  - Mineral dark (`#b2c2d0`): **8.22:1** vs `--surface` (`#1d2832`), **9.43:1** vs
+    `--background` (`#151c23`), **7.18:1** vs `--surface-subtle` (`#25323e`).
+  - Generic dark (`@media (prefers-color-scheme: dark)`, `#b1beb4`): **7.98:1** vs `--surface`
+    (`#1d2721`), **8.99:1** vs `--background` (`#151c18`), **7.20:1** vs `--surface-subtle`
+    (`#242f28`) — up from 2.50:1.
+- Live spot-check on isolated Feature Review (`http://localhost:15174`, seeded v4 + draft +
+  provisional identification + cross, removed after check) in headless Chromium: verified
+  `#/field-capture`, `#/field-capture/drafts`, plant detail `#/plants/<id>` (Overview,
+  Re-identify dialog, Activity tab Moves & Crosses, Lineage tab Pedigree) in Field Ledger light
+  and dark plus computed styles across Herbarium/Mineral dark. Light themes stayed visually
+  unchanged; dark themes rendered legible secondary text (`6.60:1`–`7.21:1`), badges
+  (`6.06:1`–`9.86:1`), and borders cleanly.
+- Checks: `make check` passed (`doc-links` 483 docs; `ruff format --check` 587 files; Prettier
+  clean; `ruff check` clean; `eslint --max-warnings 0` clean; `mypy` 520 files clean; `tsc -b`
+  clean; `api-check` no drift; backend unit 1,729 passed, 4 skipped, 90.27% coverage; frontend
+  Vitest 212 files, 1,925 passed); `scripts/check-features.py` (239 features valid);
+  `make test-verification-impact` (96 tests OK). Frontend-only change (no backend/schema changes,
+  so no PostgreSQL integration test run required). Pending: independent review and batch FULL.
+
 ## 2026-12-12 — Batch 17d integration (`ci/batch-17d`)
 
 - Integrated four reviewed sources on `origin/main` `2ceec91c`, in merge order: ENRICHMENT-005

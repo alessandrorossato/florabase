@@ -106,7 +106,7 @@
   color: var(--primary);
 }
 .distribution-choice[aria-pressed="true"] {
-  background: var(--surface-selected, var(--surface-subtle));
+  background: var(--surface-subtle);
   box-shadow: inset 3px 0 0 var(--primary);
 }
 .distribution-choice:hover,

@@ -3574,6 +3574,21 @@
       "status": "implemented"
     },
     {
+      "id": "UI-TOKENS-001",
+      "category": "ui",
+      "description": "Resolve all undeclared CSS custom properties under frontend/src to semantic tokens, fix Field capture dark-theme secondary text contrast, and add a guard test preventing undeclared var(--...) regressions",
+      "acceptance_criteria": [
+        "Guard test parses every .css, .ts and .tsx file under frontend/src, collects every var(--name use, and fails when a name is neither declared in any stylesheet nor set at runtime from code",
+        "No var(--..., literal) fallback remains for the 25 previously undeclared properties",
+        "Field capture secondary text has WCAG contrast >= 4.5:1 against both surface and background in Field Ledger dark, Herbarium dark, Mineral dark and generic dark",
+        "Light themes do not change visibly across Field capture, Identifications and Crosses",
+        "make check passes"
+      ],
+      "dependencies": [],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "PROD-FIX-001",
       "category": "ux",
       "description": "Quick fixes from production use on beta.13 (2026-12-12 feedback P1-P6): provenance sites entered in degrees/minutes/seconds save, the taxonomy review and Confirm stay in view, the Species distribution map survives closed GBIF connections and stays inside one world, New supplier shows only its form, an unknown seed lot date takes the Order date by default, and the identity cover dialog is clearer; no migration",

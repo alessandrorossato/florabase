@@ -39,6 +39,7 @@
   --space-2: 0.5rem;
   --space-3: 0.75rem;
   --space-4: 1rem;
+  --space-5: 1.25rem;
   --space-6: 1.5rem;
   --space-8: 2rem;
   --space-12: 3rem;
@@ -96,6 +97,16 @@
   --color-soft: var(--surface-subtle);
   --radius-panel: var(--radius-normal);
   --font-editorial: var(--font-botanical);
+}
+
+/* Derived status surface and border tokens built solely from existing theme tokens.
+   Listed on both :root and [data-preview-palette] so theme previews recompute them. */
+:root,
+[data-preview-palette] {
+  --success-subtle: color-mix(in srgb, var(--success) 12%, var(--surface));
+  --success-border: color-mix(in srgb, var(--success) 45%, var(--border));
+  --warning-border: color-mix(in srgb, var(--warning) 45%, var(--border));
+  --danger-border: color-mix(in srgb, var(--danger) 45%, var(--border));
 }
 
 :root[data-palette="herbarium"][data-appearance="light"],
@@ -407,6 +418,10 @@
     --danger: #000000;
     --warning-text: #000000;
     --success: #000000;
+    --success-subtle: #ffffff;
+    --success-border: #000000;
+    --warning-border: #000000;
+    --danger-border: #000000;
     --info: #000000;
   }
 }
@@ -429,6 +444,10 @@
     --danger: CanvasText;
     --warning-text: CanvasText;
     --success: CanvasText;
+    --success-subtle: Canvas;
+    --success-border: ButtonText;
+    --warning-border: ButtonText;
+    --danger-border: ButtonText;
     --info: LinkText;
   }
 }
