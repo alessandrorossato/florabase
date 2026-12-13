@@ -3,22 +3,30 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Iterator
+import threading
+from collections.abc import Callable, Iterator, Sequence
+from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import AbstractContextManager, contextmanager
 from datetime import UTC, datetime
-from uuid import UUID
+from typing import cast
+from uuid import UUID, uuid5
 
 import httpx
 from fastapi import BackgroundTasks
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import exists, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from florabase.application_settings.model import ApplicationSettings
 from florabase.attachments.storage import AttachmentStorage
 from florabase.auth.dependencies import AuthenticatedActor
-from florabase.botanical_identities.model import BotanicalIdentity
+from florabase.botanical_identities.model import (
+    BotanicalIdentity,
+    BotanicalIdentityCommonName,
+    BotanicalIdentityName,
+)
+from florabase.botanical_identities.schemas import format_identity_display_label
 from florabase.collection_photos.schemas import ExternalCoverWrite
 from florabase.collection_photos.service import get_identity_cover, set_external_identity_cover
 from florabase.core.config import Settings
@@ -27,6 +35,15 @@ from florabase.enrichment_sources.model import EnrichmentSourceState
 from florabase.enrichment_sources.online_client import DEFAULT_REQUEST_DELAY_SECONDS
 from florabase.enrichment_sources.registry import SOURCE_KEYS, SOURCES, RunContext
 from florabase.enrichment_sources.schemas import (
+    BulkEnrichmentIdentityResult,
+    BulkEnrichmentRunResponse,
+    BulkIdentityOutcome,
+    EnrichmentCellStatus,
+    EnrichmentFilterStatus,
+    EnrichmentIdentityRow,
+    EnrichmentReviewItem,
+    EnrichmentSort,
+    EnrichmentSourceCell,
     IdentitySourcesResponse,
     IdentitySourceState,
     OnlineEnrichmentSettings,
@@ -34,10 +51,12 @@ from florabase.enrichment_sources.schemas import (
     PhotoSuggestion,
     SourceKind,
     SourceSetting,
+    SourceStatus,
 )
 from florabase.enrichment_sources.state import (
     DEFAULT_ONLINE_LANGUAGES,
     SCHEDULED_AT_KEY,
+    SCHEDULED_PENDING_TTL_SECONDS,
     SourceResult,
     clear_scheduled_markers,
     disabled_keys,
@@ -53,8 +72,17 @@ logger = logging.getLogger(__name__)
 
 SessionFactory = Callable[[], AbstractContextManager[Session]]
 
+# One serial queue per process; each uvicorn worker has its own (default 1; demo is read-only).
+_ONLINE_WORKER: ThreadPoolExecutor | None = None
+_ONLINE_QUEUE_LOCK = threading.Lock()
+_PENDING_ONLINE_IDS: set[UUID] = set()
+
 
 class SourceNotFoundError(Exception):
+    pass
+
+
+class InvalidSourceError(Exception):
     pass
 
 
@@ -306,6 +334,8 @@ def run_online_sources_background(
     try:
         with session_factory() as background_session:
             try:
+                mark_sources_scheduled(background_session, identity_id, keys_to_clear)
+                background_session.commit()
                 bg_context = RunContext(
                     database=background_session,
                     actor=actor,
@@ -329,6 +359,102 @@ def run_online_sources_background(
         logger.exception("Background online enrichment failed for identity %s", identity_id)
 
 
+def _get_online_worker_locked() -> ThreadPoolExecutor:
+    global _ONLINE_WORKER
+    if _ONLINE_WORKER is None:
+        _ONLINE_WORKER = ThreadPoolExecutor(max_workers=1, thread_name_prefix="enrichment-online")
+    return _ONLINE_WORKER
+
+
+def shutdown_online_worker() -> None:
+    """Cancel queued online enrichment jobs without blocking process shutdown."""
+    global _ONLINE_WORKER
+    with _ONLINE_QUEUE_LOCK:
+        worker = _ONLINE_WORKER
+        _ONLINE_WORKER = None
+        _PENDING_ONLINE_IDS.clear()
+    if worker is not None:
+        worker.shutdown(wait=False, cancel_futures=True)
+
+
+def wait_for_online_worker_idle(timeout: float | None = 30.0) -> None:
+    """Block until all currently queued online enrichment jobs finish (for tests)."""
+    with _ONLINE_QUEUE_LOCK:
+        worker = _ONLINE_WORKER
+    if worker is None:
+        return
+    barrier = worker.submit(lambda: None)
+    barrier.result(timeout=timeout)
+
+
+def _run_serialized_online_job(
+    worker: ThreadPoolExecutor,
+    identity_id: UUID,
+    actor: AuthenticatedActor,
+    wfo: WfoSource,
+    wcvp: WcvpSource,
+    *,
+    settings: Settings | None = None,
+    online_transport: httpx.AsyncBaseTransport | None = None,
+    request_delay_seconds: float = DEFAULT_REQUEST_DELAY_SECONDS,
+    session_factory: SessionFactory = default_background_session,
+    scheduled_keys: tuple[str, ...] = (),
+) -> None:
+    try:
+        run_online_sources_background(
+            identity_id,
+            actor,
+            wfo,
+            wcvp,
+            settings=settings,
+            online_transport=online_transport,
+            request_delay_seconds=request_delay_seconds,
+            session_factory=session_factory,
+            scheduled_keys=scheduled_keys,
+        )
+    finally:
+        with _ONLINE_QUEUE_LOCK:
+            if _ONLINE_WORKER is worker:
+                _PENDING_ONLINE_IDS.discard(identity_id)
+
+
+def submit_online_sources_background(
+    identity_id: UUID,
+    actor: AuthenticatedActor,
+    wfo: WfoSource,
+    wcvp: WcvpSource,
+    *,
+    settings: Settings | None = None,
+    online_transport: httpx.AsyncBaseTransport | None = None,
+    request_delay_seconds: float = DEFAULT_REQUEST_DELAY_SECONDS,
+    session_factory: SessionFactory = default_background_session,
+    scheduled_keys: tuple[str, ...] = (),
+) -> Future[None] | None:
+    """Submit one online enrichment run to the process-wide serial worker."""
+    with _ONLINE_QUEUE_LOCK:
+        if identity_id in _PENDING_ONLINE_IDS:
+            return None
+        _PENDING_ONLINE_IDS.add(identity_id)
+        try:
+            worker = _get_online_worker_locked()
+            return worker.submit(
+                _run_serialized_online_job,
+                worker,
+                identity_id,
+                actor,
+                wfo,
+                wcvp,
+                settings=settings,
+                online_transport=online_transport,
+                request_delay_seconds=request_delay_seconds,
+                session_factory=session_factory,
+                scheduled_keys=scheduled_keys,
+            )
+        except Exception:
+            _PENDING_ONLINE_IDS.discard(identity_id)
+            raise
+
+
 def schedule_online_sources(
     background_tasks: BackgroundTasks | None,
     context: RunContext,
@@ -336,7 +462,7 @@ def schedule_online_sources(
     *,
     session_factory: SessionFactory = default_background_session,
 ) -> bool:
-    """Schedule online enrichment after the HTTP response when the owner switch is on."""
+    """Schedule online enrichment after the HTTP response on the process-wide serial worker."""
     if background_tasks is None:
         return False
     runnable_keys = runnable_online_source_keys(context.database, identity_id)
@@ -345,7 +471,7 @@ def schedule_online_sources(
     mark_sources_scheduled(context.database, identity_id, runnable_keys)
     context.database.commit()
     background_tasks.add_task(
-        run_online_sources_background,
+        submit_online_sources_background,
         identity_id,
         context.actor,
         context.wfo_source,
@@ -529,3 +655,506 @@ def identity_sources(
         online_pending=online_pending,
         sources=source_items,
     )
+
+
+def _validate_source_filter(source: str | None) -> str | None:
+    if source is None:
+        return None
+    if source not in SOURCE_KEYS:
+        raise InvalidSourceError(source)
+    return source
+
+
+def _parse_iso_datetime(value: object) -> datetime | None:
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+    if isinstance(value, str):
+        try:
+            parsed = datetime.fromisoformat(value)
+        except ValueError:
+            return None
+        return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)
+    return None
+
+
+def _is_scheduled_at_pending(raw: object, *, now: datetime) -> bool:
+    scheduled_at = _parse_iso_datetime(raw)
+    if scheduled_at is None:
+        return False
+    return (now - scheduled_at).total_seconds() <= SCHEDULED_PENDING_TTL_SECONDS
+
+
+def _escape_like(term: str) -> str:
+    return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _active_source_keys(disabled: set[str], online_on: bool) -> list[str]:
+    return [
+        source.key
+        for source in SOURCES
+        if source.key not in disabled and (source.kind == "local" or online_on)
+    ]
+
+
+def _cell_from_raw(
+    raw: dict[str, object] | None,
+    *,
+    is_online: bool,
+    enabled: bool,
+    online_on: bool,
+    now: datetime,
+) -> EnrichmentSourceCell:
+    if raw is None:
+        return EnrichmentSourceCell(status="never_checked")
+    excluded = bool(raw.get("excluded", False))
+    raw_status = raw.get("status")
+    reason_code = raw.get("reason_code") if isinstance(raw.get("reason_code"), str) else None
+    reason = raw.get("reason") if isinstance(raw.get("reason"), str) else None
+    checked_at = _parse_iso_datetime(raw.get("checked_at"))
+    cell_status: EnrichmentCellStatus
+    if isinstance(raw_status, str) and raw_status in {
+        "linked",
+        "not_found",
+        "needs_review",
+        "unavailable",
+        "failed",
+    }:
+        cell_status = cast(EnrichmentCellStatus, raw_status)
+    elif reason_code == "photo_dismissed":
+        cell_status = "dismissed"
+    else:
+        cell_status = "never_checked"
+    pending = (
+        is_online
+        and online_on
+        and enabled
+        and not excluded
+        and _is_scheduled_at_pending(raw.get("scheduled_at"), now=now)
+    )
+    return EnrichmentSourceCell(
+        status=cell_status,
+        reason_code=reason_code,
+        reason=reason,
+        excluded=excluded,
+        pending=pending,
+        checked_at=checked_at,
+    )
+
+
+def list_enrichment_identities(
+    database: Session,
+    *,
+    source: str | None = None,
+    status: EnrichmentFilterStatus | None = None,
+    q: str | None = None,
+    sort: EnrichmentSort = "name",
+) -> list[EnrichmentIdentityRow]:
+    """List active botanical identities with their per-source enrichment states in one query."""
+    source_filter = _validate_source_filter(source)
+    settings_row = database.get(ApplicationSettings, 1)
+    disabled = set(settings_row.disabled_enrichment_sources) if settings_row is not None else set()
+    online_on = bool(settings_row.online_enrichment_enabled) if settings_row is not None else False
+
+    last_checked_expr = func.max(EnrichmentSourceState.checked_at)
+    states_agg = func.jsonb_agg(
+        func.jsonb_build_object(
+            "source_key",
+            EnrichmentSourceState.source_key,
+            "status",
+            EnrichmentSourceState.status,
+            "reason_code",
+            EnrichmentSourceState.reason_code,
+            "reason",
+            EnrichmentSourceState.reason,
+            "excluded",
+            EnrichmentSourceState.excluded,
+            "checked_at",
+            EnrichmentSourceState.checked_at,
+            "scheduled_at",
+            EnrichmentSourceState.details[SCHEDULED_AT_KEY].astext,
+        )
+    ).filter(EnrichmentSourceState.source_key.is_not(None))
+
+    statement = (
+        select(
+            BotanicalIdentity.id,
+            BotanicalIdentity.scientific_name,
+            BotanicalIdentity.cultivar_name,
+            BotanicalIdentity.created_at,
+            last_checked_expr.label("last_checked_at"),
+            states_agg.label("states_json"),
+        )
+        .select_from(BotanicalIdentity)
+        .outerjoin(
+            EnrichmentSourceState,
+            EnrichmentSourceState.identity_id == BotanicalIdentity.id,
+        )
+        .where(BotanicalIdentity.merged_into_id.is_(None))
+        .group_by(
+            BotanicalIdentity.id,
+            BotanicalIdentity.scientific_name,
+            BotanicalIdentity.cultivar_name,
+            BotanicalIdentity.created_at,
+        )
+    )
+
+    query_text = (q or "").strip()
+    if query_text:
+        pattern = f"%{_escape_like(query_text)}%"
+        statement = statement.where(
+            or_(
+                BotanicalIdentity.scientific_name.ilike(pattern, escape="\\"),
+                BotanicalIdentity.cultivar_name.ilike(pattern, escape="\\"),
+                BotanicalIdentity.cultivar_group.ilike(pattern, escape="\\"),
+                BotanicalIdentity.trade_name.ilike(pattern, escape="\\"),
+                BotanicalIdentity.common_name.ilike(pattern, escape="\\"),
+                exists(
+                    select(1).where(
+                        BotanicalIdentityCommonName.botanical_identity_id == BotanicalIdentity.id,
+                        BotanicalIdentityCommonName.name.ilike(pattern, escape="\\"),
+                    )
+                ),
+                exists(
+                    select(1).where(
+                        BotanicalIdentityName.botanical_identity_id == BotanicalIdentity.id,
+                        or_(
+                            BotanicalIdentityName.scientific_name.ilike(pattern, escape="\\"),
+                            BotanicalIdentityName.cultivar_name.ilike(pattern, escape="\\"),
+                        ),
+                    )
+                ),
+            )
+        )
+
+    if status is not None:
+        state_filter = aliased(EnrichmentSourceState)
+        if status == "excluded":
+            predicates = [
+                state_filter.identity_id == BotanicalIdentity.id,
+                state_filter.excluded.is_(True),
+            ]
+            if source_filter is not None:
+                predicates.append(state_filter.source_key == source_filter)
+            statement = statement.where(
+                exists(select(1).where(*predicates).correlate(BotanicalIdentity))
+            )
+        elif status == "never_checked":
+            if source_filter is not None:
+                target_keys = [source_filter]
+            else:
+                target_keys = _active_source_keys(disabled, online_on) or [
+                    item.key for item in SOURCES
+                ]
+            never_checked_clauses = [
+                ~exists(
+                    select(1)
+                    .where(
+                        state_filter.identity_id == BotanicalIdentity.id,
+                        state_filter.source_key == key,
+                        or_(
+                            state_filter.excluded.is_(True),
+                            state_filter.status.is_not(None),
+                            state_filter.reason_code == "photo_dismissed",
+                        ),
+                    )
+                    .correlate(BotanicalIdentity)
+                )
+                for key in target_keys
+            ]
+            statement = statement.where(or_(*never_checked_clauses))
+        else:
+            predicates = [
+                state_filter.identity_id == BotanicalIdentity.id,
+                state_filter.excluded.is_(False),
+                state_filter.status == status,
+            ]
+            if source_filter is not None:
+                predicates.append(state_filter.source_key == source_filter)
+            statement = statement.where(
+                exists(select(1).where(*predicates).correlate(BotanicalIdentity))
+            )
+
+    if sort == "name_desc":
+        statement = statement.order_by(
+            func.lower(BotanicalIdentity.scientific_name).desc(),
+            func.lower(BotanicalIdentity.cultivar_name).desc().nulls_last(),
+            BotanicalIdentity.id.desc(),
+        )
+    elif sort == "last_checked":
+        statement = statement.order_by(
+            last_checked_expr.desc().nulls_last(),
+            func.lower(BotanicalIdentity.scientific_name).asc(),
+            func.lower(BotanicalIdentity.cultivar_name).asc().nulls_first(),
+            BotanicalIdentity.id.asc(),
+        )
+    elif sort == "last_checked_asc":
+        statement = statement.order_by(
+            last_checked_expr.asc().nulls_first(),
+            func.lower(BotanicalIdentity.scientific_name).asc(),
+            func.lower(BotanicalIdentity.cultivar_name).asc().nulls_first(),
+            BotanicalIdentity.id.asc(),
+        )
+    else:
+        statement = statement.order_by(
+            func.lower(BotanicalIdentity.scientific_name).asc(),
+            func.lower(BotanicalIdentity.cultivar_name).asc().nulls_first(),
+            BotanicalIdentity.id.asc(),
+        )
+
+    now = datetime.now(UTC)
+    raw_rows = database.execute(statement).all()
+    rows: list[EnrichmentIdentityRow] = []
+    for (
+        identity_id,
+        scientific_name,
+        cultivar_name,
+        created_at,
+        last_checked_at,
+        states_raw,
+    ) in raw_rows:
+        by_key: dict[str, dict[str, object]] = {}
+        if isinstance(states_raw, list):
+            for entry in states_raw:
+                if isinstance(entry, dict) and isinstance(entry.get("source_key"), str):
+                    by_key[cast(str, entry["source_key"])] = entry
+        cells = {
+            registered.key: _cell_from_raw(
+                by_key.get(registered.key),
+                is_online=registered.kind == "online",
+                enabled=registered.key not in disabled,
+                online_on=online_on,
+                now=now,
+            )
+            for registered in SOURCES
+        }
+        rows.append(
+            EnrichmentIdentityRow(
+                id=identity_id,
+                display_label=format_identity_display_label(scientific_name, cultivar_name),
+                scientific_name=scientific_name,
+                created_at=created_at,
+                last_checked_at=last_checked_at,
+                sources=cells,
+            )
+        )
+    return rows
+
+
+def _classify_identity_outcome(
+    local_statuses: dict[str, SourceStatus],
+    *,
+    online_scheduled: bool,
+) -> BulkIdentityOutcome:
+    values = set(local_statuses.values())
+    if "failed" in values:
+        return "failed"
+    if "needs_review" in values:
+        return "needs_review"
+    if "linked" in values:
+        return "linked"
+    if "unavailable" in values:
+        return "unavailable"
+    if "not_found" in values:
+        return "not_found"
+    if online_scheduled:
+        return "scheduled"
+    return "skipped"
+
+
+def run_bulk_enrichment(
+    context: RunContext,
+    identity_ids: Sequence[UUID],
+    *,
+    background_tasks: BackgroundTasks | None = None,
+    session_factory: SessionFactory = default_background_session,
+) -> BulkEnrichmentRunResponse:
+    """Run active local sources and schedule online sources for up to 100 identities."""
+    unique_ids: list[UUID] = []
+    seen: set[UUID] = set()
+    for identity_id in identity_ids:
+        if identity_id not in seen:
+            seen.add(identity_id)
+            unique_ids.append(identity_id)
+
+    database = context.database
+    disabled = disabled_keys(database)
+    online_on = online_enrichment_enabled(database)
+    enabled_local = [s.key for s in SOURCES if s.kind == "local" and s.key not in disabled]
+    enabled_online = [
+        s.key for s in SOURCES if s.kind == "online" and online_on and s.key not in disabled
+    ]
+    enabled_all = enabled_local + enabled_online
+
+    counts: dict[str, int] = {
+        "linked": 0,
+        "needs_review": 0,
+        "not_found": 0,
+        "unavailable": 0,
+        "failed": 0,
+        "skipped": 0,
+        "online_scheduled": 0,
+    }
+    results: list[BulkEnrichmentIdentityResult] = []
+
+    for identity_id in unique_ids:
+        try:
+            identity = database.get(BotanicalIdentity, identity_id)
+            if identity is None:
+                counts["skipped"] += 1
+                results.append(
+                    BulkEnrichmentIdentityResult(
+                        identity_id=identity_id,
+                        outcome="skipped",
+                        skip_reason="missing",
+                    )
+                )
+                continue
+            if identity.merged_into_id is not None:
+                counts["skipped"] += 1
+                results.append(
+                    BulkEnrichmentIdentityResult(
+                        identity_id=identity_id,
+                        outcome="skipped",
+                        skip_reason="merged",
+                    )
+                )
+                continue
+            if not enabled_all:
+                counts["skipped"] += 1
+                results.append(
+                    BulkEnrichmentIdentityResult(
+                        identity_id=identity_id,
+                        outcome="skipped",
+                        skip_reason="no_active_sources",
+                    )
+                )
+                continue
+
+            excluded = set(
+                database.scalars(
+                    select(EnrichmentSourceState.source_key).where(
+                        EnrichmentSourceState.identity_id == identity_id,
+                        EnrichmentSourceState.excluded.is_(True),
+                    )
+                )
+            )
+            runnable_local = [key for key in enabled_local if key not in excluded]
+            runnable_online = [key for key in enabled_online if key not in excluded]
+
+            if not runnable_local and not runnable_online:
+                counts["skipped"] += 1
+                results.append(
+                    BulkEnrichmentIdentityResult(
+                        identity_id=identity_id,
+                        outcome="skipped",
+                        skip_reason="excluded",
+                    )
+                )
+                continue
+
+            if runnable_local:
+                run_sources(context, identity_id, kinds=("local",))
+
+            online_scheduled = False
+            if runnable_online:
+                online_scheduled = schedule_online_sources(
+                    background_tasks,
+                    context,
+                    identity_id,
+                    session_factory=session_factory,
+                )
+
+            local_statuses: dict[str, SourceStatus] = {}
+            if runnable_local:
+                rows = database.scalars(
+                    select(EnrichmentSourceState).where(
+                        EnrichmentSourceState.identity_id == identity_id,
+                        EnrichmentSourceState.source_key.in_(runnable_local),
+                    )
+                )
+                for row in rows:
+                    if row.status is not None:
+                        local_statuses[row.source_key] = cast(SourceStatus, row.status)
+
+            outcome = _classify_identity_outcome(local_statuses, online_scheduled=online_scheduled)
+            if outcome in counts:
+                counts[outcome] += 1
+            if online_scheduled:
+                counts["online_scheduled"] += 1
+            results.append(
+                BulkEnrichmentIdentityResult(
+                    identity_id=identity_id,
+                    outcome=outcome,
+                    online_scheduled=online_scheduled,
+                    sources=local_statuses,
+                )
+            )
+        except Exception:
+            database.rollback()
+            logger.exception("Bulk enrichment failed for identity %s", identity_id)
+            counts["failed"] += 1
+            results.append(
+                BulkEnrichmentIdentityResult(
+                    identity_id=identity_id,
+                    outcome="failed",
+                )
+            )
+
+    return BulkEnrichmentRunResponse(
+        requested=len(unique_ids),
+        linked=counts["linked"],
+        needs_review=counts["needs_review"],
+        not_found=counts["not_found"],
+        unavailable=counts["unavailable"],
+        failed=counts["failed"],
+        skipped=counts["skipped"],
+        online_scheduled=counts["online_scheduled"],
+        results=results,
+    )
+
+
+def list_enrichment_review(
+    database: Session,
+    *,
+    source: str | None = None,
+) -> list[EnrichmentReviewItem]:
+    """List every active non-excluded needs_review state with identity and Commons metadata."""
+    source_filter = _validate_source_filter(source)
+    statement = (
+        select(EnrichmentSourceState, BotanicalIdentity)
+        .join(BotanicalIdentity, BotanicalIdentity.id == EnrichmentSourceState.identity_id)
+        .where(
+            BotanicalIdentity.merged_into_id.is_(None),
+            EnrichmentSourceState.status == "needs_review",
+            EnrichmentSourceState.excluded.is_(False),
+        )
+        .order_by(
+            EnrichmentSourceState.checked_at.desc().nulls_last(),
+            func.lower(BotanicalIdentity.scientific_name).asc(),
+            EnrichmentSourceState.source_key.asc(),
+            BotanicalIdentity.id.asc(),
+        )
+    )
+    if source_filter is not None:
+        statement = statement.where(EnrichmentSourceState.source_key == source_filter)
+
+    items: list[EnrichmentReviewItem] = []
+    for state, identity in database.execute(statement).all():
+        items.append(
+            EnrichmentReviewItem(
+                id=uuid5(identity.id, state.source_key),
+                identity_id=identity.id,
+                display_label=format_identity_display_label(
+                    identity.scientific_name, identity.cultivar_name
+                ),
+                scientific_name=identity.scientific_name,
+                source_key=state.source_key,
+                reason_code=state.reason_code,
+                reason=state.reason,
+                checked_at=state.checked_at,
+                photo_suggestion=_photo_suggestion(state),
+            )
+        )
+    return items

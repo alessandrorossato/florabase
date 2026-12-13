@@ -157,6 +157,7 @@ const tiles: Partial<Record<Section, Tile>> = {
     },
   },
   taxonomy: {},
+  enrichment: {},
   lineage: {},
   media: {},
   geography: {

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -38,8 +38,22 @@ from florabase.taxonomy import api as taxonomy_api
 from florabase.taxonomy.snapshot import build_index as build_wfo_index
 from florabase.taxonomy.source import CODE, ROOT, WfoMetadata, WfoSource
 
-from .test_supplier_api import ORIGIN, request
+from .test_supplier_api import ORIGIN
 from .test_supplier_api import authenticated_browser as authenticated_browser
+from .test_supplier_api import request as _raw_request
+
+
+def request(
+    method: str,
+    path: str,
+    *,
+    body: Mapping[str, object] | None = None,
+    headers: dict[str, str] | None = None,
+) -> tuple[int, dict[str, str], Any]:
+    result = _raw_request(method, path, body=body, headers=headers)
+    enrichment_service.wait_for_online_worker_idle()
+    return result
+
 
 pytestmark = pytest.mark.integration
 
@@ -266,6 +280,7 @@ def _override_online(
     try:
         yield
     finally:
+        enrichment_service.wait_for_online_worker_idle()
         for dep in overrides:
             app.dependency_overrides.pop(dep, None)
 

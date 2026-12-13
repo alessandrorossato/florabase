@@ -1959,6 +1959,24 @@
       "status": "implemented"
     },
     {
+      "id": "ENRICHMENT-007",
+      "category": "enrichment",
+      "description": "Cross-identity Enrichment management page under Explore: server-paginated per-source status matrix, URL-backed filters, owner-only chunked bulk run with progress and cancel, and a To review tab with Taxonomy links and Commons photo actions",
+      "acceptance_criteria": [
+        "GET /api/v1/enrichment/identities (listEnrichmentIdentities, readers allowed) returns server-paginated rows in a single aggregated query (no N+1, verified with 200 identities) with display_label, created_at and per-source status, reason, excluded and checked_at (or never_checked), supporting source, status (including never_checked and excluded), q name search and name/last_checked sorting via florabase.api.pagination.paginate",
+        "POST /api/v1/enrichment/run (owner only, CSRF) accepts 1 to 100 identity_ids (0 or 101 returns 422), runs active local sources in-request and schedules active online sources in background tasks, respects global/per-source switches and exclusions, isolates per-identity failures so one failure never aborts the rest, and returns per-outcome counts including skipped (missing, merged, excluded)",
+        "GET /api/v1/enrichment/review (readers allowed) returns paginated, source-filterable needs_review states with identity, source, reason, checked_at and Commons photo_suggestion thumbnail metadata; identities created via quick add and CSV import show never_checked and move to real states after a bulk run",
+        "Explore navigation adds Enrichment after Taxonomy; Overview renders one column per registered source with icon-plus-text status chips, hover/focus last-checked tooltips, phone card layout, URL-hash filters, owner-only row/all-matching chunked bulk runs (100 per batch) with progress bar, cancel between chunks, outcome summary and reload, plus empty, error-with-retry, partial-failure, disabled-sources and read-only states",
+        "To review tab lists needs_review items with plain reasons, links to each identity's Sources panel and to Taxonomy -> Needs review for WFO items, and renders Commons thumbnails with Add as photo and Dismiss actions; no migration is added and make api-check and make check pass"
+      ],
+      "dependencies": [
+        "ENRICHMENT-005",
+        "ENRICHMENT-006"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "TAXONOMY-001",
       "category": "taxonomy",
       "description": "Add assisted accepted-name reconciliation / correction for BotanicalIdentity",

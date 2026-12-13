@@ -172,6 +172,7 @@ operator can close them with a one-line acceptance record.
 | ENRICHMENT-002 | `planned` | POST-1.0 | progress.md mentions only (6) | Deferred in the roadmap. |
 | ENRICHMENT-005 | `implemented` | Best-effort | progress.md 2026-12-12 | Automatic local enrichment on identity save ([ADR 0022](../decisions/0022-automatic-enrichment-sources.md)). |
 | ENRICHMENT-006 | `implemented` | Best-effort | progress.md 2026-12-13 | Online enrichment sources (GBIF, Wikidata, Wikipedia, Commons) behind one off-by-default owner switch ([ADR 0024](../decisions/0024-online-enrichment-sources.md)). |
+| ENRICHMENT-007 | `implemented` | Best-effort | progress.md 2026-12-13 | Cross-identity Enrichment page under Explore with chunked bulk run and To review queue. |
 | TAXONOMY-001 | `verified` | 1.0 baseline | progress.md:266, 8422 · 48f35ea#165 | Two concurrency findings fixed in #185; ENG-05 closed on branch (a) ([evidence](evidence/eng-05.md)). |
 | TAXONOMY-002 | `implemented` | PRE-1.0 certify | progress.md:172 | Delivered in #167; log: no individual canonical receipt (consolidated integration policy). |
 | WEATHER-001 | `planned` | POST-1.0 | no progress.md record | No work recorded. |

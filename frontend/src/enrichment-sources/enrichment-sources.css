@@ -27,8 +27,8 @@
   gap: var(--space-3, 0.75rem);
   padding: var(--space-3, 0.75rem);
   margin-block-end: var(--space-3, 0.75rem);
-  border: 1px solid var(--border-subtle, var(--border));
-  border-radius: var(--radius-medium, 0.5rem);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
   background: var(--surface-subtle);
 }
 .automatic-sources__online-heading {
@@ -90,8 +90,8 @@
   align-items: flex-start;
   padding: var(--space-3, 0.75rem);
   margin-block: var(--space-2, 0.5rem);
-  border: 1px solid var(--border-subtle, var(--border));
-  border-radius: var(--radius-medium, 0.5rem);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
   background: var(--surface-subtle);
 }
 .identity-sources__photo-thumb {
@@ -129,7 +129,7 @@
   gap: var(--space-2, 0.5rem);
   margin: 0;
   padding: var(--space-3, 0.75rem);
-  border-radius: var(--radius-medium, 0.5rem);
+  border-radius: var(--radius-small);
   background: var(--surface-subtle);
 }
 .online-enrichment-dialog__details dt {

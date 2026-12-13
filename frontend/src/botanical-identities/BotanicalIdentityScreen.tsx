@@ -2672,6 +2672,13 @@ export function BotanicalIdentityScreen({
               <>
                 <ActionLink
                   className="button--secondary"
+                  icon="refresh"
+                  href="#/enrichment?status=never_checked"
+                >
+                  {t("botanicalIdentityScreen.enrichmentStatus")}
+                </ActionLink>
+                <ActionLink
+                  className="button--secondary"
                   icon="search"
                   href="#/reference-catalog"
                 >

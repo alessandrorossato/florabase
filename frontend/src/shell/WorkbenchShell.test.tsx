@@ -110,6 +110,7 @@ test("the navigation model lists every former destination and Settings tool exac
       "schedule",
       "identities",
       "taxonomy",
+      "enrichment",
       "lineage",
       "media",
       "geography",
