@@ -59,7 +59,12 @@ const t = getT(authCatalog);
 
 export type LoginRequest = components["schemas"]["LoginRequest"];
 export type LoginResponse = components["schemas"]["LoginResponse"];
-export type SessionResponse = components["schemas"]["SessionResponse"];
+export type SessionResponse = Omit<
+  components["schemas"]["SessionResponse"],
+  "online_enrichment_prompt_needed"
+> & {
+  online_enrichment_prompt_needed?: boolean;
+};
 export type CsrfResponse = components["schemas"]["CsrfResponse"];
 export type DeviceSessionCreateRequest =
   components["schemas"]["DeviceSessionCreateRequest"];
@@ -1424,6 +1429,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                   owner: cached.owner,
                   demo_readonly: false,
                   canonical_origin: null,
+                  online_enrichment_prompt_needed: false,
                 },
               });
               return;

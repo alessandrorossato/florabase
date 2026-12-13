@@ -146,7 +146,7 @@ class BotanicalIdentityCommonName(Base):
             name="ck_botanical_identity_common_names_language",
         ),
         CheckConstraint(
-            "source IN ('operator', 'gbif', 'import')",
+            "source IN ('operator', 'gbif', 'import', 'wikidata')",
             name="ck_botanical_identity_common_names_source",
         ),
     )

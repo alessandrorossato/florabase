@@ -10825,7 +10825,8 @@
             "enum": [
               "ready",
               "preparing",
-              "dataset_missing"
+              "dataset_missing",
+              "online_disabled"
             ],
             "title": "Availability",
             "type": "string"
@@ -10855,7 +10856,10 @@
               "enum": [
                 "taxonomy",
                 "native_range",
-                "profile"
+                "profile",
+                "occurrence",
+                "common_names",
+                "photo"
               ],
               "type": "string"
             },
@@ -10873,6 +10877,33 @@
             ],
             "title": "Kind",
             "type": "string"
+          },
+          "media_asset_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Asset Id"
+          },
+          "pending": {
+            "default": false,
+            "title": "Pending",
+            "type": "boolean"
+          },
+          "photo_suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PhotoSuggestion"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "reason": {
             "anyOf": [
@@ -10951,6 +10982,11 @@
             "format": "uuid",
             "title": "Identity Id",
             "type": "string"
+          },
+          "online_pending": {
+            "default": false,
+            "title": "Online Pending",
+            "type": "boolean"
           },
           "sources": {
             "items": {
@@ -13456,6 +13492,87 @@
         "title": "OccurrenceQualityPolicy",
         "type": "object"
       },
+      "OnlineEnrichmentPromptWrite": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "OnlineEnrichmentPromptWrite",
+        "type": "object"
+      },
+      "OnlineEnrichmentSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "languages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Languages",
+            "type": "array"
+          },
+          "prompted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompted At"
+          }
+        },
+        "required": [
+          "enabled",
+          "prompted_at",
+          "languages"
+        ],
+        "title": "OnlineEnrichmentSettings",
+        "type": "object"
+      },
+      "OnlineEnrichmentSettingsWrite": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "languages": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Languages"
+          }
+        },
+        "title": "OnlineEnrichmentSettingsWrite",
+        "type": "object"
+      },
       "OperatorSynonymCreate": {
         "additionalProperties": false,
         "properties": {
@@ -14631,6 +14748,79 @@
         ],
         "title": "Phenophase",
         "type": "string"
+      },
+      "PhotoSuggestion": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "title": "Attribution",
+            "type": "string"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author"
+          },
+          "file_page_url": {
+            "title": "File Page Url",
+            "type": "string"
+          },
+          "file_title": {
+            "title": "File Title",
+            "type": "string"
+          },
+          "image_url": {
+            "title": "Image Url",
+            "type": "string"
+          },
+          "licence_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence Label"
+          },
+          "licence_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence Url"
+          },
+          "thumbnail_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail Url"
+          }
+        },
+        "required": [
+          "file_title",
+          "image_url",
+          "file_page_url",
+          "attribution"
+        ],
+        "title": "PhotoSuggestion",
+        "type": "object"
       },
       "PlantCreate": {
         "additionalProperties": false,
@@ -16839,7 +17029,10 @@
             "title": "Previous Value Hash"
           },
           "provider": {
-            "const": "wcvp",
+            "enum": [
+              "wcvp",
+              "wikipedia"
+            ],
             "title": "Provider",
             "type": "string"
           },
@@ -16952,7 +17145,10 @@
             "type": "string"
           },
           "provider": {
-            "const": "wcvp",
+            "enum": [
+              "wcvp",
+              "wikipedia"
+            ],
             "title": "Provider",
             "type": "string"
           }
@@ -17037,7 +17233,10 @@
             "type": "boolean"
           },
           "provider": {
-            "const": "wcvp",
+            "enum": [
+              "wcvp",
+              "wikipedia"
+            ],
             "title": "Provider",
             "type": "string"
           },
@@ -22571,6 +22770,11 @@
             "title": "Login Name",
             "type": "string"
           },
+          "online_enrichment_prompt_needed": {
+            "default": false,
+            "title": "Online Enrichment Prompt Needed",
+            "type": "boolean"
+          },
           "owner": {
             "title": "Owner",
             "type": "boolean"
@@ -23445,7 +23649,8 @@
             "enum": [
               "ready",
               "preparing",
-              "dataset_missing"
+              "dataset_missing",
+              "online_disabled"
             ],
             "title": "Availability",
             "type": "string"
@@ -23459,7 +23664,10 @@
               "enum": [
                 "taxonomy",
                 "native_range",
-                "profile"
+                "profile",
+                "occurrence",
+                "common_names",
+                "photo"
               ],
               "type": "string"
             },
@@ -33548,6 +33756,164 @@
         "x-florabase-stability": "internal"
       }
     },
+    "/api/v1/botanical-identities/{identity_id}/enrichment-sources/commons/accept": {
+      "post": {
+        "operationId": "acceptCommonsPhotoSuggestion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identity Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentitySourcesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
+          },
+          "404": {
+            "description": "Source or botanical identity not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Accept Commons Photo",
+        "tags": [
+          "enrichment sources"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
+    "/api/v1/botanical-identities/{identity_id}/enrichment-sources/commons/dismiss": {
+      "post": {
+        "operationId": "dismissCommonsPhotoSuggestion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identity Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentitySourcesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
+          },
+          "404": {
+            "description": "Source or botanical identity not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Dismiss Commons Photo",
+        "tags": [
+          "enrichment sources"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
     "/api/v1/botanical-identities/{identity_id}/enrichment-sources/refresh": {
       "post": {
         "operationId": "refreshIdentityEnrichmentSources",
@@ -36578,6 +36944,203 @@
           }
         },
         "summary": "List Sources",
+        "tags": [
+          "enrichment sources"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
+    "/api/v1/enrichment-sources/online": {
+      "get": {
+        "operationId": "getOnlineEnrichmentSettings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnlineEnrichmentSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
+          },
+          "404": {
+            "description": "Source or botanical identity not found"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Online Settings",
+        "tags": [
+          "enrichment sources"
+        ],
+        "x-florabase-stability": "internal"
+      },
+      "put": {
+        "operationId": "updateOnlineEnrichmentSettings",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnlineEnrichmentSettingsWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnlineEnrichmentSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
+          },
+          "404": {
+            "description": "Source or botanical identity not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Update Online Settings",
+        "tags": [
+          "enrichment sources"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
+    "/api/v1/enrichment-sources/online/prompt": {
+      "post": {
+        "operationId": "answerOnlineEnrichmentPrompt",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnlineEnrichmentPromptWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnlineEnrichmentSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
+          },
+          "404": {
+            "description": "Source or botanical identity not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Answer Online Prompt",
         "tags": [
           "enrichment sources"
         ],

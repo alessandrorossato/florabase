@@ -765,7 +765,7 @@ def replace_common_names(
     identity: BotanicalIdentity,
     entries: Sequence[BotanicalIdentityCommonNameWrite],
     *,
-    source: Literal["operator", "gbif", "import"] = "operator",
+    source: Literal["operator", "gbif", "import", "wikidata"] = "operator",
 ) -> None:
     existing = _load_identity_common_names(database, identity.id)
     existing_by_key = {(row.name.lower(), row.language): row for row in existing}
@@ -874,10 +874,11 @@ def add_missing_common_names(
     database: Session,
     identity: BotanicalIdentity,
     entries: Sequence[
-        tuple[str | None, str] | tuple[str | None, str, Literal["operator", "gbif", "import"]]
+        tuple[str | None, str]
+        | tuple[str | None, str, Literal["operator", "gbif", "import", "wikidata"]]
     ],
     *,
-    source: Literal["operator", "gbif", "import"] = "import",
+    source: Literal["operator", "gbif", "import", "wikidata"] = "import",
 ) -> int:
     """R5 additive common-name import: add missing names, never remove or reorder.
 

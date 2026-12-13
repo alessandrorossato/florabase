@@ -2034,6 +2034,7 @@ function IdentityDetails({
                   onIdentityUpdated={onSaved}
                 />
                 <BotanicalProfilePanel
+                  key={`profile-${identity.id}:${String(taxonomyAttempt)}`}
                   identityId={identity.id}
                   includeNativeRange={false}
                   onEditRequest={() => {
@@ -2042,6 +2043,7 @@ function IdentityDetails({
                 />
                 <section id="identity-source">
                   <ExternalBotanicalDataPanel
+                    key={`external-${identity.id}:${String(taxonomyAttempt)}`}
                     identityId={identity.id}
                     csrfToken={csrfToken}
                     scientificName={identity.scientific_name}

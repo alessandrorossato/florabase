@@ -37,7 +37,11 @@ export function ProfileFieldAttributionLine({
       ? t("botanicalProfilePanel.providerWcvpLabel", {
           version: sourceVersion,
         })
-      : `${provider} ${sourceVersion}`;
+      : provider === "wikipedia"
+        ? t("botanicalProfilePanel.providerWikipediaLabel", {
+            version: sourceVersion,
+          })
+        : `${provider} ${sourceVersion}`;
 
   return (
     <p className="profile-attribution" title={attributionText}>

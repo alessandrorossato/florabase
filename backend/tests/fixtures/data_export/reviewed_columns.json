@@ -24,6 +24,9 @@
   "media_default_licence_label",
   "media_default_licence_url",
   "media_save_local_copy_default",
+  "online_enrichment_enabled",
+  "online_enrichment_languages",
+  "online_enrichment_prompted_at",
   "public_qr_base_url"
  ],
  "attachments": [
@@ -174,6 +177,7 @@
  ],
  "enrichment_source_states": [
   "checked_at",
+  "details",
   "excluded",
   "identity_id",
   "reason",

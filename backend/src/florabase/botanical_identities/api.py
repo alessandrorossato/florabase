@@ -3,7 +3,8 @@ from collections.abc import Sequence
 from typing import Annotated, NoReturn
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+import httpx
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -65,7 +66,14 @@ from florabase.collection_views.service import botanical_identity_collection
 from florabase.core.config import Settings, get_settings
 from florabase.db.session import get_database_session
 from florabase.enrichment_sources.registry import RunContext
-from florabase.enrichment_sources.service import run_sources
+from florabase.enrichment_sources.service import (
+    SessionFactory,
+    background_session_factory_dependency,
+    online_transport_dependency,
+    request_delay_dependency,
+    run_sources,
+    schedule_online_sources,
+)
 from florabase.native_range_enrichment.model import WcvpLink
 from florabase.native_range_enrichment.source import WcvpSource
 from florabase.taxonomy.model import WfoLink
@@ -298,10 +306,17 @@ def assign_unlabelled_language(
 def create(
     payload: BotanicalIdentityCreate,
     response: Response,
+    background_tasks: BackgroundTasks,
     actor: Annotated[AuthenticatedActor, Depends(require_csrf)],
     database: Annotated[Session, Depends(get_database_session, scope="function")],
     wfo: Annotated[WfoSource, Depends(wfo_source_dependency)],
     wcvp: Annotated[WcvpSource, Depends(wcvp_v16_source_dependency)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    online_transport: Annotated[
+        httpx.AsyncBaseTransport | None, Depends(online_transport_dependency)
+    ],
+    session_factory: Annotated[SessionFactory, Depends(background_session_factory_dependency)],
+    request_delay: Annotated[float, Depends(request_delay_dependency)],
 ) -> BotanicalIdentityResponse:
     require_owner(actor)
     try:
@@ -311,10 +326,27 @@ def create(
             status_code=status.HTTP_409_CONFLICT,
             detail=_conflict_detail(error.existing_id),
         ) from error
-    # ENRICHMENT-005: the identity is saved first; sources then fill only what is empty.
+    # ENRICHMENT-005/006: the identity is saved first; local sources run in the request,
+    # then online sources (when enabled by the owner) are scheduled in the background with
+    # their own database session so creation is never blocked.
     database.commit()
+    context = RunContext(
+        database=database,
+        actor=actor,
+        wfo_source=wfo,
+        wcvp_source=wcvp,
+        settings=settings,
+        online_transport=online_transport,
+        request_delay_seconds=request_delay,
+    )
     try:
-        run_sources(RunContext(database, actor, wfo, wcvp), botanical_identity.id)
+        run_sources(context, botanical_identity.id, kinds=("local",))
+        schedule_online_sources(
+            background_tasks,
+            context,
+            botanical_identity.id,
+            session_factory=session_factory,
+        )
     except Exception:
         database.rollback()
         logger.exception("Automatic enrichment failed for identity %s", botanical_identity.id)

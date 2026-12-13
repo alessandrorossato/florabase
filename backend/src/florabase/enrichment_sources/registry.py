@@ -6,16 +6,28 @@ orchestrator and the UI only see this interface, so a new source is one class ad
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Protocol
 from uuid import UUID
 
+import httpx
 from sqlalchemy.orm import Session
 
 from florabase.auth.dependencies import AuthenticatedActor
 from florabase.botanical_profiles.enrichment import (
     ProfileEnrichmentConflictError,
     apply_wcvp_origin_distribution_if_empty,
+)
+from florabase.core.config import Settings, get_settings
+from florabase.enrichment_sources.online_client import (
+    DEFAULT_REQUEST_DELAY_SECONDS,
+    OnlineHttpClient,
+)
+from florabase.enrichment_sources.online_sources import (
+    CommonsOnlineSource,
+    GbifOnlineSource,
+    WikidataOnlineSource,
+    WikipediaOnlineSource,
 )
 from florabase.enrichment_sources.schemas import Availability, FillKind, SourceKind, SourceStatus
 from florabase.enrichment_sources.state import SourceResult
@@ -48,12 +60,28 @@ class RunContext:
     actor: AuthenticatedActor
     wfo_source: WfoSource
     wcvp_source: WcvpSource
+    settings: Settings | None = None
+    online_transport: httpx.AsyncBaseTransport | None = None
+    request_delay_seconds: float = DEFAULT_REQUEST_DELAY_SECONDS
+    _http_client: OnlineHttpClient | None = field(default=None, init=False, repr=False)
 
     def wfo(self) -> WfoSource:
         return self.wfo_source
 
     def wcvp(self) -> WcvpSource:
         return self.wcvp_source
+
+    def resolve_settings(self) -> Settings:
+        return self.settings if self.settings is not None else get_settings()
+
+    def http_client(self) -> OnlineHttpClient:
+        if self._http_client is None:
+            self._http_client = OnlineHttpClient(
+                self.resolve_settings(),
+                transport=self.online_transport,
+                min_request_interval_seconds=self.request_delay_seconds,
+            )
+        return self._http_client
 
 
 class EnrichmentSource(Protocol):
@@ -216,6 +244,15 @@ def _fill_native_range_if_empty(database: Session, identity_id: UUID, wcvp: Wcvp
     database.commit()
 
 
-# Run order matters: WFO gives the accepted name every later source joins on.
-SOURCES: tuple[EnrichmentSource, ...] = (WfoTaxonomySource(), WcvpLocalSource())
+# Run order matters: WFO gives the accepted name every later source joins on;
+# GBIF runs before Wikidata so Wikidata can fall back to P846; Wikidata stores the QID for
+# Wikipedia and Commons.
+SOURCES: tuple[EnrichmentSource, ...] = (
+    WfoTaxonomySource(),
+    WcvpLocalSource(),
+    GbifOnlineSource(),
+    WikidataOnlineSource(),
+    WikipediaOnlineSource(),
+    CommonsOnlineSource(),
+)
 SOURCE_KEYS = frozenset(source.key for source in SOURCES)

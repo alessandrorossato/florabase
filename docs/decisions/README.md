@@ -1,0 +1,28 @@
+# Architecture Decision Records
+
+> Summary: Numbered Architecture Decision Records (ADRs) documenting Florabase's structural, data, security, and workflow decisions.
+
+- [ADR 0001: Modular monolith](0001-modular-monolith.md)
+- [ADR 0002: PostgreSQL](0002-postgresql.md)
+- [ADR 0003: REST & OpenAPI](0003-rest-openapi.md)
+- [ADR 0004: Identifier strategy](0004-identifier-strategy.md)
+- [ADR 0005: Authentication and sessions](0005-authentication-and-sessions.md)
+- [ADR 0006: Local attachment storage](0006-local-attachment-storage.md)
+- [ADR 0007: Accepted-name reconciliation](0007-accepted-name-reconciliation.md)
+- [ADR 0008: Self-initializing single Compose](0008-self-initializing-single-compose.md)
+- [ADR 0009: Minimal production Compose](0009-minimal-production-compose.md)
+- [ADR 0010: Deployable latest Compose](0010-deployable-latest-compose.md)
+- [ADR 0011: Mobile device sessions](0011-mobile-device-sessions.md)
+- [ADR 0012: Identification history](0012-identification-history.md)
+- [ADR 0013: Crosses and pedigree](0013-crosses-and-pedigree.md)
+- [ADR 0014: Acquisitions](0014-acquisitions.md)
+- [ADR 0015: Frontend i18n](0015-frontend-i18n.md)
+- [ADR 0016: Catalogue auto-enrichment](0016-catalog-auto-enrichment.md)
+- [ADR 0017: Mistaken material record deletion](0017-mistaken-material-record-deletion.md)
+- [ADR 0018: Field capture](0018-field-capture.md)
+- [ADR 0019: Field capture offline outbox](0019-field-capture-offline-outbox.md)
+- [ADR 0020: Botanical names and CSV compatibility](0020-botanical-names-and-csv-compatibility.md)
+- [ADR 0021: Public API and personal access tokens](0021-public-api-and-personal-access-tokens.md)
+- [ADR 0022: Automatic enrichment from a source registry](0022-automatic-enrichment-sources.md)
+- [ADR 0023: Previewed cascade deletion](0023-previewed-cascade-deletion.md)
+- [ADR 0024: Online enrichment sources behind one owner switch](0024-online-enrichment-sources.md)

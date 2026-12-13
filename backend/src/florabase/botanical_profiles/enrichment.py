@@ -496,3 +496,104 @@ def apply_wcvp_origin_distribution_if_empty(
         actor_user_id=actor_user_id,
     )
     return "applied"
+
+
+def apply_wikipedia_description_if_empty(
+    database: Session,
+    identity_id: UUID,
+    *,
+    description: str,
+    source_record_id: str,
+    source_version: str,
+    licence_label: str,
+    licence_url: str,
+    attribution_text: str,
+    source_url: str,
+    language: str,
+    retrieved_at: datetime,
+    actor_user_id: UUID | None,
+) -> Literal["applied", "skipped_non_empty", "not_available", "failed"]:
+    """Empty-only Wikipedia description fill with immutable field-level provenance."""
+    identity = database.scalar(
+        select(BotanicalIdentity)
+        .where(BotanicalIdentity.id == identity_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if identity is None:
+        return "failed"
+
+    profile = database.scalar(
+        select(BotanicalProfile)
+        .where(BotanicalProfile.botanical_identity_id == identity_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if profile is not None and profile.description is not None:
+        return "skipped_non_empty"
+
+    try:
+        normalized = normalize_profile_text(description)
+    except ValueError:
+        return "not_available"
+    if normalized is None or len(normalized) > MAX_PROFILE_SECTION_LENGTH:
+        return "not_available"
+
+    applied_hash = hash_profile_text(normalized)
+    assert applied_hash is not None
+    now = datetime.now(UTC)
+
+    if profile is None:
+        database.execute(
+            insert(BotanicalProfile)
+            .values(botanical_identity_id=identity_id, description=normalized)
+            .on_conflict_do_update(
+                index_elements=[BotanicalProfile.botanical_identity_id],
+                set_={"description": normalized},
+            )
+        )
+        database.flush()
+    else:
+        profile.description = normalized
+        database.flush()
+
+    application = BotanicalProfileFieldApplication(
+        id=uuid7(),
+        botanical_identity_id=identity_id,
+        field="description",
+        provider="wikipedia",
+        source_record_id=source_record_id,
+        source_version=source_version,
+        source_checksum=None,
+        retrieved_at=retrieved_at,
+        applied_at=now,
+        applied_value_hash=applied_hash,
+        previous_value_hash=None,
+        action="apply",
+        licence_label=licence_label,
+        licence_url=licence_url,
+        attribution_text=attribution_text,
+        source_url=source_url,
+        language=language,
+        applied_by_user_id=actor_user_id,
+    )
+    database.add(application)
+    database.flush()
+
+    existing_attr = database.get(BotanicalProfileFieldAttribution, (identity_id, "description"))
+    if existing_attr is None:
+        database.add(
+            BotanicalProfileFieldAttribution(
+                botanical_identity_id=identity_id,
+                field="description",
+                application_id=application.id,
+                modified=False,
+                updated_at=now,
+            )
+        )
+    else:
+        existing_attr.application_id = application.id
+        existing_attr.modified = False
+        existing_attr.updated_at = now
+    database.flush()
+    return "applied"

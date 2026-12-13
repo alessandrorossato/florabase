@@ -118,6 +118,46 @@
   switch (0 console errors). No backend integration test run (no backend files touched). Independent
   review and batch FULL pending.
 
+## 2026-12-13 — Online enrichment sources behind one owner switch (`ENRICHMENT-006`, `feat/enrichment-006`)
+
+- On `origin/main` `1fe5dffe` (writer `neon-enrichment-006`). Added four online enrichment sources
+  to the `enrichment_sources` registry in order after `wfo` and `wcvp`: `gbif` (exact accepted
+  Plantae link via `external_botany`), `wikidata` (single item by confirmed WFO P7715 else GBIF
+  P846, filling missing common names per configured language with `source='wikidata'`), `wikipedia`
+  (first configured language sitelink summary filling an empty profile `description` with
+  `CC BY-SA 4.0` provenance and revision id), and `commons` (reviewable `photo_suggestion` only,
+  never auto-attached; **Add as photo** saves via ATTACHMENT-005 / MEDIA-FETCH-001 and **Dismiss**
+  marks handled).
+- Controlled by one off-by-default owner switch (`application_settings.online_enrichment_enabled`),
+  configurable language list (`online_enrichment_languages`, default `["en"]`), per-source switches
+  (`disabled_enrichment_sources`), and a one-time owner-only prompt (`online_enrichment_prompted_at`,
+  exposed via `SessionResponse.online_enrichment_prompt_needed`, hidden from non-owners and
+  `demo_readonly`). Creation and "Refresh all sources" run local sources in-request and schedule
+  online sources in FastAPI `BackgroundTasks` with an independent DB session, fixed non-identifying
+  `User-Agent`, serialised paced requests, and `unavailable` containment on timeout/5xx/429.
+- Alembic migration `20261213_0060` adds the settings columns, `enrichment_source_states.details`,
+  and extends the common-name `source` (`wikidata`) and profile-attribution `provider` (`wikipedia`)
+  checks with a guarded downgrade that refuses when rows use the new values. ADR 0024
+  ([0024-online-enrichment-sources.md](decisions/0024-online-enrichment-sources.md)),
+  [decisions/README.md](decisions/README.md), user guide
+  ([reference-data.md](user-guide/reference-data.md)), reviewed export columns, OpenAPI/TS schema,
+  and golden pins for `20261213_0060` updated.
+- Checks: `make check` EXIT 0 (`doc-links` 485 docs, `ruff format --check` 593 files, `prettier`,
+  `ruff check`, `eslint --max-warnings 0`, `mypy` 525 files, `tsc -b`, `make api-check`, backend
+  unit 1746 passed / 4 skipped with 90.14% coverage, frontend Vitest 211 files / 1929 passed);
+  `./scripts/test-integration.sh` on 6 touched integration suites (45 passed);
+  `make test-verification-impact` (96 passed); `python3 ./scripts/check-features.py` (239 valid);
+  `make golden-dataset-check` (35 passed); `make golden-dataset-comprehensive-check` (29 passed).
+- Review fixes addressed: explicit `scheduled_at` pending marker in `enrichment_source_states.details`
+  with per-source `pending` flag (so dismissed suggestions and never-run identities never stay stuck
+  on "Checking…"); sticky Commons dismiss per file title; 409 conflict under identity lock when
+  accepting a Commons suggestion on an identity that already has a cover photo; `_owner_online_prompt_needed`
+  moved into `GET /auth/session` only; Wikidata common-name check under identity lock; same-host
+  redirect handling for Wikipedia summaries; direct `Special:FilePath` fallback for Commons
+  `image_url` plus browser thumbnail disclosure; `docs/README.md` ADR range updated to `0001`–`0024`.
+- Open / deferred: re-review, live rendered-browser check, and batch FULL verification deferred to
+  the batch reviewer.
+
 ## 2026-12-12 — Batch 17d integration (`ci/batch-17d`)
 
 - Integrated four reviewed sources on `origin/main` `2ceec91c`, in merge order: ENRICHMENT-005

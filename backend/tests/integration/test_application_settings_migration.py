@@ -58,6 +58,7 @@ def test_application_settings_upgrade_downgrade_reupgrade_and_metadata(
                 "ck_application_settings_singleton",
                 "ck_application_settings_label_preset",
                 "ck_application_settings_accession_template",
+                "ck_application_settings_online_enrichment_languages",
             }
         command.downgrade(config, "20261009_0041")
         with database_engine.connect() as conn:
