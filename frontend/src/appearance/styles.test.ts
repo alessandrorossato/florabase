@@ -67,7 +67,13 @@ test("screen palettes cannot change paper, QR geometry, original images or provi
   expect(labels).toContain("background: white");
   expect(qr).toContain('fill="black"');
   expect(qr).toContain('fill="white"');
-  expect(css).toMatch(/#5e0063,\s*#a42e61,\s*#d26b63,\s*#eeab79,\s*#ffebaa/);
+  // Density classes follow light/dark appearance only; no screen palette restyles them.
+  expect(print).toContain("--occurrence-density-5: #000000");
+  for (const block of tokens.match(
+    /:root\[data-palette="[^"]+"\][^{]*\{[^}]*\}/g,
+  ) ?? [])
+    expect(block).not.toContain("--occurrence-density");
+  expect(css).not.toMatch(/occurrence-density[^{]*\{[^}]*#[0-9a-f]{3,6}/i);
   expect(css).not.toMatch(/filter:\s*(?:invert|hue-rotate)/);
 });
 

@@ -2076,27 +2076,54 @@ button:disabled {
 }
 
 .occurrence-density-legend {
-  display: grid;
-  grid-template-columns: auto minmax(5rem, 1fr) auto;
-  align-items: center;
-  gap: 0.65rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  margin: 0;
   padding: 0.75rem 0.8rem 0;
+  list-style: none;
   color: var(--text-muted);
   font-size: 0.78rem;
 }
 
-.occurrence-density-scale {
-  height: 0.8rem;
+.occurrence-density-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.occurrence-density-swatch {
+  width: 0.9rem;
+  height: 0.9rem;
   border: 1px solid var(--border);
-  border-radius: 999px;
-  background: linear-gradient(
-    90deg,
-    #5e0063,
-    #a42e61,
-    #d26b63,
-    #eeab79,
-    #ffebaa
-  );
+  border-radius: 0.2rem;
+}
+
+.occurrence-density-swatch[data-level="1"] {
+  background: var(--occurrence-density-1);
+}
+
+.occurrence-density-swatch[data-level="2"] {
+  background: var(--occurrence-density-2);
+}
+
+.occurrence-density-swatch[data-level="3"] {
+  background: var(--occurrence-density-3);
+}
+
+.occurrence-density-swatch[data-level="4"] {
+  background: var(--occurrence-density-4);
+}
+
+.occurrence-density-swatch[data-level="5"] {
+  background: var(--occurrence-density-5);
+}
+
+.occurrence-grid-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
 }
 
 .screen-heading,
@@ -2340,10 +2367,6 @@ button:disabled {
 
   .occurrence-density-map {
     min-height: 20rem;
-  }
-
-  .occurrence-density-legend {
-    grid-template-columns: 1fr;
   }
 
   .map-record-list li {

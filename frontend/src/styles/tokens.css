@@ -59,6 +59,12 @@
   --native-count-low: #b5cdc0;
   --native-count-mid: #729f86;
   --native-count-high: #2f684f;
+  /* MAPS-DISTRIBUTION-002: GBIF recording density classes 1..5 (amber to plum, never green). */
+  --occurrence-density-1: #f2d49b;
+  --occurrence-density-2: #e8a466;
+  --occurrence-density-3: #cf6a5c;
+  --occurrence-density-4: #9e2f63;
+  --occurrence-density-5: #5a0f5e;
 
   /* System tokens added for Field Ledger. Defaults reproduce UI Foundation exactly, so the
      Botanical, Herbarium and Mineral palettes render as before; Field Ledger overrides them. */
@@ -366,6 +372,11 @@
   --native-count-low: #547764;
   --native-count-mid: #77a58a;
   --native-count-high: #8dc5a3;
+  --occurrence-density-1: #5b3a4f;
+  --occurrence-density-2: #8c4561;
+  --occurrence-density-3: #c4645f;
+  --occurrence-density-4: #e69b6c;
+  --occurrence-density-5: #ffd894;
 }
 
 /* Safe CSS-only fallback when the blocking bootstrap cannot run. */
@@ -395,6 +406,11 @@
     --overlay-backdrop: rgb(0 0 0 / 64%);
     --elevation-overlay:
       0 0 0 1px rgb(255 255 255 / 7%), 0 4px 14px rgb(0 0 0 / 20%);
+    --occurrence-density-1: #5b3a4f;
+    --occurrence-density-2: #8c4561;
+    --occurrence-density-3: #c4645f;
+    --occurrence-density-4: #e69b6c;
+    --occurrence-density-5: #ffd894;
   }
 }
 
@@ -423,6 +439,11 @@
     --warning-border: #000000;
     --danger-border: #000000;
     --info: #000000;
+    --occurrence-density-1: #d9d9d9;
+    --occurrence-density-2: #b3b3b3;
+    --occurrence-density-3: #808080;
+    --occurrence-density-4: #4d4d4d;
+    --occurrence-density-5: #000000;
   }
 }
 @media (forced-colors: active) {
@@ -449,5 +470,11 @@
     --warning-border: ButtonText;
     --danger-border: ButtonText;
     --info: LinkText;
+    /* Canvas ignores forced colours; the legend's range labels carry the classes. */
+    --occurrence-density-1: Highlight;
+    --occurrence-density-2: Highlight;
+    --occurrence-density-3: Highlight;
+    --occurrence-density-4: Highlight;
+    --occurrence-density-5: Highlight;
   }
 }

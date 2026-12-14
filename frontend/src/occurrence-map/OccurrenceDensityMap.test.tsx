@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => {
     createPane: vi.fn(() => ({ style: {} })),
     attributionControl: { addAttribution: vi.fn() },
     setView: vi.fn(),
+    fitBounds: vi.fn(),
   };
   map.setView.mockReturnValue(map);
   const layer = { addTo: vi.fn(), remove: vi.fn(), on: vi.fn() };
@@ -24,93 +25,90 @@ const mocks = vi.hoisted(() => {
     createMap: vi.fn(() => map),
     tileLayer: vi.fn(() => layer),
     overlayConstruct: vi.fn(),
-    overlayRemove: vi.fn(),
-    retry: vi.fn(),
-    cancel: vi.fn(),
+    setGrid: vi.fn(),
   };
 });
 vi.mock("leaflet", () => ({
   map: mocks.createMap,
   tileLayer: mocks.tileLayer,
   polygon: vi.fn(() => mocks.layer),
+  latLngBounds: vi.fn((a: unknown, b: unknown) => [a, b]),
 }));
 vi.mock("../native-ranges/geometry", () => ({
   loadGeometry: vi.fn(() => Promise.resolve({ units: {}, regions: {} })),
 }));
-vi.mock("./EvidenceTiles", () => ({
+vi.mock("./DensityGridLayer", () => ({
   WORLD_BOUNDS: "world-bounds",
-  EvidenceTiles: class {
+  MAX_ZOOM: 6,
+  DensityGridLayer: class {
     constructor(...args: unknown[]) {
       mocks.overlayConstruct(...args);
     }
     addTo() {
       return this;
     }
-    remove = mocks.overlayRemove;
-    retryFailed = mocks.retry;
-    cancel = mocks.cancel;
+    setGrid = mocks.setGrid;
   },
 }));
-import { acquireTestAuth } from "../test/auth";
 import { mapRuntimeConfig } from "../provenance-map/config";
 import { OccurrenceDensityMap } from "./OccurrenceDensityMap";
+const grid = { resolution: 512, cells: { "1": [141841] } };
 afterEach(() => {
   cleanup();
   mapRuntimeConfig.onlineConfigured = false;
   vi.clearAllMocks();
   vi.unstubAllGlobals();
 });
-test("cache playback has no online basemap, refresh changes only the overlay", async () => {
-  const { capability } = await acquireTestAuth();
+test("saved grid renders on one bounded regional map, refresh keeps the viewport", async () => {
   const view = render(
     <OccurrenceDensityMap
       identityId="identity"
-      generation="one"
-      capability={capability}
+      grid={grid}
+      bounds={[-15.3, 11.9, -14.6, 12.7]}
     />,
   );
   await waitFor(() => {
-    expect(mocks.map.attributionControl.addAttribution).toHaveBeenCalled();
+    expect(mocks.map.attributionControl.addAttribution).toHaveBeenCalledTimes(
+      2,
+    );
   });
   expect(mocks.tileLayer).not.toHaveBeenCalled();
   expect(mocks.createMap).toHaveBeenCalledTimes(1);
-  // PROD-FIX-001: one bounded world, and the wheel scrolls the page.
+  // PROD-FIX-001 and the regional cap: one bounded world, zoom 6 at most, wheel scrolls the page.
   expect(mocks.createMap).toHaveBeenCalledWith(
     expect.anything(),
     expect.objectContaining({
+      maxZoom: 6,
       maxBounds: "world-bounds",
       maxBoundsViscosity: 1,
       scrollWheelZoom: false,
     }),
   );
-  const url = mocks.overlayConstruct.mock.calls[0][0] as (coords: {
-    x: number;
-    y: number;
-    z: number;
-  }) => string;
-  expect(url({ x: 1, y: 1, z: 2 })).toContain("generation=one&local_only=true");
+  expect(mocks.map.fitBounds).toHaveBeenCalledExactlyOnceWith(
+    [
+      [-15.3, 11.9],
+      [-14.6, 12.7],
+    ],
+    { padding: [24, 24], maxZoom: 5 },
+  );
+  expect(mocks.overlayConstruct).toHaveBeenCalledTimes(1);
+  expect(mocks.setGrid).toHaveBeenLastCalledWith(grid);
+  const refreshed = { resolution: 256, cells: { "5": [1] } };
   view.rerender(
     <OccurrenceDensityMap
       identityId="identity"
-      generation="two"
-      localOnly={false}
-      capability={capability}
+      grid={refreshed}
+      bounds={[0, 0, 1, 1]}
     />,
   );
   expect(mocks.createMap).toHaveBeenCalledTimes(1);
   expect(mocks.map.remove).not.toHaveBeenCalled();
-  expect(mocks.overlayRemove).toHaveBeenCalledTimes(1);
+  expect(mocks.map.fitBounds).toHaveBeenCalledTimes(1);
+  expect(mocks.setGrid).toHaveBeenLastCalledWith(refreshed);
 });
 test("configured basemap is explicitly enabled with independent recoverable errors", async () => {
   mapRuntimeConfig.onlineConfigured = true;
-  const { capability } = await acquireTestAuth();
-  render(
-    <OccurrenceDensityMap
-      identityId="identity"
-      generation="one"
-      capability={capability}
-    />,
-  );
+  render(<OccurrenceDensityMap identityId="identity" grid={grid} />);
   fireEvent.click(screen.getByRole("checkbox", { name: /Online basemap/ }));
   expect(mocks.tileLayer).toHaveBeenCalledTimes(1);
   const callback = mocks.layer.on.mock.calls.find(
@@ -123,7 +121,6 @@ test("configured basemap is explicitly enabled with independent recoverable erro
     callback({ tile: image });
   });
   expect(screen.getByText(/Online basemap tiles are incomplete/)).toBeVisible();
-  expect(screen.queryByText(/GBIF tiles unavailable/)).not.toBeInTheDocument();
   const loaded = mocks.layer.on.mock.calls.find(
     ([name]) => name === "tileload tileunload",
   )?.[1] as typeof callback;
@@ -134,8 +131,7 @@ test("configured basemap is explicitly enabled with independent recoverable erro
     screen.queryByText(/Online basemap tiles are incomplete/),
   ).not.toBeInTheDocument();
 });
-test("revealed panes resize the existing map and disconnect on unmount", async () => {
-  const { capability } = await acquireTestAuth();
+test("revealed panes resize the existing map and disconnect on unmount", () => {
   let callback: (() => void) | undefined;
   const disconnect = vi.fn();
   vi.stubGlobal(
@@ -149,7 +145,7 @@ test("revealed panes resize the existing map and disconnect on unmount", async (
     },
   );
   const view = render(
-    <OccurrenceDensityMap identityId="identity" capability={capability} />,
+    <OccurrenceDensityMap identityId="identity" grid={grid} />,
   );
   const canvas = screen.getByRole("region");
   callback?.();
@@ -164,17 +160,12 @@ test("revealed panes resize the existing map and disconnect on unmount", async (
   expect(disconnect).toHaveBeenCalledOnce();
 });
 
-test("theme changes keep the map, cached evidence, generation and provider layers intact", async () => {
-  const { capability } = await acquireTestAuth();
-  render(
-    <OccurrenceDensityMap
-      identityId="identity"
-      generation="one"
-      capability={capability}
-    />,
-  );
+test("theme changes keep the map and the saved grid layer without network requests", async () => {
+  render(<OccurrenceDensityMap identityId="identity" grid={grid} />);
   await waitFor(() => {
-    expect(mocks.map.attributionControl.addAttribution).toHaveBeenCalled();
+    expect(mocks.map.attributionControl.addAttribution).toHaveBeenCalledTimes(
+      2,
+    );
   });
   const fetch = vi.spyOn(globalThis, "fetch");
   window.florabaseAppearance.setAppearance("dark");
@@ -184,7 +175,6 @@ test("theme changes keep the map, cached evidence, generation and provider layer
   expect(mocks.overlayConstruct).toHaveBeenCalledTimes(1);
   expect(mocks.tileLayer).not.toHaveBeenCalled();
   expect(mocks.map.remove).not.toHaveBeenCalled();
-  expect(mocks.overlayRemove).not.toHaveBeenCalled();
   expect(fetch).not.toHaveBeenCalled();
   fetch.mockRestore();
 });

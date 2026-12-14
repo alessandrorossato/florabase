@@ -11,7 +11,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ApiError } from "../auth/api";
 import { AuthContext, type AuthContextValue } from "../auth/context";
 import { acquireTestAuth } from "../test/auth";
-import { getOccurrenceMapSummary } from "../occurrence-map/api";
+import { getOccurrenceDensityGrid } from "../occurrence-map/api";
 import { createSavedView, listSavedViews } from "../saved-views/api";
 import {
   getNativeOverview,
@@ -37,7 +37,7 @@ vi.mock("./geometry", async (original) => ({
   ...(await original<typeof import("./geometry")>()),
   loadGeometry: vi.fn(),
 }));
-vi.mock("../occurrence-map/api", () => ({ getOccurrenceMapSummary: vi.fn() }));
+vi.mock("../occurrence-map/api", () => ({ getOccurrenceDensityGrid: vi.fn() }));
 vi.mock("../saved-views/api", () => ({
   createSavedView: vi.fn(),
   listSavedViews: vi.fn(),
@@ -264,7 +264,7 @@ test("overview exposes distinct coverage, exact places, meaning and local-only s
   expect(window.location.hash).toBe(
     "#/native-ranges?q=synthetic&withRange=true",
   );
-  expect(getOccurrenceMapSummary).not.toHaveBeenCalled();
+  expect(getOccurrenceDensityGrid).not.toHaveBeenCalled();
 });
 
 test("selected species preserves broad plus precise records and has existing edit/occurrence links", async () => {
@@ -292,7 +292,7 @@ test("selected species preserves broad plus precise records and has existing edi
   expect(window.location.hash).toBe(
     `#/native-ranges?mode=species&identity=${id}`,
   );
-  expect(getOccurrenceMapSummary).not.toHaveBeenCalled();
+  expect(getOccurrenceDensityGrid).not.toHaveBeenCalled();
   await user.click(screen.getByRole("button", { name: "Done" }));
   await user.click(screen.getByRole("button", { name: "Clear selection" }));
   expect(screen.getByRole("button", { name: /By species/ })).toHaveFocus();
@@ -528,7 +528,7 @@ test("Saved Views persist stable state, opening same view rebuilds at page one w
   expect(window.location.hash).toBe(
     `#/native-ranges?q=synthetic&scope=living&mode=species&identity=${id}&withRange=true`,
   );
-  expect(getOccurrenceMapSummary).not.toHaveBeenCalled();
+  expect(getOccurrenceDensityGrid).not.toHaveBeenCalled();
 });
 
 test("Back/Forward restores mode/scope and selection independent of search results", async () => {
@@ -835,7 +835,7 @@ test("actual Back and Forward restore selection and filters without persisting t
   });
   await screen.findByRole("heading", { name: identity.display_label });
   expect(window.location.hash).toBe(filteredHash);
-  expect(getOccurrenceMapSummary).not.toHaveBeenCalled();
+  expect(getOccurrenceDensityGrid).not.toHaveBeenCalled();
 });
 
 test("reset filters preserves search and explicit selection while restoring unrestricted dimensions", async () => {
