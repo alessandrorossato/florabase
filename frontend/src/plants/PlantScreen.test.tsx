@@ -20,6 +20,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { App } from "../App";
 import { openSection } from "../test/navigation";
+import { answerDiscard } from "../test/discard";
 
 function activityTab() {
   return within(
@@ -31,6 +32,12 @@ async function openRecordAction(
   user: ReturnType<typeof userEvent.setup>,
   name: string,
 ) {
+  // Edit is a visible header button; the other record actions live in Actions.
+  if (name.startsWith("Edit ")) {
+    const edit = await screen.findByRole("button", { name });
+    await user.click(edit);
+    return edit;
+  }
   const trigger = await screen.findByRole("button", { name: "Actions" });
   await user.click(trigger);
   await user.click(screen.getByRole("menuitem", { name }));
@@ -373,7 +380,7 @@ async function chooseReference(
   option: string,
 ) {
   await user.click(screen.getByRole("combobox", { name: label }));
-  await user.click(screen.getByRole("button", { name: new RegExp(option) }));
+  await user.click(screen.getByRole("option", { name: new RegExp(option) }));
 }
 
 async function navigateHistory(
@@ -433,7 +440,7 @@ test.each(["plant", "plant-group"] as const)(
       `#/harvests?action=create&sourceType=${kind === "plant" ? "plant" : "plant_group"}&source=${record.id}`,
     );
     expect(
-      screen.getByRole("menuitem", {
+      screen.getByRole("button", {
         name: kind === "plant" ? "Edit Plant" : "Edit Plant group",
       }),
     ).toBeVisible();
@@ -583,14 +590,14 @@ test("FN-02 Plants sort by name and collection-entry date", async () => {
 test("unified rows, search, lifecycle and type filters, detail, and Back remain accessible", async () => {
   mockApi(plantHandler([plant()], [group()]));
   const user = await openPlants();
-  const plantRow = await screen.findByRole("button", {
+  const plantRow = await screen.findByRole("link", {
     name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Avocado #1.*Persea americana.*Plant/s,
   });
   expect(within(plantRow).getByText("Plant")).toBeInTheDocument();
   expect(screen.queryByText("Seedlings 2026")).not.toBeInTheDocument();
 
   await selectDirectoryFilter(user, "Lifecycle", "history");
-  const groupRow = screen.getByRole("button", {
+  const groupRow = screen.getByRole("link", {
     name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Seedlings 2026.*Cyphomandra betacea.*Group.*0 plants/s,
   });
   expect(within(groupRow).getByText("Group")).toBeInTheDocument();
@@ -617,7 +624,7 @@ test("unified rows, search, lifecycle and type filters, detail, and Back remain 
   expect(screen.getByText(/No Plants match/)).toBeInTheDocument();
   await selectDirectoryFilter(user, "Lifecycle", "all");
   await selectDirectoryFilter(user, "Record type", "plant");
-  const selectedRow = screen.getByRole("button", {
+  const selectedRow = screen.getByRole("link", {
     name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Avocado #1/,
   });
   await user.click(selectedRow);
@@ -693,7 +700,7 @@ test("one New disclosure chooses type and supports BotanicalIdentity-only Plant 
   });
   await user.clear(identity);
   await user.type(identity, "Persea");
-  await user.click(screen.getByRole("button", { name: "Persea americana" }));
+  await user.click(screen.getByRole("option", { name: /Persea americana/ }));
   await openFormSection(user, "Lifecycle & notes");
   await user.click(screen.getByRole("button", { name: "Record Plant" }));
   expect(
@@ -1382,7 +1389,7 @@ test("full Plant and group PUT edits preserve form state on failure and apply co
   );
   const user = await openPlants();
   await user.click(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Avocado #1/,
     }),
   );
@@ -1411,7 +1418,7 @@ test("full Plant and group PUT edits preserve form state on failure and apply co
 
   await selectDirectoryFilter(user, "Lifecycle", "history");
   await user.click(
-    screen.getByRole("button", {
+    screen.getByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Seedlings 2026/,
     }),
   );
@@ -1449,7 +1456,7 @@ test("detail loading, detail failure, authorization, and session expiry are expl
   );
   const user = await openPlants();
   await user.click(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Avocado #1/,
     }),
   );
@@ -1562,7 +1569,7 @@ test("active group extraction is focused, updates exact quantity, opens the Plan
   );
   const user = await openPlants();
   await user.click(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Seedlings 2026/,
     }),
   );
@@ -1602,7 +1609,7 @@ test("active group extraction is focused, updates exact quantity, opens the Plan
   });
   await user.clear(extractionIdentity);
   await user.type(extractionIdentity, "Persea");
-  await user.click(screen.getByRole("button", { name: "Persea americana" }));
+  await user.click(screen.getByRole("option", { name: /Persea americana/ }));
   await openFormSection(user, "Essentials");
   await clearReference(user, screen.getByLabelText("Current location"));
   await openFormSection(user, "Essentials");
@@ -1721,7 +1728,7 @@ test("group extraction availability and quantity explanations cover inactive, ex
       await selectDirectoryFilter(user, "Lifecycle", "history");
     }
     await user.click(
-      await screen.findByRole("button", {
+      await screen.findByRole("link", {
         name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Seedlings 2026/,
       }),
     );
@@ -1832,7 +1839,7 @@ test("recorded extraction reintegration explains eligibility, restores authorita
   );
   const user = await openPlants();
   await user.click(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Chosen one/,
     }),
   );
@@ -1879,7 +1886,7 @@ test("recorded extraction reintegration explains eligibility, restores authorita
   );
   const blockedUser = await openPlants();
   await blockedUser.click(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Chosen one/,
     }),
   );
@@ -1921,7 +1928,7 @@ test("extraction conflict preserves the form, refreshes the group, and does not 
   );
   const user = await openPlants();
   await user.click(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Seedlings 2026/,
     }),
   );
@@ -1971,7 +1978,7 @@ test("source PlantGroup context is searchable for extracted Plants", async () =>
     await screen.findByRole("searchbox", { name: "Search Plants" }),
     "Tamarillo extraction source",
   );
-  const result = screen.getByRole("button", {
+  const result = screen.getByRole("link", {
     name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Avocado #1/,
   });
   expect(result).not.toHaveTextContent("Tamarillo extraction source");
@@ -1989,7 +1996,7 @@ test("source PlantGroup context is searchable for extracted Plants", async () =>
     "Cyphomandra betacea",
   );
   expect(
-    screen.getByRole("button", {
+    screen.getByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Avocado #1/,
     }),
   ).toBeInTheDocument();
@@ -2043,7 +2050,7 @@ test("explicit Plant transfer records recipient and keeps the historical detail 
   );
   const user = await openPlants();
   await user.click(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Avocado #1/,
     }),
   );
@@ -2053,12 +2060,15 @@ test("explicit Plant transfer records recipient and keeps the historical detail 
   ).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Actions" }));
   const transfer = screen.getByRole("menuitem", { name: "Transfer" });
-  expect(screen.getByRole("menuitem", { name: "Edit Plant" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Edit Plant" })).toBeVisible();
   await user.click(transfer);
   expect(
     screen.getByText(/remain fully available in history/),
   ).toBeInTheDocument();
-  await user.selectOptions(screen.getByLabelText("Precision"), "year");
+  await user.selectOptions(
+    screen.getByLabelText("Transfer date precision"),
+    "year",
+  );
   await user.clear(screen.getByLabelText("Year"));
   await user.type(screen.getByLabelText("Year"), "2026");
   await user.type(screen.getByLabelText("Recipient"), "Community garden");
@@ -2123,7 +2133,7 @@ test("whole-group transfer has no quantity control and extraction Events link th
   );
   const user = await openPlants();
   await user.click(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Seedlings 2026/,
     }),
   );
@@ -2204,7 +2214,7 @@ test("Plant Journal entries preserves API order, every label and partial-date pr
   );
   const user = await openPlants();
   await user.click(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Avocado #1/,
     }),
   );
@@ -2280,7 +2290,7 @@ test("PlantGroup detail has the same responsive Event journal and a useful empty
   const user = await openPlants();
   await selectDirectoryFilter(user, "Lifecycle", "history");
   await user.click(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Seedlings 2026/,
     }),
   );
@@ -2323,7 +2333,7 @@ test("PlantGroup detail has the same responsive Event journal and a useful empty
   const parityUser = await openPlants();
   await selectDirectoryFilter(parityUser, "Lifecycle", "history");
   await parityUser.click(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Seedlings 2026/,
     }),
   );
@@ -2379,7 +2389,7 @@ test("Event creation validates movement, explains side effects and authoritative
   );
   const user = await openPlants();
   await user.click(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Avocado #1/,
     }),
   );
@@ -2428,7 +2438,10 @@ test("Event creation validates movement, explains side effects and authoritative
     "flowering_onset",
   );
   await user.click(screen.getByRole("radio", { name: "Another date" }));
-  await user.selectOptions(screen.getByLabelText("Precision"), "month");
+  await user.selectOptions(
+    screen.getByLabelText("Occurrence date precision"),
+    "month",
+  );
   await user.clear(screen.getByLabelText("Year"));
   await user.type(screen.getByLabelText("Year"), "2026");
   await user.clear(screen.getByLabelText("Month"));
@@ -2499,7 +2512,7 @@ test("historical edit and delete refresh the target without synthesizing rollbac
   );
   const user = await openPlants();
   await user.click(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Avocado #1/,
     }),
   );
@@ -2547,7 +2560,7 @@ test("Event loading, fetch failure and mutation failure remain explicit", async 
   );
   const user = await openPlants();
   await user.click(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Avocado #1/,
     }),
   );
@@ -2570,7 +2583,7 @@ test("Event loading, fetch failure and mutation failure remain explicit", async 
   );
   const failingUser = await openPlants();
   await failingUser.click(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Avocado #1/,
     }),
   );
@@ -2598,7 +2611,7 @@ test("Event loading, fetch failure and mutation failure remain explicit", async 
   );
   const mutationUser = await openPlants();
   await mutationUser.click(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Avocado #1/,
     }),
   );
@@ -2623,9 +2636,7 @@ test("desktop Plant direct Details replaces the directory and retains record tab
   mockApi(plantHandler([plant()], [group()]));
   const user = await openPlants();
   setViewportMatches(false);
-  await user.click(
-    screen.getByRole("button", { name: "Open details Avocado #1" }),
-  );
+  await user.click(screen.getByRole("link", { name: /Avocado #1/ }));
   await assertDedicatedDetails();
   expect(screen.getByRole("heading", { name: "Avocado #1" })).toBeVisible();
   expect(activityTab()).toBeVisible();
@@ -2638,9 +2649,7 @@ test("Plant Details stays dedicated after narrowing and reopens after Back", asy
   mockApi(plantHandler([plant()], [group()]));
   const user = await openPlants();
   setViewportMatches(false);
-  await user.click(
-    screen.getByRole("button", { name: "Open details Avocado #1" }),
-  );
+  await user.click(screen.getByRole("link", { name: /Avocado #1/ }));
   await assertDedicatedDetails();
   setViewportMatches(true);
   expect(activityTab()).toBeVisible();
@@ -2648,9 +2657,7 @@ test("Plant Details stays dedicated after narrowing and reopens after Back", asy
   await waitFor(() => {
     expect(document.querySelector(".ui-directory-records")).toBeInTheDocument();
   });
-  await user.click(
-    screen.getByRole("button", { name: "Open details Avocado #1" }),
-  );
+  await user.click(screen.getByRole("link", { name: /Avocado #1/ }));
   await assertDedicatedDetails();
   expect(screen.queryByText(/Loading .* detail/)).not.toBeInTheDocument();
 });
@@ -2761,7 +2768,7 @@ test.each([
     mockApi(plantHandler([], [group({ lifecycle: "active", quantity })]));
     const user = await openPlants();
     setViewportMatches(false);
-    const row = screen.getByRole("button", {
+    const row = screen.getByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Seedlings 2026/,
     });
     expect(row).toHaveTextContent(expected);
@@ -2793,7 +2800,7 @@ test("sparse unlabelled Plant keeps its botanical identity primary without inven
     ),
   );
   await openPlants();
-  const row = screen.getByRole("button", {
+  const row = screen.getByRole("link", {
     name: /Persea americana/,
   });
   expect(row).toHaveAccessibleName(/Persea americana/);
@@ -2826,7 +2833,7 @@ test("group extraction history uses only recorded group origin and includes reta
   );
   const user = await openPlants();
   await user.click(
-    screen.getByRole("button", {
+    screen.getByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Seedlings 2026/,
     }),
   );
@@ -2845,7 +2852,7 @@ test("transfer dialog contains keyboard focus and restores the operation trigger
   mockApi(plantHandler([plant()], []));
   const user = await openPlants();
   await user.click(
-    screen.getByRole("button", {
+    screen.getByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Avocado #1/,
     }),
   );
@@ -2858,7 +2865,7 @@ test("transfer dialog contains keyboard focus and restores the operation trigger
   within(dialog).getByRole("button", { name: "Cancel" }).focus();
   await user.tab();
   expect(
-    within(dialog).getByRole("combobox", { name: "Precision" }),
+    within(dialog).getByRole("combobox", { name: "Transfer date precision" }),
   ).toHaveFocus();
   await user.keyboard("{Escape}");
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -2877,7 +2884,7 @@ test.each(["local", "external"] as const)(
     mockApi(plantHandler([plant({ primary_photo: photo })], []));
     await openPlants();
     setViewportMatches(false);
-    const preview = screen.getByRole("button", {
+    const preview = screen.getByRole("link", {
       name: /^(?!Create or record for |Open details |Edit ).*Avocado #1/,
     });
     expect(
@@ -2919,7 +2926,7 @@ test("historical group detail labels retained location and zero count without cl
   const user = await openPlants();
   await selectDirectoryFilter(user, "Lifecycle", "history");
   await user.click(
-    screen.getByRole("button", {
+    screen.getByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Seedlings 2026/,
     }),
   );
@@ -2976,7 +2983,7 @@ test("Plant detail and correction share a clear record header and identity conte
   mockApi(plantHandler([plant()], []));
   const user = await openPlants();
   await user.click(
-    screen.getByRole("button", {
+    screen.getByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Avocado #1/,
     }),
   );
@@ -2990,7 +2997,7 @@ test("Plant detail and correction share a clear record header and identity conte
   const actionsBtn = within(header).getByRole("button", { name: "Actions" });
   expect(actionsBtn).toBeInTheDocument();
   await user.click(actionsBtn);
-  await user.click(screen.getByRole("menuitem", { name: "Edit Plant" }));
+  await user.click(screen.getByRole("button", { name: "Edit Plant" }));
   expect(
     screen.getByRole("heading", { name: "Edit Plant" }).closest("header"),
   ).toHaveTextContent(
@@ -3033,7 +3040,7 @@ test("Journal editor dismisses pristine forms, protects changed notes and restor
   mockApi(plantHandler([plant()], []));
   const user = await openPlants();
   await user.click(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Avocado #1/,
     }),
   );
@@ -3079,12 +3086,13 @@ test("Journal editor dismisses pristine forms, protects changed notes and restor
   expect(add).toHaveFocus();
 });
 
-test("contextual Plant edit preserves directory, guards dismissal, traps focus and returns to its trigger", async () => {
+test("detail Plant edit opens a dialog, guards dismissal, traps focus and returns to its trigger", async () => {
   mockApi(plantHandler([plant()], [group()]));
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-  const user = await openPlants();
+  window.history.replaceState(null, "", `#/plants/${plantId}`);
   setViewportMatches(false);
-  const trigger = screen.getByRole("button", { name: "Edit Avocado #1" });
+  const user = userEvent.setup();
+  render(<App />);
+  const trigger = await screen.findByRole("button", { name: "Edit Plant" });
   const oldHash = window.location.hash;
   await user.click(trigger);
   const dialog = screen.getByRole("dialog", { name: "Edit Plant" });
@@ -3105,9 +3113,9 @@ test("contextual Plant edit preserves directory, guards dismissal, traps focus a
   const before = (label as HTMLInputElement).value;
   await user.type(label, " draft");
   await user.keyboard("{Escape}");
-  expect(confirm).toHaveBeenCalledWith("Discard unsaved plant changes?");
+  await answerDiscard(user, "keep", "Discard unsaved plant changes?");
   expect(label).toHaveValue(before + " draft");
-  // Backdrop and breadcrumb use the same guard.
+  // Backdrop uses the same guard.
   vi.spyOn(dialog, "getBoundingClientRect").mockReturnValue({
     left: 100,
     top: 100,
@@ -3120,57 +3128,51 @@ test("contextual Plant edit preserves directory, guards dismissal, traps focus a
     toJSON: () => ({}),
   });
   fireEvent.click(dialog, { clientX: 20, clientY: 20 });
-  await user.click(first);
+  await answerDiscard(user, "keep", "Discard unsaved plant changes?");
   expect(dialog).toBeInTheDocument();
   expect(window.location.hash).toContain("tab=edit");
-  confirm.mockClear();
   act(() => {
     window.history.back();
   });
-  await waitFor(() => {
-    expect(confirm).toHaveBeenCalledWith("Discard unsaved plant changes?");
-  });
+  await answerDiscard(user, "keep", "Discard unsaved plant changes?");
   await waitFor(() => {
     expect(window.location.hash).toContain("tab=edit");
   });
   expect(label).toHaveValue(before + " draft");
-  confirm.mockReturnValue(true);
   await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  await answerDiscard(user, "discard", "Discard unsaved plant changes?");
   await waitFor(() => {
     expect(window.location.hash).toBe(oldHash);
   });
   expect(
     screen.queryByRole("dialog", { name: /Edit/ }),
   ).not.toBeInTheDocument();
-  expect(
-    screen.queryByRole("complementary", { name: "Plant inspection" }),
-  ).not.toBeInTheDocument();
-  expect(
-    screen.queryByRole("complementary", { name: "Quick preview" }),
-  ).not.toBeInTheDocument();
-  expect(trigger).toHaveFocus();
+  await waitFor(() => {
+    expect(trigger).toHaveFocus();
+  });
 });
 
 test.each(["tab=edit", "action=edit"])(
-  "direct Plant edit %s retains the full-page fallback and dirty Cancel",
+  "direct Plant edit %s opens a dialog over the detail page with dirty Cancel",
   async (query) => {
     mockApi(plantHandler([plant()], [group()]));
     window.history.replaceState(null, "", `#/plants/${plantId}?${query}`);
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     const user = userEvent.setup();
     render(<App />);
-    const label = await screen.findByLabelText("Label");
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    const dialog = await screen.findByRole("dialog", { name: "Edit Plant" });
+    const label = await within(dialog).findByLabelText("Label");
     expect(
       document.querySelector(".edit-workspace-fallback"),
-    ).toBeInTheDocument();
+    ).not.toBeInTheDocument();
+    expect(document.querySelector("h1")).toBeInTheDocument();
     await user.type(label, " draft");
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await answerDiscard(user, "keep", "Discard unsaved plant changes?");
     expect((label as HTMLInputElement).value).toContain("draft");
-    confirm.mockReturnValue(true);
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await answerDiscard(user, "discard", "Discard unsaved plant changes?");
     expect(
-      await screen.findByRole("button", { name: "Actions" }),
+      await screen.findByRole("button", { name: "Edit Plant" }),
     ).toBeVisible();
     expect(window.location.hash).toBe(`#/plants/${plantId}`);
   },
@@ -3215,7 +3217,7 @@ test("direct Plant edit waits for the routed record before loading its draft", a
   });
 });
 
-test("PlantGroup direct edit alias uses the shared full-page editor", async () => {
+test("PlantGroup direct edit alias opens the shared editor dialog", async () => {
   mockApi(plantHandler([], [group()]));
   window.history.replaceState(
     null,
@@ -3229,9 +3231,14 @@ test("PlantGroup direct edit alias uses the shared full-page editor", async () =
     await vi.dynamicImportSettled();
   });
   expect(await screen.findByLabelText("Label")).toHaveValue("Seedlings 2026");
-  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("dialog", { name: "Edit Plant group" }),
+  ).toBeVisible();
   expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
   await user.click(screen.getByRole("button", { name: "Cancel" }));
+  await waitFor(() => {
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
   await openRecordAction(user, "Edit Plant group");
   expect(
     screen.getByRole("dialog", { name: "Edit Plant group" }),
@@ -3317,7 +3324,7 @@ test.each(["plant", "group"] as const)(
     const user = await openPlants();
     setViewportMatches(false);
     const label = kind === "plant" ? "Avocado #1" : "Seedlings 2026";
-    const row = screen.getByRole("button", {
+    const row = screen.getByRole("link", {
       name: new RegExp(
         `^(?!Create or record for |Open details |Edit ).*${label}`,
       ),
@@ -3339,9 +3346,7 @@ test.each(["plant", "group"] as const)(
     );
     await user.keyboard("{Escape}");
     expect(menu).toHaveFocus();
-    await user.click(
-      screen.getByRole("button", { name: `Open details ${label}` }),
-    );
+    await user.click(screen.getByRole("link", { name: new RegExp(label) }));
     await assertDedicatedDetails();
     expect(screen.getByRole("tab", { name: "Overview" })).toBeVisible();
     expect(
@@ -3432,7 +3437,7 @@ test("Extract Plant browser Back and direct-route Cancel return to the same sour
   );
   const user = await openPlants();
   await user.click(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Seedlings 2026/,
     }),
   );
@@ -3498,7 +3503,7 @@ test.each(["plant", "group"] as const)(
     );
     const user = await openPlants();
     await user.click(
-      await screen.findByRole("button", {
+      await screen.findByRole("link", {
         name:
           kind === "plant"
             ? /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Avocado #1/
@@ -3524,7 +3529,7 @@ test.each(["plant", "group"] as const)(
       screen.getByRole("menuitem", { name: "Record harvest" }),
     ).toBeVisible();
     expect(
-      screen.getByRole("menuitem", {
+      screen.getByRole("button", {
         name: kind === "plant" ? "Edit Plant" : "Edit Plant group",
       }),
     ).toBeVisible();
@@ -3572,28 +3577,28 @@ test("identity scope composes with the Plants ownership model and separate group
   const user = userEvent.setup();
   render(<App />);
   expect(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Scoped group/,
     }),
   ).toBeVisible();
   expect(
-    screen.queryByRole("button", {
+    screen.queryByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Scoped plant/,
     }),
   ).toBeNull();
   expect(
-    screen.queryByRole("button", {
+    screen.queryByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Other plant/,
     }),
   ).toBeNull();
   await selectDirectoryFilter(user, "Record type", "all");
   expect(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Scoped plant/,
     }),
   ).toBeVisible();
   expect(
-    screen.queryByRole("button", {
+    screen.queryByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Other plant/,
     }),
   ).toBeNull();
@@ -3601,7 +3606,7 @@ test("identity scope composes with the Plants ownership model and separate group
     screen.getByRole("button", { name: "Remove botanical identity filter" }),
   );
   expect(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Other plant/,
     }),
   ).toBeVisible();
@@ -3611,7 +3616,7 @@ test("identity scope composes with the Plants ownership model and separate group
   });
   await waitFor(() => {
     expect(
-      screen.queryByRole("button", {
+      screen.queryByRole("link", {
         name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Other plant/,
       }),
     ).toBeNull();
@@ -3622,7 +3627,7 @@ test("identity scope composes with the Plants ownership model and separate group
   ).toHaveTextContent(own.botanical_identity.display_label);
   await browserForward();
   expect(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Other plant/,
     }),
   ).toBeVisible();
@@ -3630,13 +3635,13 @@ test("identity scope composes with the Plants ownership model and separate group
   await browserBack();
   await waitFor(() => {
     expect(
-      screen.queryByRole("button", {
+      screen.queryByRole("link", {
         name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Other plant/,
       }),
     ).toBeNull();
   });
   expect(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Scoped plant/,
     }),
   ).toBeVisible();
@@ -3661,7 +3666,7 @@ test("Plants Gallery/List keeps group scope, search, Details history and bulk ch
   await user.type(screen.getByLabelText("Search Plants"), "Tamarillo");
   const row = within(
     screen.getByRole("list", { name: "Plants collection" }),
-  ).getByRole("button", {
+  ).getByRole("link", {
     name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Tamarillo/,
   });
   await user.click(row);
@@ -3707,9 +3712,7 @@ test.each(["plant", "group"] as const)(
     const user = await openPlants();
     setViewportMatches(true);
     const label = kind === "plant" ? "Avocado #1" : "Seedlings 2026";
-    await user.click(
-      screen.getByRole("button", { name: `Open details ${label}` }),
-    );
+    await user.click(screen.getByRole("link", { name: new RegExp(label) }));
     await assertDedicatedDetails();
     expect(window.location.hash).toBe(
       `#/${kind === "plant" ? "plants" : "plant-groups"}/${kind === "plant" ? plantId : groupId}`,
@@ -3723,7 +3726,12 @@ test.each(["plant", "group"] as const)(
         document.querySelector(".ui-directory-records"),
       ).toBeInTheDocument();
     });
-    await user.click(screen.getByRole("button", { name: `Edit ${label}` }));
+    await user.click(screen.getByRole("link", { name: new RegExp(label) }));
+    await user.click(
+      await screen.findByRole("button", {
+        name: kind === "plant" ? "Edit Plant" : "Edit Plant group",
+      }),
+    );
     expect(await screen.findByLabelText("Label")).toHaveValue(label);
     expect(window.location.hash).toBe(
       `#/${kind === "plant" ? "plants" : "plant-groups"}/${kind === "plant" ? plantId : groupId}?tab=edit`,
@@ -3753,9 +3761,7 @@ test.each(["plant", "group"] as const)(
     const user = await openPlants();
     const label = kind === "plant" ? "Avocado #1" : "Seedlings 2026";
     const hash = `#/${kind === "plant" ? "plants" : "plant-groups"}/${kind === "plant" ? plantId : groupId}`;
-    await user.click(
-      screen.getByRole("button", { name: `Open details ${label}` }),
-    );
+    await user.click(screen.getByRole("link", { name: new RegExp(label) }));
     await assertDedicatedDetails();
     await browserBack();
     expect(
@@ -3772,7 +3778,7 @@ test.each(["plant", "group"] as const)(
       expect(
         within(
           screen.getByRole("list", { name: "Plants collection" }),
-        ).getByRole("button", {
+        ).getByRole("link", {
           name: new RegExp(
             `^(?!Create or record for |Open details |Details |Edit ).*${label}`,
           ),
@@ -3866,7 +3872,7 @@ test("height measurements are recorded, corrected and plotted without inventing 
   );
   const user = await openPlants();
   await user.click(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Avocado #1/,
     }),
   );
@@ -3893,7 +3899,10 @@ test("height measurements are recorded, corrected and plotted without inventing 
   expect(screen.getByRole("alert")).toHaveTextContent(
     "Occurrence date is incomplete: enter a valid year (1–9999)",
   );
-  await user.selectOptions(screen.getByLabelText("Precision"), "month");
+  await user.selectOptions(
+    screen.getByLabelText("Occurrence date precision"),
+    "month",
+  );
   await user.clear(screen.getByLabelText("Year"));
   await user.type(screen.getByLabelText("Year"), "2026");
   await user.click(submit);
@@ -4003,7 +4012,7 @@ test("phenology is recorded stage first, shown once in the Journal and compared 
   );
   const user = await openPlants();
   await user.click(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Avocado #1/,
     }),
   );
@@ -4035,7 +4044,10 @@ test("phenology is recorded stage first, shown once in the Journal and compared 
   expect(within(dialog).getByLabelText(/Approximate date/)).toBeDisabled();
   expect(writes).toHaveLength(0);
   await user.click(screen.getByRole("radio", { name: "Another date" }));
-  await user.selectOptions(screen.getByLabelText("Precision"), "month");
+  await user.selectOptions(
+    screen.getByLabelText("Occurrence date precision"),
+    "month",
+  );
   await user.clear(screen.getByLabelText("Year"));
   await user.type(screen.getByLabelText("Year"), "2026");
   await user.clear(screen.getByLabelText("Month"));
@@ -4084,7 +4096,7 @@ test("Journal phenology stage explains recorded-only evidence", async () => {
   mockApi(plantHandler([plant()], []));
   const user = await openPlants();
   await user.click(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Avocado #1/,
     }),
   );
@@ -4228,7 +4240,6 @@ test("direct hashchange and Back/Forward keep creation kind synchronized and pro
     "",
     `#/plants?action=create&identity=${identityId}&kind=plant`,
   );
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
   const user = userEvent.setup();
   render(<App />);
 
@@ -4243,7 +4254,7 @@ test("direct hashchange and Back/Forward keep creation kind synchronized and pro
     window.history.pushState(null, "", "#/plants?action=create&kind=group");
     window.dispatchEvent(new HashChangeEvent("hashchange"));
   });
-  expect(confirm).toHaveBeenCalledWith("Discard unsaved plant changes?");
+  await answerDiscard(user, "keep");
   expect(window.location.hash).toBe(
     `#/plants?action=create&identity=${identityId}&kind=plant`,
   );
@@ -4254,11 +4265,12 @@ test("direct hashchange and Back/Forward keep creation kind synchronized and pro
 
   // Dirty Cancel button also protects the draft until confirmed.
   await user.click(screen.getByRole("button", { name: "Cancel" }));
+  await answerDiscard(user, "keep");
   expect(screen.getByLabelText("Label")).toHaveValue("Draft plant label");
 
   // Confirming discard on hashchange switches to clean Plant group form without carrying over Plant draft.
-  confirm.mockReturnValue(true);
-  await navigateHistory("hashchange", () => {
+  // The guard holds the hashchange until the ConfirmDialog answers, so no listener sees it yet.
+  act(() => {
     window.history.pushState(
       null,
       "",
@@ -4266,6 +4278,7 @@ test("direct hashchange and Back/Forward keep creation kind synchronized and pro
     );
     window.dispatchEvent(new HashChangeEvent("hashchange"));
   });
+  await answerDiscard(user, "discard");
   await screen.findByRole("heading", { name: "Record Plant group" });
   expect(screen.getByLabelText("Label")).toHaveValue("");
   expect(
@@ -4295,10 +4308,11 @@ test("direct hashchange and Back/Forward keep creation kind synchronized and pro
 
 test("a half-typed entry date on an unknown-date Plant counts as an unsaved change", async () => {
   mockApi(plantHandler([plant({ collection_entry_date: null })], [group()]));
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-  const user = await openPlants();
+  window.history.replaceState(null, "", `#/plants/${plantId}`);
   setViewportMatches(false);
-  const trigger = screen.getByRole("button", { name: "Edit Avocado #1" });
+  const user = userEvent.setup();
+  render(<App />);
+  const trigger = await screen.findByRole("button", { name: "Edit Plant" });
   await user.click(trigger);
   const dialog = screen.getByRole("dialog", { name: "Edit Plant" });
   await openFormSection(user, "Origin");
@@ -4308,10 +4322,10 @@ test("a half-typed entry date on an unknown-date Plant counts as an unsaved chan
   );
   await user.type(within(dialog).getByLabelText("Year"), "2024");
   await user.keyboard("{Escape}");
-  expect(confirm).toHaveBeenCalledWith("Discard unsaved plant changes?");
+  await answerDiscard(user, "keep", "Discard unsaved plant changes?");
   expect(within(dialog).getByLabelText("Year")).toHaveValue(2024);
-  confirm.mockReturnValue(true);
   await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  await answerDiscard(user, "discard", "Discard unsaved plant changes?");
   await waitFor(() => {
     expect(
       screen.queryByRole("dialog", { name: "Edit Plant" }),
@@ -4325,12 +4339,13 @@ test("a half-typed entry date on an unknown-date Plant counts as an unsaved chan
   expect(screen.queryByLabelText("Year")).not.toBeInTheDocument();
 });
 
-test("a contextual Plant edit asks once before switching to group creation", async () => {
+test("a Plant edit dialog asks once before switching to group creation", async () => {
   mockApi(plantHandler([plant({ collection_entry_date: null })], []));
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-  const user = await openPlants();
+  window.history.replaceState(null, "", `#/plants/${plantId}`);
   setViewportMatches(false);
-  await user.click(screen.getByRole("button", { name: "Edit Avocado #1" }));
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(await screen.findByRole("button", { name: "Edit Plant" }));
   const dialog = screen.getByRole("dialog", { name: "Edit Plant" });
   await openFormSection(user, "Origin");
   await user.selectOptions(
@@ -4342,13 +4357,18 @@ test("a contextual Plant edit asks once before switching to group creation", asy
     await clickAppLink(user, "#/plants?action=create&kind=group");
   }
   await openGroup();
-  expect(confirm).toHaveBeenCalledTimes(1);
+  await answerDiscard(user, "keep");
+  expect(
+    screen.queryByRole("dialog", { name: /^Discard unsaved/ }),
+  ).not.toBeInTheDocument();
   expect(within(dialog).getByLabelText("Year")).toHaveValue(2024);
 
-  confirm.mockReturnValue(true);
   await openGroup();
+  await answerDiscard(user, "discard");
   await screen.findByRole("heading", { name: "Record Plant group" });
-  expect(confirm).toHaveBeenCalledTimes(2);
+  expect(
+    screen.queryByRole("dialog", { name: /^Discard unsaved/ }),
+  ).not.toBeInTheDocument();
   expect(
     screen.queryByRole("dialog", { name: "Edit Plant" }),
   ).not.toBeInTheDocument();
@@ -4384,9 +4404,10 @@ test("switching direct Plant edit URLs replaces the previous record's date draft
   );
   await user.type(screen.getByLabelText("Year"), "2024");
 
-  await navigateHistory("hashchange", () => {
+  act(() => {
     window.location.hash = `#/plants/${secondId}?tab=edit`;
   });
+  await answerDiscard(user, "discard");
   await waitFor(() => {
     expect(screen.getByLabelText("Label")).toHaveValue("Second plant");
   });
@@ -4430,7 +4451,6 @@ test("UI-POLISH-008: Plant Actions menu puts Delete last after separator and ?ta
 
 test("creation switches ask once about an incomplete date and reset it on confirmation", async () => {
   mockApi(plantHandler([], []));
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
   const plantUrl = `#/plants?action=create&kind=plant&identity=${identityId}`;
   window.history.replaceState(null, "", plantUrl);
   const user = userEvent.setup();
@@ -4452,17 +4472,16 @@ test("creation switches ask once about an incomplete date and reset it on confir
     window.history.pushState(null, "", equivalentUrl);
     window.dispatchEvent(new HashChangeEvent("hashchange"));
   });
-  expect(confirm).not.toHaveBeenCalled();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(screen.getByLabelText("Year")).toHaveValue(2024);
   await clickAppLink(user, "#/plants?action=create&kind=group");
-  expect(confirm).toHaveBeenCalledTimes(1);
+  await answerDiscard(user, "keep");
   expect(window.location.hash).toBe(equivalentUrl);
   expect(screen.getByLabelText("Year")).toHaveValue(2024);
 
-  confirm.mockReturnValue(true);
   await clickAppLink(user, "#/plants?action=create&kind=group");
+  await answerDiscard(user, "discard");
   await screen.findByRole("heading", { name: "Record Plant group" });
-  expect(confirm).toHaveBeenCalledTimes(2);
   expect(screen.getByLabelText("Quantity kind")).toBeInTheDocument();
   await openFormSection(user, "Origin");
   expect(screen.getByLabelText("Collection-entry date precision")).toHaveValue(
@@ -4475,7 +4494,7 @@ test("creation switches ask once about an incomplete date and reset it on confir
     "month",
   );
   await user.type(screen.getByLabelText("Year"), "2025");
-  await navigateHistory("hashchange", () => {
+  act(() => {
     window.history.pushState(
       null,
       "",
@@ -4484,7 +4503,8 @@ test("creation switches ask once about an incomplete date and reset it on confir
     window.dispatchEvent(new HashChangeEvent("hashchange"));
     window.dispatchEvent(new HashChangeEvent("hashchange"));
   });
-  expect(confirm).toHaveBeenCalledTimes(3);
+  await answerDiscard(user, "discard");
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(
     screen.getByRole("combobox", { name: "Botanical identity" }),
   ).toHaveValue(identities[0].scientific_name);
@@ -4499,7 +4519,6 @@ test.each(["plant", "group"])(
   "Cancel on a %s with an incomplete creation date asks once and returns to Plants",
   async (kind) => {
     mockApi(plantHandler([], []));
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     const user = userEvent.setup();
     render(<App />);
     await screen.findByRole("heading", { name: "Today" });
@@ -4519,22 +4538,20 @@ test.each(["plant", "group"])(
     );
     await user.type(screen.getByLabelText("Year"), "2024");
     await user.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(confirm).toHaveBeenCalledTimes(1);
+    await answerDiscard(user, "keep");
     expect(screen.getByLabelText("Year")).toHaveValue(2024);
 
-    confirm.mockReturnValue(true);
     await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await answerDiscard(user, "discard");
     await waitFor(() => {
       expect(window.location.hash).toBe("#/plants");
     });
-    expect(confirm).toHaveBeenCalledTimes(2);
     expect(screen.queryByLabelText("Year")).not.toBeInTheDocument();
   },
 );
 
 test("canceling browser Back from a partial date preserves the parent history entry", async () => {
   mockApi(plantHandler([], []));
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
   const user = userEvent.setup();
   render(<App />);
   await screen.findByRole("heading", { name: "Today" });
@@ -4546,18 +4563,17 @@ test("canceling browser Back from a partial date preserves the parent history en
     "month",
   );
   await user.type(screen.getByLabelText("Year"), "2024");
-  await navigateHistory("popstate", () => {
-    window.history.back();
+  window.history.back();
+  await answerDiscard(user, "keep");
+  await waitFor(() => {
+    expect(window.location.hash).toBe("#/plants?action=create&kind=plant");
   });
-  expect(window.location.hash).toBe("#/plants?action=create&kind=plant");
   expect(screen.getByLabelText("Year")).toHaveValue(2024);
-  expect(confirm).toHaveBeenCalledTimes(1);
-  confirm.mockReturnValue(true);
-  await navigateHistory("popstate", () => {
-    window.history.back();
+  window.history.back();
+  await answerDiscard(user, "discard");
+  await waitFor(() => {
+    expect(window.location.hash).toBe("#/plants");
   });
-  expect(window.location.hash).toBe("#/plants");
-  expect(confirm).toHaveBeenCalledTimes(2);
 });
 
 test("editing a Journal entry with an unknown date treats a half-typed date as unsaved", async () => {
@@ -4569,7 +4585,7 @@ test("editing a Journal entry with an unknown date treats a half-typed date as u
   );
   const user = await openPlants();
   await user.click(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Avocado #1/,
     }),
   );
@@ -4622,7 +4638,7 @@ test("Add journal entry is one-shot across tab switches and status-change remoun
 
   const user = await openPlants();
   await user.click(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Avocado #1/,
     }),
   );

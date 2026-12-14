@@ -17,6 +17,7 @@ import {
   listBotanicalIdentities,
   type BotanicalIdentityResponse,
 } from "../botanical-identities/api";
+import { botanicalIdentityChoice } from "../botanical-identities/names";
 import { IdentityCreateDialog } from "../botanical-identities/IdentityCreateDialog";
 import { FieldHelp } from "../components/ContextualHelp";
 import { FieldLabel } from "../components/FieldLabel";
@@ -164,13 +165,7 @@ export function ReidentifyDialog({
   }, [providedIdentities, loadedIdentities, createdIdentities]);
 
   const choices = useMemo(
-    () =>
-      allIdentities.map((item) => ({
-        id: item.id,
-        label: item.display_label,
-        scientificName: item.scientific_name,
-        description: item.common_name ?? undefined,
-      })),
+    () => allIdentities.map((item) => botanicalIdentityChoice(item)),
     [allIdentities],
   );
 

@@ -169,16 +169,6 @@
 @media (min-height: 40rem) and (min-width: 48.01rem) {
   .app-content
     .suppliers-workspace
-    .edit-workspace-fallback
-    .form-sections--edit
-    > .form-section-footer {
-    position: sticky;
-    bottom: 0;
-    z-index: 1;
-    background: var(--surface);
-  }
-  .app-content
-    .suppliers-workspace
     .supplier-form
     .form-sections--edit
     :is(input, select, textarea) {

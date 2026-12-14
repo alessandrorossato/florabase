@@ -113,6 +113,9 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
   gap: var(--space-3) var(--space-4);
 }
+.provenance-question__fields > :is(.acquisition-order, .checkbox-label) {
+  grid-column: 1 / -1;
+}
 .provenance-question__fields:empty {
   display: none;
 }

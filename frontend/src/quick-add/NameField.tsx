@@ -1,10 +1,15 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import type { ProtectedRequestCapability } from "../auth/api";
 import type { BotanicalIdentityResponse } from "../botanical-identities/api";
+import {
+  botanicalIdentitySearchTerms,
+  foldSearchText,
+  preferredCommonName,
+} from "../botanical-identities/names";
 import { FieldLabel } from "../components/FieldLabel";
 import { useDismissable } from "../components/useDismissable";
 import { searchNames, type Candidate } from "../taxonomy/api";
-import { getT } from "../i18n";
+import { activeLocale, getT } from "../i18n";
 import { quickAddCatalog } from "../i18n/catalogs/quickAdd";
 import "./quick-add.css";
 const t = getT(quickAddCatalog);
@@ -19,7 +24,7 @@ type Option =
   | { kind: "existing"; identity: BotanicalIdentityResponse }
   | { kind: "wfo"; candidate: Candidate };
 
-const fold = (value: string) => value.trim().replace(/\s+/g, " ").toLowerCase();
+const fold = foldSearchText;
 
 function familyOf(candidate: Candidate): string | undefined {
   return candidate.classification.find((node) => node.rank === "family")
@@ -96,11 +101,7 @@ export function QuickAddNameField({
       ? []
       : identities
           .filter((identity) =>
-            [
-              identity.display_label,
-              identity.scientific_name,
-              identity.common_name ?? "",
-            ]
+            [identity.display_label, ...botanicalIdentitySearchTerms(identity)]
               .map(fold)
               .some((text) => text.includes(query)),
           )
@@ -198,7 +199,7 @@ export function QuickAddNameField({
           setActive(-1);
           onChange(event.currentTarget.value, { kind: "text" });
         }}
-        onFocus={() => {
+        onClick={() => {
           setOpen(true);
         }}
         onBlur={() => {
@@ -228,10 +229,22 @@ export function QuickAddNameField({
               }}
             >
               {option.kind === "existing" ? (
-                <>
-                  <span>{option.identity.display_label}</span>
-                  <small>{t("nameField.inYourCollection")}</small>
-                </>
+                (() => {
+                  const common = preferredCommonName(
+                    option.identity,
+                    activeLocale(),
+                  );
+                  return (
+                    <>
+                      <span>{option.identity.display_label}</span>
+                      <small>
+                        {common
+                          ? `${common} · ${t("nameField.inYourCollection")}`
+                          : t("nameField.inYourCollection")}
+                      </small>
+                    </>
+                  );
+                })()
               ) : (
                 <>
                   <span>

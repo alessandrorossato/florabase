@@ -7,8 +7,12 @@ import {
   useState,
   type SyntheticEvent,
 } from "react";
-import { ActionButton, ActionLink } from "../components/Action";
-import { LifecycleStatus } from "../components/WorkspaceUI";
+import { ActionButton } from "../components/Action";
+import { EmptyState, LifecycleStatus } from "../components/WorkspaceUI";
+import { isPlainLinkClick } from "../components/recordNavigation";
+import { useEditRoute } from "../components/useEditRoute";
+import { useUnsavedChangesGuard } from "../components/useUnsavedChangesGuard";
+import { componentsCatalog } from "../i18n/catalogs/components";
 import { DirectoryResults } from "../components/DirectoryResults";
 import { DirectoryTools } from "../components/DirectoryTools";
 import { FieldLabel } from "../components/FieldLabel";
@@ -60,6 +64,7 @@ import {
 import { getT } from "../i18n";
 import { locationsCatalog } from "../i18n/catalogs/locations";
 const t = getT(locationsCatalog);
+const tComponents = getT(componentsCatalog);
 
 type DirectoryState =
   | { status: "loading" }
@@ -408,12 +413,13 @@ function LocationTree({
                 <span className="location-tree-spacer" aria-hidden="true" />
               )}
               <HierarchyRow selected={selectedId === location.id}>
-                <button
-                  type="button"
+                <a
+                  href={`#/locations/${location.id}`}
                   className="identity-list-item location-directory-row ui-hierarchy-record"
                   title={location.display_path}
-                  aria-pressed={selectedId === location.id}
-                  onClick={() => {
+                  onClick={(event) => {
+                    if (!isPlainLinkClick(event)) return;
+                    event.preventDefault();
                     onSelect(location.id);
                   }}
                 >
@@ -438,33 +444,7 @@ function LocationTree({
                     </small>
                   )}
                   <CompactUsage location={location} />
-                </button>
-                <div className="ui-hierarchy-record-actions">
-                  <ActionLink
-                    className="ui-directory-quick-action"
-                    icon="document"
-                    title={t("locationScreen.openDetails")}
-                    aria-label={t("locationScreen.openDetailsName", {
-                      name: location.name,
-                    })}
-                    href={`#/locations/${location.id}`}
-                  >
-                    <span className="sr-only">
-                      {t("locationScreen.openDetails")}
-                    </span>
-                  </ActionLink>
-                  <ActionLink
-                    className="ui-directory-quick-action"
-                    icon="edit"
-                    title={t("locationScreen.edit")}
-                    aria-label={t("locationScreen.editName", {
-                      name: location.name,
-                    })}
-                    href={`#/locations/${location.id}?tab=edit`}
-                  >
-                    <span className="sr-only">{t("locationScreen.edit")}</span>
-                  </ActionLink>
-                </div>
+                </a>
               </HierarchyRow>
             </div>
             {hasChildren && isExpanded && (
@@ -485,10 +465,25 @@ function LocationTree({
   );
 }
 
+function isLocationEditHash(hash: string) {
+  const [pathname, query = ""] = hash.replace(/^#/, "").split("?", 2);
+  const params = new URLSearchParams(query);
+  return (
+    params.get("tab") === "edit" ||
+    params.get("action") === "edit" ||
+    /^\/locations\/[^/]+\/edit$/.test(pathname)
+  );
+}
+
 export function LocationScreen({
   initialId,
+  initialEdit = false,
   startCreating = false,
-}: { initialId?: string; startCreating?: boolean } = {}) {
+}: {
+  initialId?: string;
+  initialEdit?: boolean;
+  startCreating?: boolean;
+} = {}) {
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
   const authorized =
@@ -505,9 +500,7 @@ export function LocationScreen({
   const [attempt, setAttempt] = useState(0);
   const [editing, setEditing] = useState(
     Boolean(initialId) &&
-      new URLSearchParams(window.location.hash.split("?", 2)[1] ?? "").get(
-        "tab",
-      ) === "edit",
+      (initialEdit || isLocationEditHash(window.location.hash)),
   );
   const [careDialogForId, setCareDialogForId] = useState<string | null>(null);
   const [careResult, setCareResult] = useState<{
@@ -595,19 +588,22 @@ export function LocationScreen({
     if (creationExpanded && createForm.current)
       createBaseline.current = JSON.stringify(payloadFrom(createForm.current));
   }, [creationExpanded]);
+  const unsavedGuard = useUnsavedChangesGuard({
+    title: t("locationScreen.discardUnsavedLocationChanges"),
+  });
   function dismissCreate() {
     if (pending) return;
-    if (
+    const isDirty = Boolean(
       createForm.current &&
       JSON.stringify(payloadFrom(createForm.current)) !==
-        createBaseline.current &&
-      !window.confirm(t("locationScreen.discardUnsavedLocationChanges"))
-    )
-      return;
-    setCreateNameValue("");
-    setCreateParentId("");
-    setSave({ status: "idle" });
-    closeCreation({ returnFocus: false });
+        createBaseline.current,
+    );
+    unsavedGuard.confirm(isDirty, () => {
+      setCreateNameValue("");
+      setCreateParentId("");
+      setSave({ status: "idle" });
+      closeCreation({ returnFocus: false });
+    });
   }
 
   useEffect(() => {
@@ -682,6 +678,29 @@ export function LocationScreen({
     }
   }
 
+  const isEditDirty = () => {
+    if (!selected || !editForm.current) return false;
+    const payload = payloadFrom(editForm.current);
+    return (
+      payload.name !== selected.name ||
+      (payload.parent_id ?? "") !== (selected.parent_id ?? "") ||
+      [...(payload.usage_scopes ?? [])].sort().join(",") !==
+        [...selected.usage_scopes].sort().join(",")
+    );
+  };
+  const edit = useEditRoute({
+    canClose: () => !pending,
+    isDirty: isEditDirty,
+    requestDiscard: (proceed, cancel) => {
+      unsavedGuard.confirm(true, proceed, { onCancel: cancel });
+    },
+    onDismiss: () => {
+      setEditing(false);
+    },
+    routeIsEdit: editing && Boolean(selected),
+    detailHash: selected ? `#/locations/${selected.id}` : undefined,
+  });
+
   if (!isPresentationRetainedState(auth.state)) return null;
   const csrfToken = activeCsrfToken(auth.state);
 
@@ -696,7 +715,8 @@ export function LocationScreen({
       const refreshed = await listLocations(capability);
       setDirectory({ status: "ready", locations: refreshed });
       setSelectedId(location.id);
-      setEditing(false);
+      if (editing) edit.close(true);
+      else setEditing(false);
       setSave({ status: "success", message: success(location) });
     } catch (error: unknown) {
       if (isExpectedAuthCancellation(error)) {
@@ -786,21 +806,7 @@ export function LocationScreen({
   }
 
   function dismissEdit() {
-    if (pending) return;
-    if (selected && editForm.current) {
-      const payload = payloadFrom(editForm.current);
-      const dirty =
-        payload.name !== selected.name ||
-        (payload.parent_id ?? "") !== (selected.parent_id ?? "") ||
-        [...(payload.usage_scopes ?? [])].sort().join(",") !==
-          [...selected.usage_scopes].sort().join(",");
-      if (
-        dirty &&
-        !window.confirm(t("locationScreen.discardUnsavedLocationChanges"))
-      )
-        return;
-    }
-    setEditing(false);
+    edit.close();
   }
 
   function submitUpdate(event: SyntheticEvent<HTMLFormElement, SubmitEvent>) {
@@ -1009,14 +1015,38 @@ export function LocationScreen({
                 </div>
               )}
               {directory.status === "ready" && locations.length === 0 && (
-                <div className="empty-state">
-                  <p>{t("locationScreen.noLocationsYet")}</p>
-                </div>
+                <EmptyState
+                  action={{
+                    label: t("locationScreen.addFirstLocation"),
+                    variant: "primary",
+                    onClick: () => {
+                      setCreateNameValue("");
+                      setCreateParentId("");
+                      setSave({ status: "idle" });
+                      openCreation();
+                    },
+                  }}
+                >
+                  {t("locationScreen.noLocationsYet")}
+                </EmptyState>
               )}
               {locations.length > 0 && matching.length === 0 && (
-                <p role="status" className="empty-state">
+                <EmptyState
+                  role="status"
+                  action={{
+                    label: tComponents("workspaceUI.clearSearchAndFilters"),
+                    onClick: () => {
+                      view.replace({
+                        ...view.state,
+                        q: "",
+                        state: "all",
+                        scope: "all",
+                      });
+                    },
+                  }}
+                >
                   {t("locationScreen.noLocationsMatchThisSearch")}
-                </p>
+                </EmptyState>
               )}
               {locations.length > 0 && matching.length > 0 && (
                 <LocationTree
@@ -1106,6 +1136,12 @@ export function LocationScreen({
                       </button>
                     ) : undefined
                   }
+                  onEdit={(trigger) => {
+                    moreTrigger.current = trigger;
+                    setEditing(true);
+                    edit.open(`#/locations/${selected.id}?tab=edit`);
+                  }}
+                  editLabel={t("locationScreen.editLocation")}
                   actions={[
                     ...(!selected.retired_at
                       ? [
@@ -1120,15 +1156,6 @@ export function LocationScreen({
                           },
                         ]
                       : []),
-                    {
-                      id: "edit",
-                      label: t("locationScreen.editLocation"),
-                      icon: "edit",
-                      onSelect: (trigger) => {
-                        moreTrigger.current = trigger;
-                        setEditing(true);
-                      },
-                    },
                     {
                       id: "retire",
                       label: selected.retired_at
@@ -1646,6 +1673,7 @@ export function LocationScreen({
           </div>
         )}
       </div>
+      {unsavedGuard.dialog}
     </section>
   );
 }

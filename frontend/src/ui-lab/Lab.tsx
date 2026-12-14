@@ -250,7 +250,7 @@ function DirectoryExample({ surface }: { surface: PresentationSurface }) {
   const [checked, setChecked] = useState<string[]>([]);
   const [savedOpen, setSavedOpen] = useState(false);
   const [state, setState] = useState("ready");
-  const trigger = useRef<HTMLButtonElement | null>(null);
+  const trigger = useRef<HTMLAnchorElement | null>(null);
   const fallback = useRef<HTMLDivElement | null>(null);
   const title =
     surface === "seed_lots"
@@ -314,8 +314,8 @@ function DirectoryExample({ surface }: { surface: PresentationSurface }) {
           value ? [...c, r.key] : c.filter((k) => k !== r.key),
         );
       },
-      onPreview: (button: HTMLButtonElement) => {
-        trigger.current = button;
+      onPreview: (element: HTMLElement) => {
+        if (element instanceof HTMLAnchorElement) trigger.current = element;
         setSelected(r.key);
       },
       previewRef: selected === r.key ? trigger : undefined,

@@ -12,6 +12,7 @@ import { AuthContext, type AuthContextValue } from "../auth/context";
 import { acquireTestAuth } from "../test/auth";
 import { SupplierScreen } from "./SupplierScreen";
 import { browserBack } from "../test/history";
+import { recordRouteProps, useHashRoute } from "../test/hashRoute";
 
 function requestUrl(input: RequestInfo | URL): string {
   return typeof input === "string"
@@ -77,6 +78,19 @@ function mount(props: Parameters<typeof SupplierScreen>[0] = {}) {
     </AuthContext.Provider>,
   );
 }
+function RoutedSuppliers() {
+  const hash = useHashRoute();
+  return <SupplierScreen {...recordRouteProps(hash, "suppliers")} />;
+}
+/** Mount the screen with App-like hash routing, so Edit can reach its `?tab=edit` route. */
+function mountRouted(hash: string) {
+  window.history.replaceState(null, "", hash);
+  return render(
+    <AuthContext.Provider value={auth}>
+      <RoutedSuppliers />
+    </AuthContext.Provider>,
+  );
+}
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -105,7 +119,7 @@ test("Supplier directory uses protected thumbnails, neutral absence and direct r
   });
   const user = userEvent.setup();
   mount();
-  const row = await screen.findByRole("button", { name: "Review nursery" });
+  const row = await screen.findByRole("link", { name: "Review nursery" });
   const record = row.closest("li");
   if (!record) throw new Error("Expected a directory record");
   expect(
@@ -142,7 +156,7 @@ test("reference-only Supplier primary does not contact its external host", async
     ]),
   );
   mount();
-  await screen.findByRole("button", { name: "Open details Review nursery" });
+  await screen.findByRole("link", { name: /Review nursery/ });
   expect(
     screen.queryByRole("img", {
       name: /Primary photo|Source primary photo|Cover/,
@@ -293,13 +307,20 @@ test("Direct edit URL opens the editor from the loaded detail while directory is
   const user = userEvent.setup();
   mount({ initialId: id, initialTab: "edit" });
   await screen.findByDisplayValue("Review nursery");
+  const dialog = screen.getByRole("dialog", { name: "Edit Review nursery" });
   expect(
-    screen.queryByRole("dialog", { name: /Edit / }),
-  ).not.toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText("Name"), {
+    screen.getByRole("heading", {
+      level: 1,
+      name: "Review nursery",
+      hidden: true,
+    }),
+  ).toBeInTheDocument();
+  fireEvent.change(within(dialog).getByLabelText("Name"), {
     target: { value: "Corrected nursery" },
   });
-  await user.click(screen.getByRole("button", { name: "Save supplier" }));
+  await user.click(
+    within(dialog).getByRole("button", { name: "Save supplier" }),
+  );
   await waitFor(() => {
     expect(fetch).toHaveBeenCalledWith(
       `/api/v1/suppliers/${id}`,
@@ -391,7 +412,7 @@ test("New supplier uses the full-width creation panel and saves a new record", a
     kind: "seller",
   });
   expect(
-    await screen.findByRole("button", { name: "New nursery" }),
+    await screen.findByRole("link", { name: "New nursery" }),
   ).toBeVisible();
 });
 
@@ -454,10 +475,9 @@ test("Supplier direct Edit opens a modal, saves with PUT and returns focus", asy
       return Promise.resolve(json([current]));
     });
   const user = userEvent.setup();
-  window.location.hash = "#/suppliers";
-  mount();
+  mountRouted(`#/suppliers/${id}`);
   const trigger = await screen.findByRole("button", {
-    name: "Edit Review nursery",
+    name: "Edit supplier",
   });
   await user.click(trigger);
   expect(window.location.hash).toBe(`#/suppliers/${id}?tab=edit`);
@@ -491,14 +511,14 @@ test("Supplier direct Edit opens a modal, saves with PUT and returns focus", asy
     name: "Corrected nursery",
   });
   expect(
-    screen.getByRole("button", { name: "Corrected nursery" }),
+    screen.getByRole("heading", { level: 1, name: "Corrected nursery" }),
   ).toBeVisible();
   await waitFor(() => {
-    expect(window.location.hash).toBe("#/suppliers");
+    expect(window.location.hash).toBe(`#/suppliers/${id}`);
   });
   await waitFor(() => {
     expect(
-      screen.getByRole("button", { name: "Edit Corrected nursery" }),
+      screen.getByRole("heading", { level: 1, name: "Corrected nursery" }),
     ).toHaveFocus();
   });
 });
@@ -521,11 +541,9 @@ test("Contextual edit guards dirty dismissal, closes on outside click and Escape
     );
   });
   const user = userEvent.setup();
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-  window.location.hash = "#/suppliers";
-  mount();
+  mountRouted(`#/suppliers/${id}`);
   const trigger = await screen.findByRole("button", {
-    name: "Edit Review nursery",
+    name: "Edit supplier",
   });
   await user.click(trigger);
   let dialog = screen.getByRole("dialog", { name: "Edit Review nursery" });
@@ -533,25 +551,33 @@ test("Contextual edit guards dirty dismissal, closes on outside click and Escape
     target: { value: "Draft nursery" },
   });
   await user.keyboard("{Escape}");
-  expect(confirm).toHaveBeenCalledWith("Discard unsaved supplier changes?");
+  const discard = screen.getByRole("dialog", {
+    name: "Discard unsaved supplier changes?",
+  });
+  await user.click(
+    within(discard).getByRole("button", { name: "Continue editing" }),
+  );
   expect(
     screen.getByRole("dialog", { name: "Edit Review nursery" }),
   ).toBeInTheDocument();
+  expect(screen.getByDisplayValue("Draft nursery")).toBeInTheDocument();
 
-  confirm.mockReturnValue(true);
   await user.keyboard("{Escape}");
+  await user.click(
+    within(
+      screen.getByRole("dialog", { name: "Discard unsaved supplier changes?" }),
+    ).getByRole("button", { name: "Discard changes" }),
+  );
   await waitFor(() => {
     expect(
       screen.queryByRole("dialog", { name: /Edit / }),
     ).not.toBeInTheDocument();
   });
   await waitFor(() => {
-    expect(
-      screen.getByRole("button", { name: "Edit Review nursery" }),
-    ).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Edit supplier" })).toHaveFocus();
   });
 
-  await user.click(screen.getByRole("button", { name: "Edit Review nursery" }));
+  await user.click(screen.getByRole("button", { name: "Edit supplier" }));
   dialog = screen.getByRole("dialog", { name: "Edit Review nursery" });
   fireEvent.click(dialog, { clientX: 4, clientY: 4 });
   await waitFor(() => {
@@ -588,7 +614,7 @@ test("Supplier Details and Back preserve canonical search and gallery history", 
   window.history.replaceState({ review: true }, "", "#/suppliers?q=Review");
   const user = userEvent.setup();
   mount();
-  await screen.findByRole("button", { name: "Review nursery" });
+  await screen.findByRole("link", { name: "Review nursery" });
   expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
   const listCalls = fetch.mock.calls.filter(
     ([input]) => requestUrl(input) === "/api/v1/suppliers",
@@ -604,7 +630,7 @@ test("Supplier Details and Back preserve canonical search and gallery history", 
       ([input]) => requestUrl(input) === "/api/v1/suppliers",
     ),
   ).toHaveLength(listCalls);
-  await user.click(screen.getByRole("button", { name: "Review nursery" }));
+  await user.click(screen.getByRole("link", { name: "Review nursery" }));
   expect(window.location.hash).toBe(`#/suppliers/${id}`);
   await browserBack();
   expect(window.location.hash).toBe("#/suppliers?q=Review&view=gallery");
@@ -614,27 +640,36 @@ test("Supplier Details and Back preserve canonical search and gallery history", 
   window.localStorage.removeItem("florabase.directory-view.v1.suppliers");
 });
 
-test("Supplier row Edit retains contextual guard and returns to its own action", async () => {
-  vi.spyOn(globalThis, "fetch").mockResolvedValue(json([supplier]));
-  window.history.replaceState(null, "", "#/suppliers?view=list");
+test("Supplier rows expose no Edit action; detail Edit Cancel returns to its own action", async () => {
+  vi.spyOn(globalThis, "fetch").mockImplementation((input) =>
+    Promise.resolve(
+      json(
+        requestUrl(input) === "/api/v1/suppliers"
+          ? [supplier]
+          : {
+              ...supplier,
+              seed_lots: [],
+              plants: [],
+              plant_groups: [],
+              recent_acquisitions: [],
+            },
+      ),
+    ),
+  );
   const user = userEvent.setup();
-  mount();
-
-  const edit = await screen.findByRole("button", {
-    name: "Edit Review nursery",
-  });
+  mountRouted("#/suppliers?view=list");
+  await user.click(await screen.findByRole("link", { name: "Review nursery" }));
+  expect(
+    screen.queryByRole("button", { name: /^Edit Review nursery/ }),
+  ).not.toBeInTheDocument();
+  const edit = await screen.findByRole("button", { name: "Edit supplier" });
   await user.click(edit);
   const editor = screen.getByRole("dialog", { name: "Edit Review nursery" });
-  expect(
-    screen.queryByRole("complementary", { name: "Supplier inspection" }),
-  ).not.toBeInTheDocument();
   await user.click(within(editor).getByRole("button", { name: "Cancel" }));
   await waitFor(() => {
-    expect(
-      screen.getByRole("button", { name: "Edit Review nursery" }),
-    ).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Edit supplier" })).toHaveFocus();
   });
-  expect(window.location.hash).toBe("#/suppliers?view=list");
+  expect(window.location.hash).toBe(`#/suppliers/${id}`);
 });
 
 test("Supplier row and direct Details command navigate without a preview or creation menu", async () => {
@@ -642,21 +677,16 @@ test("Supplier row and direct Details command navigate without a preview or crea
   const user = userEvent.setup();
   mount();
   const row = (
-    await screen.findByRole("button", { name: "Review nursery" })
+    await screen.findByRole("link", { name: "Review nursery" })
   ).closest("li");
   if (!row) throw new Error("Expected a directory row");
-  const actions = within(row).getByRole("group", {
-    name: "Actions for Review nursery",
-  });
-  expect(within(actions).getAllByRole("button")).toHaveLength(2);
+  expect(within(row).queryByRole("button")).not.toBeInTheDocument();
   expect(within(row).getByText("Active", { exact: true })).toBeVisible();
   expect(row.querySelector('[data-icon="eye"]')).not.toBeInTheDocument();
   await user.click(within(row).getByText("Review nursery", { exact: true }));
   expect(window.location.hash).toBe(`#/suppliers/${id}`);
   await browserBack();
-  await user.click(
-    within(row).getByRole("button", { name: "Open details Review nursery" }),
-  );
+  await user.click(within(row).getByRole("link", { name: /Review nursery/ }));
   expect(window.location.hash).toBe(`#/suppliers/${id}`);
   expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
 });
@@ -689,7 +719,7 @@ test("Supplier Details focuses its title and reconnects focus to the returning r
     );
   });
   const { rerender } = mount();
-  const row = await screen.findByRole("button", { name: supplier.name });
+  const row = await screen.findByRole("link", { name: supplier.name });
   await userEvent.setup().click(row);
   rerender(
     <AuthContext.Provider value={auth}>
@@ -705,7 +735,7 @@ test("Supplier Details focuses its title and reconnects focus to the returning r
     </AuthContext.Provider>,
   );
   await waitFor(() => {
-    expect(screen.getByRole("button", { name: supplier.name })).toHaveFocus();
+    expect(screen.getByRole("link", { name: supplier.name })).toHaveFocus();
   });
 });
 

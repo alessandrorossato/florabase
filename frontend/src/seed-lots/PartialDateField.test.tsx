@@ -35,9 +35,8 @@ test.each([false, true])(
     const user = userEvent.setup();
     render(<Example hidePrecisionLabel={hidePrecisionLabel} />);
     const group = screen.getByRole("group", { name: "Acquired" });
-    const precision = within(group).getByLabelText<HTMLSelectElement>(
-      hidePrecisionLabel ? "Acquired precision" : "Precision",
-    );
+    const precision =
+      within(group).getByLabelText<HTMLSelectElement>("Acquired precision");
     expect(precision.labels[0].classList.contains("sr-only")).toBe(
       hidePrecisionLabel,
     );
@@ -102,7 +101,7 @@ test("no part is invented: precision changes keep typed parts, drop unneeded one
   const user = userEvent.setup();
   const changes: (PartialDate | null)[] = [];
   render(<Spied initial={null} onChange={(value) => changes.push(value)} />);
-  const precision = screen.getByLabelText("Precision");
+  const precision = screen.getByLabelText("Acquired precision");
   await user.selectOptions(precision, "month");
   expect(screen.getByLabelText("Year")).toHaveValue(null);
   expect(screen.getByLabelText("Month")).toHaveValue(null);
@@ -152,7 +151,7 @@ test("year precision alone emits only a year", async () => {
   const user = userEvent.setup();
   const changes: (PartialDate | null)[] = [];
   render(<Spied initial={null} onChange={(value) => changes.push(value)} />);
-  await user.selectOptions(screen.getByLabelText("Precision"), "year");
+  await user.selectOptions(screen.getByLabelText("Acquired precision"), "year");
   expect(screen.queryByLabelText("Month")).not.toBeInTheDocument();
   await user.type(screen.getByLabelText("Year"), "1987");
   expect(changes.at(-1)).toEqual({ precision: "year", year: 1987 });
@@ -171,7 +170,7 @@ test.each([
     render(
       <Spied initial={stored} onChange={(value) => changes.push(value)} />,
     );
-    expect(screen.getByLabelText("Precision")).toHaveValue(
+    expect(screen.getByLabelText("Acquired precision")).toHaveValue(
       stored?.precision ?? "",
     );
     const inputs = screen.queryAllByRole("spinbutton");
@@ -190,7 +189,7 @@ test("an incomplete draft blocks native submission; noValidate forms find it", a
   const form = screen.getByRole("form", { name: "Date form" });
   expect(form).toBeValid();
   expect(invalidDateControls(form as HTMLFormElement)).toEqual([]);
-  await user.selectOptions(screen.getByLabelText("Precision"), "day");
+  await user.selectOptions(screen.getByLabelText("Acquired precision"), "day");
   await user.type(screen.getByLabelText("Year"), "2024");
   expect(form).toBeInvalid();
   const [control] = invalidDateControls(form as HTMLFormElement);
@@ -198,6 +197,33 @@ test("an incomplete draft blocks native submission; noValidate forms find it", a
   expect(control.validationMessage).toBe(
     "Acquired is incomplete: enter a valid month (1–12), or change its precision.",
   );
-  await user.selectOptions(screen.getByLabelText("Precision"), "");
+  await user.selectOptions(screen.getByLabelText("Acquired precision"), "");
   expect(form).toBeValid();
+});
+
+test("multiple visible PartialDateFields expose unique accessible precision labels", () => {
+  render(
+    <>
+      <PartialDateField
+        id="harvest"
+        label="Harvest date"
+        value={null}
+        onChange={() => undefined}
+        disabled={false}
+      />
+      <PartialDateField
+        id="viability"
+        label="Viability test date"
+        value={null}
+        onChange={() => undefined}
+        disabled={false}
+      />
+    </>,
+  );
+  expect(
+    screen.getByRole("combobox", { name: "Harvest date precision" }),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("combobox", { name: "Viability test date precision" }),
+  ).toBeVisible();
 });

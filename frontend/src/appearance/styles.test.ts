@@ -1,4 +1,5 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { expect, test } from "vitest";
 
 const tokens = readFileSync("src/styles/tokens.css", "utf8");
@@ -357,5 +358,53 @@ test("directory sort select aligns vertically with sibling toolbar controls at d
   );
   expect(systemCss).not.toMatch(
     /\.page-header--directory\s+\.directory-sort\s*\{[^}]*flex:\s*1 1 100%;/,
+  );
+});
+
+function walkCssFiles(rootDir: string): string[] {
+  const results: string[] = [];
+  for (const entry of readdirSync(rootDir, { withFileTypes: true })) {
+    const full = path.join(rootDir, entry.name);
+    if (entry.isDirectory()) results.push(...walkCssFiles(full));
+    else if (entry.isFile() && entry.name.endsWith(".css")) results.push(full);
+  }
+  return results;
+}
+
+test("shipped CSS contains no legacy Georgia declarations or clamp(3rem, 10vw, 5.5rem) h1 rule", () => {
+  const cssFiles = walkCssFiles("src");
+  expect(cssFiles.length).toBeGreaterThan(0);
+  for (const file of cssFiles) {
+    const content = readFileSync(file, "utf8");
+    expect(content, `${file} must not declare the legacy h1 clamp`).not.toMatch(
+      /clamp\(\s*3rem\s*,\s*10vw\s*,\s*5\.5rem\s*\)/,
+    );
+    if (file === path.join("src", "styles", "tokens.css")) {
+      const nonBotanicalLines = content
+        .split("\n")
+        .filter((line) => !line.includes("--font-botanical:"))
+        .join("\n");
+      expect(
+        nonBotanicalLines,
+        `${file} may only mention Georgia inside --font-botanical`,
+      ).not.toMatch(/\bGeorgia\b/);
+    } else {
+      expect(content, `${file} must not hardcode Georgia`).not.toMatch(
+        /\bGeorgia\b/,
+      );
+    }
+  }
+});
+
+test("task dialog legends use the field-label style and h3 stays smaller than dialog title h2", () => {
+  const normalizationCss = readFileSync("src/styles/normalization.css", "utf8");
+  expect(normalizationCss).toMatch(
+    /\.task-dialog\s+h3\s*\{[^}]*font:\s*var\(--type-h3\);/,
+  );
+  expect(normalizationCss).toMatch(
+    /\.task-dialog\s+h4,\s*\.task-dialog\s+legend\s*\{[^}]*font:\s*var\(--type-strong\);/,
+  );
+  expect(normalizationCss).not.toMatch(
+    /\.task-dialog\s+:is\(h3,\s*h4\),\s*\.task-dialog\s+legend\s*\{[^}]*--type-h2/,
   );
 });

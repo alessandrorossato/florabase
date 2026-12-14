@@ -927,7 +927,9 @@ test("target pages remain bounded and preserve selection while server search res
   await within(group).findByText("51 matching records");
   const picker = within(group).getByRole("combobox", { name: "Target record" });
   await user.click(picker);
-  await user.click(within(group).getByRole("button", { name: "Basil" }));
+  await user.click(
+    within(screen.getByRole("dialog")).getByRole("option", { name: "Basil" }),
+  );
   const nav = within(group).getByRole("navigation", {
     name: "Target record pages",
   });

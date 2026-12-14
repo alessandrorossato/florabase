@@ -135,6 +135,7 @@ recommendation and await an explicit ruling.
 | FN-02 | Sorting in the Seeds, Sowings and Plants directories | |
 | FN-03 | Watering and feeding Journal kinds | Delivered with `CARE-BULK-001` (migration `20261125_0049_event_care_kinds.py`; evidence in [`care-bulk-001.md`](evidence/care-bulk-001.md)) |
 | FN-04 | Searchable pickers for large reference lists | |
+| UI-POLISH-009 | Production feedback and UI audit quick wins: link rows, Edit in a dialog from the detail page, no native confirm dialogs, empty states with actions, list default for Plants and Identities, picker, dialog, popover and layout polish | Registered 2026-12-14 (proposed `best-effort`; three UI slices, no migration) |
 | UI-TOKENS-001 | Resolve undeclared CSS custom properties to semantic tokens, fix Field capture dark-theme contrast, and add a guard test | Registered 2026-12-13 (proposed `best-effort`) |
 | MAPS-DISTRIBUTION-002 | Saved regional GBIF density grid per taxon replacing the raster tile proxy and cache | Registered 2026-12-14 (proposed `best-effort`); [ADR 0025](../decisions/0025-species-distribution-density-grid.md) |
 | FN-07 | PWA installation verified on physical devices | Otherwise labelled experimental |
@@ -328,6 +329,7 @@ functional batch, with these requirements:
 | 2026-12-13 | ENRICHMENT-007 | Proposed class `best-effort`: adds the cross-identity Enrichment page under Explore with server-paginated per-source status overview, chunked owner-only bulk execution with progress and cancel, and a To review tab with Taxonomy links and Commons photo actions. | Closes the quick-add/CSV-import enrichment gap (operator decision 2026-12-12, batch 17d2) | Proposed (awaiting operator confirmation) |
 | 2026-12-13 | RELEASE-SEMVER-001 | Proposed class `best-effort`: generalizes release tooling SemVer validation and ordering to `MAJOR.MINOR.PATCH(-rc.N)?` after 1.0, adds `mobile/package.json` to `inputs()` cross-checks, and adds the idempotent `set-version` subcommand and `make release-set-version` target. | Prevents release-critical tooling edits on the first post-1.0 hotfix and removes hand-editing drift across all 9 version surfaces (org audit 2026-12-08, batch 17e) | Proposed (awaiting operator confirmation) |
 | 2026-12-13 | ENTRY-FLOW-001 | Added with class `best-effort`: unified event-oriented `+ Record` entry flow (`#/record`) with atomic `POST /api/v1/entry/acquire`, removing duplicate creation menus and folding in UX-02, UX-10, UX-12, UX-15, UX-23 and tag-pinned Help/export docs links. | Unified single-entry recording UX alongside `MOBILE-UX-001` slice d (batch 17e) | Proposed (awaiting operator confirmation) |
+| 2026-12-14 | UI-POLISH-009 | Proposed class `best-effort`: production feedback and UI audit quick wins delivered in three UI slices (lists and edit dialog, forms and pickers, layouts); no migration. | Production feedback and UI audit (A1-A10, batch 17f) | Proposed (awaiting operator confirmation) |
 
 ## History
 

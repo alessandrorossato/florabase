@@ -1,12 +1,14 @@
 import { useId, useState, type ReactNode, type SyntheticEvent } from "react";
 import type { components } from "../../api/schema";
 import type { BotanicalIdentityResponse } from "../../botanical-identities/api";
+import { botanicalIdentityChoice } from "../../botanical-identities/names";
 import {
   FormActions,
   FormSection,
   PageHeader,
 } from "../../components/ReferenceUI";
 import { ErrorState, LoadingState, Page } from "../../components/WorkspaceUI";
+import { useUnsavedChangesGuard } from "../../components/useUnsavedChangesGuard";
 import {
   closeCollectionPage,
   setRecordRoute,
@@ -759,11 +761,7 @@ export function LotFields({
             disabled={disabled || identities.state !== "ready"}
             choices={
               identities.state === "ready"
-                ? identities.value.map((item) => ({
-                    id: item.id,
-                    label: item.display_label,
-                    scientificName: item.scientific_name,
-                  }))
+                ? identities.value.map((item) => botanicalIdentityChoice(item))
                 : []
             }
             onChange={(value) => {
@@ -828,6 +826,9 @@ export function CuttingForm({
   sourceId?: string;
   sourceType?: "plant" | "plant_group";
 }) {
+  const unsavedGuard = useUnsavedChangesGuard({
+    title: t("cuttingForm.leaveThisFormAndDiscard"),
+  });
   const [lot, setLot] = useState<LotWrite>({
     botanical_identity_id: identityId,
     material_type: "stem_cutting",
@@ -1000,8 +1001,9 @@ export function CuttingForm({
             type="button"
             disabled={pending}
             onClick={() => {
-              if (window.confirm(t("cuttingForm.leaveThisFormAndDiscard")))
+              unsavedGuard.confirm(true, () => {
                 closeCollectionPage("#/cuttings");
+              });
             }}
           >
             {t("cuttingForm.cancel")}
@@ -1011,6 +1013,7 @@ export function CuttingForm({
           </button>
         </FormActions>
       </form>
+      {unsavedGuard.dialog}
     </Page>
   );
 }

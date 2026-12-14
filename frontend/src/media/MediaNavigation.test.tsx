@@ -89,7 +89,7 @@ test("real App remounts preserve Media filters/page, breadcrumb focus, Back/Forw
   const view = render(<App />);
   await screen.findByRole("complementary", { name: "Application sidebar" });
   await vi.dynamicImportSettled();
-  let card = await screen.findByRole("button", {
+  let card = await screen.findByRole("link", {
     name: /Navigation photograph/,
   });
   await user.click(card);
@@ -113,7 +113,7 @@ test("real App remounts preserve Media filters/page, breadcrumb focus, Back/Forw
       { name: "Media" },
     ),
   );
-  card = await screen.findByRole("button", { name: /Navigation photograph/ });
+  card = await screen.findByRole("link", { name: /Navigation photograph/ });
   await waitFor(() => {
     expect(card).toHaveFocus();
   });
@@ -130,7 +130,7 @@ test("real App remounts preserve Media filters/page, breadcrumb focus, Back/Forw
   act(() => {
     window.history.forward();
   });
-  card = await screen.findByRole("button", { name: /Navigation photograph/ });
+  card = await screen.findByRole("link", { name: /Navigation photograph/ });
   await waitFor(() => {
     expect(card).toHaveFocus();
   });
@@ -139,7 +139,7 @@ test("real App remounts preserve Media filters/page, breadcrumb focus, Back/Forw
   render(<App />);
   await screen.findByRole("complementary", { name: "Application sidebar" });
   await vi.dynamicImportSettled();
-  card = await screen.findByRole("button", { name: /Navigation photograph/ });
+  card = await screen.findByRole("link", { name: /Navigation photograph/ });
   await waitFor(() => {
     expect(card).toHaveFocus();
   });

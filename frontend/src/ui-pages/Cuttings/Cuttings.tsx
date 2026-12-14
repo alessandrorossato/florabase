@@ -8,7 +8,6 @@ import {
   DirectoryRow,
   DirectoryRecordContent,
   DirectoryTrigger,
-  DirectoryRecordActions,
   DirectoryViewSwitcher,
 } from "../../components/DirectoryPage";
 import {
@@ -21,7 +20,11 @@ import type { DirectorySort } from "../../components/directorySort";
 import { PageHeader } from "../../components/ReferenceUI";
 import { Icon } from "../../components/Icon";
 import { DirectoryResults } from "../../components/DirectoryResults";
-import { setRecordRoute } from "../../components/recordNavigation";
+import {
+  isPlainLinkClick,
+  setRecordRoute,
+} from "../../components/recordNavigation";
+import { componentsCatalog } from "../../i18n/catalogs/components";
 import {
   EmptyState,
   ErrorState,
@@ -54,6 +57,7 @@ import {
 import { getT } from "../../i18n";
 import { cuttingsCatalog } from "../../i18n/catalogs/cuttings";
 const t = getT(cuttingsCatalog);
+const tComponents = getT(componentsCatalog);
 
 type Filter =
   | "lifecycle"
@@ -76,6 +80,7 @@ export function Cuttings({
   route,
   id,
   tab,
+  action,
   identityId,
   sourceId,
   sourceType,
@@ -83,6 +88,7 @@ export function Cuttings({
   route?: string;
   id?: string;
   tab?: string;
+  action?: string;
   identityId?: string;
   sourceId?: string;
   sourceType?: "plant" | "plant_group";
@@ -100,9 +106,25 @@ export function Cuttings({
       />
     );
   if (route === "lots" && id)
-    return <LotPage key={id} id={id} token={token} initialTab={tab} />;
+    return (
+      <LotPage
+        key={id}
+        id={id}
+        token={token}
+        initialTab={tab}
+        initialEdit={action === "edit"}
+      />
+    );
   if (route === "attempts" && id)
-    return <AttemptPage key={id} id={id} token={token} initialTab={tab} />;
+    return (
+      <AttemptPage
+        key={id}
+        id={id}
+        token={token}
+        initialTab={tab}
+        initialEdit={action === "edit"}
+      />
+    );
   return <CuttingsDirectory sourceId={sourceId} sourceType={sourceType} />;
 }
 
@@ -379,7 +401,29 @@ function CuttingsDirectory({
           )}
           {data.state === "ready" &&
             (rows.length === 0 ? (
-              <EmptyState>
+              <EmptyState
+                action={
+                  hasFilters
+                    ? {
+                        label: tComponents("workspaceUI.clearSearchAndFilters"),
+                        onClick: () => {
+                          directory.replace({
+                            ...defaults.cuttings,
+                            record_type: surface,
+                            sort,
+                          });
+                          setOffset(0);
+                        },
+                      }
+                    : {
+                        label: t("cuttings.addFirstCutting"),
+                        variant: "primary",
+                        href: sourceId
+                          ? `#/cuttings/new?sourceType=${sourceType ?? "plant"}&source=${encodeURIComponent(sourceId)}`
+                          : "#/cuttings/new",
+                      }
+                }
+              >
                 {hasFilters
                   ? t("cuttings.noCuttingRecordsMatchThese")
                   : surface === "lots"
@@ -415,6 +459,15 @@ function CuttingsDirectory({
                     const choice = bulkChoices.find(
                       (candidate) => candidate.id === item.id,
                     );
+                    const href = `#/cuttings/${surface}/${item.id}`;
+                    const content = (
+                      <DirectoryRecordContent
+                        visual={<Icon name="cutting" />}
+                        name={label(item)}
+                        secondary={detail(item)}
+                        status={<LifecycleStatus state={item.lifecycle} />}
+                      />
+                    );
                     return (
                       <Item
                         key={item.id}
@@ -430,33 +483,27 @@ function CuttingsDirectory({
                         {choice && (
                           <BulkCheckbox selection={bulk} choice={choice} />
                         )}
-                        <DirectoryTrigger
-                          onClick={(event) => {
-                            if (choice && bulk.recordClick(event, choice))
-                              return;
-                            setRecordRoute(`#/cuttings/${surface}/${item.id}`);
-                          }}
-                        >
-                          <DirectoryRecordContent
-                            visual={<Icon name="cutting" />}
-                            name={label(item)}
-                            secondary={detail(item)}
-                            status={<LifecycleStatus state={item.lifecycle} />}
-                          />
-                        </DirectoryTrigger>
-                        <DirectoryRecordActions
-                          label={label(item)}
-                          onDetails={() => {
-                            window.location.assign(
-                              `#/cuttings/${surface}/${item.id}`,
-                            );
-                          }}
-                          onEdit={() => {
-                            window.location.assign(
-                              `#/cuttings/${surface}/${item.id}?action=edit`,
-                            );
-                          }}
-                        />
+                        {choice && bulk.active ? (
+                          <DirectoryTrigger
+                            aria-pressed={bulk.checked(choice)}
+                            onClick={(event) => {
+                              bulk.recordClick(event, choice);
+                            }}
+                          >
+                            {content}
+                          </DirectoryTrigger>
+                        ) : (
+                          <DirectoryTrigger
+                            href={href}
+                            onClick={(event) => {
+                              if (!isPlainLinkClick(event)) return;
+                              event.preventDefault();
+                              setRecordRoute(href);
+                            }}
+                          >
+                            {content}
+                          </DirectoryTrigger>
+                        )}
                       </Item>
                     );
                   })}

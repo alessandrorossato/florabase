@@ -1,4 +1,5 @@
 import "../components/collection-page.css";
+import { botanicalIdentityChoice } from "../botanical-identities/names";
 import { ReferencePicker } from "../seed-lots/ReferencePicker";
 import {
   closeCollectionPage,
@@ -422,11 +423,9 @@ export function SowingDescendantWizard({
                     help={t(
                       "sowingDescendantWizard.preselectedFromTheSowingAnother",
                     )}
-                    choices={identities.map((identity) => ({
-                      id: identity.id,
-                      label: identity.display_label,
-                      scientificName: identity.scientific_name,
-                    }))}
+                    choices={identities.map((identity) =>
+                      botanicalIdentityChoice(identity),
+                    )}
                     value={identityId}
                     onChange={setIdentityId}
                     onCreate={(query) => {

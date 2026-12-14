@@ -22,6 +22,7 @@ import {
 import { PasswordChangeContext, useAuth } from "../auth/context";
 import { isNativeBearerTransport } from "../auth/transport";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { useUnsavedChangesGuard } from "../components/useUnsavedChangesGuard";
 import { FieldLabel } from "../components/FieldLabel";
 import { PageHeader } from "../components/ReferenceUI";
 import { Page } from "../components/WorkspaceUI";
@@ -119,7 +120,7 @@ export function AccountScreen({
   registerFormDeparture,
   clearFormChanged,
 }: {
-  registerFormDeparture: (guard: () => boolean) => () => void;
+  registerFormDeparture: (guard: (proceed: () => void) => void) => () => void;
   clearFormChanged: () => void;
 }) {
   const { state, capability, sessionExpired } = useAuth();
@@ -181,20 +182,23 @@ export function AccountScreen({
       controller.abort();
     };
   }, [capability, devicesReload, isAuthenticated, sessionExpired]);
-  const canLeave = useCallback(() => {
-    if (submitting.current) return false;
-    if (
-      dirty.current &&
-      !window.confirm(t("accountScreen.discardTheEnteredPasswords"))
-    )
-      return false;
-    dirty.current = false;
-    clearFormChanged();
-    return true;
-  }, [clearFormChanged]);
+  const unsavedGuard = useUnsavedChangesGuard({
+    title: t("accountScreen.discardTheEnteredPasswords"),
+  });
+  const requestLeave = useCallback(
+    (proceed: () => void) => {
+      if (submitting.current) return;
+      unsavedGuard.confirm(dirty.current, () => {
+        dirty.current = false;
+        clearFormChanged();
+        proceed();
+      });
+    },
+    [clearFormChanged, unsavedGuard],
+  );
 
   useEffect(() => {
-    const unregister = registerFormDeparture(canLeave);
+    const unregister = registerFormDeparture(requestLeave);
     const navigation = (window as Window & { navigation?: BrowserNavigation })
       .navigation;
     const sourceHash = window.location.hash;
@@ -210,7 +214,19 @@ export function AccountScreen({
         new URL(next.destination.url).hash === sourceHash
       )
         return;
-      if (!canLeave()) event.preventDefault();
+      if (submitting.current) {
+        event.preventDefault();
+        return;
+      }
+      if (!dirty.current) {
+        clearFormChanged();
+        return;
+      }
+      event.preventDefault();
+      const targetHash = new URL(next.destination.url).hash;
+      requestLeave(() => {
+        window.location.hash = targetHash;
+      });
     }
     function guardTraversal(event: Event) {
       if (isRecordTaskNavigation(event)) return;
@@ -218,7 +234,11 @@ export function AccountScreen({
         restoring = false;
         return;
       }
-      if (!restoring && canLeave()) return;
+      if (!restoring && !submitting.current && !dirty.current) {
+        clearFormChanged();
+        return;
+      }
+      const targetHash = window.location.hash;
       event.stopImmediatePropagation();
       if (restoring) return;
       const index = navigation?.currentEntry?.index;
@@ -232,6 +252,11 @@ export function AccountScreen({
       } else {
         window.history.replaceState(window.history.state, "", sourceHash);
       }
+      if (!submitting.current && dirty.current) {
+        requestLeave(() => {
+          window.location.hash = targetHash;
+        });
+      }
     }
     navigation?.addEventListener("navigate", nativeNavigation);
     window.addEventListener("popstate", guardTraversal, true);
@@ -243,7 +268,7 @@ export function AccountScreen({
       window.removeEventListener("popstate", guardTraversal, true);
       window.removeEventListener("hashchange", guardTraversal, true);
     };
-  }, [canLeave, clearFormChanged, registerFormDeparture]);
+  }, [clearFormChanged, registerFormDeparture, requestLeave]);
 
   const [hasInput, setHasInput] = useState(false);
   const pending = passwordChange?.pending ?? false;
@@ -615,6 +640,7 @@ export function AccountScreen({
             }}
           />
         )}
+        {unsavedGuard.dialog}
       </div>
     </Page>
   );

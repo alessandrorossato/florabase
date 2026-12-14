@@ -31,6 +31,8 @@ import { answerForSource } from "../../acquisitions/provenance";
 import { setRecordRoute } from "../../components/recordNavigation";
 import { FormActions, FormSection } from "../../components/ReferenceUI";
 import { TaskDialog } from "../../components/TaskDialog";
+import { useEditRoute } from "../../components/useEditRoute";
+import { useUnsavedChangesGuard } from "../../components/useUnsavedChangesGuard";
 import {
   ErrorState,
   LifecycleStatus,
@@ -232,10 +234,14 @@ function clearEditRequest() {
 }
 
 function editRequested() {
+  const [pathname, query = ""] = window.location.hash
+    .replace(/^#/, "")
+    .split("?", 2);
+  const params = new URLSearchParams(query);
   return (
-    new URLSearchParams(window.location.hash.split("?", 2)[1] ?? "").get(
-      "action",
-    ) === "edit"
+    params.get("action") === "edit" ||
+    params.get("tab") === "edit" ||
+    /^\/cuttings\/(lots|attempts)\/[^/]+\/edit$/.test(pathname)
   );
 }
 
@@ -251,25 +257,53 @@ export function LotPage({
   id,
   token,
   initialTab,
+  initialEdit = false,
 }: {
   id: string;
   token: string;
   initialTab?: string;
+  initialEdit?: boolean;
 }) {
   const { capability } = useAuth();
   const [data, retry] = useCuttingData<LotDetail>(`${lots}/${id}`, true);
-  // Directory rows open Edit through ?action=edit; ENTRY-FLOW-001 opens StartDialog via ?action=start-attempt.
+  // Edit routes (?action=edit, ?tab=edit, /edit) open the edit dialog over the detail page;
+  // ENTRY-FLOW-001 opens StartDialog via ?action=start-attempt.
   const [dialog, setDialog] = useState<
     "start" | "edit" | "reidentify" | "move" | "delete" | undefined
   >(() =>
-    editRequested() ? "edit" : startAttemptRequested() ? "start" : undefined,
+    initialEdit || editRequested()
+      ? "edit"
+      : startAttemptRequested()
+        ? "start"
+        : undefined,
   );
   useEffect(() => {
     clearActionRequest("start-attempt");
   }, []);
   const editTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const editDirtyRef = useRef(false);
+  const editBusyRef = useRef(false);
+  const unsavedGuard = useUnsavedChangesGuard({
+    title: t("cuttingDetails.discardUnsavedChanges"),
+  });
   const [identificationVersion, setIdentificationVersion] = useState(0);
   const lot = data.state === "ready" ? data.value : undefined;
+  const editRoute = useEditRoute({
+    canClose: () => !editBusyRef.current,
+    isDirty: () => editDirtyRef.current,
+    requestDiscard: (proceed, cancel) => {
+      unsavedGuard.confirm(true, proceed, { onCancel: cancel });
+    },
+    onDismiss: () => {
+      editDirtyRef.current = false;
+      clearEditRequest();
+      setDialog((current) => (current === "edit" ? undefined : current));
+    },
+    routeIsEdit: Boolean(
+      lot && dialog === "edit" && lot.lifecycle !== "reversed",
+    ),
+    detailHash: `#/cuttings/lots/${id}`,
+  });
   return (
     <Page titleId="cutting-lot-title" className="cuttings-record">
       {data.state === "loading" && (
@@ -296,7 +330,9 @@ export function LotPage({
           identificationVersion={identificationVersion}
           onEdit={(trigger) => {
             editTriggerRef.current = trigger;
+            editDirtyRef.current = false;
             setDialog("edit");
+            editRoute.open(`#/cuttings/lots/${id}?action=edit`);
           }}
           onStart={() => {
             setDialog("start");
@@ -341,21 +377,30 @@ export function LotPage({
           lifecycle={lot.lifecycle}
           token={token}
           returnFocusTo={editTriggerRef}
+          onDirtyChange={(dirty) => {
+            editDirtyRef.current = dirty;
+          }}
+          onBusyChange={(busy) => {
+            editBusyRef.current = busy;
+          }}
           onReidentify={() => {
-            clearEditRequest();
+            editRoute.close(true);
             setDialog("reidentify");
           }}
           onMove={() => {
-            clearEditRequest();
+            editRoute.close(true);
             setDialog("move");
           }}
           close={() => {
-            clearEditRequest();
-            setDialog(undefined);
+            editRoute.close();
+          }}
+          onSavedClose={() => {
+            editRoute.close(true);
           }}
           refresh={retry}
         />
       )}
+      {unsavedGuard.dialog}
       {lot && dialog === "reidentify" && lot.lifecycle !== "reversed" && (
         <ReidentifyDialog
           kind="vegetative_lot"
@@ -470,18 +515,6 @@ function LotRecord({
           },
         ]
       : []),
-    ...(lot.lifecycle !== "reversed"
-      ? [
-          {
-            id: "edit",
-            label: t("cuttingDetails.editVegetativeLot"),
-            icon: "edit" as const,
-            onSelect: (trigger: HTMLButtonElement | null) => {
-              onEdit(trigger);
-            },
-          },
-        ]
-      : []),
   ];
 
   const activityEntries: ActivityEntry[] = [
@@ -570,6 +603,14 @@ function LotRecord({
               {t("cuttingDetails.newAttempt")}
             </button>
           ) : undefined
+        }
+        editLabel={t("cuttingDetails.editVegetativeLot")}
+        onEdit={
+          lot.lifecycle !== "reversed"
+            ? (trigger) => {
+                onEdit(trigger);
+              }
+            : undefined
         }
         actions={menuActions}
         deleteAction={
@@ -923,6 +964,10 @@ function SaveDialog({
   label,
   onSave,
   close,
+  onSavedClose,
+  onDirtyChange,
+  onBusyChange,
+  externalDiscardGuard = false,
   returnFocusTo,
   children,
 }: {
@@ -930,78 +975,101 @@ function SaveDialog({
   label: string;
   onSave: () => Promise<void>;
   close: () => void;
+  onSavedClose?: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
+  onBusyChange?: (busy: boolean) => void;
+  externalDiscardGuard?: boolean;
   returnFocusTo?: RefObject<HTMLElement | null>;
   children: ReactNode;
 }) {
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState("");
+  const unsavedGuard = useUnsavedChangesGuard({
+    title: t("cuttingDetails.discardUnsavedChanges"),
+  });
+  const markDirty = () => {
+    setDirty(true);
+    onDirtyChange?.(true);
+  };
   function dismiss() {
-    if (
-      !busy &&
-      (!dirty || window.confirm(t("cuttingDetails.discardUnsavedChanges")))
-    )
+    if (busy) return;
+    if (externalDiscardGuard) {
       close();
+      return;
+    }
+    unsavedGuard.confirm(dirty, close);
   }
   return (
-    <TaskDialog title={title} returnFocusTo={returnFocusTo} onClose={dismiss}>
-      <h3>{title}</h3>
-      <form
-        onChange={() => {
-          setDirty(true);
-        }}
-        onKeyDownCapture={(event) => {
-          if (
-            event.key === "Enter" &&
-            event.target instanceof Element &&
-            event.target.matches('input[role="combobox"][aria-expanded="true"]')
-          )
-            setDirty(true);
-        }}
-        onClickCapture={(event) => {
-          if (
-            event.target instanceof Element &&
-            event.target.closest("[role='option']")
-          )
-            setDirty(true);
-        }}
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (busy) return;
-          setBusy(true);
-          setError("");
-          void onSave()
-            .then(close, (reason: unknown) => {
-              setError(cuttingError(reason));
-            })
-            .finally(() => {
-              setBusy(false);
-            });
-        }}
-      >
-        <FormActions>
-          <button
-            type="button"
-            className="button--secondary"
-            onClick={dismiss}
-            disabled={busy}
-          >
-            {t("cuttingDetails.cancel")}
-          </button>
-          <button type="submit" disabled={busy}>
-            {busy ? t("cuttingDetails.saving") : label}
-          </button>
-        </FormActions>
-        <fieldset disabled={busy} className="form-section">
-          {children}
-        </fieldset>
-        {error && (
-          <p role="alert" className="notice notice--error">
-            {error}
-          </p>
-        )}
-      </form>
-    </TaskDialog>
+    <>
+      <TaskDialog title={title} returnFocusTo={returnFocusTo} onClose={dismiss}>
+        <h3>{title}</h3>
+        <form
+          onChange={markDirty}
+          onKeyDownCapture={(event) => {
+            if (
+              event.key === "Enter" &&
+              event.target instanceof Element &&
+              event.target.matches(
+                'input[role="combobox"][aria-expanded="true"]',
+              )
+            )
+              markDirty();
+          }}
+          onClickCapture={(event) => {
+            if (
+              event.target instanceof Element &&
+              event.target.closest("[role='option']")
+            )
+              markDirty();
+          }}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (busy) return;
+            setBusy(true);
+            onBusyChange?.(true);
+            setError("");
+            void onSave()
+              .then(
+                () => {
+                  onDirtyChange?.(false);
+                  (onSavedClose ?? close)();
+                },
+                (reason: unknown) => {
+                  setError(cuttingError(reason));
+                },
+              )
+              .finally(() => {
+                setBusy(false);
+                onBusyChange?.(false);
+              });
+          }}
+        >
+          <FormActions>
+            <button
+              type="button"
+              className="button--secondary"
+              onClick={dismiss}
+              disabled={busy}
+            >
+              {t("cuttingDetails.cancel")}
+            </button>
+            <button type="submit" disabled={busy}>
+              {busy ? t("cuttingDetails.saving") : label}
+            </button>
+          </FormActions>
+          <fieldset disabled={busy} className="form-section">
+            {children}
+          </fieldset>
+          {error && (
+            <p role="alert" className="notice notice--error">
+              {error}
+            </p>
+          )}
+        </form>
+      </TaskDialog>
+      {unsavedGuard.dialog}
+    </>
   );
 }
 
@@ -1010,18 +1078,24 @@ function LotEditDialog({
   lifecycle,
   token,
   returnFocusTo,
+  onDirtyChange,
+  onBusyChange,
   onReidentify,
   onMove,
   close,
+  onSavedClose,
   refresh,
 }: {
   lot: Lot;
   lifecycle: Schema["VegetativeLotUpdate"]["lifecycle"];
   token: string;
   returnFocusTo?: RefObject<HTMLElement | null>;
+  onDirtyChange?: (dirty: boolean) => void;
+  onBusyChange?: (busy: boolean) => void;
   onReidentify: () => void;
   onMove: () => void;
   close: () => void;
+  onSavedClose?: () => void;
   refresh: () => void;
 }) {
   const saveCutting = useSaveCutting(token);
@@ -1055,7 +1129,11 @@ function LotEditDialog({
       title={t("cuttingDetails.editVegetativeLot")}
       label={t("cuttingDetails.saveLot")}
       returnFocusTo={returnFocusTo}
+      onDirtyChange={onDirtyChange}
+      onBusyChange={onBusyChange}
+      externalDiscardGuard
       close={close}
+      onSavedClose={onSavedClose}
       onSave={async () => {
         const payload: Schema["VegetativeLotUpdate"] = {
           ...details,
@@ -1380,12 +1458,20 @@ function EstablishDialog({
 function AttemptEditDialog({
   attempt,
   token,
+  returnFocusTo,
+  onDirtyChange,
+  onBusyChange,
   close,
+  onSavedClose,
   refresh,
 }: {
   attempt: AttemptDetail;
   token: string;
+  returnFocusTo?: RefObject<HTMLElement | null>;
+  onDirtyChange?: (dirty: boolean) => void;
+  onBusyChange?: (busy: boolean) => void;
   close: () => void;
+  onSavedClose?: () => void;
   refresh: () => void;
 }) {
   const saveCutting = useSaveCutting(token);
@@ -1411,7 +1497,12 @@ function AttemptEditDialog({
     <SaveDialog
       title={t("cuttingDetails.editRootingAttempt")}
       label={t("cuttingDetails.saveAttempt")}
+      returnFocusTo={returnFocusTo}
+      onDirtyChange={onDirtyChange}
+      onBusyChange={onBusyChange}
+      externalDiscardGuard
       close={close}
+      onSavedClose={onSavedClose}
       onSave={async () => {
         await saveCutting(
           `${attempts}/${attempt.id}`,
@@ -1604,6 +1695,7 @@ function AttemptRecord({
   tab,
   setTab,
   primaryAction,
+  onEdit,
   menuActions,
   offspringCount = null,
   children,
@@ -1614,6 +1706,7 @@ function AttemptRecord({
   tab: AttemptTab;
   setTab: (tab: AttemptTab) => void;
   primaryAction?: ReactNode;
+  onEdit?: (trigger: HTMLButtonElement) => void;
   menuActions: RecordActionItem[];
   /** Established offspring, once the attempt summary has loaded. */
   offspringCount?: number | null;
@@ -1674,6 +1767,8 @@ function AttemptRecord({
           ) : undefined
         }
         primaryAction={primaryAction}
+        editLabel={t("cuttingDetails.editAttempt")}
+        onEdit={onEdit}
         actions={menuActions}
         stats={[
           {
@@ -1768,10 +1863,12 @@ export function AttemptPage({
   id,
   token,
   initialTab,
+  initialEdit = false,
 }: {
   id: string;
   token: string;
   initialTab?: string;
+  initialEdit?: boolean;
 }) {
   const [data, retry] = useCuttingData<AttemptDetail>(
     `${attempts}/${id}`,
@@ -1781,8 +1878,14 @@ export function AttemptPage({
     `${attempts}/${id}/propagation-summary`,
   );
   const [dialog, setDialog] = useState<DialogMode | undefined>(
-    editRequested() ? { type: "edit" } : undefined,
+    initialEdit || editRequested() ? { type: "edit" } : undefined,
   );
+  const editTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const editDirtyRef = useRef(false);
+  const editBusyRef = useRef(false);
+  const unsavedGuard = useUnsavedChangesGuard({
+    title: t("cuttingDetails.discardUnsavedChanges"),
+  });
   const overview = useRef<HTMLHeadingElement>(null);
   const [tab, setTab] = useRecordTab(
     `#/cuttings/attempts/${id}`,
@@ -1793,6 +1896,20 @@ export function AttemptPage({
   const attempt = data.state === "ready" ? data.value : undefined;
   const editable = attempt && attempt.lifecycle !== "reversed";
   const active = attempt?.lifecycle === "active";
+  const editRoute = useEditRoute({
+    canClose: () => !editBusyRef.current,
+    isDirty: () => editDirtyRef.current,
+    requestDiscard: (proceed, cancel) => {
+      unsavedGuard.confirm(true, proceed, { onCancel: cancel });
+    },
+    onDismiss: () => {
+      editDirtyRef.current = false;
+      clearEditRequest();
+      setDialog((current) => (current?.type === "edit" ? undefined : current));
+    },
+    routeIsEdit: Boolean(attempt && editable && dialog?.type === "edit"),
+    detailHash: `#/cuttings/attempts/${id}`,
+  });
   function close() {
     clearEditRequest();
     setDialog(undefined);
@@ -1831,18 +1948,6 @@ export function AttemptPage({
                 id: "schedule",
                 label: t("cuttingDetails.scheduleARootingCheck"),
                 href: `#/schedule?target_kind=propagation_attempt&target_id=${id}&action=create`,
-              },
-            ]
-          : []),
-        ...(editable
-          ? [
-              {
-                id: "edit",
-                label: t("cuttingDetails.editAttempt"),
-                icon: "edit" as const,
-                onSelect: () => {
-                  setDialog({ type: "edit" });
-                },
               },
             ]
           : []),
@@ -1944,6 +2049,16 @@ export function AttemptPage({
                 {t("cuttingDetails.logRootingObservation")}
               </button>
             ) : undefined
+          }
+          onEdit={
+            editable
+              ? (trigger) => {
+                  editTriggerRef.current = trigger;
+                  editDirtyRef.current = false;
+                  setDialog({ type: "edit" });
+                  editRoute.open(`#/cuttings/attempts/${id}?action=edit`);
+                }
+              : undefined
           }
           menuActions={attemptMenuActions}
         >
@@ -2236,10 +2351,23 @@ export function AttemptPage({
             <AttemptEditDialog
               attempt={attempt}
               token={token}
-              close={close}
+              returnFocusTo={editTriggerRef}
+              onDirtyChange={(dirty) => {
+                editDirtyRef.current = dirty;
+              }}
+              onBusyChange={(busy) => {
+                editBusyRef.current = busy;
+              }}
+              close={() => {
+                editRoute.close();
+              }}
+              onSavedClose={() => {
+                editRoute.close(true);
+              }}
               refresh={refresh}
             />
           )}
+          {unsavedGuard.dialog}
           {dialog?.type === "observe" && (
             <ObservationDialog
               attempt={attempt}

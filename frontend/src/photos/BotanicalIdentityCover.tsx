@@ -9,7 +9,12 @@ import {
 } from "../auth/api";
 import { useAuth } from "../auth/context";
 import { ConfirmDialog } from "../components/ConfirmDialog";
-import { FormActions, FormSection } from "../components/ReferenceUI";
+import { useUnsavedChangesGuard } from "../components/useUnsavedChangesGuard";
+import {
+  FormActions,
+  FormSection,
+  OverflowMenu,
+} from "../components/ReferenceUI";
 import {
   deleteBotanicalIdentityCover,
   getBotanicalIdentityCover,
@@ -79,29 +84,26 @@ export function BotanicalIdentityCover({
   const [notice, setNotice] = useState<string | null>(null);
   const [broken, setBroken] = useState(false);
   const [coverDirty, setCoverDirty] = useState(false);
+  const unsavedGuard = useUnsavedChangesGuard({
+    title: t("botanicalIdentityCover.discardUnsavedCoverChanges"),
+  });
   useEffect(() => {
     onEditStateChange?.(editor !== null && coverDirty, pending);
   }, [editor, coverDirty, pending, onEditStateChange]);
   function dismissEditor() {
-    if (
-      pending ||
-      (coverDirty &&
-        !window.confirm(t("botanicalIdentityCover.discardUnsavedCoverChanges")))
-    )
-      return;
-    setCoverDirty(false);
-    setEditor(null);
+    if (pending) return;
+    unsavedGuard.confirm(coverDirty, () => {
+      setCoverDirty(false);
+      setEditor(null);
+    });
   }
   function chooseSource(kind: "local" | "external") {
     if (pending || editor === kind) return;
-    if (
-      coverDirty &&
-      !window.confirm(t("botanicalIdentityCover.discardUnsavedCoverChanges"))
-    )
-      return;
-    setCoverDirty(false);
-    setEditor(kind);
-    setError(null);
+    unsavedGuard.confirm(coverDirty, () => {
+      setCoverDirty(false);
+      setEditor(kind);
+      setError(null);
+    });
   }
 
   useEffect(() => {
@@ -257,6 +259,7 @@ export function BotanicalIdentityCover({
 
   const dialogs = (
     <>
+      {unsavedGuard.dialog}
       {editor && (
         <PhotoDialog
           className="identity-cover-dialog"
@@ -579,6 +582,37 @@ export function BotanicalIdentityCover({
     );
   }
 
+  const coverActions = (
+    <>
+      <button
+        className="button--secondary"
+        type="button"
+        onClick={() => {
+          setError(null);
+          setCoverDirty(false);
+          setEditor(cover?.kind ?? "local");
+        }}
+      >
+        {cover
+          ? t("botanicalIdentityCover.changeCover")
+          : t("botanicalIdentityCover.setCoverImage")}
+      </button>
+      {cover && (
+        <button
+          className="button--danger"
+          type="button"
+          onClick={() => {
+            setConfirmRemove(true);
+          }}
+        >
+          {cover.kind === "local" && cover.deletion_pending
+            ? t("botanicalIdentityCover.retryRemoval")
+            : t("botanicalIdentityCover.removeCover")}
+        </button>
+      )}
+    </>
+  );
+
   return (
     <section
       className={
@@ -595,46 +629,25 @@ export function BotanicalIdentityCover({
             <h3>{t("botanicalIdentityCover.identityCover")}</h3>
           </div>
         )}
-        {state.status === "ready" && (
-          <details
-            className="cover-actions"
-            open={integrated ? undefined : true}
-          >
-            <summary>
-              {cover
-                ? t("botanicalIdentityCover.manageCover")
-                : t("botanicalIdentityCover.addCover")}
-            </summary>
-            <div className="actions">
-              <button
-                className="button--secondary"
-                type="button"
-                onClick={() => {
-                  setError(null);
-                  setCoverDirty(false);
-                  setEditor(cover?.kind ?? "local");
-                }}
+        {state.status === "ready" &&
+          (integrated ? (
+            <div className="cover-actions">
+              <OverflowMenu
+                label={
+                  cover
+                    ? t("botanicalIdentityCover.manageCover")
+                    : t("botanicalIdentityCover.addCover")
+                }
+                popoverClassName="cover-actions-popover"
               >
-                {cover
-                  ? t("botanicalIdentityCover.changeCover")
-                  : t("botanicalIdentityCover.setCoverImage")}
-              </button>
-              {cover && (
-                <button
-                  className="button--danger"
-                  type="button"
-                  onClick={() => {
-                    setConfirmRemove(true);
-                  }}
-                >
-                  {cover.kind === "local" && cover.deletion_pending
-                    ? t("botanicalIdentityCover.retryRemoval")
-                    : t("botanicalIdentityCover.removeCover")}
-                </button>
-              )}
+                <div className="overflow-actions">{coverActions}</div>
+              </OverflowMenu>
             </div>
-          </details>
-        )}
+          ) : (
+            <div className="cover-actions">
+              <div className="actions">{coverActions}</div>
+            </div>
+          ))}
       </div>
 
       {notice && (

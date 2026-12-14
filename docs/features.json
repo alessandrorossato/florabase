@@ -3661,6 +3661,23 @@
       "status": "implemented"
     },
     {
+      "id": "UI-POLISH-009",
+      "category": "ui",
+      "description": "Production feedback and UI audit quick wins: list rows open records without edit/details icons, Edit opens a dialog from the detail page, no native confirm dialogs, empty states with actions, list default for Plants and Identities, clipped-free reference picker with common-name search, consistent dialog headings and date fields, dismissable popovers, cleaner seed lot, media and cover layouts; no migration",
+      "acceptance_criteria": [
+        "Directory rows are links to the record with no row edit or details icon buttons; aria-pressed appears only in bulk selection mode and Ctrl/Cmd-click still selects (A1)",
+        "Edit always opens a TaskDialog over the detail page, including a direct or reloaded .../edit URL; Back, Escape and Close return to the detail page, a dirty draft asks before leaving, and the inline EditWorkspace fallback and Close editor control are removed (A2)",
+        "No window.confirm or window.alert remains in product code: a shared useUnsavedChangesGuard/ConfirmDialog replaces them and ESLint forbids new uses (A6)",
+        "Empty states offer their create action, and empty filter results offer Clear search and filters (A8); Plants and Botanical identities default to the list view with a segmented List/Gallery toggle that marks the current view, and saved views no longer overflow (A9)",
+        "Reference pickers are no longer clipped and search common names; dialog headings and date fields are consistent; popovers dismiss on outside click and Escape; seed lot, media and cover layouts are cleaned up (A3-A5, A7, A10, delivered by the sibling UI-POLISH-009 slices)"
+      ],
+      "dependencies": [
+        "UI-POLISH-008"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "UI-TOKENS-001",
       "category": "ui",
       "description": "Resolve all undeclared CSS custom properties under frontend/src to semantic tokens, fix Field capture dark-theme secondary text contrast, and add a guard test preventing undeclared var(--...) regressions",

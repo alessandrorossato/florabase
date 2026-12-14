@@ -5,8 +5,8 @@ export const directoryViewDefaults = {
   seed_lots: "list",
   sowings: "list",
   cuttings: "list",
-  plants: "gallery",
-  botanical_identities: "gallery",
+  plants: "list",
+  botanical_identities: "list",
   suppliers: "list",
   orders: "list",
 } as const satisfies Record<string, DirectoryView>;
