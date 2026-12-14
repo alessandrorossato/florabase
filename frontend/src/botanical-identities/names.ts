@@ -1,5 +1,5 @@
 import { activeLocale } from "../i18n";
-import type { ReferenceChoice } from "../seed-lots/ReferencePicker";
+import type { ReferenceChoice } from "../components/referenceChoice";
 import type {
   BotanicalIdentityCommonNameResponse,
   BotanicalIdentityCommonNameWrite,

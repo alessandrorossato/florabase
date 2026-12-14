@@ -526,3 +526,112 @@ test("botanical identity choices match common names accent- and case-insensitive
   await user.click(options[0]);
   expect(onChange).toHaveBeenLastCalledWith("id-citrus");
 });
+
+test("menu placement uses the visual viewport offset, not only its height", async () => {
+  const user = userEvent.setup();
+  const viewport = Object.assign(new EventTarget(), {
+    offsetTop: 300,
+    offsetLeft: 20,
+    height: 400,
+    width: 360,
+  });
+  const savedViewport = Object.getOwnPropertyDescriptor(
+    window,
+    "visualViewport",
+  );
+  Object.defineProperty(window, "visualViewport", {
+    configurable: true,
+    value: viewport,
+  });
+  try {
+    render(
+      <ReferencePicker
+        label="Supplier"
+        choices={[{ id: "sup-1", label: "Rare Seeds" }]}
+        value=""
+        onChange={() => undefined}
+      />,
+    );
+    const control = screen.getByRole("combobox", { name: "Supplier" });
+    // Visible area is y 300..700; a field at 320..364 has room below it.
+    vi.spyOn(control, "getBoundingClientRect").mockReturnValue({
+      x: 0,
+      y: 320,
+      top: 320,
+      bottom: 364,
+      left: 0,
+      right: 300,
+      width: 300,
+      height: 44,
+      toJSON: () => ({}),
+    });
+
+    await user.click(control);
+    const menu = screen.getByRole("listbox").closest(".reference-menu");
+    expect(menu).toHaveAttribute("data-placement", "below");
+    expect(menu).toHaveStyle({ top: "368px", left: "28px" });
+  } finally {
+    if (savedViewport)
+      Object.defineProperty(window, "visualViewport", savedViewport);
+    else Reflect.deleteProperty(window, "visualViewport");
+  }
+});
+
+test("typing that changes the result count keeps the popover open", async () => {
+  const user = userEvent.setup();
+  const proto = HTMLElement.prototype;
+  const openPopovers = new WeakSet<Element>();
+  const showPopover = vi.fn(function (this: HTMLElement) {
+    openPopovers.add(this);
+  });
+  const hidePopover = vi.fn(function (this: HTMLElement) {
+    openPopovers.delete(this);
+  });
+  const originalMatches = Object.getOwnPropertyDescriptor(
+    Element.prototype,
+    "matches",
+  )?.value as (this: Element, selector: string) => boolean;
+  const saved = {
+    showPopover: Object.getOwnPropertyDescriptor(proto, "showPopover"),
+    hidePopover: Object.getOwnPropertyDescriptor(proto, "hidePopover"),
+  };
+  Object.assign(proto, { showPopover, hidePopover });
+  const matchesSpy = vi
+    .spyOn(Element.prototype, "matches")
+    .mockImplementation(function (this: Element, selector: string) {
+      if (selector === ":popover-open") return openPopovers.has(this);
+      return originalMatches.call(this, selector);
+    });
+  try {
+    render(
+      <ReferencePicker
+        label="Supplier"
+        choices={[
+          { id: "sup-1", label: "Rare Seeds" },
+          { id: "sup-2", label: "Local Nursery" },
+        ]}
+        value=""
+        onChange={() => undefined}
+      />,
+    );
+    const control = screen.getByRole("combobox", { name: "Supplier" });
+    await user.click(control);
+    expect(showPopover).toHaveBeenCalledTimes(1);
+
+    await user.type(control, "rare");
+    // jsdom hides [popover] content from role queries; count options directly.
+    expect(document.querySelectorAll('[role="option"]')).toHaveLength(1);
+    await user.clear(control);
+    await user.type(control, "zzz");
+    expect(document.querySelectorAll('[role="option"]')).toHaveLength(0);
+
+    expect(hidePopover).not.toHaveBeenCalled();
+    expect(showPopover).toHaveBeenCalledTimes(1);
+  } finally {
+    matchesSpy.mockRestore();
+    for (const [key, descriptor] of Object.entries(saved)) {
+      if (descriptor) Object.defineProperty(proto, key, descriptor);
+      else Reflect.deleteProperty(proto, key);
+    }
+  }
+});

@@ -13,6 +13,7 @@ import { createPortal } from "react-dom";
 
 import { foldSearchText } from "../botanical-identities/names";
 import { FieldLabel } from "../components/FieldLabel";
+import type { ReferenceChoice } from "../components/referenceChoice";
 import { FormResetContext } from "../components/formResetContext";
 import { FieldHelp } from "../components/ContextualHelp";
 import { describedBy } from "../components/aria";
@@ -22,15 +23,7 @@ import { getT } from "../i18n";
 import { seedLotsCatalog } from "../i18n/catalogs/seedLots";
 const t = getT(seedLotsCatalog);
 
-export interface ReferenceChoice {
-  id: string;
-  label: string;
-  scientificName?: string;
-  description?: string;
-  searchTerms?: readonly string[];
-  retired?: boolean;
-  inactiveLabel?: string;
-}
+export type { ReferenceChoice };
 
 export function ReferencePicker({
   label,
@@ -139,6 +132,7 @@ export function ReferencePicker({
   }, [choices, query, value]);
 
   // Anchor to the control in viewport coordinates so dialogs never clip the listbox.
+  // Show the popover once per open; result-count changes only re-place it.
   useLayoutEffect(() => {
     if (!open) return;
     const panel = menu.current;
@@ -149,17 +143,35 @@ export function ReferencePicker({
     ) {
       panel.showPopover();
     }
+    return () => {
+      if (
+        panel &&
+        typeof panel.hidePopover === "function" &&
+        panel.matches(":popover-open")
+      ) {
+        panel.hidePopover();
+      }
+    };
+  }, [open]);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const panel = menu.current;
     const place = () => {
       const control = input.current;
       if (!control) return;
       const bounds = control.getBoundingClientRect();
       const margin = 8;
       const gap = 4;
-      const viewportHeight =
-        window.visualViewport?.height ?? window.innerHeight;
-      const viewportWidth = window.visualViewport?.width ?? window.innerWidth;
-      const below = viewportHeight - margin - bounds.bottom - gap;
-      const above = bounds.top - margin - gap;
+      // Bounds are layout-viewport coordinates; the visible area is the visual
+      // viewport, which a pinch-zoom or on-screen keyboard can offset.
+      const viewport = window.visualViewport;
+      const viewTop = viewport?.offsetTop ?? 0;
+      const viewLeft = viewport?.offsetLeft ?? 0;
+      const viewBottom = viewTop + (viewport?.height ?? window.innerHeight);
+      const viewportWidth = viewport?.width ?? window.innerWidth;
+      const below = viewBottom - margin - bounds.bottom - gap;
+      const above = bounds.top - viewTop - margin - gap;
       const measuredHeight = menu.current?.scrollHeight ?? 0;
       const desiredHeight = Math.min(
         256,
@@ -176,11 +188,11 @@ export function ReferencePicker({
         Math.max(0, viewportWidth - margin * 2),
       );
       const left = Math.max(
-        margin,
-        Math.min(bounds.left, viewportWidth - width - margin),
+        viewLeft + margin,
+        Math.min(bounds.left, viewLeft + viewportWidth - width - margin),
       );
       const top = useAbove
-        ? Math.max(margin, bounds.top - gap - renderedHeight)
+        ? Math.max(viewTop + margin, bounds.top - gap - renderedHeight)
         : bounds.bottom + gap;
       setMenuSpace((current) =>
         current.above === useAbove &&
@@ -209,13 +221,6 @@ export function ReferencePicker({
       window.removeEventListener("scroll", place, true);
       window.visualViewport?.removeEventListener("resize", place);
       window.visualViewport?.removeEventListener("scroll", place);
-      if (
-        panel &&
-        typeof panel.hidePopover === "function" &&
-        panel.matches(":popover-open")
-      ) {
-        panel.hidePopover();
-      }
     };
   }, [open, matches.length]);
 
