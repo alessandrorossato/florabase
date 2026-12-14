@@ -45,6 +45,8 @@
 - Review fixes on `418a3db1`: the grid layer also redraws on a `prefers-color-scheme` change (listener
   removed in `onRemove`, with a test), and the dependency baseline marks `EvidenceTiles.test.ts` as
   retired. `make check` rerun.
+- Batch FULL fix: the exact public-table inventory in `test_botanical_identities.py` now lists
+  `occurrence_density_grids` (the whole integration suite had not been run on this branch).
 - Unresolved: responsive light/dark screenshots at 360, 768 and 1440 px not taken; canonical FULL
   verification and delivery are for the batch.
 
