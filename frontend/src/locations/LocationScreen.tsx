@@ -691,8 +691,8 @@ export function LocationScreen({
   const edit = useEditRoute({
     canClose: () => !pending,
     isDirty: isEditDirty,
-    requestDiscard: (proceed) => {
-      unsavedGuard.confirm(true, proceed);
+    requestDiscard: (proceed, cancel) => {
+      unsavedGuard.confirm(true, proceed, { onCancel: cancel });
     },
     onDismiss: () => {
       setEditing(false);

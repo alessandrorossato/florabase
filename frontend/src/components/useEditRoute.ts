@@ -27,8 +27,8 @@ export function useEditRoute({
   canClose?: () => boolean;
   /** Return true when unsaved changes exist and discarding requires confirmation. */
   isDirty: () => boolean;
-  /** Open the unsaved-changes ConfirmDialog and call onProceed when the user confirms. */
-  requestDiscard: (onProceed: () => void) => void;
+  /** Open the unsaved-changes ConfirmDialog: onProceed on discard, onCancel on Continue editing. */
+  requestDiscard: (onProceed: () => void, onCancel?: () => void) => void;
   /** Clear local editor state once dismissal is approved. */
   onDismiss: () => void;
   /** Whether the edit dialog is currently active (contextual or direct URL). */
@@ -42,6 +42,16 @@ export function useEditRoute({
   const restoring = useRef(false);
   const leaving = useRef(false);
   const previousRoute = useRef(routeIsEdit);
+
+  /**
+   * The user kept the draft. forward() only restores a Back; a typed or linked URL has no forward
+   * entry, so the browser still shows the destination: put the edit route back in its place.
+   */
+  const keepEditing = useCallback((editHash: string) => {
+    restoring.current = false;
+    if (editHash && window.location.hash !== editHash)
+      setRecordRoute(editHash, true);
+  }, []);
 
   const callbacksRef = useRef({
     canClose,
@@ -86,22 +96,27 @@ export function useEditRoute({
       const editHash = activeEditHash.current;
       restoring.current = true;
       window.history.forward();
-      askDiscard(() => {
-        approved.current = true;
-        leaving.current = true;
-        pushedByOpen.current = false;
-        activeEditHash.current = "";
-        restoring.current = false;
-        dismiss();
-        completeDeparture(editHash, destination);
-      });
+      askDiscard(
+        () => {
+          approved.current = true;
+          leaving.current = true;
+          pushedByOpen.current = false;
+          activeEditHash.current = "";
+          restoring.current = false;
+          dismiss();
+          completeDeparture(editHash, destination);
+        },
+        () => {
+          keepEditing(editHash);
+        },
+      );
       return;
     }
     leaving.current = true;
     pushedByOpen.current = false;
     activeEditHash.current = "";
     dismiss();
-  }, [routeIsEdit]);
+  }, [keepEditing, routeIsEdit]);
 
   useEffect(() => {
     if (!routeIsEdit) return;
@@ -138,15 +153,20 @@ export function useEditRoute({
         const editHash = activeEditHash.current;
         restoring.current = true;
         window.history.forward();
-        askDiscard(() => {
-          approved.current = true;
-          leaving.current = true;
-          pushedByOpen.current = false;
-          activeEditHash.current = "";
-          restoring.current = false;
-          dismiss();
-          completeDeparture(editHash, destination);
-        });
+        askDiscard(
+          () => {
+            approved.current = true;
+            leaving.current = true;
+            pushedByOpen.current = false;
+            activeEditHash.current = "";
+            restoring.current = false;
+            dismiss();
+            completeDeparture(editHash, destination);
+          },
+          () => {
+            keepEditing(editHash);
+          },
+        );
         return;
       }
       approved.current = false;
@@ -161,7 +181,7 @@ export function useEditRoute({
       window.removeEventListener("popstate", handleNavigation, true);
       window.removeEventListener("hashchange", handleNavigation, true);
     };
-  }, [routeIsEdit]);
+  }, [keepEditing, routeIsEdit]);
 
   const finishClose = useCallback(() => {
     const { onDismiss: dismiss, detailHash: fallbackDetail } =
@@ -175,8 +195,8 @@ export function useEditRoute({
     if (wasPushed) {
       window.history.back();
     } else if (fallbackDetail && window.location.hash !== fallbackDetail) {
-      // A direct edit URL keeps its history entry, so Back reopens the editor.
-      setRecordRoute(fallbackDetail);
+      // A direct edit URL is replaced by its detail, so Back does not reopen a closed editor.
+      setRecordRoute(fallbackDetail, true);
     }
   }, []);
 

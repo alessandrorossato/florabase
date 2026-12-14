@@ -262,8 +262,8 @@ export function HarvestScreen({
     routeIsEdit: Boolean(editor) || initialTab === "edit",
     canClose: () => !(editGuardRef.current?.isPending() ?? false),
     isDirty: () => editGuardRef.current?.isDirty() ?? false,
-    requestDiscard: (proceed) => {
-      unsavedGuard.confirm(true, proceed);
+    requestDiscard: (proceed, cancel) => {
+      unsavedGuard.confirm(true, proceed, { onCancel: cancel });
     },
     onDismiss: () => {
       setEditor(null);

@@ -873,8 +873,8 @@ export function SupplierScreen({
     routeIsEdit: isEditModal || initialTab === "edit",
     canClose: () => !pending,
     isDirty: () => JSON.stringify(form) !== editBaseline.current,
-    requestDiscard: (proceed) => {
-      unsavedGuard.confirm(true, proceed);
+    requestDiscard: (proceed, cancel) => {
+      unsavedGuard.confirm(true, proceed, { onCancel: cancel });
     },
     onDismiss: () => {
       setEditing(false);

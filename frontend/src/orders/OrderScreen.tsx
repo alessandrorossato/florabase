@@ -712,8 +712,8 @@ export function OrderScreen({
     routeIsEdit: isEditOpen || initialTab === "edit",
     canClose: () => !savePending,
     isDirty: () => formDirty,
-    requestDiscard: (proceed) => {
-      unsavedGuard.confirm(true, proceed);
+    requestDiscard: (proceed, cancel) => {
+      unsavedGuard.confirm(true, proceed, { onCancel: cancel });
     },
     onDismiss: () => {
       setEditing(false);

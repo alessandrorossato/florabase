@@ -29,6 +29,7 @@ export function useUnsavedChangesGuard(defaultOptions?: UnsavedChangesOptions) {
   const [pending, setPending] = useState<PendingDiscard | null>(null);
   const defaultsRef = useRef<UnsavedChangesOptions | undefined>(defaultOptions);
   const openRef = useRef(false);
+  const pendingRef = useRef<PendingDiscard | null>(null);
 
   useEffect(() => {
     defaultsRef.current = defaultOptions;
@@ -36,6 +37,7 @@ export function useUnsavedChangesGuard(defaultOptions?: UnsavedChangesOptions) {
 
   useEffect(() => {
     openRef.current = pending !== null;
+    pendingRef.current = pending;
   }, [pending]);
 
   const confirm = useCallback(
@@ -48,10 +50,11 @@ export function useUnsavedChangesGuard(defaultOptions?: UnsavedChangesOptions) {
         onProceed();
         return;
       }
+      // One question at a time: a second request while the dialog is open is dropped.
       if (openRef.current) return;
       const defaults = defaultsRef.current;
       openRef.current = true;
-      setPending({
+      const next: PendingDiscard = {
         title: overrides?.title ?? defaults?.title ?? t("unsavedChanges.title"),
         description:
           overrides?.description ??
@@ -67,17 +70,19 @@ export function useUnsavedChangesGuard(defaultOptions?: UnsavedChangesOptions) {
           t("unsavedChanges.continueEditing"),
         onConfirm: onProceed,
         onCancel: overrides?.onCancel,
-      });
+      };
+      pendingRef.current = next;
+      setPending(next);
     },
     [],
   );
 
   const dismiss = useCallback(() => {
+    const current = pendingRef.current;
     openRef.current = false;
-    setPending((current) => {
-      current?.onCancel?.();
-      return null;
-    });
+    pendingRef.current = null;
+    setPending(null);
+    current?.onCancel?.();
   }, []);
 
   const dialog = pending ? (
@@ -90,6 +95,7 @@ export function useUnsavedChangesGuard(defaultOptions?: UnsavedChangesOptions) {
       onConfirm={() => {
         const proceed = pending.onConfirm;
         openRef.current = false;
+        pendingRef.current = null;
         setPending(null);
         proceed();
       }}

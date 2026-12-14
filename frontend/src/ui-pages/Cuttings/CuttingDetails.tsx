@@ -291,8 +291,8 @@ export function LotPage({
   const editRoute = useEditRoute({
     canClose: () => !editBusyRef.current,
     isDirty: () => editDirtyRef.current,
-    requestDiscard: (proceed) => {
-      unsavedGuard.confirm(true, proceed);
+    requestDiscard: (proceed, cancel) => {
+      unsavedGuard.confirm(true, proceed, { onCancel: cancel });
     },
     onDismiss: () => {
       editDirtyRef.current = false;
@@ -1899,8 +1899,8 @@ export function AttemptPage({
   const editRoute = useEditRoute({
     canClose: () => !editBusyRef.current,
     isDirty: () => editDirtyRef.current,
-    requestDiscard: (proceed) => {
-      unsavedGuard.confirm(true, proceed);
+    requestDiscard: (proceed, cancel) => {
+      unsavedGuard.confirm(true, proceed, { onCancel: cancel });
     },
     onDismiss: () => {
       editDirtyRef.current = false;

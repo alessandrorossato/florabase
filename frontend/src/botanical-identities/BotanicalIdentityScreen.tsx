@@ -321,8 +321,8 @@ function IdentityDetails({
       !saving &&
       !Object.values(sectionStates.current).some((state) => state.pending),
     isDirty,
-    requestDiscard: (proceed) => {
-      unsavedGuard.confirm(true, proceed);
+    requestDiscard: (proceed, cancel) => {
+      unsavedGuard.confirm(true, proceed, { onCancel: cancel });
     },
     onDismiss: () => {
       setEditing(false);
