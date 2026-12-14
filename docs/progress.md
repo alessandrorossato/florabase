@@ -32,6 +32,9 @@
   (5 conflict hunks resolved: forms' `botanicalIdentityChoice` kept in ConversionDialog, Plant and
   Seed lot forms; both Cover imports kept; layouts' seed-form width rule kept without the removed
   `.edit-workspace-fallback` rule).
+- Batch UAT fix: at phone widths the shell section strip squeezed its links (the panel's
+  `.wb-links > li { min-inline-size: 0 }` let the flex items shrink, so labels drew over the next
+  icons); the strip items are now `flex: none`, with a CSS test in `WorkbenchShell.test.tsx`.
 - Not done: live 360/768/1440 px light/dark checks (no Playwright on the host and the DEV backend
   accepts only its own frontend origin); left to batch UAT. Pending: independent review and the
   batch FULL gate.
