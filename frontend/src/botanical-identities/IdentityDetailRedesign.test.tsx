@@ -252,7 +252,10 @@ test("UI-POLISH-008 R3/R6 identity header, scoped common_name slot, Collection t
   expect(commonSlot).toHaveTextContent("Yarrow");
   expect(screen.queryByText("Danger zone")).not.toBeInTheDocument();
 
-  // Actions menu lists full action inventory with Delete last.
+  // Detail header exposes top-level Edit button; Actions menu lists remaining actions with Delete last.
+  expect(
+    screen.getByRole("button", { name: "Edit botanical identity" }),
+  ).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Actions" }));
   const items = screen.getAllByRole("menuitem");
   expect(items.map((item) => item.textContent)).toEqual([
@@ -263,7 +266,6 @@ test("UI-POLISH-008 R3/R6 identity header, scoped common_name slot, Collection t
     "Add plant group",
     "Record harvest",
     "Recheck taxonomy",
-    "Edit botanical identity",
     "Delete botanical identity",
   ]);
   await user.keyboard("{Escape}");
@@ -304,5 +306,36 @@ test("UI-POLISH-008 R3/R6 identity header, scoped common_name slot, Collection t
     expect(applyPayloads[0]).toMatchObject({
       confirmation_token: "tok-single-1",
     });
+  });
+});
+
+test("UI-POLISH-009 A2: direct edit route opens Botanical identity editor in a dialog over the detail page and Back closes it", async () => {
+  mockIdentityFetch((path) =>
+    path === "/api/v1/geographic-places" ? json([]) : undefined,
+  );
+  window.history.replaceState(null, "", `#/identities/${identityId}`);
+  window.history.pushState(null, "", `#/identities/${identityId}?tab=edit`);
+  render(
+    <AuthContext.Provider value={auth}>
+      <BotanicalIdentityScreen initialId={identityId} initialTab="edit" />
+    </AuthContext.Provider>,
+  );
+
+  const dialog = await screen.findByRole("dialog", {
+    name: "Edit botanical identity",
+  });
+  expect(dialog).toBeVisible();
+  expect(document.querySelector("h1")).toHaveTextContent(
+    "Achillea millefolium",
+  );
+  expect(
+    within(dialog).queryByRole("button", { name: "Close editor" }),
+  ).not.toBeInTheDocument();
+
+  await import("../test/history").then(({ browserBack }) => browserBack());
+  await waitFor(() => {
+    expect(
+      screen.queryByRole("dialog", { name: "Edit botanical identity" }),
+    ).not.toBeInTheDocument();
   });
 });

@@ -139,7 +139,8 @@
     "frontend/src/events/JournalEntryCount.test.tsx",
     "frontend/src/App.sameSection.test.tsx",
     "frontend/src/collection/OverviewCacheFollowup.test.tsx",
-    "frontend/src/components/detail/RecordResetNoRemount.test.tsx"
+    "frontend/src/components/detail/RecordResetNoRemount.test.tsx",
+    "frontend/src/components/useUnsavedChangesGuard.test.tsx"
   ],
   "documentation_prefixes": [
     "docs/"

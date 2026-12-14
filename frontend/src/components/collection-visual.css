@@ -45,14 +45,6 @@
   padding-block: var(--space-3);
 }
 @media (min-height: 40rem) and (min-width: 48.01rem) {
-  :is(.sowings-workspace, .plants-workspace)
-    .edit-workspace-fallback
-    .form-sections--edit
-    > .form-section-footer {
-    position: sticky;
-    bottom: 0;
-    z-index: 1;
-  }
   :is(.sowing-form, .plant-form)
     .form-sections--edit
     :is(input, select, textarea) {

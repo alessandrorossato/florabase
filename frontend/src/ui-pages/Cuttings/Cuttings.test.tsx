@@ -290,9 +290,11 @@ test("cuttings directory keeps statuses, long labels, views, and preview usable"
   );
   show();
   const user = userEvent.setup();
-  const lotPreview = await screen.findByRole("button", {
+  const lotPreview = await screen.findByRole("link", {
     name: new RegExp(`^${longName}`),
   });
+  expect(lotPreview).toHaveAttribute("href", `#/cuttings/lots/${lot.id}`);
+  expect(lotPreview).not.toHaveAttribute("aria-pressed");
   expect(
     screen.getByRole("heading", { level: 1, name: "Cuttings" }),
   ).toBeInTheDocument();
@@ -307,8 +309,8 @@ test("cuttings directory keeps statuses, long labels, views, and preview usable"
   ).not.toBeNull();
   expect(screen.getByText("Exhausted")).toHaveClass("ui-status-chip");
   expect(
-    screen.getByRole("button", { name: `Open details ${longName}` }),
-  ).toBeVisible();
+    screen.queryByRole("button", { name: /Open details|Edit/i }),
+  ).not.toBeInTheDocument();
   // Like the other collection directories, a row opens the record itself.
   await user.click(lotPreview);
   expect(window.location.hash).toBe(`#/cuttings/lots/${lot.id}`);
@@ -319,7 +321,7 @@ test("cuttings directory keeps statuses, long labels, views, and preview usable"
     "ui-directory-records--gallery",
   );
   await user.click(screen.getByRole("button", { name: "Rooting attempts" }));
-  const attemptPreview = await screen.findByRole("button", {
+  const attemptPreview = await screen.findByRole("link", {
     name: /^Long label rooting trial in coarse perlite and pumice/,
   });
   expect(attemptPreview).toBeVisible();
@@ -351,13 +353,13 @@ test("cuttings directory pagination advances and returns to the prior page", asy
   show();
   const user = userEvent.setup();
   expect(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^Cuttings batch 0(?!\d)/,
     }),
   ).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Next page" }));
   expect(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^Cuttings batch 50(?!\d)/,
     }),
   ).toBeVisible();
@@ -367,7 +369,7 @@ test("cuttings directory pagination advances and returns to the prior page", asy
   );
   await user.click(screen.getByRole("button", { name: "Previous page" }));
   expect(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^Cuttings batch 0(?!\d)/,
     }),
   ).toBeVisible();
@@ -391,10 +393,8 @@ test("lot details save corrections with the version of the displayed lot", async
   vi.stubGlobal("fetch", fetch);
   show({ route: "lots", id: "lot" });
   const user = userEvent.setup();
-  const actionsBtn = await screen.findByRole("button", { name: "Actions" });
-  await user.click(actionsBtn);
   await user.click(
-    screen.getByRole("menuitem", { name: "Edit vegetative lot" }),
+    await screen.findByRole("button", { name: "Edit vegetative lot" }),
   );
   const dialog = within(
     screen.getByRole("dialog", { name: "Edit vegetative lot" }),
@@ -415,7 +415,9 @@ test("lot details save corrections with the version of the displayed lot", async
     quantity: null,
   });
   await waitFor(() => {
-    expect(screen.getByRole("button", { name: "Actions" })).toHaveFocus();
+    expect(
+      screen.getByRole("button", { name: "Edit vegetative lot" }),
+    ).toHaveFocus();
   });
 });
 
@@ -527,7 +529,7 @@ test("cuttings Sort by asks the server from the first page and survives a record
   window.history.replaceState(null, "", "#/cuttings");
   show();
   const user = userEvent.setup();
-  await screen.findByRole("button", { name: /^Cuttings batch 0(?!\d)/ });
+  await screen.findByRole("link", { name: /^Cuttings batch 0(?!\d)/ });
   await user.click(screen.getByRole("button", { name: "Next page" }));
   const sort = screen.getByRole("combobox", { name: "Sort by" });
   expect(
@@ -655,7 +657,7 @@ test("MOVE-001 cuttings lots join the shared bulk Move; attempts and inactive lo
   await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
   await user.click(screen.getByRole("button", { name: "Exit selection" }));
   await user.click(screen.getByRole("button", { name: "Rooting attempts" }));
-  await screen.findByRole("button", { name: /^Perlite trial/ });
+  await screen.findByRole("link", { name: /^Perlite trial/ });
   expect(
     screen.queryByRole("button", { name: "Select records" }),
   ).not.toBeInTheDocument();
@@ -747,4 +749,53 @@ test("UI-POLISH-008: Cuttings route tab prop syncs initial tab and tab switches 
   await user.click(screen.getByRole("tab", { name: "Activity" }));
   expect(pushSpy).not.toHaveBeenCalled();
   expect(replaceSpy).toHaveBeenCalled();
+});
+
+test("UI-POLISH-009 A2: direct edit route opens Cuttings lot and attempt editors in dialogs over detail pages and Back closes them", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((path: string) => {
+      if (path === "/api/v1/vegetative-lots/lot")
+        return Promise.resolve(json({ ...lot, attempts: [] }));
+      if (path === "/api/v1/propagation-attempts/attempt")
+        return Promise.resolve(json({ ...attempt, observations: [] }));
+      if (path.endsWith("/propagation-summary"))
+        return Promise.resolve(json({ offspring: [] }));
+      if (path.endsWith("/lineage"))
+        return Promise.resolve(json({ ancestors: [] }));
+      if (path.startsWith("/api/v1/lineage/"))
+        return Promise.resolve(json(noDescendants));
+      if (path.endsWith("/primary-photo")) return Promise.resolve(json(null));
+      return Promise.resolve(json([]));
+    }),
+  );
+
+  window.history.replaceState(null, "", "#/cuttings/lots/lot");
+  window.history.pushState(null, "", "#/cuttings/lots/lot/edit");
+  show({ route: "lots", id: "lot", tab: "edit" });
+  expect(
+    await screen.findByRole("dialog", { name: "Edit vegetative lot" }),
+  ).toBeVisible();
+  expect(document.querySelector("h1")).toHaveTextContent(lot.label);
+  await import("../../test/history").then(({ browserBack }) => browserBack());
+  await waitFor(() => {
+    expect(
+      screen.queryByRole("dialog", { name: "Edit vegetative lot" }),
+    ).not.toBeInTheDocument();
+  });
+
+  cleanup();
+  window.history.replaceState(null, "", "#/cuttings/attempts/attempt");
+  window.history.pushState(null, "", "#/cuttings/attempts/attempt/edit");
+  show({ route: "attempts", id: "attempt", tab: "edit" });
+  expect(
+    await screen.findByRole("dialog", { name: "Edit rooting attempt" }),
+  ).toBeVisible();
+  expect(document.querySelector("h1")).toHaveTextContent(attempt.label);
+  await import("../../test/history").then(({ browserBack }) => browserBack());
+  await waitFor(() => {
+    expect(
+      screen.queryByRole("dialog", { name: "Edit rooting attempt" }),
+    ).not.toBeInTheDocument();
+  });
 });

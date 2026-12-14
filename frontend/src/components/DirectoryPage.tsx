@@ -9,8 +9,8 @@ import {
 } from "react";
 import { OverflowMenu } from "./ReferenceUI";
 import { Tooltip } from "./Tooltip";
-import { IconButton } from "./Action";
 import { ActionButton } from "./Action";
+import { isPlainLinkClick } from "./recordNavigation";
 import { Page } from "./WorkspaceUI";
 import { TaskDialog } from "./TaskDialog";
 import type { DirectoryView } from "./directoryPresentation";
@@ -69,36 +69,80 @@ export function DirectoryViewSwitcher({
   value: DirectoryView;
   onChange: (value: DirectoryView) => void;
 }) {
-  // One toggle that names the view it switches to, like Drive's list/grid toggle.
-  const next: DirectoryView = value === "list" ? "gallery" : "list";
   return (
-    <div className="ui-view-switcher">
+    <div
+      className="ui-view-switcher segmented-control"
+      role="group"
+      aria-label={t("directoryPage.viewMode")}
+    >
       <ActionButton
         variant="secondary"
-        icon={next}
-        title={t("directoryPage.showAs", { next })}
+        icon="list"
+        aria-pressed={value === "list"}
+        title={t("directoryPage.list")}
         onClick={() => {
-          onChange(next);
+          if (value !== "list") onChange("list");
         }}
       >
-        {next === "list" ? t("directoryPage.list") : t("directoryPage.gallery")}
+        {t("directoryPage.list")}
+      </ActionButton>
+      <ActionButton
+        variant="secondary"
+        icon="gallery"
+        aria-pressed={value === "gallery"}
+        title={t("directoryPage.gallery")}
+        onClick={() => {
+          if (value !== "gallery") onChange("gallery");
+        }}
+      >
+        {t("directoryPage.gallery")}
       </ActionButton>
     </div>
   );
 }
 
-/** A native record surface; status description is shared with pointer and keyboard users. */
-export function DirectoryTrigger({
-  description = t("directoryPage.openDetails"),
-  children,
-  ...props
-}: ComponentPropsWithRef<"button"> & { description?: string }) {
+type DirectoryTriggerLinkProps = Omit<ComponentPropsWithRef<"a">, "href"> & {
+  href: string;
+  description?: string;
+};
+
+type DirectoryTriggerButtonProps = ComponentPropsWithRef<"button"> & {
+  href?: undefined;
+  description?: string;
+};
+
+/**
+ * A native record surface: renders a link (`<a href>`) for record navigation,
+ * or a `<button>` only when used in an explicit selection mode (without `href`).
+ */
+export function DirectoryTrigger(
+  props: DirectoryTriggerLinkProps | DirectoryTriggerButtonProps,
+) {
+  if (props.href !== undefined) {
+    const { description, children, className = "", href, ...rest } = props;
+    const link = (
+      <a
+        href={href}
+        {...rest}
+        className={`ui-directory-trigger ${className}`.trim()}
+      >
+        {children}
+      </a>
+    );
+    return description ? <Tooltip content={description}>{link}</Tooltip> : link;
+  }
+  const {
+    description = t("directoryPage.openDetails"),
+    children,
+    className = "",
+    ...rest
+  } = props;
   return (
     <Tooltip content={description}>
       <button
         type="button"
-        {...props}
-        className={`ui-directory-trigger ${props.className ?? ""}`}
+        {...rest}
+        className={`ui-directory-trigger ${className}`.trim()}
       >
         {children}
       </button>
@@ -181,8 +225,8 @@ interface RecordPresentation {
   selected?: boolean;
   checked?: boolean;
   onCheck?: (checked: boolean) => void;
-  onPreview: (trigger: HTMLButtonElement) => void;
-  previewRef?: RefObject<HTMLButtonElement | null>;
+  onPreview?: (trigger: HTMLAnchorElement) => void;
+  previewRef?: RefObject<HTMLAnchorElement | null>;
 }
 
 /** Existing domains can supply their own complete interaction without nesting buttons. */
@@ -198,8 +242,8 @@ function RecordControls({
   checked,
   onCheck,
   actions,
-  href,
 }: RecordPresentation) {
+  if (!onCheck && !actions) return null;
   return (
     <div className="ui-directory-record-actions">
       {onCheck && (
@@ -216,9 +260,6 @@ function RecordControls({
           </span>
         </label>
       )}
-      <a className="button-link button--secondary" href={href}>
-        {t("directoryPage.details", { label })}
-      </a>
       {actions}
     </div>
   );
@@ -251,8 +292,8 @@ export function DirectoryRecords({
 
 function RecordSurface({
   previewRef,
-  selected,
   onPreview,
+  href,
   label,
   visual,
   name,
@@ -263,11 +304,16 @@ function RecordSurface({
   return (
     <DirectoryTrigger
       ref={previewRef}
-      aria-label={t("directoryPage.quickPreviewLabel", { label })}
-      aria-pressed={selected ?? false}
-      onClick={(event) => {
-        onPreview(event.currentTarget);
-      }}
+      href={href}
+      onClick={
+        onPreview
+          ? (event) => {
+              if (!isPlainLinkClick(event)) return;
+              event.preventDefault();
+              onPreview(event.currentTarget);
+            }
+          : undefined
+      }
     >
       <span
         className={gallery ? "ui-directory-visual" : "ui-directory-thumbnail"}
@@ -451,54 +497,31 @@ function SideInspector({
   );
 }
 
-/** Domain actions plus direct Details and Edit actions for a directory record. */
+/** Per-row overflow menu of domain create/record actions (no inline Details or Edit icons). */
 export function DirectoryRecordActions({
   label,
   extraActions,
-  onDetails,
-  onEdit,
 }: {
   label: string;
   extraActions?: ReactNode;
-  onDetails: (trigger: HTMLButtonElement) => void;
-  onEdit: (trigger: HTMLButtonElement) => void;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
+  if (!extraActions) return null;
   return (
     <div
       className="ui-directory-record-actions"
       role="group"
       aria-label={t("directoryPage.actionsFor", { label })}
     >
-      {extraActions && (
-        <OverflowMenu
-          ariaLabel={t("directoryPage.createOrRecordFor", { label })}
-          triggerRef={trigger}
-          keepMounted
-          closeOnAction={false}
-          popoverClassName="ui-directory-action-menu"
-        >
-          {extraActions}
-        </OverflowMenu>
-      )}
-      <IconButton
-        icon="document"
-        label={t("directoryPage.openDetailsLabel", { label })}
-        visibleLabel={t("directoryPage.openDetails")}
-        tooltip={t("directoryPage.openDetails")}
-        onClick={(e) => {
-          onDetails(e.currentTarget);
-        }}
-      />
-      <IconButton
-        icon="edit"
-        label={t("directoryPage.edit", { label })}
-        visibleLabel={t("directoryPage.editPlain")}
-        tooltip={t("directoryPage.editPlain")}
-        onClick={(e) => {
-          onEdit(e.currentTarget);
-        }}
-      />
+      <OverflowMenu
+        ariaLabel={t("directoryPage.createOrRecordFor", { label })}
+        triggerRef={trigger}
+        keepMounted
+        closeOnAction={false}
+        popoverClassName="ui-directory-action-menu"
+      >
+        {extraActions}
+      </OverflowMenu>
     </div>
   );
 }

@@ -16,7 +16,6 @@ import { DetailEmptyState } from "../components/DetailEmptyState";
 import {
   DirectoryCard,
   DirectoryPage,
-  DirectoryRecordActions,
   DirectoryRecordContent,
   DirectoryRecords,
   DirectoryRow,
@@ -36,7 +35,13 @@ import { useDirectoryPagination } from "../components/useDirectoryPagination";
 import { DirectorySortSelect } from "../components/DirectorySort";
 import { sortDirectory } from "../components/directorySort";
 import { useEditRoute } from "../components/useEditRoute";
-import { LifecycleStatus, StatusBadge } from "../components/WorkspaceUI";
+import { useUnsavedChangesGuard } from "../components/useUnsavedChangesGuard";
+import {
+  EmptyState,
+  LifecycleStatus,
+  StatusBadge,
+} from "../components/WorkspaceUI";
+import { componentsCatalog } from "../i18n/catalogs/components";
 import { SavedViews } from "../saved-views/SavedViews";
 import { useDirectoryView } from "../saved-views/useDirectoryView";
 import "./supplier-refinement.css";
@@ -62,6 +67,7 @@ import {
 } from "../components/CollectionUI";
 import {
   closeCollectionPage,
+  isPlainLinkClick,
   openCollectionPage,
   setRecordRoute,
 } from "../components/recordNavigation";
@@ -90,6 +96,7 @@ import {
 import { getT } from "../i18n";
 import { suppliersCatalog } from "../i18n/catalogs/suppliers";
 const t = getT(suppliersCatalog);
+const tComponents = getT(componentsCatalog);
 
 type DirectoryState =
   | { status: "loading" }
@@ -787,7 +794,7 @@ export function SupplierScreen({
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
   const presentation = useDirectoryPresentation("suppliers");
-  const selectedTrigger = useRef<HTMLButtonElement | null>(null);
+  const selectedTrigger = useRef<HTMLElement | null>(null);
   const directoryList = useRef<HTMLUListElement | null>(null);
   const DirectoryItem =
     presentation.view === "gallery" ? DirectoryCard : DirectoryRow;
@@ -814,8 +821,8 @@ export function SupplierScreen({
     setTarget(null);
   });
   useLayoutEffect(() => {
-    const trigger = directoryList.current?.querySelector<HTMLButtonElement>(
-      `[data-preview-id="${selectedId ?? ""}"] button`,
+    const trigger = directoryList.current?.querySelector<HTMLElement>(
+      `[data-preview-id="${selectedId ?? ""}"] .sourcing-record-trigger`,
     );
     if (trigger) selectedTrigger.current = trigger;
   }, [presentation.view, selectedId]);
@@ -858,14 +865,16 @@ export function SupplierScreen({
     setAttempt((value) => value + 1);
   };
 
+  const unsavedGuard = useUnsavedChangesGuard({
+    title: t("supplierScreen.discardUnsavedSupplierChanges"),
+  });
+  const isEditModal = editing && Boolean(target);
   const edit = useEditRoute({
-    routeIsEdit: initialTab === "edit",
-    canDismiss: () => {
-      if (pending) return false;
-      return (
-        JSON.stringify(form) === editBaseline.current ||
-        window.confirm(t("supplierScreen.discardUnsavedSupplierChanges"))
-      );
+    routeIsEdit: isEditModal || initialTab === "edit",
+    canClose: () => !pending,
+    isDirty: () => JSON.stringify(form) !== editBaseline.current,
+    requestDiscard: (proceed) => {
+      unsavedGuard.confirm(true, proceed);
     },
     onDismiss: () => {
       setEditing(false);
@@ -873,19 +882,18 @@ export function SupplierScreen({
       setSave((current) =>
         current.status === "success" ? current : { status: "idle" },
       );
-      if (!edit.modal && initialId) {
-        if (restoreDirectoryEdit.current) return;
+      if (initialId && !restoreDirectoryEdit.current) {
         restoreDetailHeading.current = true;
-        setRecordRoute(`#/suppliers/${initialId}`, true);
       }
     },
+    detailHash: initialId ? `#/suppliers/${initialId}` : undefined,
   });
 
   const lastRouteId = useRef(initialId);
   useEffect(() => {
     if (lastRouteId.current === initialId) return;
     lastRouteId.current = initialId;
-    if (edit.modal) return;
+    directEditHandled.current = false;
     const timeout = window.setTimeout(() => {
       setDetail((current) =>
         initialId
@@ -899,7 +907,7 @@ export function SupplierScreen({
     return () => {
       window.clearTimeout(timeout);
     };
-  }, [initialId, edit.modal]);
+  }, [initialId, isEditModal]);
 
   const previousCreateRoute = useRef(startCreating);
   const contextualCreationStarted = useRef(false);
@@ -1013,10 +1021,6 @@ export function SupplierScreen({
       directEditHandled.current = false;
       return;
     }
-    if (edit.modal) {
-      directEditHandled.current = true;
-      return;
-    }
     if (directEditHandled.current) return;
     const source =
       detail.status === "ready" && detail.supplier.id === initialId
@@ -1034,12 +1038,12 @@ export function SupplierScreen({
     return () => {
       window.clearTimeout(timeout);
     };
-  }, [detail, edit.modal, initialId, initialTab, suppliers]);
+  }, [detail, initialId, initialTab, suppliers]);
 
-  // Browser Back out of a direct edit URL closes the inline fallback instead of
+  // Browser Back out of a direct edit URL closes the dialog instead of
   // leaving an editor mounted under a non-edit route.
   useEffect(() => {
-    if (initialTab === "edit" || edit.modal || !editing || !target) return;
+    if (initialTab === "edit" || !editing || !target) return;
     const timeout = window.setTimeout(() => {
       setEditing(false);
       setTarget(null);
@@ -1048,23 +1052,14 @@ export function SupplierScreen({
     return () => {
       window.clearTimeout(timeout);
     };
-  }, [edit.modal, editing, initialId, initialTab, target]);
+  }, [editing, initialId, initialTab, target]);
 
-  // A directory editor returns focus to its persistent direct Edit action.
+  // A directory editor returns focus to its persistent direct trigger.
   useEffect(() => {
-    if (
-      initialId ||
-      editing ||
-      edit.modal ||
-      !restoreDirectoryEdit.current ||
-      !selected
-    )
+    if (initialId || editing || !restoreDirectoryEdit.current || !selected)
       return;
     const frame = requestAnimationFrame(() => {
-      const trigger =
-        directoryList.current?.querySelector<HTMLButtonElement>(
-          `[data-preview-id="${selected.id}"] .ui-directory-record-actions button[aria-label^="Edit "]`,
-        ) ?? editTrigger.current;
+      const trigger = editTrigger.current;
       if (trigger?.isConnected) {
         trigger.focus();
         restoreDirectoryEdit.current = false;
@@ -1073,11 +1068,11 @@ export function SupplierScreen({
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [edit.modal, editing, initialId, selected]);
+  }, [editing, initialId, selected]);
 
   // A route change can mount the detail after save success; wait for its heading.
   useEffect(() => {
-    if (!restoreDetailHeading.current || editing || edit.modal) return;
+    if (!restoreDetailHeading.current || editing) return;
     if (detail.status !== "ready") return;
     restoreDetailHeading.current = false;
     const frame = requestAnimationFrame(() => {
@@ -1086,17 +1081,15 @@ export function SupplierScreen({
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [detail, edit.modal, editing]);
+  }, [detail, editing]);
 
-  useCollectionPageReturnFocus(
-    directory.status === "ready" && !editing && !edit.modal,
-  );
+  useCollectionPageReturnFocus(directory.status === "ready" && !editing);
 
   useRecordDetailFocus({
     recordKey: initialId ?? null,
     detailReady: detail.status === "ready" && detail.supplier.id === initialId,
     directoryReady: directory.status === "ready",
-    paused: editing || edit.modal || creationExpanded,
+    paused: editing || creationExpanded,
     headingRef: detailHeading,
     directoryRef: directoryList,
     fallbackId: "supplier-filter",
@@ -1210,11 +1203,10 @@ export function SupplierScreen({
         setSelectedId(supplier.id);
         if (wasCreating) {
           selectedTrigger.current = creationTriggerRef.current;
-        }
-        if (edit.modal) edit.close(true);
-        else {
           setEditing(false);
           setTarget(null);
+        } else {
+          edit.close(true);
         }
         if (wasCreating) {
           restoreDetailHeading.current = true;
@@ -1259,123 +1251,123 @@ export function SupplierScreen({
     })();
   }
 
-  const editor = editing ? (
-    <EditWorkspace
-      returnFocusTo={editTrigger}
-      modal={edit.modal && Boolean(target)}
-      title={
-        target
-          ? t("supplierScreen.edit", { name: target.name })
-          : t("supplierScreen.addSupplier")
-      }
-      onClose={() => {
-        edit.close();
-      }}
-    >
-      <form className="supplier-form collection-form" onSubmit={submit}>
-        <Breadcrumbs
-          items={[
-            { label: t("supplierScreen.suppliers"), href: "#/suppliers" },
-            {
-              label: target
-                ? t("supplierScreen.editSupplier")
-                : t("supplierScreen.newSupplier"),
-            },
-          ]}
-        />
-        <DetailHeader
-          eyebrow={t("supplierScreen.supplier")}
-          headingLevel={target && !edit.modal ? 1 : 2}
-          title={
-            target
-              ? t("supplierScreen.edit", { name: target.name })
-              : t("supplierScreen.addSupplier")
-          }
-          secondary={
-            target && (
-              <DetailContext
-                items={[
-                  {
-                    label: t("supplierScreen.kind"),
-                    value: kindLabels[target.kind],
-                  },
-                ]}
+  const formNode = editing ? (
+    <form className="supplier-form collection-form" onSubmit={submit}>
+      <Breadcrumbs
+        items={[
+          { label: t("supplierScreen.suppliers"), href: "#/suppliers" },
+          {
+            label: target
+              ? t("supplierScreen.editSupplier")
+              : t("supplierScreen.newSupplier"),
+          },
+        ]}
+      />
+      <DetailHeader
+        eyebrow={t("supplierScreen.supplier")}
+        headingLevel={2}
+        title={
+          target
+            ? t("supplierScreen.edit", { name: target.name })
+            : t("supplierScreen.addSupplier")
+        }
+        secondary={
+          target && (
+            <DetailContext
+              items={[
+                {
+                  label: t("supplierScreen.kind"),
+                  value: kindLabels[target.kind],
+                },
+              ]}
+            />
+          )
+        }
+      />
+      {save.status === "error" && (
+        <div className="notice notice--error" role="alert" tabIndex={-1}>
+          <h4>{t("supplierScreen.checkTheSupplier")}</h4>
+          <ul>
+            {save.messages.map((message) => (
+              <li key={message}>{message}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <FormSections
+        mode={target ? "edit" : "page"}
+        disabled={pending}
+        panels={[
+          {
+            id: "essentials",
+            label: t("supplierScreen.essentials"),
+            content: (
+              <SupplierEssentialsFields
+                form={form}
+                disabled={pending}
+                onChange={patchForm}
               />
-            )
-          }
-        />
-        {save.status === "error" && (
-          <div className="notice notice--error" role="alert" tabIndex={-1}>
-            <h4>{t("supplierScreen.checkTheSupplier")}</h4>
-            <ul>
-              {save.messages.map((message) => (
-                <li key={message}>{message}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-        <FormSections
-          mode={target ? "edit" : "page"}
-          disabled={pending}
-          panels={[
-            {
-              id: "essentials",
-              label: t("supplierScreen.essentials"),
-              content: (
-                <SupplierEssentialsFields
-                  form={form}
-                  disabled={pending}
-                  onChange={patchForm}
-                />
-              ),
-            },
-            {
-              id: "contact",
-              label: t("supplierScreen.contactAndNotes"),
-              content: (
-                <SupplierContactFields
-                  form={form}
-                  places={places}
-                  disabled={pending}
-                  onChange={patchForm}
-                />
-              ),
-            },
-          ]}
-          submit={
-            <button type="submit" disabled={pending}>
-              {pending
-                ? t("supplierScreen.savingSupplier")
-                : target
-                  ? t("supplierScreen.saveSupplier")
-                  : t("supplierScreen.addSupplier")}
-            </button>
-          }
-          cancel={
-            <button
-              type="button"
-              className="button--secondary"
-              disabled={pending}
-              onClick={() => {
-                if (target) {
-                  edit.close();
-                  return;
-                }
-                setEditing(false);
-                setTarget(null);
-                setSave({ status: "idle" });
-                setForm(blankSupplierForm());
-                closeCreation();
-                closeCollectionPage("#/suppliers");
-              }}
-            >
-              {t("supplierScreen.cancel")}
-            </button>
-          }
-        />
-      </form>
-    </EditWorkspace>
+            ),
+          },
+          {
+            id: "contact",
+            label: t("supplierScreen.contactAndNotes"),
+            content: (
+              <SupplierContactFields
+                form={form}
+                places={places}
+                disabled={pending}
+                onChange={patchForm}
+              />
+            ),
+          },
+        ]}
+        submit={
+          <button type="submit" disabled={pending}>
+            {pending
+              ? t("supplierScreen.savingSupplier")
+              : target
+                ? t("supplierScreen.saveSupplier")
+                : t("supplierScreen.addSupplier")}
+          </button>
+        }
+        cancel={
+          <button
+            type="button"
+            className="button--secondary"
+            disabled={pending}
+            onClick={() => {
+              if (target) {
+                edit.close();
+                return;
+              }
+              setEditing(false);
+              setTarget(null);
+              setSave({ status: "idle" });
+              setForm(blankSupplierForm());
+              closeCreation();
+              closeCollectionPage("#/suppliers");
+            }}
+          >
+            {t("supplierScreen.cancel")}
+          </button>
+        }
+      />
+    </form>
   ) : null;
+
+  const editor =
+    isEditModal && target ? (
+      <EditWorkspace
+        returnFocusTo={editTrigger}
+        title={t("supplierScreen.edit", { name: target.name })}
+        onClose={() => {
+          edit.close();
+        }}
+      >
+        {formNode}
+      </EditWorkspace>
+    ) : null;
 
   if (initialId)
     return (
@@ -1385,8 +1377,8 @@ export function SupplierScreen({
       >
         <div
           className="collection-context-page"
-          inert={edit.modal}
-          aria-hidden={edit.modal || undefined}
+          inert={isEditModal}
+          aria-hidden={isEditModal || undefined}
         >
           <WorkspaceIntro contextOnly {...supplierPage} />
           {detail.status === "loading" && (
@@ -1414,22 +1406,19 @@ export function SupplierScreen({
               </button>
             </div>
           )}
-          {detail.status === "ready" &&
-            (editing && !edit.modal ? (
-              editor
-            ) : (
-              <SupplierDetail
-                key={detail.supplier.id}
-                supplier={detail.supplier}
-                csrfToken={csrfToken}
-                headingRef={detailHeading}
-                initialTab={initialTab}
-                onEdit={(event) => {
-                  startEdit(detail.supplier, event.currentTarget);
-                }}
-                onLifecycle={(action, success) => void apply(action, success)}
-              />
-            ))}
+          {detail.status === "ready" && (
+            <SupplierDetail
+              key={detail.supplier.id}
+              supplier={detail.supplier}
+              csrfToken={csrfToken}
+              headingRef={detailHeading}
+              initialTab={initialTab}
+              onEdit={(event) => {
+                startEdit(detail.supplier, event.currentTarget);
+              }}
+              onLifecycle={(action, success) => void apply(action, success)}
+            />
+          )}
           <div aria-live="polite">
             {save.status === "saving" && (
               <p className="notice">{t("supplierScreen.savingTheSupplier")}</p>
@@ -1451,7 +1440,8 @@ export function SupplierScreen({
             )}
           </div>
         </div>
-        {edit.modal && editor}
+        {editor}
+        {unsavedGuard.dialog}
       </section>
     );
 
@@ -1459,8 +1449,8 @@ export function SupplierScreen({
     <div className="workspace suppliers-workspace">
       <div
         className="collection-context-page"
-        inert={edit.modal}
-        aria-hidden={edit.modal || undefined}
+        inert={isEditModal}
+        aria-hidden={isEditModal || undefined}
       >
         <DirectoryPage
           titleId="suppliers-title"
@@ -1576,17 +1566,35 @@ export function SupplierScreen({
                     </div>
                   )}
                   {directory.status === "ready" && suppliers.length === 0 && (
-                    <div className="empty-state">
-                      <h3>{t("supplierScreen.noSuppliersYet")}</h3>
-                      <p>{t("supplierScreen.addASupplierToRecord")}</p>
-                    </div>
+                    <EmptyState
+                      action={{
+                        label: t("supplierScreen.addFirstSupplier"),
+                        variant: "primary",
+                        onClick: () => {
+                          startCreate();
+                        },
+                      }}
+                      title={t("supplierScreen.noSuppliersYet")}
+                    >
+                      {t("supplierScreen.addASupplierToRecord")}
+                    </EmptyState>
                   )}
                   {directory.status === "ready" &&
                     suppliers.length > 0 &&
                     visible.length === 0 && (
-                      <p className="notice" role="status">
+                      <EmptyState
+                        role="status"
+                        action={{
+                          label: tComponents(
+                            "workspaceUI.clearSearchAndFilters",
+                          ),
+                          onClick: () => {
+                            setFilter("");
+                          },
+                        }}
+                      >
                         {t("supplierScreen.noSuppliersMatchThisSearch")}
-                      </p>
+                      </EmptyState>
                     )}
                   {visible.length > 0 && (
                     <DirectoryRecords
@@ -1598,42 +1606,17 @@ export function SupplierScreen({
                         <DirectoryItem
                           key={supplier.id}
                           previewId={supplier.id}
-
-                          onClick={(event) => {
-                            if (
-                              event.defaultPrevented ||
-                              event.ctrlKey ||
-                              event.metaKey ||
-                              event.shiftKey ||
-                              event.altKey
-                            )
-                              return;
-                            const target = event.target;
-                            if (
-                              !(target instanceof Element) ||
-                              target.closest(
-                                ".ui-directory-record-actions, input, select, textarea, label",
-                              )
-                            )
-                              return;
-                            const trigger =
-                              event.currentTarget.querySelector<HTMLButtonElement>(
-                                ".sourcing-record-trigger",
-                              );
-                            if (!trigger) return;
-                            event.preventDefault();
-                            selectedTrigger.current = trigger;
-                            setRecordRoute(`#/suppliers/${supplier.id}`);
-                          }}
                         >
                           <DirectoryTrigger
-                            className="sourcing-record-trigger"
+                            href={`#/suppliers/${supplier.id}`}
                             aria-label={supplier.name}
-                            description={
-                              supplier.retired_at
-                                ? t("supplierScreen.retiredOpenDetails")
-                                : t("supplierScreen.activeOpenDetails")
-                            }
+                            className="sourcing-record-trigger"
+                            onClick={(event) => {
+                              if (!isPlainLinkClick(event)) return;
+                              event.preventDefault();
+                              selectedTrigger.current = event.currentTarget;
+                              setRecordRoute(`#/suppliers/${supplier.id}`);
+                            }}
                           >
                             <DirectoryRecordContent
                               visual={
@@ -1685,28 +1668,19 @@ export function SupplierScreen({
                               }
                             />
                           </DirectoryTrigger>
-                          <DirectoryRecordActions
-                            label={supplier.name}
-                            onDetails={() => {
-                              setRecordRoute(`#/suppliers/${supplier.id}`);
-                            }}
-                            onEdit={(trigger) => {
-                              startEdit(supplier, trigger);
-                            }}
-                          />
                         </DirectoryItem>
                       ))}
                     </DirectoryRecords>
                   )}
                 </section>
-                {editing && !edit.modal && (
+                {editing && !target && (
                   <section
                     id={creationExpanded ? "new-supplier-panel" : undefined}
                     className="seed-detail-pane supplier-detail-pane seed-creation-panel"
                     ref={creationExpanded ? creationPanelRef : undefined}
                     aria-label={t("supplierScreen.supplierDetailAndEditor")}
                   >
-                    {editor}
+                    {formNode}
                   </section>
                 )}
               </DirectoryWorkspace>
@@ -1736,7 +1710,8 @@ export function SupplierScreen({
           }
         />
       </div>
-      {edit.modal && editor}
+      {editor}
+      {unsavedGuard.dialog}
     </div>
   );
 }

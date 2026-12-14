@@ -11,7 +11,6 @@ import { ActionButton } from "../components/Action";
 import {
   DirectoryCard,
   DirectoryPage,
-  DirectoryRecordActions,
   DirectoryRecordContent,
   DirectoryRecords,
   DirectoryRow,
@@ -44,7 +43,7 @@ import {
   replaceTabInHash,
   resolveTabAlias,
 } from "../components/detail";
-import { LifecycleStatus } from "../components/WorkspaceUI";
+import { EmptyState, LifecycleStatus } from "../components/WorkspaceUI";
 import { DirectoryResults } from "../components/DirectoryResults";
 import { DirectoryTools } from "../components/DirectoryTools";
 import { DirectorySortSelect } from "../components/DirectorySort";
@@ -54,12 +53,15 @@ import { FieldLabel } from "../components/FieldLabel";
 import { DirectorySearch } from "../components/ReferenceUI";
 import {
   closeCollectionPage,
+  isPlainLinkClick,
   openCollectionPage,
   setRecordRoute,
 } from "../components/recordNavigation";
 import { useRecordDetailFocus } from "../components/useRecordDetailFocus";
 import { useCollectionPageReturnFocus } from "../components/useCollectionPageReturnFocus";
 import { useEditRoute } from "../components/useEditRoute";
+import { useUnsavedChangesGuard } from "../components/useUnsavedChangesGuard";
+import { componentsCatalog } from "../i18n/catalogs/components";
 import { RecordVisual } from "../photos/RecordVisual";
 import { SavedViews } from "../saved-views/SavedViews";
 import { useDirectoryView } from "../saved-views/useDirectoryView";
@@ -87,6 +89,7 @@ import "./orders.css";
 import { getT } from "../i18n";
 import { ordersCatalog } from "../i18n/catalogs/orders";
 const t = getT(ordersCatalog);
+const tComponents = getT(componentsCatalog);
 
 type OrderRecord = Order | OrderDetail;
 type OrderTab = "overview" | "seed-lots";
@@ -428,19 +431,15 @@ function OrderDetailView({
             {t("orderScreen.addSeedLot")}
           </a>
         }
+        editLabel={t("orderScreen.editOrder")}
+        onEdit={(trigger) => {
+          onEdit(trigger);
+        }}
         actions={[
           {
             id: "link",
             label: t("orderScreen.linkExistingSeedLot"),
             onSelect: onLink,
-          },
-          {
-            id: "edit",
-            label: t("orderScreen.editOrder"),
-            icon: "edit",
-            onSelect: (trigger) => {
-              onEdit(trigger);
-            },
           },
         ]}
         deleteAction={{
@@ -636,7 +635,7 @@ export function OrderScreen({
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
   const presentation = useDirectoryPresentation("orders");
-  const selectedTrigger = useRef<HTMLButtonElement | null>(null);
+  const selectedTrigger = useRef<HTMLElement | null>(null);
   const directoryList = useRef<HTMLUListElement | null>(null);
   const DirectoryItem =
     presentation.view === "gallery" ? DirectoryCard : DirectoryRow;
@@ -705,25 +704,25 @@ export function OrderScreen({
   const restoreDetailHeading = useRef(false);
   const previousCreateRoute = useRef(startCreating);
 
+  const unsavedGuard = useUnsavedChangesGuard({
+    title: t("orderScreen.discardUnsavedOrderChanges"),
+  });
+  const isEditOpen = editing && Boolean(target);
   const edit = useEditRoute({
-    routeIsEdit: initialTab === "edit",
-    canDismiss: () => {
-      if (savePending) return false;
-      return (
-        !formDirty ||
-        window.confirm(t("orderScreen.discardUnsavedOrderChanges"))
-      );
+    routeIsEdit: isEditOpen || initialTab === "edit",
+    canClose: () => !savePending,
+    isDirty: () => formDirty,
+    requestDiscard: (proceed) => {
+      unsavedGuard.confirm(true, proceed);
     },
     onDismiss: () => {
       setEditing(false);
       setTarget(null);
       setFormDirty(false);
       setFormError("");
-      if (!edit.modal && initialId) {
-        restoreDetailHeading.current = true;
-        setRecordRoute(`#/orders/${initialId}`, true);
-      }
+      if (initialId) restoreDetailHeading.current = true;
     },
+    detailHash: initialId ? `#/orders/${initialId}` : undefined,
   });
 
   useEffect(() => {
@@ -880,10 +879,6 @@ export function OrderScreen({
       directEditHandled.current = false;
       return;
     }
-    if (edit.modal) {
-      directEditHandled.current = true;
-      return;
-    }
     if (directEditHandled.current) return;
     const source =
       detail && detail.id === initialId
@@ -900,12 +895,12 @@ export function OrderScreen({
     return () => {
       window.clearTimeout(timeout);
     };
-  }, [detail, edit.modal, initialId, initialTab, page]);
+  }, [detail, initialId, initialTab, page]);
 
-  // Browser Back out of a direct edit URL closes the inline fallback instead of
+  // Browser Back out of a direct edit URL closes the dialog instead of
   // leaving an editor mounted under a non-edit route.
   useEffect(() => {
-    if (initialTab === "edit" || edit.modal || !editing) return;
+    if (initialTab === "edit" || !editing) return;
     const timeout = window.setTimeout(() => {
       setEditing(false);
       setTarget(null);
@@ -916,7 +911,7 @@ export function OrderScreen({
     return () => {
       window.clearTimeout(timeout);
     };
-  }, [edit.modal, editing, initialId, initialTab]);
+  }, [editing, initialId, initialTab]);
 
   useCollectionPageReturnFocus(!initialId && !formOpen && !editing);
 
@@ -936,8 +931,8 @@ export function OrderScreen({
     return null;
   }, [detail, selectedId, visible]);
   useLayoutEffect(() => {
-    const trigger = directoryList.current?.querySelector<HTMLButtonElement>(
-      `[data-preview-id="${selectedId ?? ""}"] button`,
+    const trigger = directoryList.current?.querySelector<HTMLElement>(
+      `[data-preview-id="${selectedId ?? ""}"] .sourcing-record-trigger`,
     );
     if (trigger) selectedTrigger.current = trigger;
   }, [presentation.view, selectedId]);
@@ -971,8 +966,7 @@ export function OrderScreen({
   // A saved edit refreshes the detail, so move focus to the record heading
   // instead of the detached Edit button from the replaced render.
   useEffect(() => {
-    if (!restoreDetailHeading.current || !detail || editing || edit.modal)
-      return;
+    if (!restoreDetailHeading.current || !detail || editing) return;
     restoreDetailHeading.current = false;
     const frame = requestAnimationFrame(() => {
       detailHeading.current?.focus();
@@ -980,17 +974,11 @@ export function OrderScreen({
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [detail, edit.modal, editing]);
+  }, [detail, editing]);
 
   // A directory editor returns focus to its persistent direct Edit action.
   useEffect(() => {
-    if (
-      initialId ||
-      editing ||
-      edit.modal ||
-      !restoreDirectoryEdit.current ||
-      !selected
-    )
+    if (initialId || editing || !restoreDirectoryEdit.current || !selected)
       return;
     restoreDirectoryEdit.current = false;
     const frame = requestAnimationFrame(() => {
@@ -1000,13 +988,13 @@ export function OrderScreen({
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [edit.modal, editing, initialId, selected]);
+  }, [editing, initialId, selected]);
 
   useRecordDetailFocus({
     recordKey: initialId ?? null,
     detailReady: Boolean(detail),
     directoryReady: Boolean(page),
-    paused: editing || edit.modal || formOpen,
+    paused: editing || formOpen,
     headingRef: detailHeading,
     directoryRef: directoryList,
     fallbackId: "order-search",
@@ -1023,9 +1011,6 @@ export function OrderScreen({
     try {
       const result = await saveOrder(existing?.id, payload, csrf, capability);
       setFormOpen(false);
-      setEditing(false);
-      setTarget(null);
-      setFormDirty(false);
       setSelectedId(result.id);
       setSuccess(
         existing
@@ -1036,9 +1021,11 @@ export function OrderScreen({
         restoreDetailHeading.current = true;
       setAttempt((value) => value + 1);
       if (existing) {
-        if (edit.modal) edit.close(true);
-        else if (initialId) setRecordRoute(`#/orders/${initialId}`, true);
+        edit.close(true);
       } else {
+        setEditing(false);
+        setTarget(null);
+        setFormDirty(false);
         closeCollectionPage("#/orders");
       }
     } catch (error: unknown) {
@@ -1100,42 +1087,21 @@ export function OrderScreen({
 
   function requestCreateClose() {
     if (savePending) return;
-    if (
-      formDirty &&
-      !window.confirm(t("orderScreen.discardUnsavedOrderChanges"))
-    )
-      return;
-    setFormOpen(false);
-    setFormDirty(false);
-    setFormError("");
-    closeCollectionPage("#/orders");
+    unsavedGuard.confirm(formDirty, () => {
+      setFormOpen(false);
+      setFormDirty(false);
+      setFormError("");
+      closeCollectionPage("#/orders");
+    });
   }
 
   function requestEditClose() {
-    if (savePending) return;
-    if (
-      formDirty &&
-      !window.confirm(t("orderScreen.discardUnsavedOrderChanges"))
-    )
-      return;
-    if (edit.modal) {
-      edit.close(true);
-      return;
-    }
-    setEditing(false);
-    setTarget(null);
-    setFormDirty(false);
-    setFormError("");
-    if (initialId) {
-      restoreDetailHeading.current = true;
-      setRecordRoute(`#/orders/${initialId}`, true);
-    }
+    edit.close();
   }
 
   const editor = (initial?: OrderRecord) => (
     <EditWorkspace
       returnFocusTo={initial ? editTrigger : createTrigger}
-      modal={initial ? edit.modal : true}
       title={initial ? t("orderScreen.editOrder") : t("orderScreen.newOrder")}
       onClose={initial ? requestEditClose : requestCreateClose}
     >
@@ -1163,8 +1129,8 @@ export function OrderScreen({
       >
         <div
           className="collection-context-page"
-          inert={edit.modal || formOpen}
-          aria-hidden={edit.modal || formOpen || undefined}
+          inert={isEditOpen || formOpen}
+          aria-hidden={isEditOpen || formOpen || undefined}
         >
           <WorkspaceIntro contextOnly {...orderPage} />
           {suppliersError && (
@@ -1201,27 +1167,23 @@ export function OrderScreen({
               <a href="#/orders">{t("orderScreen.returnToOrders")}</a>
             </div>
           ) : detail ? (
-            editing && !edit.modal ? (
-              editor(detail)
-            ) : (
-              <OrderDetailView
-                key={detail.id}
-                order={detail}
-                initialTab={initialTab}
-                headingRef={detailHeading}
-                onEdit={(trigger) => {
-                  startEdit(detail, trigger);
-                }}
-                onLink={() => {
-                  setLinking(true);
-                }}
-                onDelete={() => {
-                  setDeleteError("");
-                  setDeleting(true);
-                }}
-                onLotOffset={setLotOffset}
-              />
-            )
+            <OrderDetailView
+              key={detail.id}
+              order={detail}
+              initialTab={initialTab}
+              headingRef={detailHeading}
+              onEdit={(trigger) => {
+                startEdit(detail, trigger);
+              }}
+              onLink={() => {
+                setLinking(true);
+              }}
+              onDelete={() => {
+                setDeleteError("");
+                setDeleting(true);
+              }}
+              onLotOffset={setLotOffset}
+            />
           ) : (
             <DetailLoading
               eyebrow={t("orderScreen.purchaseOrder")}
@@ -1241,8 +1203,9 @@ export function OrderScreen({
             )}
           </div>
         </div>
-        {edit.modal && editing && target && editor(target)}
+        {isEditOpen && target && editor(target)}
         {formOpen && suppliers && editor()}
+        {unsavedGuard.dialog}
         {linking && detail && (
           <LinkExistingSeedLot
             orderId={detail.id}
@@ -1282,8 +1245,8 @@ export function OrderScreen({
     <div className="workspace orders-workspace">
       <div
         className="collection-context-page"
-        inert={formOpen || edit.modal}
-        aria-hidden={formOpen || edit.modal || undefined}
+        inert={formOpen || isEditOpen}
+        aria-hidden={formOpen || isEditOpen || undefined}
       >
         <DirectoryPage
           titleId="orders-title"
@@ -1452,14 +1415,36 @@ export function OrderScreen({
                     </div>
                   )}
                   {page?.total === 0 && (
-                    <div className="empty-state">
-                      <h3>{t("orderScreen.noOrdersFound")}</h3>
-                      <p>
-                        {view.state.q || view.state.supplier_id
-                          ? t("orderScreen.tryAnotherSearchOrSupplier")
-                          : t("orderScreen.recordAPurchaseThenAdd")}
-                      </p>
-                    </div>
+                    <EmptyState
+                      action={
+                        view.state.q || view.state.supplier_id
+                          ? {
+                              label: tComponents(
+                                "workspaceUI.clearSearchAndFilters",
+                              ),
+                              onClick: () => {
+                                view.replace({
+                                  ...view.state,
+                                  q: "",
+                                  supplier_id: "",
+                                });
+                                setOffset(0);
+                              },
+                            }
+                          : {
+                              label: t("orderScreen.addFirstOrder"),
+                              variant: "primary",
+                              onClick: () => {
+                                startCreate();
+                              },
+                            }
+                      }
+                      title={t("orderScreen.noOrdersFound")}
+                    >
+                      {view.state.q || view.state.supplier_id
+                        ? t("orderScreen.tryAnotherSearchOrSupplier")
+                        : t("orderScreen.recordAPurchaseThenAdd")}
+                    </EmptyState>
                   )}
                   {page && page.total > 0 && page.items.length === 0 && (
                     <p className="notice" role="status">
@@ -1473,40 +1458,17 @@ export function OrderScreen({
                       listRef={directoryList}
                     >
                       {visible.map((order) => (
-                        <DirectoryItem
-                          key={order.id}
-                          previewId={order.id}
-
-                          onClick={(event) => {
-                            if (
-                              event.defaultPrevented ||
-                              event.ctrlKey ||
-                              event.metaKey ||
-                              event.shiftKey ||
-                              event.altKey
-                            )
-                              return;
-                            const target = event.target;
-                            if (
-                              !(target instanceof Element) ||
-                              target.closest(
-                                ".ui-directory-record-actions, input, select, textarea, label",
-                              )
-                            )
-                              return;
-                            const trigger =
-                              event.currentTarget.querySelector<HTMLButtonElement>(
-                                ".sourcing-record-trigger",
-                              );
-                            if (!trigger) return;
-                            event.preventDefault();
-                            selectedTrigger.current = trigger;
-                            setRecordRoute(`#/orders/${order.id}`);
-                          }}
-                        >
+                        <DirectoryItem key={order.id} previewId={order.id}>
                           <DirectoryTrigger
-                            className="sourcing-record-trigger"
+                            href={`#/orders/${order.id}`}
                             aria-label={orderTitle(order)}
+                            className="sourcing-record-trigger"
+                            onClick={(event) => {
+                              if (!isPlainLinkClick(event)) return;
+                              event.preventDefault();
+                              selectedTrigger.current = event.currentTarget;
+                              setRecordRoute(`#/orders/${order.id}`);
+                            }}
                           >
                             <DirectoryRecordContent
                               visual={
@@ -1547,15 +1509,6 @@ export function OrderScreen({
                               }
                             />
                           </DirectoryTrigger>
-                          <DirectoryRecordActions
-                            label={orderTitle(order)}
-                            onDetails={() => {
-                              setRecordRoute(`#/orders/${order.id}`);
-                            }}
-                            onEdit={(trigger) => {
-                              startEdit(order, trigger);
-                            }}
-                          />
                         </DirectoryItem>
                       ))}
                     </DirectoryRecords>
@@ -1573,8 +1526,9 @@ export function OrderScreen({
           }
         />
       </div>
-      {edit.modal && editing && target && editor(target)}
+      {isEditOpen && target && editor(target)}
       {formOpen && suppliers && editor()}
+      {unsavedGuard.dialog}
     </div>
   );
 }

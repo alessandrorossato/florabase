@@ -301,7 +301,7 @@ test("germination tab keeps simple and dated totals distinct and supports correc
   );
   const user = await openSowings();
   await user.click(
-    await screen.findByRole("button", { name: /Tray A.*Clitoria ternatea/s }),
+    await screen.findByRole("link", { name: /Tray A.*Clitoria ternatea/s }),
   );
   await assertDedicatedDetails();
   await user.click(screen.getByRole("tab", { name: "Germination" }));
@@ -444,7 +444,7 @@ test("compact summaries, search fields, lifecycle views, selection, detail, and 
   });
   mockApi(sowingHandler([sowing(), completed]));
   const user = await openSowings();
-  await screen.findByRole("button", {
+  await screen.findByRole("link", {
     name: /Tray A.*Clitoria ternatea.*12 of 20 germinated/s,
   });
   expect(screen.queryByText("GA3 test")).not.toBeInTheDocument();
@@ -463,7 +463,7 @@ test("compact summaries, search fields, lifecycle views, selection, detail, and 
     expect(screen.getByText("Tray A")).toBeInTheDocument();
   }
   await user.clear(search);
-  const selectedRow = screen.getByRole("button", {
+  const selectedRow = screen.getByRole("link", {
     name: /Tray A.*Clitoria ternatea.*12 of 20 germinated/s,
   });
   await user.click(selectedRow);
@@ -488,7 +488,7 @@ test("compact summaries, search fields, lifecycle views, selection, detail, and 
   expect(
     screen.getByRole("menuitem", { name: "Record germination" }),
   ).toBeVisible();
-  expect(screen.getByRole("menuitem", { name: "Edit Sowing" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Edit Sowing" })).toBeVisible();
   expect(
     screen.getByRole("menuitem", { name: "Create Plant group" }),
   ).toBeVisible();
@@ -570,7 +570,7 @@ test("germination progress uses only an exact positive seed-count denominator", 
   await selectDirectoryFilter(user, "Lifecycle", "all");
   const list = await screen.findByRole("list", { name: "Sowing collection" });
   const row = (label: string) =>
-    within(list).getByRole("button", {
+    within(list).getByRole("link", {
       name: new RegExp(
         `^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*${label}`,
       ),
@@ -628,7 +628,7 @@ test("detail loading and failure have semantic states", async () => {
   );
   const user = await openSowings();
   await user.click(
-    await screen.findByRole("button", { name: /Clitoria ternatea/ }),
+    await screen.findByRole("link", { name: /Clitoria ternatea/ }),
   );
   await assertDedicatedDetails();
   expect(screen.getByRole("status")).toHaveTextContent("Loading Sowing detail");
@@ -645,7 +645,7 @@ test("detail loading and failure have semantic states", async () => {
   );
   const retryUser = await openSowings();
   await retryUser.click(
-    await screen.findByRole("button", { name: /Clitoria ternatea/ }),
+    await screen.findByRole("link", { name: /Clitoria ternatea/ }),
   );
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "could not load this Sowing",
@@ -1061,11 +1061,11 @@ test("the single full editor preserves exact values and failed edits, then chang
   );
   const user = await openSowings();
   await user.click(
-    await screen.findByRole("button", { name: /Clitoria ternatea/ }),
+    await screen.findByRole("link", { name: /Clitoria ternatea/ }),
   );
   await assertDedicatedDetails();
   await user.click(await screen.findByRole("button", { name: "Actions" }));
-  await user.click(screen.getByRole("menuitem", { name: "Edit Sowing" }));
+  await user.click(screen.getByRole("button", { name: "Edit Sowing" }));
   expect(screen.getByLabelText("Amount")).toHaveValue("20");
   expect(screen.getByLabelText("Minimum °C")).toHaveValue("20.5");
   await openFormSection(user, "Essentials");
@@ -1152,7 +1152,7 @@ test("desktop Sowing row opens dedicated Details and retains Overview and Lineag
   const user = await openSowings();
   setViewportMatches(false);
   await user.click(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Open details |Details |Edit ).*Tray A.*Clitoria ternatea/,
     }),
   );
@@ -1170,7 +1170,7 @@ test("Sowing Details stays dedicated after narrowing and Back returns to the dir
   const user = await openSowings();
   setViewportMatches(false);
   await user.click(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Open details |Details |Edit ).*Tray A.*Clitoria ternatea/,
     }),
   );
@@ -1187,7 +1187,7 @@ test("Sowing Details stays dedicated after narrowing and Back returns to the dir
     await screen.findByRole("list", { name: "Sowing collection" }),
   ).toBeVisible();
   await user.click(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Open details |Details |Edit ).*Tray A.*Clitoria ternatea/,
     }),
   );
@@ -1285,7 +1285,7 @@ test("propagation paths distinguish direct results from retained extracted indiv
   );
   const user = await openSowings();
   await user.click(
-    await screen.findByRole("button", { name: /Tray A.*Clitoria ternatea/s }),
+    await screen.findByRole("link", { name: /Tray A.*Clitoria ternatea/s }),
   );
   await assertDedicatedDetails();
   expect(
@@ -1337,12 +1337,13 @@ test("BULK-001 Sowing selection excludes completed records and resets with filte
   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
 });
 
-test("contextual Sowing edit preserves directory, guards dismissal, traps focus and returns to its trigger", async () => {
+test("detail Sowing edit opens a dialog, guards dismissal, traps focus and returns to its trigger", async () => {
   mockApi(sowingHandler([sowing()]));
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-  const user = await openSowings();
+  window.history.replaceState(null, "", `#/sowings/${sowingId}`);
   setViewportMatches(false);
-  const trigger = screen.getByRole("button", { name: "Edit Tray A" });
+  const user = userEvent.setup();
+  render(<App />);
+  const trigger = await screen.findByRole("button", { name: "Edit Sowing" });
   const oldHash = window.location.hash;
   await user.click(trigger);
   const dialog = screen.getByRole("dialog", { name: "Edit Sowing" });
@@ -1362,10 +1363,18 @@ test("contextual Sowing edit preserves directory, guards dismissal, traps focus 
   const label = within(dialog).getByLabelText("Sowing label");
   const before = (label as HTMLInputElement).value;
   await user.type(label, " draft");
+  const keepEditing = async () => {
+    const discard = await screen.findByRole("dialog", {
+      name: "Discard unsaved sowing changes?",
+    });
+    await user.click(
+      within(discard).getByRole("button", { name: "Continue editing" }),
+    );
+    expect(label).toHaveValue(before + " draft");
+  };
   await user.keyboard("{Escape}");
-  expect(confirm).toHaveBeenCalledWith("Discard unsaved sowing changes?");
-  expect(label).toHaveValue(before + " draft");
-  // Backdrop and breadcrumb use the same guard.
+  await keepEditing();
+  // Backdrop uses the same guard.
   vi.spyOn(dialog, "getBoundingClientRect").mockReturnValue({
     left: 100,
     top: 100,
@@ -1378,54 +1387,68 @@ test("contextual Sowing edit preserves directory, guards dismissal, traps focus 
     toJSON: () => ({}),
   });
   fireEvent.click(dialog, { clientX: 20, clientY: 20 });
-  await user.click(first);
-  expect(dialog).toBeInTheDocument();
+  await keepEditing();
   expect(window.location.hash).toContain("tab=edit");
-  confirm.mockClear();
   act(() => {
     window.history.back();
   });
-  await waitFor(() => {
-    expect(confirm).toHaveBeenCalledWith("Discard unsaved sowing changes?");
-  });
+  await keepEditing();
   await waitFor(() => {
     expect(window.location.hash).toContain("tab=edit");
   });
-  expect(label).toHaveValue(before + " draft");
-  confirm.mockReturnValue(true);
   await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  await user.click(
+    within(
+      await screen.findByRole("dialog", {
+        name: "Discard unsaved sowing changes?",
+      }),
+    ).getByRole("button", { name: "Discard changes" }),
+  );
   await waitFor(() => {
     expect(window.location.hash).toBe(oldHash);
   });
   expect(
     screen.queryByRole("dialog", { name: "Edit Sowing" }),
   ).not.toBeInTheDocument();
-  expect(
-    screen.queryByRole("complementary", { name: "Sowing inspection" }),
-  ).not.toBeInTheDocument();
-  expect(trigger).toHaveFocus();
+  await waitFor(() => {
+    expect(trigger).toHaveFocus();
+  });
 });
 
 test.each(["tab=edit", "action=edit"])(
-  "direct Sowing edit %s retains the full-page fallback and dirty Cancel",
+  "direct Sowing edit %s opens a dialog over the detail page with dirty Cancel",
   async (query) => {
     mockApi(sowingHandler([sowing()]));
     window.history.replaceState(null, "", `#/sowings/${sowingId}?${query}`);
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     const user = userEvent.setup();
     render(<App />);
-    const label = await screen.findByLabelText("Sowing label");
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    const dialog = await screen.findByRole("dialog", { name: "Edit Sowing" });
+    const label = await within(dialog).findByLabelText("Sowing label");
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Tray A", hidden: true }),
+    ).toBeInTheDocument();
     expect(
       document.querySelector(".edit-workspace-fallback"),
-    ).toBeInTheDocument();
+    ).not.toBeInTheDocument();
     await user.type(label, " draft");
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    const discard = await screen.findByRole("dialog", {
+      name: "Discard unsaved sowing changes?",
+    });
+    await user.click(
+      within(discard).getByRole("button", { name: "Continue editing" }),
+    );
     expect((label as HTMLInputElement).value).toContain("draft");
-    confirm.mockReturnValue(true);
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await user.click(
+      within(
+        await screen.findByRole("dialog", {
+          name: "Discard unsaved sowing changes?",
+        }),
+      ).getByRole("button", { name: "Discard changes" }),
+    );
     expect(
-      await screen.findByRole("button", { name: "Actions" }),
+      await screen.findByRole("button", { name: "Edit Sowing" }),
     ).toBeVisible();
     expect(window.location.hash).toBe(`#/sowings/${sowingId}`);
   },
@@ -1438,9 +1461,8 @@ test.each(["overview", "lineage"])(
     window.history.replaceState(null, "", `#/sowings/${sowingId}?tab=${tab}`);
     const user = userEvent.setup();
     render(<App />);
-    const trigger = await screen.findByRole("button", { name: "Actions" });
+    const trigger = await screen.findByRole("button", { name: "Edit Sowing" });
     await user.click(trigger);
-    await user.click(screen.getByRole("menuitem", { name: "Edit Sowing" }));
     expect(screen.getByRole("dialog", { name: "Edit Sowing" })).toBeVisible();
     act(() => {
       window.history.back();
@@ -1489,9 +1511,8 @@ test("saving Sowing edit retains its detail tab and connected focus trigger acro
   window.history.replaceState(null, "", `#/sowings/${sowingId}?tab=lineage`);
   const user = userEvent.setup();
   render(<App />);
-  const trigger = await screen.findByRole("button", { name: "Actions" });
+  const trigger = await screen.findByRole("button", { name: "Edit Sowing" });
   await user.click(trigger);
-  await user.click(screen.getByRole("menuitem", { name: "Edit Sowing" }));
   const label = screen.getByLabelText("Sowing label");
   await user.clear(label);
   await user.type(label, "Saved correction");
@@ -1514,16 +1535,16 @@ test("Sowing row retains germination, direct commands and creation-only menu", a
   mockApi(sowingHandler([sowing()]));
   const user = await openSowings();
   setViewportMatches(false);
-  const row = await screen.findByRole("button", {
+  const row = await screen.findByRole("link", {
     name: /^(?!Create or record for |Open details |Details |Edit ).*Tray A.*Clitoria ternatea/,
   });
   expect(row).not.toHaveTextContent("Blue packet");
   expect(row).not.toHaveTextContent(location.display_path);
   expect(row).toHaveTextContent("germinated");
+  expect(screen.getByRole("link", { name: /Tray A/ })).toBeVisible();
   expect(
-    screen.getByRole("button", { name: "Open details Tray A" }),
-  ).toBeVisible();
-  expect(screen.getByRole("button", { name: "Edit Tray A" })).toBeVisible();
+    screen.queryByRole("button", { name: "Edit Tray A" }),
+  ).not.toBeInTheDocument();
   const trigger = screen.getByRole("button", {
     name: "Create or record for Tray A",
   });
@@ -1551,7 +1572,7 @@ test("Sowing row retains germination, direct commands and creation-only menu", a
   ).toHaveAttribute("href", `#/sowings/${sowing().id}?tab=germination`);
   await user.keyboard("{Escape}");
   expect(trigger).toHaveFocus();
-  await user.click(screen.getByRole("button", { name: "Open details Tray A" }));
+  await user.click(screen.getByRole("link", { name: /Tray A/ }));
   await assertDedicatedDetails();
   expect(await screen.findByRole("heading", { name: "Tray A" })).toBeVisible();
   expect(screen.getAllByText(/Blue packet/).length).toBeGreaterThan(0);
@@ -1624,7 +1645,7 @@ test("Sowing Details offers Undo creation in its header without an inline operat
   );
   const user = await openSowings();
   await user.click(
-    await screen.findByRole("button", { name: /Tray A.*Clitoria ternatea/s }),
+    await screen.findByRole("link", { name: /Tray A.*Clitoria ternatea/s }),
   );
   await assertDedicatedDetails();
   const more = screen.getByRole("button", { name: "Actions" });
@@ -1689,12 +1710,12 @@ test("identity-scoped Sowings uses the actual SeedLot identity and retains text 
   const user = userEvent.setup();
   render(<App />);
   expect(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Tray A/,
     }),
   ).toBeVisible();
   expect(
-    screen.queryByRole("button", {
+    screen.queryByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Tray B/,
     }),
   ).toBeNull();
@@ -1702,7 +1723,7 @@ test("identity-scoped Sowings uses the actual SeedLot identity and retains text 
     screen.getByRole("button", { name: "Remove botanical identity filter" }),
   );
   expect(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Tray B/,
     }),
   ).toBeVisible();
@@ -1713,7 +1734,7 @@ test("identity-scoped Sowings uses the actual SeedLot identity and retains text 
   });
   await waitFor(() => {
     expect(
-      screen.queryByRole("button", {
+      screen.queryByRole("link", {
         name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Tray B/,
       }),
     ).toBeNull();
@@ -1724,7 +1745,7 @@ test("identity-scoped Sowings uses the actual SeedLot identity and retains text 
   ).toHaveTextContent(identity.display_label);
   await browserForward();
   expect(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Tray B/,
     }),
   ).toBeVisible();
@@ -1733,7 +1754,7 @@ test("identity-scoped Sowings uses the actual SeedLot identity and retains text 
   await browserBack();
   await waitFor(() => {
     expect(
-      screen.queryByRole("button", {
+      screen.queryByRole("link", {
         name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Tray B/,
       }),
     ).toBeNull();
@@ -1748,7 +1769,7 @@ test("Sowing Gallery Details and browser Back preserve search and presentation",
   await user.type(screen.getByLabelText("Search Sowings"), "Tray");
   await user.click(screen.getByRole("button", { name: "Gallery" }));
   await user.click(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Open details |Details |Edit ).*Tray A.*Clitoria ternatea/,
     }),
   );
@@ -1785,7 +1806,7 @@ test("Sowing row navigation never appends Details and supports a second record a
   );
   const user = await openSowings();
   await user.click(
-    screen.getByRole("button", {
+    screen.getByRole("link", {
       name: /^(?!Create or record for |Open details |Details |Edit ).*Tray A.*Clitoria/,
     }),
   );
@@ -1796,7 +1817,7 @@ test("Sowing row navigation never appends Details and supports a second record a
   });
   const list = await screen.findByRole("list", { name: "Sowing collection" });
   await user.click(
-    within(list).getByRole("button", {
+    within(list).getByRole("link", {
       name: /^(?!Create or record for |Open details |Details |Edit ).*Tray B.*Clitoria/,
     }),
   );
@@ -1808,9 +1829,7 @@ test("Sowing row navigation never appends Details and supports a second record a
 test("Sowing Details focuses its title and browser Back restores the opened row", async () => {
   mockApi(sowingHandler([sowing()]));
   const user = await openSowings();
-  await user.click(
-    await screen.findByRole("button", { name: "Open details Tray A" }),
-  );
+  await user.click(await screen.findByRole("link", { name: /Tray A/ }));
   await waitFor(() => {
     expect(screen.getByRole("heading", { name: "Tray A" })).toHaveFocus();
   });
@@ -1818,7 +1837,7 @@ test("Sowing Details focuses its title and browser Back restores the opened row"
   await waitFor(() => {
     expect(
       within(screen.getByRole("list", { name: "Sowing collection" })).getByRole(
-        "button",
+        "link",
         {
           name: /^(?!Create or record for |Open details |Details |Edit ).*Tray A.*Clitoria ternatea/,
         },
@@ -1891,6 +1910,13 @@ test("switching direct edit records clears a half-typed date and shows each stor
   act(() => {
     window.location.hash = "/sowings/second-record?tab=edit";
   });
+  await user.click(
+    within(
+      await screen.findByRole("dialog", {
+        name: "Discard unsaved sowing changes?",
+      }),
+    ).getByRole("button", { name: "Discard changes" }),
+  );
   await waitFor(() => {
     expect(screen.getByLabelText("Sowing label")).toHaveValue("Second record");
   });
@@ -1910,15 +1936,18 @@ test("switching direct edit records clears a half-typed date and shows each stor
 
 test("a half-typed date on an unknown-date Sowing counts as an unsaved change", async () => {
   mockApi(sowingHandler([sowing({ sowing_date: null })]));
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-  const user = await openSowings();
+  window.history.replaceState(null, "", `#/sowings/${sowingId}`);
   setViewportMatches(false);
-  const trigger = screen.getByRole("button", { name: "Edit Tray A" });
+  const user = userEvent.setup();
+  render(<App />);
+  const trigger = await screen.findByRole("button", { name: "Edit Sowing" });
   await user.click(trigger);
   const dialog = screen.getByRole("dialog", { name: "Edit Sowing" });
   // Untouched: closes without asking.
   await user.keyboard("{Escape}");
-  expect(confirm).not.toHaveBeenCalled();
+  expect(
+    screen.queryByRole("dialog", { name: "Discard unsaved sowing changes?" }),
+  ).not.toBeInTheDocument();
   await waitFor(() => {
     expect(
       screen.queryByRole("dialog", { name: "Edit Sowing" }),
@@ -1933,10 +1962,22 @@ test("a half-typed date on an unknown-date Sowing counts as an unsaved change", 
   );
   await user.type(within(reopened).getByLabelText("Year"), "2024");
   await user.keyboard("{Escape}");
-  expect(confirm).toHaveBeenCalledWith("Discard unsaved sowing changes?");
+  await user.click(
+    within(
+      await screen.findByRole("dialog", {
+        name: "Discard unsaved sowing changes?",
+      }),
+    ).getByRole("button", { name: "Continue editing" }),
+  );
   expect(within(reopened).getByLabelText("Year")).toHaveValue(2024);
-  confirm.mockReturnValue(true);
   await user.click(within(reopened).getByRole("button", { name: "Cancel" }));
+  await user.click(
+    within(
+      await screen.findByRole("dialog", {
+        name: "Discard unsaved sowing changes?",
+      }),
+    ).getByRole("button", { name: "Discard changes" }),
+  );
   await waitFor(() => {
     expect(
       screen.queryByRole("dialog", { name: "Edit Sowing" }),

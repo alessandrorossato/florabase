@@ -33,7 +33,11 @@ import { FieldLabel } from "../components/FieldLabel";
 import { FormSections } from "../components/FormSections";
 import { MaterialDeleteDialog } from "../components/MaterialDeleteDialog";
 import { TaskDialog } from "../components/TaskDialog";
-import { LifecycleStatus, StatusBadge } from "../components/WorkspaceUI";
+import {
+  EmptyState,
+  LifecycleStatus,
+  StatusBadge,
+} from "../components/WorkspaceUI";
 import "../components/collection-directory.css";
 import "../components/collection-page.css";
 import { useDirectoryPresentation } from "../components/directoryPresentation";
@@ -49,6 +53,8 @@ import { DirectorySortSelect } from "../components/DirectorySort";
 import type { DirectorySort } from "../components/directorySort";
 import { sortDirectory } from "../components/directorySort";
 import { useEditRoute } from "../components/useEditRoute";
+import { useUnsavedChangesGuard } from "../components/useUnsavedChangesGuard";
+import { componentsCatalog } from "../i18n/catalogs/components";
 import { BotanicalIdentityFilter } from "../harvests/BotanicalIdentityFilter";
 import { ConversionHistory } from "../harvests/ConversionHistory";
 import {
@@ -119,6 +125,7 @@ import { FieldHelp } from "../components/ContextualHelp";
 import { BotanicalName, DirectorySearch } from "../components/ReferenceUI";
 import {
   closeCollectionPage,
+  isPlainLinkClick,
   openCollectionPage,
   setRecordRoute,
 } from "../components/recordNavigation";
@@ -195,6 +202,7 @@ import { getT } from "../i18n";
 import { seedLotsCatalog } from "../i18n/catalogs/seedLots";
 import { formatPartialDate as formatIsoPartialDate } from "../i18n/format";
 const t = getT(seedLotsCatalog);
+const tComponents = getT(componentsCatalog);
 
 type InventoryState =
   | { status: "loading" }
@@ -643,14 +651,6 @@ function Detail({
       icon: "print" as const,
       href: labelComposerHref("seed-lot", lot.id),
     },
-    {
-      id: "edit",
-      label: t("seedLotScreen.editSeedLot"),
-      icon: "edit" as const,
-      onSelect: (trigger) => {
-        onEdit({ currentTarget: trigger ?? document.activeElement } as never);
-      },
-    },
   ];
 
   const provenanceValue =
@@ -769,6 +769,10 @@ function Detail({
             </a>
           ) : undefined
         }
+        editLabel={t("seedLotScreen.editSeedLot")}
+        onEdit={(trigger) => {
+          onEdit({ currentTarget: trigger } as never);
+        }}
         actions={menuActions}
         deleteAction={
           canWrite && onDelete
@@ -1276,39 +1280,41 @@ export function SeedLotScreen({
   }
   const editBaseline = useRef("");
   const editTrigger = useRef<HTMLButtonElement | null>(null);
-  const selectedTrigger = useRef<HTMLButtonElement | null>(null);
+  const selectedTrigger = useRef<HTMLElement | null>(null);
   const directEditHandled = useRef(false);
+  const unsavedGuard = useUnsavedChangesGuard({
+    title: t("seedLotScreen.discardUnsavedSeedLotChanges"),
+  });
+  const isEditModal = editing && Boolean(selectedId);
+  const isCreatePage = editing && !selectedId;
   const edit = useEditRoute({
-    routeIsEdit: initialTab === "edit",
-    canDismiss: () => {
-      if (
+    routeIsEdit: isEditModal || initialTab === "edit",
+    canClose: () =>
+      !(
         save.status === "saving" ||
         contextSaving ||
-        context ||
-        candidateOrderId ||
+        Boolean(context) ||
+        Boolean(candidateOrderId) ||
         reidentifyOpen
-      )
-        return false;
-      return (
-        (JSON.stringify(form) === editBaseline.current &&
-          !hasDateDraft(formElement.current)) ||
-        window.confirm(t("seedLotScreen.discardUnsavedSeedLotChanges"))
-      );
+      ),
+    isDirty: () =>
+      JSON.stringify(form) !== editBaseline.current ||
+      hasDateDraft(formElement.current),
+    requestDiscard: (proceed) => {
+      unsavedGuard.confirm(true, proceed);
     },
     onDismiss: () => {
       setEditing(false);
       setSave((current) =>
         current.status === "success" ? current : { status: "idle" },
       );
-      if (!edit.modal && selectedId)
-        setRecordRoute(`#/seeds/${selectedId}`, true);
     },
+    detailHash: selectedId ? `#/seeds/${selectedId}` : undefined,
   });
   const lastRouteId = useRef(initialId);
   useEffect(() => {
     if (lastRouteId.current === initialId) return;
     lastRouteId.current = initialId;
-    if (edit.modal) return;
     directEditHandled.current = false;
     if (initialId && initialId === selectedId) {
       const timeout = window.setTimeout(() => {
@@ -1330,7 +1336,7 @@ export function SeedLotScreen({
     return () => {
       window.clearTimeout(timeout);
     };
-  }, [initialId, selectedId, edit.modal, closeCreation]);
+  }, [initialId, selectedId, isEditModal, closeCreation]);
 
   useEffect(() => {
     if (!initialOrderId || !startCreating || !creationCsrf || !authorized)
@@ -1483,7 +1489,7 @@ export function SeedLotScreen({
     detailReady:
       inventory.status === "ready" && (selected !== null || unavailable),
     directoryReady: inventory.status === "ready",
-    paused: editing || edit.modal || creationExpanded,
+    paused: editing || creationExpanded,
     headingRef: detailHeading,
     directoryRef: directoryList,
     fallbackId: "seed-search",
@@ -1491,12 +1497,6 @@ export function SeedLotScreen({
   useEffect(() => {
     if (initialTab !== "edit") {
       directEditHandled.current = false;
-      return;
-    }
-    if (edit.modal) {
-      // This edit entry already belongs to the contextual workspace. Closing it
-      // must not reopen the fallback while the browser processes history.back().
-      directEditHandled.current = true;
       return;
     }
     if (directEditHandled.current || !selected) return;
@@ -1512,7 +1512,7 @@ export function SeedLotScreen({
     return () => {
       window.clearTimeout(timeout);
     };
-  }, [initialTab, edit.modal, selected]);
+  }, [initialTab, selected]);
 
   const filtered = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
@@ -1605,7 +1605,7 @@ export function SeedLotScreen({
       </section>
     );
   }
-  if (unavailable && !editing && !edit.modal) {
+  if (unavailable && !editing) {
     return (
       <section
         className="workspace seeds-workspace"
@@ -1782,22 +1782,23 @@ export function SeedLotScreen({
         window.setTimeout(focusCreation, 0);
         return;
       }
-      if (edit.modal) edit.close(true);
-      else {
+      if (wasCreating) {
         setEditing(false);
         setDetailOpen(true);
-        if (initialTab === "edit") setRecordRoute(`#/seeds/${lot.id}`, true);
+        closeCreation({ returnFocus: false });
+      } else {
+        edit.close(true);
       }
-      if (wasCreating) closeCreation({ returnFocus: false });
       setSave({
         status: "success",
         message: selected
           ? t("seedLotScreen.seedLotChangesWereSaved")
           : t("seedLotScreen.seedLotWasAddedToThe"),
       });
-      if (wasCreating) setRecordRoute(`#/seeds/${lot.id}`, true);
-      if (!edit.modal)
+      if (wasCreating) {
+        setRecordRoute(`#/seeds/${lot.id}`, true);
         window.setTimeout(() => detailHeading.current?.focus(), 0);
+      }
     } catch (error: unknown) {
       if (isExpectedAuthCancellation(error)) {
         setSave({ status: "idle" });
@@ -2122,605 +2123,604 @@ export function SeedLotScreen({
     />
   );
 
-  const editor = editing ? (
-    <EditWorkspace
-      returnFocusTo={editTrigger}
-      modal={edit.modal && Boolean(selected)}
-      title={
-        selected
-          ? t("seedLotScreen.editName", {
-              name: recordName(selected, t("seedLotScreen.seedLotLower")),
-            })
-          : t("seedLotScreen.addSeedLot")
-      }
-      onClose={() => {
-        edit.close();
+  const formNode = editing ? (
+    <form
+      ref={formElement}
+      className="seed-form collection-form"
+      onClickCapture={(event) => {
+        if (!selected || !(event.target instanceof Element)) return;
+        const link = event.target.closest<HTMLAnchorElement>('a[href^="#"]');
+        if (
+          link &&
+          link.target !== "_blank" &&
+          link.hash !== window.location.hash
+        ) {
+          event.preventDefault();
+          const targetHash = link.hash;
+          edit.requestDeparture(() => {
+            window.location.hash = targetHash;
+          });
+        }
       }}
+      onSubmit={(event) => void submit(event)}
+      noValidate
     >
-      <form
-        ref={formElement}
-        className="seed-form collection-form"
-        onClickCapture={(event) => {
-          if (!selected || !(event.target instanceof Element)) return;
-          const link = event.target.closest<HTMLAnchorElement>('a[href^="#"]');
-          if (
-            link &&
-            link.target !== "_blank" &&
-            link.hash !== window.location.hash &&
-            !edit.prepareDeparture()
+      <Breadcrumbs
+        items={[
+          ...(!selected
+            ? [{ label: t("seedLotScreen.collection"), href: "#/dashboard" }]
+            : []),
+          { label: t("seedLotScreen.seeds"), href: "#/seeds" },
+          {
+            label: selected
+              ? t("seedLotScreen.editSeedLot")
+              : t("seedLotScreen.new"),
+          },
+        ]}
+      />
+      <DetailHeader
+        eyebrow={t("seedLotScreen.seedLot")}
+        headingLevel={selected ? 2 : 1}
+        title={
+          selected
+            ? t("seedLotScreen.editName", {
+                name: recordName(selected, t("seedLotScreen.seedLotLower")),
+              })
+            : t("seedLotScreen.addSeedLot")
+        }
+        secondary={
+          selected && (
+            <DetailContext
+              items={[
+                {
+                  label: t("seedLotScreen.botanicalIdentity"),
+                  value: formatQualifiedName(
+                    selected.botanical_identity.display_label,
+                    selected.identification_qualifier,
+                  ),
+                },
+              ]}
+            />
           )
-            event.preventDefault();
-        }}
-        onSubmit={(event) => void submit(event)}
-        noValidate
-      >
-        <Breadcrumbs
-          items={[
-            ...(!selected
-              ? [{ label: t("seedLotScreen.collection"), href: "#/dashboard" }]
-              : []),
-            { label: t("seedLotScreen.seeds"), href: "#/seeds" },
-            {
-              label: selected
-                ? t("seedLotScreen.editSeedLot")
-                : t("seedLotScreen.new"),
-            },
-          ]}
-        />
-        <DetailHeader
-          eyebrow={t("seedLotScreen.seedLot")}
-          title={
-            selected
-              ? t("seedLotScreen.editName", {
-                  name: recordName(selected, t("seedLotScreen.seedLotLower")),
-                })
-              : t("seedLotScreen.addSeedLot")
-          }
-          secondary={
-            selected && (
-              <DetailContext
-                items={[
-                  {
-                    label: t("seedLotScreen.botanicalIdentity"),
-                    value: formatQualifiedName(
+        }
+      />
+      {!selected && (
+        <p className="seed-create-description">
+          {t("seedLotScreen.recordAPhysicalSeedLot")}
+        </p>
+      )}
+      {save.status === "error" && (
+        <div
+          className="notice notice--error"
+          role="alert"
+          tabIndex={-1}
+          ref={feedback}
+        >
+          <ul>
+            {save.messages.map((message) => (
+              <li key={message}>{message}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <FormSections
+        resetKey={`${selectedId ?? "new"}:${String(formResetVersion)}`}
+        mode={selected ? "edit" : "page"}
+        disabled={pending}
+        error={save.status === "error" ? save : undefined}
+        errorFields={[
+          invalidDateErrorField,
+          { match: /order/i, selector: "#seed-order" },
+          {
+            match: /location|storage/i,
+            selector: '[data-form-panel="inventory"] [role="combobox"]',
+          },
+          {
+            match: /supplier/i,
+            selector: '[data-form-panel="acquisition"] [role="combobox"]',
+          },
+          {
+            match: /provenance site/i,
+            selector:
+              '[data-form-panel="origin"] .field:last-child [role="combobox"]',
+          },
+          {
+            match: /provenance/i,
+            selector: '[data-form-panel="origin"] [role="combobox"]',
+          },
+          { match: /identity/i, selector: '[role="combobox"]' },
+          {
+            match: /quantity|seed count/i,
+            selector: '[aria-label="Quantity value"]',
+          },
+          { match: /label/i, selector: "#lot-label" },
+          { match: /source detail/i, selector: "#source-detail" },
+          { match: /source/i, selector: "#source-kind" },
+          { match: /acquisition/i, selector: "#acquisition-year" },
+          { match: /harvest/i, selector: "#harvest-year" },
+          { match: /viability/i, selector: "#viability-year" },
+          { match: /notes/i, selector: "#seed-notes" },
+          { match: /lifecycle/i, selector: "#lifecycle" },
+        ]}
+        panels={[
+          {
+            id: "essentials",
+            label: selected
+              ? t("seedLotScreen.essentials")
+              : t("seedLotScreen.identity"),
+            content: (
+              <>
+                {selected ? (
+                  <ReadOnlyIdentityField
+                    displayLabel={formatQualifiedName(
                       selected.botanical_identity.display_label,
                       selected.identification_qualifier,
-                    ),
-                  },
-                ]}
-              />
-            )
-          }
-        />
-        {!selected && (
-          <p className="seed-create-description">
-            {t("seedLotScreen.recordAPhysicalSeedLot")}
-          </p>
-        )}
-        {save.status === "error" && (
-          <div
-            className="notice notice--error"
-            role="alert"
-            tabIndex={-1}
-            ref={feedback}
-          >
-            <ul>
-              {save.messages.map((message) => (
-                <li key={message}>{message}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-        <FormSections
-          resetKey={`${selectedId ?? "new"}:${String(formResetVersion)}`}
-          mode={selected ? "edit" : "page"}
-          disabled={pending}
-          error={save.status === "error" ? save : undefined}
-          errorFields={[
-            invalidDateErrorField,
-            { match: /order/i, selector: "#seed-order" },
-            {
-              match: /location|storage/i,
-              selector: '[data-form-panel="inventory"] [role="combobox"]',
-            },
-            {
-              match: /supplier/i,
-              selector: '[data-form-panel="acquisition"] [role="combobox"]',
-            },
-            {
-              match: /provenance site/i,
-              selector:
-                '[data-form-panel="origin"] .field:last-child [role="combobox"]',
-            },
-            {
-              match: /provenance/i,
-              selector: '[data-form-panel="origin"] [role="combobox"]',
-            },
-            { match: /identity/i, selector: '[role="combobox"]' },
-            {
-              match: /quantity|seed count/i,
-              selector: '[aria-label="Quantity value"]',
-            },
-            { match: /label/i, selector: "#lot-label" },
-            { match: /source detail/i, selector: "#source-detail" },
-            { match: /source/i, selector: "#source-kind" },
-            { match: /acquisition/i, selector: "#acquisition-year" },
-            { match: /harvest/i, selector: "#harvest-year" },
-            { match: /viability/i, selector: "#viability-year" },
-            { match: /notes/i, selector: "#seed-notes" },
-            { match: /lifecycle/i, selector: "#lifecycle" },
-          ]}
-          panels={[
-            {
-              id: "essentials",
-              label: selected
-                ? t("seedLotScreen.essentials")
-                : t("seedLotScreen.identity"),
-              content: (
-                <>
-                  {selected ? (
-                    <ReadOnlyIdentityField
-                      displayLabel={formatQualifiedName(
-                        selected.botanical_identity.display_label,
-                        selected.identification_qualifier,
-                      )}
-                      disabled={pending}
-                      onReidentify={() => {
-                        setReidentifyOpen(true);
-                      }}
-                    />
-                  ) : (
-                    <ReferencePicker
-                      label={t("seedLotScreen.botanicalIdentity")}
-                      help={t("seedLotScreen.aSharedBotanicalIdentityKeeps")}
-                      required
-                      disabled={pending}
-                      choices={references.identities.map((item) => ({
-                        id: item.id,
-                        label: item.display_label,
-                        scientificName: item.scientific_name,
-                      }))}
-                      value={form.botanicalIdentityId}
-                      onChange={(id) => {
-                        setForm((current) => ({
-                          ...current,
-                          botanicalIdentityId: id,
-                        }));
-                      }}
-                      onCreate={(query) => {
-                        openContext("identity", query);
-                      }}
-                      createLabel={t("seedLotScreen.createIdentity")}
-                    />
-                  )}
-                  {!selected && (
-                    <p className="field-help seed-task-hint">
-                      {t("seedLotScreen.oneSeedLotRepresentsOne")}
-                    </p>
-                  )}
+                    )}
+                    disabled={pending}
+                    onReidentify={() => {
+                      setReidentifyOpen(true);
+                    }}
+                  />
+                ) : (
+                  <ReferencePicker
+                    label={t("seedLotScreen.botanicalIdentity")}
+                    help={t("seedLotScreen.aSharedBotanicalIdentityKeeps")}
+                    required
+                    disabled={pending}
+                    choices={references.identities.map((item) => ({
+                      id: item.id,
+                      label: item.display_label,
+                      scientificName: item.scientific_name,
+                    }))}
+                    value={form.botanicalIdentityId}
+                    onChange={(id) => {
+                      setForm((current) => ({
+                        ...current,
+                        botanicalIdentityId: id,
+                      }));
+                    }}
+                    onCreate={(query) => {
+                      openContext("identity", query);
+                    }}
+                    createLabel={t("seedLotScreen.createIdentity")}
+                  />
+                )}
+                {!selected && (
+                  <p className="field-help seed-task-hint">
+                    {t("seedLotScreen.oneSeedLotRepresentsOne")}
+                  </p>
+                )}
 
-                  <div className="field">
-                    <label htmlFor="lot-label">
-                      {t("seedLotScreen.lotLabel")}
-                    </label>
+                <div className="field">
+                  <label htmlFor="lot-label">
+                    {t("seedLotScreen.lotLabel")}
+                  </label>
+                  <input
+                    id="lot-label"
+                    value={form.label}
+                    disabled={pending}
+                    onChange={(event) => {
+                      const value = event.currentTarget.value;
+                      setForm((current) => ({
+                        ...current,
+                        label: value,
+                      }));
+                    }}
+                  />
+                </div>
+                {selected && lifecycleField}
+              </>
+            ),
+          },
+          {
+            id: "inventory",
+            label: t("seedLotScreen.inventory"),
+            content: (
+              <>
+                <fieldset
+                  aria-describedby="seed-quantity-help"
+                  className="quantity-field"
+                >
+                  <legend>{t("seedLotScreen.quantity")}</legend>
+                  <div className="quantity-controls">
                     <input
-                      id="lot-label"
-                      value={form.label}
+                      aria-label={t("seedLotScreen.quantityValue")}
+                      inputMode="decimal"
+                      value={form.quantityValue}
                       disabled={pending}
                       onChange={(event) => {
                         const value = event.currentTarget.value;
                         setForm((current) => ({
                           ...current,
-                          label: value,
+                          quantityValue: value,
                         }));
                       }}
                     />
-                  </div>
-                  {selected && lifecycleField}
-                </>
-              ),
-            },
-            {
-              id: "inventory",
-              label: t("seedLotScreen.inventory"),
-              content: (
-                <>
-                  <fieldset
-                    aria-describedby="seed-quantity-help"
-                    className="quantity-field"
-                  >
-                    <legend>{t("seedLotScreen.quantity")}</legend>
-                    <div className="quantity-controls">
+                    <select
+                      aria-label={t("seedLotScreen.quantityUnit")}
+                      value={form.quantityUnit}
+                      disabled={pending}
+                      onChange={(event) => {
+                        const value = event.currentTarget
+                          .value as FormState["quantityUnit"];
+                        setForm((current) => ({
+                          ...current,
+                          quantityUnit: value,
+                        }));
+                      }}
+                    >
+                      <option value="seeds">
+                        {t("seedLotScreen.seedsLowercase")}
+                      </option>
+                      <option value="g">g</option>
+                      <option value="mg">mg</option>
+                    </select>
+                    <label className="checkbox-label">
                       <input
-                        aria-label={t("seedLotScreen.quantityValue")}
-                        inputMode="decimal"
-                        value={form.quantityValue}
-                        disabled={pending}
+                        type="checkbox"
+                        checked={form.quantityApproximate}
+                        disabled={pending || !form.quantityValue}
                         onChange={(event) => {
-                          const value = event.currentTarget.value;
+                          const checked = event.currentTarget.checked;
                           setForm((current) => ({
                             ...current,
-                            quantityValue: value,
+                            quantityApproximate: checked,
                           }));
                         }}
                       />
-                      <select
-                        aria-label={t("seedLotScreen.quantityUnit")}
-                        value={form.quantityUnit}
-                        disabled={pending}
-                        onChange={(event) => {
-                          const value = event.currentTarget
-                            .value as FormState["quantityUnit"];
-                          setForm((current) => ({
-                            ...current,
-                            quantityUnit: value,
-                          }));
-                        }}
-                      >
-                        <option value="seeds">
-                          {t("seedLotScreen.seedsLowercase")}
-                        </option>
-                        <option value="g">g</option>
-                        <option value="mg">mg</option>
-                      </select>
-                      <label className="checkbox-label">
-                        <input
-                          type="checkbox"
-                          checked={form.quantityApproximate}
-                          disabled={pending || !form.quantityValue}
-                          onChange={(event) => {
-                            const checked = event.currentTarget.checked;
-                            setForm((current) => ({
-                              ...current,
-                              quantityApproximate: checked,
-                            }));
-                          }}
-                        />
-                        {t("seedLotScreen.approximately")}
-                      </label>
-                    </div>
-                    <FieldHelp id="seed-quantity-help">
-                      {t("seedLotScreen.enterAValueOnlyWhen")}
-                    </FieldHelp>
-                  </fieldset>
+                      {t("seedLotScreen.approximately")}
+                    </label>
+                  </div>
+                  <FieldHelp id="seed-quantity-help">
+                    {t("seedLotScreen.enterAValueOnlyWhen")}
+                  </FieldHelp>
+                </fieldset>
 
-                  {!selected && lifecycleField}
-                  {(() => {
-                    const picker = (
-                      <ReferencePicker
-                        label={t("seedLotScreen.storageLocation")}
-                        help={t("seedLotScreen.whereThisSeedlotIsCurrently")}
-                        disabled={pending}
-                        choices={locationsForScope(
-                          references.locations,
-                          "seed_lots",
-                        ).map((item) => ({
-                          id: item.id,
-                          label: item.display_path,
-                          retired: Boolean(item.retired_at),
-                        }))}
-                        value={form.locationId}
-                        onChange={(id) => {
+                {!selected && lifecycleField}
+                {(() => {
+                  const picker = (
+                    <ReferencePicker
+                      label={t("seedLotScreen.storageLocation")}
+                      help={t("seedLotScreen.whereThisSeedlotIsCurrently")}
+                      disabled={pending}
+                      choices={locationsForScope(
+                        references.locations,
+                        "seed_lots",
+                      ).map((item) => ({
+                        id: item.id,
+                        label: item.display_path,
+                        retired: Boolean(item.retired_at),
+                      }))}
+                      value={form.locationId}
+                      onChange={(id) => {
+                        setForm((current) => ({
+                          ...current,
+                          locationId: id,
+                        }));
+                      }}
+                      onCreate={(query) => {
+                        openContext("location", query);
+                      }}
+                      createLabel={t("seedLotScreen.createLocation")}
+                    />
+                  );
+                  return selected ? (
+                    <ReadOnlyLocationField
+                      label={t("seedLotScreen.storageLocation")}
+                      displayLabel={selected.location?.display_path ?? null}
+                      disabled={pending}
+                      onMove={
+                        selected.lifecycle === "active"
+                          ? () => {
+                              setMoveOpen(true);
+                            }
+                          : undefined
+                      }
+                      correcting={locationCorrection}
+                      onCorrectingChange={(open) => {
+                        setLocationCorrection(open);
+                        if (!open)
                           setForm((current) => ({
                             ...current,
-                            locationId: id,
+                            locationId: selected.location_id ?? "",
+                          }));
+                      }}
+                    >
+                      {picker}
+                    </ReadOnlyLocationField>
+                  ) : (
+                    picker
+                  );
+                })()}
+              </>
+            ),
+          },
+          {
+            id: "acquisition",
+            label: t("seedLotScreen.acquisition"),
+            content: (
+              <>
+                {selected && (
+                  <>
+                    <div className="field">
+                      <label htmlFor="source-kind">
+                        {t("seedLotScreen.source")}
+                      </label>
+                      <select
+                        id="source-kind"
+                        value={form.sourceKind}
+                        disabled={
+                          pending || Boolean(selected.harvest_conversion_id)
+                        }
+                        onChange={(event) => {
+                          setPurchaseConfirmation(null);
+                          const value = event.currentTarget
+                            .value as SeedLotSourceKind;
+                          setForm((current) => ({
+                            ...current,
+                            sourceKind: value,
+                            sourceDetail:
+                              value === "other" ? current.sourceDetail : "",
                           }));
                         }}
-                        onCreate={(query) => {
-                          openContext("location", query);
-                        }}
-                        createLabel={t("seedLotScreen.createLocation")}
-                      />
-                    );
-                    return selected ? (
-                      <ReadOnlyLocationField
-                        label={t("seedLotScreen.storageLocation")}
-                        displayLabel={selected.location?.display_path ?? null}
-                        disabled={pending}
-                        onMove={
-                          selected.lifecycle === "active"
-                            ? () => {
-                                setMoveOpen(true);
-                              }
-                            : undefined
-                        }
-                        correcting={locationCorrection}
-                        onCorrectingChange={(open) => {
-                          setLocationCorrection(open);
-                          if (!open)
-                            setForm((current) => ({
-                              ...current,
-                              locationId: selected.location_id ?? "",
-                            }));
-                        }}
                       >
-                        {picker}
-                      </ReadOnlyLocationField>
-                    ) : (
-                      picker
-                    );
-                  })()}
-                </>
-              ),
-            },
-            {
-              id: "acquisition",
-              label: t("seedLotScreen.acquisition"),
-              content: (
-                <>
-                  {selected && (
-                    <>
-                      <div className="field">
-                        <label htmlFor="source-kind">
-                          {t("seedLotScreen.source")}
-                        </label>
-                        <select
-                          id="source-kind"
-                          value={form.sourceKind}
-                          disabled={
-                            pending || Boolean(selected.harvest_conversion_id)
-                          }
-                          onChange={(event) => {
-                            setPurchaseConfirmation(null);
-                            const value = event.currentTarget
-                              .value as SeedLotSourceKind;
-                            setForm((current) => ({
-                              ...current,
-                              sourceKind: value,
-                              sourceDetail:
-                                value === "other" ? current.sourceDetail : "",
-                            }));
-                          }}
-                        >
-                          {Object.entries(sourceLabels).map(
-                            ([value, label]) => (
-                              <option value={value} key={value}>
-                                {value === "self_collected" &&
-                                form.provenanceAnswer === "wild"
-                                  ? WILD_LABEL
-                                  : label}
-                              </option>
-                            ),
-                          )}
-                        </select>
-                      </div>
-                      {form.sourceKind === "other" && sourceDetailField}
-                    </>
-                  )}
-                  {selected && (
-                    <LinkedAcquisition
-                      kind="seed_lot"
-                      recordId={selected.id}
-                      acquisition={selected.acquisition}
-                      disabled={pending}
-                      onChanged={() => {
-                        void listSeedLots(capability)
-                          .then((lots) => {
-                            setInventory({ status: "ready", lots });
-                          })
-                          .catch(() => undefined);
-                      }}
-                    />
-                  )}
-                  {selected ? (
-                    orderPicker
-                  ) : (
-                    <ProvenanceQuestion
-                      answer={form.provenanceAnswer}
-                      onAnswer={answerProvenance}
-                      accession={form.accession}
-                      onAccession={(accession) => {
-                        setForm((current) => ({ ...current, accession }));
-                      }}
-                      disabled={pending}
-                      slots={{
-                        detail: sourceDetailField,
-                        supplier:
-                          form.provenanceAnswer === "bought"
-                            ? undefined
-                            : supplierPicker,
-                        order: (
-                          <>
-                            {orderPicker}
-                            <label className="checkbox-label">
-                              <input
-                                type="checkbox"
-                                checked={form.sourceKind === "purchased_fruit"}
-                                disabled={pending}
-                                onChange={(event) => {
-                                  const fruit = event.currentTarget.checked;
-                                  setPurchaseConfirmation(null);
-                                  setForm((current) => ({
-                                    ...current,
-                                    sourceKind: seedLotSource("bought", {
-                                      fruit,
-                                    }),
-                                  }));
-                                }}
-                              />
-                              {t("seedLotScreen.seedsFromPurchasedFruit")}
-                            </label>
-                          </>
-                        ),
-                        own: (
-                          <label className="checkbox-label field--full">
+                        {Object.entries(sourceLabels).map(([value, label]) => (
+                          <option value={value} key={value}>
+                            {value === "self_collected" &&
+                            form.provenanceAnswer === "wild"
+                              ? WILD_LABEL
+                              : label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    {form.sourceKind === "other" && sourceDetailField}
+                  </>
+                )}
+                {selected && (
+                  <LinkedAcquisition
+                    kind="seed_lot"
+                    recordId={selected.id}
+                    acquisition={selected.acquisition}
+                    disabled={pending}
+                    onChanged={() => {
+                      void listSeedLots(capability)
+                        .then((lots) => {
+                          setInventory({ status: "ready", lots });
+                        })
+                        .catch(() => undefined);
+                    }}
+                  />
+                )}
+                {selected ? (
+                  orderPicker
+                ) : (
+                  <ProvenanceQuestion
+                    answer={form.provenanceAnswer}
+                    onAnswer={answerProvenance}
+                    accession={form.accession}
+                    onAccession={(accession) => {
+                      setForm((current) => ({ ...current, accession }));
+                    }}
+                    disabled={pending}
+                    slots={{
+                      detail: sourceDetailField,
+                      supplier:
+                        form.provenanceAnswer === "bought"
+                          ? undefined
+                          : supplierPicker,
+                      order: (
+                        <>
+                          {orderPicker}
+                          <label className="checkbox-label">
                             <input
                               type="checkbox"
-                              checked={form.sourceKind === "self_collected"}
+                              checked={form.sourceKind === "purchased_fruit"}
                               disabled={pending}
                               onChange={(event) => {
-                                const collectedElsewhere =
-                                  event.currentTarget.checked;
+                                const fruit = event.currentTarget.checked;
+                                setPurchaseConfirmation(null);
                                 setForm((current) => ({
                                   ...current,
-                                  sourceKind: seedLotSource("own", {
-                                    collectedElsewhere,
+                                  sourceKind: seedLotSource("bought", {
+                                    fruit,
                                   }),
                                 }));
                               }}
                             />
-                            {t("seedLotScreen.iCollectedThemOutsideMy")}
+                            {t("seedLotScreen.seedsFromPurchasedFruit")}
                           </label>
-                        ),
-                        common:
-                          form.provenanceAnswer === "bought"
-                            ? undefined
-                            : acquisitionDateField,
-                      }}
-                    />
-                  )}
-                </>
-              ),
-            },
-            {
-              id: "origin",
-              label: t("seedLotScreen.origin"),
-              content: (
-                <>
-                  <ReferencePicker
-                    label={t("seedLotScreen.materialProvenance")}
-                    help={t(
-                      "seedLotScreen.whereTheBiologicalMaterialOriginated",
-                    )}
-                    disabled={pending}
-                    choices={references.places.map((item) => ({
-                      id: item.id,
-                      label: item.display_path,
-                      retired: Boolean(item.retired_at),
-                    }))}
-                    value={form.materialProvenancePlaceId}
-                    onChange={(id) => {
-                      setForm((current) => ({
-                        ...current,
-                        materialProvenancePlaceId: id,
-                      }));
-                    }}
-                    onCreate={(query) => {
-                      openContext("place", query);
-                    }}
-                    createLabel={t("seedLotScreen.createLocalPlace")}
-                  />
-                  <ReferencePicker
-                    label={t("seedLotScreen.preciseProvenanceSite")}
-                    disabled={pending}
-                    choices={references.sites.map((site) => ({
-                      id: site.id,
-                      label: `${site.geographic_place_path ? `${site.geographic_place_path} → ` : ""}${site.name}`,
-                    }))}
-                    value={form.provenanceSiteId}
-                    onChange={(id) => {
-                      setForm((current) => ({
-                        ...current,
-                        provenanceSiteId: id,
-                      }));
+                        </>
+                      ),
+                      own: (
+                        <label className="checkbox-label field--full">
+                          <input
+                            type="checkbox"
+                            checked={form.sourceKind === "self_collected"}
+                            disabled={pending}
+                            onChange={(event) => {
+                              const collectedElsewhere =
+                                event.currentTarget.checked;
+                              setForm((current) => ({
+                                ...current,
+                                sourceKind: seedLotSource("own", {
+                                  collectedElsewhere,
+                                }),
+                              }));
+                            }}
+                          />
+                          {t("seedLotScreen.iCollectedThemOutsideMy")}
+                        </label>
+                      ),
+                      common:
+                        form.provenanceAnswer === "bought"
+                          ? undefined
+                          : acquisitionDateField,
                     }}
                   />
-                </>
-              ),
-            },
-            {
-              id: "details",
-              label: t("seedLotScreen.seedDetails"),
-              content: (
-                <>
-                  <div className="partial-date-grid">
-                    <PartialDateField
-                      id="harvest"
-                      label={t("seedLotScreen.harvestDate")}
-                      showHelp={false}
-                      value={form.harvestDate}
-                      onChange={(value) => {
-                        setForm((current) => ({
-                          ...current,
-                          harvestDate: value,
-                        }));
-                      }}
-                      disabled={pending}
-                    />
-                    <PartialDateField
-                      id="viability"
-                      label={t("seedLotScreen.expectedViabilityUntil")}
-                      showHelp={false}
-                      value={form.expectedViabilityUntil}
-                      onChange={(value) => {
-                        setForm((current) => ({
-                          ...current,
-                          expectedViabilityUntil: value,
-                        }));
-                      }}
-                      disabled={pending}
-                    />
-                  </div>
-
-                  <div className="field">
-                    <label htmlFor="seed-notes">
-                      {t("seedLotScreen.notes")}
-                    </label>
-                    <textarea
-                      id="seed-notes"
-                      rows={4}
-                      value={form.notes}
-                      disabled={pending}
-                      onChange={(event) => {
-                        const value = event.currentTarget.value;
-                        setForm((current) => ({
-                          ...current,
-                          notes: value,
-                        }));
-                      }}
-                    />
-                  </div>
-                </>
-              ),
-            },
-          ]}
-          submit={
-            <>
-              <button type="submit" disabled={pending}>
-                {pending
-                  ? t("seedLotScreen.saving")
-                  : selected
-                    ? t("seedLotScreen.saveChanges")
-                    : t("seedLotScreen.addSeedLot")}
-              </button>
-              {!selected && (
-                <button
-                  type="submit"
-                  className="button--secondary"
+                )}
+              </>
+            ),
+          },
+          {
+            id: "origin",
+            label: t("seedLotScreen.origin"),
+            content: (
+              <>
+                <ReferencePicker
+                  label={t("seedLotScreen.materialProvenance")}
+                  help={t("seedLotScreen.whereTheBiologicalMaterialOriginated")}
                   disabled={pending}
-                  onClick={() => {
-                    addAnother.current = true;
+                  choices={references.places.map((item) => ({
+                    id: item.id,
+                    label: item.display_path,
+                    retired: Boolean(item.retired_at),
+                  }))}
+                  value={form.materialProvenancePlaceId}
+                  onChange={(id) => {
+                    setForm((current) => ({
+                      ...current,
+                      materialProvenancePlaceId: id,
+                    }));
                   }}
-                >
-                  {t("seedLotScreen.saveAndAddAnother")}
-                </button>
-              )}
-            </>
-          }
-          cancel={
-            <button
-              type="button"
-              className="button--secondary"
-              onClick={() => {
-                if (selected) {
-                  edit.close();
-                  return;
-                }
-                setEditing(false);
-                setSave({ status: "idle" });
-                setForm(blankForm());
-                closeCreation();
-                setDetailOpen(false);
-                closeCollectionPage("#/seeds");
-              }}
-            >
-              {t("seedLotScreen.cancel")}
+                  onCreate={(query) => {
+                    openContext("place", query);
+                  }}
+                  createLabel={t("seedLotScreen.createLocalPlace")}
+                />
+                <ReferencePicker
+                  label={t("seedLotScreen.preciseProvenanceSite")}
+                  disabled={pending}
+                  choices={references.sites.map((site) => ({
+                    id: site.id,
+                    label: `${site.geographic_place_path ? `${site.geographic_place_path} → ` : ""}${site.name}`,
+                  }))}
+                  value={form.provenanceSiteId}
+                  onChange={(id) => {
+                    setForm((current) => ({
+                      ...current,
+                      provenanceSiteId: id,
+                    }));
+                  }}
+                />
+              </>
+            ),
+          },
+          {
+            id: "details",
+            label: t("seedLotScreen.seedDetails"),
+            content: (
+              <>
+                <div className="partial-date-grid">
+                  <PartialDateField
+                    id="harvest"
+                    label={t("seedLotScreen.harvestDate")}
+                    showHelp={false}
+                    value={form.harvestDate}
+                    onChange={(value) => {
+                      setForm((current) => ({
+                        ...current,
+                        harvestDate: value,
+                      }));
+                    }}
+                    disabled={pending}
+                  />
+                  <PartialDateField
+                    id="viability"
+                    label={t("seedLotScreen.expectedViabilityUntil")}
+                    showHelp={false}
+                    value={form.expectedViabilityUntil}
+                    onChange={(value) => {
+                      setForm((current) => ({
+                        ...current,
+                        expectedViabilityUntil: value,
+                      }));
+                    }}
+                    disabled={pending}
+                  />
+                </div>
+
+                <div className="field">
+                  <label htmlFor="seed-notes">{t("seedLotScreen.notes")}</label>
+                  <textarea
+                    id="seed-notes"
+                    rows={4}
+                    value={form.notes}
+                    disabled={pending}
+                    onChange={(event) => {
+                      const value = event.currentTarget.value;
+                      setForm((current) => ({
+                        ...current,
+                        notes: value,
+                      }));
+                    }}
+                  />
+                </div>
+              </>
+            ),
+          },
+        ]}
+        submit={
+          <>
+            <button type="submit" disabled={pending}>
+              {pending
+                ? t("seedLotScreen.saving")
+                : selected
+                  ? t("seedLotScreen.saveChanges")
+                  : t("seedLotScreen.addSeedLot")}
             </button>
-          }
-        />
-      </form>
-    </EditWorkspace>
+            {!selected && (
+              <button
+                type="submit"
+                className="button--secondary"
+                disabled={pending}
+                onClick={() => {
+                  addAnother.current = true;
+                }}
+              >
+                {t("seedLotScreen.saveAndAddAnother")}
+              </button>
+            )}
+          </>
+        }
+        cancel={
+          <button
+            type="button"
+            className="button--secondary"
+            onClick={() => {
+              if (selected) {
+                edit.close();
+                return;
+              }
+              setEditing(false);
+              setSave({ status: "idle" });
+              setForm(blankForm());
+              closeCreation();
+              setDetailOpen(false);
+              closeCollectionPage("#/seeds");
+            }}
+          >
+            {t("seedLotScreen.cancel")}
+          </button>
+        }
+      />
+    </form>
   ) : null;
+
+  const editor =
+    isEditModal && selected && formNode ? (
+      <EditWorkspace
+        returnFocusTo={editTrigger}
+        title={t("seedLotScreen.editName", {
+          name: recordName(selected, t("seedLotScreen.seedLotLower")),
+        })}
+        onClose={() => {
+          edit.close();
+        }}
+      >
+        {formNode}
+      </EditWorkspace>
+    ) : null;
 
   return (
     <DirectoryPage
@@ -2731,14 +2731,14 @@ export function SeedLotScreen({
         <>
           <div
             className="seed-context-page"
-            inert={edit.modal}
-            aria-hidden={edit.modal || undefined}
+            inert={isEditModal}
+            aria-hidden={isEditModal || undefined}
           >
             <WorkspaceIntro
-              contextOnly={detailOpen || (editing && !edit.modal)}
+              contextOnly={detailOpen || isCreatePage}
               {...seedPage}
               tools={
-                !(detailOpen || (editing && !edit.modal)) && (
+                !(detailOpen || isCreatePage) && (
                   <DirectoryTools
                     stableFilterSummary
                     context={
@@ -2900,12 +2900,10 @@ export function SeedLotScreen({
               )}
             <DirectoryWorkspace
               className={
-                detailOpen || (editing && !edit.modal)
-                  ? "is-detail-view"
-                  : undefined
+                detailOpen || isCreatePage ? "is-detail-view" : undefined
               }
             >
-              {!(detailOpen || (editing && !edit.modal)) &&
+              {!(detailOpen || isCreatePage) &&
                 inventory.status === "ready" && (
                   <DirectoryResults
                     count={filtered.length}
@@ -2923,7 +2921,7 @@ export function SeedLotScreen({
                     }
                   />
                 )}
-              {!(detailOpen || (editing && !edit.modal)) && (
+              {!(detailOpen || isCreatePage) && (
                 <section
                   className="seed-master"
                   aria-labelledby="seed-inventory-title"
@@ -2941,180 +2939,204 @@ export function SeedLotScreen({
                     }}
                   />
                   {lots.length === 0 ? (
-                    <div className="empty-state">
-                      <h3>{t("seedLotScreen.noSeedsRecordedYet")}</h3>
-                      <p>{t("seedLotScreen.addASeedLotWith")}</p>
-                    </div>
+                    <EmptyState
+                      action={{
+                        label: t("seedLotScreen.addFirstSeedLot"),
+                        variant: "primary",
+                        onClick: () => {
+                          startCreate();
+                        },
+                      }}
+                      title={t("seedLotScreen.noSeedsRecordedYet")}
+                    >
+                      {t("seedLotScreen.addASeedLotWith")}
+                    </EmptyState>
                   ) : visible.length === 0 ? (
-                    <div className="empty-state">
-                      <h3>{t("seedLotScreen.noMatchingSeedLots")}</h3>
-                      <p>{t("seedLotScreen.tryAnotherSearchOrLifecycle")}</p>
-                    </div>
+                    <EmptyState
+                      action={{
+                        label: tComponents("workspaceUI.clearSearchAndFilters"),
+                        onClick: () => {
+                          view.replace({
+                            ...view.state,
+                            q: "",
+                            lifecycle: "all",
+                            identity_id: "",
+                          });
+                        },
+                      }}
+                      title={t("seedLotScreen.noMatchingSeedLots")}
+                    >
+                      {t("seedLotScreen.tryAnotherSearchOrLifecycle")}
+                    </EmptyState>
                   ) : (
                     <DirectoryRecords
                       view={presentation.view}
                       label={t("seedLotScreen.seedInventory")}
                       listRef={directoryList}
                     >
-                      {visible.map((lot, bulkIndex) => (
-                        <DirectoryItem
-                          onClick={(event) => {
-                            bulk.recordClick(event, bulkChoices[bulkIndex]);
-                          }}
-                          key={lot.id}
-                          previewId={lot.id}
-                          selected={
-                            bulk.active
-                              ? bulk.checked({ kind: "seed_lot", id: lot.id })
-                              : selectedId === lot.id
-                          }
-                        >
-                          <BulkCheckbox
-                            selection={bulk}
-                            choice={bulkChoices[bulkIndex]}
-                          />
-                          <DirectoryTrigger
-                            type="button"
-                            className="ui-directory-trigger"
-                            description={t("seedLotScreen.openDetails", {
-                              value: lifecycleLabels[lot.lifecycle],
-                            })}
-                            aria-pressed={selectedId === lot.id}
-                            onClick={(event) => {
-                              if (
-                                bulk.recordClick(event, bulkChoices[bulkIndex])
-                              )
-                                return;
-                              if (creationExpanded)
-                                closeCreation({ returnFocus: false });
-                              selectedTrigger.current = event.currentTarget;
-                              setSelectedId(lot.id);
-                              setDetailOpen(true);
-                              setRecordRoute(`#/seeds/${lot.id}`);
-                              setEditing(false);
-                              setForm(blankForm());
-                              setFormResetVersion((value) => value + 1);
-                              setSave({ status: "idle" });
-                            }}
-                          >
-                            <DirectoryRecordContent
-                              visual={
-                                <RecordVisual
-                                  showSource={presentation.view === "gallery"}
-                                  photo={lot.primary_photo ?? null}
-                                  label={recordName(
-                                    lot,
-                                    t("seedLotScreen.seedLot"),
+                      {visible.map((lot, bulkIndex) => {
+                        const rowContent = (
+                          <DirectoryRecordContent
+                            visual={
+                              <RecordVisual
+                                showSource={presentation.view === "gallery"}
+                                photo={lot.primary_photo ?? null}
+                                label={recordName(
+                                  lot,
+                                  t("seedLotScreen.seedLot"),
+                                )}
+                                compact
+                                identity={lot.botanical_identity}
+                                kind={"seed"}
+                              />
+                            }
+                            name={
+                              <>
+                                {recordName(
+                                  lot,
+                                  t("seedLotScreen.unlabelledSeedLot"),
+                                )}
+                              </>
+                            }
+                            secondary={
+                              <>
+                                <BotanicalName
+                                  label={formatQualifiedName(
+                                    lot.botanical_identity.display_label,
+                                    lot.identification_qualifier,
                                   )}
-                                  compact
-
-                                  identity={lot.botanical_identity}
-                                  kind={"seed"}
+                                  scientificName={scientificNames.get(
+                                    lot.botanical_identity_id,
+                                  )}
                                 />
-                              }
-                              name={
+                              </>
+                            }
+                            summary={
+                              <>
+                                <strong
+                                  className={
+                                    lot.quantity
+                                      ? undefined
+                                      : "ui-record-unknown"
+                                  }
+                                >
+                                  {quantityLabel(lot)}
+                                  {lot.quantity && lot.lifecycle === "active"
+                                    ? t("seedLotScreen.remainingSuffix")
+                                    : ""}
+                                </strong>
+                                {lot.lifecycle !== "active" && (
+                                  <small>
+                                    {t("seedLotScreen.recordedQuantity")}
+                                  </small>
+                                )}
+                              </>
+                            }
+                            status={
+                              lot.lifecycle === "active" ? (
+                                <StatusBadge compactState="active">
+                                  {t("seedLotScreen.active")}
+                                </StatusBadge>
+                              ) : (
                                 <>
-                                  {recordName(
-                                    lot,
-                                    t("seedLotScreen.unlabelledSeedLot"),
-                                  )}
+                                  <LifecycleStatus state={lot.lifecycle}>
+                                    {lifecycleLabels[lot.lifecycle]}
+                                  </LifecycleStatus>
                                 </>
-                              }
-                              secondary={
-                                <>
-                                  <BotanicalName
-                                    label={formatQualifiedName(
-                                      lot.botanical_identity.display_label,
-                                      lot.identification_qualifier,
-                                    )}
-                                    scientificName={scientificNames.get(
-                                      lot.botanical_identity_id,
-                                    )}
-                                  />
-                                </>
-                              }
-                              summary={
-                                <>
-                                  <strong
-                                    className={
-                                      lot.quantity
-                                        ? undefined
-                                        : "ui-record-unknown"
-                                    }
-                                  >
-                                    {quantityLabel(lot)}
-                                    {lot.quantity && lot.lifecycle === "active"
-                                      ? t("seedLotScreen.remainingSuffix")
-                                      : ""}
-                                  </strong>
-                                  {lot.lifecycle !== "active" && (
-                                    <small>
-                                      {t("seedLotScreen.recordedQuantity")}
-                                    </small>
-                                  )}
-                                </>
-                              }
-                              status={
+                              )
+                            }
+                          />
+                        );
+                        return (
+                          <DirectoryItem
+                            onClick={(event) => {
+                              bulk.recordClick(event, bulkChoices[bulkIndex]);
+                            }}
+                            key={lot.id}
+                            previewId={lot.id}
+                            selected={
+                              bulk.active
+                                ? bulk.checked({ kind: "seed_lot", id: lot.id })
+                                : undefined
+                            }
+                          >
+                            <BulkCheckbox
+                              selection={bulk}
+                              choice={bulkChoices[bulkIndex]}
+                            />
+                            {bulk.active ? (
+                              <DirectoryTrigger
+                                aria-pressed={bulk.checked({
+                                  kind: "seed_lot",
+                                  id: lot.id,
+                                })}
+                                onClick={(event) => {
+                                  bulk.recordClick(
+                                    event,
+                                    bulkChoices[bulkIndex],
+                                  );
+                                }}
+                              >
+                                {rowContent}
+                              </DirectoryTrigger>
+                            ) : (
+                              <DirectoryTrigger
+                                href={`#/seeds/${lot.id}`}
+                                onClick={(event) => {
+                                  if (!isPlainLinkClick(event)) return;
+                                  event.preventDefault();
+                                  if (creationExpanded)
+                                    closeCreation({ returnFocus: false });
+                                  selectedTrigger.current = event.currentTarget;
+                                  setSelectedId(lot.id);
+                                  setDetailOpen(true);
+                                  setRecordRoute(`#/seeds/${lot.id}`);
+                                  setEditing(false);
+                                  setForm(blankForm());
+                                  setFormResetVersion((value) => value + 1);
+                                  setSave({ status: "idle" });
+                                }}
+                              >
+                                {rowContent}
+                              </DirectoryTrigger>
+                            )}
+                            <DirectoryRecordActions
+                              label={recordName(
+                                lot,
+                                t("seedLotScreen.unlabelledSeedLot"),
+                              )}
+                              extraActions={
                                 lot.lifecycle === "active" ? (
-                                  <StatusBadge compactState="active">
-                                    {t("seedLotScreen.active")}
-                                  </StatusBadge>
-                                ) : (
-                                  <>
-                                    <LifecycleStatus state={lot.lifecycle}>
-                                      {lifecycleLabels[lot.lifecycle]}
-                                    </LifecycleStatus>
-                                  </>
-                                )
+                                  <ActionLink
+                                    className="ui-directory-quick-action"
+                                    icon="sprout"
+                                    aria-label={t(
+                                      "seedLotScreen.startSowingFrom",
+                                      {
+                                        name: recordName(
+                                          lot,
+                                          t("seedLotScreen.unlabelledSeedLot"),
+                                        ),
+                                      },
+                                    )}
+                                    title={t("seedLotScreen.startSowing")}
+                                    href={`#/sowings?action=start&seedLot=${lot.id}`}
+                                  >
+                                    <span className="sr-only">
+                                      {t("seedLotScreen.startSowing")}
+                                    </span>
+                                  </ActionLink>
+                                ) : undefined
                               }
                             />
-                          </DirectoryTrigger>
-                          <DirectoryRecordActions
-                            label={recordName(
-                              lot,
-                              t("seedLotScreen.unlabelledSeedLot"),
-                            )}
-                            extraActions={
-                              lot.lifecycle === "active" ? (
-                                <ActionLink
-                                  className="ui-directory-quick-action"
-                                  icon="sprout"
-                                  aria-label={t(
-                                    "seedLotScreen.startSowingFrom",
-                                    {
-                                      name: recordName(
-                                        lot,
-                                        t("seedLotScreen.unlabelledSeedLot"),
-                                      ),
-                                    },
-                                  )}
-                                  title={t("seedLotScreen.startSowing")}
-                                  href={`#/sowings?action=start&seedLot=${lot.id}`}
-                                >
-                                  <span className="sr-only">
-                                    {t("seedLotScreen.startSowing")}
-                                  </span>
-                                </ActionLink>
-                              ) : undefined
-                            }
-                            onDetails={(trigger) => {
-                              selectedTrigger.current = trigger;
-                              setSelectedId(lot.id);
-                              setDetailOpen(true);
-                              setRecordRoute(`#/seeds/${lot.id}`);
-                              setEditing(false);
-                            }}
-                            onEdit={(trigger) => {
-                              startEdit(lot, trigger);
-                            }}
-                          />
-                        </DirectoryItem>
-                      ))}
+                          </DirectoryItem>
+                        );
+                      })}
                     </DirectoryRecords>
                   )}
                 </section>
               )}
-              {(creationExpanded || editing || detailOpen) && (
+              {(creationExpanded || isCreatePage || detailOpen) && (
                 <section
                   id={creationExpanded ? "new-seed-lot-panel" : undefined}
                   className={
@@ -3130,8 +3152,8 @@ export function SeedLotScreen({
                       {save.message}
                     </div>
                   )}
-                  {editing && !edit.modal ? (
-                    editor
+                  {isCreatePage ? (
+                    formNode
                   ) : selected ? (
                     detailOpen ? (
                       <div className="selected-seed">
@@ -3251,7 +3273,8 @@ export function SeedLotScreen({
               )}
             </DirectoryWorkspace>
           </div>
-          {edit.modal && editor}
+          {editor}
+          {unsavedGuard.dialog}
           {moveOpen && selected && (
             <MoveDialog
               targets={[{ kind: "seed_lot", id: selected.id }]}

@@ -297,7 +297,6 @@ test("external identity cover prefers its persistent protected local copy", asyn
 
 test("cover draft dismissal and source switching require explicit discard while preserving values", async () => {
   vi.spyOn(globalThis, "fetch").mockResolvedValue(json(null));
-  const discard = vi.spyOn(window, "confirm").mockReturnValue(false);
   const user = userEvent.setup();
   renderCover();
   await user.click(
@@ -307,12 +306,21 @@ test("cover draft dismissal and source switching require explicit discard while 
   const imageUrl = screen.getByLabelText(/Image URL/);
   await user.type(imageUrl, "https://images.example.test/draft.jpg");
   await user.keyboard("{Escape}");
-  expect(discard).toHaveBeenCalledWith("Discard unsaved cover changes?");
+  expect(
+    await screen.findByText("Discard unsaved cover changes?"),
+  ).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Continue editing" }));
   expect(imageUrl).toHaveValue("https://images.example.test/draft.jpg");
   await user.click(screen.getByRole("button", { name: "Upload local image" }));
+  expect(
+    await screen.findByText("Discard unsaved cover changes?"),
+  ).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Continue editing" }));
   expect(imageUrl).toBeInTheDocument();
-  discard.mockReturnValue(true);
   await user.click(screen.getByRole("button", { name: "Cancel" }));
+  await user.click(
+    await screen.findByRole("button", { name: "Discard changes" }),
+  );
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 

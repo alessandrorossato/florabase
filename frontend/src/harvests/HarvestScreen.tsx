@@ -23,9 +23,8 @@ import {
   replaceTabInHash,
   resolveTabAlias,
 } from "../components/detail";
-import { LifecycleStatus } from "../components/WorkspaceUI";
+import { EmptyState, LifecycleStatus } from "../components/WorkspaceUI";
 import {
-  DirectoryRecordActions,
   DirectoryRecordContent,
   DirectoryTrigger,
   DirectoryWorkspace,
@@ -42,6 +41,7 @@ import "../components/collection-page.css";
 import {
   closeCollectionPage,
   collectionPageParent,
+  isPlainLinkClick,
   openCollectionPage,
   setRecordRoute,
 } from "../components/recordNavigation";
@@ -53,6 +53,8 @@ import { DirectorySortSelect } from "../components/DirectorySort";
 import type { DirectorySort } from "../components/directorySort";
 import { sortDirectory } from "../components/directorySort";
 import { useEditRoute } from "../components/useEditRoute";
+import { useUnsavedChangesGuard } from "../components/useUnsavedChangesGuard";
+import { componentsCatalog } from "../i18n/catalogs/components";
 import { formatPartialDate } from "../events/eventData";
 import { LineagePanel } from "../lineage/LineagePanel";
 import {
@@ -68,7 +70,7 @@ import { defaultState, scheduleHash } from "../schedule/state";
 import type { ReferenceChoice } from "../seed-lots/ReferencePicker";
 import { RecordAlmanac } from "../timeline/RecordAlmanac";
 import { BotanicalIdentityFilter } from "./BotanicalIdentityFilter";
-import { HarvestForm } from "./HarvestForm";
+import { HarvestForm, type HarvestFormGuardState } from "./HarvestForm";
 import {
   StoredMaterialDirectory,
   StoredMaterialSection,
@@ -95,6 +97,7 @@ import {
 import { getT } from "../i18n";
 import { harvestsCatalog } from "../i18n/catalogs/harvests";
 const t = getT(harvestsCatalog);
+const tComponents = getT(componentsCatalog);
 
 function directoryMaterialSummary(harvest: Harvest): string {
   const labels = materialSummary(harvest).split(" · ");
@@ -151,7 +154,7 @@ export function HarvestScreen({
   const detailHeading = useRef<HTMLHeadingElement>(null);
   const [records, setRecords] = useState<Harvest[] | null>(null);
   const [detail, setDetail] = useState<Harvest | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [, setSelectedId] = useState<string | null>(null);
   const [editor, setEditor] = useState<Harvest | null>(null);
   const moreTrigger = useRef<HTMLButtonElement>(null);
   const [deleting, setDeleting] = useState(false);
@@ -250,19 +253,22 @@ export function HarvestScreen({
   const pagination = useDirectoryPagination(ordered, pageFilterKey);
   const { visible: pageRecords } = pagination;
   useCollectionPageReturnFocus(Boolean(records) && !creating && !initialId);
-  const [backgroundId, setBackgroundId] = useState<string | undefined>(
-    undefined,
-  );
-  const dismissalRef = useRef<(() => boolean) | null>(null);
+  const editGuardRef = useRef<HarvestFormGuardState | null>(null);
   const directEditHandled = useRef(false);
+  const unsavedGuard = useUnsavedChangesGuard({
+    title: t("harvestForm.discardUnsavedHarvestChanges"),
+  });
   const edit = useEditRoute({
-    routeIsEdit: initialTab === "edit",
-    canDismiss: () => dismissalRef.current?.() ?? true,
+    routeIsEdit: Boolean(editor) || initialTab === "edit",
+    canClose: () => !(editGuardRef.current?.isPending() ?? false),
+    isDirty: () => editGuardRef.current?.isDirty() ?? false,
+    requestDiscard: (proceed) => {
+      unsavedGuard.confirm(true, proceed);
+    },
     onDismiss: () => {
       setEditor(null);
-      if (!edit.modal && initialId)
-        setRecordRoute(`#/harvests/${initialId}`, true);
     },
+    detailHash: initialId ? `#/harvests/${initialId}` : undefined,
   });
   useEffect(() => {
     if (initialTab !== "edit") directEditHandled.current = false;
@@ -280,12 +286,11 @@ export function HarvestScreen({
     else {
       if (trigger) moreTrigger.current = trigger;
       directEditHandled.current = true;
-      setBackgroundId(initialId);
       setEditor(record);
       edit.open(`#/harvests/${record.id}?action=edit`);
     }
   }
-  const displayId = editor && edit.modal ? backgroundId : initialId;
+  const displayId = initialId;
   const harvestTabs = ["overview", "lots", "photos", "lineage"] as const;
   type HarvestTab = (typeof harvestTabs)[number];
   const routeTab: HarvestTab = resolveTabAlias(
@@ -432,7 +437,7 @@ export function HarvestScreen({
     recordKey: displayId ?? null,
     detailReady: Boolean(detail && detail.id === displayId),
     directoryReady: Boolean(records),
-    paused: Boolean(editor) || edit.modal || creating || storedMode,
+    paused: Boolean(editor) || creating || storedMode,
     headingRef: detailHeading,
     directoryRef: directoryList,
     fallbackId: `${headingId}-search`,
@@ -461,41 +466,16 @@ export function HarvestScreen({
           <HarvestForm
             sourceType={sourceType}
             sourceId={sourceId}
-            dismissalRef={dismissalRef}
             onClose={() => {
-              if (dismissalRef.current?.() ?? true)
-                closeCollectionPage(
-                  collectionPageParent(window.location.hash) ?? "#/harvests",
-                );
+              closeCollectionPage(
+                collectionPageParent(window.location.hash) ?? "#/harvests",
+              );
             }}
             onSaved={(record) => {
               setRecordRoute(`#/harvests/${record.id}`, true);
             }}
           />
         </div>
-      </section>
-    );
-  if (editor && !edit.modal)
-    return (
-      <section className="harvest-workspace harvest-create-workspace">
-        <PageHeader
-          eyebrow={t("harvestScreen.collection")}
-          title={t("harvestScreen.editHarvest")}
-          titleId={headingId}
-        />
-        <HarvestForm
-          harvest={editor}
-          modal={false}
-          dismissalRef={dismissalRef}
-          onClose={() => {
-            edit.close();
-          }}
-          onSaved={(record) => {
-            setEditor(null);
-            setDetail(record);
-            setRecordRoute(`#/harvests/${record.id}`, true);
-          }}
-        />
       </section>
     );
   async function remove() {
@@ -783,16 +763,11 @@ export function HarvestScreen({
                   </button>
                 ) : undefined
               }
-              actions={[
-                {
-                  id: "edit",
-                  label: t("harvestScreen.editHarvest"),
-                  icon: "edit",
-                  onSelect: (trigger) => {
-                    openEditor(detail, trigger);
-                  },
-                },
-              ]}
+              editLabel={t("harvestScreen.editHarvest")}
+              onEdit={(trigger) => {
+                openEditor(detail, trigger);
+              }}
+              actions={[]}
               deleteAction={{
                 id: "delete",
                 label: t("harvestScreen.deleteHarvest"),
@@ -1066,11 +1041,36 @@ export function HarvestScreen({
               />
               <div className="harvest-directory-results">
                 {matching.length === 0 ? (
-                  <p className="empty-state">
+                  <EmptyState
+                    action={
+                      identity || records?.length
+                        ? {
+                            label: tComponents(
+                              "workspaceUI.clearSearchAndFilters",
+                            ),
+                            onClick: () => {
+                              view.replace({
+                                ...view.state,
+                                q: "",
+                                material: "",
+                                source_type: "",
+                                identity_id: "",
+                              });
+                            },
+                          }
+                        : {
+                            label: t("harvestScreen.recordFirstHarvest"),
+                            variant: "primary",
+                            onClick: () => {
+                              openEditor("new");
+                            },
+                          }
+                    }
+                  >
                     {identity || records?.length
                       ? t("harvestScreen.noHarvestsMatchTheseFilters")
                       : t("harvestScreen.noHarvestsRecordedYetRecord")}
-                  </p>
+                  </EmptyState>
                 ) : (
                   <ul
                     ref={directoryList}
@@ -1083,13 +1083,12 @@ export function HarvestScreen({
                         key={record.id}
                         data-preview-id={record.id}
                         className="ui-directory-row ui-directory-row--composed"
-                        data-selected={record.id === selectedId || undefined}
                       >
                         <DirectoryTrigger
-                          type="button"
-
-                          aria-pressed={record.id === selectedId}
-                          onClick={() => {
+                          href={`#/harvests/${record.id}`}
+                          onClick={(event) => {
+                            if (!isPlainLinkClick(event)) return;
+                            event.preventDefault();
                             setRecordRoute(`#/harvests/${record.id}`);
                           }}
                         >
@@ -1120,15 +1119,6 @@ export function HarvestScreen({
                             }
                           />
                         </DirectoryTrigger>
-                        <DirectoryRecordActions
-                          label={record.display_title}
-                          onDetails={() => {
-                            setRecordRoute(`#/harvests/${record.id}`);
-                          }}
-                          onEdit={() => {
-                            openEditor(record);
-                          }}
-                        />
                       </li>
                     ))}
                   </ul>
@@ -1143,8 +1133,7 @@ export function HarvestScreen({
           harvest={editor}
           sourceType={sourceType}
           sourceId={sourceId}
-          modal={edit.modal}
-          dismissalRef={dismissalRef}
+          guardRef={editGuardRef}
           returnFocusTo={moreTrigger}
           onClose={() => {
             edit.close();
@@ -1160,6 +1149,7 @@ export function HarvestScreen({
           }}
         />
       )}
+      {unsavedGuard.dialog}
       {deleting && detail && (
         <ConfirmDialog
           title={t("harvestScreen.deleteHarvest")}

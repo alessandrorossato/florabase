@@ -9,6 +9,7 @@ import {
 } from "../auth/api";
 import { useAuth } from "../auth/context";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { useUnsavedChangesGuard } from "../components/useUnsavedChangesGuard";
 import { FormActions, FormSection } from "../components/ReferenceUI";
 import {
   deleteBotanicalIdentityCover,
@@ -79,29 +80,26 @@ export function BotanicalIdentityCover({
   const [notice, setNotice] = useState<string | null>(null);
   const [broken, setBroken] = useState(false);
   const [coverDirty, setCoverDirty] = useState(false);
+  const unsavedGuard = useUnsavedChangesGuard({
+    title: t("botanicalIdentityCover.discardUnsavedCoverChanges"),
+  });
   useEffect(() => {
     onEditStateChange?.(editor !== null && coverDirty, pending);
   }, [editor, coverDirty, pending, onEditStateChange]);
   function dismissEditor() {
-    if (
-      pending ||
-      (coverDirty &&
-        !window.confirm(t("botanicalIdentityCover.discardUnsavedCoverChanges")))
-    )
-      return;
-    setCoverDirty(false);
-    setEditor(null);
+    if (pending) return;
+    unsavedGuard.confirm(coverDirty, () => {
+      setCoverDirty(false);
+      setEditor(null);
+    });
   }
   function chooseSource(kind: "local" | "external") {
     if (pending || editor === kind) return;
-    if (
-      coverDirty &&
-      !window.confirm(t("botanicalIdentityCover.discardUnsavedCoverChanges"))
-    )
-      return;
-    setCoverDirty(false);
-    setEditor(kind);
-    setError(null);
+    unsavedGuard.confirm(coverDirty, () => {
+      setCoverDirty(false);
+      setEditor(kind);
+      setError(null);
+    });
   }
 
   useEffect(() => {
@@ -257,6 +255,7 @@ export function BotanicalIdentityCover({
 
   const dialogs = (
     <>
+      {unsavedGuard.dialog}
       {editor && (
         <PhotoDialog
           className="identity-cover-dialog"

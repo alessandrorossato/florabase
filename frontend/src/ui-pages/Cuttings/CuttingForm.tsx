@@ -7,6 +7,7 @@ import {
   PageHeader,
 } from "../../components/ReferenceUI";
 import { ErrorState, LoadingState, Page } from "../../components/WorkspaceUI";
+import { useUnsavedChangesGuard } from "../../components/useUnsavedChangesGuard";
 import {
   closeCollectionPage,
   setRecordRoute,
@@ -828,6 +829,9 @@ export function CuttingForm({
   sourceId?: string;
   sourceType?: "plant" | "plant_group";
 }) {
+  const unsavedGuard = useUnsavedChangesGuard({
+    title: t("cuttingForm.leaveThisFormAndDiscard"),
+  });
   const [lot, setLot] = useState<LotWrite>({
     botanical_identity_id: identityId,
     material_type: "stem_cutting",
@@ -1000,8 +1004,9 @@ export function CuttingForm({
             type="button"
             disabled={pending}
             onClick={() => {
-              if (window.confirm(t("cuttingForm.leaveThisFormAndDiscard")))
+              unsavedGuard.confirm(true, () => {
                 closeCollectionPage("#/cuttings");
+              });
             }}
           >
             {t("cuttingForm.cancel")}
@@ -1011,6 +1016,7 @@ export function CuttingForm({
           </button>
         </FormActions>
       </form>
+      {unsavedGuard.dialog}
     </Page>
   );
 }

@@ -398,7 +398,7 @@ it("directory defaults to active and retained depleted state remains reachable",
   );
   expect(
     screen.getByRole("link", {
-      name: "Open details Coffee seed harvest stored material",
+      name: /Coffee seed harvest/,
     }),
   ).toHaveAttribute("href", "#/harvests/harvest?inventory=inventory");
   await userEvent.click(screen.getByRole("button", { name: /^Filters/ }));
@@ -529,7 +529,7 @@ it("Stored labels remain on the owning Harvest workflow and are excluded from th
   vi.mocked(api.inventoryList).mockResolvedValue([inventory]);
   const view = wrap(<StoredMaterialDirectory />);
   const details = await screen.findByRole("link", {
-    name: "Open details Coffee seed harvest stored material",
+    name: /Coffee seed harvest/,
   });
   expect(details).toHaveAttribute(
     "href",
@@ -570,25 +570,21 @@ it("uses complete media, identity and metric columns with grouped tools and remo
   ).toBeVisible();
   const row = within(
     screen.getByRole("list", { name: "Stored material directory" }),
-  ).getByRole("button", {
-    name: "Open details Coffee seed harvest stored material",
+  ).getByRole("link", {
+    name: /Coffee seed harvest/,
   });
   const directoryRow = row.closest("li");
   if (!directoryRow) throw new Error("Stored material must be in a row");
-  await user.click(
-    within(directoryRow).getByRole("button", {
-      name: "Open details Coffee seed harvest stored material",
-    }),
-  );
-  expect(window.location.hash).toBe("#/harvests/harvest?inventory=inventory");
+  expect(row).toHaveAttribute("href", "#/harvests/harvest?inventory=inventory");
+  expect(row).not.toHaveAttribute("aria-pressed");
   expect(
-    within(directoryRow).getByRole("link", {
-      name: "Edit Coffee seed harvest stored material",
-    }),
-  ).toHaveAttribute(
-    "href",
-    "#/harvests/harvest?inventory=inventory&inventoryAction=edit",
-  );
+    within(directoryRow).queryByRole("button", { name: /Open details|Edit/i }),
+  ).not.toBeInTheDocument();
+  expect(
+    within(directoryRow).queryByRole("link", { name: /Open details|Edit/i }),
+  ).not.toBeInTheDocument();
+  await user.click(row);
+  expect(window.location.hash).toBe("#/harvests/harvest?inventory=inventory");
   expect(
     screen.queryByRole("complementary", {
       name: "Stored material inspection",
@@ -666,7 +662,6 @@ it.each([false, true])(
   async (disposition) => {
     const user = userEvent.setup();
     const close = vi.fn();
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     const rendered = wrap(
       <InventoryDialog
         item={item}
@@ -678,7 +673,11 @@ it.each([false, true])(
     );
     await user.click(await screen.findByRole("button", { name: "Cancel" }));
     expect(close).toHaveBeenCalledOnce();
-    expect(confirm).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole("dialog", {
+        name: "Discard unsaved stored material changes?",
+      }),
+    ).not.toBeInTheDocument();
     close.mockClear();
     if (disposition)
       await user.type(screen.getByLabelText("Notes"), "retain draft");
@@ -688,13 +687,26 @@ it.each([false, true])(
         "depleted",
       );
     await user.keyboard("{Escape}");
+    expect(
+      await screen.findByRole("dialog", {
+        name: "Discard unsaved stored material changes?",
+      }),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Continue editing" }));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(
+      await screen.findByRole("dialog", {
+        name: "Discard unsaved stored material changes?",
+      }),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Continue editing" }));
     expect(close).not.toHaveBeenCalled();
-    confirm.mockReturnValue(true);
     await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Discard changes" }),
+    );
     expect(close).toHaveBeenCalledOnce();
     rendered.unmount();
-    confirm.mockRestore();
   },
 );
 

@@ -209,6 +209,7 @@
     "RECORD-DELETE-001": "best-effort",
     "RECORD-DELETE-002": "best-effort",
     "UI-POLISH-008": "best-effort",
+    "UI-POLISH-009": "best-effort",
     "UI-TOKENS-001": "best-effort",
     "PROD-FIX-001": "best-effort",
     "FN-02": "best-effort",

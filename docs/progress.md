@@ -2,6 +2,32 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), and milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-14 — UI quick wins, slice 1: lists and edit dialog (`UI-POLISH-009`, `feat/ui-polish-009-lists`)
+
+- From `origin/main` `b4d0591a`; started by Neon (Antigravity), completed by Claude after a writer
+  takeover (`claude-ui-polish-009-lists`). Frontend only, no API contract change, no migration.
+- A1: directory rows are `<a href>` links with no row edit/details icon buttons; `aria-pressed`
+  only in bulk selection mode, and Ctrl/Cmd-click on a row link still toggles selection
+  (`useBulkSelection` ignores `.ui-directory-trigger` links).
+- A2: Edit always opens a TaskDialog over the detail page, also for a direct or reloaded `…/edit`
+  URL (`useEditRoute`: the direct entry keeps its history entry so Back reopens the editor; a dirty
+  typed or linked URL switch completes after the discard answer). `EditWorkspace` loses its inline
+  fallback; RecordHeader shows a labelled Edit button per record type.
+- A6: `window.confirm`/`alert` replaced by the shared `useUnsavedChangesGuard` ConfirmDialog; ESLint
+  forbids new uses. A8: `EmptyState` takes an optional title and action (create action, or
+  **Clear search and filters** for empty results). A9: Plants and Botanical identities default to
+  the list view with a segmented List/Gallery toggle; saved views no longer overflow.
+- Registered `UI-POLISH-009` (proposed class `best-effort`, covering all three UI slices A1–A10)
+  in `docs/features.json`, `docs/release/scope-v1.{json,md}` and the reconciliation table;
+  `useUnsavedChangesGuard.test.tsx` added to `scripts/verification-impact.json`.
+- Tests: 8+ suites moved from native confirm spies and row edit buttons to dialog answers and
+  link rows; new helpers `src/test/discard.ts` and `src/test/hashRoute.ts`.
+- Checks: full frontend Vitest (219 files, 1,972 passed), `tsc -b`, ESLint, Prettier,
+  `git diff --check`, `check-features.py` (245 features), `make check` (see handoff).
+- Not done: live 360/768/1440 px light/dark checks (no Playwright on the host and the DEV backend
+  accepts only its own frontend origin); left to batch UAT. Pending: independent review and the
+  batch FULL gate.
+
 ## 2026-12-13 — Batch 17e integration (`ci/batch-17e`)
 
 - Integrated two reviewed sources on `origin/main` `3cad9755`, in merge order: RELEASE-SEMVER-001

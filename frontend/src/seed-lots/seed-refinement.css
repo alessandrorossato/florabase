@@ -283,10 +283,6 @@
   border: 0;
   background: transparent;
 }
-.seed-creation-panel .edit-workspace-fallback {
-  width: 100%;
-  max-width: none;
-}
 .seed-create-description {
   color: var(--text-muted);
   margin: 0 0 var(--space-6);

@@ -190,11 +190,6 @@
   height: 100%;
   padding: var(--space-4) var(--space-6);
 }
-.app-content .orders-workspace .edit-workspace-fallback .order-form {
-  max-width: 64rem;
-  margin-inline: auto;
-  padding: var(--space-4) var(--space-6);
-}
 .app-content .orders-workspace .order-form__header {
   display: grid;
   flex-shrink: 0;
@@ -281,14 +276,6 @@
     max-height: 88dvh;
   }
 }
-@media (min-height: 40rem) and (min-width: 48.01rem) {
-  .app-content .orders-workspace .edit-workspace-fallback .order-form__footer {
-    position: sticky;
-    bottom: 0;
-    z-index: 1;
-    background: var(--surface);
-  }
-}
 
 /* The Supplier filter popup stays inside its control and wraps long names. */
 .app-content .orders-workspace .order-supplier-filter {
@@ -369,8 +356,7 @@
   .app-content .orders-workspace .order-form__grid {
     grid-template-columns: minmax(0, 1fr);
   }
-  .app-content .orders-workspace .edit-workspace-modal .order-form,
-  .app-content .orders-workspace .edit-workspace-fallback .order-form {
+  .app-content .orders-workspace .edit-workspace-modal .order-form {
     padding: var(--space-3) var(--space-4)
       calc(var(--space-3) + env(safe-area-inset-bottom));
   }
@@ -379,8 +365,7 @@
   .app-content .orders-workspace .order-form__pair {
     grid-template-columns: minmax(0, 1fr);
   }
-  .app-content .orders-workspace .edit-workspace-modal .order-form,
-  .app-content .orders-workspace .edit-workspace-fallback .order-form {
+  .app-content .orders-workspace .edit-workspace-modal .order-form {
     padding: var(--space-3);
   }
 }

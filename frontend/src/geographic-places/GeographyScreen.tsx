@@ -9,7 +9,11 @@ import {
   type SyntheticEvent,
 } from "react";
 import { ActionButton, ActionLink } from "../components/Action";
-import { LifecycleStatus } from "../components/WorkspaceUI";
+import { EmptyState, LifecycleStatus } from "../components/WorkspaceUI";
+import { isPlainLinkClick } from "../components/recordNavigation";
+import { useEditRoute } from "../components/useEditRoute";
+import { useUnsavedChangesGuard } from "../components/useUnsavedChangesGuard";
+import { componentsCatalog } from "../i18n/catalogs/components";
 import { DirectoryResults } from "../components/DirectoryResults";
 import { DirectoryTools } from "../components/DirectoryTools";
 import { FieldLabel } from "../components/FieldLabel";
@@ -50,6 +54,7 @@ import {
 import { getT } from "../i18n";
 import { geographicPlacesCatalog } from "../i18n/catalogs/geographicPlaces";
 const t = getT(geographicPlacesCatalog);
+const tComponents = getT(componentsCatalog);
 
 type DirectoryState =
   | { status: "loading" }
@@ -144,11 +149,12 @@ function PlaceButton({
 }) {
   return (
     <HierarchyRow selected={selectedId === place.id}>
-      <button
-        type="button"
+      <a
+        href={`#/geography/places?place=${place.id}`}
         className="identity-list-item geography-directory-row ui-hierarchy-record"
-        aria-pressed={selectedId === place.id}
-        onClick={() => {
+        onClick={(event) => {
+          if (!isPlainLinkClick(event)) return;
+          event.preventDefault();
           onSelect(place.id);
         }}
       >
@@ -168,31 +174,7 @@ function PlaceButton({
               ? `${place.source_code_type ?? t("geographyScreen.reference")}: ${place.source_code}`
               : placeTypeLabel(place.place_type, place.place_kind)}
         </small>
-      </button>
-      <div className="ui-hierarchy-record-actions">
-        <ActionLink
-          className="ui-directory-quick-action"
-          icon="document"
-          title={t("geographyScreen.openDetails")}
-          aria-label={t("geographyScreen.openDetailsName", {
-            name: place.name,
-          })}
-          href={`#/geography/places?place=${place.id}`}
-        >
-          <span className="sr-only">{t("geographyScreen.openDetails")}</span>
-        </ActionLink>
-        {place.place_kind === "custom" && (
-          <ActionLink
-            className="ui-directory-quick-action"
-            icon="edit"
-            title={t("geographyScreen.edit")}
-            aria-label={t("geographyScreen.editName", { name: place.name })}
-            href={`#/geography/places?place=${place.id}&tab=edit`}
-          >
-            <span className="sr-only">{t("geographyScreen.edit")}</span>
-          </ActionLink>
-        )}
-      </div>
+      </a>
     </HierarchyRow>
   );
 }
@@ -317,22 +299,31 @@ export function GeographyScreen({
     "city_town" | "locality" | "other_named_area"
   >("other_named_area");
   const [save, setSave] = useState<SaveState>({ status: "idle" });
+  const readPlaceEditHash = () => {
+    const params = new URLSearchParams(
+      window.location.hash.split("?", 2)[1] ?? "",
+    );
+    return params.get("tab") === "edit" || params.get("action") === "edit";
+  };
   const [editing, setEditing] = useState(
-    Boolean(initialPlaceId) &&
-      new URLSearchParams(window.location.hash.split("?", 2)[1] ?? "").get(
-        "tab",
-      ) === "edit",
+    Boolean(initialPlaceId) && readPlaceEditHash(),
   );
+  const editForm = useRef<HTMLFormElement>(null);
+  const unsavedGuard = useUnsavedChangesGuard({
+    title: t("geographyScreen.discardUnsavedLocalPlaceChanges"),
+  });
   useEffect(() => {
     const syncEditRoute = () => {
       const params = new URLSearchParams(
         window.location.hash.split("?", 2)[1] ?? "",
       );
       const placeId = params.get("place");
-      if (placeId && params.get("tab") === "edit") {
+      const wantsEdit =
+        params.get("tab") === "edit" || params.get("action") === "edit";
+      if (placeId && wantsEdit) {
         setSelectedId(placeId);
         setEditing(true);
-      } else if (params.get("tab") !== "edit") {
+      } else if (!wantsEdit) {
         setEditing(false);
       }
     };
@@ -434,6 +425,35 @@ export function GeographyScreen({
       )
     : places;
 
+  const isEditDirty = () => {
+    if (!selected || !editForm.current) return false;
+    const data = new FormData(editForm.current);
+    const nameVal = data.get("name");
+    const typeVal = data.get("place_type");
+    const parentVal = data.get("parent_id");
+    return (
+      (typeof nameVal === "string" ? nameVal : "") !== selected.name ||
+      (typeof typeVal === "string" ? typeVal : "") !==
+        (selected.place_type ?? "other_named_area") ||
+      (typeof parentVal === "string" ? parentVal : "") !==
+        (selected.parent_id ?? "")
+    );
+  };
+  const edit = useEditRoute({
+    canClose: () => !pending,
+    isDirty: isEditDirty,
+    requestDiscard: (proceed) => {
+      unsavedGuard.confirm(true, proceed);
+    },
+    onDismiss: () => {
+      setEditing(false);
+    },
+    routeIsEdit: editing && selected?.place_kind === "custom",
+    detailHash: selected
+      ? `#/geography/places?place=${selected.id}`
+      : undefined,
+  });
+
   if (!isPresentationRetainedState(auth.state)) return null;
   const csrfToken = activeCsrfToken(auth.state);
 
@@ -458,7 +478,8 @@ export function GeographyScreen({
         return next;
       });
       setSelectedId(place.id);
-      setEditing(false);
+      if (editing) edit.close(true);
+      else setEditing(false);
       setSave({ status: "success", message: message(place) });
     } catch (error: unknown) {
       if (error instanceof ApiError && error.status === 401) {
@@ -521,16 +542,13 @@ export function GeographyScreen({
       createName !== "" ||
       createParentId !== createInitialParent.current ||
       createType !== "other_named_area";
-    if (
-      dirty &&
-      !window.confirm(t("geographyScreen.discardUnsavedLocalPlaceChanges"))
-    )
-      return;
-    setCreateName("");
-    setCreateParentId("");
-    setCreateType("other_named_area");
-    setSave({ status: "idle" });
-    closeCreation({ returnFocus: false });
+    unsavedGuard.confirm(dirty, () => {
+      setCreateName("");
+      setCreateParentId("");
+      setCreateType("other_named_area");
+      setSave({ status: "idle" });
+      closeCreation({ returnFocus: false });
+    });
   }
 
   function submitCreate(event: SyntheticEvent<HTMLFormElement, SubmitEvent>) {
@@ -778,18 +796,36 @@ export function GeographyScreen({
                     </div>
                   )}
                   {directory.status === "ready" && places.length === 0 && (
-                    <p className="empty-state">
+                    <EmptyState
+                      action={{
+                        label: t("geographyScreen.newLocalPlace"),
+                        variant: "primary",
+                        onClick: () => {
+                          beginCreate();
+                        },
+                      }}
+                    >
                       {t(
                         "geographyScreen.noGeographicPlacesAvailableCanonical",
                       )}
-                    </p>
+                    </EmptyState>
                   )}
                   {directory.status === "ready" &&
                     filter.trim() &&
                     matches.length === 0 && (
-                      <p role="status">
+                      <EmptyState
+                        role="status"
+                        action={{
+                          label: tComponents(
+                            "workspaceUI.clearSearchAndFilters",
+                          ),
+                          onClick: () => {
+                            setFilter("");
+                          },
+                        }}
+                      >
                         {t("geographyScreen.noGeographicPlacesMatchThis")}
-                      </p>
+                      </EmptyState>
                     )}
                   {directory.status === "ready" &&
                     (filter.trim() ? (
@@ -908,6 +944,9 @@ export function GeographyScreen({
                           selected.place_kind === "custom"
                             ? () => {
                                 setEditing(true);
+                                edit.open(
+                                  `#/geography/places?place=${selected.id}&tab=edit`,
+                                );
                               }
                             : undefined
                         }
@@ -1110,11 +1149,13 @@ export function GeographyScreen({
                       {editing && selected.place_kind === "custom" && (
                         <TaskDialog
                           title={t("geographyScreen.editLocalPlace")}
+                          dismissOnBackdrop
                           onClose={() => {
-                            setEditing(false);
+                            edit.close();
                           }}
                         >
                           <form
+                            ref={editForm}
                             key={`${selected.id}-${selected.updated_at}`}
                             onSubmit={submitUpdate}
                           >
@@ -1183,7 +1224,7 @@ export function GeographyScreen({
                                 type="button"
                                 disabled={pending}
                                 onClick={() => {
-                                  setEditing(false);
+                                  edit.close();
                                 }}
                               >
                                 {t("geographyScreen.cancel")}
@@ -1400,6 +1441,7 @@ export function GeographyScreen({
           }}
         />
       )}
+      {unsavedGuard.dialog}
     </section>
   );
 }

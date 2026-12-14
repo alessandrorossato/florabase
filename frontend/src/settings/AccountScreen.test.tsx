@@ -57,7 +57,6 @@ test("Account validates, clears submitted fields, updates CSRF, and releases the
       return Promise.resolve(json({ status: "ok" }));
     return Promise.resolve(json([]));
   });
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
   const user = userEvent.setup();
   render(<App />);
   const current = await screen.findByLabelText("Current password");
@@ -69,7 +68,12 @@ test("Account validates, clears submitted fields, updates CSRF, and releases the
   await user.type(next, "synthetic replacement");
   const theme = screen.getByRole("link", { name: "Theme" });
   await user.click(theme);
-  expect(confirm).toHaveBeenCalledTimes(1);
+  expect(
+    await screen.findByRole("dialog", {
+      name: "Discard the entered passwords?",
+    }),
+  ).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Continue editing" }));
   expect(window.location.hash).toBe("#/account");
   await user.click(screen.getByRole("button", { name: "Change password" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("do not match");
@@ -95,7 +99,7 @@ test("Account validates, clears submitted fields, updates CSRF, and releases the
   expect(await screen.findByText("Password changed.")).toBeVisible();
   await user.click(theme);
   await screen.findByRole("heading", { name: "Theme", level: 1 });
-  expect(confirm).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Sign out" }));
   const logout = fetch.mock.calls.find(([input]) =>
     pathname(input).endsWith("/logout"),

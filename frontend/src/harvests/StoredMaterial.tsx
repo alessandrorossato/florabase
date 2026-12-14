@@ -31,7 +31,12 @@ import {
   OverflowMenu,
 } from "../components/ReferenceUI";
 import { TaskDialog } from "../components/TaskDialog";
-import { LifecycleStatus, StatusBadge } from "../components/WorkspaceUI";
+import {
+  EmptyState,
+  LifecycleStatus,
+  StatusBadge,
+} from "../components/WorkspaceUI";
+import { componentsCatalog } from "../i18n/catalogs/components";
 import { RecordIdentities } from "../components/recordPresentation";
 import { useDirectoryPagination } from "../components/useDirectoryPagination";
 import { DirectorySortSelect } from "../components/DirectorySort";
@@ -66,6 +71,7 @@ import {
 import { getT } from "../i18n";
 import { harvestsCatalog } from "../i18n/catalogs/harvests";
 const t = getT(harvestsCatalog);
+const tComponents = getT(componentsCatalog);
 
 function History({ inventory }: { inventory: Inventory }) {
   const auth = useAuth();
@@ -1023,11 +1029,33 @@ export function StoredMaterialDirectory({
         <>
           {!matching.length && directoryResults}
           {!matching.length ? (
-            <p className="empty-state">
+            <EmptyState
+              action={
+                rows?.length
+                  ? {
+                      label: tComponents("workspaceUI.clearSearchAndFilters"),
+                      onClick: () => {
+                        view.replace({
+                          ...view.state,
+                          q: "",
+                          identity_id: "",
+                          state: "all",
+                          location_id: "",
+                          material: "",
+                        });
+                      },
+                    }
+                  : {
+                      label: t("harvestScreen.recordHarvest"),
+                      variant: "primary",
+                      href: "#/harvests?action=create",
+                    }
+              }
+            >
               {rows?.length
                 ? t("storedMaterial.noStoredMaterialMatchesThese")
                 : t("storedMaterial.noStoredMaterialTrackedYet")}
-            </p>
+            </EmptyState>
           ) : (
             <DirectoryWorkspace>
               {directoryResults}
@@ -1037,157 +1065,118 @@ export function StoredMaterialDirectory({
                   aria-label={t("storedMaterial.storedMaterialDirectory")}
                   ref={directoryList}
                 >
-                  {pageRows.map((row, bulkIndex) => (
-                    <li
-                      key={row.id}
-                      className={`ui-directory-row ui-directory-row--composed${bulk.active ? " bulk-selection-row" : ""}`}
-                      data-selected={
-                        bulk.checked(pageBulkChoices[bulkIndex]) || undefined
-                      }
-                    >
-                      <BulkCheckbox
-                        selection={bulk}
-                        choice={pageBulkChoices[bulkIndex]}
-                      />
-                      <DirectoryTrigger
-                        aria-label={
-                          t("storedMaterial.openDetails") +
-                          row.harvest_title +
-                          t("storedMaterial.storedMaterialSuffix")
+                  {pageRows.map((row, bulkIndex) => {
+                    const rowContent = (
+                      <DirectoryRecordContent
+                        visual={
+                          <RecordVisual
+                            kind="harvest"
+                            identity={row.source.botanical_identity}
+                            showSource
+                            label={row.harvest_title}
+                          />
                         }
-                        description={
-                          row.state === "active"
-                            ? t("storedMaterial.activeOpenDetails")
-                            : t("storedMaterial.depletedOpenDetails")
+                        name={
+                          <>
+                            {
+                              materials.find((m) => m.id === row.material_kind)
+                                ?.label
+                            }{" "}
+                            · {row.harvest_title}
+                          </>
                         }
-                        onClick={() => {
-                          if (bulk.active) {
-                            bulk.toggle(pageBulkChoices[bulkIndex]);
-                            return;
-                          }
-                          window.location.hash = `#/harvests/${row.harvest_id}?inventory=${row.id}`;
-                        }}
-                      >
-                        <DirectoryRecordContent
-                          visual={
-                            <RecordVisual
-                              kind="harvest"
-                              identity={row.source.botanical_identity}
-                              showSource
-                              label={row.harvest_title}
-                            />
-                          }
-                          name={
-                            <>
-                              {
-                                materials.find(
-                                  (m) => m.id === row.material_kind,
-                                )?.label
-                              }{" "}
-                              · {row.harvest_title}
-                            </>
-                          }
-                          secondary={
-                            <BotanicalName
-                              label={
-                                row.source.botanical_identity.display_label
-                              }
-                              scientificName={
-                                recordIdentities.get(
-                                  row.source.botanical_identity.id,
-                                )?.scientific_name
-                              }
-                            />
-                          }
-                          status={
-                            row.state === "active" ? (
-                              <StatusBadge compactState="active">
-                                {t("storedMaterial.active")}
-                              </StatusBadge>
-                            ) : (
-                              <LifecycleStatus state="depleted">
-                                {t("storedMaterial.depleted")}
-                              </LifecycleStatus>
-                            )
-                          }
-                          summary={
-                            <>
-                              <strong>{remainingLabel(row)}</strong>
-                              <small title={row.location?.display_path}>
-                                {row.location?.display_path ??
-                                  t(
-                                    "storedMaterial.storageLocationNotRecorded",
-                                  )}
-                              </small>
-                            </>
-                          }
-                        />
-                      </DirectoryTrigger>
-                      <div className="ui-directory-record-actions">
-                        {!bulk.active &&
-                          (row.material_kind === "seed" &&
-                          row.state === "active" ? (
-                            <OverflowMenu
-                              ariaLabel={t("storedMaterial.createOrRecordFor", {
-                                harvest_title: row.harvest_title,
-                              })}
-                              keepMounted
-                              closeOnAction={false}
-                              popoverClassName="ui-directory-action-menu"
-                            >
-                              <IconButton
-                                icon="seed"
-                                label={t("storedMaterial.createSeedLot")}
-                                tooltip={t("storedMaterial.createSeedLot")}
-                                className="ui-directory-quick-action"
-                                onClick={() => {
-                                  setConverting(row);
-                                }}
-                              />
-                            </OverflowMenu>
-                          ) : (
-                            // Keeps Details and Edit aligned with rows that have a menu.
-                            <span
-                              className="ui-directory-action-placeholder"
-                              aria-hidden="true"
-                            />
-                          ))}
-                        {!bulk.active && (
-                          <ActionLink
-                            className="ui-directory-quick-action"
-                            icon="document"
-                            aria-label={
-                              t("storedMaterial.openDetails") +
-                              row.harvest_title +
-                              t("storedMaterial.storedMaterialSuffix")
+                        secondary={
+                          <BotanicalName
+                            label={row.source.botanical_identity.display_label}
+                            scientificName={
+                              recordIdentities.get(
+                                row.source.botanical_identity.id,
+                              )?.scientific_name
                             }
-                            title={t("storedMaterial.openDetailsPlain")}
+                          />
+                        }
+                        status={
+                          row.state === "active" ? (
+                            <StatusBadge compactState="active">
+                              {t("storedMaterial.active")}
+                            </StatusBadge>
+                          ) : (
+                            <LifecycleStatus state="depleted">
+                              {t("storedMaterial.depleted")}
+                            </LifecycleStatus>
+                          )
+                        }
+                        summary={
+                          <>
+                            <strong>{remainingLabel(row)}</strong>
+                            <small title={row.location?.display_path}>
+                              {row.location?.display_path ??
+                                t("storedMaterial.storageLocationNotRecorded")}
+                            </small>
+                          </>
+                        }
+                      />
+                    );
+                    return (
+                      <li
+                        key={row.id}
+                        className={`ui-directory-row ui-directory-row--composed${bulk.active ? " bulk-selection-row" : ""}`}
+                        data-selected={
+                          bulk.checked(pageBulkChoices[bulkIndex]) || undefined
+                        }
+                      >
+                        <BulkCheckbox
+                          selection={bulk}
+                          choice={pageBulkChoices[bulkIndex]}
+                        />
+                        {bulk.active ? (
+                          <DirectoryTrigger
+                            aria-pressed={bulk.checked(
+                              pageBulkChoices[bulkIndex],
+                            )}
+                            onClick={() => {
+                              bulk.toggle(pageBulkChoices[bulkIndex]);
+                            }}
+                          >
+                            {rowContent}
+                          </DirectoryTrigger>
+                        ) : (
+                          <DirectoryTrigger
                             href={`#/harvests/${row.harvest_id}?inventory=${row.id}`}
                           >
-                            <span className="sr-only">
-                              {t("storedMaterial.openDetailsPlain")}
-                            </span>
-                          </ActionLink>
+                            {rowContent}
+                          </DirectoryTrigger>
                         )}
-                        {!bulk.active && (
-                          <ActionLink
-                            className="ui-directory-quick-action"
-                            icon="edit"
-                            aria-label={t(
-                              "storedMaterial.editHarvestTitleStoredMaterial",
-                              { harvest_title: row.harvest_title },
-                            )}
-                            title={t("storedMaterial.edit")}
-                            href={`#/harvests/${row.harvest_id}?inventory=${row.id}&inventoryAction=edit`}
-                          >
-                            <span className="sr-only">
-                              {t("storedMaterial.edit")}
-                            </span>
-                          </ActionLink>
-                        )}
-                      </div>
-                    </li>
-                  ))}
+                        {!bulk.active &&
+                          row.material_kind === "seed" &&
+                          row.state === "active" && (
+                            <div className="ui-directory-record-actions">
+                              <OverflowMenu
+                                ariaLabel={t(
+                                  "storedMaterial.createOrRecordFor",
+                                  {
+                                    harvest_title: row.harvest_title,
+                                  },
+                                )}
+                                keepMounted
+                                closeOnAction={false}
+                                popoverClassName="ui-directory-action-menu"
+                              >
+                                <IconButton
+                                  icon="seed"
+                                  label={t("storedMaterial.createSeedLot")}
+                                  tooltip={t("storedMaterial.createSeedLot")}
+                                  className="ui-directory-quick-action"
+                                  onClick={() => {
+                                    setConverting(row);
+                                  }}
+                                />
+                              </OverflowMenu>
+                            </div>
+                          )}
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             </DirectoryWorkspace>

@@ -31,6 +31,47 @@ export default tseslint.config(
         "warn",
         { allowConstantExport: true },
       ],
+      // UI-POLISH-009 (A6): use ConfirmDialog / useUnsavedChangesGuard instead of native dialogs.
+      "no-restricted-globals": [
+        "error",
+        {
+          name: "confirm",
+          message:
+            "Use ConfirmDialog or useUnsavedChangesGuard instead of native confirm().",
+        },
+        {
+          name: "alert",
+          message:
+            "Use inline notices or TaskDialog instead of native alert().",
+        },
+      ],
+      "no-restricted-properties": [
+        "error",
+        {
+          object: "window",
+          property: "confirm",
+          message:
+            "Use ConfirmDialog or useUnsavedChangesGuard instead of window.confirm().",
+        },
+        {
+          object: "globalThis",
+          property: "confirm",
+          message:
+            "Use ConfirmDialog or useUnsavedChangesGuard instead of globalThis.confirm().",
+        },
+        {
+          object: "window",
+          property: "alert",
+          message:
+            "Use inline notices or TaskDialog instead of window.alert().",
+        },
+        {
+          object: "globalThis",
+          property: "alert",
+          message:
+            "Use inline notices or TaskDialog instead of globalThis.alert().",
+        },
+      ],
     },
   },
   {

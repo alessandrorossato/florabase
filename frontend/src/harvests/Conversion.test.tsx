@@ -454,7 +454,6 @@ it("retains a conversion dialog on conflict and moves focus to the explanation",
 it("protects a changed conversion on Escape and Cancel while pristine dismissal is immediate", async () => {
   const user = userEvent.setup();
   const close = vi.fn();
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
   wrap(
     <ConversionDialog
       inventory={inventory}
@@ -466,19 +465,36 @@ it("protects a changed conversion on Escape and Cancel while pristine dismissal 
   await screen.findByRole("combobox", { name: "Botanical identity" });
   await user.click(screen.getByRole("button", { name: "Cancel" }));
   expect(close).toHaveBeenCalledOnce();
-  expect(confirm).not.toHaveBeenCalled();
+  expect(
+    screen.queryByRole("dialog", {
+      name: "Discard unsaved Seed lot conversion changes?",
+    }),
+  ).not.toBeInTheDocument();
   close.mockClear();
   await user.type(screen.getByLabelText("Seed lot label"), "retain conversion");
   await user.keyboard("{Escape}");
+  expect(
+    await screen.findByRole("dialog", {
+      name: "Discard unsaved Seed lot conversion changes?",
+    }),
+  ).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Continue editing" }));
   await user.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(
+    await screen.findByRole("dialog", {
+      name: "Discard unsaved Seed lot conversion changes?",
+    }),
+  ).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Continue editing" }));
   expect(close).not.toHaveBeenCalled();
   expect(screen.getByLabelText("Seed lot label")).toHaveValue(
     "retain conversion",
   );
-  confirm.mockReturnValue(true);
   await user.click(screen.getByRole("button", { name: "Cancel" }));
+  await user.click(
+    await screen.findByRole("button", { name: "Discard changes" }),
+  );
   expect(close).toHaveBeenCalledOnce();
-  confirm.mockRestore();
 });
 
 it("hides From a cross? when the seed parent has no crosses and sends cross_id when one is chosen", async () => {
