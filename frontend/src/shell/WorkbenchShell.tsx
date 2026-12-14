@@ -200,6 +200,8 @@ function WorkspaceLinks({
                     <a
                       href={view.href}
                       className="wb-sublink"
+                      title={view.name}
+                      aria-label={view.name}
                       data-current={hash === view.href || undefined}
                       onClick={(event) => {
                         follow(event, view.href);
@@ -1012,6 +1014,8 @@ export function WorkbenchShell({
                 <a
                   href={view.href}
                   className="wb-sublink"
+                  title={view.name}
+                  aria-label={view.name}
                   data-current={hash === view.href || undefined}
                   onClick={(event) => {
                     follow(event, view.href);

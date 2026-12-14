@@ -139,6 +139,7 @@
     "frontend/src/events/JournalEntryCount.test.tsx",
     "frontend/src/App.sameSection.test.tsx",
     "frontend/src/collection/OverviewCacheFollowup.test.tsx",
+    "frontend/src/components/useUnsavedChangesGuard.test.tsx",
     "frontend/src/components/detail/RecordResetNoRemount.test.tsx"
   ],
   "documentation_prefixes": [
@@ -979,7 +980,9 @@
       "integration": [
         "backend/tests/integration/test_quick_add.py"
       ],
-      "frontend": [],
+      "frontend": [
+        "frontend/src/quick-add/NameField.test.tsx"
+      ],
       "affects": [
         "plants-regression",
         "identity-regression",

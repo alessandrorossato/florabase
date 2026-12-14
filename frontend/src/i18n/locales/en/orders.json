@@ -34,6 +34,7 @@
   "orderScreen.acquired": "Acquired",
   "orderScreen.acquisitionDateUnknown": "Acquisition date unknown",
   "orderScreen.active": "Active",
+  "orderScreen.addFirstOrder": "Add the first order",
   "orderScreen.addSeedLot": "Add seed lot",
   "orderScreen.allSuppliers": "All Suppliers",
   "orderScreen.botanicalIdentity": "Botanical identity",

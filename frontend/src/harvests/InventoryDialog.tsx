@@ -16,6 +16,7 @@ import { useAuth } from "../auth/context";
 import { locationEdit } from "../move/api";
 import { ReadOnlyLocationField } from "../move/LocationField";
 import { TaskDialog } from "../components/TaskDialog";
+import { useUnsavedChangesGuard } from "../components/useUnsavedChangesGuard";
 import {
   listLocations,
   locationsForScope,
@@ -226,14 +227,12 @@ export function InventoryDialog({
     notes,
   });
   const baseline = useRef(draft);
+  const unsavedGuard = useUnsavedChangesGuard({
+    title: t("inventoryDialog.discardUnsavedStoredMaterialChanges"),
+  });
   function dismiss() {
     if (pending) return;
-    if (
-      draft !== baseline.current &&
-      !window.confirm(t("inventoryDialog.discardUnsavedStoredMaterialChanges"))
-    )
-      return;
-    onClose();
+    unsavedGuard.confirm(draft !== baseline.current, onClose);
   }
   const title = disposition
     ? t("inventoryDialog.recordDisposition")
@@ -317,251 +316,254 @@ export function InventoryDialog({
     }
   }
   return (
-    <TaskDialog returnFocusTo={returnFocusTo} title={title} onClose={dismiss}>
-      <form
-        onSubmit={(event) => {
-          void submit(event);
-        }}
-        className="record-form inventory-form"
-      >
-        <h3>{title}</h3>
-        <p>
-          {materials.find((m) => m.id === item.material_kind)?.label}
-          {item.description ? ` · ${item.description}` : ""}
-        </p>
-        <p>
-          <strong>{t("inventoryDialog.collected")}</strong>{" "}
-          {quantityLabel(item)}
-        </p>
-        {inventory && (
+    <>
+      <TaskDialog returnFocusTo={returnFocusTo} title={title} onClose={dismiss}>
+        <form
+          onSubmit={(event) => {
+            void submit(event);
+          }}
+          className="record-form inventory-form"
+        >
+          <h3>{title}</h3>
           <p>
-            <strong>{t("inventoryDialog.remainingNow")}</strong>{" "}
-            {remainingLabel(inventory)}
+            {materials.find((m) => m.id === item.material_kind)?.label}
+            {item.description ? ` · ${item.description}` : ""}
           </p>
-        )}
-        {disposition ? (
-          <>
-            <div className="field">
-              <label htmlFor={`${id}-kind`}>
-                {t("inventoryDialog.disposition")}
-              </label>
-              <select
-                id={`${id}-kind`}
-                disabled={pending}
-                value={kind}
-                onChange={(event) => {
-                  setKind(
-                    event.currentTarget.value as DispositionCreate["kind"],
-                  );
-                }}
-              >
-                {dispositionKinds.map((k) => (
-                  <option key={k.id} value={k.id}>
-                    {k.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor={`${id}-mode`}>
-                {t("inventoryDialog.materialLeavingStock")}
-              </label>
-              <select
-                id={`${id}-mode`}
-                disabled={pending}
-                value={mode}
-                onChange={(event) => {
-                  setMode(
-                    event.currentTarget.value as DispositionCreate["mode"],
-                  );
-                }}
-              >
-                <option value="partial">
-                  {t("inventoryDialog.partialAmount")}
-                </option>
-                <option value="use_all">
-                  {t("inventoryDialog.useAllRemaining")}
-                </option>
-              </select>
-            </div>
-            {mode === "partial" && (
-              <>
-                <QuantityFields
-                  label={t("inventoryDialog.amountUsed")}
-                  value={used}
-                  onChange={setUsed}
-                  disabled={pending}
-                />
-                {inventory?.quantity?.is_approximate && (
-                  <QuantityFields
-                    label={t("inventoryDialog.confirmedRemainingNow")}
-                    value={result}
-                    onChange={setResult}
-                    disabled={pending}
-                    approximateOnly
-                  />
-                )}
-              </>
-            )}
-            <p className="field-help" role="status">
-              {mode === "use_all"
-                ? t("inventoryDialog.thisMarksStoredMaterialDepleted")
-                : !inventory?.quantity
-                  ? t("inventoryDialog.remainingQuantityStaysUnknown")
-                  : inventory.quantity.is_approximate
-                    ? t("inventoryDialog.confirmTheApproximateBalanceThat")
-                    : t("inventoryDialog.theExactAmountUsedWill")}
+          <p>
+            <strong>{t("inventoryDialog.collected")}</strong>{" "}
+            {quantityLabel(item)}
+          </p>
+          {inventory && (
+            <p>
+              <strong>{t("inventoryDialog.remainingNow")}</strong>{" "}
+              {remainingLabel(inventory)}
             </p>
-            <PartialDateField
-              id={`${id}-date`}
-              label={t("inventoryDialog.dispositionDate")}
-              value={date ?? null}
-              onChange={setDate}
-              disabled={pending}
-            />
-            <div className="field">
-              <label htmlFor={`${id}-notes`}>
-                {t("inventoryDialog.notes")}
-              </label>
-              <textarea
-                id={`${id}-notes`}
-                maxLength={20000}
-                disabled={pending}
-                value={notes}
-                onChange={(event) => {
-                  setNotes(event.currentTarget.value);
-                }}
-              />
-            </div>
-            {kind === "used_for_propagation" && (
-              <p className="field-help">
-                {t("inventoryDialog.recordsMaterialLeavingThisStock")}
-              </p>
-            )}
-          </>
-        ) : (
-          <>
-            <p className="field-help">
-              {inventory
-                ? t("inventoryDialog.correctCurrentStoredMaterialRetained")
-                : t("inventoryDialog.confirmWhatRemainsNowSome")}
-            </p>
-            {inventory && (
+          )}
+          {disposition ? (
+            <>
               <div className="field">
-                <label htmlFor={`${id}-state`}>
-                  {t("inventoryDialog.inventoryState")}
+                <label htmlFor={`${id}-kind`}>
+                  {t("inventoryDialog.disposition")}
                 </label>
                 <select
-                  id={`${id}-state`}
-                  value={state}
+                  id={`${id}-kind`}
                   disabled={pending}
+                  value={kind}
                   onChange={(event) => {
-                    setState(event.currentTarget.value as Inventory["state"]);
+                    setKind(
+                      event.currentTarget.value as DispositionCreate["kind"],
+                    );
                   }}
                 >
-                  <option value="active">
-                    {t("inventoryDialog.activeMaterialHeld")}
+                  {dispositionKinds.map((k) => (
+                    <option key={k.id} value={k.id}>
+                      {k.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor={`${id}-mode`}>
+                  {t("inventoryDialog.materialLeavingStock")}
+                </label>
+                <select
+                  id={`${id}-mode`}
+                  disabled={pending}
+                  value={mode}
+                  onChange={(event) => {
+                    setMode(
+                      event.currentTarget.value as DispositionCreate["mode"],
+                    );
+                  }}
+                >
+                  <option value="partial">
+                    {t("inventoryDialog.partialAmount")}
                   </option>
-                  <option value="depleted">
-                    {t("inventoryDialog.depletedNoMaterialHeld")}
+                  <option value="use_all">
+                    {t("inventoryDialog.useAllRemaining")}
                   </option>
                 </select>
               </div>
-            )}
-            {state === "active" && (
-              <QuantityFields
-                label={t("inventoryDialog.remainingNowPlain")}
-                value={quantity}
-                onChange={setQuantity}
-                disabled={pending}
-              />
-            )}
-            {(() => {
-              const picker = (
+              {mode === "partial" && (
                 <>
-                  {locations ? (
-                    <ReferencePicker
-                      label={t("inventoryDialog.storageLocation")}
-                      choices={locations.map((l) => ({
-                        id: l.id,
-                        label: l.display_path,
-                        retired: Boolean(l.retired_at),
-                      }))}
-                      value={location}
-                      onChange={setLocation}
+                  <QuantityFields
+                    label={t("inventoryDialog.amountUsed")}
+                    value={used}
+                    onChange={setUsed}
+                    disabled={pending}
+                  />
+                  {inventory?.quantity?.is_approximate && (
+                    <QuantityFields
+                      label={t("inventoryDialog.confirmedRemainingNow")}
+                      value={result}
+                      onChange={setResult}
                       disabled={pending}
-                      help={t("inventoryDialog.whereThisMaterialIsStored")}
+                      approximateOnly
                     />
-                  ) : locationsError ? (
-                    <p role="alert">
-                      {t("inventoryDialog.couldNotLoadStorageLocations")}{" "}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAttempt((v) => v + 1);
-                        }}
-                      >
-                        {t("inventoryDialog.retryLocations")}
-                      </button>
-                    </p>
-                  ) : (
-                    <p role="status">
-                      {t("inventoryDialog.loadingStorageLocations")}
-                    </p>
-                  )}
-                  {location && (
-                    <button
-                      type="button"
-                      className="button--secondary"
-                      disabled={pending}
-                      onClick={() => {
-                        setLocation("");
-                      }}
-                    >
-                      {t("inventoryDialog.clearStorageLocation")}
-                    </button>
                   )}
                 </>
-              );
-              return inventory ? (
-                <ReadOnlyLocationField
-                  label={t("inventoryDialog.storageLocation")}
-                  displayLabel={inventory.location?.display_path ?? null}
+              )}
+              <p className="field-help" role="status">
+                {mode === "use_all"
+                  ? t("inventoryDialog.thisMarksStoredMaterialDepleted")
+                  : !inventory?.quantity
+                    ? t("inventoryDialog.remainingQuantityStaysUnknown")
+                    : inventory.quantity.is_approximate
+                      ? t("inventoryDialog.confirmTheApproximateBalanceThat")
+                      : t("inventoryDialog.theExactAmountUsedWill")}
+              </p>
+              <PartialDateField
+                id={`${id}-date`}
+                label={t("inventoryDialog.dispositionDate")}
+                value={date ?? null}
+                onChange={setDate}
+                disabled={pending}
+              />
+              <div className="field">
+                <label htmlFor={`${id}-notes`}>
+                  {t("inventoryDialog.notes")}
+                </label>
+                <textarea
+                  id={`${id}-notes`}
+                  maxLength={20000}
                   disabled={pending}
-                  onMove={onMove}
-                  correcting={correcting}
-                  onCorrectingChange={(open) => {
-                    setCorrecting(open);
-                    if (!open) setLocation(inventory.location?.id ?? "");
+                  value={notes}
+                  onChange={(event) => {
+                    setNotes(event.currentTarget.value);
                   }}
-                >
-                  {picker}
-                </ReadOnlyLocationField>
-              ) : (
-                picker
-              );
-            })()}
-          </>
-        )}
-        {error && (
-          <p role="alert" tabIndex={-1} ref={alert}>
-            {error}
-          </p>
-        )}
-        <div className="actions">
-          <button disabled={pending || (!disposition && !locations)}>
-            {pending ? t("inventoryDialog.saving") : title}
-          </button>
-          <button
-            type="button"
-            className="button--secondary"
-            disabled={pending}
-            onClick={dismiss}
-          >
-            {t("inventoryDialog.cancel")}
-          </button>
-        </div>
-      </form>
-    </TaskDialog>
+                />
+              </div>
+              {kind === "used_for_propagation" && (
+                <p className="field-help">
+                  {t("inventoryDialog.recordsMaterialLeavingThisStock")}
+                </p>
+              )}
+            </>
+          ) : (
+            <>
+              <p className="field-help">
+                {inventory
+                  ? t("inventoryDialog.correctCurrentStoredMaterialRetained")
+                  : t("inventoryDialog.confirmWhatRemainsNowSome")}
+              </p>
+              {inventory && (
+                <div className="field">
+                  <label htmlFor={`${id}-state`}>
+                    {t("inventoryDialog.inventoryState")}
+                  </label>
+                  <select
+                    id={`${id}-state`}
+                    value={state}
+                    disabled={pending}
+                    onChange={(event) => {
+                      setState(event.currentTarget.value as Inventory["state"]);
+                    }}
+                  >
+                    <option value="active">
+                      {t("inventoryDialog.activeMaterialHeld")}
+                    </option>
+                    <option value="depleted">
+                      {t("inventoryDialog.depletedNoMaterialHeld")}
+                    </option>
+                  </select>
+                </div>
+              )}
+              {state === "active" && (
+                <QuantityFields
+                  label={t("inventoryDialog.remainingNowPlain")}
+                  value={quantity}
+                  onChange={setQuantity}
+                  disabled={pending}
+                />
+              )}
+              {(() => {
+                const picker = (
+                  <>
+                    {locations ? (
+                      <ReferencePicker
+                        label={t("inventoryDialog.storageLocation")}
+                        choices={locations.map((l) => ({
+                          id: l.id,
+                          label: l.display_path,
+                          retired: Boolean(l.retired_at),
+                        }))}
+                        value={location}
+                        onChange={setLocation}
+                        disabled={pending}
+                        help={t("inventoryDialog.whereThisMaterialIsStored")}
+                      />
+                    ) : locationsError ? (
+                      <p role="alert">
+                        {t("inventoryDialog.couldNotLoadStorageLocations")}{" "}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAttempt((v) => v + 1);
+                          }}
+                        >
+                          {t("inventoryDialog.retryLocations")}
+                        </button>
+                      </p>
+                    ) : (
+                      <p role="status">
+                        {t("inventoryDialog.loadingStorageLocations")}
+                      </p>
+                    )}
+                    {location && (
+                      <button
+                        type="button"
+                        className="button--secondary"
+                        disabled={pending}
+                        onClick={() => {
+                          setLocation("");
+                        }}
+                      >
+                        {t("inventoryDialog.clearStorageLocation")}
+                      </button>
+                    )}
+                  </>
+                );
+                return inventory ? (
+                  <ReadOnlyLocationField
+                    label={t("inventoryDialog.storageLocation")}
+                    displayLabel={inventory.location?.display_path ?? null}
+                    disabled={pending}
+                    onMove={onMove}
+                    correcting={correcting}
+                    onCorrectingChange={(open) => {
+                      setCorrecting(open);
+                      if (!open) setLocation(inventory.location?.id ?? "");
+                    }}
+                  >
+                    {picker}
+                  </ReadOnlyLocationField>
+                ) : (
+                  picker
+                );
+              })()}
+            </>
+          )}
+          {error && (
+            <p role="alert" tabIndex={-1} ref={alert}>
+              {error}
+            </p>
+          )}
+          <div className="actions">
+            <button disabled={pending || (!disposition && !locations)}>
+              {pending ? t("inventoryDialog.saving") : title}
+            </button>
+            <button
+              type="button"
+              className="button--secondary"
+              disabled={pending}
+              onClick={dismiss}
+            >
+              {t("inventoryDialog.cancel")}
+            </button>
+          </div>
+        </form>
+      </TaskDialog>
+      {unsavedGuard.dialog}
+    </>
   );
 }

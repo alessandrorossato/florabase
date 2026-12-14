@@ -991,6 +991,14 @@ test.each([
   },
 );
 
+test("phone section strip links keep their label width instead of shrinking", () => {
+  const css = readFileSync("src/shell/workbench.css", "utf8");
+  // The panel lets `.wb-links > li` shrink (min-inline-size: 0); in the phone flex strip that squeezed labels over icons.
+  expect(css).toMatch(
+    /@media \(max-width: 48rem\) \{[^@]*\.wb-shell \.wb-sections \.wb-links > li \{\s*flex: none;/,
+  );
+});
+
 test("bottom-bar CSS removes Android tap-highlight flash while keeping keyboard focus-visible", () => {
   const css = readFileSync("src/shell/workbench.css", "utf8");
   expect(css).toContain("-webkit-tap-highlight-color: transparent");

@@ -19,6 +19,7 @@ import {
 import { useAuth } from "../auth/context";
 import { FormSections } from "../components/FormSections";
 import { EditWorkspace } from "../components/EditWorkspace";
+import { useUnsavedChangesGuard } from "../components/useUnsavedChangesGuard";
 import { BotanicalName } from "../components/ReferenceUI";
 import { listPlants, listPlantGroups } from "../plants/api";
 import { useRecordName } from "../components/recordPresentation";
@@ -36,18 +37,21 @@ import { harvestsCatalog } from "../i18n/catalogs/harvests";
 const t = getT(harvestsCatalog);
 
 type Line = HarvestItem & { key: number };
+export interface HarvestFormGuardState {
+  isDirty: () => boolean;
+  isPending: () => boolean;
+}
+
 export function HarvestForm({
   harvest,
   sourceType = "plant",
   sourceId = "",
   onClose,
   onSaved,
-  modal = Boolean(harvest),
-  dismissalRef,
+  guardRef,
   returnFocusTo,
 }: {
-  modal?: boolean;
-  dismissalRef?: RefObject<(() => boolean) | null>;
+  guardRef?: RefObject<HarvestFormGuardState | null>;
   returnFocusTo?: RefObject<HTMLElement | null>;
   harvest?: Harvest;
   sourceType?: "plant" | "plant_group";
@@ -131,15 +135,24 @@ export function HarvestForm({
   }, [type, attempt, authorized, capability, sessionExpired]);
   const snapshot = JSON.stringify({ type, source, date, label, notes, lines });
   const baseline = useRef(snapshot);
-  const canDismiss = () =>
-    !pending &&
-    (snapshot === baseline.current ||
-      window.confirm(t("harvestForm.discardUnsavedHarvestChanges")));
+  const unsavedGuard = useUnsavedChangesGuard({
+    title: t("harvestForm.discardUnsavedHarvestChanges"),
+  });
   useEffect(() => {
-    if (dismissalRef) dismissalRef.current = canDismiss;
+    if (guardRef) {
+      guardRef.current = {
+        isDirty: () => snapshot !== baseline.current,
+        isPending: () => pending,
+      };
+    }
   });
   function dismiss() {
-    if (dismissalRef || canDismiss()) onClose();
+    if (pending) return;
+    if (guardRef && harvest) {
+      onClose();
+      return;
+    }
+    unsavedGuard.confirm(snapshot !== baseline.current, onClose);
   }
   const sourceChoice = choices?.find((choice) => choice.id === source);
   function update(key: number, part: Partial<Line>) {
@@ -563,87 +576,95 @@ export function HarvestForm({
       ),
     },
   ];
-  return (
-    <EditWorkspace
-      modal={modal}
-      returnFocusTo={returnFocusTo}
-      title={
-        harvest ? t("harvestForm.editHarvest") : t("harvestForm.recordHarvest")
-      }
-      onClose={dismiss}
+  const isEdit = Boolean(harvest);
+  const formNode = (
+    <form
+      className="collection-form harvest-form"
+      onSubmit={(event) => {
+        void submit(event);
+      }}
+      ref={formRef}
     >
-      <form
-        className="collection-form harvest-form"
-        onSubmit={(event) => {
-          void submit(event);
-        }}
-        ref={formRef}
+      {harvest && (
+        <header className="harvest-edit-heading">
+          <p className="eyebrow">{t("harvestForm.harvestCorrection")}</p>
+          <h2>{t("harvestForm.editHarvest")}</h2>
+          <p>{harvest.display_title}</p>
+        </header>
+      )}
+      {error && (
+        <p className="notice notice--error" role="alert">
+          {error}
+        </p>
+      )}
+      <FormSections
+        mode={isEdit ? "edit" : "page"}
+        panels={
+          isEdit
+            ? [
+                {
+                  id: "details",
+                  label: t("harvestForm.details"),
+                  content: (
+                    <>
+                      {panels[0].content}
+                      {panels[1].content}
+                    </>
+                  ),
+                },
+                { ...panels[2], label: t("harvestForm.materials") },
+                panels[3],
+              ]
+            : panels
+        }
+        error={formError}
+        errorFields={[
+          {
+            match: /Material line/i,
+            selector: `[id="${id}-material-${String(lines[Number(error?.match(/Material line (\d+)/)?.[1] ?? 1) - 1]?.key ?? 0)}"]`,
+          },
+          { match: /source/i, selector: '[role="combobox"]' },
+        ]}
+        submit={
+          <button type="submit" disabled={pending || !choices}>
+            {pending
+              ? t("harvestForm.saving")
+              : harvest
+                ? t("harvestForm.saveHarvest")
+                : t("harvestForm.recordHarvestCapitalized")}
+          </button>
+        }
+        cancel={
+          <button
+            type="button"
+            className="button--secondary"
+            disabled={pending}
+            onClick={dismiss}
+          >
+            {t("harvestForm.cancel")}
+          </button>
+        }
+      />
+    </form>
+  );
+  if (!isEdit) {
+    return (
+      <>
+        {formNode}
+        {unsavedGuard.dialog}
+      </>
+    );
+  }
+  return (
+    <>
+      <EditWorkspace
+        returnFocusTo={returnFocusTo}
+        title={t("harvestForm.editHarvest")}
+        onClose={dismiss}
       >
-        {harvest && (
-          <header className="harvest-edit-heading">
-            {modal && (
-              <>
-                <p className="eyebrow">{t("harvestForm.harvestCorrection")}</p>
-                <h3>{t("harvestForm.editHarvest")}</h3>
-              </>
-            )}
-            <p>{harvest.display_title}</p>
-          </header>
-        )}
-        {error && (
-          <p className="notice notice--error" role="alert">
-            {error}
-          </p>
-        )}
-        <FormSections
-          mode={modal ? "edit" : "page"}
-          panels={
-            modal
-              ? [
-                  {
-                    id: "details",
-                    label: t("harvestForm.details"),
-                    content: (
-                      <>
-                        {panels[0].content}
-                        {panels[1].content}
-                      </>
-                    ),
-                  },
-                  { ...panels[2], label: t("harvestForm.materials") },
-                  panels[3],
-                ]
-              : panels
-          }
-          error={formError}
-          errorFields={[
-            {
-              match: /Material line/i,
-              selector: `[id="${id}-material-${String(lines[Number(error?.match(/Material line (\d+)/)?.[1] ?? 1) - 1]?.key ?? 0)}"]`,
-            },
-            { match: /source/i, selector: '[role="combobox"]' },
-          ]}
-          submit={
-            <button type="submit" disabled={pending || !choices}>
-              {pending
-                ? t("harvestForm.saving")
-                : harvest
-                  ? t("harvestForm.saveHarvest")
-                  : t("harvestForm.recordHarvestCapitalized")}
-            </button>
-          }
-          cancel={
-            <button
-              type="button"
-              className="button--secondary"
-              disabled={pending}
-              onClick={dismiss}
-            >
-              {t("harvestForm.cancel")}
-            </button>
-          }
-        />
-      </form>
-    </EditWorkspace>
+        {formNode}
+      </EditWorkspace>
+      {unsavedGuard.dialog}
+    </>
   );
 }

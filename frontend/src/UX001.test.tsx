@@ -317,7 +317,7 @@ test("Botanical identity detail is a cross-collection hub without implied lineag
   ).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Actions" }));
   expect(
-    screen.getByRole("menuitem", { name: "Edit botanical identity" }),
+    screen.getByRole("button", { name: "Edit botanical identity" }),
   ).toBeInTheDocument();
   expect(
     screen.getByRole("menuitem", { name: "Delete botanical identity" }),
@@ -407,8 +407,8 @@ test("Botanical identity directory uses bounded local thumbnails and configured 
   const directory = await screen.findByRole("region", {
     name: "Identity directory",
   });
-  await within(directory).findByRole("button", {
-    name: /^Open details Acer rubrum/,
+  await within(directory).findByRole("link", {
+    name: /Acer rubrum/,
   });
   await userEvent.click(
     screen.getByRole("button", {
@@ -629,7 +629,7 @@ test("Botanical identity edit and guarded deletion stay explicit", async () => {
 
   await user.click(screen.getByRole("button", { name: "Actions" }));
   await user.click(
-    screen.getByRole("menuitem", { name: "Edit botanical identity" }),
+    screen.getByRole("button", { name: "Edit botanical identity" }),
   );
   await user.clear(screen.getByLabelText("Common name"));
   await user.type(
@@ -639,7 +639,7 @@ test("Botanical identity edit and guarded deletion stay explicit", async () => {
   await user.click(screen.getByRole("button", { name: "Save changes" }));
   await screen.findByText("Botanical identity saved.");
 
-  await user.click(screen.getByRole("button", { name: "Close editor" }));
+  await user.click(screen.getByRole("button", { name: "Close" }));
   await waitFor(() => {
     expect(
       screen.queryByRole("dialog", { name: "Edit botanical identity" }),

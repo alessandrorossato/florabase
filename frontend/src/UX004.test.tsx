@@ -10,6 +10,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { App } from "./App";
+import { answerDiscard } from "./test/discard";
 
 const identity = {
   id: "01900000-0000-7000-8000-000000000099",
@@ -146,9 +147,9 @@ test("directory covers preserve protected media and keyboard activation opens de
   const user = userEvent.setup();
   render(<App />);
   const card = await screen.findByRole(
-    "button",
+    "link",
     {
-      name: /^Open details Abelmoschus.*Okra Burgundy/,
+      name: /Abelmoschus.*Okra Burgundy/,
     },
     { timeout: 3000 },
   );
@@ -162,13 +163,13 @@ test("directory covers preserve protected media and keyboard activation opens de
   expect(requested).toContain(
     `/api/v1/botanical-identities/${identity.id}/cover-image/thumbnail`,
   );
-  const noCover = screen.getByRole("button", {
-    name: /^Open details Acer rubrum/,
+  const noCover = screen.getByRole("link", {
+    name: /Acer rubrum/,
   });
   expect(within(noCover).getByText("No cover image")).toBeInTheDocument();
   expect(within(noCover).queryByRole("img")).not.toBeInTheDocument();
-  const externalCard = screen.getByRole("button", {
-    name: /^Open details Acer palmatum/,
+  const externalCard = screen.getByRole("link", {
+    name: /Acer palmatum/,
   });
   const directoryExternalImage = within(externalCard).getByRole("img");
   expect(directoryExternalImage).toHaveAttribute(
@@ -204,8 +205,8 @@ test("open details, browser back and forward preserve the directory and dedicate
   const user = userEvent.setup();
   render(<App />);
   await user.click(
-    await screen.findByRole("button", {
-      name: /^Open details Abelmoschus.*Okra Burgundy/,
+    await screen.findByRole("link", {
+      name: /Abelmoschus.*Okra Burgundy/,
     }),
   );
 
@@ -237,10 +238,10 @@ test("open details, browser back and forward preserve the directory and dedicate
   act(() => {
     window.history.back();
   });
-  const card = await screen.findByRole("button", {
-    name: /^Open details Abelmoschus.*Okra Burgundy/,
+  const card = await screen.findByRole("link", {
+    name: /Abelmoschus.*Okra Burgundy/,
   });
-  expect(card).toHaveAttribute("aria-pressed", "false");
+  expect(card).not.toHaveAttribute("aria-pressed");
   await waitFor(() => {
     expect(card).toHaveFocus();
   });
@@ -260,8 +261,8 @@ test("mobile identity activation opens full Details without an empty Preview", a
   const user = userEvent.setup();
   render(<App />);
   await user.click(
-    await screen.findByRole("button", {
-      name: /^Open details Abelmoschus.*Okra Burgundy/,
+    await screen.findByRole("link", {
+      name: /Abelmoschus.*Okra Burgundy/,
     }),
   );
   expect(
@@ -351,9 +352,7 @@ test("Reference is textual, contextual editing returns correctly, and Maps stays
   expect(
     await within(editor).findByRole("textbox", { name: "Description" }),
   ).toBeVisible();
-  await user.click(
-    within(editor).getByRole("button", { name: "Close editor" }),
-  );
+  await user.click(within(editor).getByRole("button", { name: "Close" }));
   await screen.findByRole("tabpanel", { name: "Reference" });
   const tabsAfterClose = screen.getByRole("tablist", {
     name: "Record sections",
@@ -388,9 +387,7 @@ test("Reference is textual, contextual editing returns correctly, and Maps stays
   expect(
     await within(rangeEditor).findByLabelText("Geographic place"),
   ).toBeVisible();
-  await user.click(
-    within(rangeEditor).getByRole("button", { name: "Close editor" }),
-  );
+  await user.click(within(rangeEditor).getByRole("button", { name: "Close" }));
   expect(await screen.findByRole("tabpanel", { name: "Maps" })).toBeVisible();
 });
 
@@ -459,8 +456,8 @@ test("identity forms use named grouping with existing help and close with predic
 test("broken thumbnails have an intentional local fallback", async () => {
   setup();
   render(<App />);
-  const card = await screen.findByRole("button", {
-    name: /^Open details Abelmoschus.*Okra Burgundy/,
+  const card = await screen.findByRole("link", {
+    name: /Abelmoschus.*Okra Burgundy/,
   });
   fireEvent.error(await within(card).findByRole("img"));
   expect(within(card).queryByRole("img")).not.toBeInTheDocument();
@@ -470,8 +467,8 @@ test("broken thumbnails have an intentional local fallback", async () => {
 test("broken configured external covers fall back inside their directory card", async () => {
   setup();
   render(<App />);
-  const card = await screen.findByRole("button", {
-    name: /^Open details Acer palmatum/,
+  const card = await screen.findByRole("link", {
+    name: /Acer palmatum/,
   });
   fireEvent.error(within(card).getByRole("img"));
   expect(within(card).queryByRole("img")).not.toBeInTheDocument();
@@ -577,23 +574,62 @@ test("Identity creation menu Add plant reaches the normal form with identity pre
   ).toBe(true);
 });
 
-test("direct identity Edit reopens on browser Back after closing the full-page editor", async () => {
-  setup(`#/identities/${identity.id}?tab=edit`);
+test("closing a direct identity Edit URL replaces it, so Back does not reopen the editor", async () => {
+  setup("#/identities");
+  window.history.pushState(null, "", `#/identities/${identity.id}?tab=edit`);
   const user = userEvent.setup();
   render(<App />);
   expect(await screen.findByLabelText("Scientific name")).toHaveValue(
     identity.scientific_name,
   );
-  await user.click(screen.getByRole("button", { name: "Close editor" }));
+  await user.click(screen.getByRole("button", { name: "Close" }));
   expect(await screen.findByRole("tab", { name: "Overview" })).toBeVisible();
+  expect(window.location.hash).toBe(`#/identities/${identity.id}`);
   act(() => {
     window.history.back();
   });
-  expect(await screen.findByLabelText("Scientific name")).toHaveValue(
-    identity.scientific_name,
-  );
-  expect(window.location.hash).toBe(`#/identities/${identity.id}?tab=edit`);
+  await waitFor(() => {
+    expect(window.location.hash).toBe("#/identities");
+  });
   expect(
-    screen.queryByRole("region", { name: "Identity directory" }),
-  ).not.toBeInTheDocument();
+    await screen.findByRole("region", { name: "Identity directory" }),
+  ).toBeInTheDocument();
+  expect(screen.queryByLabelText("Scientific name")).not.toBeInTheDocument();
+});
+
+test("keeping a dirty identity draft after a typed URL restores the edit route and later navigation", async () => {
+  setup(`#/identities/${identity.id}`);
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(
+    await screen.findByRole("button", { name: "Edit botanical identity" }),
+  );
+  const editHash = window.location.hash;
+  expect(editHash).toContain("edit");
+  const name = await screen.findByLabelText("Scientific name");
+  await user.type(name, " draft");
+  // A typed address has no forward entry for the guard to restore.
+  act(() => {
+    window.history.pushState(null, "", "#/identities");
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  });
+  await answerDiscard(user, "keep");
+  await waitFor(() => {
+    expect(window.location.hash).toBe(editHash);
+  });
+  expect(screen.getByLabelText("Scientific name")).toHaveValue(
+    `${identity.scientific_name} draft`,
+  );
+  await user.click(screen.getByRole("button", { name: "Close" }));
+  await answerDiscard(user, "discard");
+  await waitFor(() => {
+    expect(screen.queryByLabelText("Scientific name")).not.toBeInTheDocument();
+  });
+  act(() => {
+    window.history.pushState(null, "", "#/identities");
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  });
+  expect(
+    await screen.findByRole("region", { name: "Identity directory" }),
+  ).toBeInTheDocument();
 });

@@ -1,3 +1,5 @@
+import { activeLocale } from "../i18n";
+import type { ReferenceChoice } from "../components/referenceChoice";
 import type {
   BotanicalIdentityCommonNameResponse,
   BotanicalIdentityCommonNameWrite,
@@ -124,4 +126,51 @@ export function commonNamesToPayload(
     }
     return entry;
   });
+}
+
+/** Accent- and case-insensitive normalization for picker search matching. */
+export function foldSearchText(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLocaleLowerCase();
+}
+
+export interface SearchableBotanicalIdentity {
+  id: string;
+  display_label: string;
+  scientific_name?: string | null;
+  common_name?: string | null;
+  common_names?: readonly CommonNameEntry[] | null;
+}
+
+export function botanicalIdentitySearchTerms(
+  identity: Pick<
+    SearchableBotanicalIdentity,
+    "display_label" | "scientific_name" | "common_name" | "common_names"
+  >,
+): string[] {
+  const terms: string[] = [];
+  if (identity.scientific_name) terms.push(identity.scientific_name);
+  if (identity.common_name) terms.push(identity.common_name);
+  for (const entry of identity.common_names ?? []) {
+    if (entry.name) terms.push(entry.name);
+  }
+  return terms;
+}
+
+export function botanicalIdentityChoice(
+  identity: SearchableBotanicalIdentity,
+  locale: string = activeLocale(),
+): ReferenceChoice {
+  const preferred = preferredCommonName(identity, locale);
+  return {
+    id: identity.id,
+    label: identity.display_label,
+    scientificName: identity.scientific_name ?? undefined,
+    description: preferred ?? undefined,
+    searchTerms: botanicalIdentitySearchTerms(identity),
+  };
 }

@@ -169,19 +169,16 @@
 .identity-source-choices small {
   color: var(--text-muted);
 }
-.identity-reference-page .edit-workspace-fallback {
-  max-width: 60rem;
-}
-.identity-editor-heading {
+.identity-editor-dialog-header {
   display: flex;
   justify-content: space-between;
-  align-items: start;
+  align-items: center;
   gap: var(--space-3);
+  margin-block-end: var(--space-2);
 }
-.identity-editor-heading :is(h3, p) {
+.identity-editor-dialog-header h2 {
   margin: 0;
-}
-.identity-editor-heading h3 {
+  font: var(--type-h2);
   overflow-wrap: anywhere;
 }
 .edit-workspace-modal .identity-editor {
@@ -198,7 +195,7 @@
 .identity-editor > .form-sections > .form-section-panel[hidden] {
   display: none;
 }
-.identity-editor .identity-editor-heading > button {
+.identity-editor .identity-editor-dialog-header > button {
   flex-shrink: 0;
 }
 .identity-reference-page .reference-module-panel .occurrence-density-map {
@@ -281,9 +278,6 @@
 }
 .identity-reference-page .identity-editor .identity-cover__heading {
   display: block;
-}
-.identity-reference-page .identity-editor .cover-actions > summary {
-  display: none;
 }
 .identity-reference-page .identity-editor .identity-cover__placeholder {
   min-height: 0;

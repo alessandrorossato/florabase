@@ -1,5 +1,5 @@
 import "./status.css";
-import { useId, type ReactNode } from "react";
+import { useId, type MouseEventHandler, type ReactNode } from "react";
 import { getT } from "../i18n";
 import { componentsCatalog } from "../i18n/catalogs/components";
 import { ErrorReference } from "../shell/ServerErrorNotice";
@@ -130,8 +130,73 @@ export function LifecycleStatus({
     </span>
   );
 }
-export function EmptyState({ children }: { children: ReactNode }) {
-  return <p className="ui-state">{children}</p>;
+export type EmptyStateAction =
+  | {
+      label: string;
+      href: string;
+      onClick?: MouseEventHandler<HTMLAnchorElement>;
+      variant?: "primary" | "secondary";
+    }
+  | {
+      label: string;
+      onClick: () => void;
+      href?: undefined;
+      disabled?: boolean;
+      variant?: "primary" | "secondary";
+    };
+
+export function EmptyState({
+  title,
+  children,
+  action,
+  role,
+}: {
+  title?: string;
+  children?: ReactNode;
+  action?: EmptyStateAction | null;
+  role?: "status";
+}) {
+  if (!action && !title)
+    return (
+      <p className="ui-state" role={role}>
+        {children}
+      </p>
+    );
+  const variant = action?.variant ?? "secondary";
+  return (
+    <div className="ui-state ui-state--empty" role={role}>
+      {title && <h3>{title}</h3>}
+      {children && <p>{children}</p>}
+      {action && (
+        <div className="ui-state__actions">
+          {action.href !== undefined ? (
+            <a
+              className={
+                variant === "primary"
+                  ? "button-link"
+                  : "button-link button--secondary"
+              }
+              href={action.href}
+              onClick={action.onClick}
+            >
+              {action.label}
+            </a>
+          ) : (
+            <button
+              type="button"
+              className={
+                variant === "primary" ? undefined : "button--secondary"
+              }
+              disabled={action.disabled}
+              onClick={action.onClick}
+            >
+              {action.label}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }
 export function LoadingState({ children }: { children: ReactNode }) {
   return (

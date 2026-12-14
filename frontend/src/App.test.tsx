@@ -21,6 +21,7 @@ import "./botanical-identities/BotanicalIdentityScreen";
 import type { GeographicPlaceResponse } from "./geographic-places/api";
 import type { LocationResponse } from "./locations/api";
 import { openSection } from "./test/navigation";
+import { answerDiscard } from "./test/discard";
 
 const session = {
   user_id: "01900000-0000-7000-8000-000000000001",
@@ -950,10 +951,10 @@ test("directory records are keyboard-selectable and reuse the existing profile p
   const user = userEvent.setup();
   render(<App />);
 
-  const annonaButton = await screen.findByRole("button", {
+  const annonaButton = await screen.findByRole("link", {
     name: /Annona cherimola.*Cherimoya/i,
   });
-  expect(annonaButton).toHaveAttribute("aria-pressed", "false");
+  expect(annonaButton).not.toHaveAttribute("aria-pressed");
   annonaButton.focus();
   await user.keyboard("{Enter}");
   await waitFor(() => {
@@ -991,11 +992,11 @@ test("client-side filter matches loaded common names and distinguishes zero matc
 
   await user.type(filter, "cherimoya");
   expect(
-    screen.getByRole("button", { name: /^Open details Annona cherimola/i }),
+    screen.getByRole("link", { name: /Annona cherimola/i }),
   ).toBeInTheDocument();
   await waitFor(() => {
     expect(
-      screen.queryByRole("button", { name: /^Open details Acer palmatum/i }),
+      screen.queryByRole("link", { name: /Acer palmatum/i }),
     ).not.toBeInTheDocument();
   });
   await user.clear(filter);
@@ -1615,7 +1616,7 @@ test("structured native ranges distinguish paths and support add and remove with
   const user = await createSelectedIdentity();
   await user.click(screen.getByRole("button", { name: "Actions" }));
   await user.click(
-    screen.getByRole("menuitem", { name: "Edit botanical identity" }),
+    screen.getByRole("button", { name: "Edit botanical identity" }),
   );
   const editor = await screen.findByRole("dialog", {
     name: "Edit botanical identity",
@@ -1639,7 +1640,7 @@ test("structured native ranges distinguish paths and support add and remove with
   ).toBeInTheDocument();
 
   await user.click(
-    screen.getByRole("button", {
+    screen.getByRole("option", {
       name: "Georgia — World → North America → United States → Georgia",
     }),
   );
@@ -1697,7 +1698,7 @@ test("native-range loading failure is explicit and retryable", async () => {
   const user = await createSelectedIdentity();
   await user.click(screen.getByRole("button", { name: "Actions" }));
   await user.click(
-    screen.getByRole("menuitem", { name: "Edit botanical identity" }),
+    screen.getByRole("button", { name: "Edit botanical identity" }),
   );
   const editor = await screen.findByRole("dialog", {
     name: "Edit botanical identity",
@@ -1881,11 +1882,11 @@ test("supplier filtering, keyboard selection, optional details, editing, and lif
     throw new Error(`unexpected request: ${path}`);
   });
   const user = await openSuppliers();
-  await screen.findByRole("button", { name: "Rare Palm Seeds" });
+  await screen.findByRole("link", { name: "Rare Palm Seeds" });
   const filter = await screen.findByLabelText("Filter suppliers");
   await user.type(filter, "sales@example.com");
   expect(screen.queryByText("Local nursery")).not.toBeInTheDocument();
-  const record = screen.getByRole("button", {
+  const record = screen.getByRole("link", {
     name: /^(?!Create or record for |Open details |Details |Edit ).*Rare Palm Seeds/,
   });
   record.focus();
@@ -1930,7 +1931,7 @@ test("supplier filtering, keyboard selection, optional details, editing, and lif
   });
 });
 
-test("Supplier directory edit saves and restores its direct Edit trigger", async () => {
+test("Supplier detail edit saves and focuses the updated record heading", async () => {
   let updated = false;
   authenticatedThen((path, init) => {
     if (path === "/api/v1/suppliers" && !init?.method)
@@ -1951,7 +1952,10 @@ test("Supplier directory edit saves and restores its direct Edit trigger", async
   });
   const user = await openSuppliers();
   await user.click(
-    await screen.findByRole("button", { name: "Edit Rare Palm Seeds" }),
+    await screen.findByRole("link", { name: "Rare Palm Seeds" }),
+  );
+  await user.click(
+    await screen.findByRole("button", { name: "Edit supplier" }),
   );
   expect(window.location.hash).toBe(`#/suppliers/${supplier.id}?tab=edit`);
   const dialog = await screen.findByRole("dialog", {
@@ -1967,14 +1971,11 @@ test("Supplier directory edit saves and restores its direct Edit trigger", async
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
   await waitFor(() => {
-    expect(window.location.hash).toBe("#/suppliers");
+    expect(window.location.hash).toBe(`#/suppliers/${supplier.id}`);
   });
-  expect(
-    await screen.findByRole("button", { name: "Rare Palm Seeds Europe" }),
-  ).toBeVisible();
   await waitFor(() => {
     expect(
-      screen.getByRole("button", { name: "Edit Rare Palm Seeds Europe" }),
+      screen.getByRole("heading", { name: "Rare Palm Seeds Europe" }),
     ).toHaveFocus();
   });
   expect(
@@ -2204,7 +2205,7 @@ test("location hierarchy renders paths and supports keyboard selection", async (
   expect(expandHouse).toHaveAttribute("aria-expanded", "false");
   await user.click(await screen.findByRole("button", { name: "Expand House" }));
   await user.click(screen.getByRole("button", { name: "Expand Seed cabinet" }));
-  const drawer = await screen.findByRole("button", {
+  const drawer = await screen.findByRole("link", {
     name: /^Drawer A/i,
   });
   drawer.focus();
@@ -2231,26 +2232,25 @@ test("location hierarchy renders paths and supports keyboard selection", async (
   ).toBe(true);
   expect(screen.getAllByText("2 total (1 active)")).toHaveLength(2);
   await user.click(screen.getByRole("button", { name: "Actions" }));
-  await user.click(screen.getByRole("menuitem", { name: "Edit location" }));
+  await user.click(screen.getByRole("button", { name: "Edit location" }));
   const parent = screen.getByRole("combobox", { name: "Parent location" });
   await user.clear(parent);
   const parentOptions = screen.getByRole("listbox");
   expect(
     within(parentOptions).queryByRole("option", { name: /Drawer A/ }),
   ).not.toBeInTheDocument();
-  await user.click(
-    within(screen.getByRole("option", { name: "House" })).getByRole("button"),
-  );
+  await user.click(screen.getByRole("option", { name: "House" }));
   await user.click(screen.getByRole("button", { name: "Cancel" }));
+  await answerDiscard(user, "discard");
   await user.click(
     within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole(
       "link",
       { name: "Locations" },
     ),
   );
-  await user.click(await screen.findByRole("button", { name: /^House/i }));
+  await user.click(await screen.findByRole("link", { name: /^House/i }));
   await user.click(await screen.findByRole("button", { name: "Actions" }));
-  await user.click(screen.getByRole("menuitem", { name: "Edit location" }));
+  await user.click(screen.getByRole("button", { name: "Edit location" }));
   const rootParent = screen.getByRole("combobox", { name: "Parent location" });
   await user.clear(rootParent);
   expect(
@@ -2271,47 +2271,41 @@ test("location search keeps ancestors and scope filtering uses explicit scopes",
     throw new Error(`unexpected request: ${path}`);
   });
   const user = await openLocations();
-  await screen.findByRole("button", { name: /^House/i });
+  await screen.findByRole("link", { name: /^House/i });
   await user.type(
     screen.getByRole("searchbox", { name: "Search locations" }),
     "Drawer A",
   );
-  expect(screen.getByRole("button", { name: /^House/i })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /^House/i })).toBeInTheDocument();
   expect(
-    screen.getByRole("button", { name: /^Seed cabinet/i }),
+    screen.getByRole("link", { name: /^Seed cabinet/i }),
   ).toBeInTheDocument();
-  expect(
-    screen.getByRole("button", { name: /^Drawer A/i }),
-  ).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /^Drawer A/i })).toBeInTheDocument();
   await user.click(
     screen.getByRole("button", { name: "Collapse Seed cabinet" }),
   );
   expect(
-    screen.queryByRole("button", { name: /^Drawer A/i }),
+    screen.queryByRole("link", { name: /^Drawer A/i }),
   ).not.toBeInTheDocument();
   expect(
     screen.getByRole("button", { name: "Expand Seed cabinet" }),
   ).toHaveAttribute("aria-expanded", "false");
   await user.click(screen.getByRole("button", { name: "Expand Seed cabinet" }));
-  expect(
-    screen.getByRole("button", { name: /^Drawer A/i }),
-  ).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /^Drawer A/i })).toBeInTheDocument();
   await user.clear(screen.getByRole("searchbox", { name: "Search locations" }));
   await selectDirectoryFilter(user, "Usage scope", "plants");
   expect(
-    screen.getByRole("button", { name: /^Seed cabinet/i }),
+    screen.getByRole("link", { name: /^Seed cabinet/i }),
   ).toBeInTheDocument();
   expect(
-    screen.queryByRole("button", { name: /^Drawer A/i }),
+    screen.queryByRole("link", { name: /^Drawer A/i }),
   ).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Collapse House" }));
   expect(
-    screen.queryByRole("button", { name: /^Seed cabinet/i }),
+    screen.queryByRole("link", { name: /^Seed cabinet/i }),
   ).not.toBeInTheDocument();
   await selectDirectoryFilter(user, "Usage scope", "seed_lots");
-  expect(
-    screen.getByRole("button", { name: /^Drawer A/i }),
-  ).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /^Drawer A/i })).toBeInTheDocument();
 });
 
 test("Location detail deep links stay synchronized with hash navigation", async () => {
@@ -2567,11 +2561,9 @@ test("location rename reparent retire and reactivate use hierarchy-aware control
   });
   const user = await openLocations();
   await user.click(await screen.findByRole("button", { name: "Expand House" }));
-  await user.click(
-    await screen.findByRole("button", { name: /^Seed cabinet/i }),
-  );
+  await user.click(await screen.findByRole("link", { name: /^Seed cabinet/i }));
   await user.click(await screen.findByRole("button", { name: "Actions" }));
-  await user.click(screen.getByRole("menuitem", { name: "Edit location" }));
+  await user.click(screen.getByRole("button", { name: "Edit location" }));
   const name = screen.getByLabelText("Name", {
     selector: "#edit-location-name",
   });
@@ -2582,9 +2574,7 @@ test("location rename reparent retire and reactivate use hierarchy-aware control
   });
   await user.clear(parentPicker);
   await user.type(parentPicker, "Garden");
-  await user.click(
-    within(screen.getByRole("option", { name: "Garden" })).getByRole("button"),
-  );
+  await user.click(screen.getByRole("option", { name: "Garden" }));
   await user.click(screen.getByRole("checkbox", { name: "Sowings" }));
   await user.click(screen.getByRole("button", { name: "Save location" }));
   expect(
@@ -2650,7 +2640,7 @@ test("location deletion confirms safe leaves and explains blocked parents", asyn
     throw new Error(`unexpected request: ${path}`);
   });
   const user = await openLocations();
-  await user.click(await screen.findByRole("button", { name: /^House/i }));
+  await user.click(await screen.findByRole("link", { name: /^House/i }));
   await user.click(await screen.findByRole("button", { name: "Actions" }));
   await user.click(screen.getByRole("menuitem", { name: "Delete location" }));
   const blockedDialog = screen.getByRole("dialog", { name: "Delete location" });
@@ -2670,7 +2660,7 @@ test("location deletion confirms safe leaves and explains blocked parents", asyn
       { name: "Locations" },
     ),
   );
-  await user.click(await screen.findByRole("button", { name: /^Garden/i }));
+  await user.click(await screen.findByRole("link", { name: /^Garden/i }));
   await user.click(await screen.findByRole("button", { name: "Actions" }));
   await user.click(screen.getByRole("menuitem", { name: "Delete location" }));
   const confirmDialog = screen.getByRole("dialog", { name: "Delete location" });
@@ -2680,7 +2670,7 @@ test("location deletion confirms safe leaves and explains blocked parents", asyn
   expect(await screen.findByText(/Garden was deleted/)).toBeInTheDocument();
   await openSection(user, "Locations");
   expect(
-    screen.queryByRole("button", { name: /^Garden/i }),
+    screen.queryByRole("link", { name: /^Garden/i }),
   ).not.toBeInTheDocument();
 });
 
@@ -2815,7 +2805,7 @@ test("Geography navigation loads, filters, and selects broad and country canonic
   expect(newPlace).toHaveFocus();
   const filter = screen.getByLabelText("Search places");
   await user.type(filter, "Brazil");
-  const brazil = screen.getByRole("button", {
+  const brazil = screen.getByRole("link", {
     name: /Brazil.*World.*South America.*Brazil/i,
   });
   brazil.focus();
@@ -2833,9 +2823,7 @@ test("Geography navigation loads, filters, and selects broad and country canonic
   await browserBack();
   await user.clear(screen.getByLabelText("Search places"));
   await user.type(screen.getByLabelText("Search places"), "South America");
-  await user.click(
-    screen.getByRole("button", { name: /South America.*World/i }),
-  );
+  await user.click(screen.getByRole("link", { name: /South America.*World/i }));
   expect(
     screen.getByRole("heading", { name: "South America" }),
   ).toBeInTheDocument();
@@ -2914,7 +2902,7 @@ test("local geography creation supports Thailand to Chiang Mai to Doi Suthep and
   });
   const user = await openGeography();
   await user.type(await screen.findByLabelText("Search places"), "Thailand");
-  await user.click(screen.getByRole("button", { name: /Thailand.*World/i }));
+  await user.click(screen.getByRole("link", { name: /Thailand.*World/i }));
   await user.click(screen.getByRole("button", { name: "Create local child" }));
   await user.type(
     screen.getByLabelText("Name", {
@@ -2945,7 +2933,7 @@ test("local geography creation supports Thailand to Chiang Mai to Doi Suthep and
   await user.clear(screen.getByLabelText("Search places"));
   await user.type(screen.getByLabelText("Search places"), "Chiang Mai");
   await user.click(
-    await screen.findByRole("button", { name: /Chiang Mai.*Local/i }),
+    await screen.findByRole("link", { name: /Chiang Mai.*Local/i }),
   );
   await user.click(
     screen.getByRole("button", { name: "Edit geographic place" }),
@@ -3106,16 +3094,16 @@ test("UX-005 create and edit dialogs remain open under the production StrictMode
     screen.queryByRole("dialog", { name: "New location" }),
   ).not.toBeInTheDocument();
   expect(newLocation).toHaveFocus();
-  await user.click(await screen.findByRole("button", { name: /^House/i }));
+  await user.click(await screen.findByRole("link", { name: /^House/i }));
   const editLocation = await screen.findByRole("button", {
-    name: "Actions",
+    name: "Edit location",
   });
   await user.click(editLocation);
-  await user.click(screen.getByRole("menuitem", { name: "Edit location" }));
   await user.keyboard("{Tab}");
   expect(
     screen.getByRole("dialog", { name: "Edit location" }),
   ).toBeInTheDocument();
+  await user.keyboard("{ArrowDown}");
   await user.keyboard("{Escape}");
   expect(
     screen.getByRole("combobox", { name: "Parent location" }),
@@ -3137,7 +3125,7 @@ test("UX-005 create and edit dialogs remain open under the production StrictMode
     expect(screen.getByRole("button", { name: "New supplier" })).toHaveFocus();
   });
   await user.click(
-    await screen.findByRole("button", {
+    await screen.findByRole("link", {
       name: /^(?!Create or record for |Open details |Details |Edit ).*Rare Palm Seeds/,
     }),
   );
@@ -3168,7 +3156,7 @@ test("UX-005 create and edit dialogs remain open under the production StrictMode
   await user.keyboard("{Escape}");
   expect(newPlace).toHaveFocus();
   await user.type(screen.getByLabelText("Search places"), "Garden hill");
-  await user.click(screen.getByRole("button", { name: /Garden hill.*World/i }));
+  await user.click(screen.getByRole("link", { name: /Garden hill.*World/i }));
   const editPlace = screen.getByRole("button", {
     name: "Edit geographic place",
   });
@@ -3182,7 +3170,6 @@ test("UX-005 create and edit dialogs remain open under the production StrictMode
 });
 
 test("Botanical identity editor keeps name and profile drafts across its separate edit sections", async () => {
-  const discard = vi.spyOn(window, "confirm").mockReturnValue(false);
   window.history.replaceState(
     null,
     "",
@@ -3239,15 +3226,13 @@ test("Botanical identity editor keeps name and profile drafts across its separat
   expect(
     screen.queryByRole("tablist", { name: "Record sections" }),
   ).not.toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Close editor" }));
-  expect(discard).toHaveBeenCalledWith(
-    "Discard unsaved botanical identity changes in all sections?",
-  );
+  await user.click(screen.getByRole("button", { name: "Close" }));
+  await answerDiscard(user, "keep");
   expect(screen.getByLabelText("Description")).toHaveValue(
     `${botanicalProfile.description} Draft profile`,
   );
-  discard.mockReturnValue(true);
-  await user.click(screen.getByRole("button", { name: "Close editor" }));
+  await user.click(screen.getByRole("button", { name: "Close" }));
+  await answerDiscard(user, "discard");
   expect(
     screen.queryByRole("tablist", { name: "Botanical identity edit sections" }),
   ).not.toBeInTheDocument();
@@ -3283,7 +3268,7 @@ test.each([
       throw new Error(`unexpected request: ${path}`);
     });
     const user = await openLocations();
-    const row = await screen.findByRole("button", { name: /^House/ });
+    const row = await screen.findByRole("link", { name: /^House/ });
     expect(
       within(row).getByLabelText(
         `Plants: ${String(inclusive)} including sublocations, ${String(direct)} directly here`,
@@ -3338,7 +3323,7 @@ test("Location empty usage avoids repeated zeroes in directory and preview, deta
     throw new Error(`unexpected request: ${path}`);
   });
   const user = await openLocations();
-  const row = await screen.findByRole("button", { name: /^House/ });
+  const row = await screen.findByRole("link", { name: /^House/ });
   expect(within(row).getByText("No collection records")).toBeInTheDocument();
   await user.click(row);
   await user.click(await screen.findByRole("tab", { name: "Contents" }));
@@ -3383,7 +3368,7 @@ test("Location aggregates show separate Plant groups and descendant content beyo
   });
   const user = await openLocations();
   await selectDirectoryFilter(user, "Usage scope", "plants");
-  const row = await screen.findByRole("button", { name: /^House/ });
+  const row = await screen.findByRole("link", { name: /^House/ });
   expect(
     within(row).getByLabelText(
       "Plant groups: 3 including sublocations, 0 directly here",
@@ -3423,7 +3408,7 @@ test("Deep Location hierarchy retains parent context and the full current path w
   });
   const user = await openLocations();
   await user.type(screen.getByLabelText("Search locations"), "Level 12");
-  const row = await screen.findByRole("button", { name: /^Level 12/ });
+  const row = await screen.findByRole("link", { name: /^Level 12/ });
   expect(within(row).getByText("Within Level 11")).toBeInTheDocument();
   expect(row).toHaveAttribute("title", parent.display_path);
   expect(
@@ -3433,10 +3418,10 @@ test("Deep Location hierarchy retains parent context and the full current path w
   ).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Collapse Level 10" }));
   expect(
-    screen.queryByRole("button", { name: /^Level 12/ }),
+    screen.queryByRole("link", { name: /^Level 12/ }),
   ).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Expand Level 10" }));
-  expect(screen.getByRole("button", { name: /^Level 12/ })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /^Level 12/ })).toBeInTheDocument();
 });
 
 test("Saved Stored material view opens the actual peer directory and survives refresh", async () => {
@@ -3988,9 +3973,11 @@ test("Location preview edits the complete location and guards dirty Escape and C
     throw new Error(`unexpected request: ${path}`);
   });
   const user = await openLocations();
-  await user.click(await screen.findByRole("button", { name: /^House/ }));
-  await user.click(await screen.findByRole("button", { name: "Actions" }));
-  await user.click(screen.getByRole("menuitem", { name: "Edit location" }));
+  await user.click(await screen.findByRole("link", { name: /^House/ }));
+  const editLocation = await screen.findByRole("button", {
+    name: "Edit location",
+  });
+  await user.click(editLocation);
   const dialog = screen.getByRole("dialog", { name: "Edit location" });
   expect(within(dialog).getByLabelText("Parent location")).toBeVisible();
   const group = within(dialog).getByRole("group", { name: /Used for/ });
@@ -3998,18 +3985,20 @@ test("Location preview edits the complete location and guards dirty Escape and C
   for (const checkbox of within(group).getAllByRole("checkbox"))
     expect(checkbox).not.toBeRequired();
   await user.type(within(dialog).getByLabelText("Name"), " revised");
-  const confirmation = vi.spyOn(window, "confirm").mockReturnValue(false);
   await user.keyboard("{Escape}");
+  await answerDiscard(user, "keep");
   expect(dialog).toBeVisible();
   await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  await answerDiscard(user, "keep");
   expect(dialog).toBeVisible();
-  confirmation.mockReturnValue(true);
   await user.keyboard("{Escape}");
+  await answerDiscard(user, "discard");
   expect(
     screen.queryByRole("dialog", { name: "Edit location" }),
   ).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Actions" })).toHaveFocus();
-  confirmation.mockRestore();
+  await waitFor(() => {
+    expect(editLocation).toHaveFocus();
+  });
 });
 
 test.each([
@@ -4096,10 +4085,10 @@ test("Location state defaults to Active, composes with search/scope and keeps re
     screen.getByRole("button", { name: "Remove state filter" }),
   ).toHaveTextContent("State: Active");
   expect(
-    screen.queryByRole("button", { name: /^Seed cabinet/ }),
+    screen.queryByRole("link", { name: /^Seed cabinet/ }),
   ).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Expand House" }));
-  await user.click(screen.getByRole("button", { name: /^Garden/ }));
+  await user.click(screen.getByRole("link", { name: /^Garden/ }));
   expect(window.location.hash).toBe(`#/locations/${garden.id}`);
   await browserBack();
   await selectDirectoryFilter(user, "State", "retired");
@@ -4112,9 +4101,9 @@ test("Location state defaults to Active, composes with search/scope and keeps re
   await user.click(screen.getByRole("button", { name: "Expand House" }));
   expect(screen.getByRole("button", { name: "Collapse House" })).toBeVisible();
   await selectDirectoryFilter(user, "State", "retired");
-  const row = await screen.findByRole("button", { name: /^Seed cabinet/ });
+  const row = await screen.findByRole("link", { name: /^Seed cabinet/ });
   expect(row).toHaveTextContent("Retired");
-  expect(screen.getByRole("button", { name: /^House/ })).toBeVisible();
+  expect(screen.getByRole("link", { name: /^House/ })).toBeVisible();
   await user.type(screen.getByLabelText("Search locations"), "Seed");
   expect(screen.getByText("1 record")).toBeVisible();
   await selectDirectoryFilter(user, "Usage scope", "sowings");
@@ -4122,9 +4111,7 @@ test("Location state defaults to Active, composes with search/scope and keeps re
     screen.getByText("No locations match this search and scope."),
   ).toBeVisible();
   await selectDirectoryFilter(user, "Usage scope", "all");
-  await user.click(
-    await screen.findByRole("button", { name: /^Seed cabinet/ }),
-  );
+  await user.click(await screen.findByRole("link", { name: /^Seed cabinet/ }));
   expect(
     await screen.findByRole("heading", { name: "Seed cabinet" }),
   ).toBeVisible();
@@ -4147,11 +4134,9 @@ test("Location parent search cannot silently reparent to root and explicit root 
   });
   const user = await openLocations();
   await user.click(await screen.findByRole("button", { name: "Expand House" }));
-  await user.click(
-    await screen.findByRole("button", { name: /^Seed cabinet/ }),
-  );
+  await user.click(await screen.findByRole("link", { name: /^Seed cabinet/ }));
   await user.click(await screen.findByRole("button", { name: "Actions" }));
-  await user.click(screen.getByRole("menuitem", { name: "Edit location" }));
+  await user.click(screen.getByRole("button", { name: "Edit location" }));
   const picker = screen.getByRole("combobox", { name: "Parent location" });
   await user.clear(picker);
   await user.type(picker, "Missing location");
@@ -4162,9 +4147,7 @@ test("Location parent search cannot silently reparent to root and explicit root 
   expect(updates).toBe(0);
   await user.clear(picker);
   await user.click(
-    within(
-      screen.getByRole("option", { name: "No parent (root location)" }),
-    ).getByRole("button"),
+    screen.getByRole("option", { name: "No parent (root location)" }),
   );
   expect(document.querySelector('input[name="parent_id"]')).toHaveValue("");
   await user.click(screen.getByRole("button", { name: "Save location" }));
@@ -4233,7 +4216,7 @@ test.each(["backdrop", "Escape", "Cancel"])(
       jsonResponse(path === "/api/v1/geographic-places" ? [worldPlace] : []),
     );
     const user = await openGeography();
-    await user.click(await screen.findByRole("button", { name: /^World/ }));
+    await user.click(await screen.findByRole("link", { name: /^World/ }));
     const trigger = screen.getByRole("button", { name: "Create local child" });
     await user.click(trigger);
     const dialog = screen.getByRole("dialog", { name: "New local place" });
@@ -4244,7 +4227,6 @@ test.each(["backdrop", "Escape", "Cancel"])(
       within(dialog).getByRole("heading", { name: "Create a local place" }),
     );
     expect(dialog).toBeInTheDocument();
-    const confirm = vi.spyOn(window, "confirm");
     if (dismissal === "backdrop")
       fireEvent.click(dialog, { clientX: -10, clientY: -10 });
     else if (dismissal === "Escape")
@@ -4254,7 +4236,9 @@ test.each(["backdrop", "Escape", "Cancel"])(
     expect(
       screen.queryByRole("dialog", { name: "New local place" }),
     ).not.toBeInTheDocument();
-    expect(confirm).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole("dialog", { name: /^Discard unsaved/ }),
+    ).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
   },
 );
@@ -4278,15 +4262,16 @@ test("all New local place dismissal paths protect changes and retain the draft w
     within(dialog).getByRole("combobox", { name: "Parent geographic place" }),
     worldPlace.display_path,
   );
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
   fireEvent.click(dialog, { clientX: -10, clientY: -10 });
+  await answerDiscard(user, "keep");
   await user.keyboard("{Escape}");
+  await answerDiscard(user, "keep");
   await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-  expect(confirm).toHaveBeenCalledTimes(3);
+  await answerDiscard(user, "keep");
   expect(name).toHaveValue("Unsaved locality");
   expect(dialog).toBeInTheDocument();
-  confirm.mockReturnValue(true);
   await user.keyboard("{Escape}");
+  await answerDiscard(user, "discard");
   expect(
     screen.queryByRole("dialog", { name: "New local place" }),
   ).not.toBeInTheDocument();
@@ -4377,12 +4362,9 @@ test("identity edit opens a contextual native workspace, saves without losing an
   const user = userEvent.setup();
   render(<App />);
   const trigger = await screen.findByRole("button", {
-    name: "Actions",
+    name: "Edit botanical identity",
   });
   await user.click(trigger);
-  await user.click(
-    screen.getByRole("menuitem", { name: "Edit botanical identity" }),
-  );
   const dialog = await screen.findByRole("dialog", {
     name: "Edit botanical identity",
   });
@@ -4411,19 +4393,19 @@ test("identity edit opens a contextual native workspace, saves without losing an
   expect(within(dialog).getByLabelText("Description")).toHaveValue(
     `${botanicalProfile.description} Other section draft`,
   );
-  const discard = vi.spyOn(window, "confirm").mockReturnValue(false);
   await user.keyboard("{Escape}");
+  await answerDiscard(user, "keep");
   expect(dialog).toBeInTheDocument();
-  discard.mockReturnValue(true);
-  await user.click(
-    within(dialog).getByRole("button", { name: "Close editor" }),
-  );
+  await user.click(within(dialog).getByRole("button", { name: "Close" }));
+  await answerDiscard(user, "discard");
   await waitFor(() => {
     expect(window.location.hash).toBe(
       `#/identities/${botanicalIdentity.id}?tab=plants`,
     );
   });
-  expect(trigger).toHaveFocus();
+  await waitFor(() => {
+    expect(trigger).toHaveFocus();
+  });
   const sectionTabs = screen.getByRole("tablist", { name: "Record sections" });
   expect(
     within(sectionTabs).getByRole("tab", { name: "Collection" }),
@@ -4452,14 +4434,12 @@ test("Taxonomy return context survives identity tabs and contextual editing", as
   ).toBe(taxonomyReturn);
   await user.click(screen.getByRole("button", { name: "Actions" }));
   await user.click(
-    screen.getByRole("menuitem", { name: "Edit botanical identity" }),
+    screen.getByRole("button", { name: "Edit botanical identity" }),
   );
   const dialog = screen.getByRole("dialog", {
     name: "Edit botanical identity",
   });
-  await user.click(
-    within(dialog).getByRole("button", { name: "Close editor" }),
-  );
+  await user.click(within(dialog).getByRole("button", { name: "Close" }));
   expect(
     screen.getByRole("link", { name: "← Return to Taxonomy" }),
   ).toHaveAttribute("href", taxonomyReturn);
@@ -4593,8 +4573,8 @@ test("narrow identity activation opens dedicated Details and Back restores row f
   const user = userEvent.setup();
   render(<App />);
   await vi.dynamicImportSettled();
-  const row = await screen.findByRole("button", {
-    name: /^Open details Acer palmatum.*Bloodgood/,
+  const row = await screen.findByRole("link", {
+    name: /Acer palmatum.*Bloodgood/,
   });
   await user.click(row);
   expect(window.location.hash).toBe(`#/identities/${botanicalIdentity.id}`);
@@ -4608,8 +4588,8 @@ test("narrow identity activation opens dedicated Details and Back restores row f
   await browserBack();
   await waitFor(() => {
     expect(
-      screen.getByRole("button", {
-        name: /^Open details Acer palmatum.*Bloodgood/,
+      screen.getByRole("link", {
+        name: /Acer palmatum.*Bloodgood/,
       }),
     ).toHaveFocus();
   });
@@ -4768,25 +4748,29 @@ test("Location creation protects changed names and scopes on Escape and Cancel",
   });
   const user = await openLocations();
   const trigger = screen.getByRole("button", { name: "New location" });
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
   await user.click(trigger);
   await user.click(screen.getByRole("button", { name: "Cancel" }));
-  expect(confirm).not.toHaveBeenCalled();
+  expect(
+    screen.queryByRole("dialog", { name: /^Discard unsaved/ }),
+  ).not.toBeInTheDocument();
   expect(trigger).toHaveFocus();
   await user.click(trigger);
   await user.type(screen.getByLabelText("Name"), "Keep this shelf");
   await user.keyboard("{Escape}");
+  await answerDiscard(user, "keep");
   await user.click(screen.getByRole("button", { name: "Cancel" }));
+  await answerDiscard(user, "keep");
   expect(screen.getByLabelText("Name")).toHaveValue("Keep this shelf");
-  confirm.mockReturnValue(true);
   await user.click(screen.getByRole("button", { name: "Cancel" }));
-  expect(trigger).toHaveFocus();
+  await answerDiscard(user, "discard");
+  await waitFor(() => {
+    expect(trigger).toHaveFocus();
+  });
   await user.click(trigger);
-  confirm.mockReturnValue(false);
   await user.click(screen.getByRole("checkbox", { name: "Plants" }));
   await user.click(screen.getByRole("button", { name: "Cancel" }));
+  await answerDiscard(user, "keep");
   expect(screen.getByRole("dialog", { name: "New location" })).toBeVisible();
-  confirm.mockRestore();
 });
 
 test.each([1024, 390])(
@@ -4810,7 +4794,7 @@ test.each([1024, 390])(
       expect(
         screen.getByRole("button", { name: "Collapse House" }),
       ).toBeVisible();
-      await user.click(await screen.findByRole("button", { name: /^House/ }));
+      await user.click(await screen.findByRole("link", { name: /^House/ }));
       expect(window.location.hash).toBe(`#/locations/${houseLocation.id}`);
       expect(
         await screen.findByRole("heading", { name: "House" }),
@@ -4901,8 +4885,8 @@ test.each([false, true])(
     const user = userEvent.setup();
     render(<App />);
     await user.click(
-      await screen.findByRole("button", {
-        name: `Open details ${supplier.name}`,
+      await screen.findByRole("link", {
+        name: new RegExp(supplier.name),
       }),
     );
     await waitFor(() => {
@@ -4912,7 +4896,7 @@ test.each([false, true])(
     });
     await browserBack();
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: supplier.name })).toHaveFocus();
+      expect(screen.getByRole("link", { name: supplier.name })).toHaveFocus();
     });
     await browserForward();
     await waitFor(() => {
@@ -4938,7 +4922,7 @@ test.each([false, true])(
       expect(
         empty
           ? screen.getByRole("searchbox", { name: "Filter suppliers" })
-          : screen.getByRole("button", { name: supplier.name }),
+          : screen.getByRole("link", { name: supplier.name }),
       ).toHaveFocus();
     });
   },

@@ -107,10 +107,10 @@ test("a single-record Move is dated, carries its reason and shows the result bef
   );
   // Only Locations supporting the record kind are offered.
   expect(
-    within(dialog).queryByRole("button", { name: "Cabinet → Drawer" }),
+    within(dialog).queryByRole("option", { name: "Cabinet → Drawer" }),
   ).not.toBeInTheDocument();
   await user.click(
-    within(dialog).getByRole("button", { name: "Greenhouse → Bench" }),
+    within(dialog).getByRole("option", { name: "Greenhouse → Bench" }),
   );
   await user.type(
     within(dialog).getByRole("textbox", { name: "Reason" }),

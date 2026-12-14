@@ -56,6 +56,17 @@ to know.
   multi-select sticky **Log event (N)** bar opening a `BottomSheet` layout of `BulkCare`, and a
   shared 5-state Field capture outbox strip across Field capture, Today, and Journal.
 
+### Changed
+
+- **UI quick wins from production feedback (`UI-POLISH-009`):** list rows now open the record
+  directly (no row edit or details icons); **Edit** always opens a dialog over the detail page,
+  also from a bookmarked or reloaded `…/edit` link, and Back, Escape or Close return to the detail
+  page. Unsaved-change prompts use the app's own dialog instead of the browser's. Empty lists offer
+  their create action, and empty search results offer **Clear search and filters**. Plants and
+  Botanical identities open as a list, with a List/Gallery toggle. Reference pickers, dialog
+  headings, date fields, popovers and the seed lot, media and cover layouts are tidied. No
+  database migration.
+
 ### Upgrade notes
 
 - **Local Kew WCVP index rebuild (`BOTANY-003`):** to store `geographic_area`,

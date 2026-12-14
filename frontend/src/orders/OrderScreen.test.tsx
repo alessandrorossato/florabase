@@ -1,4 +1,5 @@
 import { browserBack } from "../test/history";
+import { recordRouteProps, useHashRoute } from "../test/hashRoute";
 import {
   cleanup,
   fireEvent,
@@ -102,8 +103,21 @@ function mount(initialId?: string, initialTab?: string) {
     </AuthContext.Provider>,
   );
 }
+function RoutedOrders() {
+  const hash = useHashRoute();
+  return <OrderScreen {...recordRouteProps(hash, "orders")} />;
+}
+/** Mount with App-like hash routing, so detail Edit reaches its `?tab=edit` route. */
+function mountRouted(hash: string) {
+  window.history.replaceState(null, "", hash);
+  return render(
+    <AuthContext.Provider value={auth}>
+      <RoutedOrders />
+    </AuthContext.Provider>,
+  );
+}
 function orderRow() {
-  return screen.findByRole("button", { name: "REF-1" });
+  return screen.findByRole("link", { name: "REF-1" });
 }
 beforeEach(async () => {
   auth = (
@@ -168,7 +182,7 @@ test("directory exposes exact price, partial date, authoritative count and a hid
     name: "Supplier",
   });
   await user.click(supplierControl);
-  await user.click(within(filters).getByRole("button", { name: "Nursery" }));
+  await user.click(within(filters).getByRole("option", { name: "Nursery" }));
   await waitFor(() => {
     expect(listOrders).toHaveBeenLastCalledWith(
       "ABC",
@@ -281,7 +295,6 @@ test("pristine backdrop click closes New Order and restores focus without confir
 
 test("dirty New Order protects backdrop, Escape and Cancel; inside clicks never dismiss", async () => {
   const user = userEvent.setup();
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
   mount();
   await orderRow();
   await user.click(screen.getByRole("button", { name: "New Order" }));
@@ -290,30 +303,39 @@ test("dirty New Order protects backdrop, Escape and Cancel; inside clicks never 
   await user.type(reference, "DIRTY");
   fireEvent.click(reference);
   expect(screen.getByRole("dialog", { name: "New Order" })).toBeVisible();
+  const keepEditing = async () => {
+    const discard = await screen.findByRole("dialog", {
+      name: "Discard unsaved Order changes?",
+    });
+    await user.click(
+      within(discard).getByRole("button", { name: "Continue editing" }),
+    );
+    expect(screen.getByRole("dialog", { name: "New Order" })).toBeVisible();
+    expect(reference).toHaveValue("DIRTY");
+  };
 
   fireEvent.click(dialog, { clientX: 10, clientY: 10 });
-  expect(confirm).toHaveBeenCalledTimes(1);
-  expect(screen.getByRole("dialog", { name: "New Order" })).toBeVisible();
+  await keepEditing();
 
   fireEvent.keyDown(dialog, { key: "Escape" });
-  expect(confirm).toHaveBeenCalledTimes(2);
-  expect(screen.getByRole("dialog", { name: "New Order" })).toBeVisible();
+  await keepEditing();
 
   await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-  expect(confirm).toHaveBeenCalledTimes(3);
-  expect(screen.getByRole("dialog", { name: "New Order" })).toBeVisible();
+  await keepEditing();
 
-  confirm.mockReturnValue(true);
   await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  await user.click(
+    within(
+      screen.getByRole("dialog", { name: "Discard unsaved Order changes?" }),
+    ).getByRole("button", { name: "Discard changes" }),
+  );
   await waitFor(() => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
-  confirm.mockRestore();
 });
 
 test("New Order dropdown clicks stay inside; Escape closes the picker before the dialog", async () => {
   const user = userEvent.setup();
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
   mount();
   await orderRow();
   await user.click(screen.getByRole("button", { name: "New Order" }));
@@ -323,7 +345,7 @@ test("New Order dropdown clicks stay inside; Escape closes the picker before the
   });
   expect(supplierControl).toHaveAttribute("aria-expanded", "false");
   await user.click(supplierControl);
-  await user.click(within(dialog).getByRole("button", { name: "Nursery" }));
+  await user.click(within(dialog).getByRole("option", { name: "Nursery" }));
   expect(dialog).toBeVisible();
   expect(supplierControl).toHaveValue("Nursery");
 
@@ -333,8 +355,14 @@ test("New Order dropdown clicks stay inside; Escape closes the picker before the
   expect(within(dialog).queryByRole("listbox")).not.toBeInTheDocument();
   expect(dialog).toBeVisible();
   await user.keyboard("{Escape}");
-  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  confirm.mockRestore();
+  await user.click(
+    within(
+      screen.getByRole("dialog", { name: "Discard unsaved Order changes?" }),
+    ).getByRole("button", { name: "Discard changes" }),
+  );
+  await waitFor(() => {
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
 });
 
 test("detail dashboard keeps partial dates, exact totals and independent seed lots", async () => {
@@ -380,10 +408,9 @@ test("detail dashboard keeps partial dates, exact totals and independent seed lo
 
 test("edit preserves values and reports domain conflicts inside the modal", async () => {
   const user = userEvent.setup();
-  mount(id);
+  mountRouted(`#/orders/${id}`);
   await screen.findByRole("heading", { name: "REF-1" });
-  await user.click(screen.getByRole("button", { name: "Actions" }));
-  await user.click(screen.getByRole("menuitem", { name: "Edit Order" }));
+  await user.click(screen.getByRole("button", { name: "Edit Order" }));
   expect(screen.getByLabelText("Total price")).toHaveValue("42.5000");
   vi.mocked(saveOrder).mockRejectedValueOnce(
     new ApiError(409, null, {
@@ -404,17 +431,16 @@ test("edit preserves values and reports domain conflicts inside the modal", asyn
   });
 });
 
-test("direct edit route uses the inline fallback and returns focus to the detail heading", async () => {
+test("direct edit route opens the editor dialog over the detail page and returns focus to the detail heading", async () => {
   const user = userEvent.setup();
-  window.history.replaceState(null, "", `#/orders/${id}?tab=edit`);
-  mount(id, "edit");
+  mountRouted(`#/orders/${id}?tab=edit`);
+  const dialog = await screen.findByRole("dialog", { name: "Edit Order" });
   expect(
-    await screen.findByRole("heading", { name: "Edit Order" }),
-  ).toBeVisible();
-  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    screen.getByRole("heading", { level: 1, name: "REF-1", hidden: true }),
+  ).toBeInTheDocument();
   expect(window.location.hash).toBe(`#/orders/${id}?tab=edit`);
 
-  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
   await waitFor(() => {
     expect(window.location.hash).toBe(`#/orders/${id}`);
   });
@@ -638,8 +664,8 @@ test("Supplier filter popup stays anchored, wraps long names, and clears before 
   expect(control).toHaveValue(longName);
   await user.click(control);
   const listbox = within(filters).getByRole("listbox");
-  expect(listbox.closest(".reference-control")).toBeInTheDocument();
-  expect(within(listbox).getByRole("button", { name: longName })).toBeVisible();
+  expect(listbox.closest(".reference-menu")?.parentElement).toBe(filters);
+  expect(within(listbox).getByRole("option", { name: longName })).toBeVisible();
   await user.keyboard("{Escape}");
   expect(within(filters).queryByRole("listbox")).not.toBeInTheDocument();
   expect(filters).toBeVisible();
@@ -712,7 +738,7 @@ test("missing filtered Supplier remains visible as a clearable fallback option",
   expect(control).toHaveValue(label);
   await user.click(control);
   expect(
-    within(filters).getByRole("button", {
+    within(filters).getByRole("option", {
       name: `Unavailable Supplier — ${missing} (unavailable)`,
     }),
   ).toBeVisible();
@@ -768,21 +794,21 @@ test("Order Details and Back preserve Supplier, query, current page and gallery"
   window.localStorage.removeItem("florabase.directory-view.v1.orders");
 });
 
-test("Order row Edit keeps the existing contextual editor and focus return", async () => {
+test("Order rows expose no Edit action; detail Edit Cancel returns focus to Edit", async () => {
   const user = userEvent.setup();
-  mount();
-  const edit = await screen.findByRole("button", {
-    name: "Edit REF-1",
-  });
+  mountRouted("#/orders");
+  await user.click(await orderRow());
+  expect(
+    screen.queryByRole("button", { name: "Edit REF-1" }),
+  ).not.toBeInTheDocument();
+  const edit = await screen.findByRole("button", { name: "Edit Order" });
   await user.click(edit);
   const editor = screen.getByRole("dialog", { name: "Edit Order" });
-  expect(
-    screen.queryByRole("complementary", { name: "Order inspection" }),
-  ).not.toBeInTheDocument();
   await user.click(within(editor).getByRole("button", { name: "Cancel" }));
   await waitFor(() => {
-    expect(screen.getByRole("button", { name: "Edit REF-1" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Edit Order" })).toHaveFocus();
   });
+  expect(window.location.hash).toBe(`#/orders/${id}`);
 });
 
 test("Order row and direct Details command navigate without a preview or creation menu", async () => {
@@ -791,14 +817,12 @@ test("Order row and direct Details command navigate without a preview or creatio
   const row = (await orderRow()).closest("li");
   if (!row) throw new Error("Expected a directory row");
   expect(
-    within(row).queryByRole("button", { name: /Create or record/ }),
+    within(row).queryByRole("link", { name: /Create or record/ }),
   ).not.toBeInTheDocument();
   await user.click(await orderRow());
   expect(window.location.hash).toBe(`#/orders/${id}`);
   await browserBack();
-  await user.click(
-    within(row).getByRole("button", { name: "Open details REF-1" }),
-  );
+  await user.click(within(row).getByRole("link", { name: /REF-1/ }));
   expect(window.location.hash).toBe(`#/orders/${id}`);
   expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
 });
@@ -820,7 +844,7 @@ test("Order Details focuses its title and reconnects focus to the returning row"
     </AuthContext.Provider>,
   );
   await waitFor(() => {
-    expect(screen.getByRole("button", { name: "REF-1" })).toHaveFocus();
+    expect(screen.getByRole("link", { name: "REF-1" })).toHaveFocus();
   });
 });
 
@@ -866,10 +890,9 @@ test("an incomplete Order date blocks saving and is never sent; a stored date sa
 
 test("editing an Order without touching its month-precision date sends it unchanged", async () => {
   const user = userEvent.setup();
-  mount(id);
+  mountRouted(`#/orders/${id}`);
   await screen.findByRole("heading", { name: "REF-1" });
-  await user.click(screen.getByRole("button", { name: "Actions" }));
-  await user.click(screen.getByRole("menuitem", { name: "Edit Order" }));
+  await user.click(screen.getByRole("button", { name: "Edit Order" }));
   expect(screen.getByLabelText("Order date precision")).toHaveValue("month");
   expect(screen.getByLabelText("Month")).toHaveValue(10);
   await user.click(screen.getByRole("button", { name: "Save changes" }));

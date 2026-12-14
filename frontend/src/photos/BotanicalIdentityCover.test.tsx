@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -10,6 +11,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { AuthContext, type AuthContextValue } from "../auth/context";
+import { dismissTopLayer } from "../components/controlLayers";
 import { acquireTestAuth } from "../test/auth";
 import { BotanicalIdentityCover } from "./BotanicalIdentityCover";
 import type { BotanicalIdentityCover as Cover } from "../botanical-identities/api";
@@ -297,7 +299,6 @@ test("external identity cover prefers its persistent protected local copy", asyn
 
 test("cover draft dismissal and source switching require explicit discard while preserving values", async () => {
   vi.spyOn(globalThis, "fetch").mockResolvedValue(json(null));
-  const discard = vi.spyOn(window, "confirm").mockReturnValue(false);
   const user = userEvent.setup();
   renderCover();
   await user.click(
@@ -307,12 +308,21 @@ test("cover draft dismissal and source switching require explicit discard while 
   const imageUrl = screen.getByLabelText(/Image URL/);
   await user.type(imageUrl, "https://images.example.test/draft.jpg");
   await user.keyboard("{Escape}");
-  expect(discard).toHaveBeenCalledWith("Discard unsaved cover changes?");
+  expect(
+    await screen.findByText("Discard unsaved cover changes?"),
+  ).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Continue editing" }));
   expect(imageUrl).toHaveValue("https://images.example.test/draft.jpg");
   await user.click(screen.getByRole("button", { name: "Upload local image" }));
+  expect(
+    await screen.findByText("Discard unsaved cover changes?"),
+  ).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Continue editing" }));
   expect(imageUrl).toBeInTheDocument();
-  discard.mockReturnValue(true);
   await user.click(screen.getByRole("button", { name: "Cancel" }));
+  await user.click(
+    await screen.findByRole("button", { name: "Discard changes" }),
+  );
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 
@@ -372,4 +382,59 @@ test("featured cover saves an external image locally by default and offers the c
   expect(
     screen.getByRole("link", { name: "Open media record" }),
   ).toHaveAttribute("href", `#/media/${assetId}`);
+});
+
+test("integrated Manage cover menu closes on outside tap, Escape, and phone Back with focus return", async () => {
+  vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(json(external));
+  const user = userEvent.setup();
+  render(
+    <AuthContext.Provider value={auth}>
+      <div>
+        <BotanicalIdentityCover
+          integrated
+          csrfToken="csrf-test"
+          identityId={identityId}
+          identityLabel="Passiflora edulis"
+        />
+        <button type="button">Outside target</button>
+      </div>
+    </AuthContext.Provider>,
+  );
+
+  const trigger = await screen.findByRole("button", { name: "Manage cover" });
+  expect(trigger).toHaveAttribute("aria-expanded", "false");
+
+  // Open -> outside tap closes and restores focus
+  await user.click(trigger);
+  expect(screen.getByRole("button", { name: "Change cover" })).toBeVisible();
+  fireEvent.pointerDown(
+    screen.getByRole("button", { name: "Outside target" }),
+    { pointerType: "mouse" },
+  );
+  expect(
+    screen.queryByRole("button", { name: "Change cover" }),
+  ).not.toBeInTheDocument();
+  expect(trigger).toHaveFocus();
+
+  // Open -> Escape closes and restores focus
+  await user.click(trigger);
+  expect(screen.getByRole("button", { name: "Remove cover" })).toBeVisible();
+  await user.keyboard("{Escape}");
+  expect(
+    screen.queryByRole("button", { name: "Remove cover" }),
+  ).not.toBeInTheDocument();
+  expect(trigger).toHaveFocus();
+
+  // Open -> phone Back closes and restores focus
+  await user.click(trigger);
+  expect(screen.getByRole("button", { name: "Change cover" })).toBeVisible();
+  let handled = false;
+  act(() => {
+    handled = dismissTopLayer();
+  });
+  expect(handled).toBe(true);
+  expect(
+    screen.queryByRole("button", { name: "Change cover" }),
+  ).not.toBeInTheDocument();
+  expect(trigger).toHaveFocus();
 });

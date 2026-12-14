@@ -2,7 +2,7 @@ import { AuthContext } from "../auth/context";
 import { acquireTestAuth } from "../test/auth";
 import { useDirectoryPagination } from "./useDirectoryPagination";
 import { DirectoryResults } from "./DirectoryResults";
-import { LifecycleStatus, StatusBadge } from "./WorkspaceUI";
+import { EmptyState, LifecycleStatus, StatusBadge } from "./WorkspaceUI";
 import {
   cleanup,
   fireEvent,
@@ -39,6 +39,9 @@ import { Icon } from "./Icon";
 afterEach(() => {
   cleanup();
   window.localStorage.removeItem(directoryPreferenceKey("plants"));
+  window.localStorage.removeItem(
+    directoryPreferenceKey("botanical_identities"),
+  );
   vi.restoreAllMocks();
 });
 function Example() {
@@ -46,7 +49,7 @@ function Example() {
   const filters = useDirectoryView("plants");
   const [selected, setSelected] = useState(false);
   const [checked, setChecked] = useState(false);
-  const ref = useRef<HTMLButtonElement | null>(null);
+  const ref = useRef<HTMLAnchorElement | null>(null);
   const fallback = useRef<HTMLButtonElement | null>(null);
   const Row = presentation.view === "list" ? DirectoryRow : DirectoryCard;
   return (
@@ -133,6 +136,16 @@ test("view-only URLs preserve filters, scope, selection and pagination; canonica
     "list",
   );
   expect(readDirectoryPresentation("sowings", "#/sowings")).toBe("list");
+  expect(readDirectoryPresentation("plants", "#/plants")).toBe("list");
+  expect(
+    readDirectoryPresentation("botanical_identities", "#/identities"),
+  ).toBe("list");
+  window.localStorage.setItem(directoryPreferenceKey("plants"), "gallery");
+  window.localStorage.setItem(
+    directoryPreferenceKey("botanical_identities"),
+    "gallery",
+  );
+  expect(readDirectoryPresentation("plants", "#/plants")).toBe("gallery");
   expect(
     readDirectoryPresentation("botanical_identities", "#/identities"),
   ).toBe("gallery");
@@ -147,31 +160,41 @@ test("List/Gallery retains selection, checked state, filters and a correct focus
   const user = userEvent.setup();
   render(<Example />);
   expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "List" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(screen.getByRole("button", { name: "Gallery" })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
   await user.click(screen.getByRole("checkbox", { name: "Select Aloe" }));
-  await user.click(screen.getByRole("button", { name: "Quick preview Aloe" }));
+  await user.click(screen.getByRole("link", { name: /Aloe vera/ }));
   expect(screen.getByRole("button", { name: "Close preview" })).toHaveFocus();
-  await user.click(screen.getByRole("button", { name: "List" }));
+  await user.click(screen.getByRole("button", { name: "Gallery" }));
+  expect(screen.getByRole("button", { name: "Gallery" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   expect(screen.getByRole("checkbox", { name: "Select Aloe" })).toBeChecked();
   expect(
     screen.getByRole("dialog", { name: "Aloe preview" }),
   ).toBeInTheDocument();
-  expect(
-    screen.getByRole("button", { name: "Quick preview Aloe" }),
-  ).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("link", { name: /Aloe vera/ })).not.toHaveAttribute(
+    "aria-pressed",
+  );
   expect(window.history.state).toEqual({ review: true });
   await user.click(screen.getByRole("button", { name: "Close preview" }));
-  expect(
-    screen.getByRole("button", { name: "Quick preview Aloe" }),
-  ).toHaveFocus();
+  expect(screen.getByRole("link", { name: /Aloe vera/ })).toHaveFocus();
   await user.click(screen.getByRole("button", { name: "Filter Ficus" }));
   expect(
     new URLSearchParams(window.location.hash.split("?")[1]).get("view"),
-  ).toBe("list");
+  ).toBe("gallery");
   expect(screen.getByLabelText("Current filters")).not.toHaveTextContent(
     "view",
   );
   expect(window.localStorage.getItem(directoryPreferenceKey("plants"))).toBe(
-    "list",
+    "gallery",
   );
 });
 
@@ -179,16 +202,21 @@ test("Back/forward view restoration follows URL over the preference, while Saved
   window.history.replaceState(null, "", "#/plants?view=list&q=Aloe");
   render(<Example />);
   await userEvent.click(screen.getByRole("button", { name: "Gallery" }));
+  expect(screen.getByRole("button", { name: "Gallery" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   window.history.replaceState(null, "", "#/plants?view=list&q=Aloe");
   fireEvent.popState(window);
-  expect(
-    await screen.findByRole("button", { name: "Gallery" }),
-  ).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "List" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   window.history.replaceState(null, "", "#/plants?q=Ficus");
   fireEvent(window, new HashChangeEvent("hashchange"));
   expect(
-    await screen.findByRole("button", { name: "List" }),
-  ).toBeInTheDocument();
+    await screen.findByRole("button", { name: "Gallery" }),
+  ).toHaveAttribute("aria-pressed", "true");
 });
 
 test("browser storage denial does not prevent keyboard view switching", async () => {
@@ -200,10 +228,12 @@ test("browser storage denial does not prevent keyboard view switching", async ()
     throw new Error("denied");
   });
   render(<Example />);
-  screen.getByRole("button", { name: "List" }).focus();
+  const galleryButton = screen.getByRole("button", { name: "Gallery" });
+  galleryButton.focus();
   await userEvent.keyboard(" ");
-  expect(screen.getByRole("button", { name: "Gallery" })).toHaveFocus();
-  expect(window.location.hash).toContain("view=list");
+  expect(galleryButton).toHaveFocus();
+  expect(galleryButton).toHaveAttribute("aria-pressed", "true");
+  expect(window.location.hash).toContain("view=gallery");
 });
 
 test("compact preview uses the house dialog, contains focus and returns on Escape", async () => {
@@ -219,7 +249,7 @@ test("compact preview uses the house dialog, contains focus and returns on Escap
   window.history.replaceState(null, "", "#/plants");
   render(<Example />);
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "Quick preview Aloe" }));
+  await user.click(screen.getByRole("link", { name: /Aloe vera/ }));
   const dialog = screen.getByRole("dialog", { name: "Aloe preview" });
   expect(
     within(dialog).getByRole("button", { name: "Close preview" }),
@@ -230,16 +260,15 @@ test("compact preview uses the house dialog, contains focus and returns on Escap
   ).toHaveFocus();
   await user.keyboard("{Escape}");
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  expect(
-    screen.getByRole("button", { name: "Quick preview Aloe" }),
-  ).toHaveFocus();
+  expect(screen.getByRole("link", { name: /Aloe vera/ })).toHaveFocus();
 });
 
 test("gallery has an honest missing image and preserves scientific/cultivar formatting", () => {
   window.history.replaceState(null, "", "#/plants?view=gallery");
   render(<Example />);
   expect(screen.getByText("No image for Aloe")).toBeInTheDocument();
-  const link = screen.getByRole("button", { name: "Quick preview Aloe" });
+  const link = screen.getByRole("link", { name: /Aloe vera/ });
+  expect(link).toHaveAttribute("href", "#/plants/example");
   expect(link.querySelector("i")?.textContent).toBe("Aloe vera");
   expect(link.querySelector("i")?.textContent).not.toContain("Tricolor");
 });
@@ -415,10 +444,13 @@ test("filtering away the selected row never steals focus from the search field",
 test("Back restores the displayed default even after persisting the opposite mode", async () => {
   window.history.replaceState({ review: true }, "", "#/plants?q=Aloe");
   render(<Example />);
-  await userEvent.click(screen.getByRole("button", { name: "List" }));
+  await userEvent.click(screen.getByRole("button", { name: "Gallery" }));
   await import("../test/history").then(({ browserBack }) => browserBack());
-  expect(await screen.findByRole("button", { name: "List" })).toBeVisible();
-  expect(window.location.hash).toBe("#/plants?q=Aloe&view=gallery");
+  expect(await screen.findByRole("button", { name: "List" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(window.location.hash).toBe("#/plants?q=Aloe&view=list");
   expect(window.history.state).toEqual({ review: true });
 });
 
@@ -478,46 +510,63 @@ test("default side inspection permits directory interaction and does not trap Ta
   expect(screen.getByRole("button", { name: "Inspect" })).toHaveFocus();
 });
 
-test("record surfaces support keyboard activation while direct Details and Edit stay independent", async () => {
-  const preview = vi.fn();
-  const details = vi.fn();
-  const edit = vi.fn();
+test("directory rows expose a link to the record and render no edit or details icon buttons", async () => {
+  const open = vi.fn();
   render(
     <DirectoryRecords label="Records" view="list">
       <DirectoryRow>
-        <DirectoryTrigger onClick={preview} description="Active · Open details">
+        <DirectoryTrigger
+          href="#/records/one"
+          onClick={open}
+          description="Active"
+        >
           <strong>Record one</strong>
           <StatusBadge compactState="active">Active</StatusBadge>
         </DirectoryTrigger>
-        <DirectoryRecordActions
-          label="Record one"
-          onDetails={details}
-          onEdit={edit}
-        />
+        <DirectoryRecordActions label="Record one" />
       </DirectoryRow>
     </DirectoryRecords>,
   );
   const user = userEvent.setup();
-  const surface = screen.getByRole("button", { name: /Record one.*Active/ });
-  const actionGroup = screen.getByRole("group", {
-    name: "Actions for Record one",
-  });
-  expect(within(actionGroup).getAllByRole("button")).toHaveLength(2);
-  surface.focus();
-  await user.keyboard("{Enter}");
-  await user.keyboard(" ");
-  expect(preview).toHaveBeenCalledTimes(2);
-  await user.click(
-    screen.getByRole("button", { name: "Open details Record one" }),
-  );
-  await user.click(screen.getByRole("button", { name: "Edit Record one" }));
-  expect(preview).toHaveBeenCalledTimes(2);
-  expect(details).toHaveBeenCalledOnce();
-  expect(edit).toHaveBeenCalledOnce();
+  const link = screen.getByRole("link", { name: /Record one.*Active/ });
+  expect(link).toHaveAttribute("href", "#/records/one");
+  expect(link).not.toHaveAttribute("aria-pressed");
+  expect(
+    screen.queryByRole("button", { name: /Open details|Edit/i }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("group", { name: "Actions for Record one" }),
+  ).not.toBeInTheDocument();
   expect(
     screen.queryByRole("button", { name: "Create or record for Record one" }),
   ).not.toBeInTheDocument();
+  await user.click(link);
+  expect(open).toHaveBeenCalledOnce();
   expect(screen.getByText("Active", { exact: true })).toBeVisible();
+});
+
+test("bulk-selection rows render a button with aria-pressed when href is omitted", async () => {
+  const toggle = vi.fn();
+  render(
+    <DirectoryRecords label="Records" view="list">
+      <DirectoryRow>
+        <DirectoryTrigger
+          onClick={toggle}
+          aria-pressed={true}
+          description="Selected"
+        >
+          <strong>Record one</strong>
+        </DirectoryTrigger>
+      </DirectoryRow>
+    </DirectoryRecords>,
+  );
+  const user = userEvent.setup();
+  const button = screen.getByRole("button", { name: /Record one/ });
+  expect(button).toHaveAttribute("aria-pressed", "true");
+  button.focus();
+  await user.keyboard("{Enter}");
+  await user.keyboard(" ");
+  expect(toggle).toHaveBeenCalledTimes(2);
 });
 test("compact status chips retain precise active, inactive and richer lifecycle labels", () => {
   render(
@@ -607,14 +656,10 @@ test.each([
 );
 
 test("creation menu excludes direct commands and returns focus without activating the record", async () => {
-  const create = vi.fn(),
-    details = vi.fn(),
-    edit = vi.fn();
+  const create = vi.fn();
   render(
     <DirectoryRecordActions
       label="Record"
-      onDetails={details}
-      onEdit={edit}
       extraActions={
         <button type="button" onClick={create}>
           Record germination
@@ -637,8 +682,30 @@ test("creation menu excludes direct commands and returns focus without activatin
     within(menu).getByRole("button", { name: "Record germination" }),
   );
   expect(create).toHaveBeenCalledOnce();
-  expect(details).not.toHaveBeenCalled();
-  expect(edit).not.toHaveBeenCalled();
   await user.keyboard("{Escape}");
   expect(trigger).toHaveFocus();
+});
+
+test("EmptyState renders create link or clear-filters action button", async () => {
+  const clear = vi.fn();
+  const { rerender } = render(
+    <EmptyState
+      action={{ label: "Add seed lot", href: "#/seeds?action=create" }}
+    >
+      No seed lots recorded yet.
+    </EmptyState>,
+  );
+  expect(screen.getByRole("link", { name: "Add seed lot" })).toHaveAttribute(
+    "href",
+    "#/seeds?action=create",
+  );
+  rerender(
+    <EmptyState action={{ label: "Clear search and filters", onClick: clear }}>
+      No seed lots match the current search.
+    </EmptyState>,
+  );
+  await userEvent.click(
+    screen.getByRole("button", { name: "Clear search and filters" }),
+  );
+  expect(clear).toHaveBeenCalledOnce();
 });

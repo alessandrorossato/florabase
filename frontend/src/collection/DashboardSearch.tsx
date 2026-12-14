@@ -7,6 +7,7 @@ import { ApiError, isExpectedAuthCancellation } from "../auth/api";
 import { useAuth } from "../auth/context";
 import { TaskDialog } from "../components/TaskDialog";
 import { listBotanicalIdentities } from "../botanical-identities/api";
+import { botanicalIdentityChoice } from "../botanical-identities/names";
 import { listGeographicPlaces } from "../geographic-places/api";
 import { listLocations } from "../locations/api";
 import { listProvenanceSites } from "../provenance-sites/api";
@@ -191,10 +192,7 @@ export function useDashboardSearch() {
         setReferences({
           status: "ready",
           value: {
-            identities: identities.map((item) => ({
-              id: item.id,
-              label: item.display_label,
-            })),
+            identities: identities.map((item) => botanicalIdentityChoice(item)),
             locations: locations.map((item) => ({
               id: item.id,
               label: item.display_path,

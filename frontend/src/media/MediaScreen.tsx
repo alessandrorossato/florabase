@@ -26,6 +26,10 @@ import {
   ProtectedTabBlockedError,
 } from "../auth/api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { EmptyState } from "../components/WorkspaceUI";
+import { isPlainLinkClick } from "../components/recordNavigation";
+import { useEditRoute } from "../components/useEditRoute";
+import { componentsCatalog } from "../i18n/catalogs/components";
 import {
   Breadcrumbs,
   DetailHeader,
@@ -68,6 +72,7 @@ import { mediaTargets } from "./targets";
 import { getT } from "../i18n";
 import { mediaCatalog } from "../i18n/catalogs/media";
 const t = getT(mediaCatalog);
+const tComponents = getT(componentsCatalog);
 
 function title(asset: MediaAsset): string {
   return (
@@ -178,7 +183,23 @@ function Metadata({ asset }: { asset: MediaAsset }) {
   );
 }
 
-export function MediaScreen({ initialId }: { initialId?: string }) {
+function isMediaEditHash(hash: string) {
+  const [pathname, query = ""] = hash.replace(/^#/, "").split("?", 2);
+  const params = new URLSearchParams(query);
+  return (
+    params.get("tab") === "edit" ||
+    params.get("action") === "edit" ||
+    /^\/media\/[^/]+\/edit$/.test(pathname)
+  );
+}
+
+export function MediaScreen({
+  initialId,
+  initialEdit = false,
+}: {
+  initialId?: string;
+  initialEdit?: boolean;
+}) {
   const auth = useAuth();
   const { capability, sessionExpired } = auth;
   const authorized =
@@ -236,6 +257,7 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
   const [requestError, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [editor, setEditor] = useState<"new" | MediaAsset | null>(null);
+  const directEditHandled = useRef(false);
   const [linking, setLinking] = useState(false);
   const [removing, setRemoving] = useState<MediaLink | "asset" | "copy" | null>(
     null,
@@ -253,6 +275,24 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
     loadedDetail?.id.toLowerCase() === initialId?.toLowerCase()
       ? loadedDetail
       : null;
+  const routeWantsEdit =
+    Boolean(initialId) && (initialEdit || isMediaEditHash(hash));
+  const edit = useEditRoute({
+    isDirty: () => false,
+    requestDiscard: (proceed) => {
+      proceed();
+    },
+    onDismiss: () => {
+      setEditor(null);
+    },
+    routeIsEdit: Boolean(detail && editor && editor !== "new"),
+    detailHash: detail ? mediaDetailHash(detail.id) : undefined,
+  });
+  useEffect(() => {
+    if (!routeWantsEdit || !detail || directEditHandled.current) return;
+    directEditHandled.current = true;
+    setEditor(detail);
+  }, [routeWantsEdit, detail]);
   const error = validId ? requestError : t("mediaScreen.thisMediaLinkHasAn");
   useEffect(() => {
     if (!validId || !authorized) return;
@@ -518,9 +558,11 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
               { label: detail ? title(detail) : t("mediaScreen.mediaDetail") },
             ]}
           />
-          <h2 id={headingId} className="sr-only">
-            {t("mediaScreen.mediaDetail")}
-          </h2>
+          {!detail && (
+            <h1 id={headingId} className="sr-only">
+              {t("mediaScreen.mediaDetail")}
+            </h1>
+          )}
         </>
       ) : (
         <WorkspaceIntro
@@ -730,6 +772,7 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
           <article className="media-detail" key={detail.id}>
             <DetailHeader
               headingRef={detailHeading}
+              titleId={headingId}
               eyebrow={t("mediaScreen.mediaAsset")}
               title={title(detail)}
               secondary={
@@ -743,6 +786,7 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
               }
               onEdit={() => {
                 setEditor(detail);
+                edit.open(`${mediaDetailHash(detail.id)}?tab=edit`);
               }}
               editLabel={t("mediaScreen.editMediaDetails")}
               primaryActions={
@@ -802,9 +846,6 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
                 )}
               </section>
             </div>
-            {detail.kind === "external" &&
-              detail.content_url &&
-              localCopy(detail)}
             <div className="media-detail-references">
               <section className="media-links-section">
                 <h3>{t("mediaScreen.linkedRecords")}</h3>
@@ -927,6 +968,9 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
                   </ul>
                 )}
               </section>
+              {detail.kind === "external" &&
+                detail.content_url &&
+                localCopy(detail)}
             </div>
             <section className="media-delete-section">
               <h3>{t("mediaScreen.deleteMediaAsset")}</h3>
@@ -975,13 +1019,14 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
                   aria-label={t("mediaScreen.mediaAssets")}
                 >
                   {page.items.map((asset) => (
-                    <button
+                    <a
                       className="media-choice button--secondary"
-                      type="button"
+                      href={mediaDetailHash(asset.id)}
                       key={asset.id}
                       id={`media-asset-${asset.id}`}
-                      aria-pressed={selected?.id === asset.id}
-                      onClick={() => {
+                      onClick={(event) => {
+                        if (!isPlainLinkClick(event)) return;
+                        event.preventDefault();
                         choose(asset);
                       }}
                     >
@@ -1011,11 +1056,39 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
                             ),
                           })}
                       </span>
-                    </button>
+                    </a>
                   ))}
                 </div>
                 {page.total === 0 && (
-                  <p>{t("mediaScreen.noMatchingMediaAddA")}</p>
+                  <EmptyState
+                    action={
+                      query || kind || association !== "all" || target
+                        ? {
+                            label: tComponents(
+                              "workspaceUI.clearSearchAndFilters",
+                            ),
+                            onClick: () => {
+                              view.replace({
+                                ...view.state,
+                                q: "",
+                                kind: "",
+                                association: "all",
+                                target: "",
+                              });
+                              changeFilters();
+                            },
+                          }
+                        : {
+                            label: t("mediaScreen.addFirstMedia"),
+                            variant: "primary",
+                            onClick: () => {
+                              setEditor("new");
+                            },
+                          }
+                    }
+                  >
+                    {t("mediaScreen.noMatchingMediaAddA")}
+                  </EmptyState>
                 )}
                 <div className="actions media-pagination">
                   <button
@@ -1085,10 +1158,12 @@ export function MediaScreen({ initialId }: { initialId?: string }) {
         <MediaEditor
           asset={editor === "new" ? undefined : editor}
           onClose={() => {
-            setEditor(null);
+            if (editor !== "new") edit.close();
+            else setEditor(null);
           }}
           onSaved={() => {
-            setEditor(null);
+            if (editor !== "new") edit.close(true);
+            else setEditor(null);
             if (initialId) refresh(t("mediaScreen.mediaDetailsSaved"));
             else {
               changeFilters();

@@ -164,8 +164,8 @@ test("directory filters by synonyms, preserves URL query and Saved Views state, 
   expect(window.location.hash).toContain("q=lageniformis");
 
   await user.click(
-    screen.getByRole("button", {
-      name: /^Open details Trichocereus bridgesii/,
+    screen.getByRole("link", {
+      name: /Trichocereus bridgesii/,
     }),
   );
 

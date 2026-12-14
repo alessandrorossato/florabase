@@ -5,10 +5,12 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 
+import { botanicalIdentityChoice } from "../botanical-identities/names";
 import { TaskDialog } from "../components/TaskDialog";
 import { ReferencePicker } from "./ReferencePicker";
 
@@ -28,6 +30,7 @@ test("a stale blur callback cannot close a refocused picker", () => {
         onChange={() => undefined}
         onCreate={() => undefined}
         createLabel="Create identity"
+        openOnFocus
       />
       <input aria-label="Lot label" />
     </>,
@@ -66,7 +69,7 @@ test("focus can move from the input to a picker action", () => {
   const picker = screen.getByRole("combobox", {
     name: "Botanical identity",
   });
-  fireEvent.focus(picker);
+  fireEvent.click(picker);
   const create = screen.getByRole("button", { name: "Create identity" });
   fireEvent.blur(picker, { relatedTarget: create });
   fireEvent.focus(create);
@@ -97,15 +100,12 @@ test("focus stays within the picker and closes after it leaves", () => {
     name: "Botanical identity",
   });
   const outside = screen.getByRole("textbox", { name: "Lot label" });
-  fireEvent.focus(picker);
-  const option = screen.getByRole("button", { name: "Passiflora edulis" });
+  fireEvent.click(picker);
+  const option = screen.getByRole("option", { name: "Passiflora edulis" });
   const create = screen.getByRole("button", { name: "Create identity" });
+  expect(option.querySelector("button")).toBeNull();
 
-  fireEvent.blur(picker, { relatedTarget: option });
-  fireEvent.focus(option);
-  expect(picker).toHaveAttribute("aria-expanded", "true");
-
-  fireEvent.blur(option, { relatedTarget: create });
+  fireEvent.blur(picker, { relatedTarget: create });
   fireEvent.focus(create);
   expect(picker).toHaveAttribute("aria-expanded", "true");
 
@@ -129,7 +129,7 @@ test("Escape closes the menu from an internal action", () => {
   const picker = screen.getByRole("combobox", {
     name: "Botanical identity",
   });
-  fireEvent.focus(picker);
+  fireEvent.click(picker);
   const create = screen.getByRole("button", { name: "Create identity" });
   fireEvent.keyDown(create, { key: "Escape" });
 
@@ -315,7 +315,7 @@ test("a re-rendered choices array preserves a typed query with an empty value", 
   });
 });
 
-test("Escape dismisses an open picker before its enclosing task and option-button selection restores focus", async () => {
+test("Escape dismisses an open picker before its enclosing task and option selection restores focus", async () => {
   const user = userEvent.setup();
   const outerEscape = vi.fn();
   const change = vi.fn();
@@ -336,9 +336,9 @@ test("Escape dismisses an open picker before its enclosing task and option-butto
   expect(control).toHaveFocus();
   expect(outerEscape).not.toHaveBeenCalled();
   await user.keyboard("{ArrowDown}");
-  await user.tab();
-  expect(screen.getByRole("button", { name: "Garden exchange" })).toHaveFocus();
-  await user.keyboard("{Enter}");
+  const option = screen.getByRole("option", { name: "Garden exchange" });
+  expect(option.querySelector("button")).toBeNull();
+  await user.click(option);
   expect(change).toHaveBeenCalledExactlyOnceWith("supplier");
   expect(control).toHaveFocus();
   expect(control).toHaveAttribute("aria-expanded", "false");
@@ -384,4 +384,254 @@ test("Escape and native cancel dismiss ReferencePicker before closing its parent
   // Next Escape with the picker closed dismisses the parent TaskDialog.
   await user.keyboard("{Escape}");
   expect(closeDialog).toHaveBeenCalledTimes(1);
+});
+
+test("focusing a picker does not auto-open it; typing, ArrowDown or click opens it (UX-22)", async () => {
+  const user = userEvent.setup();
+  render(
+    <ReferencePicker
+      label="Botanical identity"
+      choices={[{ id: "id-1", label: "Aloe vera" }]}
+      value=""
+      onChange={() => undefined}
+    />,
+  );
+  const control = screen.getByRole("combobox", { name: "Botanical identity" });
+  act(() => {
+    control.focus();
+  });
+  expect(control).toHaveFocus();
+  expect(control).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+
+  await user.keyboard("{ArrowDown}");
+  expect(control).toHaveAttribute("aria-expanded", "true");
+  expect(screen.getByRole("listbox")).toBeVisible();
+
+  await user.keyboard("{Escape}");
+  expect(control).toHaveAttribute("aria-expanded", "false");
+
+  await user.type(control, "Al");
+  expect(control).toHaveAttribute("aria-expanded", "true");
+});
+
+test("listbox inside a dialog portals to the dialog and opens below unless viewport lacks room", async () => {
+  const user = userEvent.setup();
+  render(
+    <TaskDialog title="Add order" onClose={() => undefined}>
+      <div style={{ overflowY: "auto", height: "80px" }}>
+        <ReferencePicker
+          label="Supplier"
+          choices={[
+            { id: "sup-1", label: "Rare Seeds" },
+            { id: "sup-2", label: "Local Nursery" },
+          ]}
+          value=""
+          onChange={() => undefined}
+        />
+      </div>
+    </TaskDialog>,
+  );
+
+  const dialog = screen.getByRole("dialog", { name: "Add order" });
+  const control = within(dialog).getByRole("combobox", { name: "Supplier" });
+  const rectSpy = vi.spyOn(control, "getBoundingClientRect").mockReturnValue({
+    x: 40,
+    y: 120,
+    top: 120,
+    bottom: 164,
+    left: 40,
+    right: 340,
+    width: 300,
+    height: 44,
+    toJSON: () => ({}),
+  });
+
+  await user.click(control);
+  const listbox = within(dialog).getByRole("listbox");
+  const menu = listbox.closest(".reference-menu");
+  expect(menu).not.toBeNull();
+  expect(menu?.parentElement).toBe(dialog);
+  expect(menu).toHaveAttribute("data-placement", "below");
+  expect(listbox.querySelector("button")).toBeNull();
+
+  // Move field near the bottom of the viewport so only above has room.
+  rectSpy.mockReturnValue({
+    x: 40,
+    y: window.innerHeight - 60,
+    top: window.innerHeight - 60,
+    bottom: window.innerHeight - 16,
+    left: 40,
+    right: 340,
+    width: 300,
+    height: 44,
+    toJSON: () => ({}),
+  });
+  fireEvent.scroll(window);
+  await waitFor(() => {
+    expect(menu).toHaveAttribute("data-placement", "above");
+  });
+  rectSpy.mockRestore();
+});
+
+test("botanical identity choices match common names accent- and case-insensitively and show preferred common name", async () => {
+  const user = userEvent.setup();
+  const onChange = vi.fn();
+  const choices = [
+    botanicalIdentityChoice(
+      {
+        id: "id-citrus",
+        display_label: "Citrus × limon",
+        scientific_name: "Citrus × limon",
+        common_name: "Lemon",
+        common_names: [
+          { name: "Lemon", language: "en", is_preferred: true },
+          { name: "Limone", language: "it", is_preferred: true },
+          { name: "Cédrat", language: "fr", is_preferred: false },
+        ],
+      },
+      "en",
+    ),
+    botanicalIdentityChoice(
+      {
+        id: "id-ficus",
+        display_label: "Ficus carica",
+        scientific_name: "Ficus carica",
+        common_name: "Common fig",
+        common_names: [
+          { name: "Common fig", language: "en", is_preferred: true },
+        ],
+      },
+      "en",
+    ),
+  ];
+
+  render(
+    <ReferencePicker
+      label="Botanical identity"
+      choices={choices}
+      value=""
+      onChange={onChange}
+    />,
+  );
+  const control = screen.getByRole("combobox", { name: "Botanical identity" });
+  await user.click(control);
+  await user.type(control, "cedrat");
+
+  const options = screen.getAllByRole("option");
+  expect(options).toHaveLength(1);
+  expect(options[0]).toHaveTextContent("Citrus × limon");
+  expect(options[0]).toHaveTextContent("Lemon");
+
+  await user.click(options[0]);
+  expect(onChange).toHaveBeenLastCalledWith("id-citrus");
+});
+
+test("menu placement uses the visual viewport offset, not only its height", async () => {
+  const user = userEvent.setup();
+  const viewport = Object.assign(new EventTarget(), {
+    offsetTop: 300,
+    offsetLeft: 20,
+    height: 400,
+    width: 360,
+  });
+  const savedViewport = Object.getOwnPropertyDescriptor(
+    window,
+    "visualViewport",
+  );
+  Object.defineProperty(window, "visualViewport", {
+    configurable: true,
+    value: viewport,
+  });
+  try {
+    render(
+      <ReferencePicker
+        label="Supplier"
+        choices={[{ id: "sup-1", label: "Rare Seeds" }]}
+        value=""
+        onChange={() => undefined}
+      />,
+    );
+    const control = screen.getByRole("combobox", { name: "Supplier" });
+    // Visible area is y 300..700; a field at 320..364 has room below it.
+    vi.spyOn(control, "getBoundingClientRect").mockReturnValue({
+      x: 0,
+      y: 320,
+      top: 320,
+      bottom: 364,
+      left: 0,
+      right: 300,
+      width: 300,
+      height: 44,
+      toJSON: () => ({}),
+    });
+
+    await user.click(control);
+    const menu = screen.getByRole("listbox").closest(".reference-menu");
+    expect(menu).toHaveAttribute("data-placement", "below");
+    expect(menu).toHaveStyle({ top: "368px", left: "28px" });
+  } finally {
+    if (savedViewport)
+      Object.defineProperty(window, "visualViewport", savedViewport);
+    else Reflect.deleteProperty(window, "visualViewport");
+  }
+});
+
+test("typing that changes the result count keeps the popover open", async () => {
+  const user = userEvent.setup();
+  const proto = HTMLElement.prototype;
+  const openPopovers = new WeakSet<Element>();
+  const showPopover = vi.fn(function (this: HTMLElement) {
+    openPopovers.add(this);
+  });
+  const hidePopover = vi.fn(function (this: HTMLElement) {
+    openPopovers.delete(this);
+  });
+  const originalMatches = Object.getOwnPropertyDescriptor(
+    Element.prototype,
+    "matches",
+  )?.value as (this: Element, selector: string) => boolean;
+  const saved = {
+    showPopover: Object.getOwnPropertyDescriptor(proto, "showPopover"),
+    hidePopover: Object.getOwnPropertyDescriptor(proto, "hidePopover"),
+  };
+  Object.assign(proto, { showPopover, hidePopover });
+  const matchesSpy = vi
+    .spyOn(Element.prototype, "matches")
+    .mockImplementation(function (this: Element, selector: string) {
+      if (selector === ":popover-open") return openPopovers.has(this);
+      return originalMatches.call(this, selector);
+    });
+  try {
+    render(
+      <ReferencePicker
+        label="Supplier"
+        choices={[
+          { id: "sup-1", label: "Rare Seeds" },
+          { id: "sup-2", label: "Local Nursery" },
+        ]}
+        value=""
+        onChange={() => undefined}
+      />,
+    );
+    const control = screen.getByRole("combobox", { name: "Supplier" });
+    await user.click(control);
+    expect(showPopover).toHaveBeenCalledTimes(1);
+
+    await user.type(control, "rare");
+    // jsdom hides [popover] content from role queries; count options directly.
+    expect(document.querySelectorAll('[role="option"]')).toHaveLength(1);
+    await user.clear(control);
+    await user.type(control, "zzz");
+    expect(document.querySelectorAll('[role="option"]')).toHaveLength(0);
+
+    expect(hidePopover).not.toHaveBeenCalled();
+    expect(showPopover).toHaveBeenCalledTimes(1);
+  } finally {
+    matchesSpy.mockRestore();
+    for (const [key, descriptor] of Object.entries(saved)) {
+      if (descriptor) Object.defineProperty(proto, key, descriptor);
+      else Reflect.deleteProperty(proto, key);
+    }
+  }
 });

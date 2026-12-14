@@ -14,7 +14,7 @@ export async function pickReference(
     input.getAttribute("aria-controls") ?? "",
   );
   if (!listbox) throw new Error("reference menu did not open");
-  await user.click(within(listbox).getByRole("button", { name: option }));
+  await user.click(within(listbox).getByRole("option", { name: option }));
 }
 
 /** Clear a ReferencePicker back to its empty ("Not recorded") value. */
