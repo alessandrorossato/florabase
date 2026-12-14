@@ -24,6 +24,14 @@
   link rows; new helpers `src/test/discard.ts` and `src/test/hashRoute.ts`.
 - Checks: full frontend Vitest (219 files, 1,972 passed), `tsc -b`, ESLint, Prettier,
   `git diff --check`, `check-features.py` (245 features), `make check` (see handoff).
+- Review fixes (PASS WITH FIXES): keeping a dirty draft after a typed or linked URL restores the
+  edit route instead of leaving navigation swallowed; closing a direct edit URL replaces it with
+  the detail so Back does not reopen the editor (two `UX004.test.tsx` tests, both failing
+  without the fix); the guard calls `onCancel` outside the state updater. The branch then merges
+  `feat/ui-polish-009-forms` `1908a108` and `feat/ui-polish-009-layouts` `ae468e12` at source
+  (5 conflict hunks resolved: forms' `botanicalIdentityChoice` kept in ConversionDialog, Plant and
+  Seed lot forms; both Cover imports kept; layouts' seed-form width rule kept without the removed
+  `.edit-workspace-fallback` rule).
 - Not done: live 360/768/1440 px light/dark checks (no Playwright on the host and the DEV backend
   accepts only its own frontend origin); left to batch UAT. Pending: independent review and the
   batch FULL gate.
