@@ -127,22 +127,48 @@ export function OrderPicker({
           {t("orderPicker.linkingOpensAReviewBefore")}
         </p>
       )}
-      <div className="field">
-        <label htmlFor="seed-order-search">
-          {t("orderPicker.findAnOrder")}
-        </label>
-        <input
-          id="seed-order-search"
-          type="search"
-          maxLength={200}
-          placeholder={t("orderPicker.referenceSupplierOrNotes")}
-          value={query}
-          disabled={disabled}
-          onChange={(event) => {
-            setQuery(event.currentTarget.value);
-            setOffset(0);
-          }}
-        />
+      <div className="order-picker__search-row">
+        <div className="field">
+          <label htmlFor="seed-order-search">
+            {t("orderPicker.findAnOrder")}
+          </label>
+          <input
+            id="seed-order-search"
+            type="search"
+            maxLength={200}
+            placeholder={t("orderPicker.referenceSupplierOrNotes")}
+            value={query}
+            disabled={disabled}
+            onChange={(event) => {
+              setQuery(event.currentTarget.value);
+              setOffset(0);
+            }}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="seed-order">{t("orderPicker.order")}</label>
+          <select
+            id="seed-order"
+            value={value}
+            disabled={disabled}
+            onChange={(event) => {
+              onChange(event.currentTarget.value);
+            }}
+          >
+            <option value="">{t("orderPicker.noOrder")}</option>
+            {value && !choices.some((item) => item.id === value) && (
+              <option value={value}>
+                {t("orderPicker.linkedOrder", { value })}
+              </option>
+            )}
+            {choices.map((item) => (
+              <option value={item.id} key={item.id}>
+                {orderTitle(item)} · {orderDate(item.ordered_on)} ·{" "}
+                {item.supplier?.name ?? t("orderPicker.supplierUnknown")}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
       {error && (
         <div role="alert">
@@ -157,30 +183,6 @@ export function OrderPicker({
           </button>
         </div>
       )}
-      <div className="field">
-        <label htmlFor="seed-order">{t("orderPicker.order")}</label>
-        <select
-          id="seed-order"
-          value={value}
-          disabled={disabled}
-          onChange={(event) => {
-            onChange(event.currentTarget.value);
-          }}
-        >
-          <option value="">{t("orderPicker.noOrder")}</option>
-          {value && !choices.some((item) => item.id === value) && (
-            <option value={value}>
-              {t("orderPicker.linkedOrder", { value })}
-            </option>
-          )}
-          {choices.map((item) => (
-            <option value={item.id} key={item.id}>
-              {orderTitle(item)} · {orderDate(item.ordered_on)} ·{" "}
-              {item.supplier?.name ?? t("orderPicker.supplierUnknown")}
-            </option>
-          ))}
-        </select>
-      </div>
       {selected?.id === value && !independentFields && (
         <OrderTransaction order={selected} />
       )}
@@ -205,7 +207,7 @@ export function OrderPicker({
           </p>
         ))}
       {loading && <p role="status">{t("orderPicker.loadingOrderChoices")}</p>}
-      <div className="actions">
+      <div className="actions order-picker__actions">
         {supplierId && (
           <label className="checkbox-field">
             <input
@@ -217,10 +219,12 @@ export function OrderPicker({
                 setAllSuppliers(event.currentTarget.checked);
                 setOffset(0);
               }}
-            />{" "}
-            {independentFields
-              ? t("orderPicker.allSuppliersOrders")
-              : t("orderPicker.showAllSuppliersOrdersIncluding")}
+            />
+            <span>
+              {independentFields
+                ? t("orderPicker.allSuppliersOrders")
+                : t("orderPicker.showAllSuppliersOrdersIncluding")}
+            </span>
           </label>
         )}
 
@@ -233,6 +237,7 @@ export function OrderPicker({
         </a>
         <ActionButton
           icon="refresh"
+          variant="quiet"
           type="button"
           disabled={disabled || loading}
           onClick={() => {

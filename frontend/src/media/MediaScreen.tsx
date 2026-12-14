@@ -558,9 +558,11 @@ export function MediaScreen({
               { label: detail ? title(detail) : t("mediaScreen.mediaDetail") },
             ]}
           />
-          <h2 id={headingId} className="sr-only">
-            {t("mediaScreen.mediaDetail")}
-          </h2>
+          {!detail && (
+            <h1 id={headingId} className="sr-only">
+              {t("mediaScreen.mediaDetail")}
+            </h1>
+          )}
         </>
       ) : (
         <WorkspaceIntro
@@ -770,6 +772,7 @@ export function MediaScreen({
           <article className="media-detail" key={detail.id}>
             <DetailHeader
               headingRef={detailHeading}
+              titleId={headingId}
               eyebrow={t("mediaScreen.mediaAsset")}
               title={title(detail)}
               secondary={
@@ -843,9 +846,6 @@ export function MediaScreen({
                 )}
               </section>
             </div>
-            {detail.kind === "external" &&
-              detail.content_url &&
-              localCopy(detail)}
             <div className="media-detail-references">
               <section className="media-links-section">
                 <h3>{t("mediaScreen.linkedRecords")}</h3>
@@ -968,6 +968,9 @@ export function MediaScreen({
                   </ul>
                 )}
               </section>
+              {detail.kind === "external" &&
+                detail.content_url &&
+                localCopy(detail)}
             </div>
             <section className="media-delete-section">
               <h3>{t("mediaScreen.deleteMediaAsset")}</h3>

@@ -840,15 +840,36 @@ textarea:disabled {
   margin-top: 0;
 }
 
-/* PROD-FIX-001: segmented choices show which option is selected (identity cover source). */
+/* PROD-FIX-001 / UI-POLISH-009: segmented choices show a clear track and selected state. */
 .segmented-control {
-  display: inline-flex;
-  flex-wrap: wrap;
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: var(--space-1);
+  padding: var(--space-1);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-normal);
+}
+.segmented-control button {
+  margin: 0;
+  border-radius: var(--radius-small);
+  white-space: normal;
+  text-align: center;
+}
+.segmented-control button[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--on-primary);
+  border: 1px solid var(--primary);
+  font-weight: 600;
 }
 .segmented-control button[aria-pressed="false"] {
   color: var(--text);
   background: transparent;
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   box-shadow: none;
+  font-weight: 500;
+}
+.segmented-control button[aria-pressed="false"]:hover:not(:disabled) {
+  background: var(--surface-hover);
 }
