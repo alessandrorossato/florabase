@@ -150,6 +150,7 @@ def test_schema_uses_native_types_named_constraints_and_only_one_botanical_table
         "material_movements",
         "record_media_links",
         "login_throttles",
+        "occurrence_density_grids",
         "operation_receipts",
         "orders",
         "personal_access_tokens",

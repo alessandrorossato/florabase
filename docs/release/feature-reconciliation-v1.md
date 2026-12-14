@@ -198,6 +198,7 @@ operator can close them with a one-line acceptance record.
 | COLLECTION-VISUAL-002 | `implemented` | PRE-1.0 certify | progress.md:1099, 1116, 1135 · `collection-visual-002-handoff.md` | "pending operator acceptance and independent canonical verification". |
 | MAPS-FOUNDATION-001 | `verified` | 1.0 baseline | progress.md:5757, 5785, 5812, 5837 · `maps-foundation-001-handoff.md`; `maps-foundation-001-design.md` |  |
 | MAPS-DISTRIBUTION-001 | `verified` | 1.0 baseline | progress.md:5898, 5926, 5961, 5983 · `maps-distribution-001-cache-design.md`; `maps-distribution-001-handoff.md` |  |
+| MAPS-DISTRIBUTION-002 | `implemented` | Best-effort | progress.md 2026-12-14 · `design/maps-distribution-002/README.md` | Saved per-taxon density grid replaces the raster tile proxy and cache (ADR 0025); visual acceptance and FULL pending. |
 | MAPS-ORIGINS-001 | `verified` | 1.0 baseline | progress.md:6005, 6042, 6106, 6128 · `maps-origins-001-handoff.md`; `maps-origins-001-design.md` | Depends on unverified: MAP-001. |
 | THEMES-001 | `implemented` | PRE-1.0 certify | progress.md:915, 941, 968 · `themes-001-implementation-plan.md`; `themes-001-token-matrix.md` · e7ade78#120 | Delivered in #120; assistive technology, zoom, raster and printing checks explicitly pending. |
 | CONTROLS-001 | `implemented` | PRE-1.0 certify | progress.md:915, 968 · `controls-001-design-contract.md`; `controls-001-handoff.md` | Delivered with THEMES-001; same pending checks. |

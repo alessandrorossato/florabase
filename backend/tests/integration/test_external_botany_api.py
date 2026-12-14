@@ -1,6 +1,7 @@
 import asyncio
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from typing import Any, cast
 from uuid import uuid7
 
@@ -14,14 +15,21 @@ from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.core.config import CookieMode, Environment, Settings, get_settings
 from florabase.db.session import get_database_session
 from florabase.external_botany.api import get_provider
-from florabase.external_botany.model import ExternalProviderCache, ExternalTaxonLink
-from florabase.external_botany.provider import GbifBotanicalProvider, OccurrenceTile, ProviderError
+from florabase.external_botany.model import (
+    ExternalProviderCache,
+    ExternalTaxonLink,
+    OccurrenceDensityGrid,
+)
+from florabase.external_botany.provider import GbifBotanicalProvider, ProviderError
 from florabase.external_botany.service import _taxon_key, confirm_link
 from florabase.main import app
 
 pytestmark = pytest.mark.integration
 
 PASSWORD = "correct horse battery staple"
+WELWITSCHIA_TILE = (
+    Path(__file__).parents[1] / "fixtures" / "gbif" / "welwitschia_mirabilis_1_1_1.mvt"
+).read_bytes()
 ORIGIN = "https://florabase.example"
 
 
@@ -46,6 +54,7 @@ class StubGbifProvider:
         self.fail_taxon = False
         self.occurrence_count_calls: list[tuple[str, bool]] = []
         self.occurrence_tile_calls: list[tuple[str, int, int, int]] = []
+        self.fail_occurrences = False
 
     async def search_payload(self, query: str) -> dict[str, object]:
         self.search_calls += 1
@@ -60,11 +69,15 @@ class StubGbifProvider:
 
     async def occurrence_count(self, external_id: str, *, eligible: bool) -> int:
         self.occurrence_count_calls.append((external_id, eligible))
-        return 7 if eligible else 9
+        if self.fail_occurrences:
+            raise ProviderError("fixture outage")
+        return 1011 if eligible else 1539
 
-    async def occurrence_tile(self, external_id: str, z: int, x: int, y: int) -> OccurrenceTile:
+    async def occurrence_mvt_tile(
+        self, external_id: str, z: int, x: int, y: int, *, square_size: int = 16
+    ) -> bytes | None:
         self.occurrence_tile_calls.append((external_id, z, x, y))
-        return OccurrenceTile(content=b"png", media_type="image/png")
+        return WELWITSCHIA_TILE if (x, y) == (1, 1) else None
 
     def normalize_search(self, payload: dict[str, object]) -> list[Any]:
         from florabase.external_botany.provider import GbifBotanicalProvider
@@ -191,24 +204,19 @@ def test_authenticated_explicit_link_cache_refresh_replace_and_unlink(
             assert linked.json()["provider"] == "gbif"
             assert linked.json()["provider_url"] == "https://www.gbif.org/species/A1"
 
-            occurrence_summary = await client.get(f"{base}/occurrence-map/summary")
-            assert occurrence_summary.status_code == 200
-            assert occurrence_summary.json()["external_taxon_id"] == "A1"
-            assert occurrence_summary.json()["total_matching_records"] == 9
-            assert occurrence_summary.json()["eligible_mapped_records"] == 7
-            assert set(provider.occurrence_count_calls) == {("A1", False), ("A1", True)}
-
-            invalid_tile = await client.get(f"{base}/occurrence-map/tiles/2/4/0.png")
-            assert invalid_tile.status_code == 422
+            # R5: linking a taxon and reading the saved grid never contact GBIF maps.
+            grid = await client.get(f"{base}/occurrence-map/grid")
+            assert grid.status_code == 200
+            assert grid.json()["grid"] is None
+            assert grid.headers["cache-control"] == "private, no-store"
+            assert provider.occurrence_count_calls == []
             assert provider.occurrence_tile_calls == []
-            tile = await client.get(
-                f"{base}/occurrence-map/tiles/2/1/3.png",
-                params={"url": "http://127.0.0.1/private", "supplier": "not-forwarded"},
-            )
-            assert tile.status_code == 200
-            assert tile.content == b"png"
-            assert tile.headers["cache-control"] == "private, no-store"
-            assert provider.occurrence_tile_calls == [("A1", 2, 1, 3)]
+            for retired in (
+                "occurrence-map/summary",
+                "occurrence-map/tiles/2/1/3.png",
+                "occurrence-map/cache",
+            ):
+                assert (await client.get(f"{base}/{retired}")).status_code == 404
 
             replaced = await client.put(
                 f"{base}/external-taxon-link",
@@ -234,9 +242,8 @@ def test_authenticated_explicit_link_cache_refresh_replace_and_unlink(
             removed = await client.delete(f"{base}/external-taxon-link", headers=mutation_headers)
             assert removed.status_code == 204
             assert (await client.get(f"{base}/external-taxon-link")).json() is None
-            count_calls = len(provider.occurrence_count_calls)
-            assert (await client.get(f"{base}/occurrence-map/summary")).status_code == 409
-            assert len(provider.occurrence_count_calls) == count_calls
+            assert (await client.get(f"{base}/occurrence-map/grid")).status_code == 409
+            assert provider.occurrence_count_calls == []
 
         async with httpx.AsyncClient(transport=transport, base_url=ORIGIN) as anonymous:
             assert (
@@ -246,12 +253,7 @@ def test_authenticated_explicit_link_cache_refresh_replace_and_unlink(
             ).status_code == 401
             assert (
                 await anonymous.get(
-                    "/api/v1/botanical-identities/01900000-0000-7000-8000-000000000001/occurrence-map/summary"
-                )
-            ).status_code == 401
-            assert (
-                await anonymous.get(
-                    "/api/v1/botanical-identities/01900000-0000-7000-8000-000000000001/occurrence-map/tiles/0/0/0.png"
+                    "/api/v1/botanical-identities/01900000-0000-7000-8000-000000000001/occurrence-map/grid"
                 )
             ).status_code == 401
 
@@ -334,34 +336,36 @@ def test_concurrent_confirmations_converge_on_one_link_and_cache_row(
             database.commit()
 
 
-def test_occurrence_snapshots_are_local_durable_authorized_and_taxon_scoped(
+def enable_online_sources(database_connection: Connection, enabled: bool) -> None:
+    from sqlalchemy.dialects.postgresql import insert
+
+    from florabase.application_settings.model import ApplicationSettings
+
+    with Session(bind=database_connection, join_transaction_mode="create_savepoint") as database:
+        database.execute(
+            insert(ApplicationSettings)
+            .values(id=1, default_label_preset="medium", online_enrichment_enabled=enabled)
+            .on_conflict_do_update(
+                index_elements=["id"], set_={"online_enrichment_enabled": enabled}
+            )
+        )
+        database.commit()
+
+
+def test_density_grid_is_explicit_gated_durable_shared_and_pruned(
     external_api: tuple[httpx.ASGITransport, StubGbifProvider],
     database_connection: Connection,
-    tmp_path: Any,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from datetime import UTC, datetime, timedelta
-    from io import BytesIO
-    from unittest.mock import AsyncMock
 
-    from PIL import Image
     from sqlalchemy import update
 
-    from florabase.external_botany.tile_cache import contract_key
-
     transport, provider = external_api
-    app.dependency_overrides[get_settings] = lambda: settings().model_copy(
-        update={"attachment_storage_root": tmp_path}
-    )
-    content = BytesIO()
-    Image.new("RGBA", (2, 2), (10, 20, 30, 255)).save(content, format="PNG")
-    tiles = AsyncMock(side_effect=[OccurrenceTile(content.getvalue(), "image/png"), None])
-    monkeypatch.setattr(provider, "occurrence_tile", tiles)
 
     async def scenario() -> None:
         async with httpx.AsyncClient(transport=transport, base_url=ORIGIN) as client:
             assert (
-                await client.get(f"/api/v1/botanical-identities/{uuid7()}/occurrence-map/cache")
+                await client.get(f"/api/v1/botanical-identities/{uuid7()}/occurrence-map/grid")
             ).status_code == 401
             login = await client.post(
                 "/api/v1/auth/login",
@@ -369,75 +373,112 @@ def test_occurrence_snapshots_are_local_durable_authorized_and_taxon_scoped(
                 headers={"Origin": ORIGIN},
             )
             headers = {"Origin": ORIGIN, "X-CSRF-Token": login.json()["csrf_token"]}
-            created = await client.post(
-                "/api/v1/botanical-identities",
-                json={"scientific_name": "Local snapshot test"},
-                headers=headers,
-            )
-            base = f"/api/v1/botanical-identities/{created.json()['id']}"
-            linked = await client.put(
-                f"{base}/external-taxon-link",
-                json={"external_id": "A1", "scientific_name": "Provider A1"},
-                headers=headers,
-            )
-            assert linked.status_code == 200
-            cache = f"{base}/occurrence-map/cache"
-            assert (await client.get(cache)).json()["summary"] is None
+            bases = []
+            for name in ("Grid identity", "Grid cultivar"):
+                created = await client.post(
+                    "/api/v1/botanical-identities", json={"scientific_name": name}, headers=headers
+                )
+                base = f"/api/v1/botanical-identities/{created.json()['id']}"
+                linked = await client.put(
+                    f"{base}/external-taxon-link",
+                    json={"external_id": "A1", "scientific_name": "Provider A1"},
+                    headers=headers,
+                )
+                assert linked.status_code == 200
+                bases.append(base)
+            first, second = (f"{base}/occurrence-map/grid" for base in bases)
+
+            empty = (await client.get(first)).json()
+            assert empty["grid"] is None
+            assert empty["online_sources_enabled"] is False
+            assert (await client.post(first)).status_code == 403  # no CSRF
+
+            enable_online_sources(database_connection, False)
+            refused = await client.post(first, headers=headers)
+            assert refused.status_code == 409
+            assert refused.json()["detail"]["code"] == "online_sources_disabled"
             assert provider.occurrence_count_calls == []
-            assert (await client.post(cache)).status_code == 403
-            first = await client.post(cache, headers=headers)
-            assert first.status_code == 200
-            generation = first.json()["generation"]
-            tile = f"{base}/occurrence-map/tiles/1/0/0.png?generation={generation}"
-            missing = await client.get(tile + "&local_only=true")
-            assert missing.status_code == 404
-            tiles.assert_not_awaited()
-            downloaded = await client.get(tile + "&local_only=false")
-            assert downloaded.status_code == 200
-            assert downloaded.content == content.getvalue()
-            assert (await client.get(tile + "&local_only=true")).content == content.getvalue()
-            empty = f"{base}/occurrence-map/tiles/1/0/1.png?generation={generation}"
-            assert (await client.get(empty + "&local_only=false")).status_code == 204
-            assert (await client.get(empty + "&local_only=true")).status_code == 204
-            assert tiles.await_count == 2
+            assert provider.occurrence_tile_calls == []
+
+            enable_online_sources(database_connection, True)
+            loaded = await client.post(first, headers=headers)
+            assert loaded.status_code == 200
+            body = loaded.json()
+            assert body["summary"]["total_matching_records"] == 1539
+            assert body["summary"]["eligible_mapped_records"] == 1011
+            assert body["grid"]["resolution"] == 512
+            assert body["grid"]["cell_count"] == 21
+            assert 277 * 512 + 273 in body["grid"]["cells"]["2"]
+            assert body["refresh_error"] is None
+            assert len(provider.occurrence_tile_calls) == 4
+
+            # Shared by both identities linked to A1; a light read omits cells.
+            light = (await client.get(second, params={"include_cells": "false"})).json()
+            assert light["grid"]["cell_count"] == 21
+            assert light["grid"]["cells"] is None
+
             with Session(
                 bind=database_connection, join_transaction_mode="create_savepoint"
             ) as database:
                 database.execute(
-                    update(ExternalProviderCache)
-                    .where(
-                        ExternalProviderCache.resource_key == "occurrence-v1:" + contract_key("A1")
+                    update(OccurrenceDensityGrid).values(
+                        fetched_at=datetime.now(UTC) - timedelta(days=31)
                     )
-                    .values(fetched_at=datetime.now(UTC) - timedelta(days=2))
                 )
                 database.commit()
-            cached = await client.get(cache)
-            assert cached.json()["generation"] == generation
-            assert cached.json()["stale"] is True
-            assert len(provider.occurrence_count_calls) == 2
-            original_count = provider.occurrence_count
-            monkeypatch.setattr(
-                provider, "occurrence_count", AsyncMock(side_effect=ProviderError("offline"))
-            )
-            fallback = await client.post(cache, headers=headers)
-            assert fallback.status_code == 200
-            assert fallback.json()["generation"] == generation
-            assert fallback.json()["provider_error"] == "provider_unavailable"
-            assert (await client.get(tile + "&local_only=true")).status_code == 200
-            monkeypatch.setattr(provider, "occurrence_count", original_count)
-            refreshed = await client.post(cache, headers=headers)
-            assert refreshed.json()["generation"] != generation
-            assert (await client.get(tile + "&local_only=true")).status_code == 409
-            changed = await client.put(
-                f"{base}/external-taxon-link",
+            assert (await client.get(first)).json()["stale"] is True
+
+            # A failed refresh keeps the saved grid and records the error.
+            provider.fail_occurrences = True
+            retained = await client.post(first, headers=headers)
+            assert retained.status_code == 200
+            assert retained.json()["refresh_error"] == "provider_unavailable"
+            assert retained.json()["grid"]["cell_count"] == 21
+            assert (await client.get(first)).json()["refresh_error"] == "provider_unavailable"
+            provider.fail_occurrences = False
+
+            # Offline (Online sources off) the saved grid still renders.
+            enable_online_sources(database_connection, False)
+            offline = (await client.get(second)).json()
+            assert offline["online_sources_enabled"] is False
+            assert offline["grid"]["cell_count"] == 21
+
+            # R3: replacing one identity's link keeps the grid the other identity still uses.
+            replaced = await client.put(
+                f"{bases[0]}/external-taxon-link",
                 json={"external_id": "B2", "scientific_name": "Provider B2"},
                 headers=headers,
             )
-            assert changed.status_code == 200
-            assert (await client.get(cache)).json()["summary"] is None
-            assert (await client.get(tile + "&local_only=false")).status_code == 409
-            assert tiles.await_count == 2
-            assert (await client.delete(cache)).status_code == 403
-            assert (await client.delete(cache, headers=headers)).status_code == 204
+            assert replaced.status_code == 200
+            assert (await client.get(first)).json()["grid"] is None
+            assert (await client.get(second)).json()["grid"]["cell_count"] == 21
+
+            # Replacing the last reference prunes the grid in the same transaction.
+            replaced = await client.put(
+                f"{bases[1]}/external-taxon-link",
+                json={"external_id": "B2", "scientific_name": "Provider B2"},
+                headers=headers,
+            )
+            assert replaced.status_code == 200
+            with Session(
+                bind=database_connection, join_transaction_mode="create_savepoint"
+            ) as database:
+                assert database.scalar(select(func.count()).select_from(OccurrenceDensityGrid)) == 0
+
+            # Clear and unlink also remove the grid; clear needs CSRF.
+            enable_online_sources(database_connection, True)
+            assert (await client.post(second, headers=headers)).status_code == 200
+            assert (await client.delete(second)).status_code == 403
+            assert (await client.delete(second, headers=headers)).status_code == 204
+            assert (await client.get(second)).json()["grid"] is None
+            assert (await client.post(second, headers=headers)).status_code == 200
+            for base, expected in ((bases[1], ["B2"]), (bases[0], [])):
+                removed = await client.delete(f"{base}/external-taxon-link", headers=headers)
+                assert removed.status_code == 204
+                with Session(
+                    bind=database_connection, join_transaction_mode="create_savepoint"
+                ) as database:
+                    remaining = database.scalars(select(OccurrenceDensityGrid)).all()
+                    assert [row.external_taxon_id for row in remaining] == expected
 
     asyncio.run(scenario())

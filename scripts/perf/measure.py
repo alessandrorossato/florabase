@@ -846,7 +846,7 @@ def api(env_file: Path | None = None) -> dict[str, Any]:
 
 
 def live_occurrence(env_file: Path | None = None, *, attempts: int = 3) -> dict[str, Any]:
-    """Separately probe live external occurrence summary endpoint without folding into local timings."""
+    """Separately probe the saved occurrence-grid summary read without folding into local timings."""
     manifest = _load_validated_manifest(env_file)
     targets = cast(dict[str, str], manifest["targets"])
     opener = urllib.request.build_opener(
@@ -867,13 +867,16 @@ def live_occurrence(env_file: Path | None = None, *, attempts: int = 3) -> dict[
         response.read()
 
     probes: list[dict[str, Any]] = []
-    endpoint = f"/api/v1/botanical-identities/{targets['identity']}/occurrence-map/summary"
+    endpoint = (
+        f"/api/v1/botanical-identities/{targets['identity']}/occurrence-map/grid"
+        "?include_cells=false"
+    )
     for _ in range(attempts):
         req = urllib.request.Request(ORIGIN + endpoint, headers={"Origin": ORIGIN})
         begin = time.perf_counter()
         try:
             with opener.open(req, timeout=10) as resp:
-                payload = json.loads(resp.read().decode("utf-8"))
+                payload = json.loads(resp.read().decode("utf-8")).get("summary") or {}
                 probes.append(
                     {
                         "status": resp.status,
@@ -905,7 +908,7 @@ def live_occurrence(env_file: Path | None = None, *, attempts: int = 3) -> dict[
             )
     return {
         "attempted": True,
-        "endpoint": "/api/v1/botanical-identities/{id}/occurrence-map/summary",
+        "endpoint": "/api/v1/botanical-identities/{id}/occurrence-map/grid?include_cells=false",
         "folded_into_local_timings": False,
         "probes": probes,
     }

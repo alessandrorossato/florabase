@@ -1,4 +1,3 @@
-import asyncio
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
@@ -11,15 +10,13 @@ from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 
 from florabase.external_botany.model import ExternalProviderCache, ExternalTaxonLink
+from florabase.external_botany.occurrence_grid import prune_if_unreferenced
 from florabase.external_botany.provider import (
-    GBIF_COL_XR_CHECKLIST_KEY,
     GbifBotanicalProvider,
     ProviderError,
 )
 from florabase.external_botany.schemas import (
     ExternalTaxonLinkResponse,
-    OccurrenceMapSummary,
-    OccurrenceQualityPolicy,
     TaxonCandidate,
     TaxonSearchResponse,
 )
@@ -160,6 +157,8 @@ async def confirm_link(
     scientific_name: str,
     ttl_seconds: int,
 ) -> ExternalTaxonLink:
+    previous_link = get_link(database, identity_id)
+    previous_external_id = previous_link.external_id if previous_link is not None else None
     candidate, fetched_at, _, _ = await _fetch_taxon(
         database, provider, external_id, scientific_name, ttl_seconds
     )
@@ -184,9 +183,12 @@ async def confirm_link(
             if column not in {"id", "botanical_identity_id", "provider"}
         },
     ).returning(ExternalTaxonLink)
-    link = database.scalar(upsert_statement)
+    # The previous link may already sit in the identity map; refresh it from RETURNING.
+    link = database.scalar(upsert_statement.execution_options(populate_existing=True))
     assert link is not None
     database.flush()
+    if previous_external_id is not None and previous_external_id != link.external_id:
+        prune_if_unreferenced(database, provider.provider_id, previous_external_id)
     return link
 
 
@@ -216,15 +218,20 @@ async def refresh_link(
         link.refresh_error = provider_error
         database.flush()
         return link
+    previous_external_id = link.external_id
     for field, value in _candidate_values(candidate).items():
         setattr(link, field, value)
     link.last_refreshed_at = fetched_at
     link.refresh_error = None
     database.flush()
+    if link.external_id != previous_external_id:
+        prune_if_unreferenced(database, link.provider, previous_external_id)
     return link
 
 
 def unlink(database: Session, identity_id: UUID) -> bool:
+    existing = get_link(database, identity_id)
+    previous = (existing.provider, existing.external_id) if existing is not None else None
     result = cast(
         CursorResult[Any],
         database.execute(
@@ -234,39 +241,11 @@ def unlink(database: Session, identity_id: UUID) -> bool:
             )
         ),
     )
+    if result.rowcount and previous is not None:
+        prune_if_unreferenced(database, *previous)
     return bool(result.rowcount)
 
 
 def link_response(link: ExternalTaxonLink, ttl_seconds: int) -> ExternalTaxonLinkResponse:
     stale = link.last_refreshed_at < utc_now() - timedelta(seconds=ttl_seconds)
     return ExternalTaxonLinkResponse.from_model(link, stale=stale)
-
-
-async def occurrence_map_summary(
-    provider: GbifBotanicalProvider, link: ExternalTaxonLink
-) -> OccurrenceMapSummary:
-    total, eligible = await asyncio.gather(
-        provider.occurrence_count(link.external_id, eligible=False),
-        provider.occurrence_count(link.external_id, eligible=True),
-    )
-    return OccurrenceMapSummary(
-        source="GBIF occurrence records",
-        provider=provider.provider_id,
-        external_taxon_id=link.external_id,
-        taxon_scientific_name=link.scientific_name,
-        taxon_provider_url=f"https://www.gbif.org/species/{link.external_id}",
-        checklist_key=GBIF_COL_XR_CHECKLIST_KEY,
-        checklist_name="Catalogue of Life eXtended Release",
-        total_matching_records=total,
-        eligible_mapped_records=eligible,
-        retrieved_at=utc_now(),
-        quality_policy=OccurrenceQualityPolicy(
-            occurrence_status="PRESENT",
-            has_coordinate=True,
-            has_geospatial_issue=False,
-        ),
-        binning="Zoom-appropriate hexagonal occurrence-record density",
-        attribution="GBIF.org and the contributing data publishers",
-        provider_url="https://www.gbif.org",
-        licensing_url="https://www.gbif.org/terms",
-    )

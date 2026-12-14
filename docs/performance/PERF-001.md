@@ -457,12 +457,14 @@ by the reviewed WGSRPD crosswalk expansion and note changes in PR #175 (`51f7884
   reported `initial.ms` and `workload[].ms` are diagnostic time-to-settled-quiet traces, not browser
   FCP/LCP or frame render latency.
 - **Occurrence map stubbing vs. live probe:** Inside Playwright, `browser.mjs` intercepts
-  `/occurrence-map/cache` (`GET` and `POST`, returning fixed `48GBK` / `Ocimum basilicum` metadata)
-  and `/occurrence-map/tiles/*` + cross-origin basemap tiles (returning 1x1 PNGs) so lazy loading and
+  `/occurrence-map/grid` (`GET` empty, `POST` returning a fixed small grid; before
+  MAPS-DISTRIBUTION-002 this stubbed the retired cache and raster tile routes) and cross-origin
+  basemap tiles (returning 1x1 PNGs) so lazy loading and
   Leaflet mounting/cleanup run deterministically. To cover live provider reachability separately
   without folding network latency into local timings, `measure.py live-occurrence` (run at the end of
   `measure.py run` unless `--skip-live-occurrence` is passed) probes
-  `/api/v1/botanical-identities/{id}/occurrence-map/summary` directly.
+  `/api/v1/botanical-identities/{id}/occurrence-map/grid?include_cells=false` directly (a local read
+  of the saved grid summary since MAPS-DISTRIBUTION-002).
 - **Lazy-chunk recovery semantics:** `verify-chunk-recovery.mjs` rewrites `SeedLotScreen-*.js` to
   nonexistent `/assets/PERF-review-stale-chunk.js`. Nginx returns the SPA `200 text/html` fallback,
   Chromium rejects dynamic module evaluation, and `WorkspaceBoundary` (`workspaceChunk.ts`) displays

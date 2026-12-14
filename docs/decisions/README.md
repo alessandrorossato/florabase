@@ -26,3 +26,4 @@
 - [ADR 0022: Automatic enrichment from a source registry](0022-automatic-enrichment-sources.md)
 - [ADR 0023: Previewed cascade deletion](0023-previewed-cascade-deletion.md)
 - [ADR 0024: Online enrichment sources behind one owner switch](0024-online-enrichment-sources.md)
+- [ADR 0025: Stored regional species distribution density grid](0025-species-distribution-density-grid.md)

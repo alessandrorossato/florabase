@@ -217,8 +217,9 @@ deferrals (`sqlalchemy >=2.1,<2.2`, `react`/`react-dom`/`@types/react* >=19.3.0`
   ESLint/oxc/rolldown/postcss/minimatch/brace-expansion/source-map-js toolchain.
 - **ESLint & test updates:** `typescript-eslint` 8.74.0 `strictTypeChecked` enables
   `@typescript-eslint/no-unsafe-class-instance-assignment`, which flagged 14 `{ ... } as Coords`
-  literals in `frontend/src/occurrence-map/EvidenceTiles.test.ts`; replaced with a `tileCoords(x, y, z)`
-  helper constructing real Leaflet `new Point(x, y)` instances. `@testing-library/user-event`
+  literals in the former `frontend/src/occurrence-map/EvidenceTiles.test.ts`; replaced with a
+  `tileCoords(x, y, z)` helper constructing real Leaflet `new Point(x, y)` instances (historical:
+  that file was retired with the raster tiles in MAPS-DISTRIBUTION-002). `@testing-library/user-event`
   14.6.14 preserves typed valid floating-point strings on `<input type="number">` instead of
   coercing via `Number()`, so two existing test expectations were updated to the exact typed strings
   (`"0.0000000001"` in `frontend/src/harvests/HarvestScreen.test.tsx` and `"13.350000"` in

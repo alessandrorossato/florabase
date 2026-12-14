@@ -9,6 +9,14 @@ to know.
 
 ### Added
 
+- **Saved species distribution grid (`MAPS-DISTRIBUTION-002`):** **Species distribution** now
+  draws a regional density grid saved in PostgreSQL per GBIF taxon (migration `20261214_0061`,
+  [ADR 0025](docs/decisions/0025-species-distribution-density-grid.md)). The owner loads or
+  refreshes it explicitly (at most six GBIF requests, only while **Online sources** is on); opening
+  the map never contacts GBIF. Five colour classes follow the light, dark and print themes; zoom
+  stops at level 6. The GBIF raster tile proxy, its summary endpoint and the on-disk tile cache are
+  removed: upgrading deletes the old cache rows and files, and existing maps need one **Load from
+  GBIF** to appear again.
 - **Post-1.0 SemVer & automated version bump (`RELEASE-SEMVER-001`):** release tooling now accepts
   and orders `MAJOR.MINOR.PATCH(-rc.N)?` versions after `1.0.0` (while keeping `0.1.0-beta.N`
   valid), cross-checks `mobile/package.json` alongside the other synchronized version files, and
@@ -69,6 +77,10 @@ to know.
 
 ### Upgrade notes
 
+- **Species distribution grids (`MAPS-DISTRIBUTION-002`):** migration `20261214_0061` adds
+  `occurrence_density_grids` and deletes the retired GBIF occurrence summary cache rows; the deploy
+  step and backend startup remove the old `occurrence-cache-v1` tile files from the media volume.
+  Previously viewed species maps show no grid until the owner presses **Load from GBIF** again.
 - **Local Kew WCVP index rebuild (`BOTANY-003`):** to store `geographic_area`,
   `lifeform_description`, and `climate_description`, the local WCVP SQLite index layout is bumped
   (no PostgreSQL records change). Rebuilding a prior index of the same release preserves its

@@ -20,6 +20,7 @@ from florabase.core.cors import NativeAppCorsMiddleware
 from florabase.core.logging import configure_logging
 from florabase.core.request_id import RequestIdMiddleware, UnhandledErrorMiddleware
 from florabase.enrichment_sources.service import shutdown_online_worker
+from florabase.external_botany.legacy_cleanup import cleanup_legacy_tile_cache
 from florabase.reference_setup.runner import ReferenceSetupCoordinator
 
 logger = logging.getLogger(__name__)
@@ -31,6 +32,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     settings = settings_provider()
     configure_logging(settings)
     AttachmentStorage.from_settings(settings)
+    cleanup_legacy_tile_cache(settings.attachment_storage_root)
     if settings.demo_readonly:
         verify_demo_marker(settings.attachment_storage_root)
         logger.warning(DEMO_STARTUP_WARNING)
