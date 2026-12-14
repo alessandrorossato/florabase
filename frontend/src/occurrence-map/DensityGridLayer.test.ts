@@ -81,3 +81,56 @@ test("draws one batched fill per class in theme colours and redraws on theme cha
     document.documentElement.removeAttribute("data-appearance");
   });
 });
+
+test("redraws when the system colour scheme changes and stops listening once removed", () => {
+  const fills: string[] = [];
+  const context = {
+    fillStyle: "",
+    setTransform: vi.fn(),
+    clearRect: vi.fn(),
+    beginPath: vi.fn(),
+    rect: vi.fn(),
+    fill: vi.fn(() => fills.push(context.fillStyle)),
+  };
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+    context as never,
+  );
+  const listeners = new Set<() => void>();
+  const query = {
+    addEventListener: vi.fn((_: string, listener: () => void) =>
+      listeners.add(listener),
+    ),
+    removeEventListener: vi.fn((_: string, listener: () => void) =>
+      listeners.delete(listener),
+    ),
+  };
+  const matchMedia = vi.fn(() => query);
+  vi.stubGlobal("matchMedia", matchMedia);
+  document.documentElement.style.setProperty("--occurrence-density-2", "#222");
+  const container = document.createElement("div");
+  Object.defineProperties(container, {
+    clientWidth: { value: 512 },
+    clientHeight: { value: 512 },
+  });
+  document.body.append(container);
+  const map = createMap(container, { zoomAnimation: false }).setView([0, 0], 1);
+  map.createPane("occurrence-grid");
+  const layer = new DensityGridLayer({
+    resolution: 512,
+    cells: { "2": [0] },
+  }).addTo(map);
+
+  expect(matchMedia).toHaveBeenCalledWith("(prefers-color-scheme: dark)");
+  expect(listeners.size).toBe(1);
+  fills.length = 0;
+  document.documentElement.style.setProperty("--occurrence-density-2", "#999");
+  listeners.forEach((listener) => {
+    listener();
+  });
+  expect(fills).toEqual(["#999"]);
+
+  layer.remove();
+  expect(listeners.size).toBe(0);
+  map.remove();
+  vi.unstubAllGlobals();
+});

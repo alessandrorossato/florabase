@@ -32,6 +32,7 @@ export function cellRect(
 export class DensityGridLayer extends Layer {
   private canvas?: HTMLCanvasElement;
   private observer?: MutationObserver;
+  private colorScheme?: MediaQueryList;
   constructor(private grid: DensityGrid) {
     super({ pane: "occurrence-grid" });
   }
@@ -54,6 +55,9 @@ export class DensityGridLayer extends Layer {
       attributes: true,
       attributeFilter: ["data-appearance", "data-palette"],
     });
+    // The system appearance resolves the density tokens without touching data-appearance.
+    this.colorScheme = window.matchMedia("(prefers-color-scheme: dark)");
+    this.colorScheme.addEventListener("change", this.redraw);
     this.redraw();
     return this;
   }
@@ -61,6 +65,8 @@ export class DensityGridLayer extends Layer {
     map.off("move zoomend resize viewreset", this.redraw);
     map.off("zoomstart", this.clear);
     this.observer?.disconnect();
+    this.colorScheme?.removeEventListener("change", this.redraw);
+    this.colorScheme = undefined;
     this.canvas?.remove();
     this.canvas = undefined;
     return this;
