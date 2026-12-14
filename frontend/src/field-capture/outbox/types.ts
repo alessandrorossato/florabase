@@ -78,7 +78,9 @@ export type OutboxEntry = CaptureOutboxEntry | DraftOutboxEntry;
 export type CachedReferenceIdentity = Pick<
   BotanicalIdentityResponse,
   "id" | "scientific_name" | "cultivar_name" | "common_name" | "display_label"
->;
+> & {
+  common_names?: BotanicalIdentityResponse["common_names"];
+};
 
 export type CachedReferenceLocation = Pick<
   LocationResponse,

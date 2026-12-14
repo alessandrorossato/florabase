@@ -164,9 +164,7 @@ it("confirms a smaller current amount with explicit Location selection", async (
   await userEvent.type(screen.getByLabelText("Remaining now amount"), "8");
   await userEvent.click(screen.getByLabelText("Storage Location"));
   await userEvent.click(
-    within(
-      screen.getByRole("option", { name: "Fridge → Long seed drawer" }),
-    ).getByRole("button"),
+    screen.getByRole("option", { name: "Fridge → Long seed drawer" }),
   );
   await userEvent.click(
     screen.getByRole("button", { name: "Track stored material" }),

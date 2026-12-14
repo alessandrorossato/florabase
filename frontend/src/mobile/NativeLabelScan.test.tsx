@@ -257,7 +257,7 @@ test("after a scan: Move… records a dated move and closes the sheet", async ()
     await within(dialog).findByRole("combobox", { name: "Target Location" }),
   );
   await user.click(
-    within(dialog).getByRole("button", { name: "Greenhouse → Bench" }),
+    within(dialog).getByRole("option", { name: "Greenhouse → Bench" }),
   );
   await user.click(
     within(dialog).getByRole("button", { name: "Preview move" }),

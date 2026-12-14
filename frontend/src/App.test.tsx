@@ -1640,7 +1640,7 @@ test("structured native ranges distinguish paths and support add and remove with
   ).toBeInTheDocument();
 
   await user.click(
-    screen.getByRole("button", {
+    screen.getByRole("option", {
       name: "Georgia — World → North America → United States → Georgia",
     }),
   );
@@ -2239,9 +2239,7 @@ test("location hierarchy renders paths and supports keyboard selection", async (
   expect(
     within(parentOptions).queryByRole("option", { name: /Drawer A/ }),
   ).not.toBeInTheDocument();
-  await user.click(
-    within(screen.getByRole("option", { name: "House" })).getByRole("button"),
-  );
+  await user.click(screen.getByRole("option", { name: "House" }));
   await user.click(screen.getByRole("button", { name: "Cancel" }));
   await answerDiscard(user, "discard");
   await user.click(
@@ -2576,9 +2574,7 @@ test("location rename reparent retire and reactivate use hierarchy-aware control
   });
   await user.clear(parentPicker);
   await user.type(parentPicker, "Garden");
-  await user.click(
-    within(screen.getByRole("option", { name: "Garden" })).getByRole("button"),
-  );
+  await user.click(screen.getByRole("option", { name: "Garden" }));
   await user.click(screen.getByRole("checkbox", { name: "Sowings" }));
   await user.click(screen.getByRole("button", { name: "Save location" }));
   expect(
@@ -3107,6 +3103,7 @@ test("UX-005 create and edit dialogs remain open under the production StrictMode
   expect(
     screen.getByRole("dialog", { name: "Edit location" }),
   ).toBeInTheDocument();
+  await user.keyboard("{ArrowDown}");
   await user.keyboard("{Escape}");
   expect(
     screen.getByRole("combobox", { name: "Parent location" }),
@@ -4150,9 +4147,7 @@ test("Location parent search cannot silently reparent to root and explicit root 
   expect(updates).toBe(0);
   await user.clear(picker);
   await user.click(
-    within(
-      screen.getByRole("option", { name: "No parent (root location)" }),
-    ).getByRole("button"),
+    screen.getByRole("option", { name: "No parent (root location)" }),
   );
   expect(document.querySelector('input[name="parent_id"]')).toHaveValue("");
   await user.click(screen.getByRole("button", { name: "Save location" }));

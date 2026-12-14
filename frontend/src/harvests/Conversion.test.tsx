@@ -318,14 +318,14 @@ it("allows explicit identity and target Location choices for a Plant group", asy
   await user.clear(identity);
   await user.type(identity, "Offspring");
   await user.click(
-    await screen.findByRole("button", {
+    await screen.findByRole("option", {
       name: "Offspring identity",
     }),
   );
   const location = screen.getByRole("combobox", { name: "Seed lot Location" });
   await user.clear(location);
   await user.type(location, "Drawer");
-  await user.click(await screen.findByRole("button", { name: "Drawer" }));
+  await user.click(await screen.findByRole("option", { name: "Drawer" }));
   await user.type(screen.getByLabelText("Seed lot quantity amount"), "3");
   await user.click(screen.getByRole("button", { name: "Create Seed lot" }));
   await waitFor(() => {

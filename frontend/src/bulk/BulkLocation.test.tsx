@@ -128,7 +128,7 @@ async function openMove() {
     await within(dialog).findByRole("combobox", { name: "Target Location" }),
   );
   await user.click(
-    await within(dialog).findByRole("button", {
+    await within(dialog).findByRole("option", {
       name: "Greenhouse → Bench",
     }),
   );
@@ -507,7 +507,7 @@ test("target changes invalidate a successful preview and require a new server pr
   });
   await user.clear(chooser);
   await user.click(
-    await within(dialog).findByRole("button", { name: "Outdoor → Terrace" }),
+    await within(dialog).findByRole("option", { name: "Outdoor → Terrace" }),
   );
   expect(
     within(dialog).getByRole("button", { name: "Apply move" }),

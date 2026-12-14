@@ -423,9 +423,13 @@ input:is([type="checkbox"], [type="radio"]) {
 .task-dialog::backdrop {
   background: var(--overlay-backdrop);
 }
-.task-dialog :is(h3, h4),
+.task-dialog h3 {
+  font: var(--type-h3);
+  letter-spacing: var(--tracking-heading);
+}
+.task-dialog h4,
 .task-dialog legend {
-  font: var(--type-h2);
+  font: var(--type-strong);
   letter-spacing: normal;
 }
 .task-dialog .field {
@@ -484,14 +488,18 @@ input:is([type="checkbox"], [type="radio"]) {
   border-top: 1px solid var(--border);
   margin: var(--space-1) 0;
 }
-.reference-menu li button,
+.reference-menu [role="option"],
 .reference-create {
   color: var(--text);
   background: var(--surface);
   font: var(--type-body);
 }
-.reference-menu li button:is(:hover, .is-active) {
+.reference-menu [role="option"]:is(:hover, .is-active) {
   background: var(--primary-subtle);
+}
+.reference-choice-context {
+  color: var(--text-muted);
+  font: var(--type-small);
 }
 .reference-create {
   color: var(--primary);
@@ -665,9 +673,6 @@ main > .card form > button {
   padding: 0;
   border: 0;
   background: transparent;
-}
-.task-dialog .form-section legend {
-  font: var(--type-h3);
 }
 .task-dialog .supplier-form > h4 {
   grid-column: 1 / -1;

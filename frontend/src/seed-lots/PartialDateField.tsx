@@ -141,6 +141,11 @@ export function PartialDateField({
   const helpId = `${id}-precision-help`;
   const problemId = `${id}-problem`;
   const bounds = { year: 9999, month: 12, day: 31 };
+  const partLabel: Record<Part, string> = {
+    year: t("partialDateField.year"),
+    month: t("partialDateField.month"),
+    day: t("partialDateField.day"),
+  };
   return (
     <fieldset className="partial-date partial-date--stacked">
       <legend>{label}</legend>
@@ -149,9 +154,7 @@ export function PartialDateField({
           htmlFor={`${id}-precision`}
           className={hidePrecisionLabel ? "sr-only" : undefined}
         >
-          {hidePrecisionLabel
-            ? t("partialDateField.labelPrecision", { label })
-            : t("partialDateField.precision")}
+          {t("partialDateField.labelPrecision", { label })}
         </label>
         <select
           aria-describedby={showHelp ? helpId : undefined}
@@ -188,7 +191,7 @@ export function PartialDateField({
           {neededParts[draft.precision].map((part) => (
             <div className="field" key={part}>
               <FieldLabel htmlFor={`${id}-${part}`} required>
-                {part[0].toUpperCase() + part.slice(1)}
+                {partLabel[part]}
               </FieldLabel>
               <input
                 id={`${id}-${part}`}

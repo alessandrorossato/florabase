@@ -380,7 +380,7 @@ describe("Atomic Harvest form", () => {
     });
     await user.click(picker);
     await user.click(
-      await screen.findByRole("button", { name: /Okra Burgundy/ }),
+      await screen.findByRole("option", { name: /Okra Burgundy/ }),
     );
     await user.click(
       screen.getByRole("button", { name: /Record Harvest|Save harvest/ }),

@@ -557,18 +557,9 @@
   min-width: 0;
 }
 .location-parent-field .reference-picker,
-.location-parent-field .reference-control,
-.location-parent-field .reference-menu {
+.location-parent-field .reference-control {
   min-width: 0;
   max-width: 100%;
-}
-.location-parent-field .reference-menu {
-  width: 100%;
-  box-sizing: border-box;
-}
-.location-parent-field .reference-menu button {
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 @media (max-width: 48rem) {
   .app-content .stored-material-directory .stored-directory-actions {

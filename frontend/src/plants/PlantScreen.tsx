@@ -99,6 +99,7 @@ import {
   listBotanicalIdentities,
   type BotanicalIdentityResponse,
 } from "../botanical-identities/api";
+import { botanicalIdentityChoice } from "../botanical-identities/names";
 import { IdentityCreateDialog } from "../botanical-identities/IdentityCreateDialog";
 import {
   IdentificationCard,
@@ -3154,11 +3155,9 @@ export function PlantScreen({
                         onChange={(value) => {
                           updateForm("botanicalIdentityId", value);
                         }}
-                        choices={references.identities.map((identity) => ({
-                          id: identity.id,
-                          label: identity.display_label,
-                          scientificName: identity.scientific_name,
-                        }))}
+                        choices={references.identities.map((identity) =>
+                          botanicalIdentityChoice(identity),
+                        )}
                         onCreate={(query) => {
                           setIdentityDraft(query);
                         }}
