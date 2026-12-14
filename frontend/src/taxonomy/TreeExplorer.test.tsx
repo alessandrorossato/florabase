@@ -266,9 +266,10 @@ test("large graph DOM and thumbnail work are bounded", async () => {
   expect(initialImages.length).toBeLessThanOrEqual(48);
   const user = userEvent.setup();
   expect(initialImages.length).toBeGreaterThan(0);
-  await user.click(screen.getByText("Branches"));
-  for (let i = 0; i < 4; i++)
+  for (let i = 0; i < 4; i++) {
+    await user.click(screen.getByRole("button", { name: "Branches" }));
     await user.click(screen.getByRole("button", { name: "Expand displayed" }));
+  }
   expect(screen.getByText(/Display limit reached/)).toBeInTheDocument();
   expect(diagram.querySelectorAll(".tree-node").length).toBeLessThanOrEqual(
     240,
@@ -331,7 +332,7 @@ test("pointer drag, pinch, wheel and fit use the camera without selecting a node
   expect(world?.getAttribute("style")).toBe(before);
 });
 
-test("Branches popover closes on outside tap, Escape, and phone Back with focus return", async () => {
+test("Branches popover closes on outside tap, Escape, phone Back and actions with focus return", async () => {
   setup();
   const user = userEvent.setup();
   const trigger = screen.getByRole("button", { name: "Branches" });
@@ -376,4 +377,12 @@ test("Branches popover closes on outside tap, Escape, and phone Back with focus 
     screen.queryByRole("button", { name: "Expand displayed" }),
   ).not.toBeInTheDocument();
   expect(trigger).toHaveFocus();
+
+  // Both branch actions close the popover and return focus
+  for (const name of ["Expand displayed", "Collapse all"]) {
+    await user.click(trigger);
+    await user.click(screen.getByRole("button", { name }));
+    expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  }
 });

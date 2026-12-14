@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ActionButton, IconButton } from "../components/Action";
-import { Popover } from "../components/Popover";
+import { OverflowMenu } from "../components/ReferenceUI";
 import type { Identity, Tree } from "./api";
 import type { TaxonomyState } from "./state";
 import { TaxonomyCover } from "./TaxonomyCover";
@@ -124,36 +124,30 @@ export function TreeExplorer({
               : t("treeExplorer.fullscreen")}
           </ActionButton>
         )}
-        <Popover
+        <OverflowMenu
           label={t("treeExplorer.branches")}
-          triggerClassName="control-action button--quiet tree-branch-controls__trigger"
-          panelClassName="tree-branch-controls__panel"
+          popoverClassName="tree-branch-controls__panel"
         >
-          {({ close }) => (
-            <>
-              <ActionButton
-                variant="quiet"
-                onClick={() => {
-                  setOpened(new Set(layout.nodes.map((node) => node.id)));
-                  setClosed(new Set());
-                }}
-              >
-                {t("treeExplorer.expandDisplayed")}
-              </ActionButton>
-              <ActionButton
-                variant="quiet"
-                onClick={() => {
-                  setOpened(new Set());
-                  setClosed(new Set(index.nodes.keys()));
-                  close(true);
-                }}
-              >
-                {t("treeExplorer.collapseAll")}
-              </ActionButton>
-              <p>{t("treeExplorer.expandProgressivelyWithinThe240")}</p>
-            </>
-          )}
-        </Popover>
+          <ActionButton
+            variant="quiet"
+            onClick={() => {
+              setOpened(new Set(layout.nodes.map((node) => node.id)));
+              setClosed(new Set());
+            }}
+          >
+            {t("treeExplorer.expandDisplayed")}
+          </ActionButton>
+          <ActionButton
+            variant="quiet"
+            onClick={() => {
+              setOpened(new Set());
+              setClosed(new Set(index.nodes.keys()));
+            }}
+          >
+            {t("treeExplorer.collapseAll")}
+          </ActionButton>
+          <p>{t("treeExplorer.expandProgressivelyWithinThe240")}</p>
+        </OverflowMenu>
         <ActionButton
           variant="quiet"
           disabled={!state.taxon || !index.nodes.has(state.taxon)}

@@ -48,11 +48,10 @@
   font: var(--type-small);
   padding-inline: var(--space-2);
 }
-.tree-branch-controls__trigger {
-  color: var(--primary);
-}
-.tree-branch-controls__panel {
-  width: min(30rem, calc(100vw - 2rem));
+.overflow-popover.tree-branch-controls__panel {
+  width: min(30rem, calc(100vw - 1.5rem));
+  max-width: none;
+  padding: var(--space-3);
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-3);
@@ -258,7 +257,7 @@
   .tree-camera-help {
     display: none;
   }
-  .tree-branch-controls__panel {
+  .overflow-popover.tree-branch-controls__panel {
     grid-template-columns: minmax(0, 1fr);
     max-height: 22rem;
     overflow: auto;

@@ -1750,6 +1750,20 @@ button:disabled {
   margin: 0;
   flex: none;
 }
+/* Multi-line labels keep the box on the first line instead of centring it on the block. */
+.checkbox-field {
+  align-items: flex-start;
+}
+.checkbox-field input[type="checkbox"] {
+  margin-top: calc((1lh - 1.1rem) / 2);
+}
+@media (max-width: 48rem) {
+  .checkbox-label,
+  .checkbox-field {
+    /* 2.75rem touch row for a single line; multi-line rows grow evenly. */
+    padding-block: calc((2.75rem - 1lh) / 2);
+  }
+}
 .quantity-field small {
   display: block;
   margin-top: 0.45rem;
