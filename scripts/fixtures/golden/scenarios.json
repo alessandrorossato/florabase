@@ -74,10 +74,10 @@
           "provenance.without_coordinates": 1
         },
         "baseline": {
-          "schema_revision": "20261213_0060",
+          "schema_revision": "20261214_0061",
           "volume": 12,
           "plan_sha256": "5afd6ffe46fce10ac62b1ef1233c9944d8c206bef9d407ce4396b5e6ce64b0d7",
-          "canonical_sha256": "4c989f9280eeeae83ed67b29b3fa914bca6ce3f81bd52f03a66f69e9ab3610e3",
+          "canonical_sha256": "54dacae6e907faa8373bd370ef52abe5a618ebdb298528fe7793dab62f8a07a2",
           "media_files": 3,
           "media_sha256": "d3583210516d857e6f7c8c8c78a2c3e051d8fe31d001bb0f420c226bc5b39f6e",
           "scenario_keys_sha256": "e7d0d666d58604b23a8d3a8d8cd661b839265743501ad742225c3998a9ec7ffa",
@@ -229,6 +229,10 @@
             "native_range_revisions": {
               "rows": 1,
               "sha256": "c1a1d8f2d67be6a2802dddb288e40c5120154433821fd6890928023485e65efc"
+            },
+            "occurrence_density_grids": {
+              "rows": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
             },
             "operation_receipts": {
               "rows": 8,
@@ -438,10 +442,10 @@
           "taxonomy.unresolved": 84
         },
         "baseline": {
-          "schema_revision": "20261213_0060",
+          "schema_revision": "20261214_0061",
           "volume": 420,
           "plan_sha256": "8a1da67623c1f9c77071cf39e9bd0346a72483fa2a71cf5f1438877eb81c8c3f",
-          "canonical_sha256": "fabd9a30144799eddc3400ae2dfba8cc23371372808782002b10a6ba78968baa",
+          "canonical_sha256": "ecaaa978a3c587502d2c33e96d6e185b7361d63531908246a8586ece5879dd5b",
           "media_files": 34,
           "media_sha256": "50894e8a2283bf88349875824e1d3615d70d15be2ff43f708038c72a715afb93",
           "scenario_keys_sha256": "f72fe62a3ec0bc139a4f6d18ba730e5218467d8a8fc98699214b38cfc5001971",
@@ -593,6 +597,10 @@
             "native_range_revisions": {
               "rows": 28,
               "sha256": "b2887cdc2edb6b9fdc73b4952d2e4a6ecc28cc690d665ba4b80a9bec7fd4adce"
+            },
+            "occurrence_density_grids": {
+              "rows": 0,
+              "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
             },
             "operation_receipts": {
               "rows": 653,

@@ -281,11 +281,13 @@
         "backend/tests/test_external_botany_api.py",
         "backend/tests/test_external_botany_provider.py",
         "backend/tests/test_external_botany_service.py",
-        "backend/tests/test_occurrence_cache.py"
+        "backend/tests/test_mvt_decoder.py",
+        "backend/tests/test_occurrence_grid.py"
       ],
       "integration": [
         "backend/tests/integration/test_external_botany_api.py",
-        "backend/tests/integration/test_external_botany_migration.py"
+        "backend/tests/integration/test_external_botany_migration.py",
+        "backend/tests/integration/test_occurrence_grid_migration.py"
       ],
       "frontend": [],
       "affects": [

@@ -2,6 +2,48 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), and milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-14 — Saved species distribution density grid (`MAPS-DISTRIBUTION-002`, `feat/maps-distribution-002`)
+
+- On `origin/main` `b4d0591a`. Phase 1 design note
+  ([`design/maps-distribution-002/README.md`](design/maps-distribution-002/README.md), rulings
+  R1–R11) and [ADR 0025](decisions/0025-species-distribution-density-grid.md); Phase 2 started by
+  `neon-maps-distribution-002` and completed by writer `claude-maps-distribution-002`.
+- **Backend:** migration `20261214_0061` adds `occurrence_density_grids` (one row per GBIF taxon)
+  and deletes legacy `occurrence-v1:` provider cache rows; the deploy step and startup remove known
+  `occurrence-cache-v1` PNG files without following symlinks. A pure-Python MVT decoder and grid
+  builder turn two count queries plus four `z=1` square tiles into an `R=512` grid (2×2 coarsening
+  above 30,000 cells, 256 KiB cap). GBIF's exact `400 Tile is missing the expected layer:
+  occurrence` body and `204` count as empty quadrants (both tested); any other `400` is an error.
+  `GET|POST|DELETE /occurrence-map/grid` replace the summary, cache and tile routes (now `404`);
+  `POST` is owner/CSRF, `409 online_sources_disabled` while Online sources is off, `403` in demo
+  mode. Link replacement, refresh and unlink prune unreferenced grids; the link upsert now uses
+  `populate_existing` so a replaced link is not read stale from the identity map.
+- **Frontend:** `DensityGridLayer` canvas layer (five `--occurrence-density-*` tokens for light,
+  dark, print and forced colors, zoom capped at 6), discrete legend, live region, and distinct
+  no-link, no-grid, zero-records, offline, stale and error states with owner-only Load, Refresh
+  and confirmed Clear. `EvidenceTiles` and the raster tile wiring are removed.
+- Docs: species distribution, demo mode, user guide, reference concepts, PERF-001 and
+  third-party notices updated; perf stubs and `verification-impact.json` follow the new route;
+  golden pins moved to head `20261214_0061` (empty `occurrence_density_grids` table, new canonical
+  digests). Registered with proposed class `best-effort`.
+- Checks:
+  - Backend `ruff check`, `ruff format --check`, `mypy --strict` (537 files): clean. Backend unit
+    suite `1,802 passed, 4 skipped`, coverage 90.12%.
+  - `./scripts/test-integration.sh` on `test_occurrence_grid_migration.py`,
+    `test_external_botany_api.py`, `product/test_demo_readonly_api.py`,
+    `test_external_botany_migration.py`: passed.
+  - Frontend `tsc -b`, `eslint`, Vitest `218 files / 1,960 passed`.
+  - `make test-verification-impact`, `make doc-links` (491 documents),
+    `python3 scripts/check-features.py` (245 features valid).
+  - `make golden-dataset-check` (`35 passed`) and `make golden-dataset-comprehensive-check`
+    (`29 passed`) after the head `20261214_0061` pin update.
+  - `make check` passed on the final tree (doc-links 491, format, lint, `mypy --strict` +
+    `tsc -b`, `make api-check`, backend unit `1,802 passed` at 90.12%, Vitest `218 files / 1,960
+    passed`).
+- Unresolved: responsive light/dark screenshots at 360, 768 and 1440 px not taken; R11 merge of
+  `feat/ui-polish-009-lists` pending its final tip; canonical FULL verification and delivery are
+  for the batch.
+
 ## 2026-12-13 — Batch 17e integration (`ci/batch-17e`)
 
 - Integrated two reviewed sources on `origin/main` `3cad9755`, in merge order: RELEASE-SEMVER-001

@@ -136,6 +136,7 @@ recommendation and await an explicit ruling.
 | FN-03 | Watering and feeding Journal kinds | Delivered with `CARE-BULK-001` (migration `20261125_0049_event_care_kinds.py`; evidence in [`care-bulk-001.md`](evidence/care-bulk-001.md)) |
 | FN-04 | Searchable pickers for large reference lists | |
 | UI-TOKENS-001 | Resolve undeclared CSS custom properties to semantic tokens, fix Field capture dark-theme contrast, and add a guard test | Registered 2026-12-13 (proposed `best-effort`) |
+| MAPS-DISTRIBUTION-002 | Saved regional GBIF density grid per taxon replacing the raster tile proxy and cache | Registered 2026-12-14 (proposed `best-effort`); [ADR 0025](../decisions/0025-species-distribution-density-grid.md) |
 | FN-07 | PWA installation verified on physical devices | Otherwise labelled experimental |
 | RECORD-DELETE-002 | Previewed cascade deletion of a material record and its dependents, typed confirmation | Registered 2026-12-12 (design approved 2026-12-08); [ADR 0023](../decisions/0023-previewed-cascade-deletion.md) |
 | DOC-06 | Documentation reorganisation and archive | |

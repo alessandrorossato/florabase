@@ -55,13 +55,12 @@ serving requests. When accepted, the backend logs a loud startup warning:
      owner-only Settings destinations (`Account`, `Media`, `Import / Export`), while preserving
      read-only and local client tools (`Theme`, `Labels`, `Data sources`, `Help`, `About`).
 4. **GET route side-effect audit (zero DB writes, zero outbound GBIF calls):**
-   - `external_botany` (`GET /botanical-identities/{id}/external-taxa/search`,
-     `GET /botanical-identities/{id}/occurrence-map/summary`,
-     `GET /botanical-identities/{id}/occurrence-map/tiles/{z}/{x}/{y}.png`): strictly **cache-only**
-     in demo mode. Cached entries are served normally; cache misses return `403`
-     (`demo_external_lookup_disabled`) or `404` (`occurrence_tile_not_cached`) without calling GBIF,
-     inserting `ExternalProviderCache` rows, or writing tile files to disk.
-   - `external_botany` (`GET /external-taxon-link`, `GET /occurrence-map/cache`),
+   - `external_botany` (`GET /botanical-identities/{id}/external-taxa/search`): strictly
+     **cache-only** in demo mode. Cached entries are served normally; cache misses return `403`
+     (`demo_external_lookup_disabled`) without calling GBIF or inserting `ExternalProviderCache`
+     rows. The species distribution grid is only refreshed by an owner `POST`, which demo mode
+     blocks ([ADR 0025](../decisions/0025-species-distribution-density-grid.md)).
+   - `external_botany` (`GET /external-taxon-link`, `GET /occurrence-map/grid`),
      `botanical_identities`, `native_range_enrichment`, `taxonomy`, `media` metadata, and
      `attachments`: pure local DB, local SQLite snapshot, or local original file reads.
    - **Bounded thumbnail derivatives** (`GET /media-assets/{id}/thumbnail`,
@@ -91,7 +90,7 @@ serving requests. When accepted, the backend logs a loud startup warning:
   cache them across visitors. In standard mode (`FLORABASE_DEMO_READONLY=false`), thumbnails retain
   `Cache-Control: private, max-age=86400, must-revalidate` and `Vary: Cookie`.
 - **Non-cacheable endpoints:** `GET /api/v1/auth/session`, `GET /api/v1/system/info`, and
-  `GET /api/v1/botanical-identities/*/occurrence-map/cache` send `no-store`.
+  `GET /api/v1/botanical-identities/*/occurrence-map/grid` send `no-store`.
 - **Rate limiting and periodic resets:** Not implemented inside the application container; per-IP
   rate limiting belongs at the reverse proxy / edge layer today, with dedicated demo security
   hardening, rate limiting, and optional periodic reset tooling planned separately (Batch 17).

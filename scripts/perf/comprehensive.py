@@ -1595,7 +1595,7 @@ def summarize_report(
         "Preliminary source-build rehearsal only; not formal immutable RC-image G-PERF certification.",
         "PostgreSQL data and attachment storage use tmpfs; disk durability and fsync latency are excluded.",
         "browser.mjs route ms includes a 500ms network-quiescence settle wait (time-to-quiet, not paint/render latency).",
-        "browser.mjs stubs /occurrence-map/cache and tiles locally; external provider/tile latency is excluded from browser timings.",
+        "browser.mjs stubs /occurrence-map/grid locally; external provider latency is excluded from browser timings.",
         "Host load and concurrent agent worktrees are shared; timings are host-specific loopback HTTP numbers.",
     ]
     summary["evaluation"] = evaluate_report(summary, pin_mode=summary.get("pin_mode"))
