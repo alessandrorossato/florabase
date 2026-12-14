@@ -118,17 +118,26 @@ test.each([false, true])(
         name: "Start rooting attempt immediately",
       }),
     ).toBeChecked();
-    await user.selectOptions(screen.getByLabelText("Precision"), "year");
+    await user.selectOptions(
+      screen.getByLabelText("Taken or acquired on precision"),
+      "year",
+    );
     await user.clear(screen.getByRole("spinbutton", { name: "Year" }));
     await user.type(screen.getByRole("spinbutton", { name: "Year" }), "2025");
-    await user.selectOptions(screen.getByLabelText("Precision"), "month");
+    await user.selectOptions(
+      screen.getByLabelText("Taken or acquired on precision"),
+      "month",
+    );
     await user.click(screen.getByRole("button", { name: "Save cuttings" }));
     expect(fetch).not.toHaveBeenCalledWith(
       "/api/v1/propagation-attempts/fast-create",
       expect.anything(),
     );
     expect(screen.getByRole("spinbutton", { name: "Month" })).toBeInvalid();
-    await user.selectOptions(screen.getByLabelText("Precision"), "year");
+    await user.selectOptions(
+      screen.getByLabelText("Taken or acquired on precision"),
+      "year",
+    );
     if (override) {
       await user.click(
         screen.getByRole("checkbox", {
@@ -639,7 +648,7 @@ test("MOVE-001 cuttings lots join the shared bulk Move; attempts and inactive lo
     await within(dialog).findByRole("combobox", { name: "Target Location" }),
   );
   await user.click(
-    within(dialog).getByRole("button", { name: "Greenhouse → Bench" }),
+    within(dialog).getByRole("option", { name: "Greenhouse → Bench" }),
   );
   await user.click(
     within(dialog).getByRole("button", { name: "Preview move" }),
@@ -700,7 +709,7 @@ test.each([
       expect(identity).toBeEnabled();
     });
     await user.type(identity, "Rosemary");
-    await user.click(screen.getByRole("button", { name: "Rosemary" }));
+    await user.click(screen.getByRole("option", { name: "Rosemary" }));
     await user.click(screen.getByRole("radio", { name: answer }));
     if (wild)
       await user.type(screen.getByLabelText("Permit reference"), "EXP-1");

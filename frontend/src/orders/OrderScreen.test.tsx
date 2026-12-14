@@ -168,7 +168,7 @@ test("directory exposes exact price, partial date, authoritative count and a hid
     name: "Supplier",
   });
   await user.click(supplierControl);
-  await user.click(within(filters).getByRole("button", { name: "Nursery" }));
+  await user.click(within(filters).getByRole("option", { name: "Nursery" }));
   await waitFor(() => {
     expect(listOrders).toHaveBeenLastCalledWith(
       "ABC",
@@ -323,7 +323,7 @@ test("New Order dropdown clicks stay inside; Escape closes the picker before the
   });
   expect(supplierControl).toHaveAttribute("aria-expanded", "false");
   await user.click(supplierControl);
-  await user.click(within(dialog).getByRole("button", { name: "Nursery" }));
+  await user.click(within(dialog).getByRole("option", { name: "Nursery" }));
   expect(dialog).toBeVisible();
   expect(supplierControl).toHaveValue("Nursery");
 
@@ -638,8 +638,8 @@ test("Supplier filter popup stays anchored, wraps long names, and clears before 
   expect(control).toHaveValue(longName);
   await user.click(control);
   const listbox = within(filters).getByRole("listbox");
-  expect(listbox.closest(".reference-control")).toBeInTheDocument();
-  expect(within(listbox).getByRole("button", { name: longName })).toBeVisible();
+  expect(listbox.closest(".reference-menu")?.parentElement).toBe(filters);
+  expect(within(listbox).getByRole("option", { name: longName })).toBeVisible();
   await user.keyboard("{Escape}");
   expect(within(filters).queryByRole("listbox")).not.toBeInTheDocument();
   expect(filters).toBeVisible();
@@ -712,7 +712,7 @@ test("missing filtered Supplier remains visible as a clearable fallback option",
   expect(control).toHaveValue(label);
   await user.click(control);
   expect(
-    within(filters).getByRole("button", {
+    within(filters).getByRole("option", {
       name: `Unavailable Supplier — ${missing} (unavailable)`,
     }),
   ).toBeVisible();

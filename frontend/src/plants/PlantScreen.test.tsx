@@ -373,7 +373,7 @@ async function chooseReference(
   option: string,
 ) {
   await user.click(screen.getByRole("combobox", { name: label }));
-  await user.click(screen.getByRole("button", { name: new RegExp(option) }));
+  await user.click(screen.getByRole("option", { name: new RegExp(option) }));
 }
 
 async function navigateHistory(
@@ -693,7 +693,7 @@ test("one New disclosure chooses type and supports BotanicalIdentity-only Plant 
   });
   await user.clear(identity);
   await user.type(identity, "Persea");
-  await user.click(screen.getByRole("button", { name: "Persea americana" }));
+  await user.click(screen.getByRole("option", { name: /Persea americana/ }));
   await openFormSection(user, "Lifecycle & notes");
   await user.click(screen.getByRole("button", { name: "Record Plant" }));
   expect(
@@ -1602,7 +1602,7 @@ test("active group extraction is focused, updates exact quantity, opens the Plan
   });
   await user.clear(extractionIdentity);
   await user.type(extractionIdentity, "Persea");
-  await user.click(screen.getByRole("button", { name: "Persea americana" }));
+  await user.click(screen.getByRole("option", { name: /Persea americana/ }));
   await openFormSection(user, "Essentials");
   await clearReference(user, screen.getByLabelText("Current location"));
   await openFormSection(user, "Essentials");
@@ -2058,7 +2058,10 @@ test("explicit Plant transfer records recipient and keeps the historical detail 
   expect(
     screen.getByText(/remain fully available in history/),
   ).toBeInTheDocument();
-  await user.selectOptions(screen.getByLabelText("Precision"), "year");
+  await user.selectOptions(
+    screen.getByLabelText("Transfer date precision"),
+    "year",
+  );
   await user.clear(screen.getByLabelText("Year"));
   await user.type(screen.getByLabelText("Year"), "2026");
   await user.type(screen.getByLabelText("Recipient"), "Community garden");
@@ -2428,7 +2431,10 @@ test("Event creation validates movement, explains side effects and authoritative
     "flowering_onset",
   );
   await user.click(screen.getByRole("radio", { name: "Another date" }));
-  await user.selectOptions(screen.getByLabelText("Precision"), "month");
+  await user.selectOptions(
+    screen.getByLabelText("Occurrence date precision"),
+    "month",
+  );
   await user.clear(screen.getByLabelText("Year"));
   await user.type(screen.getByLabelText("Year"), "2026");
   await user.clear(screen.getByLabelText("Month"));
@@ -2858,7 +2864,7 @@ test("transfer dialog contains keyboard focus and restores the operation trigger
   within(dialog).getByRole("button", { name: "Cancel" }).focus();
   await user.tab();
   expect(
-    within(dialog).getByRole("combobox", { name: "Precision" }),
+    within(dialog).getByRole("combobox", { name: "Transfer date precision" }),
   ).toHaveFocus();
   await user.keyboard("{Escape}");
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -3893,7 +3899,10 @@ test("height measurements are recorded, corrected and plotted without inventing 
   expect(screen.getByRole("alert")).toHaveTextContent(
     "Occurrence date is incomplete: enter a valid year (1–9999)",
   );
-  await user.selectOptions(screen.getByLabelText("Precision"), "month");
+  await user.selectOptions(
+    screen.getByLabelText("Occurrence date precision"),
+    "month",
+  );
   await user.clear(screen.getByLabelText("Year"));
   await user.type(screen.getByLabelText("Year"), "2026");
   await user.click(submit);
@@ -4035,7 +4044,10 @@ test("phenology is recorded stage first, shown once in the Journal and compared 
   expect(within(dialog).getByLabelText(/Approximate date/)).toBeDisabled();
   expect(writes).toHaveLength(0);
   await user.click(screen.getByRole("radio", { name: "Another date" }));
-  await user.selectOptions(screen.getByLabelText("Precision"), "month");
+  await user.selectOptions(
+    screen.getByLabelText("Occurrence date precision"),
+    "month",
+  );
   await user.clear(screen.getByLabelText("Year"));
   await user.type(screen.getByLabelText("Year"), "2026");
   await user.clear(screen.getByLabelText("Month"));

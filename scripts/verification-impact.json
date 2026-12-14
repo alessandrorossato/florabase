@@ -979,7 +979,9 @@
       "integration": [
         "backend/tests/integration/test_quick_add.py"
       ],
-      "frontend": [],
+      "frontend": [
+        "frontend/src/quick-add/NameField.test.tsx"
+      ],
       "affects": [
         "plants-regression",
         "identity-regression",

@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode, type SyntheticEvent } from "react";
 import type { components } from "../../api/schema";
 import type { BotanicalIdentityResponse } from "../../botanical-identities/api";
+import { botanicalIdentityChoice } from "../../botanical-identities/names";
 import {
   FormActions,
   FormSection,
@@ -759,11 +760,7 @@ export function LotFields({
             disabled={disabled || identities.state !== "ready"}
             choices={
               identities.state === "ready"
-                ? identities.value.map((item) => ({
-                    id: item.id,
-                    label: item.display_label,
-                    scientificName: item.scientific_name,
-                  }))
+                ? identities.value.map((item) => botanicalIdentityChoice(item))
                 : []
             }
             onChange={(value) => {

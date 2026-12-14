@@ -11,6 +11,7 @@ import {
   listBotanicalIdentities,
   type BotanicalIdentityResponse,
 } from "../botanical-identities/api";
+import { botanicalIdentityChoice } from "../botanical-identities/names";
 import {
   listLocations,
   locationsForScope,
@@ -327,10 +328,9 @@ export function ConversionDialog({
                     <>
                       <ReferencePicker
                         label={t("conversionDialog.botanicalIdentity")}
-                        choices={choices.identities.map((i) => ({
-                          id: i.id,
-                          label: i.display_label,
-                        }))}
+                        choices={choices.identities.map((i) =>
+                          botanicalIdentityChoice(i),
+                        )}
                         value={identity}
                         onChange={setIdentity}
                         disabled={pending}

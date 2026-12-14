@@ -9,7 +9,9 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 
+import { foldSearchText } from "../botanical-identities/names";
 import { FieldLabel } from "../components/FieldLabel";
 import { FormResetContext } from "../components/formResetContext";
 import { FieldHelp } from "../components/ContextualHelp";
@@ -25,6 +27,7 @@ export interface ReferenceChoice {
   label: string;
   scientificName?: string;
   description?: string;
+  searchTerms?: readonly string[];
   retired?: boolean;
   inactiveLabel?: string;
 }
@@ -40,7 +43,7 @@ export function ReferencePicker({
   createLabel = t("referencePicker.createNew"),
   help,
   placeholder,
-  openOnFocus = true,
+  openOnFocus = false,
   id,
   name,
   describedBy: externalDescription,
@@ -55,7 +58,7 @@ export function ReferencePicker({
   createLabel?: string;
   help?: ReactNode;
   placeholder?: string;
-  /** Keep dialogs from opening a menu merely because they focused this field. */
+  /** Keep dialogs and autofocused fields from opening a menu merely on focus. */
   openOnFocus?: boolean;
   /** Stable input id for validation focus and existing labels. */
   id?: string;
@@ -71,7 +74,14 @@ export function ReferencePicker({
   const retiredId = useId();
   const input = useRef<HTMLInputElement>(null);
   const menu = useRef<HTMLDivElement>(null);
-  const [menuSpace, setMenuSpace] = useState({ above: false, height: 256 });
+  const [portalHost, setPortalHost] = useState<HTMLElement | null>(null);
+  const [menuSpace, setMenuSpace] = useState({
+    above: false,
+    height: 256,
+    left: 8,
+    top: 8,
+    width: 0,
+  });
   const selected = choices.find((choice) => choice.id === value);
   const resetKey = useContext(FormResetContext);
   const [seenResetKey, setSeenResetKey] = useState(resetKey);
@@ -112,54 +122,74 @@ export function ReferencePicker({
     };
   }, [choices, resetKey, value]);
   const matches = useMemo(() => {
-    const normalized = query.trim().toLocaleLowerCase();
-    return choices.filter(
-      (choice) =>
-        (!choice.retired || choice.id === value) &&
-        (!normalized ||
-          `${choice.label} ${choice.description ?? ""}`
-            .toLocaleLowerCase()
-            .includes(normalized)),
-    );
+    const normalized = foldSearchText(query);
+    return choices.filter((choice) => {
+      if (choice.retired && choice.id !== value) return false;
+      if (!normalized) return true;
+      const haystack = foldSearchText(
+        [
+          choice.label,
+          choice.scientificName ?? "",
+          choice.description ?? "",
+          ...(choice.searchTerms ?? []),
+        ].join(" "),
+      );
+      return haystack.includes(normalized);
+    });
   }, [choices, query, value]);
 
-  // Anchor to the control, not its label/help or stretched field grid. Respect clipping panels.
+  // Anchor to the control in viewport coordinates so dialogs never clip the listbox.
   useLayoutEffect(() => {
     if (!open) return;
+    const panel = menu.current;
+    if (
+      panel &&
+      typeof panel.showPopover === "function" &&
+      !panel.matches(":popover-open")
+    ) {
+      panel.showPopover();
+    }
     const place = () => {
       const control = input.current;
       if (!control) return;
       const bounds = control.getBoundingClientRect();
-      let top = 8;
-      let bottom = window.innerHeight - 8;
-      for (
-        let ancestor = control.parentElement;
-        ancestor;
-        ancestor = ancestor.parentElement
-      ) {
-        if (
-          /(auto|scroll|hidden|clip)/.test(getComputedStyle(ancestor).overflowY)
-        ) {
-          const clip = ancestor.getBoundingClientRect();
-          top = Math.max(top, clip.top + ancestor.clientTop);
-          bottom = Math.min(
-            bottom,
-            clip.top + ancestor.clientTop + ancestor.clientHeight,
-          );
-        }
-      }
-      const below = bottom - bounds.bottom - 4;
-      const above = bounds.top - top - 4;
+      const margin = 8;
+      const gap = 4;
+      const viewportHeight =
+        window.visualViewport?.height ?? window.innerHeight;
+      const viewportWidth = window.visualViewport?.width ?? window.innerWidth;
+      const below = viewportHeight - margin - bounds.bottom - gap;
+      const above = bounds.top - margin - gap;
+      const measuredHeight = menu.current?.scrollHeight ?? 0;
       const desiredHeight = Math.min(
         256,
-        (menu.current?.scrollHeight ?? 254) + 2,
+        (measuredHeight > 0 ? measuredHeight : 254) + 2,
       );
       const useAbove = below < desiredHeight && above > below;
-      const height = Math.max(0, useAbove ? above : below);
+      const height = Math.max(0, Math.min(256, useAbove ? above : below));
+      const renderedHeight = Math.min(
+        height,
+        (measuredHeight > 0 ? measuredHeight : height) + 2,
+      );
+      const width = Math.min(
+        bounds.width,
+        Math.max(0, viewportWidth - margin * 2),
+      );
+      const left = Math.max(
+        margin,
+        Math.min(bounds.left, viewportWidth - width - margin),
+      );
+      const top = useAbove
+        ? Math.max(margin, bounds.top - gap - renderedHeight)
+        : bounds.bottom + gap;
       setMenuSpace((current) =>
-        current.above === useAbove && current.height === height
+        current.above === useAbove &&
+        current.height === height &&
+        current.left === left &&
+        current.top === top &&
+        current.width === width
           ? current
-          : { above: useAbove, height },
+          : { above: useAbove, height, left, top, width },
       );
     };
     place();
@@ -168,20 +198,33 @@ export function ReferencePicker({
         ? undefined
         : new ResizeObserver(place);
     if (input.current) observer?.observe(input.current);
-    if (menu.current) observer?.observe(menu.current);
+    if (panel) observer?.observe(panel);
     window.addEventListener("resize", place);
     window.addEventListener("scroll", place, true);
+    window.visualViewport?.addEventListener("resize", place);
+    window.visualViewport?.addEventListener("scroll", place);
     return () => {
       observer?.disconnect();
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
+      window.visualViewport?.removeEventListener("resize", place);
+      window.visualViewport?.removeEventListener("scroll", place);
+      if (
+        panel &&
+        typeof panel.hidePopover === "function" &&
+        panel.matches(":popover-open")
+      ) {
+        panel.hidePopover();
+      }
     };
-  }, [open]);
+  }, [open, matches.length]);
 
   useLayoutEffect(() => {
     if (!open) return;
     const panel = menu.current;
-    const option = panel?.querySelector<HTMLElement>("button.is-active");
+    const option = panel?.querySelector<HTMLElement>(
+      '[role="option"].is-active',
+    );
     if (!panel || !option) return;
     const bounds = option.getBoundingClientRect();
     const viewport = panel.getBoundingClientRect();
@@ -189,6 +232,11 @@ export function ReferencePicker({
     else if (bounds.bottom > viewport.bottom)
       panel.scrollTop += bounds.bottom - viewport.bottom;
   }, [open, activeIndex]);
+
+  function openMenu() {
+    setPortalHost(input.current?.closest("dialog") ?? document.body);
+    setOpen(true);
+  }
 
   function closeMenu(refocus = false) {
     if (refocus && input.current && document.activeElement !== input.current) {
@@ -203,8 +251,8 @@ export function ReferencePicker({
 
   useDismissable({
     open,
-    containerRef: root,
-    triggerRef: input,
+    containerRef: menu,
+    triggerRef: root,
     onClose: (reason) => {
       closeMenu(reason === "escape");
     },
@@ -221,8 +269,14 @@ export function ReferencePicker({
   function keyboard(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === "ArrowDown") {
       event.preventDefault();
-      setOpen(true);
-      setActiveIndex((index) => Math.min(index + 1, matches.length - 1));
+      if (!open) {
+        openMenu();
+        setActiveIndex(0);
+      } else {
+        setActiveIndex((index) =>
+          Math.min(index + 1, Math.max(matches.length - 1, 0)),
+        );
+      }
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
       setActiveIndex((index) => Math.max(index - 1, 0));
@@ -236,12 +290,23 @@ export function ReferencePicker({
     }
   }
 
+  const supportsPopover =
+    typeof HTMLElement !== "undefined" &&
+    typeof HTMLElement.prototype.showPopover === "function";
+
   return (
     <div
       ref={root}
       className="field reference-picker"
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) closeMenu();
+        const next = event.relatedTarget;
+        if (
+          next instanceof Node &&
+          (event.currentTarget.contains(next) || menu.current?.contains(next))
+        ) {
+          return;
+        }
+        closeMenu();
       }}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || event.target === input.current) return;
@@ -285,85 +350,112 @@ export function ReferencePicker({
               suppressFocusOpen.current = false;
               return;
             }
-            if (openOnFocus) setOpen(true);
+            if (openOnFocus) openMenu();
           }}
           onClick={() => {
-            setOpen(true);
+            openMenu();
           }}
           onChange={(event) => {
             typing.current = true;
             setQuery(event.currentTarget.value);
             onChange("");
             setActiveIndex(0);
-            setOpen(true);
+            openMenu();
           }}
           onKeyDown={keyboard}
         />
-        {open && (
-          <div
-            className="reference-menu"
-            ref={menu}
-            data-placement={menuSpace.above ? "above" : "below"}
-            style={{ maxHeight: `min(16rem, ${String(menuSpace.height)}px)` }}
-          >
-            <ul id={listId} role="listbox">
-              {matches.map((choice, index) => (
-                <li
-                  id={`${listId}-${choice.id}`}
-                  role="option"
-                  aria-selected={choice.id === value}
-                  key={choice.id}
-                >
-                  <button
-                    type="button"
+        {open &&
+          portalHost &&
+          createPortal(
+            <div
+              className="reference-menu"
+              ref={menu}
+              popover={supportsPopover ? "manual" : undefined}
+              data-placement={menuSpace.above ? "above" : "below"}
+              style={{
+                left: `${String(menuSpace.left)}px`,
+                top: `${String(menuSpace.top)}px`,
+                width: menuSpace.width
+                  ? `${String(menuSpace.width)}px`
+                  : undefined,
+                maxHeight: `min(16rem, ${String(menuSpace.height)}px)`,
+              }}
+              onBlur={(event) => {
+                const next = event.relatedTarget;
+                if (
+                  next instanceof Node &&
+                  (event.currentTarget.contains(next) ||
+                    root.current?.contains(next))
+                ) {
+                  return;
+                }
+                closeMenu();
+              }}
+              onKeyDown={(event) => {
+                if (event.key !== "Escape") return;
+                event.preventDefault();
+                event.stopPropagation();
+                closeMenu(true);
+              }}
+            >
+              <ul id={listId} role="listbox">
+                {matches.map((choice, index) => (
+                  <li
+                    id={`${listId}-${choice.id}`}
+                    role="option"
+                    aria-selected={choice.id === value}
                     className={index === activeIndex ? "is-active" : undefined}
+                    key={choice.id}
                     onMouseDown={(event) => {
                       event.preventDefault();
+                    }}
+                    onMouseEnter={() => {
+                      setActiveIndex(index);
                     }}
                     onClick={() => {
                       choose(choice);
                     }}
                   >
-                    <span>
+                    <span className="reference-choice-label">
                       <BotanicalName
                         label={choice.label}
                         scientificName={choice.scientificName}
                       />
+                      {choice.retired
+                        ? ` (${choice.inactiveLabel ?? t("referencePicker.retired")})`
+                        : ""}
                     </span>
                     {choice.description && (
                       <small className="reference-choice-context">
                         {choice.description}
                       </small>
                     )}
-                    {choice.retired
-                      ? ` (${choice.inactiveLabel ?? t("referencePicker.retired")})`
-                      : ""}
-                  </button>
-                </li>
-              ))}
-            </ul>
-            {matches.length === 0 && (
-              <p>{t("referencePicker.noMatchingReferences")}</p>
-            )}
-            {onCreate && (
-              <button
-                type="button"
-                className="reference-create"
-                onMouseDown={(event) => {
-                  event.preventDefault();
-                }}
-                onClick={() => {
-                  setOpen(false);
-                  onCreate(query.trim());
-                }}
-              >
-                {query.trim()
-                  ? `${createLabel} “${query.trim()}”`
-                  : createLabel}
-              </button>
-            )}
-          </div>
-        )}
+                  </li>
+                ))}
+              </ul>
+              {matches.length === 0 && (
+                <p>{t("referencePicker.noMatchingReferences")}</p>
+              )}
+              {onCreate && (
+                <button
+                  type="button"
+                  className="reference-create"
+                  onMouseDown={(event) => {
+                    event.preventDefault();
+                  }}
+                  onClick={() => {
+                    setOpen(false);
+                    onCreate(query.trim());
+                  }}
+                >
+                  {query.trim()
+                    ? `${createLabel} “${query.trim()}”`
+                    : createLabel}
+                </button>
+              )}
+            </div>,
+            portalHost,
+          )}
       </div>
       {help && <FieldHelp id={helpId}>{help}</FieldHelp>}
       {selected?.retired && (

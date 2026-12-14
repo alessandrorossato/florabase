@@ -290,29 +290,9 @@
   }
 }
 
-/* The Supplier filter popup stays inside its control and wraps long names. */
+/* The Supplier filter control stays inside its column. */
 .app-content .orders-workspace .order-supplier-filter {
   min-width: 0;
-}
-.app-content .orders-workspace .order-supplier-filter .reference-menu {
-  max-width: 100%;
-}
-.app-content
-  .orders-workspace
-  .order-supplier-filter
-  .reference-menu
-  li
-  button {
-  overflow-wrap: anywhere;
-}
-.app-content
-  .orders-workspace
-  .order-supplier-filter
-  .reference-menu
-  li
-  button
-  span {
-  overflow-wrap: anywhere;
 }
 
 @media (max-width: 68rem) {

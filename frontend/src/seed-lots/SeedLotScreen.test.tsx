@@ -251,7 +251,11 @@ async function chooseReference(
   await openSection(user, section);
   const picker = screen.getByRole("combobox", { name: label });
   await user.click(picker);
-  await user.click(await screen.findByRole("button", { name: option }));
+  await user.click(
+    await screen.findByRole("option", {
+      name: new RegExp(option.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")),
+    }),
+  );
 }
 
 beforeEach(() => {
@@ -818,7 +822,7 @@ test("layered help explains ambiguous SeedLot fields without adding chrome to No
     name: "Acquisition date",
   });
   expect(
-    within(acquisitionDate).getByLabelText("Precision"),
+    within(acquisitionDate).getByLabelText("Acquisition date precision"),
   ).toHaveAccessibleDescription(/do not invent a missing month or day/i);
   expect(
     screen.getByLabelText("Notes", { selector: "textarea" }),
@@ -1014,7 +1018,9 @@ test("full entry maps count, approximate g/mg quantity, Other source, references
   await chooseReference(user, "Material provenance", place.display_path);
   await openSection(user, "Acquisition");
   await user.selectOptions(
-    screen.getByLabelText("Precision", { selector: "#acquisition-precision" }),
+    screen.getByLabelText("Acquisition date precision", {
+      selector: "#acquisition-precision",
+    }),
     "year",
   );
   await openSection(user, "Acquisition");
@@ -1028,7 +1034,9 @@ test("full entry maps count, approximate g/mg quantity, Other source, references
   );
   await openSection(user, "Acquisition");
   await user.selectOptions(
-    screen.getByLabelText("Precision", { selector: "#harvest-precision" }),
+    screen.getByLabelText("Harvest date precision", {
+      selector: "#harvest-precision",
+    }),
     "month",
   );
   await openSection(user, "Seed details");
@@ -1048,7 +1056,9 @@ test("full entry maps count, approximate g/mg quantity, Other source, references
   );
   await openSection(user, "Seed details");
   await user.selectOptions(
-    screen.getByLabelText("Precision", { selector: "#viability-precision" }),
+    screen.getByLabelText("Expected viability until precision", {
+      selector: "#viability-precision",
+    }),
     "day",
   );
   await openSection(user, "Seed details");
@@ -1085,7 +1095,9 @@ test("full entry maps count, approximate g/mg quantity, Other source, references
     "Cool dry storage",
   );
   expect(
-    screen.getByLabelText("Precision", { selector: "#acquisition-precision" }),
+    screen.getByLabelText("Acquisition date precision", {
+      selector: "#acquisition-precision",
+    }),
   ).toHaveValue("year");
   expect(
     screen.getByLabelText("Year", { selector: "#acquisition-year" }),
@@ -1921,7 +1933,7 @@ test("BULK-001 successful move refreshes the directory, clears preview and retai
     await within(dialog).findByRole("combobox", { name: "Target Location" }),
   );
   await user.click(
-    within(dialog).getByRole("button", { name: target.display_path }),
+    within(dialog).getByRole("option", { name: target.display_path }),
   );
   await user.click(
     within(dialog).getByRole("button", { name: "Preview move" }),
@@ -2793,10 +2805,14 @@ test("Create labels expose the real required identity and keep optional acquisit
   await user.click(screen.getByRole("radio", { name: "Bought" }));
   expect(screen.getByRole("combobox", { name: "Supplier" })).not.toBeRequired();
   expect(
-    screen.getByLabelText("Precision", { selector: "#acquisition-precision" }),
+    screen.getByLabelText("Acquisition date precision", {
+      selector: "#acquisition-precision",
+    }),
   ).not.toBeRequired();
   await user.selectOptions(
-    screen.getByLabelText("Precision", { selector: "#acquisition-precision" }),
+    screen.getByLabelText("Acquisition date precision", {
+      selector: "#acquisition-precision",
+    }),
     "month",
   );
   expect(
@@ -3174,7 +3190,9 @@ test("a half-typed acquisition date on an unknown-date lot counts as an unsaved 
   await openEditSeedLot(user);
   await openSection(user, "Acquisition");
   const precision = () =>
-    screen.getByLabelText("Precision", { selector: "#acquisition-precision" });
+    screen.getByLabelText("Acquisition date precision", {
+      selector: "#acquisition-precision",
+    });
   expect(precision()).toHaveValue("");
   await user.selectOptions(precision(), "month");
   await openSection(user, "Acquisition");

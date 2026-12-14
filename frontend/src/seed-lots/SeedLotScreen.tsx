@@ -93,6 +93,7 @@ import {
   validationMessages,
   type BotanicalIdentityResponse,
 } from "../botanical-identities/api";
+import { botanicalIdentityChoice } from "../botanical-identities/names";
 import {
   Breadcrumbs,
   DetailContext,
@@ -2275,11 +2276,9 @@ export function SeedLotScreen({
                       help={t("seedLotScreen.aSharedBotanicalIdentityKeeps")}
                       required
                       disabled={pending}
-                      choices={references.identities.map((item) => ({
-                        id: item.id,
-                        label: item.display_label,
-                        scientificName: item.scientific_name,
-                      }))}
+                      choices={references.identities.map((item) =>
+                        botanicalIdentityChoice(item),
+                      )}
                       value={form.botanicalIdentityId}
                       onChange={(id) => {
                         setForm((current) => ({
