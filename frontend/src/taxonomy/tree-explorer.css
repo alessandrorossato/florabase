@@ -48,38 +48,18 @@
   font: var(--type-small);
   padding-inline: var(--space-2);
 }
-.tree-branch-controls {
-  position: relative;
-  font: var(--type-small);
-}
-.tree-branch-controls summary {
-  padding: var(--space-2);
-  cursor: pointer;
-  min-height: 2.75rem;
-  display: flex;
-  align-items: center;
+.tree-branch-controls__trigger {
   color: var(--primary);
 }
-.tree-branch-controls > div {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  z-index: 5;
-  width: min(30rem, calc(100vw - 4rem));
-  padding: var(--space-3);
+.tree-branch-controls__panel {
+  width: min(30rem, calc(100vw - 2rem));
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-3);
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  box-shadow: var(--elevation-overlay);
+  font: var(--type-small);
 }
-.tree-branch-controls label {
-  display: grid;
-  gap: var(--space-1);
-}
-.tree-branch-controls p {
-  grid-column: 1/-1;
+.tree-branch-controls__panel p {
+  grid-column: 1 / -1;
   margin: 0;
   color: var(--text-muted);
 }
@@ -278,7 +258,7 @@
   .tree-camera-help {
     display: none;
   }
-  .tree-branch-controls > div {
+  .tree-branch-controls__panel {
     grid-template-columns: minmax(0, 1fr);
     max-height: 22rem;
     overflow: auto;

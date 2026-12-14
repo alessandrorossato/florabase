@@ -282,9 +282,6 @@
 .identity-reference-page .identity-editor .identity-cover__heading {
   display: block;
 }
-.identity-reference-page .identity-editor .cover-actions > summary {
-  display: none;
-}
 .identity-reference-page .identity-editor .identity-cover__placeholder {
   min-height: 0;
   padding: var(--space-3);

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ActivityPage } from "../../components/ActivityPage";
+import { OverflowMenu } from "../../components/ReferenceUI";
 import { TaskDialog } from "../../components/TaskDialog";
 import { ActivityPageHeader } from "../../events/ActivityPageHeader";
 import { ActivityChoices } from "../../events/ActivityFilters";
@@ -447,25 +448,30 @@ export function ScheduleUxPrototype({ fixture }: { fixture: FixtureSchedule }) {
             <option value="system">System</option>
           </select>
         </label>
-        <details>
-          <summary>Fixture tools</summary>
-          <button
-            onClick={() => {
-              fixture.injectConflict();
-              setNotice("Next fixture write will conflict.");
-            }}
-          >
-            Conflict next write
-          </button>
-          <button
-            onClick={() => {
-              fixture.injectFailure();
-              setNotice("Next fixture request will fail.");
-            }}
-          >
-            Fail next request
-          </button>
-        </details>
+        <OverflowMenu label="Fixture tools">
+          <div className="overflow-actions">
+            <button
+              type="button"
+              className="button--secondary"
+              onClick={() => {
+                fixture.injectConflict();
+                setNotice("Next fixture write will conflict.");
+              }}
+            >
+              Conflict next write
+            </button>
+            <button
+              type="button"
+              className="button--secondary"
+              onClick={() => {
+                fixture.injectFailure();
+                setNotice("Next fixture request will fail.");
+              }}
+            >
+              Fail next request
+            </button>
+          </div>
+        </OverflowMenu>
       </header>
       <div className="prototype-shell">
         <aside className="prototype-sidebar">

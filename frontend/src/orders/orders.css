@@ -531,3 +531,81 @@
 .purchase-target {
   overflow-wrap: anywhere;
 }
+
+.order-picker__search-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-4);
+  align-items: end;
+}
+.order-picker__search-row > .field {
+  min-width: 0;
+  margin: 0;
+}
+.order-picker__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+@media (max-width: 40rem) {
+  .order-picker__search-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.task-dialog.order-review-dialog {
+  width: min(46rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  overflow: hidden;
+}
+.task-dialog.order-review-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.order-review-dialog__header {
+  flex-shrink: 0;
+  padding: var(--space-5) var(--space-6) var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+.order-review-dialog__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+  padding: var(--space-4) var(--space-6);
+}
+.order-review-dialog__body > p,
+.order-review-dialog__body > .purchase-changes {
+  margin: 0;
+}
+.order-review-dialog__option {
+  align-items: flex-start;
+  margin: 0;
+}
+.order-review-dialog__option input[type="checkbox"] {
+  margin-top: 0.2rem;
+}
+.order-review-dialog__footer {
+  flex-shrink: 0;
+  margin: 0;
+  padding: var(--space-3) var(--space-6);
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+@media (max-width: 48rem) {
+  .order-review-dialog__header {
+    padding: var(--space-4) var(--space-4) var(--space-3);
+  }
+  .order-review-dialog__body {
+    padding: var(--space-3) var(--space-4);
+  }
+  .order-review-dialog__footer {
+    padding: var(--space-3) var(--space-4)
+      calc(var(--space-3) + env(safe-area-inset-bottom));
+  }
+}

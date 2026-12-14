@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -17,6 +18,7 @@ import {
   vi,
 } from "vitest";
 import { AuthContext, type AuthContextValue } from "../auth/context";
+import { dismissTopLayer } from "../components/controlLayers";
 import { acquireTestAuth } from "../test/auth";
 import * as graph from "./graph";
 import { TaxonomyFilters } from "./TaxonomyFilters";
@@ -327,4 +329,51 @@ test("pointer drag, pinch, wheel and fit use the camera without selecting a node
     .setup()
     .click(screen.getByRole("button", { name: "Fit to view" }));
   expect(world?.getAttribute("style")).toBe(before);
+});
+
+test("Branches popover closes on outside tap, Escape, and phone Back with focus return", async () => {
+  setup();
+  const user = userEvent.setup();
+  const trigger = screen.getByRole("button", { name: "Branches" });
+
+  await user.click(trigger);
+  expect(
+    screen.getByRole("button", { name: "Expand displayed" }),
+  ).toBeVisible();
+
+  // Outside tap closes
+  fireEvent.pointerDown(
+    screen.getByRole("region", { name: "Interactive taxonomy diagram" }),
+    { pointerType: "mouse" },
+  );
+  expect(
+    screen.queryByRole("button", { name: "Expand displayed" }),
+  ).not.toBeInTheDocument();
+  expect(trigger).toHaveFocus();
+
+  // Escape closes and returns focus
+  await user.click(trigger);
+  expect(
+    screen.getByRole("button", { name: "Expand displayed" }),
+  ).toBeVisible();
+  await user.keyboard("{Escape}");
+  expect(
+    screen.queryByRole("button", { name: "Expand displayed" }),
+  ).not.toBeInTheDocument();
+  expect(trigger).toHaveFocus();
+
+  // Phone Back (dismissTopLayer) closes and returns focus
+  await user.click(trigger);
+  expect(
+    screen.getByRole("button", { name: "Expand displayed" }),
+  ).toBeVisible();
+  let handled = false;
+  act(() => {
+    handled = dismissTopLayer();
+  });
+  expect(handled).toBe(true);
+  expect(
+    screen.queryByRole("button", { name: "Expand displayed" }),
+  ).not.toBeInTheDocument();
+  expect(trigger).toHaveFocus();
 });
