@@ -1,0 +1,72 @@
+{
+  "base": "b4d0591a156318c8c91f77b9f783c4f5d7224764",
+  "bootstrap": "b4d0591a156318c8c91f77b9f783c4f5d7224764",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-17f",
+  "reconciliation": {
+    "docs/progress.md": "Add the batch 17f integration milestone (ci/batch-17f, migration 20261214_0061, the two source fixes and rebuilds, open items) at the top, and make the UI-POLISH-009 A2 line state the final Back behaviour after its review fix; the source milestones otherwise keep their text and order.",
+    "docs/release/evidence/wf-04-batch-17f.md": "Record batch 17f source provenance (three UI-POLISH-009 slices merged at source, maps merging lists at source), reviews and fixes, the rebuilds after the phone strip and table-inventory fixes, conflict handling, migration 0061, ADR 0025, retired internal occurrence-map endpoints and open items."
+  },
+  "sources": [
+    {
+      "base": "b4d0591a156318c8c91f77b9f783c4f5d7224764",
+      "branch": "feat/ui-polish-009-lists",
+      "claim": "800cda39751f",
+      "commits": [
+        "c102cb96fdddf7ef1e3145fc8745523f530621c9",
+        "7d48e6ea00db52ba9faf2be87e35c81837c4eda6",
+        "cdb5e41d360426497212e55b58be4e8f8cc9e4b7",
+        "1908a1089007ea4d16607b5f8527f04fb33a4fa4",
+        "4d283387c9fa103529919a4e8f3a53c049d46bfe",
+        "76d4114cc20360e070193c0fb0a262989db62e02",
+        "ae468e123961624e24942dc8bdb5a79c920a7f52",
+        "afcd451e276a42db1751ca761d1b2b3d5115c09a",
+        "ce1f2bfa2944945ef290bb9d21e9992ce97ec2e8",
+        "16b420198297c4c537bc6e76752abbc4a24f9265"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "UI-POLISH-009",
+      "merge": "21ee305c1b8c29ddbb382b382d43fe3d6dfccefb",
+      "resolutions": [],
+      "reviewer": "claude-ui-polish-009-review",
+      "tip": "16b420198297c4c537bc6e76752abbc4a24f9265",
+      "writer": "claude-ui-polish-009-strip-fix"
+    },
+    {
+      "base": "b4d0591a156318c8c91f77b9f783c4f5d7224764",
+      "branch": "feat/maps-distribution-002",
+      "claim": "3b2fb8aab024",
+      "commits": [
+        "5a8452f72eeab4772abdacbe4f06deeb6149332a",
+        "cc856ff27844c31777a46848c702744627ef3524",
+        "88f5437321fb51df9392f2143ed53848dceead24",
+        "349349bb8b448c98bdcc5222dee9349bd6b049b4",
+        "c102cb96fdddf7ef1e3145fc8745523f530621c9",
+        "7d48e6ea00db52ba9faf2be87e35c81837c4eda6",
+        "cdb5e41d360426497212e55b58be4e8f8cc9e4b7",
+        "1908a1089007ea4d16607b5f8527f04fb33a4fa4",
+        "4d283387c9fa103529919a4e8f3a53c049d46bfe",
+        "76d4114cc20360e070193c0fb0a262989db62e02",
+        "ae468e123961624e24942dc8bdb5a79c920a7f52",
+        "afcd451e276a42db1751ca761d1b2b3d5115c09a",
+        "ce1f2bfa2944945ef290bb9d21e9992ce97ec2e8",
+        "418a3db1a542393288c25fd96336df7799c7e2a2",
+        "d5e39b6ec7c6390f63b377523966f0e9f975aaa6",
+        "604e026e368a866c7aad6398899b2931c4b4b2b5"
+      ],
+      "evidence": [
+        "docs/design/maps-distribution-002/README.md"
+      ],
+      "id": "MAPS-DISTRIBUTION-002",
+      "merge": "f5b52f354db0449cb3b7d5497036f1dd6bd1f299",
+      "resolutions": [],
+      "reviewer": "claude-maps-distribution-002-review",
+      "tip": "604e026e368a866c7aad6398899b2931c4b4b2b5",
+      "writer": "claude-maps-test-fix"
+    }
+  ],
+  "summary": "Link rows, edit dialogs, form and layout polish, species density grid",
+  "version": 1
+}

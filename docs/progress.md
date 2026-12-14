@@ -2,6 +2,23 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), and milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-14 — Batch 17f integration (`ci/batch-17f`)
+
+- Integrated two reviewed sources on `origin/main` `b4d0591a`, in merge order: UI-POLISH-009
+  (`feat/ui-polish-009-lists` `16b42019`, which already merges the forms slice `1908a108` and the
+  layouts slice `ae468e12`) and MAPS-DISTRIBUTION-002 (`feat/maps-distribution-002` `604e026e`,
+  which already merges an earlier lists tip). All source reviews passed after one fix round each,
+  so the "pending independent review" lines in their milestones below are resolved.
+- Batch fixes at source, each followed by a rebuild from `b4d0591a`: the phone section strip
+  squeezed its labels (`16b42019`); the public-table inventory test missed
+  `occurrence_density_grids` (`604e026e`, found by the FULL integration stage).
+- One Alembic migration, `20261214_0061` (`occurrence_density_grids`); golden pins at the new head.
+- Open: Plants list density at 1280×800 (five rows above the fold) is a follow-up for the
+  foundations PageFrame wave; the taxonomy Branches trigger was not visually checkable on golden
+  data (no WFO source); three frontend tests are intermittent under load.
+- Evidence: [wf-04-batch-17f.md](release/evidence/wf-04-batch-17f.md); manifest
+  [batch-17f.json](release/evidence/batches/batch-17f.json).
+
 ## 2026-12-14 — Saved species distribution density grid (`MAPS-DISTRIBUTION-002`, `feat/maps-distribution-002`)
 
 - On `origin/main` `b4d0591a`. Phase 1 design note
@@ -58,8 +75,8 @@
   only in bulk selection mode, and Ctrl/Cmd-click on a row link still toggles selection
   (`useBulkSelection` ignores `.ui-directory-trigger` links).
 - A2: Edit always opens a TaskDialog over the detail page, also for a direct or reloaded `…/edit`
-  URL (`useEditRoute`: the direct entry keeps its history entry so Back reopens the editor; a dirty
-  typed or linked URL switch completes after the discard answer). `EditWorkspace` loses its inline
+  URL (`useEditRoute`: closing a direct entry replaces it with the detail, so Back does not reopen
+  the editor; a dirty typed or linked URL switch completes after the discard answer). `EditWorkspace` loses its inline
   fallback; RecordHeader shows a labelled Edit button per record type.
 - A6: `window.confirm`/`alert` replaced by the shared `useUnsavedChangesGuard` ConfirmDialog; ESLint
   forbids new uses. A8: `EmptyState` takes an optional title and action (create action, or
