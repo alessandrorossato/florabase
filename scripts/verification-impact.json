@@ -139,6 +139,7 @@
     "frontend/src/events/JournalEntryCount.test.tsx",
     "frontend/src/App.sameSection.test.tsx",
     "frontend/src/collection/OverviewCacheFollowup.test.tsx",
+    "frontend/src/components/useUnsavedChangesGuard.test.tsx",
     "frontend/src/components/detail/RecordResetNoRemount.test.tsx"
   ],
   "documentation_prefixes": [
@@ -281,11 +282,13 @@
         "backend/tests/test_external_botany_api.py",
         "backend/tests/test_external_botany_provider.py",
         "backend/tests/test_external_botany_service.py",
-        "backend/tests/test_occurrence_cache.py"
+        "backend/tests/test_mvt_decoder.py",
+        "backend/tests/test_occurrence_grid.py"
       ],
       "integration": [
         "backend/tests/integration/test_external_botany_api.py",
-        "backend/tests/integration/test_external_botany_migration.py"
+        "backend/tests/integration/test_external_botany_migration.py",
+        "backend/tests/integration/test_occurrence_grid_migration.py"
       ],
       "frontend": [],
       "affects": [
@@ -979,7 +982,9 @@
       "integration": [
         "backend/tests/integration/test_quick_add.py"
       ],
-      "frontend": [],
+      "frontend": [
+        "frontend/src/quick-add/NameField.test.tsx"
+      ],
       "affects": [
         "plants-regression",
         "identity-regression",

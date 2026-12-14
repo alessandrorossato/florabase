@@ -14,7 +14,16 @@ test("keyboard view switching retains search; request feedback uses the house st
   );
   screen.getByRole("button", { name: "Gallery" }).focus();
   await user.keyboard(" ");
-  expect(screen.getByRole("button", { name: "List" })).toHaveFocus();
+  // Segmented control: the pressed button is the current view and keeps focus.
+  expect(screen.getByRole("button", { name: "Gallery" })).toHaveFocus();
+  expect(screen.getByRole("button", { name: "Gallery" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(screen.getByRole("button", { name: "List" })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
   expect(screen.getByRole("searchbox")).toHaveValue("Aloe");
   rerender(
     <ScaffoldDirectoryExample

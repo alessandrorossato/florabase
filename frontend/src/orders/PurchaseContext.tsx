@@ -169,128 +169,141 @@ export function PurchaseContextDialog({
         if (!pending) onCancel();
       }}
     >
-      <h3>{t("purchaseContext.reviewPurchaseContext")}</h3>
-      {review ? (
-        <>
-          <p className="purchase-target">
-            {seedLotId ? (
-              <>
-                {t.rich("purchaseContext.physicalSeedLot", {
-                  value: seedLotLabel ?? seedLotId,
-                  a: (chunks) => <a href={`#/seeds/${seedLotId}`}>{chunks}</a>,
-                })}
-              </>
-            ) : (
-              t("purchaseContext.newPhysicalSeedLotDraft")
-            )}
-          </p>
-          <OrderTransaction order={review.order} />
-          {review.current.order_id && review.current.order_id !== orderId && (
-            <p>
-              {t("purchaseContext.thisReplacesTheCurrentOrder", {
-                order_id: review.current.order_id,
-              })}
+      <div className="order-review-dialog__header">
+        <h3>{t("purchaseContext.reviewPurchaseContext")}</h3>
+      </div>
+      <div className="order-review-dialog__body">
+        {review ? (
+          <>
+            <p className="purchase-target">
+              {seedLotId ? (
+                <>
+                  {t.rich("purchaseContext.physicalSeedLot", {
+                    value: seedLotLabel ?? seedLotId,
+                    a: (chunks) => (
+                      <a href={`#/seeds/${seedLotId}`}>{chunks}</a>
+                    ),
+                  })}
+                </>
+              ) : (
+                t("purchaseContext.newPhysicalSeedLotDraft")
+              )}
             </p>
-          )}
-          {review.stored &&
-            (review.stored.source_kind !== review.current.source_kind ||
-              review.stored.supplier_id !== review.current.supplier_id ||
-              JSON.stringify(review.stored.acquisition_date) !==
-                JSON.stringify(review.current.acquisition_date)) && (
-              <p className="notice">
-                {t("purchaseContext.savedAcquisitionContext", {
-                  sourceName: sourceName(review.stored.source_kind),
-                })}{" "}
-                {review.stored_supplier?.name ??
-                  t("purchaseContext.supplierUnknown")}{" "}
-                {t("purchaseContext.theChangesBelowIncludeYour", {
-                  orderDate: orderDate(review.stored.acquisition_date),
+            <OrderTransaction order={review.order} />
+            {review.current.order_id && review.current.order_id !== orderId && (
+              <p>
+                {t("purchaseContext.thisReplacesTheCurrentOrder", {
+                  order_id: review.current.order_id,
                 })}
               </p>
             )}
-          <dl className="purchase-changes">
-            <div>
-              <dt>{t("purchaseContext.source")}</dt>
-              <dd>
-                {sourceName(review.current.source_kind)} →{" "}
-                {sourceName(review.proposed_source)}
-              </dd>
-            </div>
-            <div>
-              <dt>{t("purchaseContext.seedlotSupplier")}</dt>
-              <dd>
-                {review.current_supplier?.name ?? t("purchaseContext.unknown")}{" "}
-                →{" "}
-                {useSupplier
-                  ? review.order.supplier?.name
-                  : (review.current_supplier?.name ??
-                    t("purchaseContext.unknown"))}
-              </dd>
-            </div>
-            <div>
-              <dt>{t("purchaseContext.acquisitionDate")}</dt>
-              <dd>
-                {orderDate(review.current.acquisition_date)} →{" "}
-                {orderDate(
-                  useDate
-                    ? review.order.ordered_on
-                    : review.current.acquisition_date,
-                )}
-              </dd>
-            </div>
-          </dl>
-          {review.supplier_action !== "keep" && (
-            <label className="checkbox-field">
-              <input
-                type="checkbox"
-                checked={useSupplier}
-                disabled={pending}
-                onChange={(event) => {
-                  setUseSupplier(event.currentTarget.checked);
-                }}
-              />{" "}
-              {review.supplier_action === "replace"
-                ? t("purchaseContext.replaceKnownSupplierUseOrder")
-                : t("purchaseContext.fillUnknownSupplierFromOrder")}
-            </label>
-          )}
-          {review.date_action !== "keep" && (
-            <label className="checkbox-field">
-              <input
-                type="checkbox"
-                checked={useDate}
-                disabled={pending}
-                onChange={(event) => {
-                  setUseDate(event.currentTarget.checked);
-                }}
-              />{" "}
-              {review.date_action === "replace"
-                ? t("purchaseContext.replaceAcquisitionDateWithOrder")
-                : t("purchaseContext.useOrderDateAsAcquisition")}{" "}
-              {t("purchaseContext.proposedCopyReceiptMayBe")}
-            </label>
-          )}
-          {review.conflict && (
-            <p role="alert" className="notice notice--error">
-              {review.conflict}
+            {review.stored &&
+              (review.stored.source_kind !== review.current.source_kind ||
+                review.stored.supplier_id !== review.current.supplier_id ||
+                JSON.stringify(review.stored.acquisition_date) !==
+                  JSON.stringify(review.current.acquisition_date)) && (
+                <p className="notice">
+                  {t("purchaseContext.savedAcquisitionContext", {
+                    sourceName: sourceName(review.stored.source_kind),
+                  })}{" "}
+                  {review.stored_supplier?.name ??
+                    t("purchaseContext.supplierUnknown")}{" "}
+                  {t("purchaseContext.theChangesBelowIncludeYour", {
+                    orderDate: orderDate(review.stored.acquisition_date),
+                  })}
+                </p>
+              )}
+            <dl className="purchase-changes">
+              <div>
+                <dt>{t("purchaseContext.source")}</dt>
+                <dd>
+                  {sourceName(review.current.source_kind)} →{" "}
+                  {sourceName(review.proposed_source)}
+                </dd>
+              </div>
+              <div>
+                <dt>{t("purchaseContext.seedlotSupplier")}</dt>
+                <dd>
+                  {review.current_supplier?.name ??
+                    t("purchaseContext.unknown")}{" "}
+                  →{" "}
+                  {useSupplier
+                    ? review.order.supplier?.name
+                    : (review.current_supplier?.name ??
+                      t("purchaseContext.unknown"))}
+                </dd>
+              </div>
+              <div>
+                <dt>{t("purchaseContext.acquisitionDate")}</dt>
+                <dd>
+                  {orderDate(review.current.acquisition_date)} →{" "}
+                  {orderDate(
+                    useDate
+                      ? review.order.ordered_on
+                      : review.current.acquisition_date,
+                  )}
+                </dd>
+              </div>
+            </dl>
+            {review.supplier_action !== "keep" && (
+              <label className="checkbox-field order-review-dialog__option">
+                <input
+                  type="checkbox"
+                  checked={useSupplier}
+                  disabled={pending}
+                  onChange={(event) => {
+                    setUseSupplier(event.currentTarget.checked);
+                  }}
+                />
+                <span>
+                  {review.supplier_action === "replace"
+                    ? t("purchaseContext.replaceKnownSupplierUseOrder")
+                    : t("purchaseContext.fillUnknownSupplierFromOrder")}
+                </span>
+              </label>
+            )}
+            {review.date_action !== "keep" && (
+              <label className="checkbox-field order-review-dialog__option">
+                <input
+                  type="checkbox"
+                  checked={useDate}
+                  disabled={pending}
+                  onChange={(event) => {
+                    setUseDate(event.currentTarget.checked);
+                  }}
+                />
+                <span>
+                  {review.date_action === "replace"
+                    ? t("purchaseContext.replaceAcquisitionDateWithOrder")
+                    : t("purchaseContext.useOrderDateAsAcquisition")}{" "}
+                  {t("purchaseContext.proposedCopyReceiptMayBe")}
+                </span>
+              </label>
+            )}
+            {review.conflict && (
+              <p role="alert" className="notice notice--error">
+                {review.conflict}
+              </p>
+            )}
+            <p>
+              {t("purchaseContext.identityQuantityOriginProvenanceLocation")}
             </p>
-          )}
-          <p>{t("purchaseContext.identityQuantityOriginProvenanceLocation")}</p>
-          <p className="field-help">
-            {seedLotId
-              ? t("purchaseContext.applySavesTheseAcquisitionFields")
-              : t("purchaseContext.applyPreparesThisDraftThe")}
+            <p className="field-help">
+              {seedLotId
+                ? t("purchaseContext.applySavesTheseAcquisitionFields")
+                : t("purchaseContext.applyPreparesThisDraftThe")}
+            </p>
+          </>
+        ) : (
+          <p role="status">{t("purchaseContext.loadingPurchasePreview")}</p>
+        )}
+        {error && (
+          <p role="alert" className="notice notice--error">
+            {error}
           </p>
-        </>
-      ) : (
-        <p role="status">{t("purchaseContext.loadingPurchasePreview")}</p>
-      )}
-      {error && (
-        <p role="alert" className="notice notice--error">
-          {error}
-        </p>
-      )}
-      <div className="actions">
+        )}
+      </div>
+      <div className="actions order-review-dialog__footer">
         <button
           type="button"
           disabled={

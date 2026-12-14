@@ -85,13 +85,13 @@ test("search exposes ambiguity and requires explicit confirmation before linking
     .spyOn(globalThis, "fetch")
     .mockImplementation((input, init) => {
       const path = requestPath(input);
-      if (path.endsWith("/occurrence-map/cache") && !init?.method)
+      if (path.endsWith("/occurrence-map/grid") && !init?.method)
         return Promise.resolve(
           json({
+            online_sources_enabled: true,
             summary: null,
-            generation: null,
+            grid: null,
             stale: false,
-            persisted: true,
           }),
         );
       if (path.endsWith("external-taxon-link") && !init?.method)
@@ -158,13 +158,13 @@ test("linked stale state refreshes, changes, and unlinks without editing identit
     .spyOn(globalThis, "fetch")
     .mockImplementation((input, init) => {
       const path = requestPath(input);
-      if (path.endsWith("/occurrence-map/cache") && !init?.method)
+      if (path.endsWith("/occurrence-map/grid") && !init?.method)
         return Promise.resolve(
           json({
+            online_sources_enabled: true,
             summary: null,
-            generation: null,
+            grid: null,
             stale: false,
-            persisted: true,
           }),
         );
       if (path.endsWith("external-taxon-link") && !init?.method)

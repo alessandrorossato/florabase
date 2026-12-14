@@ -1,52 +1,47 @@
 import type { components } from "../api/schema";
 import { requestJson, type ProtectedRequestCapability } from "../auth/api";
 
-export type OccurrenceMapSummary =
-  components["schemas"]["OccurrenceMapSummary"];
+export type OccurrenceDensityGrid =
+  components["schemas"]["OccurrenceDensityGridResponse"];
+export type OccurrenceDensityGridPayload =
+  components["schemas"]["OccurrenceDensityGridPayload"];
 
-export function getOccurrenceMapSummary(
+const gridUrl = (identityId: string) =>
+  `/api/v1/botanical-identities/${encodeURIComponent(identityId)}/occurrence-map/grid`;
+
+/** Local database read only: never contacts GBIF. */
+export function getOccurrenceDensityGrid(
   identityId: string,
   capability: ProtectedRequestCapability,
   signal?: AbortSignal,
-): Promise<OccurrenceMapSummary> {
+  { includeCells = true }: { includeCells?: boolean } = {},
+): Promise<OccurrenceDensityGrid> {
   return requestJson(
-    `/api/v1/botanical-identities/${encodeURIComponent(identityId)}/occurrence-map/summary`,
+    includeCells
+      ? gridUrl(identityId)
+      : `${gridUrl(identityId)}?include_cells=false`,
     { capability, signal },
   );
 }
-
-export function occurrenceTileUrl(identityId: string): string {
-  return `/api/v1/botanical-identities/${encodeURIComponent(identityId)}/occurrence-map/tiles/{z}/{x}/{y}.png`;
-}
-
-export type OccurrenceEvidence = components["schemas"]["OccurrenceEvidence"];
-export function getCachedOccurrenceEvidence(
-  identityId: string,
-  capability: ProtectedRequestCapability,
-  signal?: AbortSignal,
-): Promise<OccurrenceEvidence> {
-  return requestJson(
-    `/api/v1/botanical-identities/${encodeURIComponent(identityId)}/occurrence-map/cache`,
-    { capability, signal },
-  );
-}
-export function refreshOccurrenceEvidence(
+export function refreshOccurrenceDensityGrid(
   identityId: string,
   csrf: string,
   capability: ProtectedRequestCapability,
-): Promise<OccurrenceEvidence> {
-  return requestJson(
-    `/api/v1/botanical-identities/${encodeURIComponent(identityId)}/occurrence-map/cache`,
-    { capability, method: "POST", headers: { "X-CSRF-Token": csrf } },
-  );
+): Promise<OccurrenceDensityGrid> {
+  return requestJson(gridUrl(identityId), {
+    capability,
+    method: "POST",
+    headers: { "X-CSRF-Token": csrf },
+  });
 }
-export function clearOccurrenceEvidence(
+export function clearOccurrenceDensityGrid(
   identityId: string,
   csrf: string,
   capability: ProtectedRequestCapability,
 ): Promise<void> {
-  return requestJson(
-    `/api/v1/botanical-identities/${encodeURIComponent(identityId)}/occurrence-map/cache`,
-    { capability, method: "DELETE", headers: { "X-CSRF-Token": csrf } },
-  );
+  return requestJson(gridUrl(identityId), {
+    capability,
+    method: "DELETE",
+    headers: { "X-CSRF-Token": csrf },
+  });
 }

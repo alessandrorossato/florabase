@@ -1,6 +1,7 @@
 import { FullscreenButton } from "../components/FullscreenButton";
 import { useFullscreen } from "../components/useFullscreen";
 import {
+  latLngBounds,
   map as createMap,
   polygon,
   tileLayer,
@@ -9,35 +10,37 @@ import {
   type TileEvent,
 } from "leaflet";
 import { useEffect, useRef, useState } from "react";
-import type { ProtectedRequestCapability } from "../auth/api";
 import { mapRuntimeConfig } from "../provenance-map/config";
 import { loadGeometry } from "../native-ranges/geometry";
-import { occurrenceTileUrl } from "./api";
-import { EvidenceTiles, WORLD_BOUNDS, type TileStatus } from "./EvidenceTiles";
+import {
+  DensityGridLayer,
+  MAX_ZOOM,
+  WORLD_BOUNDS,
+  type DensityGrid,
+} from "./DensityGridLayer";
 import { getT } from "../i18n";
 import { occurrenceMapCatalog } from "../i18n/catalogs/occurrenceMap";
 const t = getT(occurrenceMapCatalog);
 
 export function OccurrenceDensityMap({
   identityId,
-  generation,
-  localOnly = true,
-  capability,
+  grid,
+  bounds,
 }: {
   identityId: string;
-  generation?: string | null;
-  localOnly?: boolean;
-  capability: ProtectedRequestCapability;
+  grid: DensityGrid;
+  /** [south, west, north, east]; framed once per species, refreshes keep the viewport. */
+  bounds?: number[] | null;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<LeafletMap | null>(null);
-  const overlayRef = useRef<EvidenceTiles | null>(null);
+  const overlayRef = useRef<DensityGridLayer | null>(null);
   const onlineRef = useRef<TileLayer | null>(null);
-  const [status, setStatus] = useState<TileStatus>({
-    failed: 0,
-    missing: 0,
-    pending: 0,
-  });
+  // Framing reads the bounds current at map creation; later refreshes keep the viewport.
+  const boundsRef = useRef(bounds);
+  useEffect(() => {
+    boundsRef.current = bounds;
+  }, [bounds]);
   const basemapFailures = useRef(new Map<HTMLImageElement, string>());
   const [basemapErrors, setBasemapErrors] = useState(0);
   const [online, setOnline] = useState(false);
@@ -49,14 +52,33 @@ export function OccurrenceDensityMap({
     // wheel to page scrolling; buttons, pinch and double-click still zoom.
     const map = createMap(container, {
       minZoom: 1,
-      maxZoom: 16,
+      maxZoom: MAX_ZOOM,
       maxBounds: WORLD_BOUNDS,
       maxBoundsViscosity: 1,
       scrollWheelZoom: false,
+      worldCopyJump: false,
     }).setView([20, 0], 2);
     mapRef.current = map;
     map.createPane("occurrence-context").style.zIndex = "150";
     map.createPane("occurrence-basemap").style.zIndex = "180";
+    const gridPane = map.createPane("occurrence-grid");
+    gridPane.style.zIndex = "250";
+    gridPane.style.pointerEvents = "none";
+    const initial = boundsRef.current;
+    if (initial?.length === 4) {
+      const [south, west, north, east] = initial;
+      map.fitBounds(latLngBounds([south, west], [north, east]), {
+        padding: [24, 24],
+        maxZoom: 5,
+      });
+    }
+    const overlay = new DensityGridLayer({ resolution: 512, cells: {} }).addTo(
+      map,
+    );
+    overlayRef.current = overlay;
+    map.attributionControl.addAttribution(
+      'Occurrence data: <a href="https://www.gbif.org" rel="noreferrer">GBIF.org</a> and contributing publishers',
+    );
     let active = true;
     void loadGeometry()
       .then((geometry) => {
@@ -106,7 +128,6 @@ export function OccurrenceDensityMap({
     return () => {
       active = false;
       observer?.disconnect();
-      overlayRef.current?.cancel();
       map.remove();
       mapRef.current = null;
       overlayRef.current = null;
@@ -114,32 +135,16 @@ export function OccurrenceDensityMap({
     };
   }, [identityId]);
   useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    const overlay = new EvidenceTiles(
-      (coords) => {
-        const base = occurrenceTileUrl(identityId)
-          .replace("{z}", String(coords.z))
-          .replace("{x}", String(coords.x))
-          .replace("{y}", String(coords.y));
-        return `${base}?${new URLSearchParams({ ...(generation ? { generation } : {}), local_only: String(localOnly) })}`;
-      },
-      setStatus,
-      capability,
-    ).addTo(map);
-    overlayRef.current = overlay;
-    return () => {
-      overlay.cancel();
-      overlay.remove();
-      overlayRef.current = null;
-    };
-  }, [identityId, generation, localOnly, capability]);
+    overlayRef.current?.setGrid(grid);
+  }, [grid]);
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !online || !mapRuntimeConfig.onlineConfigured) return;
     const layer = tileLayer(mapRuntimeConfig.tileUrl, {
       pane: "occurrence-basemap",
       attribution: mapRuntimeConfig.attribution,
+      noWrap: true,
+      maxZoom: MAX_ZOOM,
     }).addTo(map);
     onlineRef.current = layer;
     const failed = new Map<HTMLImageElement, string>();
@@ -176,35 +181,6 @@ export function OccurrenceDensityMap({
         label={t("occurrenceDensityMap.occurrenceDensityMap")}
       />
       <div className="occurrence-layer-status" aria-live="polite">
-        {(status.failed > 0 || status.missing > 0) && (
-          <div role="status" className="notice">
-            <p>
-              {status.failed > 0
-                ? t("occurrenceDensityMap.gbifTilesUnavailable", {
-                    failed: String(status.failed),
-                  })
-                : ""}
-              {status.missing > 0
-                ? t("occurrenceDensityMap.areasHaveNoSavedTile", {
-                    missing: String(status.missing),
-                  })
-                : ""}
-              {t("occurrenceDensityMap.countsRemainReadable")}
-              {localOnly
-                ? t("occurrenceDensityMap.viewingLocalEvidenceOnlyUse")
-                : ""}
-            </p>
-            <button
-              type="button"
-              className="button--secondary"
-              onClick={() => {
-                overlayRef.current?.retryFailed();
-              }}
-            >
-              {t("occurrenceDensityMap.retryMissingOccurrenceTiles")}
-            </button>
-          </div>
-        )}
         {basemapErrors > 0 && (
           <div className="notice" role="status">
             <p>{t("occurrenceDensityMap.onlineBasemapTilesAreIncomplete")}</p>

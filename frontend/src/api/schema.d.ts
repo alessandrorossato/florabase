@@ -603,54 +603,20 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/botanical-identities/{botanical_identity_id}/occurrence-map/cache": {
+    "/api/v1/botanical-identities/{botanical_identity_id}/occurrence-map/grid": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Cached Occurrences */
-        get: operations["getCachedOccurrenceEvidence"];
+        /** Read Occurrence Grid */
+        get: operations["getOccurrenceDensityGrid"];
         put?: never;
-        /** Refresh Occurrences */
-        post: operations["refreshCachedOccurrenceEvidence"];
-        /** Clear Occurrences */
-        delete: operations["clearCachedOccurrenceEvidence"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/botanical-identities/{botanical_identity_id}/occurrence-map/summary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Occurrence Summary */
-        get: operations["getBotanicalOccurrenceMapSummary"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/botanical-identities/{botanical_identity_id}/occurrence-map/tiles/{z}/{x}/{y}.png": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Occurrence Tile */
-        get: operations["getBotanicalOccurrenceMapTile"];
-        put?: never;
-        post?: never;
-        delete?: never;
+        /** Refresh Occurrence Grid */
+        post: operations["refreshOccurrenceDensityGrid"];
+        /** Clear Occurrence Grid */
+        delete: operations["clearOccurrenceDensityGrid"];
         options?: never;
         head?: never;
         patch?: never;
@@ -6419,6 +6385,15 @@ export interface components {
             root: components["schemas"]["CascadeNode"];
             totals: components["schemas"]["CascadeTotals"];
         };
+        /** DensityBucket */
+        DensityBucket: {
+            /** Level */
+            level: number;
+            /** Max Count */
+            max_count?: number | null;
+            /** Min Count */
+            min_count: number;
+        };
         /** DeviceSessionCreateRequest */
         DeviceSessionCreateRequest: {
             /** Device Label */
@@ -9196,17 +9171,34 @@ export interface components {
              */
             mode: "none";
         };
-        /** OccurrenceEvidence */
-        OccurrenceEvidence: {
-            /** Generation */
-            generation?: string | null;
-            /**
-             * Persisted
-             * @default true
-             */
-            persisted: boolean;
-            /** Provider Error */
-            provider_error?: string | null;
+        /** OccurrenceDensityGridPayload */
+        OccurrenceDensityGridPayload: {
+            /** Bounds */
+            bounds?: number[] | null;
+            /** Buckets */
+            buckets: components["schemas"]["DensityBucket"][];
+            /** Cell Count */
+            cell_count: number;
+            /** Cells */
+            cells?: {
+                [key: string]: number[];
+            } | null;
+            /** Projection */
+            projection: string;
+            /** Resolution */
+            resolution: number;
+        };
+        /** OccurrenceDensityGridResponse */
+        OccurrenceDensityGridResponse: {
+            /** Fetched At */
+            fetched_at?: string | null;
+            grid?: components["schemas"]["OccurrenceDensityGridPayload"] | null;
+            /** Last Refresh Attempt At */
+            last_refresh_attempt_at?: string | null;
+            /** Online Sources Enabled */
+            online_sources_enabled: boolean;
+            /** Refresh Error */
+            refresh_error?: string | null;
             /**
              * Stale
              * @default false
@@ -16130,195 +16122,104 @@ export interface operations {
             };
         };
     };
-    getCachedOccurrenceEvidence: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                botanical_identity_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OccurrenceEvidence"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InternalErrorResponse"];
-                };
-            };
-        };
-    };
-    refreshCachedOccurrenceEvidence: {
-        parameters: {
-            query?: never;
-            header?: {
-                "X-CSRF-Token"?: string | null;
-            };
-            path: {
-                botanical_identity_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OccurrenceEvidence"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InternalErrorResponse"];
-                };
-            };
-        };
-    };
-    clearCachedOccurrenceEvidence: {
-        parameters: {
-            query?: never;
-            header?: {
-                "X-CSRF-Token"?: string | null;
-            };
-            path: {
-                botanical_identity_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InternalErrorResponse"];
-                };
-            };
-        };
-    };
-    getBotanicalOccurrenceMapSummary: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                botanical_identity_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OccurrenceMapSummary"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InternalErrorResponse"];
-                };
-            };
-        };
-    };
-    getBotanicalOccurrenceMapTile: {
+    getOccurrenceDensityGrid: {
         parameters: {
             query?: {
-                generation?: string | null;
-                local_only?: boolean;
+                include_cells?: boolean;
             };
             header?: never;
             path: {
                 botanical_identity_id: string;
-                z: number;
-                x: number;
-                y: number;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description GBIF occurrence density tile */
+            /** @description Successful Response */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "image/png": unknown;
+                    "application/json": components["schemas"]["OccurrenceDensityGridResponse"];
                 };
             };
-            /** @description No eligible occurrences in this tile */
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    refreshOccurrenceDensityGrid: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                botanical_identity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OccurrenceDensityGridResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    clearOccurrenceDensityGrid: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                botanical_identity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
             204: {
                 headers: {
                     [name: string]: unknown;

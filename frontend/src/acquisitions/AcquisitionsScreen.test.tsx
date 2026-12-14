@@ -149,7 +149,7 @@ test("ACQUISITION-001 choosing an acquisition shows the server refusal for deriv
   const user = userEvent.setup();
   const picker = await screen.findByRole("combobox", { name: "Acquisition" });
   await user.type(picker, "2026");
-  await user.click(screen.getByRole("button", { name: /2026-0001 · W/ }));
+  await user.click(screen.getByRole("option", { name: /2026-0001 · W/ }));
   await user.click(screen.getByRole("button", { name: "Link" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "This record shows the acquisition of its parent.",

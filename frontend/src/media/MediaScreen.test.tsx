@@ -157,7 +157,7 @@ test("Gallery distinguishes source and references, uses thumbnails and filters/p
   });
   const user = userEvent.setup();
   mount(<MediaScreen />);
-  await screen.findByRole("button", { name: /Garden image/ });
+  await screen.findByRole("link", { name: /Garden image/ });
   expect(screen.getByLabelText("Directory results")).toHaveTextContent(
     "2 of 30 records",
   );
@@ -171,7 +171,7 @@ test("Gallery distinguishes source and references, uses thumbnails and filters/p
     screen.queryByRole("img", { name: "Remote reference" }),
   ).not.toBeInTheDocument();
   expect(screen.getByText(/1 cover reference/)).toBeVisible();
-  await user.click(screen.getByRole("button", { name: /Garden image/ }));
+  await user.click(screen.getByRole("link", { name: /Garden image/ }));
   expect(
     screen.getByRole("link", { name: "Open media details" }),
   ).toHaveAttribute("href", `#/media/${assetId}`);
@@ -701,16 +701,14 @@ test("Quick Preview saves an external reference only on request and refreshes ga
   await user.click(localCard);
   expect(screen.queryByRole("button", { name: "Save local copy" })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Close preview" }));
-  await user.click(
-    screen.getByRole("button", { name: /Saved external image/ }),
-  );
+  await user.click(screen.getByRole("link", { name: /Saved external image/ }));
   expect(screen.queryByRole("button", { name: "Save local copy" })).toBeNull();
   expect(screen.queryByText("Protected local copy saved.")).toBeNull();
   await user.click(screen.getByRole("button", { name: "Close preview" }));
 
   // Select the no-copy asset by its stable gallery button ID, as its title is shared.
   await user.click(
-    await screen.findByRole("button", { name: /Unsaved external image/ }),
+    await screen.findByRole("link", { name: /Unsaved external image/ }),
   );
   const preview = screen.getByRole("dialog", { name: "Quick Preview" });
   expect(
@@ -790,7 +788,7 @@ test("Quick Preview prevents duplicate saves and reports retryable save failures
   );
   mount(<MediaScreen />);
   await user.click(
-    await screen.findByRole("button", { name: /Unsaved external image/ }),
+    await screen.findByRole("link", { name: /Unsaved external image/ }),
   );
   const save = screen.getByRole("button", { name: "Save local copy" });
   await user.click(save);
@@ -888,7 +886,7 @@ test("Gallery and Quick Preview use only the protected snapshot of an external a
     ),
   );
   mount(<MediaScreen />);
-  await user.click(await screen.findByRole("button", { name: /Garden image/ }));
+  await user.click(await screen.findByRole("link", { name: /Garden image/ }));
   const preview = await screen.findByRole("dialog", { name: "Quick Preview" });
   expect((await within(preview).findByRole("img")).getAttribute("src")).toMatch(
     /^blob:/,
@@ -940,7 +938,7 @@ test("Target presets compose with source/search/pagination and keep explicit sha
   });
   const user = userEvent.setup();
   mount(<MediaScreen />);
-  await screen.findByRole("button", { name: /Supplier only/ });
+  await screen.findByRole("link", { name: /Supplier only/ });
   await user.click(screen.getByRole("button", { name: /^Filters/ }));
   const filter = screen.getByRole("combobox", { name: "Target" });
   expect(
@@ -948,29 +946,29 @@ test("Target presets compose with source/search/pagination and keep explicit sha
   ).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Done" }));
   await selectDirectoryFilter(user, "Target", "collection");
-  await screen.findByRole("button", { name: /Plant only/ });
+  await screen.findByRole("link", { name: /Plant only/ });
   await waitFor(() => {
     expect(
-      screen.queryByRole("button", { name: /Supplier only/ }),
+      screen.queryByRole("link", { name: /Supplier only/ }),
     ).not.toBeInTheDocument();
   });
   expect(
-    screen.getByRole("button", { name: /Shared Supplier \+ Plant/ }),
+    screen.getByRole("link", { name: /Shared Supplier \+ Plant/ }),
   ).toBeInTheDocument();
   await selectDirectoryFilter(user, "Target", "supplier");
-  await screen.findByRole("button", { name: /Supplier only/ });
+  await screen.findByRole("link", { name: /Supplier only/ });
   expect(
-    screen.queryByRole("button", { name: /Plant only/ }),
+    screen.queryByRole("link", { name: /Plant only/ }),
   ).not.toBeInTheDocument();
   await selectDirectoryFilter(user, "Target", "plant");
-  await screen.findByRole("button", { name: /Plant only/ });
+  await screen.findByRole("link", { name: /Plant only/ });
   expect(
-    screen.queryByRole("button", { name: /Supplier only/ }),
+    screen.queryByRole("link", { name: /Supplier only/ }),
   ).not.toBeInTheDocument();
   await selectDirectoryFilter(user, "Target", "seed_lot");
   await screen.findByText(/No matching media/);
   await selectDirectoryFilter(user, "Target", "");
-  await screen.findByRole("button", { name: /Supplier only/ });
+  await screen.findByRole("link", { name: /Supplier only/ });
   await selectDirectoryFilter(user, "Target", "supplier");
   fireEvent.change(screen.getByRole("searchbox"), {
     target: { value: "Shared" },
@@ -1221,7 +1219,7 @@ test("deliberate preview loads one original and exact shared records, Escape res
   });
   const user = userEvent.setup();
   mount(<MediaScreen />);
-  const card = await screen.findByRole("button", { name: /Garden image/ });
+  const card = await screen.findByRole("link", { name: /Garden image/ });
   expect(
     fetch.mock.calls.filter(([input]) => requestUrl(input).includes("?")),
   ).toHaveLength(1);
@@ -1324,7 +1322,7 @@ test("detail return preserves filters and page, restores initiating card and fal
       <MediaScreen />
     </AuthContext.Provider>,
   );
-  const card = await screen.findByRole("button", { name: /Garden image/ });
+  const card = await screen.findByRole("link", { name: /Garden image/ });
   await waitFor(() => {
     expect(card).toHaveFocus();
   });
@@ -1359,7 +1357,7 @@ test("mobile activation carries exact filters and offset straight to details wit
   );
   const user = userEvent.setup();
   mount(<MediaScreen />);
-  await user.click(await screen.findByRole("button", { name: /Garden image/ }));
+  await user.click(await screen.findByRole("link", { name: /Garden image/ }));
   expect(window.location.hash).toBe(
     `#/media/${assetId}?kind=local&target=plant&offset=24`,
   );
@@ -1389,7 +1387,7 @@ test("preview failure is recoverable and does not load an external reference wit
   });
   const user = userEvent.setup();
   mount(<MediaScreen />);
-  await user.click(await screen.findByRole("button", { name: /Garden image/ }));
+  await user.click(await screen.findByRole("link", { name: /Garden image/ }));
   const preview = screen.getByRole("dialog");
   expect(await within(preview).findByRole("alert")).toBeVisible();
   await user.click(
@@ -1491,7 +1489,7 @@ test("closing a loading preview aborts its request and ignores a late detail res
   });
   const user = userEvent.setup();
   mount(<MediaScreen />);
-  const card = await screen.findByRole("button", { name: /Garden image/ });
+  const card = await screen.findByRole("link", { name: /Garden image/ });
   await user.click(card);
   expect(await screen.findByText("Loading preview…")).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Close preview" }));
@@ -1595,7 +1593,7 @@ test("Sort by asks the server for the chosen order and returns to the first page
   });
   const user = userEvent.setup();
   mount(<MediaScreen />);
-  await screen.findByRole("button", { name: /Garden image/ });
+  await screen.findByRole("link", { name: /Garden image/ });
   const sort = screen.getByRole("combobox", { name: "Sort by" });
   expect(
     within(sort)

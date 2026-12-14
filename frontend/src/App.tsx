@@ -40,6 +40,7 @@ import {
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { FieldLabel } from "./components/FieldLabel";
 import { TaskDialog } from "./components/TaskDialog";
+import { useUnsavedChangesGuard } from "./components/useUnsavedChangesGuard";
 import { WorkspaceBoundary } from "./components/WorkspaceBoundary";
 import { loadWorkspaceChunk } from "./components/workspaceChunk";
 import { FieldOutboxProvider } from "./field-capture/outbox/OutboxProvider";
@@ -370,13 +371,15 @@ type AncestryKind =
 function currentRoute(): Route {
   const raw = window.location.hash.slice(1) || "/dashboard";
   const [pathname, query = ""] = raw.split("?", 2);
-  const [first = "dashboard", id, detailId] = pathname
+  const [first = "dashboard", id, detailId, subAction] = pathname
     .split("/")
     .filter(Boolean);
   const tab = new URLSearchParams(query).get("tab") ?? undefined;
   const params = new URLSearchParams(query);
   const type = params.get("type");
-  const action = params.get("action") ?? undefined;
+  const pathEdit =
+    first === "cuttings" ? subAction === "edit" : detailId === "edit";
+  const action = pathEdit ? "edit" : (params.get("action") ?? undefined);
   const identityId = params.get("identity") ?? undefined;
   const seedLotId = params.get("seedLot") ?? undefined;
   const sowingId = params.get("sowing") ?? undefined;
@@ -539,16 +542,22 @@ function ApplicationShell({
   const [health, setHealth] = useState<HealthState>({ status: "loading" });
   const [route, setRoute] = useState<Route>(currentRoute);
   const formChanged = useRef(false);
-  const formDeparture = useRef<(() => boolean) | null>(null);
+  const formDeparture = useRef<((proceed: () => void) => void) | null>(null);
+  const unsavedGuard = useUnsavedChangesGuard({
+    title: t("app.discardUnsavedFormChangesAnd"),
+  });
   const clearFormChanged = useCallback(() => {
     formChanged.current = false;
   }, []);
-  const registerFormDeparture = useCallback((guard: () => boolean) => {
-    formDeparture.current = guard;
-    return () => {
-      if (formDeparture.current === guard) formDeparture.current = null;
-    };
-  }, []);
+  const registerFormDeparture = useCallback(
+    (guard: (proceed: () => void) => void) => {
+      formDeparture.current = guard;
+      return () => {
+        if (formDeparture.current === guard) formDeparture.current = null;
+      };
+    },
+    [],
+  );
 
   useEffect(() => {
     const update = () => {
@@ -572,41 +581,47 @@ function ApplicationShell({
     route.identityId,
   ]);
 
-  function canNavigate(target: string) {
-    if (target === window.location.hash) return true;
-    return (
-      formDeparture.current?.() ??
-      (!formChanged.current ||
-        !document.querySelector(".app-content form:not([role='search'])") ||
-        window.confirm(t("app.discardUnsavedFormChangesAnd")))
-    );
+  function requestNavigation(target: string, onProceed: () => void) {
+    if (target === window.location.hash) {
+      onProceed();
+      return;
+    }
+    if (formDeparture.current) {
+      formDeparture.current(onProceed);
+      return;
+    }
+    const dirty =
+      formChanged.current &&
+      Boolean(document.querySelector(".app-content form:not([role='search'])"));
+    unsavedGuard.confirm(dirty, onProceed);
   }
 
   /** Guarded in-app navigation to any existing hash route (shell, palette, menus). */
   function navigateTo(target: string) {
     if (target === window.location.hash && formDeparture.current) return;
-    if (!canNavigate(target)) return;
-    formChanged.current = false;
-    // Creation and source tasks insert their parent page, exactly like content links,
-    // so Back returns to the directory or source record wherever the task started.
-    if (collectionPageParent(target)) {
-      openCollectionPage(target);
+    requestNavigation(target, () => {
+      formChanged.current = false;
+      // Creation and source tasks insert their parent page, exactly like content links,
+      // so Back returns to the directory or source record wherever the task started.
+      if (collectionPageParent(target)) {
+        openCollectionPage(target);
+        if (window.scrollY > 0) window.scrollTo(0, 0);
+        return;
+      }
+      const previous = route.section;
+      if (window.location.hash === target)
+        window.history.replaceState(null, "", target);
+      else window.history.pushState(null, "", target);
+      const next = currentRoute();
+      setRoute(next);
+      // Deliver same-section navigations to the already-mounted workspace without remounting it.
+      if (next.section === previous) {
+        window.dispatchEvent(
+          new PopStateEvent("popstate", { state: { resetDirectory: true } }),
+        );
+      }
       if (window.scrollY > 0) window.scrollTo(0, 0);
-      return;
-    }
-    const previous = route.section;
-    if (window.location.hash === target)
-      window.history.replaceState(null, "", target);
-    else window.history.pushState(null, "", target);
-    const next = currentRoute();
-    setRoute(next);
-    // Deliver same-section navigations to the already-mounted workspace without remounting it.
-    if (next.section === previous) {
-      window.dispatchEvent(
-        new PopStateEvent("popstate", { state: { resetDirectory: true } }),
-      );
-    }
-    if (window.scrollY > 0) window.scrollTo(0, 0);
+    });
   }
 
   useEffect(() => {
@@ -670,14 +685,19 @@ function ApplicationShell({
       demoReadOnly={demoReadOnly}
       onSignOut={() => {
         if (demoReadOnly || offlineMode) return;
-        if (route.section === "account" && formDeparture.current?.() === false)
-          return;
-        const waiting = outbox?.waitingCount ?? 0;
-        if (waiting > 0) {
-          setConfirmSignOutCount(waiting);
+        const proceedSignOut = () => {
+          const waiting = outbox?.waitingCount ?? 0;
+          if (waiting > 0) {
+            setConfirmSignOutCount(waiting);
+            return;
+          }
+          void auth.logOut();
+        };
+        if (route.section === "account" && formDeparture.current) {
+          formDeparture.current(proceedSignOut);
           return;
         }
-        void auth.logOut();
+        proceedSignOut();
       }}
       onNavigate={navigateTo}
     >
@@ -716,9 +736,11 @@ function ApplicationShell({
           }
           if (link.hash === window.location.hash && formDeparture.current)
             return;
-          if (!canNavigate(link.hash)) return;
-          formChanged.current = false;
-          openCollectionPage(link.hash);
+          const targetHash = link.hash;
+          requestNavigation(targetHash, () => {
+            formChanged.current = false;
+            openCollectionPage(targetHash);
+          });
         }}
         onChangeCapture={(event) => {
           if (
@@ -868,6 +890,7 @@ function ApplicationShell({
                 <MediaScreen
                   key={route.recordId ?? "directory"}
                   initialId={route.recordId}
+                  initialEdit={route.action === "edit" || route.tab === "edit"}
                 />
               ) : route.section === "seeds" ? (
                 <SeedLotScreen
@@ -879,10 +902,11 @@ function ApplicationShell({
                 />
               ) : route.section === "cuttings" ? (
                 <CuttingsScreen
-                  key={window.location.hash.split("?", 1)[0]}
+                  key={`${route.cuttingRoute ?? ""}:${route.recordId ?? ""}`}
                   route={route.cuttingRoute}
                   id={route.recordId}
                   tab={route.tab}
+                  action={route.action}
                   identityId={route.identityId}
                   sourceId={route.sourceId}
                   sourceType={route.sourceType}
@@ -922,13 +946,13 @@ function ApplicationShell({
               ) : route.section === "identities" ? (
                 <BotanicalIdentityScreen
                   initialId={route.recordId}
-                  initialTab={route.tab}
+                  initialTab={route.action === "edit" ? "edit" : route.tab}
                   startCreating={route.action === "create"}
                 />
               ) : route.section === "suppliers" ? (
                 <SupplierScreen
                   initialId={route.recordId}
-                  initialTab={route.tab}
+                  initialTab={route.action === "edit" ? "edit" : route.tab}
                   startCreating={route.action === "create"}
                 />
               ) : route.section === "import-export" ? (
@@ -985,6 +1009,7 @@ function ApplicationShell({
                 <LocationScreen
                   key={route.recordId ?? "directory"}
                   initialId={route.recordId}
+                  initialEdit={route.action === "edit" || route.tab === "edit"}
                   startCreating={route.action === "create"}
                 />
               ) : (
@@ -1043,6 +1068,7 @@ function ApplicationShell({
             }}
           />
         )}
+        {unsavedGuard.dialog}
         <OnlineEnrichmentPromptLayer
           deferred={isReauthenticationState(state)}
         />

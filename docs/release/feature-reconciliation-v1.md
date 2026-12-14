@@ -198,6 +198,7 @@ operator can close them with a one-line acceptance record.
 | COLLECTION-VISUAL-002 | `implemented` | PRE-1.0 certify | progress.md:1099, 1116, 1135 · `collection-visual-002-handoff.md` | "pending operator acceptance and independent canonical verification". |
 | MAPS-FOUNDATION-001 | `verified` | 1.0 baseline | progress.md:5757, 5785, 5812, 5837 · `maps-foundation-001-handoff.md`; `maps-foundation-001-design.md` |  |
 | MAPS-DISTRIBUTION-001 | `verified` | 1.0 baseline | progress.md:5898, 5926, 5961, 5983 · `maps-distribution-001-cache-design.md`; `maps-distribution-001-handoff.md` |  |
+| MAPS-DISTRIBUTION-002 | `implemented` | Best-effort | progress.md 2026-12-14 · `design/maps-distribution-002/README.md` | Saved per-taxon density grid replaces the raster tile proxy and cache (ADR 0025); visual acceptance and FULL pending. |
 | MAPS-ORIGINS-001 | `verified` | 1.0 baseline | progress.md:6005, 6042, 6106, 6128 · `maps-origins-001-handoff.md`; `maps-origins-001-design.md` | Depends on unverified: MAP-001. |
 | THEMES-001 | `implemented` | PRE-1.0 certify | progress.md:915, 941, 968 · `themes-001-implementation-plan.md`; `themes-001-token-matrix.md` · e7ade78#120 | Delivered in #120; assistive technology, zoom, raster and printing checks explicitly pending. |
 | CONTROLS-001 | `implemented` | PRE-1.0 certify | progress.md:915, 968 · `controls-001-design-contract.md`; `controls-001-handoff.md` | Delivered with THEMES-001; same pending checks. |
@@ -212,6 +213,7 @@ operator can close them with a one-line acceptance record.
 | ACTIVITY-CONCEPT-001 | `implemented` | historical record | progress.md mentions only (1) | Audit and prototype record; SCHEDULE-UX-001 (verified) built on it. Close without certification. |
 | SCHEDULE-UX-001 | `verified` | 1.0 baseline | progress.md:555 | Depends on unverified: ACTIVITY-CONCEPT-001. |
 | UI-POLISH-001 | `implemented` | PRE-1.0 certify | progress.md:7352, 7376 · `ui-polish-001-review.md` | "independently reviewed does not mean canonically verified, delivered or merged". |
+| UI-POLISH-009 | `implemented` | Best-effort | progress.md 2026-12-14 | Link rows, Edit dialog from detail (also direct `/edit` URLs), ConfirmDialog instead of native confirm with ESLint guard, empty-state actions, list default for Plants and Identities; sibling slices cover pickers, dialogs, popovers and layouts. |
 | UI-TOKENS-001 | `implemented` | Best-effort | progress.md 2026-12-13 | Missing CSS custom properties resolved to semantic tokens with Vitest guard test; Field capture dark-theme contrast fixed. |
 | TEST-DATA-001 | `in_progress` | tooling (not a release deliverable) | progress.md:7393, 7407, 7424 · `test-data-001-design.md` · af2372c#139 | Stays `in_progress`: criterion 5 names a STRESS profile that is not generated (`test-data-001-design.md:204`). |
 | BETA-FOUNDATION-001 | `implemented` | historical record | progress.md:441, 470 · `beta-foundation-001.md`; `beta-foundation-001-qa-corrections.md` | Beta acceptance contract and audit. Its gates are absorbed by `scope-v1.md`; retained as history. |

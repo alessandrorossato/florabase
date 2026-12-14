@@ -14,8 +14,8 @@ import { listBotanicalNativeRanges } from "../botanical-profiles/api";
 import { getExternalTaxonLink, type BotanicalIdentityResponse } from "./api";
 import { getCollectionProvenanceMap } from "../provenance-map/api";
 import {
-  getCachedOccurrenceEvidence,
-  refreshOccurrenceEvidence,
+  getOccurrenceDensityGrid,
+  refreshOccurrenceDensityGrid,
 } from "../occurrence-map/api";
 
 let authenticatedState: AuthState;
@@ -44,8 +44,8 @@ vi.mock("../provenance-map/api", () => ({
   getCollectionProvenanceMap: vi.fn(() => Promise.resolve({ sites: [] })),
 }));
 vi.mock("../occurrence-map/api", () => ({
-  getCachedOccurrenceEvidence: vi.fn(),
-  refreshOccurrenceEvidence: vi.fn(),
+  getOccurrenceDensityGrid: vi.fn(),
+  refreshOccurrenceDensityGrid: vi.fn(),
 }));
 vi.mock("./api", () => ({ getExternalTaxonLink: vi.fn() }));
 vi.mock("./IdentityNativeRange", () => ({
@@ -95,8 +95,8 @@ test("UI-POLISH-008 R4 Maps renders local map immediately on mount with zero rem
   expect(
     await screen.findByText("0 mapped sites · 0 direct record links"),
   ).toBeVisible();
-  expect(refreshOccurrenceEvidence).not.toHaveBeenCalled();
-  expect(getCachedOccurrenceEvidence).not.toHaveBeenCalled();
+  expect(refreshOccurrenceDensityGrid).not.toHaveBeenCalled();
+  expect(getOccurrenceDensityGrid).not.toHaveBeenCalled();
 
   expect(
     screen.getByRole("link", { name: "Open in Explore → Geography" }),
@@ -133,7 +133,7 @@ test("UI-POLISH-008 R4 Maps renders local map immediately on mount with zero rem
       name: "Open occurrence evidence for this identity",
     }),
   ).toHaveAttribute("href", "#/species-distribution?identity=identity");
-  expect(refreshOccurrenceEvidence).not.toHaveBeenCalled();
+  expect(refreshOccurrenceDensityGrid).not.toHaveBeenCalled();
 });
 
 test("unknown availability remains an error and can be retried without falsely reporting absence", async () => {
@@ -167,7 +167,7 @@ test("summary uses only saved occurrence evidence and exact direct provenance me
     scientific_name: "Salvia officinalis",
     stale: false,
   } as never);
-  vi.mocked(getCachedOccurrenceEvidence).mockResolvedValue({
+  vi.mocked(getOccurrenceDensityGrid).mockResolvedValue({
     stale: true,
     summary: { eligible_mapped_records: 123 },
   } as never);
@@ -187,16 +187,19 @@ test("summary uses only saved occurrence evidence and exact direct provenance me
   expect(
     await screen.findByText("1 mapped site · 1 direct record links"),
   ).toBeVisible();
-  expect(getCachedOccurrenceEvidence).toHaveBeenCalledWith(
+  expect(getOccurrenceDensityGrid).toHaveBeenCalledWith(
     "identity",
     baseAuth.capability,
     expect.any(AbortSignal),
+    { includeCells: false },
   );
-  expect(refreshOccurrenceEvidence).not.toHaveBeenCalled();
+  expect(refreshOccurrenceDensityGrid).not.toHaveBeenCalled();
 
   await user.click(screen.getByRole("button", { name: "GBIF occurrences" }));
   expect(
-    screen.getByText(/123 eligible mapped observations · cache needs review/),
+    screen.getByText(
+      /123 eligible mapped observations · saved grid, potentially outdated/,
+    ),
   ).toBeVisible();
 });
 
@@ -207,7 +210,7 @@ test("session recovery suspends summary loads, preserves valid availability with
     scientific_name: "Salvia officinalis",
     stale: false,
   } as never);
-  vi.mocked(getCachedOccurrenceEvidence).mockResolvedValue({
+  vi.mocked(getOccurrenceDensityGrid).mockResolvedValue({
     stale: false,
     summary: { eligible_mapped_records: 42 },
   } as never);

@@ -5,6 +5,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { ActionButton } from "../Action";
 import { BottomSheet } from "../BottomSheet";
 import { Breadcrumbs, type BreadcrumbItem } from "../Breadcrumbs";
 import { Icon, type IconName } from "../Icon";
@@ -43,11 +44,15 @@ export interface RecordStatItem {
  */
 export function RecordActions({
   primaryAction,
+  onEdit,
+  editLabel = t("collectionUI.edit"),
   actions,
   deleteAction,
   resetKey,
 }: {
   primaryAction?: ReactNode;
+  onEdit?: (trigger: HTMLButtonElement) => void;
+  editLabel?: string;
   actions: RecordActionItem[];
   deleteAction?: RecordActionItem | null;
   resetKey?: string;
@@ -59,6 +64,8 @@ export function RecordActions({
     return (
       <PhoneRecordActions
         primaryAction={primaryAction}
+        onEdit={onEdit}
+        editLabel={editLabel}
         actions={actions}
         deleteAction={deleteAction}
         resetKey={resetKey}
@@ -67,6 +74,17 @@ export function RecordActions({
   return (
     <div className="record-header__actions">
       {primaryAction}
+      {onEdit && (
+        <ActionButton
+          icon="edit"
+          variant="secondary"
+          onClick={(event) => {
+            onEdit(event.currentTarget);
+          }}
+        >
+          {editLabel}
+        </ActionButton>
+      )}
       {hasMenu && (
         <OverflowMenu
           label={t("detail.actions")}
@@ -150,11 +168,15 @@ export function RecordActions({
  */
 function PhoneRecordActions({
   primaryAction,
+  onEdit,
+  editLabel = t("collectionUI.edit"),
   actions,
   deleteAction,
   resetKey,
 }: {
   primaryAction?: ReactNode;
+  onEdit?: (trigger: HTMLButtonElement) => void;
+  editLabel?: string;
   actions: RecordActionItem[];
   deleteAction?: RecordActionItem | null;
   resetKey?: string;
@@ -167,7 +189,7 @@ function PhoneRecordActions({
     if (open) setOpen(false);
   }
   const hasMenu = actions.length > 0 || Boolean(deleteAction);
-  if (!primaryAction && !hasMenu) return null;
+  if (!primaryAction && !onEdit && !hasMenu) return null;
   const select = (item: RecordActionItem) => {
     setOpen(false);
     item.onSelect?.(triggerRef.current);
@@ -178,6 +200,18 @@ function PhoneRecordActions({
   return (
     <div className="record-cta-bar" data-phone-action-bar="">
       {primaryAction}
+      {onEdit && (
+        <ActionButton
+          icon="edit"
+          variant="secondary"
+          className="record-cta-bar__edit"
+          onClick={(event) => {
+            onEdit(event.currentTarget);
+          }}
+        >
+          {editLabel}
+        </ActionButton>
+      )}
       {hasMenu && (
         <button
           ref={triggerRef}
@@ -314,6 +348,8 @@ export function RecordHeader({
   thumbnail,
   onAddPhoto,
   primaryAction,
+  onEdit,
+  editLabel,
   actions = [],
   deleteAction,
   stats = [],
@@ -333,6 +369,8 @@ export function RecordHeader({
   thumbnail?: ReactNode;
   onAddPhoto?: MouseEventHandler<HTMLButtonElement>;
   primaryAction?: ReactNode;
+  onEdit?: (trigger: HTMLButtonElement) => void;
+  editLabel?: string;
   actions?: RecordActionItem[];
   deleteAction?: RecordActionItem | null;
   stats?: RecordStatItem[];
@@ -406,6 +444,8 @@ export function RecordHeader({
 
         <RecordActions
           primaryAction={primaryAction}
+          onEdit={onEdit}
+          editLabel={editLabel}
           actions={actions}
           deleteAction={deleteAction}
           resetKey={resetKey}

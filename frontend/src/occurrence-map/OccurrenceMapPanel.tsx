@@ -1,5 +1,13 @@
 import { ActionButton } from "../components/Action";
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { ConfirmDialog } from "../components/ConfirmDialog";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   ApiError,
   activeCsrfToken,
@@ -11,10 +19,10 @@ import { MapWorkspace } from "../maps/MapWorkspace";
 import { mapRuntimeConfig } from "../provenance-map/config";
 import { loadWorkspaceChunk } from "../components/workspaceChunk";
 import {
-  clearOccurrenceEvidence,
-  getCachedOccurrenceEvidence,
-  refreshOccurrenceEvidence,
-  type OccurrenceEvidence,
+  clearOccurrenceDensityGrid,
+  getOccurrenceDensityGrid,
+  refreshOccurrenceDensityGrid,
+  type OccurrenceDensityGrid,
 } from "./api";
 import { getT } from "../i18n";
 import { occurrenceMapCatalog } from "../i18n/catalogs/occurrenceMap";
@@ -33,6 +41,26 @@ const dateTime = (value: string) =>
     new Date(value),
   );
 
+function refreshErrorMessage(code: string | null | undefined): string {
+  switch (code) {
+    case "provider_rate_limited":
+      return t("occurrenceMapPanel.gbifRateLimited");
+    case "provider_taxon_not_found":
+      return t("occurrenceMapPanel.gbifTaxonNotFound");
+    case "provider_invalid_response":
+      return t("occurrenceMapPanel.gbifInvalidResponse");
+    default:
+      return t("occurrenceMapPanel.gbifUnavailable");
+  }
+}
+function errorCode(failure: unknown): string | undefined {
+  if (!(failure instanceof ApiError)) return undefined;
+  const detail = (failure.body as { detail?: unknown } | undefined)?.detail;
+  return detail && typeof detail === "object" && "code" in detail
+    ? String(detail.code)
+    : undefined;
+}
+
 export function OccurrenceMapPanel({
   identityId,
   link,
@@ -48,21 +76,26 @@ export function OccurrenceMapPanel({
   const { capability, sessionExpired } = auth;
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
-  const [evidence, setEvidence] = useState<OccurrenceEvidence | null>(null);
+  const owner =
+    auth.state.status === "authenticated" &&
+    auth.state.session.owner &&
+    !auth.state.session.demo_readonly;
+  const [saved, setSaved] = useState<OccurrenceDensityGrid | null>(null);
   const [checking, setChecking] = useState(Boolean(link));
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [localOnly, setLocalOnly] = useState(true);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const clearButton = useRef<HTMLButtonElement>(null);
   const csrf = activeCsrfToken(auth.state) || null;
   const externalId = link?.external_id;
   const provider = link?.provider;
   useEffect(() => {
     if (!authorized || !externalId || provider !== "gbif") return;
     const controller = new AbortController();
-    void getCachedOccurrenceEvidence(identityId, capability, controller.signal)
+    void getOccurrenceDensityGrid(identityId, capability, controller.signal)
       .then((value) => {
         if (!controller.signal.aborted) {
-          setEvidence(value);
+          setSaved(value);
           setChecking(false);
           setError(null);
         }
@@ -74,7 +107,7 @@ export function OccurrenceMapPanel({
           sessionExpired();
         else {
           setChecking(false);
-          setError(t("occurrenceMapPanel.couldNotReadLocalOccurrence"));
+          setError(t("occurrenceMapPanel.couldNotReadSavedGrid"));
         }
       });
     return () => {
@@ -93,23 +126,30 @@ export function OccurrenceMapPanel({
     setPending(true);
     setError(null);
     try {
-      const value = await refreshOccurrenceEvidence(
+      const value = await refreshOccurrenceDensityGrid(
         identityId,
         csrf,
         capability,
       );
-      setEvidence(value);
-      setLocalOnly(Boolean(value.provider_error));
-      if (value.provider_error)
-        setError(t("occurrenceMapPanel.gbifRefreshFailedPreviouslySaved"));
+      setSaved(value);
+      if (value.refresh_error)
+        setError(
+          `${refreshErrorMessage(value.refresh_error)} ${t("occurrenceMapPanel.savedGridStillShown")}`,
+        );
     } catch (failure) {
       if (isExpectedAuthCancellation(failure)) return;
       if (failure instanceof ApiError && failure.status === 401) {
         sessionExpired();
         return;
       }
-      setLocalOnly(true);
-      setError(t("occurrenceMapPanel.gbifOccurrenceEvidenceIsTemporarily"));
+      const code = errorCode(failure);
+      if (code === "online_sources_disabled")
+        setSaved((current) =>
+          current
+            ? { ...current, online_sources_enabled: false }
+            : { online_sources_enabled: false, stale: false },
+        );
+      else setError(refreshErrorMessage(code));
     } finally {
       setPending(false);
     }
@@ -118,9 +158,11 @@ export function OccurrenceMapPanel({
     if (!csrf || pending) return;
     setPending(true);
     try {
-      await clearOccurrenceEvidence(identityId, csrf, capability);
-      setEvidence(null);
-      setLocalOnly(true);
+      await clearOccurrenceDensityGrid(identityId, csrf, capability);
+      setSaved((current) => ({
+        online_sources_enabled: current?.online_sources_enabled ?? false,
+        stale: false,
+      }));
       setError(null);
     } catch (failure) {
       if (isExpectedAuthCancellation(failure)) return;
@@ -128,12 +170,15 @@ export function OccurrenceMapPanel({
         sessionExpired();
         return;
       }
-      setError(t("occurrenceMapPanel.couldNotClearLocalEvidence"));
+      setError(t("occurrenceMapPanel.couldNotClearSavedGrid"));
     } finally {
       setPending(false);
+      setConfirmClear(false);
     }
   }
-  const summary = evidence?.summary;
+  const summary = saved?.summary;
+  const grid = saved?.grid;
+  const online = saved?.online_sources_enabled ?? false;
   const controls = (
     <div className="occurrence-evidence-actions">
       {error && (
@@ -142,57 +187,80 @@ export function OccurrenceMapPanel({
         </p>
       )}
       {checking ? (
-        <p role="status">{t("occurrenceMapPanel.checkingLocalEvidence")}</p>
+        <p role="status">{t("occurrenceMapPanel.checkingSavedGrid")}</p>
       ) : !link ? (
         <p>{t("occurrenceMapPanel.confirmAGbifTaxonLink")}</p>
       ) : (
         <>
           <p className="field-help">
             {summary
-              ? !evidence.persisted
-                ? t("occurrenceMapPanel.loadedForThisVisitNot")
-                : evidence.stale
-                  ? t("occurrenceMapPanel.locallyAvailablePotentiallyOutdated")
-                  : t("occurrenceMapPanel.locallyAvailable")
-              : t("occurrenceMapPanel.notDownloadedExternalEvidenceHas")}
-            {summary && !evidence.persisted
-              ? t("occurrenceMapPanel.thisResponseCouldNotBe")
-              : ""}
+              ? saved.stale
+                ? t("occurrenceMapPanel.savedLocallyPotentiallyOutdated")
+                : t("occurrenceMapPanel.savedLocally")
+              : owner
+                ? t("occurrenceMapPanel.noGridSavedYet")
+                : t("occurrenceMapPanel.noGridSavedOwnerOnly")}
           </p>
-          <ActionButton
-            icon={summary ? "refresh" : undefined}
-            type="button"
-            disabled={pending || !csrf}
-            onClick={() => {
-              void load();
-            }}
-          >
-            {pending
-              ? t("occurrenceMapPanel.loadingGbifOccurrenceEvidence")
-              : summary
-                ? t("occurrenceMapPanel.refreshFromGbif")
-                : t("occurrenceMapPanel.loadGbifOccurrenceMap")}
-          </ActionButton>
-          {summary && (
+          {!online && owner && (
+            <p className="notice" role="status">
+              {summary
+                ? t("occurrenceMapPanel.onlineSourcesOffSavedGrid")
+                : t("occurrenceMapPanel.onlineSourcesOffNoGrid")}{" "}
+              <a href="#/data-sources">
+                {t("occurrenceMapPanel.openDataSources")}
+              </a>
+            </p>
+          )}
+          {owner && (
+            <ActionButton
+              icon={summary ? "refresh" : undefined}
+              type="button"
+              aria-busy={pending}
+              disabled={pending || !csrf || !online}
+              onClick={() => {
+                void load();
+              }}
+            >
+              {pending
+                ? t("occurrenceMapPanel.refreshingFromGbif")
+                : summary
+                  ? t("occurrenceMapPanel.refreshFromGbif")
+                  : t("occurrenceMapPanel.loadFromGbif")}
+            </ActionButton>
+          )}
+          <span className="sr-only" aria-live="polite">
+            {pending ? t("occurrenceMapPanel.refreshingFromGbif") : ""}
+          </span>
+          {owner && summary && (
             <button
+              ref={clearButton}
               type="button"
               className="button--quiet"
               disabled={pending}
               onClick={() => {
-                void clear();
+                setConfirmClear(true);
               }}
             >
-              {t("occurrenceMapPanel.clearLocalEvidenceForLinked")}
+              {t("occurrenceMapPanel.clearSavedGrid")}
             </button>
           )}
-          {summary && (
-            <p className="field-help">
-              {localOnly
-                ? t("occurrenceMapPanel.viewingSavedTilesOnlyMissing")
-                : t("occurrenceMapPanel.savingViewedGbifTilesFor")}
-            </p>
-          )}
         </>
+      )}
+      {confirmClear && (
+        <ConfirmDialog
+          title={t("occurrenceMapPanel.clearSavedGridTitle")}
+          description={t("occurrenceMapPanel.clearSavedGridDescription")}
+          confirmLabel={t("occurrenceMapPanel.clearSavedGrid")}
+          pendingLabel={t("occurrenceMapPanel.clearing")}
+          pending={pending}
+          returnFocusTo={clearButton}
+          onConfirm={() => {
+            void clear();
+          }}
+          onClose={() => {
+            setConfirmClear(false);
+          }}
+        />
       )}
     </div>
   );
@@ -248,9 +316,9 @@ export function OccurrenceMapPanel({
               : t("occurrenceMapPanel.theTwoLiveCountsChanged")}{" "}
             {t("occurrenceMapPanel.providerFlagsCannotEliminateEvery")}
           </p>
-          <p>{t("occurrenceMapPanel.hexagonsShowGbifRecordingDensity")}</p>
+          <p>{t("occurrenceMapPanel.squaresShowRegionalRecordingDensity")}</p>
           <p>{t("occurrenceMapPanel.anOccurrenceMeansASpecimen")}</p>
-          <p>{t("occurrenceMapPanel.countsAndEachViewedTile")}</p>
+          <p>{t("occurrenceMapPanel.gridIsSavedSnapshot")}</p>
           <p>
             {t.rich(
               "occurrenceMapPanel.attributionUnderlyingRecordsRetainTheir",
@@ -304,17 +372,22 @@ export function OccurrenceMapPanel({
         {identityLabel ?? t("occurrenceMapPanel.occurrenceEvidence")}
         {summary ? t("occurrenceMapPanel.observedOccurrences") : ""}
       </h3>
-      {!summary ? (
+      {!summary || !grid ? (
         <div className="distribution-map-placeholder">
           {controls}
           <p className="field-help">
             {t("occurrenceMapPanel.gbifOccurrenceDataNotNativeRange")}
           </p>
         </div>
-      ) : summary.eligible_mapped_records === 0 ? (
+      ) : grid.cell_count === 0 ? (
         <div className="distribution-map-placeholder">
           <h4>{t("occurrenceMapPanel.noMappedOccurrenceRecords")}</h4>
           <p>{t("occurrenceMapPanel.theConfirmedTaxonHasNo")}</p>
+          <p className="field-help">
+            {t("occurrenceMapPanel.checkedOn", {
+              date: dateTime(summary.retrieved_at),
+            })}
+          </p>
         </div>
       ) : (
         <div className="map-canvas-card">
@@ -327,19 +400,32 @@ export function OccurrenceMapPanel({
           >
             <OccurrenceDensityMap
               identityId={identityId}
-              generation={evidence.generation}
-              localOnly={localOnly}
-              capability={capability}
+              grid={{ resolution: grid.resolution, cells: grid.cells ?? {} }}
+              bounds={grid.bounds}
             />
           </Suspense>
-          <div
+          <ul
             className="occurrence-density-legend"
             aria-label={t("occurrenceMapPanel.occurrenceDensityLegend")}
           >
-            <span>{t("occurrenceMapPanel.fewerRecordsPerHexagonalBin")}</span>
-            <span aria-hidden="true" className="occurrence-density-scale" />
-            <span>{t("occurrenceMapPanel.moreRecordsPerHexagonalBin")}</span>
-          </div>
+            {grid.buckets.map((bucket) => (
+              <li key={bucket.level}>
+                <span
+                  aria-hidden="true"
+                  className="occurrence-density-swatch"
+                  data-level={bucket.level}
+                />
+                {bucket.max_count === null || bucket.max_count === undefined
+                  ? t("occurrenceMapPanel.legendOpenRange", {
+                      min: number(bucket.min_count),
+                    })
+                  : t("occurrenceMapPanel.legendRange", {
+                      min: number(bucket.min_count),
+                      max: number(bucket.max_count),
+                    })}
+              </li>
+            ))}
+          </ul>
           <p className="map-provider-note">
             {t("occurrenceMapPanel.recordingDensityNotAbundanceBlank")}
           </p>

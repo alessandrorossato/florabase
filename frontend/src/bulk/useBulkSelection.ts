@@ -66,10 +66,11 @@ export function useBulkSelection(
         event.target instanceof Element ? event.target.closest("button") : null;
       if (button && !button.matches(".ui-directory-trigger")) return false;
       const target = event.target;
+      // The row's own record link still takes Ctrl/Cmd-click as selection.
       if (
         target instanceof Element &&
         target.closest(
-          "a, input, select, textarea, label, .ui-directory-record-actions",
+          "a:not(.ui-directory-trigger), input, select, textarea, label, .ui-directory-record-actions",
         )
       )
         return false;

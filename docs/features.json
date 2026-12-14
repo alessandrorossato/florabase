@@ -2468,6 +2468,24 @@
       "status": "verified"
     },
     {
+      "id": "MAPS-DISTRIBUTION-002",
+      "category": "ux",
+      "description": "Replace the GBIF raster tile proxy and cache with one saved regional density grid per GBIF taxon, refreshed only by the owner and drawn on a themed canvas layer",
+      "acceptance_criteria": [
+        "Migration 20261214_0061 adds occurrence_density_grids (one row per provider taxon, bounded resolution, classes and payload size, downgrade restores the empty prior state) and deletes legacy occurrence-v1 provider cache rows; legacy occurrence-cache-v1 files are removed only by name at deploy and startup without following symlinks",
+        "An owner/CSRF refresh makes at most two GBIF count queries plus four z=1 square MVT tiles, builds an R=512 EPSG:3857 grid (coarsened to 256 above 30,000 cells, under 256 KiB), treats only GBIF's exact empty-layer 400 body or 204 as an empty quadrant, saves zero eligible records as an empty grid and keeps the previous grid with refresh_error on rate limit, server, transport or timeout failure",
+        "Reads are local and never contact GBIF; refresh returns 409 online_sources_disabled with no outbound request while Online sources is off and 403 in demo mode; link confirmation, recheck, enrichment, page load and staleness never fetch a grid; grids are pruned when no link still references their taxon",
+        "The Species distribution map draws five fixed density classes from theme tokens (light, dark, print, forced colors) on a canvas layer capped at zoom 6, with a discrete legend, live-region announcements, distinct no-link, no-grid, zero-records, offline, stale and error states, owner-only Load, Refresh and confirmed Clear, and the retired summary, cache and tile routes return 404",
+        "Backend unit and PostgreSQL integration tests (decoder, grid builder, fetch, migration, demo, API), frontend tests, lint, formatting, strict typing, API drift and golden dataset checks pass; responsive visual acceptance and canonical FULL verification are pending"
+      ],
+      "dependencies": [
+        "MAPS-DISTRIBUTION-001",
+        "ENRICHMENT-006"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "MAPS-ORIGINS-001",
       "category": "ux",
       "description": "Normalize Collection origins into a precise site map and contextual direct-material inspector",
@@ -3638,6 +3656,23 @@
       "dependencies": [
         "RECORD-DELETE-001",
         "TAXONOMY-004"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
+      "id": "UI-POLISH-009",
+      "category": "ui",
+      "description": "Production feedback and UI audit quick wins: list rows open records without edit/details icons, Edit opens a dialog from the detail page, no native confirm dialogs, empty states with actions, list default for Plants and Identities, clipped-free reference picker with common-name search, consistent dialog headings and date fields, dismissable popovers, cleaner seed lot, media and cover layouts; no migration",
+      "acceptance_criteria": [
+        "Directory rows are links to the record with no row edit or details icon buttons; aria-pressed appears only in bulk selection mode and Ctrl/Cmd-click still selects (A1)",
+        "Edit always opens a TaskDialog over the detail page, including a direct or reloaded .../edit URL; Back, Escape and Close return to the detail page, a dirty draft asks before leaving, and the inline EditWorkspace fallback and Close editor control are removed (A2)",
+        "No window.confirm or window.alert remains in product code: a shared useUnsavedChangesGuard/ConfirmDialog replaces them and ESLint forbids new uses (A6)",
+        "Empty states offer their create action, and empty filter results offer Clear search and filters (A8); Plants and Botanical identities default to the list view with a segmented List/Gallery toggle that marks the current view, and saved views no longer overflow (A9)",
+        "Reference pickers are no longer clipped and search common names; dialog headings and date fields are consistent; popovers dismiss on outside click and Escape; seed lot, media and cover layouts are cleaned up (A3-A5, A7, A10, delivered by the sibling UI-POLISH-009 slices)"
+      ],
+      "dependencies": [
+        "UI-POLISH-008"
       ],
       "priority": "P2",
       "status": "implemented"

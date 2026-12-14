@@ -101,15 +101,16 @@ records classified beneath the selected usage.
 The normalized summary reports all matching PRESENT occurrence records and the eligible mapped
 subset. The subset requires usable coordinates and excludes records GBIF flags as having a
 geospatial issue. Both live counts are retrieved independently and can change between requests;
-the eligible count is the map's current reference. A deliberate operator action retrieves the summary, then a fixed-purpose,
-authenticated Florabase endpoint proxies zoom-appropriate hex-binned raster tiles from GBIF. The
-browser never receives an arbitrary provider URL and never sends the linked taxon directly to GBIF;
-the server sends only the opaque taxon ID, fixed checklist and quality policy, and requested tile
-coordinates. No Florabase user identity, collection record, provenance, Supplier, Location, note,
+the eligible count is the map's current reference. A deliberate owner refresh (only while Online
+sources is on) retrieves both counts and four fixed square-binned vector tiles from GBIF, and
+Florabase stores one regional density grid per GBIF taxon in PostgreSQL
+([ADR 0025](../../decisions/0025-species-distribution-density-grid.md)). Reads never contact GBIF.
+The browser never contacts GBIF for occurrences; the server sends only the opaque taxon ID and the
+fixed checklist and quality policy. No Florabase user identity, collection record, provenance, Supplier, Location, note,
 or physical browser location is sent. The separately configurable basemap retains MAP-001's direct
 tile-request privacy boundary.
 
-Occurrence density is record density, not plant abundance, and the raster does not expose exact
+Occurrence density is record density, not plant abundance, and the grid does not expose exact
 per-bin totals. Occurrences may be generalized, obscured, uncertain, erroneous, historical,
 cultivated, or introduced and never establish native range. The view does not write occurrence facts
 to BotanicalIdentity, BotanicalProfile, GEOGRAPHY-002 ranges, GeographicPlace, ProvenanceSite, or

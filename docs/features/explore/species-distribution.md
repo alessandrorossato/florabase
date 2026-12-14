@@ -1,6 +1,6 @@
 # Species distribution (EXPLORE-001)
 
-> Summary: Collection-aware species occurrence density maps via on-demand GBIF queries (EXPLORE-001).
+> Summary: Collection-aware species occurrence density maps from a saved per-taxon GBIF density grid (EXPLORE-001, MAPS-DISTRIBUTION-002).
 
 Explore occurrence-density evidence for BotanicalIdentities represented in the collection.
 Occurrences describe observed presence; they do not establish native range. Collection origins
@@ -54,15 +54,14 @@ EXPLORE-001 preserves that rule. Missing link and unsupported-provider-only link
 states. Remote removal/network failure is only known after explicit Load.
 
 The occurrence workspace shows one exact linked identity. Opening, searching, filtering, selecting,
-reloading and opening a Saved View perform authenticated **local cache reads only**. Available saved
-summary and tiles appear automatically; a miss offers explicit Load from GBIF. Explicit Load/Refresh
-fetches the two aggregate counts, publishes a new snapshot generation after both succeed, then permits
-viewed raster tiles to be downloaded for that generation. Returning to the page resets permission to
-contact GBIF, while restoring available local evidence. No background refresh or tile-pyramid prefetch.
+reloading and opening a Saved View perform authenticated **local reads only**. A saved density grid
+appears automatically; a miss offers the owner an explicit Load from GBIF. Explicit Load/Refresh
+fetches the two aggregate counts and the fixed grid tiles, then replaces the saved grid in one
+write. No background refresh, staleness refresh or prefetch.
 
 Zero eligible records means no records meet the coordinate/quality policy, never species absence.
-Only MAP-002's exact opaque provider taxon identifier, fixed checklist/status/quality filters and tile
-coordinates leave the backend. No collection metadata, notes, account identity or physical location
+Only MAP-002's exact opaque provider taxon identifier and fixed checklist/status/quality filters
+leave the backend. No collection metadata, notes, account identity or physical location
 is forwarded. The bundled Natural Earth geographic context needs no external request; the optional
 configured online basemap requires a separate explicit choice and exposes IP/visible tile area to
 its provider. Occurrence evidence does not infer native range or collection provenance.
@@ -105,7 +104,7 @@ The inspector provides the selected identity, collection representation, exact l
 loaded aggregate counts, retrieval time and source. Quality, taxonomy/coordinate uncertainty,
 licensing and interpretation share one Data details disclosure. Desktop inspector scrolling is
 bounded to the viewport; mobile uses the mounted map/inspector switch. Locally cached summaries
-older than one day are marked potentially outdated; this is Florabase policy, not a GBIF expiry guarantee.
+older than 30 days are marked potentially outdated; this is Florabase policy, not a GBIF expiry guarantee.
 Missing or incompatible local links remain separate from provider failure after explicit Load.
 
 For an identity without a supported GBIF taxon link, the unavailable state offers **Link botanical
@@ -113,52 +112,42 @@ source**. Its `#/identities/<identity-id>?tab=source` route opens that exact ide
 Botanical source module on direct load and refresh. The source screen reads Florabase's local link
 state; it does not search or contact GBIF unless the operator explicitly searches.
 
-Keep the existing GBIF `purpleYellow-noborder.poly` hex raster and Leaflet. The legend describes
-relative recording density; numeric color thresholds and per-cell counts are not in the returned
-contract. Bin geography changes with zoom. Blank pixels cannot distinguish missing evidence,
-filtered-out records and true absence; failed tiles have an explicit warning and retry. No exact
-locations, hover cell facts, native status or multi-species comparison are manufactured from pixels.
+Since `MAPS-DISTRIBUTION-002` the map draws a saved regional density grid instead of GBIF raster
+tiles ([ADR 0025](../../decisions/0025-species-distribution-density-grid.md)). Five fixed classes
+(`1–5`, `6–25`, `26–100`, `101–500`, `501+` records per cell) share a discrete legend and the
+`--occurrence-density-1..5` theme tokens. Zoom stops at level 6, where one cell is about 55 km at
+45° latitude. Blank cells cannot distinguish missing evidence, filtered-out records and true
+absence. No exact locations, hover cell facts, native status or multi-species comparison are shown.
 Comparable occurrence overlays remain future work requiring comparable provider data and scales.
 
 See [the visual-review handoff](../../archive/MAPS-DISTRIBUTION-001/maps-distribution-001-handoff.md) for current checks, responsive
 browser evidence, Review ownership and operator acceptance items.
 
-## Durable evidence cache (2026-10-21 refinement)
+## Saved density grid (MAPS-DISTRIBUTION-002)
 
-Aggregate summaries reuse PostgreSQL ExternalProviderCache in a separate occurrence-v1 namespace,
-limited to 256 snapshots. Keys include exact taxon, CoL XR checklist, quality filters, projection,
-hex renderer/style and version. PNG/204 entries use the same contract plus snapshot generation and
-z/x/y under `attachment_storage_root/occurrence-cache-v1`, in the existing durable Docker volume.
-The cache holds at most 512 MiB overall, 64 MiB per taxon contract and 4096 files; writes evict entries
-inactive for 90 days and then least recently accessed entries to satisfy quotas. Atomic file replace,
-validated PNG dimensions/content/size, safe paths and interprocess locking bound the storage. Equal
-in-flight tile requests are deduplicated per process, with at most four active upstream tile calls.
+The raster tile proxy and on-disk PNG cache of the 2026-10-21 refinement are retired. Each linked
+GBIF taxon has at most one row in `occurrence_density_grids` (migration `20261214_0061`), shared by
+every identity linked to that taxon. The row holds the two species counts, an `EPSG:3857` grid at
+`R = 512` (coarsened 2×2 to `256` above 30,000 occupied cells), the occupied cells grouped by
+density class, the bounds and the retrieval time. Raw per-cell counts and coordinates are not
+stored; each row stays under 256 KiB. There is no global eviction: a grid is deleted when the owner
+clears it, or when an unlink or link replacement leaves no identity referencing its taxon.
 
-Authenticated GET `/{identity}/occurrence-map/cache` reads locally; owner/CSRF POST refreshes;
-owner/CSRF DELETE clears the exact linked taxon's cache (also used by other identities with that
-same link). The API prefix is `/api/v1/botanical-identities`. Tile GET adds `generation` and
-`local_only`; cache-only misses return 404 and obsolete generations return 409, with no GBIF fallback.
-Legacy explicit summary/tile routes remain supported. Browser transport uses no-store for tiles so
-server generation/link checks remain authoritative. OpenAPI and TypeScript declarations are updated;
-no schema migration, new dependency or raw occurrence table is introduced.
+`GET /api/v1/botanical-identities/{id}/occurrence-map/grid` is an authenticated local read that
+never contacts GBIF (`include_cells=false` returns only the summary for the identity Maps tab).
+Owner/CSRF `POST` refreshes from GBIF and owner/CSRF `DELETE` clears. `POST` returns
+`409 online_sources_disabled` without any outbound request while the Online sources switch is off
+([ADR 0024](../../decisions/0024-online-enrichment-sources.md)); the per-source automatic GBIF
+setting does not block it. A refresh makes two `limit=0` count queries and, when records exist,
+four sequential `z=1` square MVT tiles (at most six requests, 30 s overall, 0.15 s pacing, one
+in-flight refresh per taxon). GBIF answers an empty `EPSG:3857` quadrant with HTTP `400`
+`Tile is missing the expected layer: occurrence`; only that exact body, or `204`, counts as empty.
+Zero eligible records are saved as an empty grid. On `429`, `5xx`, transport errors or timeout
+the previous grid stays and `refresh_error` is recorded. Grids are never fetched automatically:
+not on link confirmation, Recheck, automatic enrichment, page load or staleness.
 
-Failed refresh keeps the last successful summary/generation and cached tiles readable. Successful
-refresh creates a new generation, preserving the map viewport while replacing overlay data; old
-and new generations are never silently mixed. This is a progressive visualization snapshot, not a
-transactionally frozen GBIF dataset: counts and viewed tiles are obtained separately. A link change
-selects another exact contract. Only downloaded, retained areas/zooms are available offline. Eviction,
-missing tiles and provider failures retain honest incomplete-coverage warnings and readable counts.
-
-GBIF 204 is a transparent successful tile. Transient 502/503/504 and network errors get at most two
-retries with bounded backoff; auth, rate-limit, cache-miss and generation-conflict responses are not
-automatically retried. Explicit retry targets failed/missing visible tiles, preserving successful
-ones and viewport. Unloaded/aborted tiles leave no warning. Optional online basemap failures are
-tracked and retried separately.
-
-Upstream no-store/no-cache/must-revalidate responses are conservatively excluded from persistence.
-Attribution and publisher licence obligations remain visible; cache age never claims scientific
-currency. Summaries are in ordinary DB backups. The standard media archive contains `objects/`
-only, so raster cache files survive restart but are excluded from that archive. Operators needing
-restored offline raster evidence must preserve the cache directory with the matching DB backup;
-otherwise missing tiles remain explicit until a requested refresh. Raw records and bulk downloads
-remain a separate decision. See [the audit and storage/licensing design](../../archive/MAPS-DISTRIBUTION-001/maps-distribution-001-cache-design.md).
+Grids are ordinary PostgreSQL rows, so they survive restarts and coordinated backup/restore, and
+the full data export lists the table as excluded derived provider data. Upgrading removes the old
+`occurrence-v1:` cache rows in the migration and the old `occurrence-cache-v1` files at deploy and
+startup, touching only known legacy file names and never following symlinks. See the
+[design note](../../design/maps-distribution-002/README.md).

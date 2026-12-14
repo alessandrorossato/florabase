@@ -506,6 +506,7 @@ export async function saveCachedReferences(
       scientific_name: item.scientific_name,
       cultivar_name: item.cultivar_name,
       common_name: item.common_name,
+      ...(item.common_names ? { common_names: item.common_names } : {}),
       display_label: item.display_label,
     })),
     locations: locations.map((loc) => ({

@@ -6013,6 +6013,38 @@
         "title": "DeletePreviewResponse",
         "type": "object"
       },
+      "DensityBucket": {
+        "properties": {
+          "level": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Level",
+            "type": "integer"
+          },
+          "max_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Count"
+          },
+          "min_count": {
+            "minimum": 1.0,
+            "title": "Min Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "level",
+          "min_count"
+        ],
+        "title": "DensityBucket",
+        "type": "object"
+      },
       "DeviceSessionCreateRequest": {
         "additionalProperties": false,
         "properties": {
@@ -14471,26 +14503,111 @@
         "title": "NoSourceAdjustment",
         "type": "object"
       },
-      "OccurrenceEvidence": {
+      "OccurrenceDensityGridPayload": {
         "properties": {
-          "generation": {
+          "bounds": {
             "anyOf": [
               {
-                "format": "uuid",
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bounds"
+          },
+          "buckets": {
+            "items": {
+              "$ref": "#/components/schemas/DensityBucket"
+            },
+            "title": "Buckets",
+            "type": "array"
+          },
+          "cell_count": {
+            "minimum": 0.0,
+            "title": "Cell Count",
+            "type": "integer"
+          },
+          "cells": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "items": {
+                    "type": "integer"
+                  },
+                  "type": "array"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cells"
+          },
+          "projection": {
+            "title": "Projection",
+            "type": "string"
+          },
+          "resolution": {
+            "minimum": 1.0,
+            "title": "Resolution",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "projection",
+          "resolution",
+          "cell_count",
+          "buckets"
+        ],
+        "title": "OccurrenceDensityGridPayload",
+        "type": "object"
+      },
+      "OccurrenceDensityGridResponse": {
+        "properties": {
+          "fetched_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Generation"
+            "title": "Fetched At"
           },
-          "persisted": {
-            "default": true,
-            "title": "Persisted",
+          "grid": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OccurrenceDensityGridPayload"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_refresh_attempt_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Refresh Attempt At"
+          },
+          "online_sources_enabled": {
+            "title": "Online Sources Enabled",
             "type": "boolean"
           },
-          "provider_error": {
+          "refresh_error": {
             "anyOf": [
               {
                 "type": "string"
@@ -14499,7 +14616,7 @@
                 "type": "null"
               }
             ],
-            "title": "Provider Error"
+            "title": "Refresh Error"
           },
           "stale": {
             "default": false,
@@ -14517,7 +14634,10 @@
             ]
           }
         },
-        "title": "OccurrenceEvidence",
+        "required": [
+          "online_sources_enabled"
+        ],
+        "title": "OccurrenceDensityGridResponse",
         "type": "object"
       },
       "OccurrenceMapSummary": {
@@ -33357,9 +33477,9 @@
         "x-florabase-stability": "internal"
       }
     },
-    "/api/v1/botanical-identities/{botanical_identity_id}/occurrence-map/cache": {
+    "/api/v1/botanical-identities/{botanical_identity_id}/occurrence-map/grid": {
       "delete": {
-        "operationId": "clearCachedOccurrenceEvidence",
+        "operationId": "clearOccurrenceDensityGrid",
         "parameters": [
           {
             "in": "path",
@@ -33413,14 +33533,14 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Clear Occurrences",
+        "summary": "Clear Occurrence Grid",
         "tags": [
           "external botanical data"
         ],
         "x-florabase-stability": "internal"
       },
       "get": {
-        "operationId": "getCachedOccurrenceEvidence",
+        "operationId": "getOccurrenceDensityGrid",
         "parameters": [
           {
             "in": "path",
@@ -33430,239 +33550,15 @@
               "format": "uuid",
               "title": "Botanical Identity Id",
               "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OccurrenceEvidence"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InternalErrorResponse"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "Cached Occurrences",
-        "tags": [
-          "external botanical data"
-        ],
-        "x-florabase-stability": "internal"
-      },
-      "post": {
-        "operationId": "refreshCachedOccurrenceEvidence",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "botanical_identity_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Botanical Identity Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-CSRF-Token",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Csrf-Token"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OccurrenceEvidence"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InternalErrorResponse"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "Refresh Occurrences",
-        "tags": [
-          "external botanical data"
-        ],
-        "x-florabase-stability": "internal"
-      }
-    },
-    "/api/v1/botanical-identities/{botanical_identity_id}/occurrence-map/summary": {
-      "get": {
-        "operationId": "getBotanicalOccurrenceMapSummary",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "botanical_identity_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Botanical Identity Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OccurrenceMapSummary"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InternalErrorResponse"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "Occurrence Summary",
-        "tags": [
-          "external botanical data"
-        ],
-        "x-florabase-stability": "internal"
-      }
-    },
-    "/api/v1/botanical-identities/{botanical_identity_id}/occurrence-map/tiles/{z}/{x}/{y}.png": {
-      "get": {
-        "operationId": "getBotanicalOccurrenceMapTile",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "botanical_identity_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Botanical Identity Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "z",
-            "required": true,
-            "schema": {
-              "maximum": 16,
-              "minimum": 0,
-              "title": "Z",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "path",
-            "name": "x",
-            "required": true,
-            "schema": {
-              "minimum": 0,
-              "title": "X",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "path",
-            "name": "y",
-            "required": true,
-            "schema": {
-              "minimum": 0,
-              "title": "Y",
-              "type": "integer"
             }
           },
           {
             "in": "query",
-            "name": "generation",
+            "name": "include_cells",
             "required": false,
             "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Generation"
-            }
-          },
-          {
-            "in": "query",
-            "name": "local_only",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "Local Only",
+              "default": true,
+              "title": "Include Cells",
               "type": "boolean"
             }
           }
@@ -33670,12 +33566,13 @@
         "responses": {
           "200": {
             "content": {
-              "image/png": {}
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OccurrenceDensityGridResponse"
+                }
+              }
             },
-            "description": "GBIF occurrence density tile"
-          },
-          "204": {
-            "description": "No eligible occurrences in this tile"
+            "description": "Successful Response"
           },
           "422": {
             "content": {
@@ -33698,7 +33595,75 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Occurrence Tile",
+        "summary": "Read Occurrence Grid",
+        "tags": [
+          "external botanical data"
+        ],
+        "x-florabase-stability": "internal"
+      },
+      "post": {
+        "operationId": "refreshOccurrenceDensityGrid",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "botanical_identity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Botanical Identity Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OccurrenceDensityGridResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Refresh Occurrence Grid",
         "tags": [
           "external botanical data"
         ],

@@ -20,8 +20,8 @@ import {
 } from "../auth/context";
 import { acquireTestAuth } from "../test/auth";
 import {
-  getCachedOccurrenceEvidence,
-  refreshOccurrenceEvidence,
+  getOccurrenceDensityGrid,
+  refreshOccurrenceDensityGrid,
 } from "../occurrence-map/api";
 import { createSavedView, listSavedViews } from "../saved-views/api";
 import { savedViewHash } from "../saved-views/state";
@@ -36,9 +36,9 @@ vi.mock("./api", () => ({
   listRepresentedIdentities: vi.fn(),
 }));
 vi.mock("../occurrence-map/api", () => ({
-  getCachedOccurrenceEvidence: vi.fn(),
-  refreshOccurrenceEvidence: vi.fn(),
-  clearOccurrenceEvidence: vi.fn(),
+  getOccurrenceDensityGrid: vi.fn(),
+  refreshOccurrenceDensityGrid: vi.fn(),
+  clearOccurrenceDensityGrid: vi.fn(),
 }));
 vi.mock("../saved-views/api", () => ({
   createSavedView: vi.fn(),
@@ -78,6 +78,14 @@ const unlinked: RepresentedIdentity = {
   living_records: 0,
   occurrence_eligibility: "not_linked",
   external_taxon_id: null,
+};
+const grid = {
+  projection: "EPSG:3857",
+  resolution: 512,
+  cell_count: 1,
+  bounds: [40, 10, 41, 11],
+  buckets: [{ level: 1, min_count: 1, max_count: 5 }],
+  cells: { "1": [1] },
 };
 const summary = {
   source: "GBIF occurrence records",
@@ -130,19 +138,19 @@ beforeEach(async () => {
   vi.mocked(getRepresentedIdentity).mockImplementation((selected) =>
     Promise.resolve(selected === id ? identity : unlinked),
   );
-  vi.mocked(getCachedOccurrenceEvidence).mockResolvedValue({
+  vi.mocked(getOccurrenceDensityGrid).mockResolvedValue({
+    online_sources_enabled: true,
     summary: null,
-    generation: null,
+    grid: null,
     stale: false,
-    persisted: true,
-    provider_error: null,
+    refresh_error: null,
   });
-  vi.mocked(refreshOccurrenceEvidence).mockResolvedValue({
+  vi.mocked(refreshOccurrenceDensityGrid).mockResolvedValue({
+    online_sources_enabled: true,
     summary,
-    generation: id,
+    grid,
     stale: false,
-    persisted: true,
-    provider_error: null,
+    refresh_error: null,
   });
   vi.mocked(listSavedViews).mockResolvedValue([]);
 });
@@ -172,7 +180,7 @@ test("local open, scope/search/select are provider-free; explicit Load reuses MA
   await waitFor(() => {
     expect(metric).toHaveTextContent("2 Represented identities");
   });
-  expect(refreshOccurrenceEvidence).not.toHaveBeenCalled();
+  expect(refreshOccurrenceDensityGrid).not.toHaveBeenCalled();
   await user.click(screen.getByRole("button", { name: "Filters" }));
   await user.selectOptions(
     screen.getByRole("combobox", { name: "Collection representation" }),
@@ -200,7 +208,7 @@ test("local open, scope/search/select are provider-free; explicit Load reuses MA
     }),
   );
   const load = await screen.findByRole("button", {
-    name: "Load GBIF occurrence map",
+    name: "Load from GBIF",
   });
   expect(window.location.hash).toBe(
     `#/species-distribution?q=ocimum&scope=living&identity=${id}`,
@@ -219,13 +227,13 @@ test("local open, scope/search/select are provider-free; explicit Load reuses MA
     ).toHaveFocus();
   });
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  expect(refreshOccurrenceEvidence).not.toHaveBeenCalled();
+  expect(refreshOccurrenceDensityGrid).not.toHaveBeenCalled();
   expect(
     screen.getByRole("link", { name: /Botanical identity details/ }),
   ).toHaveAttribute("href", `#/identities/${id}?tab=reference`);
   await user.click(load);
   expect(await screen.findByText("Shared density map")).toBeVisible();
-  expect(refreshOccurrenceEvidence).toHaveBeenCalledExactlyOnceWith(
+  expect(refreshOccurrenceDensityGrid).toHaveBeenCalledExactlyOnceWith(
     id,
     "csrf",
     auth.capability,
@@ -244,7 +252,7 @@ test("local open, scope/search/select are provider-free; explicit Load reuses MA
     screen.getByRole("link", { name: "Link botanical source" }),
   ).toHaveAttribute("href", `#/identities/${otherId}?tab=source`);
   expect(screen.queryByText("Shared density map")).not.toBeInTheDocument();
-  expect(refreshOccurrenceEvidence).toHaveBeenCalledTimes(1);
+  expect(refreshOccurrenceDensityGrid).toHaveBeenCalledTimes(1);
 });
 
 test("provider failure/retry and zero eligible records keep the directory usable", async () => {
@@ -253,19 +261,19 @@ test("provider failure/retry and zero eligible records keep the directory usable
     "",
     `#/species-distribution?identity=${id}`,
   );
-  vi.mocked(refreshOccurrenceEvidence)
+  vi.mocked(refreshOccurrenceDensityGrid)
     .mockRejectedValueOnce(new Error("provider"))
     .mockResolvedValueOnce({
+      online_sources_enabled: true,
       summary: { ...summary, eligible_mapped_records: 0 },
-      generation: id,
+      grid: { ...grid, cell_count: 0, bounds: null },
       stale: false,
-      persisted: true,
-      provider_error: null,
+      refresh_error: null,
     });
   const user = userEvent.setup();
   show();
   await user.click(
-    await screen.findByRole("button", { name: "Load GBIF occurrence map" }),
+    await screen.findByRole("button", { name: "Load from GBIF" }),
   );
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "temporarily unavailable",
@@ -273,9 +281,7 @@ test("provider failure/retry and zero eligible records keep the directory usable
   expect(
     await screen.findByRole("button", { name: /Aloe vera/ }),
   ).toBeEnabled();
-  await user.click(
-    screen.getByRole("button", { name: "Load GBIF occurrence map" }),
-  );
+  await user.click(screen.getByRole("button", { name: "Load from GBIF" }));
   expect(await screen.findByText("No mapped occurrence records")).toBeVisible();
   expect(screen.queryByText("Shared density map")).not.toBeInTheDocument();
 });
@@ -318,7 +324,7 @@ test("refresh, back/forward and invalid URL defaults restore only local state", 
   );
   show();
   expect(
-    await screen.findByRole("button", { name: "Load GBIF occurrence map" }),
+    await screen.findByRole("button", { name: "Load from GBIF" }),
   ).toBeVisible();
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Filters" }));
@@ -326,7 +332,7 @@ test("refresh, back/forward and invalid URL defaults restore only local state", 
     screen.getByRole("combobox", { name: "Collection representation" }),
   ).toHaveValue("all");
   await user.click(screen.getByRole("button", { name: "Done" }));
-  expect(refreshOccurrenceEvidence).not.toHaveBeenCalled();
+  expect(refreshOccurrenceDensityGrid).not.toHaveBeenCalled();
   window.history.pushState(
     null,
     "",
@@ -344,9 +350,9 @@ test("refresh, back/forward and invalid URL defaults restore only local state", 
   );
   fireEvent(window, new PopStateEvent("popstate"));
   expect(
-    await screen.findByRole("button", { name: "Load GBIF occurrence map" }),
+    await screen.findByRole("button", { name: "Load from GBIF" }),
   ).toBeVisible();
-  expect(refreshOccurrenceEvidence).not.toHaveBeenCalled();
+  expect(refreshOccurrenceDensityGrid).not.toHaveBeenCalled();
 });
 
 test("Saved View create/open restores selection and cached evidence without another provider load", async () => {
@@ -377,7 +383,7 @@ test("Saved View create/open restores selection and cached evidence without anot
   const user = userEvent.setup();
   show();
   await user.click(
-    await screen.findByRole("button", { name: "Load GBIF occurrence map" }),
+    await screen.findByRole("button", { name: "Load from GBIF" }),
   );
   await screen.findByText("Shared density map");
   await user.click(await screen.findByRole("button", { name: "Next" }));
@@ -414,20 +420,20 @@ test("Saved View create/open restores selection and cached evidence without anot
       auth.capability,
     );
   });
-  vi.mocked(getCachedOccurrenceEvidence).mockResolvedValue({
+  vi.mocked(getOccurrenceDensityGrid).mockResolvedValue({
+    online_sources_enabled: true,
     summary,
-    generation: id,
+    grid,
     stale: false,
-    persisted: true,
-    provider_error: null,
+    refresh_error: null,
   });
   await user.click(
     await screen.findByRole("button", { name: "Open Living basil" }),
   );
   expect(await screen.findByText("Shared density map")).toBeVisible();
-  expect(await screen.findByText("Locally available")).toBeVisible();
-  expect(getCachedOccurrenceEvidence).toHaveBeenCalledTimes(2);
-  expect(refreshOccurrenceEvidence).toHaveBeenCalledTimes(1);
+  expect(await screen.findByText("Saved locally")).toBeVisible();
+  expect(getOccurrenceDensityGrid).toHaveBeenCalledTimes(2);
+  expect(refreshOccurrenceDensityGrid).toHaveBeenCalledTimes(1);
   await waitFor(() => {
     expect(listRepresentedIdentities).toHaveBeenLastCalledWith(
       "",
@@ -452,7 +458,7 @@ test("chooser preview is transient and pane switching retains loaded evidence wi
   const user = userEvent.setup();
   show();
   await user.click(
-    await screen.findByRole("button", { name: "Load GBIF occurrence map" }),
+    await screen.findByRole("button", { name: "Load from GBIF" }),
   );
   const map = await screen.findByText("Shared density map");
   await user.click(screen.getByRole("button", { name: "Inspector" }));
@@ -463,7 +469,7 @@ test("chooser preview is transient and pane switching retains loaded evidence wi
   ).toHaveLength(1);
   await user.click(disclosure);
   expect(disclosure.parentElement).toHaveAttribute("open");
-  expect(screen.getByText(/Counts and each viewed tile/)).toBeVisible();
+  expect(screen.getByText(/The grid is a snapshot saved/)).toBeVisible();
   expect(screen.getByText("Shared density map")).toBe(map);
   await user.click(screen.getByRole("button", { name: "Map & evidence" }));
   expect(disclosure.parentElement).toHaveAttribute("open");
@@ -473,7 +479,7 @@ test("chooser preview is transient and pane switching retains loaded evidence wi
   expect(aloe).toHaveAttribute("aria-pressed", "false");
   expect(window.location.hash).toContain(id);
   expect(screen.getByText("Shared density map")).toBe(map);
-  expect(refreshOccurrenceEvidence).toHaveBeenCalledTimes(1);
+  expect(refreshOccurrenceDensityGrid).toHaveBeenCalledTimes(1);
 });
 
 test("search resets explicit loading while retaining a selected identity excluded from results", async () => {
@@ -485,7 +491,7 @@ test("search resets explicit loading while retaining a selected identity exclude
   const user = userEvent.setup();
   show();
   await user.click(
-    await screen.findByRole("button", { name: "Load GBIF occurrence map" }),
+    await screen.findByRole("button", { name: "Load from GBIF" }),
   );
   await screen.findByText("Shared density map");
   vi.mocked(listRepresentedIdentities).mockResolvedValue({
@@ -497,11 +503,11 @@ test("search resets explicit loading while retaining a selected identity exclude
   });
   await user.type(screen.getByLabelText("Search species"), "no match");
   expect(
-    await screen.findByRole("button", { name: "Load GBIF occurrence map" }),
+    await screen.findByRole("button", { name: "Load from GBIF" }),
   ).toBeVisible();
   expect(window.location.hash).toContain(id);
   expect(screen.queryByText("Shared density map")).not.toBeInTheDocument();
-  expect(refreshOccurrenceEvidence).toHaveBeenCalledTimes(1);
+  expect(refreshOccurrenceDensityGrid).toHaveBeenCalledTimes(1);
 });
 
 test("unsupported local link and an empty directory never imply absence or request occurrences", async () => {
@@ -536,7 +542,7 @@ test("unsupported local link and an empty directory never imply absence or reque
   expect(
     await screen.findByText("No represented identities match these filters."),
   ).toBeVisible();
-  expect(refreshOccurrenceEvidence).not.toHaveBeenCalled();
+  expect(refreshOccurrenceDensityGrid).not.toHaveBeenCalled();
 });
 
 test("session expiry keeps loaded map and directory intact, ignores lock cancellation, and clears obsolete failedQuery on restore", async () => {
@@ -545,12 +551,12 @@ test("session expiry keeps loaded map and directory intact, ignores lock cancell
     "",
     `#/species-distribution?identity=${id}`,
   );
-  vi.mocked(getCachedOccurrenceEvidence).mockResolvedValue({
+  vi.mocked(getOccurrenceDensityGrid).mockResolvedValue({
+    online_sources_enabled: true,
     summary,
-    generation: id,
+    grid,
     stale: false,
-    persisted: true,
-    provider_error: null,
+    refresh_error: null,
   });
 
   // 1. Trigger a genuine initial directory error first (failedQuery set), while SelectedIdentity loads map cleanly.

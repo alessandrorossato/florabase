@@ -55,21 +55,22 @@ try {
       external.push(url.hostname);
       return route.fulfill({ contentType: "image/png", body: png });
     }
-    if (url.pathname.endsWith("/occurrence-map/cache")) {
+    if (url.pathname.endsWith("/occurrence-map/grid")) {
       if (request.method() === "GET") {
         return route.fulfill({
           json: {
+            online_sources_enabled: true,
             summary: null,
-            generation: null,
+            grid: null,
             stale: false,
-            provider_error: null,
-            persisted: true,
+            refresh_error: null,
           },
         });
       }
       if (request.method() === "POST") {
         return route.fulfill({
           json: {
+            online_sources_enabled: true,
             summary: {
               source: "GBIF occurrence records",
               provider: "gbif",
@@ -86,21 +87,32 @@ try {
                 has_coordinate: true,
                 has_geospatial_issue: false,
               },
-              binning: "hexagonal",
+              binning: "Regional square density grid",
               attribution: "GBIF and publishers",
               provider_url: "https://www.gbif.org",
               licensing_url: "https://www.gbif.org/terms",
             },
-            generation: "0198f000-0000-7000-8000-000000000001",
+            grid: {
+              projection: "EPSG:3857",
+              resolution: 512,
+              cell_count: 2,
+              bounds: [40.4, 9.8, 41.2, 10.5],
+              buckets: [
+                { level: 1, min_count: 1, max_count: 5 },
+                { level: 2, min_count: 6, max_count: 25 },
+                { level: 3, min_count: 26, max_count: 100 },
+                { level: 4, min_count: 101, max_count: 500 },
+                { level: 5, min_count: 501, max_count: null },
+              ],
+              cells: { 1: [97535], 2: [97536], 3: [], 4: [], 5: [] },
+            },
+            fetched_at: "2026-09-15T12:00:00Z",
+            last_refresh_attempt_at: "2026-09-15T12:00:00Z",
             stale: false,
-            provider_error: null,
-            persisted: true,
+            refresh_error: null,
           },
         });
       }
-    }
-    if (url.pathname.includes("/occurrence-map/tiles/")) {
-      return route.fulfill({ contentType: "image/png", body: png });
     }
     return route.continue();
   });

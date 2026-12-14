@@ -10,19 +10,17 @@ from florabase.core.config import CookieMode, Environment, Settings
 from florabase.external_botany.api import (
     _provider_http_error,
     _require_identity,
-    cached_occurrences,
-    clear_occurrences,
+    clear_occurrence_grid,
     confirm,
-    occurrence_summary,
-    occurrence_tile,
     read_link,
+    read_occurrence_grid,
     refresh,
-    refresh_occurrences,
+    refresh_occurrence_grid,
     remove_link,
     search,
 )
+from florabase.external_botany.occurrence_grid import OnlineSourcesDisabledError
 from florabase.external_botany.provider import (
-    OccurrenceTile,
     ProviderError,
     ProviderNotFoundError,
     ProviderRateLimitedError,
@@ -30,8 +28,7 @@ from florabase.external_botany.provider import (
 )
 from florabase.external_botany.schemas import (
     ExternalTaxonLinkCreate,
-    OccurrenceEvidence,
-    OccurrenceMapSummary,
+    OccurrenceDensityGridResponse,
     TaxonSearchResponse,
 )
 
@@ -213,31 +210,7 @@ def test_read_confirm_refresh_and_remove_link_outcomes() -> None:
     assert removed.status_code == 204
 
 
-def occurrence_response() -> OccurrenceMapSummary:
-    return OccurrenceMapSummary(
-        source="GBIF occurrence records",
-        provider="gbif",
-        external_taxon_id="Q2M4",
-        taxon_scientific_name="Calopteryx splendens",
-        taxon_provider_url="https://www.gbif.org/species/Q2M4",
-        checklist_key="7ddf754f-d193-4cc9-b351-99906754a03b",
-        checklist_name="Catalogue of Life eXtended Release",
-        total_matching_records=20,
-        eligible_mapped_records=17,
-        retrieved_at="2026-09-12T10:00:00Z",
-        quality_policy={
-            "occurrence_status": "PRESENT",
-            "has_coordinate": True,
-            "has_geospatial_issue": False,
-        },
-        binning="Zoom-appropriate hexagonal occurrence-record density",
-        attribution="GBIF.org and the contributing data publishers",
-        provider_url="https://www.gbif.org",
-        licensing_url="https://www.gbif.org/terms",
-    )
-
-
-def test_occurrence_summary_requires_confirmed_link_without_provider_query() -> None:
+def test_occurrence_grid_requires_confirmed_link_without_provider_query() -> None:
     identity_id = uuid7()
     database = MagicMock()
     provider = MagicMock()
@@ -246,211 +219,75 @@ def test_occurrence_summary_requires_confirmed_link_without_provider_query() -> 
         patch("florabase.external_botany.api.get_link", return_value=None),
         pytest.raises(HTTPException) as missing,
     ):
-        asyncio.run(occurrence_summary(identity_id, actor(), database, provider))
+        asyncio.run(refresh_occurrence_grid(identity_id, actor(), database, provider, settings()))
     assert missing.value.status_code == 409
     provider.occurrence_count.assert_not_called()
+    provider.occurrence_mvt_tile.assert_not_called()
 
 
-def test_occurrence_summary_uses_link_and_translates_provider_failure() -> None:
-    identity_id = uuid7()
-    database = MagicMock()
-    provider = MagicMock()
-    linked = MagicMock(external_id="Q2M4")
-    expected = occurrence_response()
-    with (
-        patch("florabase.external_botany.api._require_occurrence_link", return_value=linked),
-        patch(
-            "florabase.external_botany.api.occurrence_map_summary",
-            AsyncMock(return_value=expected),
-        ) as summary,
-    ):
-        assert asyncio.run(occurrence_summary(identity_id, actor(), database, provider)) is expected
-    summary.assert_awaited_once_with(provider, linked)
-
-    with (
-        patch("florabase.external_botany.api._require_occurrence_link", return_value=linked),
-        patch(
-            "florabase.external_botany.api.occurrence_map_summary",
-            AsyncMock(side_effect=ProviderResponseError()),
-        ),
-        pytest.raises(HTTPException) as malformed,
-    ):
-        asyncio.run(occurrence_summary(identity_id, actor(), database, provider))
-    assert malformed.value.status_code == 502
-
-
-def test_occurrence_tile_validates_coordinates_and_proxies_png() -> None:
-    identity_id = uuid7()
-    database = MagicMock()
-    provider = MagicMock()
-    linked = MagicMock(external_id="Q2M4")
-
-    with pytest.raises(HTTPException) as invalid:
-        asyncio.run(occurrence_tile(identity_id, 3, 8, 0, actor(), database, provider, settings()))
-    assert invalid.value.status_code == 422
-    provider.occurrence_tile.assert_not_called()
-
-    provider.occurrence_tile = AsyncMock(
-        return_value=OccurrenceTile(content=b"png", media_type="image/png")
-    )
-    with patch("florabase.external_botany.api._require_occurrence_link", return_value=linked):
-        response = asyncio.run(
-            occurrence_tile(identity_id, 3, 4, 2, actor(), database, provider, settings())
-        )
-    assert response.status_code == 200
-    assert response.body == b"png"
-    assert response.media_type == "image/png"
-    assert response.headers["cache-control"] == "private, no-store"
-    provider.occurrence_tile.assert_awaited_once_with("Q2M4", 3, 4, 2)
-
-    provider.occurrence_tile = AsyncMock(return_value=None)
-    with patch("florabase.external_botany.api._require_occurrence_link", return_value=linked):
-        empty = asyncio.run(
-            occurrence_tile(identity_id, 0, 0, 0, actor(), database, provider, settings())
-        )
-    assert empty.status_code == 204
-
-
-def test_occurrence_tile_local_cache_generation_and_storage_failures() -> None:
-    identity_id, generation = uuid7(), uuid7()
-    database, provider = MagicMock(), MagicMock()
-    linked = MagicMock(external_id="Q2M4")
-
-    with patch("florabase.external_botany.api._require_occurrence_link", return_value=linked):
-        with pytest.raises(HTTPException) as missing_generation:
-            asyncio.run(
-                occurrence_tile(
-                    identity_id,
-                    0,
-                    0,
-                    0,
-                    actor(),
-                    database,
-                    provider,
-                    settings(),
-                    local_only=True,
-                )
-            )
-        assert missing_generation.value.status_code == 404
-        provider.occurrence_tile.assert_not_called()
-
-        with (
-            patch(
-                "florabase.external_botany.api.occurrence_cache.read",
-                return_value=OccurrenceEvidence(generation=uuid7()),
-            ),
-            pytest.raises(HTTPException) as changed,
-        ):
-            asyncio.run(
-                occurrence_tile(
-                    identity_id, 0, 0, 0, actor(), database, provider, settings(), generation
-                )
-            )
-        assert changed.value.status_code == 409
-
-        with (
-            patch(
-                "florabase.external_botany.api.occurrence_cache.read",
-                return_value=OccurrenceEvidence(generation=generation),
-            ),
-            patch("florabase.external_botany.api.TileCache") as storage_type,
-        ):
-            storage_type.return_value.read.return_value = None
-            with pytest.raises(HTTPException) as local_miss:
-                asyncio.run(
-                    occurrence_tile(
-                        identity_id,
-                        0,
-                        0,
-                        0,
-                        actor(),
-                        database,
-                        provider,
-                        settings(),
-                        generation,
-                        local_only=True,
-                    )
-                )
-        assert local_miss.value.status_code == 404
-        provider.occurrence_tile.assert_not_called()
-
-        with (
-            patch(
-                "florabase.external_botany.api.occurrence_cache.read",
-                return_value=OccurrenceEvidence(generation=generation),
-            ),
-            patch("florabase.external_botany.api.TileCache") as storage_type,
-        ):
-            storage_type.return_value.read.return_value = (
-                OccurrenceTile(content=b"cached", media_type="image/png"),
-                "2026-10-21T00:00:00Z",
-            )
-            hit = asyncio.run(
-                occurrence_tile(
-                    identity_id, 0, 0, 0, actor(), database, provider, settings(), generation
-                )
-            )
-        assert hit.body == b"cached"
-        provider.occurrence_tile.assert_not_called()
-
-        with (
-            patch(
-                "florabase.external_botany.api.occurrence_cache.read",
-                return_value=OccurrenceEvidence(generation=generation),
-            ),
-            patch("florabase.external_botany.api.TileCache") as storage_type,
-        ):
-            storage_type.return_value.read.side_effect = OSError("cache storage unavailable")
-            with pytest.raises(HTTPException) as unavailable:
-                asyncio.run(
-                    occurrence_tile(
-                        identity_id, 0, 0, 0, actor(), database, provider, settings(), generation
-                    )
-                )
-        assert unavailable.value.status_code == 503
-
-
-def test_cached_occurrence_handlers_are_local_explicit_and_owner_guarded() -> None:
+def test_occurrence_grid_handlers_are_local_explicit_and_owner_guarded() -> None:
     identity_id, database = uuid7(), MagicMock()
     linked = MagicMock(external_id="Q2M4")
-    evidence = OccurrenceEvidence()
+    grid = OccurrenceDensityGridResponse(online_sources_enabled=True)
     response = Response()
     with (
         patch("florabase.external_botany.api._require_occurrence_link", return_value=linked),
-        patch("florabase.external_botany.api.occurrence_cache.read", return_value=evidence) as read,
+        patch("florabase.external_botany.api.occurrence_grid.read", return_value=grid) as read,
     ):
-        assert cached_occurrences(identity_id, actor(), database, response) is evidence
+        assert (
+            read_occurrence_grid(identity_id, actor(), database, response, include_cells=False)
+            is grid
+        )
     assert response.headers["cache-control"] == "private, no-store"
-    read.assert_called_once_with(database, linked)
+    read.assert_called_once_with(database, linked, include_cells=False)
 
     provider = MagicMock()
     with (
         patch("florabase.external_botany.api._require_occurrence_link", return_value=linked),
         patch(
-            "florabase.external_botany.api.occurrence_cache.refresh",
-            AsyncMock(return_value=evidence),
-        ) as refresh_cache,
+            "florabase.external_botany.api.occurrence_grid.refresh",
+            AsyncMock(return_value=grid),
+        ) as refresh_grid,
     ):
         assert (
-            asyncio.run(refresh_occurrences(identity_id, actor(), database, provider)) is evidence
+            asyncio.run(
+                refresh_occurrence_grid(identity_id, actor(), database, provider, settings())
+            )
+            is grid
         )
-    refresh_cache.assert_awaited_once_with(database, provider, linked)
+    refresh_grid.assert_awaited_once_with(database, provider, linked)
+
+    for error, expected_status, expected_code in (
+        (ProviderRateLimitedError(), 503, "provider_rate_limited"),
+        (OnlineSourcesDisabledError("off"), 409, "online_sources_disabled"),
+    ):
+        with (
+            patch("florabase.external_botany.api._require_occurrence_link", return_value=linked),
+            patch(
+                "florabase.external_botany.api.occurrence_grid.refresh",
+                AsyncMock(side_effect=error),
+            ),
+            pytest.raises(HTTPException) as failed,
+        ):
+            asyncio.run(
+                refresh_occurrence_grid(identity_id, actor(), database, provider, settings())
+            )
+        assert failed.value.status_code == expected_status
+        assert isinstance(failed.value.detail, dict)
+        assert failed.value.detail["code"] == expected_code
+
+    demo = settings().model_copy(update={"demo_readonly": True})
+    with (
+        patch("florabase.external_botany.api.occurrence_grid.refresh") as refresh_grid,
+        pytest.raises(HTTPException) as demo_refused,
+    ):
+        asyncio.run(refresh_occurrence_grid(identity_id, actor(), database, provider, demo))
+    assert demo_refused.value.status_code == 403
+    refresh_grid.assert_not_called()
 
     with (
         patch("florabase.external_botany.api._require_occurrence_link", return_value=linked),
-        patch(
-            "florabase.external_botany.api.occurrence_cache.refresh",
-            AsyncMock(side_effect=ProviderRateLimitedError()),
-        ),
-        pytest.raises(HTTPException) as rate_limited,
+        patch("florabase.external_botany.api.occurrence_grid.clear") as clear_grid,
     ):
-        asyncio.run(refresh_occurrences(identity_id, actor(), database, provider))
-    assert rate_limited.value.status_code == 503
-
-    with (
-        patch("florabase.external_botany.api._require_occurrence_link", return_value=linked),
-        patch("florabase.external_botany.api.TileCache") as storage_type,
-        patch("florabase.external_botany.api.occurrence_cache.clear") as clear_cache,
-    ):
-        assert clear_occurrences(identity_id, actor(), database, settings()).status_code == 204
-    clear_cache.assert_called_once_with(database, storage_type.return_value, linked)
+        assert clear_occurrence_grid(identity_id, actor(), database).status_code == 204
+    clear_grid.assert_called_once_with(database, linked)

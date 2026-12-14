@@ -1,6 +1,5 @@
 from datetime import datetime
 from typing import Self
-from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -110,9 +109,26 @@ class OccurrenceMapSummary(BaseModel):
     licensing_url: str
 
 
-class OccurrenceEvidence(BaseModel):
+class DensityBucket(BaseModel):
+    level: int = Field(ge=1, le=5)
+    min_count: int = Field(ge=1)
+    max_count: int | None = None
+
+
+class OccurrenceDensityGridPayload(BaseModel):
+    projection: str
+    resolution: int = Field(ge=1)
+    cell_count: int = Field(ge=0)
+    bounds: list[float] | None = None
+    buckets: list[DensityBucket]
+    cells: dict[str, list[int]] | None = None
+
+
+class OccurrenceDensityGridResponse(BaseModel):
+    online_sources_enabled: bool
     summary: OccurrenceMapSummary | None = None
-    generation: UUID | None = None
+    grid: OccurrenceDensityGridPayload | None = None
+    fetched_at: datetime | None = None
+    last_refresh_attempt_at: datetime | None = None
     stale: bool = False
-    provider_error: str | None = None
-    persisted: bool = True
+    refresh_error: str | None = None

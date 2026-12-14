@@ -14,8 +14,8 @@
   "supplierScreen.aboutThisSupplier": "About this supplier",
   "supplierScreen.acquired": "Acquired {dateLabel} · {value}",
   "supplierScreen.active": "Active",
-  "supplierScreen.activeOpenDetails": "Active · Open details",
   "supplierScreen.addASupplierToRecord": "Add a supplier to record where collection material was acquired.",
+  "supplierScreen.addFirstSupplier": "Add the first supplier",
   "supplierScreen.addSupplier": "Add supplier",
   "supplierScreen.cancel": "Cancel",
   "supplierScreen.checkTheSupplier": "Check the supplier",
@@ -40,6 +40,8 @@
   "supplierScreen.florabaseCouldNotLoadThe": "Florabase could not load the supplier directory.",
   "supplierScreen.florabaseCouldNotLoadThis": "Florabase could not load this supplier.",
   "supplierScreen.florabaseCouldNotSaveOr": "Florabase could not save or refresh this supplier. Check the connection and try again.",
+  "supplierScreen.geographicPlace": "Geographic place",
+  "supplierScreen.geographicPlacePlaceholder": "Optional geographic place",
   "supplierScreen.kind": "Kind",
   "supplierScreen.linkedMaterial": "Linked material ({linkedTotal})",
   "supplierScreen.loadingSupplier": "Loading supplier…",
@@ -73,7 +75,6 @@
   "supplierScreen.reintegrated": "Reintegrated",
   "supplierScreen.retireSupplier": "Retire supplier",
   "supplierScreen.retired": "Retired",
-  "supplierScreen.retiredOpenDetails": "Retired · Open details",
   "supplierScreen.retryDirectory": "Retry directory",
   "supplierScreen.retrySupplier": "Retry supplier",
   "supplierScreen.reversed": "Reversed",
@@ -101,7 +102,5 @@
   "supplierScreen.wasReactivated": "{name} was reactivated.",
   "supplierScreen.wasRetiredHistoricalLinksAre": "{name} was retired. Historical links are preserved.",
   "supplierScreen.wasUpdated": "{name} was updated.",
-  "supplierScreen.website": "Website",
-  "supplierScreen.geographicPlace": "Geographic place",
-  "supplierScreen.geographicPlacePlaceholder": "Optional geographic place"
+  "supplierScreen.website": "Website"
 }

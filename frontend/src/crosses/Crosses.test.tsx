@@ -136,12 +136,12 @@ test("CrossDialog filters out seed parent and historical records and submits pla
   const picker = await screen.findByRole("combobox", { name: "Pollen Plant" });
   await user.click(picker);
   expect(
-    screen.queryByRole("button", { name: /Mother Hoya/ }),
+    screen.queryByRole("option", { name: /Mother Hoya/ }),
   ).not.toBeInTheDocument();
   expect(
-    screen.queryByRole("button", { name: /Reversed Hoya/ }),
+    screen.queryByRole("option", { name: /Reversed Hoya/ }),
   ).not.toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: /Father Hoya/ }));
+  await user.click(screen.getByRole("option", { name: /Father Hoya/ }));
 
   await user.type(screen.getByLabelText("Cross code"), "2026-07");
   await user.type(
@@ -185,7 +185,7 @@ test("CrossDialog supports plant_group, external reuse/create, open, unknown and
     name: "Pollen Plant group",
   });
   await user.click(groupPicker);
-  await user.click(screen.getByRole("button", { name: /Bench group A/ }));
+  await user.click(screen.getByRole("option", { name: /Bench group A/ }));
   await user.click(screen.getByRole("button", { name: "Record cross" }));
   await waitFor(() => {
     expect(createCross).toHaveBeenLastCalledWith(

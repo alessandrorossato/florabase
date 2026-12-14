@@ -10,7 +10,7 @@ import {
   type ProvenanceMapSite,
 } from "../provenance-map/api";
 import { identityOriginSites } from "./identityGeography";
-import { getCachedOccurrenceEvidence } from "../occurrence-map/api";
+import { getOccurrenceDensityGrid } from "../occurrence-map/api";
 import { getT } from "../i18n";
 import { botanicalIdentitiesCatalog } from "../i18n/catalogs/botanicalIdentities";
 import { formatNumber } from "../i18n/format";
@@ -70,10 +70,11 @@ export function IdentityMaps({
         async (link) => ({
           link,
           cache: link
-            ? await getCachedOccurrenceEvidence(
+            ? await getOccurrenceDensityGrid(
                 identity.id,
                 capability,
                 controller.signal,
+                { includeCells: false },
               )
             : null,
         }),

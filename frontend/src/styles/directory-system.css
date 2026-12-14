@@ -225,10 +225,20 @@
 }
 .app-content
   .ui-directory-records--list
-  .tooltip-trigger:has(> .ui-directory-trigger) {
+  .tooltip-trigger:has(> .ui-directory-trigger),
+.app-content
+  .ui-directory-records--list
+  > .ui-directory-row
+  > .ui-directory-trigger {
   flex: 1;
   min-width: 0;
   display: flex;
+}
+.app-content
+  .ui-directory-records--list
+  > .ui-directory-row
+  > a.ui-directory-trigger:visited {
+  color: var(--text);
 }
 .app-content .ui-directory-records--list .ui-directory-record-actions {
   flex: none;

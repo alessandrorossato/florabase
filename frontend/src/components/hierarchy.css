@@ -19,12 +19,22 @@
   background: var(--primary-subtle);
 }
 .app-content .ui-hierarchy-workspace .ui-hierarchy-row .ui-hierarchy-record {
+  display: grid;
   border: 0;
   border-radius: var(--radius-normal);
   background: transparent;
   padding: var(--space-2) var(--space-3);
   margin: 0;
   width: 100%;
+  box-sizing: border-box;
+  color: var(--text);
+  text-decoration: none;
+}
+.app-content
+  .ui-hierarchy-workspace
+  .ui-hierarchy-row
+  a.ui-hierarchy-record:visited {
+  color: var(--text);
 }
 .app-content .ui-hierarchy-workspace .location-tree--nested {
   margin-block-start: var(--space-2);

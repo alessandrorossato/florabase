@@ -2,6 +2,108 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), and milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-14 — Batch 17f integration (`ci/batch-17f`)
+
+- Integrated two reviewed sources on `origin/main` `b4d0591a`, in merge order: UI-POLISH-009
+  (`feat/ui-polish-009-lists` `16b42019`, which already merges the forms slice `1908a108` and the
+  layouts slice `ae468e12`) and MAPS-DISTRIBUTION-002 (`feat/maps-distribution-002` `604e026e`,
+  which already merges an earlier lists tip). All source reviews passed after one fix round each,
+  so the "pending independent review" lines in their milestones below are resolved.
+- Batch fixes at source, each followed by a rebuild from `b4d0591a`: the phone section strip
+  squeezed its labels (`16b42019`); the public-table inventory test missed
+  `occurrence_density_grids` (`604e026e`, found by the FULL integration stage).
+- One Alembic migration, `20261214_0061` (`occurrence_density_grids`); golden pins at the new head.
+- Open: Plants list density at 1280×800 (five rows above the fold) is a follow-up for the
+  foundations PageFrame wave; the taxonomy Branches trigger was not visually checkable on golden
+  data (no WFO source); three frontend tests are intermittent under load.
+- Evidence: [wf-04-batch-17f.md](release/evidence/wf-04-batch-17f.md); manifest
+  [batch-17f.json](release/evidence/batches/batch-17f.json).
+
+## 2026-12-14 — Saved species distribution density grid (`MAPS-DISTRIBUTION-002`, `feat/maps-distribution-002`)
+
+- On `origin/main` `b4d0591a`. Phase 1 design note
+  ([`design/maps-distribution-002/README.md`](design/maps-distribution-002/README.md), rulings
+  R1–R11) and [ADR 0025](decisions/0025-species-distribution-density-grid.md); Phase 2 started by
+  `neon-maps-distribution-002` and completed by writer `claude-maps-distribution-002`.
+- **Backend:** migration `20261214_0061` adds `occurrence_density_grids` (one row per GBIF taxon)
+  and deletes legacy `occurrence-v1:` provider cache rows; the deploy step and startup remove known
+  `occurrence-cache-v1` PNG files without following symlinks. A pure-Python MVT decoder and grid
+  builder turn two count queries plus four `z=1` square tiles into an `R=512` grid (2×2 coarsening
+  above 30,000 cells, 256 KiB cap). GBIF's exact `400 Tile is missing the expected layer:
+  occurrence` body and `204` count as empty quadrants (both tested); any other `400` is an error.
+  `GET|POST|DELETE /occurrence-map/grid` replace the summary, cache and tile routes (now `404`);
+  `POST` is owner/CSRF, `409 online_sources_disabled` while Online sources is off, `403` in demo
+  mode. Link replacement, refresh and unlink prune unreferenced grids; the link upsert now uses
+  `populate_existing` so a replaced link is not read stale from the identity map.
+- **Frontend:** `DensityGridLayer` canvas layer (five `--occurrence-density-*` tokens for light,
+  dark, print and forced colors, zoom capped at 6), discrete legend, live region, and distinct
+  no-link, no-grid, zero-records, offline, stale and error states with owner-only Load, Refresh
+  and confirmed Clear. `EvidenceTiles` and the raster tile wiring are removed.
+- Docs: species distribution, demo mode, user guide, reference concepts, PERF-001 and
+  third-party notices updated; perf stubs and `verification-impact.json` follow the new route;
+  golden pins moved to head `20261214_0061` (empty `occurrence_density_grids` table, new canonical
+  digests). Registered with proposed class `best-effort`.
+- Checks:
+  - Backend `ruff check`, `ruff format --check`, `mypy --strict` (537 files): clean. Backend unit
+    suite `1,802 passed, 4 skipped`, coverage 90.12%.
+  - `./scripts/test-integration.sh` on `test_occurrence_grid_migration.py`,
+    `test_external_botany_api.py`, `product/test_demo_readonly_api.py`,
+    `test_external_botany_migration.py`: passed.
+  - Frontend `tsc -b`, `eslint`, Vitest `218 files / 1,960 passed`.
+  - `make test-verification-impact`, `make doc-links` (491 documents),
+    `python3 scripts/check-features.py` (245 features valid).
+  - `make golden-dataset-check` (`35 passed`) and `make golden-dataset-comprehensive-check`
+    (`29 passed`) after the head `20261214_0061` pin update.
+  - `make check` passed on the final tree (doc-links 491, format, lint, `mypy --strict` +
+    `tsc -b`, `make api-check`, backend unit `1,802 passed` at 90.12%, Vitest `218 files / 1,960
+    passed`).
+- R11: merged `feat/ui-polish-009-lists` `ce1f2bfa` (contains the forms and layouts slices);
+  only `docs/progress.md` conflicted (both milestones kept). `make check` rerun on the merged tree.
+- Review fixes on `418a3db1`: the grid layer also redraws on a `prefers-color-scheme` change (listener
+  removed in `onRemove`, with a test), and the dependency baseline marks `EvidenceTiles.test.ts` as
+  retired. `make check` rerun.
+- Batch FULL fix: the exact public-table inventory in `test_botanical_identities.py` now lists
+  `occurrence_density_grids` (the whole integration suite had not been run on this branch).
+- Unresolved: responsive light/dark screenshots at 360, 768 and 1440 px not taken; canonical FULL
+  verification and delivery are for the batch.
+
+## 2026-12-14 — UI quick wins, slice 1: lists and edit dialog (`UI-POLISH-009`, `feat/ui-polish-009-lists`)
+
+- From `origin/main` `b4d0591a`; started by Neon (Antigravity), completed by Claude after a writer
+  takeover (`claude-ui-polish-009-lists`). Frontend only, no API contract change, no migration.
+- A1: directory rows are `<a href>` links with no row edit/details icon buttons; `aria-pressed`
+  only in bulk selection mode, and Ctrl/Cmd-click on a row link still toggles selection
+  (`useBulkSelection` ignores `.ui-directory-trigger` links).
+- A2: Edit always opens a TaskDialog over the detail page, also for a direct or reloaded `…/edit`
+  URL (`useEditRoute`: closing a direct entry replaces it with the detail, so Back does not reopen
+  the editor; a dirty typed or linked URL switch completes after the discard answer). `EditWorkspace` loses its inline
+  fallback; RecordHeader shows a labelled Edit button per record type.
+- A6: `window.confirm`/`alert` replaced by the shared `useUnsavedChangesGuard` ConfirmDialog; ESLint
+  forbids new uses. A8: `EmptyState` takes an optional title and action (create action, or
+  **Clear search and filters** for empty results). A9: Plants and Botanical identities default to
+  the list view with a segmented List/Gallery toggle; saved views no longer overflow.
+- Registered `UI-POLISH-009` (proposed class `best-effort`, covering all three UI slices A1–A10)
+  in `docs/features.json`, `docs/release/scope-v1.{json,md}` and the reconciliation table;
+  `useUnsavedChangesGuard.test.tsx` added to `scripts/verification-impact.json`.
+- Tests: 8+ suites moved from native confirm spies and row edit buttons to dialog answers and
+  link rows; new helpers `src/test/discard.ts` and `src/test/hashRoute.ts`.
+- Checks: full frontend Vitest (219 files, 1,972 passed), `tsc -b`, ESLint, Prettier,
+  `git diff --check`, `check-features.py` (245 features), `make check` (see handoff).
+- Review fixes (PASS WITH FIXES): keeping a dirty draft after a typed or linked URL restores the
+  edit route instead of leaving navigation swallowed; closing a direct edit URL replaces it with
+  the detail so Back does not reopen the editor (two `UX004.test.tsx` tests, both failing
+  without the fix); the guard calls `onCancel` outside the state updater. The branch then merges
+  `feat/ui-polish-009-forms` `1908a108` and `feat/ui-polish-009-layouts` `ae468e12` at source
+  (5 conflict hunks resolved: forms' `botanicalIdentityChoice` kept in ConversionDialog, Plant and
+  Seed lot forms; both Cover imports kept; layouts' seed-form width rule kept without the removed
+  `.edit-workspace-fallback` rule).
+- Batch UAT fix: at phone widths the shell section strip squeezed its links (the panel's
+  `.wb-links > li { min-inline-size: 0 }` let the flex items shrink, so labels drew over the next
+  icons); the strip items are now `flex: none`, with a CSS test in `WorkbenchShell.test.tsx`.
+- Not done: live 360/768/1440 px light/dark checks (no Playwright on the host and the DEV backend
+  accepts only its own frontend origin); left to batch UAT. Pending: independent review and the
+  batch FULL gate.
+
 ## 2026-12-13 — Batch 17e integration (`ci/batch-17e`)
 
 - Integrated two reviewed sources on `origin/main` `3cad9755`, in merge order: RELEASE-SEMVER-001

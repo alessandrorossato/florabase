@@ -143,7 +143,7 @@ test("Another date starts empty and stays invalid until complete", async () => {
   render(<Example changes={changes} />);
   await user.click(screen.getByRole("radio", { name: "Another date" }));
   expect(changes.at(-1)).toBeNull();
-  expect(screen.getByLabelText("Precision")).toHaveValue("day");
+  expect(screen.getByLabelText("Occurrence date precision")).toHaveValue("day");
   for (const part of ["Year", "Month", "Day"])
     expect(screen.getByLabelText(part)).toHaveValue(null);
   expect(screen.queryByRole("option", { name: "Unknown" })).toBeNull();
@@ -151,7 +151,10 @@ test("Another date starts empty and stays invalid until complete", async () => {
   await user.type(screen.getByLabelText("Month"), "4");
   expect(invalidDateControls(form())[0]).toBe(screen.getByLabelText("Day"));
   expect(changes.slice(1).every((value) => value === null)).toBe(true);
-  await user.selectOptions(screen.getByLabelText("Precision"), "month");
+  await user.selectOptions(
+    screen.getByLabelText("Occurrence date precision"),
+    "month",
+  );
   expect(changes.at(-1)).toEqual({ precision: "month", year: 2025, month: 4 });
   expect(invalidDateControls(form())).toEqual([]);
 });
@@ -182,7 +185,10 @@ test("Date unknown records null; it is unavailable with a reason where a date is
   );
   // Any precision satisfies a required date.
   await user.click(screen.getByRole("radio", { name: "Another date" }));
-  await user.selectOptions(screen.getByLabelText("Precision"), "year");
+  await user.selectOptions(
+    screen.getByLabelText("Occurrence date precision"),
+    "year",
+  );
   await user.type(screen.getByLabelText("Year"), "2023");
   expect(changes.at(-1)).toEqual({ precision: "year", year: 2023 });
   expect(invalidDateControls(form())).toEqual([]);
@@ -196,7 +202,9 @@ test.each([
   const changes: (PartialDate | null)[] = [];
   render(<Example initial={stored} changes={changes} />);
   expect(screen.getByRole("radio", { name: "Another date" })).toBeChecked();
-  expect(screen.getByLabelText("Precision")).toHaveValue(stored.precision);
+  expect(screen.getByLabelText("Occurrence date precision")).toHaveValue(
+    stored.precision,
+  );
   expect(
     screen
       .getAllByRole("spinbutton")
@@ -279,7 +287,10 @@ test("EventJournal preselects Today for new entries and saves Today, Another dat
   // (2a) Another date can be chosen explicitly and saved as chosen.
   await user.click(await screen.findByRole("button", { name: "Add entry" }));
   await user.click(screen.getByRole("radio", { name: "Another date" }));
-  await user.selectOptions(screen.getByLabelText("Precision"), "month");
+  await user.selectOptions(
+    screen.getByLabelText("Occurrence date precision"),
+    "month",
+  );
   await user.type(screen.getByLabelText("Year"), "2024");
   await user.type(screen.getByLabelText("Month"), "5");
   await user.type(screen.getByLabelText("Notes"), "Saved with Another date");
@@ -374,9 +385,9 @@ test("EventJournal preserves stored full, year-month, year-only and unknown date
       expect(
         within(dialog).getByRole("radio", { name: "Another date" }),
       ).toBeChecked();
-      expect(within(dialog).getByLabelText("Precision")).toHaveValue(
-        item.stored.precision,
-      );
+      expect(
+        within(dialog).getByLabelText("Occurrence date precision"),
+      ).toHaveValue(item.stored.precision);
       expect(
         within(dialog)
           .getAllByRole("spinbutton")
@@ -459,11 +470,16 @@ test("EventJournal keeps stored and drafted dates stable across kind switches, c
   // Drafted date survives kind switches and cancel -> Continue editing restoration; Height requires a date.
   await user.click(screen.getByRole("button", { name: "Add entry" }));
   await user.click(screen.getByRole("radio", { name: "Another date" }));
-  await user.selectOptions(screen.getByLabelText("Precision"), "year");
+  await user.selectOptions(
+    screen.getByLabelText("Occurrence date precision"),
+    "year",
+  );
   await user.type(screen.getByLabelText("Year"), "2023");
   await user.selectOptions(screen.getByLabelText("Entry type"), "pruning");
   expect(screen.getByRole("radio", { name: "Another date" })).toBeChecked();
-  expect(screen.getByLabelText("Precision")).toHaveValue("year");
+  expect(screen.getByLabelText("Occurrence date precision")).toHaveValue(
+    "year",
+  );
   expect(screen.getByLabelText("Year")).toHaveValue(2023);
 
   // Cancel -> Continue editing restores the drafted date intact.
@@ -475,7 +491,9 @@ test("EventJournal keeps stored and drafted dates stable across kind switches, c
     within(discard).getByRole("button", { name: "Continue editing" }),
   );
   expect(screen.getByRole("radio", { name: "Another date" })).toBeChecked();
-  expect(screen.getByLabelText("Precision")).toHaveValue("year");
+  expect(screen.getByLabelText("Occurrence date precision")).toHaveValue(
+    "year",
+  );
   expect(screen.getByLabelText("Year")).toHaveValue(2023);
 
   // Switching to Date unknown then to Measurement disables Date unknown and blocks saving until dated.

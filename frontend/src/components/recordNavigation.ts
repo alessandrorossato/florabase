@@ -149,3 +149,22 @@ export function closeCollectionPage(fallback: string) {
     window.history.back();
   else setRecordRoute(fallback, true);
 }
+
+/** True when a click on an anchor should be handled as in-app navigation rather than native browser link behavior. */
+export function isPlainLinkClick(event: {
+  defaultPrevented: boolean;
+  button: number;
+  metaKey: boolean;
+  ctrlKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+}): boolean {
+  return (
+    !event.defaultPrevented &&
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey
+  );
+}

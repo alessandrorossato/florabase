@@ -285,7 +285,13 @@ html:has(.wb-shell) {
 .wb-shell .wb-links,
 .wb-sheet .wb-links {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
+  min-inline-size: 0;
+}
+.wb-shell .wb-links > li,
+.wb-sheet .wb-links > li {
+  min-inline-size: 0;
 }
 .wb-shell .wb-link,
 .wb-sheet .wb-link {
@@ -309,6 +315,7 @@ html:has(.wb-shell) {
 .wb-sheet .wb-sublinks {
   margin: 2px 0 var(--space-1);
   padding-inline-start: 2.25rem;
+  min-inline-size: 0;
 }
 .wb-shell .wb-sublink,
 .wb-sheet .wb-sublink {
@@ -345,6 +352,7 @@ html:has(.wb-shell) {
   position: relative;
   display: flex;
   align-items: center;
+  min-inline-size: 0;
 }
 .wb-shell .wb-saved .wb-sublink,
 .wb-sheet .wb-saved .wb-sublink {
@@ -365,6 +373,7 @@ html:has(.wb-shell) {
   font-weight: 600;
 }
 .wb-saved__name {
+  min-inline-size: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -412,10 +421,14 @@ html:has(.wb-shell) {
 }
 .wb-group ul {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+.wb-group li {
+  min-inline-size: 0;
 }
 .wb-group a {
   display: grid;
@@ -732,6 +745,10 @@ html:has(.wb-shell) {
     display: flex;
     gap: var(--space-2);
     padding: var(--space-2) var(--space-3);
+  }
+  /* Strip links keep their label width and scroll; the panel rule lets list items shrink. */
+  .wb-shell .wb-sections .wb-links > li {
+    flex: none;
   }
   /* Sub-views are hidden in the strip, so their parent section shows as current. */
   .wb-shell .wb-sections li:has(.wb-sublink[aria-current="page"]) > .wb-link {

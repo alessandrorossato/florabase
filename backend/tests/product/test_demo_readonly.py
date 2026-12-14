@@ -252,8 +252,8 @@ def test_demo_readonly_external_botany_gets_are_cache_only_and_never_call_provid
     provider = MagicMock()
     provider.provider_id = "gbif"
     provider.search_payload = AsyncMock()
-    provider.occurrence_summary = AsyncMock()
-    provider.occurrence_tile = AsyncMock()
+    provider.occurrence_count = AsyncMock()
+    provider.occurrence_mvt_tile = AsyncMock()
 
     with patch("florabase.main.get_settings", return_value=settings):
         app = create_app()
@@ -291,22 +291,12 @@ def test_demo_readonly_external_botany_gets_are_cache_only_and_never_call_provid
         assert search_hit.json()["from_cache"] is True
         provider.search_payload.assert_not_awaited()
 
-        # 3. Occurrence summary cache miss -> 403, no provider call.
-        database.get.return_value = None
-        summary_miss = client.get(
-            f"/api/v1/botanical-identities/{identity_id}/occurrence-map/summary"
-        )
-        assert summary_miss.status_code == 403
-        assert summary_miss.json()["detail"]["code"] == DEMO_EXTERNAL_LOOKUP_DISABLED_CODE
-        provider.occurrence_summary.assert_not_awaited()
-
-        # 4. Occurrence tile without generation -> 404 local_only, no provider call or disk write.
-        tile_no_gen = client.get(
-            f"/api/v1/botanical-identities/{identity_id}/occurrence-map/tiles/2/1/1.png"
-        )
-        assert tile_no_gen.status_code == 404
-        assert tile_no_gen.json()["detail"]["code"] == "occurrence_tile_not_cached"
-        provider.occurrence_tile.assert_not_awaited()
+        # 3. Retired occurrence summary/tile proxies are gone; nothing reaches the provider.
+        for retired in ("occurrence-map/summary", "occurrence-map/tiles/2/1/1.png"):
+            gone = client.get(f"/api/v1/botanical-identities/{identity_id}/{retired}")
+            assert gone.status_code == 404
+        provider.occurrence_count.assert_not_awaited()
+        provider.occurrence_mvt_tile.assert_not_awaited()
         assert sorted(path for path in tmp_path.rglob("*") if path.is_file()) == [
             tmp_path / DEMO_MARKER_FILENAME
         ]

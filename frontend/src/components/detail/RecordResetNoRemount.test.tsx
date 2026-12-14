@@ -75,7 +75,10 @@ describe("KPI-NO-REMOUNT-001: explicit record-change resets without remounting",
     await user.type(picker, "Monst");
     expect(picker).toHaveValue("Monst");
 
-    await user.selectOptions(screen.getByLabelText("Precision"), "day");
+    await user.selectOptions(
+      screen.getByLabelText("Entry date precision"),
+      "day",
+    );
     const yearInput = screen.getByLabelText("Year");
     await user.type(yearInput, "2024");
     expect(yearInput).toHaveValue(2024);
@@ -94,7 +97,7 @@ describe("KPI-NO-REMOUNT-001: explicit record-change resets without remounting",
       "true",
     );
     expect(screen.getByRole("combobox", { name: /Identity/i })).toHaveValue("");
-    expect(screen.getByLabelText("Precision")).toHaveValue("");
+    expect(screen.getByLabelText("Entry date precision")).toHaveValue("");
   });
 
   it("closes an open CreationReversal dialog and clears eligibility when switching records without a remount key", async () => {

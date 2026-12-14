@@ -12,9 +12,6 @@ import { StrictMode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { App } from "../App";
-import { RecordPresentationProvider } from "../components/RecordPresentationProvider";
-import { EvidenceTiles } from "../occurrence-map/EvidenceTiles";
-import { PlantScreen } from "../plants/PlantScreen";
 import { useProtectedImage } from "../photos/useProtectedImage";
 import { openFormSection } from "../test/formSections";
 import * as authApiModule from "./api";
@@ -25,7 +22,6 @@ import {
   downloadProtectedFile,
   getProtectedAuthEpoch,
   isProtectedRequestAuthorized,
-  isReauthenticationState,
   openProtectedTab,
   requestJson,
   requestProtectedBlob,
@@ -179,7 +175,7 @@ async function openPlantEditDialog(user: ReturnType<typeof userEvent.setup>) {
     await vi.dynamicImportSettled();
   });
   await user.click(await screen.findByRole("button", { name: "Actions" }));
-  await user.click(await screen.findByRole("menuitem", { name: "Edit Plant" }));
+  await user.click(await screen.findByRole("button", { name: "Edit Plant" }));
 }
 
 test("reauthentication preserves EditWorkspace Plant draft, traps Escape/Tab, unlocks focus for same user, and leaves zero storage leakage", async () => {
@@ -814,101 +810,6 @@ test("Scenario C: concurrent cookie-changing auth operations serialize without i
   await Promise.all([logoutPromise, loginPromise]);
 });
 
-test("Scenario G: EvidenceTiles aborts in-flight tile requests and cancels pending retry timers on auth lock", async () => {
-  vi.useFakeTimers();
-  const signals: AbortSignal[] = [];
-  let fetchCount = 0;
-  vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
-    const url = typeof input === "string" ? input : (input as Request).url;
-    if (url.endsWith("/api/v1/auth/session")) {
-      return Promise.resolve(
-        json({
-          user_id: "owner-1",
-          login_name: "owner-1",
-          display_name: "Owner 1",
-          owner: true,
-        }),
-      );
-    }
-    if (url.endsWith("/api/v1/auth/csrf")) {
-      return Promise.resolve(json({ csrf_token: "csrf-owner-1" }));
-    }
-    fetchCount++;
-    if (init?.signal) signals.push(init.signal);
-    if (fetchCount === 1) {
-      return Promise.resolve(new Response(null, { status: 503 }));
-    }
-    return new Promise<Response>(() => {
-      // Keep second tile request pending until aborted.
-    });
-  });
-
-  const authRef: { current: AuthContextValue | null } = { current: null };
-  function Probe() {
-    authRef.current = useAuth();
-    return null;
-  }
-  const view = render(
-    <AuthProvider>
-      <Probe />
-    </AuthProvider>,
-  );
-  for (let i = 0; i < 8; i += 1) {
-    if (authRef.current?.state.status === "authenticated") break;
-    await act(async () => {
-      await Promise.resolve();
-    });
-  }
-  const capability = authRef.current?.capability;
-  if (!capability) throw new Error("Expected authenticated capability");
-
-  const report = vi.fn();
-  const tiles = new EvidenceTiles(
-    (coords) =>
-      `/api/v1/tiles/${String(coords.z)}/${String(coords.x)}/${String(coords.y)}.png`,
-    report,
-    capability,
-  );
-  const done1 = vi.fn();
-  const done2 = vi.fn();
-
-  tiles.createTile({ x: 0, y: 0, z: 1 } as never, done1);
-  await act(async () => {
-    await Promise.resolve();
-    await Promise.resolve();
-  });
-  // Tile 1 received 503 and scheduled a 500ms retry timer.
-  expect(fetchCount).toBe(1);
-
-  tiles.createTile({ x: 1, y: 0, z: 1 } as never, done2);
-  await act(async () => {
-    await Promise.resolve();
-  });
-  expect(fetchCount).toBe(2);
-  expect(signals[1]?.aborted).toBe(false);
-
-  // Locking auth gate aborts in-flight tile requests and clears retry timers.
-  act(() => {
-    authRef.current?.sessionExpired();
-  });
-  expect(signals[1]?.aborted).toBe(true);
-
-  act(() => {
-    vi.advanceTimersByTime(5000);
-  });
-  // Retry timer must NOT fire after lock.
-  expect(fetchCount).toBe(2);
-
-  // Creating a tile while locked fails fast with zero network traffic.
-  const done3 = vi.fn();
-  tiles.createTile({ x: 2, y: 0, z: 1 } as never, done3);
-  expect(fetchCount).toBe(2);
-  expect(done3).toHaveBeenCalledTimes(1);
-
-  tiles.cancel();
-  view.unmount();
-});
-
 test("domain editors beyond PlantScreen (BotanicalIdentityScreen) retain unsaved draft across 401 recovery", async () => {
   let expireFirstPut = true;
   let savedCommon = "Avocado";
@@ -1001,7 +902,7 @@ test("domain editors beyond PlantScreen (BotanicalIdentityScreen) retain unsaved
   });
   await user.click(await screen.findByRole("button", { name: "Actions" }));
   await user.click(
-    screen.getByRole("menuitem", { name: "Edit botanical identity" }),
+    screen.getByRole("button", { name: "Edit botanical identity" }),
   );
   const commonInput = await screen.findByLabelText("Common name");
   await user.clear(commonInput);
@@ -1029,388 +930,7 @@ test("domain editors beyond PlantScreen (BotanicalIdentityScreen) retain unsaved
   );
 });
 
-test("tile-only HTTP 401 without JSON 401 triggers reauth dialog, preserves active dirty editor, and supports same-user save and cross-user reset", async () => {
-  let currentPlant = makePlant();
-  let currentUser: "alice" | "bob" = "alice";
-  let csrfToken = "csrf-tile-1";
-  let tileUnauthorized = false;
-  const putCsrfHeaders: string[] = [];
-
-  mockSyncFetch((input, init) => {
-    const path = pathOf(input);
-    const method = methodOf(init);
-    if (path.endsWith("/auth/session"))
-      return json({
-        user_id: currentUser === "alice" ? "user-alice" : "user-bob",
-        login_name: currentUser,
-        display_name: currentUser === "alice" ? "Alice" : "Bob",
-        owner: true,
-      });
-    if (path.endsWith("/auth/csrf")) return json({ csrf_token: csrfToken });
-    if (path.endsWith("/health")) return json({ status: "ok" });
-    if (path === "/api/v1/auth/login" && method === "POST") {
-      const body = parseBody(init);
-      currentUser = body.login_name === "bob" ? "bob" : "alice";
-      csrfToken = currentUser === "bob" ? "csrf-bob" : "csrf-tile-2";
-      tileUnauthorized = false;
-      return json({
-        user_id: currentUser === "alice" ? "user-alice" : "user-bob",
-        login_name: currentUser,
-        display_name: currentUser === "alice" ? "Alice" : "Bob",
-        owner: true,
-        csrf_token: csrfToken,
-      });
-    }
-    if (path.includes("/occurrence-evidence/tiles/")) {
-      if (tileUnauthorized) {
-        return new Response(null, { status: 401 });
-      }
-      return new Response(null, { status: 204 });
-    }
-    if (path === "/api/v1/plants" && method === "GET")
-      return json([currentPlant]);
-    if (path === "/api/v1/plant-groups" && method === "GET") return json([]);
-    if (path === `/api/v1/plants/${plantId}` && method === "GET")
-      return json(currentPlant);
-    if (path === `/api/v1/plants/${plantId}` && method === "PUT") {
-      const headers = new Headers(init?.headers);
-      putCsrfHeaders.push(headers.get("X-CSRF-Token") ?? "");
-      const body = parseBody(init);
-      currentPlant = makePlant(body.label ?? currentPlant.label);
-      return json(currentPlant);
-    }
-    if (path.endsWith("/events")) return json([]);
-    if (path === "/api/v1/botanical-identities") return json([identity]);
-    if (path === "/api/v1/provenance-sites") return json([]);
-    if (path === "/api/v1/sowings") return json([]);
-    if (path === "/api/v1/suppliers") return json([supplier]);
-    if (path === "/api/v1/geographic-places") return json([place]);
-    if (path === "/api/v1/locations") return json([location]);
-    throw new Error(`Unhandled fetch: ${method} ${path}`);
-  });
-
-  window.history.replaceState(null, "", `#/plants/${plantId}`);
-  const user = userEvent.setup();
-  let liveCapability!: ProtectedRequestCapability;
-
-  function TileRecoveryHost() {
-    const auth = useAuth();
-    liveCapability = auth.capability;
-    if (auth.state.status === "restoring") return null;
-    const locked = isReauthenticationState(auth.state);
-    return (
-      <main>
-        <div
-          className="application-shell"
-          hidden={locked || undefined}
-          inert={locked || undefined}
-        >
-          {auth.state.status === "authenticated" && (
-            <p>Signed in as {auth.state.session.display_name}</p>
-          )}
-          <RecordPresentationProvider
-            key={auth.workspaceKey ?? 0}
-            fetchIdentities={false}
-          >
-            <PlantScreen initialId={plantId} />
-          </RecordPresentationProvider>
-        </div>
-        {locked && (
-          <dialog open aria-label="Session expired — sign in again">
-            <h3>Session expired — sign in again</h3>
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                const data = new FormData(event.currentTarget);
-                const loginName = data.get("login_name");
-                const password = data.get("password");
-                void auth.reauthenticate?.({
-                  login_name: typeof loginName === "string" ? loginName : "",
-                  password: typeof password === "string" ? password : "",
-                });
-              }}
-            >
-              <input
-                id="reauth-login-name"
-                name="login_name"
-                defaultValue={
-                  isReauthenticationState(auth.state)
-                    ? auth.state.retainedIdentity.login_name
-                    : ""
-                }
-              />
-              <input id="reauth-password" name="password" type="password" />
-              <button type="submit">Sign in</button>
-            </form>
-          </dialog>
-        )}
-      </main>
-    );
-  }
-
-  const { container } = render(
-    <AuthProvider>
-      <TileRecoveryHost />
-    </AuthProvider>,
-  );
-
-  await openPlantEditDialog(user);
-  const editDialog = await screen.findByRole("dialog", { name: "Edit Plant" });
-  const labelInput = within(editDialog).getByLabelText("Label");
-  await user.clear(labelInput);
-  await user.type(labelInput, "Avocado tile recovery draft");
-
-  // Trigger a tile-only HTTP 401 via EvidenceTiles with zero JSON 401s.
-  tileUnauthorized = true;
-  const tiles = new EvidenceTiles(
-    (coords) =>
-      `/api/v1/botanical-identities/${identityId}/occurrence-evidence/tiles/${String(coords.z)}/${String(coords.x)}/${String(coords.y)}.png`,
-    vi.fn(),
-    liveCapability,
-  );
-  tiles.createTile({ x: 0, y: 0, z: 2 } as never, vi.fn());
-
-  const reauthHeading = await screen.findByRole("heading", {
-    name: "Session expired — sign in again",
-  });
-  expect(reauthHeading).toBeInTheDocument();
-  const appShell = container.querySelector("main > .application-shell");
-  expect(appShell).toHaveAttribute("hidden");
-  expect(appShell).toHaveAttribute("inert");
-
-  // Same-user reauthentication keeps dirty editor intact and enables manual Save with new CSRF.
-  await user.type(
-    document.getElementById("reauth-password") as HTMLInputElement,
-    "alice-secret",
-  );
-  await user.click(screen.getByRole("button", { name: "Sign in" }));
-
-  await waitFor(() => {
-    expect(
-      screen.queryByRole("heading", {
-        name: "Session expired — sign in again",
-      }),
-    ).not.toBeInTheDocument();
-  });
-  expect(within(editDialog).getByLabelText("Label")).toHaveValue(
-    "Avocado tile recovery draft",
-  );
-  await user.click(
-    within(editDialog).getByRole("button", { name: "Save changes" }),
-  );
-  await waitFor(() => {
-    expect(putCsrfHeaders).toEqual(["csrf-tile-2"]);
-  });
-
-  // Trigger another tile-only 401 while editing and recover as Bob (Scenario H).
-  await openPlantEditDialog(user);
-  const editDialog2 = await screen.findByRole("dialog", { name: "Edit Plant" });
-  const labelInput2 = within(editDialog2).getByLabelText("Label");
-  await user.clear(labelInput2);
-  await user.type(labelInput2, "Alice secret after tile 401");
-
-  tileUnauthorized = true;
-  tiles.createTile({ x: 1, y: 0, z: 2 } as never, vi.fn());
-  await screen.findByRole("heading", {
-    name: "Session expired — sign in again",
-  });
-
-  const loginInput = document.getElementById(
-    "reauth-login-name",
-  ) as HTMLInputElement;
-  await user.clear(loginInput);
-  await user.type(loginInput, "bob");
-  await user.type(
-    document.getElementById("reauth-password") as HTMLInputElement,
-    "bob-secret",
-  );
-  await user.click(screen.getByRole("button", { name: "Sign in" }));
-
-  await waitFor(() => {
-    expect(
-      screen.queryByRole("heading", {
-        name: "Session expired — sign in again",
-      }),
-    ).not.toBeInTheDocument();
-  });
-  expect(
-    screen.queryByDisplayValue("Alice secret after tile 401"),
-  ).not.toBeInTheDocument();
-  expect(await screen.findByText(/Signed in as Bob/i)).toBeInTheDocument();
-
-  tiles.cancel();
-});
-
-test("F2 pre-commit race: different-owner reauthentication revokes former-owner attached EvidenceTiles before React teardown commits while same-owner recovery redraws", async () => {
-  vi.useFakeTimers();
-  let serverOwner: "alice" | "bob" = "alice";
-  let tileStatus = 204;
-  const tileFetches: { url: string; serverOwner: "alice" | "bob" }[] = [];
-
-  vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
-    const url = pathOf(input);
-    const method = methodOf(init);
-    if (url.endsWith("/auth/session")) {
-      return Promise.resolve(
-        json({
-          user_id: serverOwner === "alice" ? "user-alice" : "user-bob",
-          login_name: serverOwner,
-          display_name: serverOwner === "alice" ? "Alice" : "Bob",
-          owner: true,
-        }),
-      );
-    }
-    if (url.endsWith("/auth/csrf")) {
-      return Promise.resolve(json({ csrf_token: `csrf-${serverOwner}` }));
-    }
-    if (url === "/api/v1/auth/login" && method === "POST") {
-      const body = parseBody(init);
-      serverOwner = body.login_name === "bob" ? "bob" : "alice";
-      tileStatus = 204;
-      return Promise.resolve(
-        json({
-          user_id: serverOwner === "alice" ? "user-alice" : "user-bob",
-          login_name: serverOwner,
-          display_name: serverOwner === "alice" ? "Alice" : "Bob",
-          owner: true,
-          csrf_token: `csrf-${serverOwner}-2`,
-        }),
-      );
-    }
-    if (url.includes("/occurrence-map/tiles/")) {
-      tileFetches.push({ url, serverOwner });
-      const status = url.includes("/retry503/") ? 503 : tileStatus;
-      return Promise.resolve(new Response(null, { status }));
-    }
-    throw new Error(`Unhandled fetch: ${method} ${url}`);
-  });
-
-  let api!: ReturnType<typeof useAuth>;
-  function Harness() {
-    api = useAuth();
-    return (
-      <div key={api.workspaceKey} data-owner-key={String(api.workspaceKey)}>
-        {api.state.status}
-      </div>
-    );
-  }
-
-  render(
-    <AuthProvider>
-      <Harness />
-    </AuthProvider>,
-  );
-
-  await act(async () => {
-    await Promise.resolve();
-    await Promise.resolve();
-  });
-  expect(api.state.status).toBe("authenticated");
-
-  // 1. Alice attaches an EvidenceTiles layer with an active 503 retry timer, then hits tile 401.
-  const aliceLayer = new EvidenceTiles(
-    (c) =>
-      c.x === 9
-        ? `/api/v1/botanical-identities/${identityId}/occurrence-map/tiles/retry503/${String(c.z)}/${String(c.x)}/${String(c.y)}.png`
-        : `/api/v1/botanical-identities/${identityId}/occurrence-map/tiles/alice-layer/${String(c.z)}/${String(c.x)}/${String(c.y)}.png`,
-    vi.fn(),
-    api.capability,
-  );
-  (aliceLayer as unknown as { attached: boolean }).attached = true;
-  const aliceRedraw = vi.spyOn(aliceLayer, "redraw").mockImplementation(() => {
-    aliceLayer.createTile({ x: 0, y: 0, z: 4 } as never, vi.fn());
-    return aliceLayer;
-  });
-
-  aliceLayer.createTile({ x: 9, y: 0, z: 2 } as never, vi.fn());
-  await act(async () => {
-    await Promise.resolve();
-  });
-  tileStatus = 401;
-  aliceLayer.createTile({ x: 1, y: 0, z: 2 } as never, vi.fn());
-  await act(async () => {
-    await Promise.resolve();
-    await Promise.resolve();
-  });
-  expect(api.state.status).toBe("unauthenticated");
-  const countAfterFirstLock = tileFetches.length;
-
-  // Same-owner reauthentication automatically redraws Alice's preserved layer.
-  await act(async () => {
-    await api.reauthenticate?.({ login_name: "alice", password: "pw" });
-  });
-  expect(api.workspaceKey).toBe(0);
-  expect(aliceRedraw).toHaveBeenCalledTimes(1);
-  expect(tileFetches.slice(countAfterFirstLock)).toEqual([
-    {
-      url: `/api/v1/botanical-identities/${identityId}/occurrence-map/tiles/alice-layer/4/0/0.png`,
-      serverOwner: "alice",
-    },
-  ]);
-
-  // 2. Expire Alice again with another queued 503 retry timer while aliceLayer stays attached (delayed teardown!).
-  aliceRedraw.mockClear();
-  aliceLayer.createTile({ x: 9, y: 0, z: 3 } as never, vi.fn());
-  await act(async () => {
-    await Promise.resolve();
-  });
-  tileStatus = 401;
-  aliceLayer.createTile({ x: 2, y: 0, z: 3 } as never, vi.fn());
-  await act(async () => {
-    await Promise.resolve();
-    await Promise.resolve();
-  });
-  expect(api.state.status).toBe("unauthenticated");
-  const fetchesBeforeBobLogin = tileFetches.length;
-
-  // Switch owner to Bob WITHOUT unmounting/removing aliceLayer (simulating delayed teardown & pre-commit window).
-  await act(async () => {
-    await api.reauthenticate?.({ login_name: "bob", password: "pw" });
-  });
-  expect(api.state.status).toBe("authenticated");
-  expect(api.workspaceKey).toBe(1);
-  expect(aliceRedraw).not.toHaveBeenCalled();
-
-  // Even with delayed teardown, timers firing, or explicit redraw/retry/createTile calls on Alice's old layer:
-  await act(async () => {
-    await vi.advanceTimersByTimeAsync(10000);
-  });
-  aliceLayer.retryFailed();
-  aliceLayer.redraw();
-  aliceLayer.createTile({ x: 3, y: 0, z: 5 } as never, vi.fn());
-
-  // ZERO former-owner requests EVER hit the network with Bob's replacement session.
-  expect(tileFetches.slice(fetchesBeforeBobLogin)).toEqual([]);
-  expect(
-    tileFetches.some(
-      (entry) =>
-        entry.url.includes("alice-layer") && entry.serverOwner === "bob",
-    ),
-  ).toBe(false);
-
-  // Meanwhile Bob's newly mounted EvidenceTiles layer acquires Bob's session and loads normally.
-  const bobLayer = new EvidenceTiles(
-    (c) =>
-      `/api/v1/botanical-identities/${identityId}/occurrence-map/tiles/bob-layer/${String(c.z)}/${String(c.x)}/${String(c.y)}.png`,
-    vi.fn(),
-    api.capability,
-  );
-  bobLayer.createTile({ x: 0, y: 0, z: 1 } as never, vi.fn());
-  await act(async () => {
-    await Promise.resolve();
-  });
-  expect(tileFetches.slice(fetchesBeforeBobLogin)).toEqual([
-    {
-      url: `/api/v1/botanical-identities/${identityId}/occurrence-map/tiles/bob-layer/1/0/0.png`,
-      serverOwner: "bob",
-    },
-  ]);
-
-  aliceLayer.cancel();
-  bobLayer.cancel();
-});
-
-test("forged, missing, wrong-generation, and revoked capabilities fail closed before fetch across JSON, blob, download, tab, and tiles", async () => {
+test("forged, missing, wrong-generation, and revoked capabilities fail closed before fetch across JSON, blob, download and tab", async () => {
   let activeOwner = "owner-a";
   const fetchSpy = vi
     .spyOn(globalThis, "fetch")
@@ -1496,17 +1016,6 @@ test("forged, missing, wrong-generation, and revoked capabilities fail closed be
   fetchSpy.mockClear();
   openSpy.mockClear();
 
-  const tileLayerRevoked = new EvidenceTiles(
-    () => "/api/v1/botanical-identities/1/occurrence-map/tiles/a/1/0/0.png",
-    vi.fn(),
-    retiredProviderCap,
-  );
-  const tileLayerForged = new EvidenceTiles(
-    () => "/api/v1/botanical-identities/1/occurrence-map/tiles/b/1/0/0.png",
-    vi.fn(),
-    forged,
-  );
-
   for (const bad of [
     undefined as unknown as ProtectedRequestCapability,
     forged,
@@ -1536,15 +1045,9 @@ test("forged, missing, wrong-generation, and revoked capabilities fail closed be
     ).rejects.toThrow();
   }
 
-  tileLayerRevoked.createTile({ x: 0, y: 0, z: 1 } as never, vi.fn());
-  tileLayerForged.createTile({ x: 0, y: 0, z: 1 } as never, vi.fn());
-  await Promise.resolve();
-
   // Not a single forged/missing/revoked/wrong-generation call may reach fetch() or window.open().
   expect(fetchSpy).not.toHaveBeenCalled();
   expect(openSpy).not.toHaveBeenCalled();
-  tileLayerRevoked.cancel();
-  tileLayerForged.cancel();
   secondProvider.unmount();
 });
 
