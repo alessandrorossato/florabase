@@ -107,6 +107,10 @@ EXCLUDED: Mapping[str, str] = MappingProxyType(
         "login_throttles": "login security state",
         "operation_receipts": "internal undo snapshots, not collection records",
         "external_provider_cache": "cached licensed provider payloads",
+        "occurrence_density_grids": (
+            "cached GBIF occurrence density grids derived from external provider data; "
+            "refreshable from GBIF"
+        ),
         "native_range_proposals": "provider evidence payloads; the applied ranges are exported",
         "native_range_applications": "provider evidence payloads; the applied ranges are exported",
         "native_range_revisions": "internal concurrency counter",

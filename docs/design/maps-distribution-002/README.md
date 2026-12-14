@@ -426,3 +426,22 @@ After contract changes, run `make api-generate` and commit both `backend/openapi
    - *Recommendation:* Yes (all three legacy routes are `internal` under `API-001`, and `/occurrence-map/grid` accurately reflects the stored-grid contract). Alternative: retain the `/occurrence-map/cache` URL path while removing `/tiles` and `/summary`.
 8. **MVT decoder dependency:** Approve a **zero-dependency pure-Python MVT v2.1 decoder** (~140 lines in `external_botany/mvt.py`) instead of adding `mapbox-vector-tile` (`protobuf` + `shapely`/GEOS + `pyclipper`) to `pyproject.toml`?
    - *Recommendation:* Yes (zero lockfile/container/licence footprint, strictly typed and bounds-checked).
+
+---
+
+## 9. Rulings and live fixture verification
+
+All eight questions in §8 were approved as recommended, with the following binding rulings for Phase 2 (also recorded in [ADR 0025](../../decisions/0025-species-distribution-density-grid.md)):
+
+- **R1 (Always persist):** Persist the derived density grid regardless of upstream `Cache-Control`; remove the ephemeral `persisted: false` path.
+- **R2 (No global LRU eviction):** Remove `MAX_STORED_GRIDS = 2000` and eviction on refresh. Storage is bounded per row (`cell_count <= 30,000`, `<= 256 KiB` serialized JSON) and by linked taxa.
+- **R3 (Link replacement pruning):** Replacing a botanical identity's GBIF link with a different taxon deletes the old taxon's grid row in the same transaction if no other `external_taxon_links` row references it.
+- **R4 (Zero eligible records saved):** When `eligible_mapped_records == 0`, skip MVT tile requests and still upsert a row with `cell_count = 0`, `bounds = NULL`, and empty `cells` so the UI shows "No mapped occurrence records" with its retrieval date.
+- **R5 (Never automatic):** No grid fetch from `ENRICHMENT-005` auto-enrichment, link confirmation, Recheck, page load, or staleness. Only the owner's manual Load / Refresh from GBIF contacts GBIF, gated by the master Online sources switch (`online_enrichment_enabled`).
+- **R6 (Live fixture verification):** Captured on `2026-12-14` for *Welwitschia mirabilis* Hook.f. (CoL XR taxon key `5BX2Q`, `1,539` total / `1,011` eligible records):
+  - Occupied quadrant URL: `https://api.gbif.org/v2/map/occurrence/adhoc/1/1/1.mvt?srs=EPSG:3857&bin=square&squareSize=16&mode=GEO_BOUNDS&taxonKey=5BX2Q&checklistKey=7ddf754f-d193-4cc9-b351-99906754a03b&occurrenceStatus=PRESENT&hasCoordinate=true&hasGeospatialIssue=false`
+  - Response: HTTP `200`, `Content-Type: application/x-protobuf`, `567` bytes, uncompressed MVT v2 (`layer="occurrence"`, `extent=4096`, `21` polygon features, property key `"total"`). Each square spans `16 × 16` extent units (`4096 / 16 = 256` cells per `z=1` tile → exact `R = 512` global grid). Committed as `backend/tests/fixtures/gbif/welwitschia_mirabilis_1_1_1.mvt`.
+  - Empty quadrant (`1/0/1.mvt`, same query parameters): GBIF returned HTTP `400` with body `Tile is missing the expected layer: occurrence` (verified identically on *Wollemia nobilis*, key `5C32P`). The provider therefore treats both HTTP `204` and HTTP `400` with exact body `"Tile is missing the expected layer: occurrence"` as an empty quadrant, while rejecting all other `400` responses as `ProviderResponseError`. Ruling (14/12): this narrow match satisfies R6; the exact `400` body is committed as `backend/tests/fixtures/gbif/empty_quadrant_epsg3857.400.txt` in place of a `204` fixture, and tests cover both the `204` and the `400` empty cases.
+- **R7 (Bounded refresh):** Fetch tiles sequentially with pacing (`0.15 s`), per-process in-flight deduplication per taxon, and an overall refresh timeout (`30 s`). On `429` / `5xx` / transport / timeout errors, retain any existing grid, persist `refresh_error`, and return HTTP `200`.
+- **R8 (End-to-end raster removal & safe cleanup):** Remove `tile_cache.py`, `occurrence_cache.py`, `EvidenceTiles.ts`, and all `/occurrence-map/tiles`, `/occurrence-map/summary`, `/occurrence-map/cache` routes and references. Run non-recursive, pattern-only, symlink-refusing cleanup of `occurrence-cache-v1` in `release_schema.py` `deploy` and once at startup.
+- **R9–R11 (Docs, golden pins, batch merge):** Add ADR 0025, update user guide and `THIRD-PARTY-NOTICES.md`, refresh golden pins/digest (`make golden-dataset-check`), and merge the tip of `feat/ui-polish-009-lists` before stopping at `READY_FOR_DELIVERY`.

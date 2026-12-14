@@ -35,6 +35,7 @@ from florabase.auth.service import bootstrap_owner, lock_bootstrap
 from florabase.core.banner import print_startup_banner
 from florabase.core.config import get_settings
 from florabase.db.session import get_engine, get_readiness_engine
+from florabase.external_botany.legacy_cleanup import cleanup_legacy_tile_cache
 
 # Serialize schema maintenance commands from this image in the selected database.
 SCHEMA_LOCK = 721669727
@@ -537,6 +538,8 @@ def deploy(
     if marker is None:
         write_marker(state_dir, identity)
         (state_dir / PENDING_NAME).unlink(missing_ok=True)
+    if media_dir is not None:
+        cleanup_legacy_tile_cache(media_dir)
 
 
 def create_first_owner(owner: tuple[str, str] | None) -> None:

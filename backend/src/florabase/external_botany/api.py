@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from florabase.auth.demo_readonly import demo_external_lookup_disabled_error
@@ -14,8 +14,9 @@ from florabase.auth.dependencies import (
 from florabase.botanical_identities.service import get_botanical_identity
 from florabase.core.config import Settings, get_settings
 from florabase.db.session import get_database_session
-from florabase.external_botany import occurrence_cache
+from florabase.external_botany import occurrence_grid
 from florabase.external_botany.model import ExternalTaxonLink
+from florabase.external_botany.occurrence_grid import OnlineSourcesDisabledError
 from florabase.external_botany.provider import (
     GbifBotanicalProvider,
     ProviderError,
@@ -25,8 +26,7 @@ from florabase.external_botany.provider import (
 from florabase.external_botany.schemas import (
     ExternalTaxonLinkCreate,
     ExternalTaxonLinkResponse,
-    OccurrenceEvidence,
-    OccurrenceMapSummary,
+    OccurrenceDensityGridResponse,
     TaxonSearchResponse,
 )
 from florabase.external_botany.service import (
@@ -34,12 +34,10 @@ from florabase.external_botany.service import (
     confirm_link,
     get_link,
     link_response,
-    occurrence_map_summary,
     refresh_link,
     search_taxa,
     unlink,
 )
-from florabase.external_botany.tile_cache import TileCache, contract_key
 
 router = APIRouter(prefix="/botanical-identities", tags=["external botanical data"])
 
@@ -215,142 +213,63 @@ def remove_link(
 
 
 @router.get(
-    "/{botanical_identity_id}/occurrence-map/summary",
-    response_model=OccurrenceMapSummary,
-    operation_id="getBotanicalOccurrenceMapSummary",
+    "/{botanical_identity_id}/occurrence-map/grid",
+    response_model=OccurrenceDensityGridResponse,
+    operation_id="getOccurrenceDensityGrid",
 )
-async def occurrence_summary(
-    botanical_identity_id: UUID,
-    _actor: Annotated[AuthenticatedActor, Depends(require_authenticated_actor)],
-    database: Annotated[Session, Depends(get_database_session, scope="function")],
-    provider: Annotated[GbifBotanicalProvider, Depends(get_provider)],
-    settings: Annotated[Settings | None, Depends(get_settings)] = None,
-) -> OccurrenceMapSummary:
-    link = _require_occurrence_link(database, botanical_identity_id)
-    if settings is not None and settings.demo_readonly:
-        evidence = occurrence_cache.read(database, link)
-        if evidence.summary is not None:
-            return evidence.summary
-        raise demo_external_lookup_disabled_error()
-    try:
-        return await occurrence_map_summary(provider, link)
-    except ProviderError as error:
-        raise _provider_http_error(error) from error
-
-
-@router.get(
-    "/{botanical_identity_id}/occurrence-map/tiles/{z}/{x}/{y}.png",
-    response_class=Response,
-    responses={
-        200: {"content": {"image/png": {}}, "description": "GBIF occurrence density tile"},
-        204: {"description": "No eligible occurrences in this tile"},
-    },
-    operation_id="getBotanicalOccurrenceMapTile",
-)
-async def occurrence_tile(
-    botanical_identity_id: UUID,
-    z: Annotated[int, Path(ge=0, le=16)],
-    x: Annotated[int, Path(ge=0)],
-    y: Annotated[int, Path(ge=0)],
-    _actor: Annotated[AuthenticatedActor, Depends(require_authenticated_actor)],
-    database: Annotated[Session, Depends(get_database_session, scope="function")],
-    provider: Annotated[GbifBotanicalProvider, Depends(get_provider)],
-    settings: Annotated[Settings, Depends(get_settings)],
-    generation: Annotated[UUID | None, Query()] = None,
-    local_only: Annotated[bool, Query()] = False,
-) -> Response:
-    tile_limit = 1 << z
-    if x >= tile_limit or y >= tile_limit:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail={"code": "invalid_map_tile", "message": "Map tile coordinates are invalid"},
-        )
-    link = _require_occurrence_link(database, botanical_identity_id)
-    effective_local_only = local_only or settings.demo_readonly
-    try:
-        if generation is None:
-            if effective_local_only:
-                raise HTTPException(status_code=404, detail={"code": "occurrence_tile_not_cached"})
-            tile = await provider.occurrence_tile(link.external_id, z, x, y)
-        else:
-            evidence = occurrence_cache.read(database, link)
-            if evidence.generation != generation:
-                raise HTTPException(status_code=409, detail={"code": "occurrence_snapshot_changed"})
-            storage = TileCache(settings.attachment_storage_root)
-            hit = storage.read(contract_key(link.external_id), generation, z, x, y)
-            if hit is not None:
-                tile = hit[0]
-            elif effective_local_only:
-                raise HTTPException(status_code=404, detail={"code": "occurrence_tile_not_cached"})
-            else:
-                tile = await occurrence_cache.fetch_tile(
-                    storage, provider, link.external_id, generation, z, x, y
-                )
-    except (OSError, ValueError) as error:
-        raise HTTPException(
-            status_code=503, detail={"code": "occurrence_cache_unavailable"}
-        ) from error
-    except ProviderError as error:
-        raise _provider_http_error(error) from error
-    if tile is None:
-        return Response(
-            status_code=status.HTTP_204_NO_CONTENT, headers={"Cache-Control": "private, no-store"}
-        )
-    return Response(
-        content=tile.content,
-        media_type=tile.media_type,
-        headers={"Cache-Control": "private, no-store"},
-    )
-
-
-@router.get(
-    "/{botanical_identity_id}/occurrence-map/cache",
-    response_model=OccurrenceEvidence,
-    operation_id="getCachedOccurrenceEvidence",
-)
-def cached_occurrences(
+def read_occurrence_grid(
     botanical_identity_id: UUID,
     _actor: Annotated[AuthenticatedActor, Depends(require_authenticated_actor)],
     database: Annotated[Session, Depends(get_database_session, scope="function")],
     response: Response,
-) -> OccurrenceEvidence:
+    include_cells: Annotated[bool, Query()] = True,
+) -> OccurrenceDensityGridResponse:
     response.headers["Cache-Control"] = "private, no-store"
-    return occurrence_cache.read(
-        database, _require_occurrence_link(database, botanical_identity_id)
+    return occurrence_grid.read(
+        database,
+        _require_occurrence_link(database, botanical_identity_id),
+        include_cells=include_cells,
     )
 
 
 @router.post(
-    "/{botanical_identity_id}/occurrence-map/cache",
-    response_model=OccurrenceEvidence,
-    operation_id="refreshCachedOccurrenceEvidence",
+    "/{botanical_identity_id}/occurrence-map/grid",
+    response_model=OccurrenceDensityGridResponse,
+    operation_id="refreshOccurrenceDensityGrid",
 )
-async def refresh_occurrences(
+async def refresh_occurrence_grid(
     botanical_identity_id: UUID,
     actor: Annotated[AuthenticatedActor, Depends(require_csrf)],
     database: Annotated[Session, Depends(get_database_session, scope="function")],
     provider: Annotated[GbifBotanicalProvider, Depends(get_provider)],
-) -> OccurrenceEvidence:
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> OccurrenceDensityGridResponse:
     require_owner(actor)
+    if settings.demo_readonly:
+        raise demo_external_lookup_disabled_error()
     link = _require_occurrence_link(database, botanical_identity_id)
     try:
-        return await occurrence_cache.refresh(database, provider, link)
+        return await occurrence_grid.refresh(database, provider, link)
+    except OnlineSourcesDisabledError as error:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "online_sources_disabled", "message": str(error)},
+        ) from error
     except ProviderError as error:
         raise _provider_http_error(error) from error
 
 
 @router.delete(
-    "/{botanical_identity_id}/occurrence-map/cache",
-    status_code=204,
-    operation_id="clearCachedOccurrenceEvidence",
+    "/{botanical_identity_id}/occurrence-map/grid",
+    status_code=status.HTTP_204_NO_CONTENT,
+    operation_id="clearOccurrenceDensityGrid",
 )
-def clear_occurrences(
+def clear_occurrence_grid(
     botanical_identity_id: UUID,
     actor: Annotated[AuthenticatedActor, Depends(require_csrf)],
     database: Annotated[Session, Depends(get_database_session, scope="function")],
-    settings: Annotated[Settings, Depends(get_settings)],
 ) -> Response:
     require_owner(actor)
     link = _require_occurrence_link(database, botanical_identity_id)
-    occurrence_cache.clear(database, TileCache(settings.attachment_storage_root), link)
-    return Response(status_code=204)
+    occurrence_grid.clear(database, link)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

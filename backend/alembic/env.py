@@ -33,7 +33,11 @@ from florabase.db.base import Base
 from florabase.db.session import database_connect_args
 from florabase.enrichment_sources.model import EnrichmentSourceState
 from florabase.events.model import Event
-from florabase.external_botany.model import ExternalProviderCache, ExternalTaxonLink
+from florabase.external_botany.model import (
+    ExternalProviderCache,
+    ExternalTaxonLink,
+    OccurrenceDensityGrid,
+)
 from florabase.field_captures.model import FieldCaptureIdempotency
 from florabase.geographic_places.model import GeographicPlace
 from florabase.harvests.conversion_model import HarvestSeedLotConversion
@@ -104,6 +108,7 @@ assert Cross.__table__.metadata is target_metadata
 assert ExternalParent.__table__.metadata is target_metadata
 assert ExternalTaxonLink.__table__.metadata is target_metadata
 assert ExternalProviderCache.__table__.metadata is target_metadata
+assert OccurrenceDensityGrid.__table__.metadata is target_metadata
 assert Order.__table__.metadata is target_metadata
 assert Supplier.__table__.metadata is target_metadata
 assert Location.__table__.metadata is target_metadata

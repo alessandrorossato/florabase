@@ -1,4 +1,5 @@
 import asyncio
+from pathlib import Path
 
 import httpx
 import pytest
@@ -6,7 +7,7 @@ import pytest
 from florabase.core.config import CookieMode, Environment, Settings
 from florabase.external_botany.provider import (
     GBIF_COL_XR_CHECKLIST_KEY,
-    MAX_OCCURRENCE_TILE_BYTES,
+    MAX_MVT_TILE_BYTES,
     GbifBotanicalProvider,
     ProviderError,
     ProviderNotFoundError,
@@ -128,7 +129,7 @@ def test_gbif_translates_closed_connections_to_temporarily_unavailable() -> None
     with pytest.raises(ProviderError, match="temporarily unavailable"):
         asyncio.run(provider.search_payload("Acer"))
     with pytest.raises(ProviderError, match="temporarily unavailable"):
-        asyncio.run(provider.occurrence_tile("3189846", 1, 0, 0))
+        asyncio.run(provider.occurrence_mvt_tile("3189846", 1, 0, 0))
 
 
 def test_gbif_translates_timeout_and_malformed_payloads() -> None:
@@ -194,16 +195,21 @@ def test_occurrence_count_rejects_malformed_provider_values(count: object) -> No
         asyncio.run(provider.occurrence_count("Q2M4", eligible=True))
 
 
-def test_occurrence_tile_is_fixed_hex_png_query_without_forwarded_metadata() -> None:
+FIXTURES = Path(__file__).parent / "fixtures" / "gbif"
+EMPTY_QUADRANT_BODY = (FIXTURES / "empty_quadrant_epsg3857.400.txt").read_bytes()
+
+
+def test_occurrence_mvt_tile_is_fixed_square_query_without_forwarded_metadata() -> None:
+    fixture = (FIXTURES / "welwitschia_mirabilis_1_1_1.mvt").read_bytes()
+
     async def handler(request: httpx.Request) -> httpx.Response:
         assert request.url.host == "api.gbif.org"
-        assert request.url.path == "/v2/map/occurrence/adhoc/3/4/2@Hx.png"
+        assert request.url.path == "/v2/map/occurrence/adhoc/1/1/1.mvt"
         assert dict(request.url.params) == {
             "srs": "EPSG:3857",
-            "bin": "hex",
-            "hexPerTile": "51",
+            "bin": "square",
+            "squareSize": "16",
             "mode": "GEO_BOUNDS",
-            "style": "purpleYellow-noborder.poly",
             "taxonKey": "Q2M4",
             "checklistKey": GBIF_COL_XR_CHECKLIST_KEY,
             "occurrenceStatus": "PRESENT",
@@ -213,66 +219,72 @@ def test_occurrence_tile_is_fixed_hex_png_query_without_forwarded_metadata() -> 
         assert set(request.headers).isdisjoint(
             {"cookie", "x-csrf-token", "x-florabase-record", "authorization"}
         )
-        return httpx.Response(
-            200,
-            content=b"\x89PNG\r\n\x1a\nfixture",
-            headers={"Content-Type": "image/png"},
-        )
+        assert request.headers["user-agent"].startswith("Florabase/")
+        return httpx.Response(200, content=fixture)
 
     provider = GbifBotanicalProvider(settings(), httpx.MockTransport(handler))
-    tile = asyncio.run(provider.occurrence_tile("Q2M4", 3, 4, 2))
-    assert tile is not None
-    assert tile.content == b"\x89PNG\r\n\x1a\nfixture"
-    assert tile.media_type == "image/png"
+    assert asyncio.run(provider.occurrence_mvt_tile("Q2M4", 1, 1, 1)) == fixture
 
 
-def test_occurrence_tile_handles_empty_and_rejects_non_png_or_oversize() -> None:
-    async def empty_handler(_: httpx.Request) -> httpx.Response:
+def test_occurrence_mvt_tile_treats_204_and_exact_empty_layer_400_as_empty() -> None:
+    async def no_content(_: httpx.Request) -> httpx.Response:
         return httpx.Response(204)
 
-    provider = GbifBotanicalProvider(settings(), httpx.MockTransport(empty_handler))
-    assert asyncio.run(provider.occurrence_tile("Q2M4", 0, 0, 0)) is None
+    async def empty_layer(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(400, content=EMPTY_QUADRANT_BODY)
 
-    async def non_png_handler(_: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json={"detail": "not an image"})
+    for handler in (no_content, empty_layer):
+        provider = GbifBotanicalProvider(settings(), httpx.MockTransport(handler))
+        assert asyncio.run(provider.occurrence_mvt_tile("Q2M4", 1, 0, 0)) is None
 
-    provider = GbifBotanicalProvider(settings(), httpx.MockTransport(non_png_handler))
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        b"Invalid squareSize",
+        b"",
+        EMPTY_QUADRANT_BODY + b" (extra)",
+        b"Tile is missing the expected layer: other",
+    ],
+)
+def test_occurrence_mvt_tile_rejects_any_other_400(body: bytes) -> None:
+    async def handler(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(400, content=body)
+
+    provider = GbifBotanicalProvider(settings(), httpx.MockTransport(handler))
     with pytest.raises(ProviderResponseError):
-        asyncio.run(provider.occurrence_tile("Q2M4", 0, 0, 0))
+        asyncio.run(provider.occurrence_mvt_tile("Q2M4", 1, 0, 0))
 
-    async def malformed_png_handler(_: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, content=b"not-png", headers={"Content-Type": "image/png"})
 
-    provider = GbifBotanicalProvider(settings(), httpx.MockTransport(malformed_png_handler))
-    with pytest.raises(ProviderResponseError):
-        asyncio.run(provider.occurrence_tile("Q2M4", 0, 0, 0))
-
-    async def oversized_handler(_: httpx.Request) -> httpx.Response:
+def test_occurrence_mvt_tile_rejects_oversize_and_translates_failures() -> None:
+    async def oversized(_: httpx.Request) -> httpx.Response:
         return httpx.Response(
-            200,
-            content=b"x",
-            headers={
-                "Content-Type": "image/png",
-                "Content-Length": str(MAX_OCCURRENCE_TILE_BYTES + 1),
-            },
+            200, content=b"x", headers={"Content-Length": str(MAX_MVT_TILE_BYTES + 1)}
         )
 
-    provider = GbifBotanicalProvider(settings(), httpx.MockTransport(oversized_handler))
-    with pytest.raises(ProviderResponseError):
-        asyncio.run(provider.occurrence_tile("Q2M4", 0, 0, 0))
+    async def oversized_stream(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=b"x" * (MAX_MVT_TILE_BYTES + 1))
 
+    for handler in (oversized, oversized_stream):
+        provider = GbifBotanicalProvider(settings(), httpx.MockTransport(handler))
+        with pytest.raises(ProviderResponseError):
+            asyncio.run(provider.occurrence_mvt_tile("Q2M4", 1, 0, 0))
 
-def test_occurrence_tile_translates_timeout_and_upstream_failure() -> None:
     async def timeout_handler(request: httpx.Request) -> httpx.Response:
         raise httpx.ReadTimeout("slow", request=request)
 
-    provider = GbifBotanicalProvider(settings(), httpx.MockTransport(timeout_handler))
-    with pytest.raises(ProviderError):
-        asyncio.run(provider.occurrence_tile("Q2M4", 0, 0, 0))
+    async def rate_limited(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(429)
 
-    async def failure_handler(_: httpx.Request) -> httpx.Response:
+    async def unavailable(_: httpx.Request) -> httpx.Response:
         return httpx.Response(503)
 
-    provider = GbifBotanicalProvider(settings(), httpx.MockTransport(failure_handler))
+    provider = GbifBotanicalProvider(settings(), httpx.MockTransport(timeout_handler))
     with pytest.raises(ProviderError):
-        asyncio.run(provider.occurrence_tile("Q2M4", 0, 0, 0))
+        asyncio.run(provider.occurrence_mvt_tile("Q2M4", 1, 0, 0))
+    provider = GbifBotanicalProvider(settings(), httpx.MockTransport(rate_limited))
+    with pytest.raises(ProviderRateLimitedError):
+        asyncio.run(provider.occurrence_mvt_tile("Q2M4", 1, 0, 0))
+    provider = GbifBotanicalProvider(settings(), httpx.MockTransport(unavailable))
+    with pytest.raises(ProviderError, match="temporarily unavailable"):
+        asyncio.run(provider.occurrence_mvt_tile("Q2M4", 1, 0, 0))

@@ -23,7 +23,11 @@ from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.core.config import CookieMode, Environment, Settings, get_settings
 from florabase.db.session import get_database_session
 from florabase.external_botany.api import get_provider
-from florabase.external_botany.model import ExternalProviderCache, ExternalTaxonLink
+from florabase.external_botany.model import (
+    ExternalProviderCache,
+    ExternalTaxonLink,
+    OccurrenceDensityGrid,
+)
 from florabase.main import create_app
 
 pytestmark = pytest.mark.integration
@@ -92,8 +96,8 @@ def test_demo_readonly_allows_unauthenticated_reads_and_blocks_all_writes(
         provider = MagicMock()
         provider.provider_id = "gbif"
         provider.search_payload = AsyncMock()
-        provider.occurrence_summary = AsyncMock()
-        provider.occurrence_tile = AsyncMock()
+        provider.occurrence_count = AsyncMock()
+        provider.occurrence_mvt_tile = AsyncMock()
         app.dependency_overrides[get_provider] = lambda: provider
 
         with TestClient(app, base_url=ORIGIN) as client:
@@ -126,21 +130,24 @@ def test_demo_readonly_allows_unauthenticated_reads_and_blocks_all_writes(
             assert search_resp.json()["detail"]["code"] == DEMO_EXTERNAL_LOOKUP_DISABLED_CODE
             provider.search_payload.assert_not_awaited()
 
-            summary_resp = client.get(
-                f"/api/v1/botanical-identities/{identity.id}/occurrence-map/summary"
+            # The saved density grid is a local read; refreshing it is a blocked mutation.
+            grid_resp = client.get(
+                f"/api/v1/botanical-identities/{identity.id}/occurrence-map/grid"
             )
-            assert summary_resp.status_code == 403
-            assert summary_resp.json()["detail"]["code"] == DEMO_EXTERNAL_LOOKUP_DISABLED_CODE
-            provider.occurrence_summary.assert_not_awaited()
-
-            tile_resp = client.get(
-                f"/api/v1/botanical-identities/{identity.id}/occurrence-map/tiles/2/1/1.png"
+            assert grid_resp.status_code == 200
+            assert grid_resp.json()["grid"] is None
+            for retired in ("occurrence-map/summary", "occurrence-map/tiles/2/1/1.png"):
+                gone = client.get(f"/api/v1/botanical-identities/{identity.id}/{retired}")
+                assert gone.status_code == 404
+            refresh_resp = client.post(
+                f"/api/v1/botanical-identities/{identity.id}/occurrence-map/grid"
             )
-            assert tile_resp.status_code == 404
-            assert tile_resp.json()["detail"]["code"] == "occurrence_tile_not_cached"
-            provider.occurrence_tile.assert_not_awaited()
+            assert refresh_resp.status_code == 403
+            provider.occurrence_count.assert_not_awaited()
+            provider.occurrence_mvt_tile.assert_not_awaited()
 
             assert database.scalar(select(func.count()).select_from(ExternalProviderCache)) == 0
+            assert database.scalar(select(func.count()).select_from(OccurrenceDensityGrid)) == 0
             assert database.scalar(select(func.count()).select_from(AuthSession)) == 0
             assert sorted(path for path in tmp_path.rglob("*") if path.is_file()) == [
                 tmp_path / DEMO_MARKER_FILENAME

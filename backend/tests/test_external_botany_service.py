@@ -13,7 +13,6 @@ from florabase.external_botany.service import (
     confirm_link,
     get_link,
     link_response,
-    occurrence_map_summary,
     refresh_link,
     search_taxa,
     unlink,
@@ -130,8 +129,11 @@ def test_confirm_link_uses_atomic_upsert_and_lookup_is_provider_scoped() -> None
         )
 
     assert result is persisted
-    database.scalar.assert_called_once()
+    assert database.scalar.call_count == 2  # previous link, then the upsert
     database.flush.assert_called_once_with()
+    # R5: confirming a link never asks GBIF for occurrence counts or map tiles.
+    provider.occurrence_count.assert_not_called()
+    provider.occurrence_mvt_tile.assert_not_called()
 
     database.reset_mock()
     database.scalar.return_value = persisted
@@ -187,23 +189,40 @@ def test_unlink_and_link_response_report_database_and_freshness_state() -> None:
     assert response.provider_url == "https://www.gbif.org/species/BSJCX"
 
 
-def test_occurrence_summary_uses_confirmed_link_id_and_normalizes_metadata() -> None:
+def test_replacing_or_removing_a_link_prunes_the_previous_taxon_grid() -> None:
+    database = MagicMock()
     provider = MagicMock()
     provider.provider_id = "gbif"
+    previous = link()
+    previous.external_id = "OLD1"
+    replacement = link()
+    database.scalar.side_effect = [previous, replacement]
 
-    async def count(external_id: str, *, eligible: bool) -> int:
-        assert external_id == "BSJCX"
-        return 8 if eligible else 11
+    with (
+        patch(
+            "florabase.external_botany.service._fetch_taxon",
+            AsyncMock(return_value=(candidate(), datetime.now(UTC), False, None)),
+        ),
+        patch("florabase.external_botany.service.prune_if_unreferenced") as prune,
+    ):
+        asyncio.run(confirm_link(database, provider, uuid7(), "BSJCX", "Acacia acuminata", 3600))
+    prune.assert_called_once_with(database, "gbif", "OLD1")
 
-    provider.occurrence_count = AsyncMock(side_effect=count)
-    response = asyncio.run(occurrence_map_summary(provider, link()))
+    current = link()
+    current.external_id = "OLD2"
+    with (
+        patch(
+            "florabase.external_botany.service._fetch_taxon",
+            AsyncMock(return_value=(candidate(), datetime.now(UTC), False, None)),
+        ),
+        patch("florabase.external_botany.service.prune_if_unreferenced") as prune,
+    ):
+        asyncio.run(refresh_link(database, provider, current, 3600))
+    prune.assert_called_once_with(database, "gbif", "OLD2")
 
-    assert response.external_taxon_id == "BSJCX"
-    assert response.total_matching_records == 11
-    assert response.eligible_mapped_records == 8
-    assert response.quality_policy.occurrence_status == "PRESENT"
-    assert response.quality_policy.has_coordinate is True
-    assert response.quality_policy.has_geospatial_issue is False
-    assert response.checklist_name == "Catalogue of Life eXtended Release"
-    assert response.retrieved_at.tzinfo is not None
-    assert provider.occurrence_count.await_count == 2
+    database = MagicMock()
+    database.scalar.return_value = link()
+    database.execute.return_value.rowcount = 1
+    with patch("florabase.external_botany.service.prune_if_unreferenced") as prune:
+        assert unlink(database, uuid7())
+    prune.assert_called_once_with(database, "gbif", "BSJCX")
