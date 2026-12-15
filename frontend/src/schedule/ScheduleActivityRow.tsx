@@ -85,6 +85,9 @@ export function ScheduleActivityRow({
         <div className="schedule-row-actions">
           <button
             className="button--secondary"
+            aria-label={t("scheduleActivityRow.completeNamed", {
+              title: item.title,
+            })}
             onClick={() => {
               onAction("complete", item);
             }}
