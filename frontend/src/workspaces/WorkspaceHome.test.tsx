@@ -1,3 +1,4 @@
+import { expectHeadingOrder } from "../test/headings";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -6,7 +7,7 @@ import { AuthContext, type AuthContextValue } from "../auth/context";
 import type { DashboardResponse } from "../collection/api";
 import { emptyOverview } from "../collection/dashboardFixtures";
 import { acquireTestAuth } from "../test/auth";
-import { WorkspaceHome } from "./WorkspaceHome";
+import { SettingsOverview, WorkspaceHome } from "./WorkspaceHome";
 
 const get = vi.hoisted(() => vi.fn());
 vi.mock("../collection/api", async (importOriginal) => ({
@@ -70,10 +71,11 @@ test("Collection lists every sub-section once with grounded counts, views and fi
   expect(
     screen.getByRole("heading", { level: 1, name: "Collection" }),
   ).toBeVisible();
+  expectHeadingOrder();
   const list = screen.getByRole("list", { name: "Collection sections" });
   expect(
     within(list)
-      .getAllByRole("heading", { level: 3 })
+      .getAllByRole("heading", { level: 2 })
       .map((heading) => heading.textContent),
   ).toEqual([
     "Seeds",
@@ -221,4 +223,35 @@ test("another session never sees the previous session's counts", async () => {
   show("collection");
   expect(screen.queryByText("40")).toBeNull();
   expect(screen.getAllByText("Loading count…").length).toBeGreaterThan(0);
+});
+
+test("the Settings overview lists every Settings section without reading counts (UX-01)", () => {
+  render(
+    <AuthContext.Provider value={auth}>
+      <SettingsOverview />
+    </AuthContext.Provider>,
+  );
+  expect(
+    screen.getByRole("heading", { level: 1, name: "Settings" }),
+  ).toBeVisible();
+  const list = screen.getByRole("list", { name: "Settings sections" });
+  expect(
+    within(list)
+      .getAllByRole("heading", { level: 2 })
+      .map((heading) => heading.textContent),
+  ).toEqual([
+    "Account",
+    "Theme",
+    "Media",
+    "Labels",
+    "Import / Export",
+    "Data sources",
+    "Help",
+    "About",
+  ]);
+  expect(within(list).getByRole("link", { name: "Theme" })).toHaveAttribute(
+    "href",
+    "#/settings",
+  );
+  expect(get).not.toHaveBeenCalled();
 });

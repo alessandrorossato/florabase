@@ -182,7 +182,6 @@
   "workbenchShell.applicationSidebar": "Application sidebar",
   "workbenchShell.close": "Close",
   "workbenchShell.ctrlK": "Ctrl K",
-  "workbenchShell.currentLocation": ", current location",
   "workbenchShell.hidePanel": "Hide panel",
   "workbenchShell.mobilePrimaryNavigation": "Mobile primary navigation",
   "workbenchShell.more": "More",
@@ -204,7 +203,6 @@
   "workbenchShell.signOut": "Sign out",
   "workbenchShell.signedInAs": "Signed in as {signedInAs}",
   "workbenchShell.signingOut": "Signing out…",
-  "workbenchShell.workspace": "Workspace",
   "workbenchShell.workspaces": "Workspaces",
   "workbenchShell.youAreIn": "You are in"
 }

@@ -1042,10 +1042,15 @@ test("exact media detail reports a missing asset with a safe return link", async
       json({ detail: { message: "Media asset not found" } }, 404),
     );
   mount(<MediaScreen initialId={assetId} />);
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "This media asset was deleted or could not be found",
-  );
-  expect(screen.getByRole("link", { name: "Media" })).toHaveAttribute(
+  // SHELL-A11Y-001 UX-30: the shared not-found page, not a bare error.
+  expect(
+    await screen.findByRole("heading", { name: "Record not found", level: 1 }),
+  ).toBeVisible();
+  expect(
+    screen.getByText("This media item no longer exists or was deleted."),
+  ).toBeVisible();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByRole("link", { name: "Back to Media" })).toHaveAttribute(
     "href",
     "#/media",
   );

@@ -14,7 +14,9 @@ import { PageHeader } from "../components/ReferenceUI";
 import { Page } from "../components/WorkspaceUI";
 import { localDay } from "../schedule/state";
 import {
+  demoHiddenSettingsSections,
   workspaces,
+  type Destination,
   type Section,
   type WorkspaceHomeId,
 } from "../shell/navigation";
@@ -323,9 +325,9 @@ export function WorkspaceHome({ id }: { id: WorkspaceHomeId }) {
       )}
       {kpis.length > 0 && (
         <section className="workspace-home__glance" aria-labelledby={glanceId}>
-          <h3 id={glanceId}>
+          <h2 id={glanceId}>
             {t("workspaceHome.across", { label: workspace.label })}
-          </h3>
+          </h2>
           <dl>
             {kpis.map((kpi) => (
               <div key={kpi.label}>
@@ -341,65 +343,114 @@ export function WorkspaceHome({ id }: { id: WorkspaceHomeId }) {
           </dl>
         </section>
       )}
-      <ul
-        className="workspace-home__tiles"
-        aria-label={t("workspaceHome.sections", { label: workspace.label })}
-      >
-        {sections.map((item) => {
-          const tile = tiles[item.section] ?? {};
-          const ready = counts.status === "ready" ? counts.value : null;
-          const count = ready && tile.count ? tile.count(ready) : null;
-          const detail = ready && tile.detail ? tile.detail(ready) : null;
-          return (
-            <li key={item.section} className="workspace-home__tile">
-              <h3>
-                <a href={`#/${item.section}`}>
-                  <Icon name={item.icon} />
-                  <span>{item.label}</span>
-                </a>
-              </h3>
-              {tile.count && (
-                <p className="workspace-home__count">
-                  {count ? (
-                    <>
-                      <strong>{count.value}</strong> {count.unit}
-                    </>
-                  ) : counts.status === "loading" ? (
-                    <span className="workspace-home__placeholder">
-                      {t("workspaceHome.loadingCount")}
-                    </span>
-                  ) : (
-                    <span className="workspace-home__placeholder">
-                      {t("workspaceHome.countUnavailable")}
-                    </span>
-                  )}
-                </p>
-              )}
-              <p className="workspace-home__description">
-                {sectionDescriptions[item.section]}
+      <SectionTiles
+        label={workspace.label}
+        sections={sections}
+        counts={counts}
+      />
+    </Page>
+  );
+}
+
+/** One tile per section: what it holds, a count where the Today summary has one, its links. */
+function SectionTiles({
+  label,
+  sections,
+  counts,
+}: {
+  label: string;
+  sections: readonly Destination[];
+  counts: Counts;
+}) {
+  return (
+    <ul
+      className="workspace-home__tiles"
+      aria-label={t("workspaceHome.sections", { label })}
+    >
+      {sections.map((item) => {
+        const tile = tiles[item.section] ?? {};
+        const ready = counts.status === "ready" ? counts.value : null;
+        const count = ready && tile.count ? tile.count(ready) : null;
+        const detail = ready && tile.detail ? tile.detail(ready) : null;
+        return (
+          <li key={item.section} className="workspace-home__tile">
+            <h2>
+              <a href={`#/${item.section}`}>
+                <Icon name={item.icon} />
+                <span>{item.label}</span>
+              </a>
+            </h2>
+            {tile.count && (
+              <p className="workspace-home__count">
+                {count ? (
+                  <>
+                    <strong>{count.value}</strong> {count.unit}
+                  </>
+                ) : counts.status === "loading" ? (
+                  <span className="workspace-home__placeholder">
+                    {t("workspaceHome.loadingCount")}
+                  </span>
+                ) : (
+                  <span className="workspace-home__placeholder">
+                    {t("workspaceHome.countUnavailable")}
+                  </span>
+                )}
               </p>
-              {detail && <p className="workspace-home__detail">{detail}</p>}
-              {(tile.links ?? tile.action) && (
-                <p className="workspace-home__links">
-                  {tile.links?.map((link) => (
-                    <a key={link.href} href={link.href}>
-                      {link.label}
-                    </a>
-                  ))}
-                  {tile.action && (
-                    <a
-                      className="workspace-home__action"
-                      href={tile.action.href}
-                    >
-                      {tile.action.label}
-                    </a>
-                  )}
-                </p>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+            )}
+            <p className="workspace-home__description">
+              {sectionDescriptions[item.section]}
+            </p>
+            {detail && <p className="workspace-home__detail">{detail}</p>}
+            {(tile.links ?? tile.action) && (
+              <p className="workspace-home__links">
+                {tile.links?.map((link) => (
+                  <a key={link.href} href={link.href}>
+                    {link.label}
+                  </a>
+                ))}
+                {tile.action && (
+                  <a className="workspace-home__action" href={tile.action.href}>
+                    {tile.action.label}
+                  </a>
+                )}
+              </p>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * Settings overview (SHELL-A11Y-001 UX-01): the Settings rail item opens this page, which lists
+ * every Settings section with what it holds. Settings has no counts.
+ */
+export function SettingsOverview() {
+  const titleId = useId();
+  const auth = useAuth();
+  const workspace = workspaces.find((item) => item.id === "settings");
+  if (!workspace) return null;
+  const demoReadOnly =
+    auth.state.status === "authenticated" && auth.state.session.demo_readonly;
+  const sections = workspace.destinations.filter(
+    (item) =>
+      item.section !== "settings-overview" &&
+      !(demoReadOnly && demoHiddenSettingsSections.has(item.section)),
+  );
+  return (
+    <Page titleId={titleId} className="workspace-home">
+      <PageHeader
+        title={workspace.label}
+        titleId={titleId}
+        eyebrow={t("workspaceHome.overview")}
+        description={workspace.summary}
+      />
+      <SectionTiles
+        label={workspace.label}
+        sections={sections}
+        counts={{ status: "loading" }}
+      />
     </Page>
   );
 }

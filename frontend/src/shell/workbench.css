@@ -2,6 +2,24 @@
    nothing leaks into page content. Layout keeps the existing contract: one sidebar grid
    item before .app-content, so page :has() rules for full-height directories still apply. */
 
+/* UX-42: off screen until focused, then shown above the shell. */
+.wb-shell .wb-skip-link {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-start: var(--space-2);
+  z-index: 40;
+  padding: var(--space-2) var(--space-3);
+  color: var(--on-primary);
+  background: var(--primary);
+  border-radius: var(--radius-small);
+  font: var(--type-strong);
+  text-decoration: none;
+  transform: translateY(calc(-100% - var(--space-4)));
+}
+.wb-shell .wb-skip-link:focus {
+  transform: none;
+}
+
 .wb-visually-hidden {
   position: absolute;
   inline-size: 1px;
@@ -101,6 +119,7 @@ html:has(.wb-shell) {
   text-align: center;
   white-space: nowrap;
   overflow-wrap: normal;
+  text-decoration: none;
 }
 .wb-shell .wb-rail__search {
   display: none;
@@ -138,11 +157,11 @@ html:has(.wb-shell) {
   gap: var(--space-1);
   min-block-size: 0;
 }
-.wb-shell .wb-tab[aria-selected="true"] {
+.wb-shell .wb-tab[aria-current] {
   color: var(--rail-text);
   background: var(--rail-active-subtle);
 }
-.wb-shell .wb-tab[aria-selected="true"] .control-icon {
+.wb-shell .wb-tab[aria-current] .control-icon {
   color: var(--rail-active);
 }
 .wb-shell .wb-tab--here::after {
@@ -777,7 +796,7 @@ html:has(.wb-shell) {
       calc(var(--space-1) + env(safe-area-inset-bottom));
     background: var(--rail-background);
   }
-  .wb-shell .wb-bottombar button {
+  .wb-shell .wb-bottombar :is(a, button) {
     display: flex;
     flex: 1 1 0;
     flex-direction: column;
@@ -793,12 +812,13 @@ html:has(.wb-shell) {
     border-radius: var(--radius-small);
     box-shadow: none;
     font: 600 0.6875rem/1.2 var(--font-ui);
+    text-decoration: none;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
   }
   .wb-shell
     .wb-bottombar
-    button:not([aria-current="page"]):not(.wb-bottombar__record):is(
+    :is(a, button):not([aria-current]):not(.wb-bottombar__record):is(
       :hover,
       :active
     ) {
@@ -808,20 +828,20 @@ html:has(.wb-shell) {
   @media (hover: hover) {
     .wb-shell
       .wb-bottombar
-      button:not([aria-current="page"]):not(.wb-bottombar__record):hover {
+      :is(a, button):not([aria-current]):not(.wb-bottombar__record):hover {
       color: var(--rail-text);
       background: color-mix(in srgb, var(--rail-text) 9%, transparent);
     }
   }
-  .wb-shell .wb-bottombar button:focus-visible {
+  .wb-shell .wb-bottombar :is(a, button):focus-visible {
     outline: var(--focus-ring-width) solid var(--focus-ring);
     outline-offset: -2px;
   }
-  .wb-shell .wb-bottombar button[aria-current="page"] {
+  .wb-shell .wb-bottombar :is(a, button)[aria-current] {
     color: var(--rail-text);
     background: var(--rail-active-subtle);
   }
-  .wb-shell .wb-bottombar button[aria-current="page"] .control-icon {
+  .wb-shell .wb-bottombar :is(a, button)[aria-current] .control-icon {
     color: var(--rail-active);
   }
   /* Owner decision (MOBILE-UX-001): a page's sticky action bar replaces the bottom bar. */
@@ -854,7 +874,7 @@ html:has(.wb-shell) {
 }
 
 @media (forced-colors: active) {
-  .wb-shell .wb-tab[aria-selected="true"],
+  .wb-shell .wb-tab[aria-current],
   .wb-shell :is(.wb-link, .wb-sublink)[aria-current="page"],
   .wb-palette .wb-palette__option[aria-selected="true"] {
     outline: 2px solid Highlight;

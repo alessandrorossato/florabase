@@ -27,6 +27,7 @@ import {
 } from "../auth/api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { EmptyState } from "../components/WorkspaceUI";
+import { RecordNotFound } from "../components/RecordNotFound";
 import { isPlainLinkClick } from "../components/recordNavigation";
 import { useEditRoute } from "../components/useEditRoute";
 import { componentsCatalog } from "../i18n/catalogs/components";
@@ -255,6 +256,7 @@ export function MediaScreen({
   const [loadedDetail, setDetail] = useState<MediaDetail | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [requestError, setError] = useState<string | null>(null);
+  const [missingId, setMissingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [editor, setEditor] = useState<"new" | MediaAsset | null>(null);
   const directEditHandled = useRef(false);
@@ -293,6 +295,7 @@ export function MediaScreen({
     directEditHandled.current = true;
     setEditor(detail);
   }, [routeWantsEdit, detail]);
+  const missing = Boolean(initialId) && missingId === initialId;
   const error = validId ? requestError : t("mediaScreen.thisMediaLinkHasAn");
   useEffect(() => {
     if (!validId || !authorized) return;
@@ -341,8 +344,12 @@ export function MediaScreen({
       if (isExpectedAuthCancellation(failure)) return;
       if (failure instanceof ApiError && failure.status === 401)
         sessionExpired();
-      else if (failure instanceof ApiError && failure.status === 404)
-        setError(t("mediaScreen.thisMediaAssetWasDeleted"));
+      else if (
+        failure instanceof ApiError &&
+        failure.status === 404 &&
+        initialId
+      )
+        setMissingId(initialId);
       else setError(mediaError(failure));
     }
   }, [
@@ -558,7 +565,7 @@ export function MediaScreen({
               { label: detail ? title(detail) : t("mediaScreen.mediaDetail") },
             ]}
           />
-          {!detail && (
+          {!detail && !missing && (
             <h1 id={headingId} className="sr-only">
               {t("mediaScreen.mediaDetail")}
             </h1>
@@ -767,7 +774,16 @@ export function MediaScreen({
       )}
       {initialId ? (
         !detail ? (
-          !error && <p role="status">{t("mediaScreen.loadingMediaDetail")}</p>
+          missing ? (
+            <RecordNotFound
+              kind="media_asset"
+              directoryHref={directoryHash}
+              directoryLabel={t("mediaScreen.media")}
+              titleId={headingId}
+            />
+          ) : (
+            !error && <p role="status">{t("mediaScreen.loadingMediaDetail")}</p>
+          )
         ) : (
           <article className="media-detail" key={detail.id}>
             <DetailHeader

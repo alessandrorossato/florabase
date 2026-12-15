@@ -203,6 +203,26 @@ describe("Harvest directory and detail", () => {
       screen.getByRole("dialog", { name: "Delete harvest" }),
     ).toHaveTextContent("Linked media remain in the Media library");
   });
+  it("a deleted harvest's address shows Record not found (UX-30)", async () => {
+    vi.mocked(api.getHarvest).mockRejectedValueOnce(new ApiError(404));
+    wrap(<HarvestScreen initialId="harvest-missing" />);
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Record not found",
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getByText("This harvest no longer exists or was deleted."),
+    ).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "Back to Harvests" }),
+    ).toHaveAttribute("href", "#/harvests");
+    expect(
+      screen.getByRole("link", { name: "Search the collection" }),
+    ).toHaveAttribute("href", "#/dashboard?kind=harvest");
+  });
   it("allows retry after a directory failure", async () => {
     vi.mocked(api.listHarvests).mockRejectedValueOnce(new ApiError(503));
     const user = userEvent.setup();

@@ -406,6 +406,25 @@ test("detail dashboard keeps partial dates, exact totals and independent seed lo
   );
 });
 
+test("a deleted Order's address shows Record not found, other failures stay retryable (UX-30)", async () => {
+  vi.mocked(getOrder).mockRejectedValueOnce(new ApiError(404));
+  mount(id);
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Record not found" }),
+  ).toBeVisible();
+  expect(
+    screen.getByText("This order no longer exists or was deleted."),
+  ).toBeVisible();
+  expect(screen.getByRole("link", { name: "Back to Orders" })).toHaveAttribute(
+    "href",
+    "#/orders",
+  );
+  expect(
+    screen.getByRole("link", { name: "Search the collection" }),
+  ).toHaveAttribute("href", "#/dashboard?kind=order");
+  expect(screen.queryByRole("button", { name: "Retry Order" })).toBeNull();
+});
+
 test("edit preserves values and reports domain conflicts inside the modal", async () => {
   const user = userEvent.setup();
   mountRouted(`#/orders/${id}`);

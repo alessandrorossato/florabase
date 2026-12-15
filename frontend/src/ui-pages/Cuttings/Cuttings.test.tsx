@@ -808,3 +808,32 @@ test("UI-POLISH-009 A2: direct edit route opens Cuttings lot and attempt editors
     ).not.toBeInTheDocument();
   });
 });
+
+test.each([
+  ["lots", "This cuttings lot no longer exists or was deleted."],
+  ["attempts", "This rooting attempt no longer exists or was deleted."],
+] as const)(
+  "a deleted cuttings %s address shows Record not found (UX-30)",
+  async (route, message) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve(json({ detail: { message: "Not found" } }, 404)),
+      ),
+    );
+    show({ route, id: "missing" });
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Record not found",
+      }),
+    ).toBeVisible();
+    expect(screen.getByText(message)).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Back to Cuttings" }),
+    ).toHaveAttribute("href", "#/cuttings");
+    expect(
+      screen.getByRole("link", { name: "Search the collection" }),
+    ).toHaveAttribute("href", "#/dashboard");
+  },
+);

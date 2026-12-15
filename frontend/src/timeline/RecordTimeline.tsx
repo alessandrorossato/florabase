@@ -244,7 +244,7 @@ export function RecordTimeline({
       className={`record-timeline ${className}`}
       aria-labelledby={titleId}
     >
-      <h4 id={titleId}>{t("recordTimeline.almanac")}</h4>
+      <h3 id={titleId}>{t("recordTimeline.almanac")}</h3>
       {planned.status !== "error" && (
         <NextUp
           loading={planned.status !== "ready"}
@@ -424,7 +424,7 @@ export function RecordTimeline({
           ) : recorded.value.length ? (
             precisionGroups(shown).map((group) => (
               <div key={group.heading} className="almanac-group">
-                <h5 className="almanac-group__heading">{group.heading}</h5>
+                <h4 className="almanac-group__heading">{group.heading}</h4>
                 <ol className="record-timeline__list">
                   {group.entries.map((event) => (
                     <li key={event.id} className="record-timeline__item">

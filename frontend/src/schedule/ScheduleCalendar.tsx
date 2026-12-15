@@ -182,9 +182,9 @@ export function ScheduleCalendar({
     >
       {navigation ?? (
         <div className="schedule-view-heading">
-          <h3 id="calendar-period" aria-live="polite">
+          <h2 id="calendar-period" aria-live="polite">
             {monthLabel(state.month)}
-          </h3>
+          </h2>
           <div className="schedule-view-controls">
             {viewSwitcher}
             <nav
@@ -381,9 +381,9 @@ export function ScheduleCalendar({
               <p className="schedule-mobile-day__purpose">
                 {t("scheduleCalendar.scheduledWorkPlain")}
               </p>
-              <h4 id="schedule-selected-day" ref={panelHeading} tabIndex={-1}>
+              <h3 id="schedule-selected-day" ref={panelHeading} tabIndex={-1}>
                 {dayLabel(selected)}
-              </h4>
+              </h3>
             </div>
             <button
               type="button"

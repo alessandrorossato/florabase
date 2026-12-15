@@ -87,7 +87,14 @@ import {
 } from "./api";
 import { getT } from "../../i18n";
 import { cuttingsCatalog } from "../../i18n/catalogs/cuttings";
+import { ApiError } from "../../auth/api";
+import { RecordNotFound } from "../../components/RecordNotFound";
 const t = getT(cuttingsCatalog);
+
+/** The routed lot or attempt answered 404: deleted, or a stale link (UX-30). */
+function isNotFound(error: unknown) {
+  return error instanceof ApiError && error.status === 404;
+}
 
 type Schema = components["schemas"];
 type DetailTarget = "vegetative_lot" | "propagation_attempt";
@@ -316,12 +323,20 @@ export function LotPage({
           </LoadingState>
         </>
       )}
-      {data.state === "error" && (
-        <>
-          <h1 id="cutting-lot-title">{t("cuttingDetails.vegetativeLot")}</h1>
-          <ErrorState onRetry={retry}>{cuttingError(data.error)}</ErrorState>
-        </>
-      )}
+      {data.state === "error" &&
+        (isNotFound(data.error) ? (
+          <RecordNotFound
+            kind="vegetative_lot"
+            directoryHref="#/cuttings"
+            directoryLabel={t("cuttingDetails.cuttings")}
+            titleId="cutting-lot-title"
+          />
+        ) : (
+          <>
+            <h1 id="cutting-lot-title">{t("cuttingDetails.vegetativeLot")}</h1>
+            <ErrorState onRetry={retry}>{cuttingError(data.error)}</ErrorState>
+          </>
+        ))}
       {lot && (
         <LotRecord
           lot={lot}
@@ -2011,14 +2026,22 @@ export function AttemptPage({
           </LoadingState>
         </>
       )}
-      {data.state === "error" && (
-        <>
-          <h1 id="cutting-attempt-title">
-            {t("cuttingDetails.rootingAttempt")}
-          </h1>
-          <ErrorState onRetry={retry}>{cuttingError(data.error)}</ErrorState>
-        </>
-      )}
+      {data.state === "error" &&
+        (isNotFound(data.error) ? (
+          <RecordNotFound
+            kind="propagation_attempt"
+            directoryHref="#/cuttings"
+            directoryLabel={t("cuttingDetails.cuttings")}
+            titleId="cutting-attempt-title"
+          />
+        ) : (
+          <>
+            <h1 id="cutting-attempt-title">
+              {t("cuttingDetails.rootingAttempt")}
+            </h1>
+            <ErrorState onRetry={retry}>{cuttingError(data.error)}</ErrorState>
+          </>
+        ))}
       {attempt && (
         <AttemptRecord
           attempt={attempt}

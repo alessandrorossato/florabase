@@ -1,3 +1,4 @@
+import { expectHeadingOrder } from "../test/headings";
 import { clearReference, pickReference } from "../test/referencePicker";
 import { browserBack, browserForward } from "../test/history";
 import { openFormSection } from "../test/formSections";
@@ -1234,6 +1235,8 @@ test("ACQUISITION-001 a wild Plant reads Collected in the wild with its accessio
   window.location.hash = `#/plants/${plantId}`;
   render(<App />);
   expect(await screen.findByText("Collected in the wild")).toBeVisible();
+  // SHELL-A11Y-001 UX-44: the plant detail outline does not skip levels.
+  expectHeadingOrder();
   expect(screen.getByRole("link", { name: "2026-0001 · W" })).toHaveAttribute(
     "href",
     "#/acquisitions/acq-1",
@@ -4682,3 +4685,32 @@ test("Add journal entry is one-shot across tab switches and status-change remoun
     await screen.findByRole("dialog", { name: "Add entry" }),
   ).toBeVisible();
 });
+
+test.each([
+  ["plants", "This plant no longer exists or was deleted."],
+  ["plant-groups", "This plant group no longer exists or was deleted."],
+] as const)(
+  "a deleted record's address (#/%s/<id>, e.g. its QR label) shows Record not found (UX-30)",
+  async (route, message) => {
+    window.location.hash = `#/${route}/01900000-0000-7000-8000-000000009999`;
+    mockApi(plantHandler([plant()], [group()]));
+    render(<App />);
+    expect(
+      await screen.findByRole(
+        "heading",
+        { level: 1, name: "Record not found" },
+        { timeout: 10_000 },
+      ),
+    ).toBeVisible();
+    expect(screen.getByText(message)).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Back to Plants" }),
+    ).toHaveAttribute("href", "#/plants");
+    expect(
+      screen.getByRole("link", { name: "Search the collection" }),
+    ).toHaveAttribute(
+      "href",
+      `#/dashboard?kind=${route === "plants" ? "plant" : "plant_group"}`,
+    );
+  },
+);

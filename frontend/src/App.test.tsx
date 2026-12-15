@@ -540,8 +540,10 @@ test("restores an existing session and recovers CSRF without a password", async 
     within(sidebar).getByRole("button", { name: "Sign out" }),
   );
   expect(
-    within(sidebar).getByRole("tab", { name: /^Settings/ }),
-  ).toHaveAttribute("aria-controls", "wb-panel");
+    within(
+      within(sidebar).getByRole("navigation", { name: "Workspaces" }),
+    ).getByRole("link", { name: "Settings" }),
+  ).toHaveAttribute("href", "#/settings-overview");
   expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
   expect(calls.slice(0, 2)).toEqual([
     "GET /api/v1/auth/session",
@@ -549,7 +551,7 @@ test("restores an existing session and recovers CSRF without a password", async 
   ]);
 });
 
-test("desktop context panel previews, hides and reopens without remounting the workspace", async () => {
+test("desktop rail opens workspaces; the panel hides and reopens without remounting the workspace", async () => {
   window.history.replaceState(null, "", "#/dashboard");
   mockFetch((path) => {
     if (path.endsWith("/session")) return jsonResponse(session);
@@ -564,53 +566,53 @@ test("desktop context panel previews, hides and reopens without remounting the w
       name: "Application sidebar",
     });
     const shell = sidebar.parentElement;
-    const workspace = screen.getByRole("region", { name: "Workspace content" });
+    const workspace = screen.getByRole("main", { name: "Workspace content" });
     const dashboard = await screen.findByRole("heading", { name: "Today" });
-    expect(
-      within(screen.getByRole("tabpanel", { name: /^Today/ })).getByRole(
-        "link",
-        { name: "Today" },
-      ),
-    ).toHaveAttribute("aria-current", "page");
-    // Selecting another workspace switches the panel and opens that workspace's home.
-    const explore = screen.getByRole("tab", { name: /^Explore/ });
+    const rail = within(sidebar).getByRole("navigation", {
+      name: "Workspaces",
+    });
+    expect(within(rail).getByRole("link", { name: "Today" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    // A rail item is a link: it opens that workspace's home and the panel follows it.
+    const explore = within(rail).getByRole("link", { name: "Explore" });
     await user.click(explore);
-    expect(explore).toHaveAttribute("aria-selected", "true");
-    expect(
-      within(
-        screen.getByRole("navigation", { name: "Primary navigation" }),
-      ).getByRole("link", { name: "Botanical identities" }),
-    ).toHaveAttribute("href", "#/identities");
     expect(window.location.hash).toBe("#/explore");
     const home = await screen.findByRole("heading", {
       name: "Explore",
       level: 1,
     });
     expect(dashboard).not.toBeInTheDocument();
-    // Hiding the panel keeps the workspace mounted and returns focus to the tab.
+    expect(explore).toHaveAttribute("aria-current", "page");
+    expect(
+      within(
+        screen.getByRole("navigation", { name: "Primary navigation" }),
+      ).getByRole("link", { name: "Botanical identities" }),
+    ).toHaveAttribute("href", "#/identities");
+    // Hiding the panel keeps the workspace mounted and returns focus to the rail item.
     await user.click(
       within(sidebar).getByRole("button", { name: "Hide panel" }),
     );
     expect(shell).toHaveClass("wb-shell--collapsed");
-    expect(explore).toHaveAttribute("aria-selected", "false");
     await waitFor(() => {
       expect(explore).toHaveFocus();
     });
-    expect(screen.getByRole("region", { name: "Workspace content" })).toBe(
+    expect(screen.getByRole("main", { name: "Workspace content" })).toBe(
       workspace,
     );
     expect(localStorage.getItem("florabase.workbench.panel-collapsed.v1")).toBe(
       "true",
     );
+    // Following the rail item again reopens the panel on the same, still mounted page.
     await user.keyboard("{Enter}");
     expect(shell).not.toHaveClass("wb-shell--collapsed");
-    expect(explore).toHaveAttribute("aria-selected", "true");
-    // Selecting the open workspace again collapses it, like an activity bar.
-    await user.click(explore);
-    expect(shell).toHaveClass("wb-shell--collapsed");
     expect(window.location.hash).toBe("#/explore");
     expect(screen.getByRole("heading", { name: "Explore", level: 1 })).toBe(
       home,
+    );
+    await user.click(
+      within(sidebar).getByRole("button", { name: "Hide panel" }),
     );
     unmount();
     render(<App />);
@@ -2329,12 +2331,20 @@ test("Location detail deep links stay synchronized with hash navigation", async 
 
   window.history.pushState(null, "", "#/locations/missing-location");
   window.dispatchEvent(new HashChangeEvent("hashchange"));
+  // UX-30: the shared Record not found state, focused after the navigation.
+  const missing = await screen.findByRole("heading", {
+    level: 1,
+    name: "Record not found",
+  });
   expect(
-    await screen.findByRole("heading", { name: "Location not found" }),
-  ).toBeInTheDocument();
+    screen.getByText("This location no longer exists or was deleted."),
+  ).toBeVisible();
   expect(
-    screen.getByRole("link", { name: "Return to Locations" }),
+    screen.getByRole("link", { name: "Back to Locations" }),
   ).toHaveAttribute("href", "#/locations");
+  await waitFor(() => {
+    expect(missing).toHaveFocus();
+  });
 });
 
 test("Botanical identity detail deep links stay synchronized with hash navigation", async () => {
@@ -3625,9 +3635,10 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
   const nav = within(sidebar).getByRole("navigation", {
     name: "Primary navigation",
   });
+  const rail = within(sidebar).getByRole("navigation", { name: "Workspaces" });
   expect(
-    within(sidebar)
-      .getAllByRole("tab")
+    within(rail)
+      .getAllByRole("link")
       .map((tab) => tab.querySelector(".wb-tab__label")?.textContent),
   ).toEqual([
     "Today",
@@ -3661,7 +3672,7 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
   ];
   // Every destination appears exactly once across the workspace panels.
   const reachable: string[] = [];
-  for (const tab of within(sidebar).getAllByRole("tab").slice(0, 5)) {
+  for (const tab of within(rail).getAllByRole("link").slice(0, 5)) {
     await user.click(tab);
     reachable.push(
       ...within(nav)
@@ -3683,7 +3694,7 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
     ...destinations.slice(16),
   ];
   expect(reachable).toEqual(panelLinks);
-  await user.click(within(sidebar).getByRole("tab", { name: /^Today/ }));
+  await user.click(within(rail).getByRole("link", { name: "Today" }));
   expect(within(nav).getByRole("link", { name: "Today" })).toHaveAttribute(
     "aria-current",
     "page",
@@ -3693,7 +3704,10 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
     name: "Mobile primary navigation",
   });
   const mobileReachable: string[] = [];
-  for (const button of within(mobile).getAllByRole("button")) {
+  // Workspaces are links, Record and More open in place.
+  for (const button of Array.from(
+    mobile.querySelectorAll<HTMLElement>("a, button"),
+  )) {
     await user.click(button);
     if (button.textContent === "Record") {
       expect(window.location.hash).toBe("#/record");
@@ -3815,7 +3829,7 @@ test("Workbench workspaces, panels and mobile sheets retain every destination an
   }
 });
 
-test("workspace tabs support arrow keys and the panel follows activated routes", async () => {
+test("workspace rail links are plain tab stops and the panel follows activated routes", async () => {
   window.history.replaceState(null, "", "#/history");
   mockFetch((path) => {
     if (path.endsWith("/session")) return jsonResponse(session);
@@ -3827,26 +3841,22 @@ test("workspace tabs support arrow keys and the panel follows activated routes",
   });
   const user = userEvent.setup();
   const view = render(<App />);
-  const activity = await screen.findByRole("tab", { name: /^Activity/ });
-  expect(activity).toHaveAttribute("aria-selected", "true");
-  expect(activity).toHaveAccessibleName("Activity, current location");
-  expect(activity).toHaveAttribute("tabindex", "0");
+  const rail = await screen.findByRole("navigation", { name: "Workspaces" });
+  const activity = within(rail).getByRole("link", { name: "Activity" });
+  // Off the workspace home the rail item is current, but not the current page.
+  expect(activity).toHaveAttribute("aria-current", "true");
   const nav = screen.getByRole("navigation", { name: "Primary navigation" });
   expect(within(nav).getByRole("link", { name: "History" })).toHaveAttribute(
     "aria-current",
     "page",
   );
+  // Rail items are ordinary links in the tab order: no roving focus, no hidden activation.
+  for (const link of within(rail).getAllByRole("link")) {
+    expect(link).not.toHaveAttribute("tabindex");
+  }
   activity.focus();
-  await user.keyboard("{ArrowDown}");
-  const explore = screen.getByRole("tab", { name: /^Explore/ });
-  expect(explore).toHaveFocus();
-  expect(explore).toHaveAttribute("aria-selected", "true");
-  expect(activity).toHaveAttribute("tabindex", "-1");
-  expect(within(nav).getByRole("link", { name: "Geography" })).toBeVisible();
-  await user.keyboard("{End}");
-  expect(screen.getByRole("tab", { name: /^Settings/ })).toHaveFocus();
-  await user.keyboard("{Home}");
-  expect(screen.getByRole("tab", { name: /^Today/ })).toHaveFocus();
+  await user.tab();
+  expect(within(rail).getByRole("link", { name: "Explore" })).toHaveFocus();
   expect(window.location.hash).toBe("#/history");
   act(() => {
     window.history.pushState(null, "", "#/events?category=status");
@@ -3855,7 +3865,7 @@ test("workspace tabs support arrow keys and the panel follows activated routes",
   expect(
     await screen.findByRole("heading", { name: "Journal", level: 1 }),
   ).toBeVisible();
-  expect(activity).toHaveAttribute("aria-selected", "true");
+  expect(activity).toHaveAttribute("aria-current", "true");
   expect(within(nav).getByRole("link", { name: "Journal" })).toHaveAttribute(
     "aria-current",
     "page",
@@ -4927,3 +4937,61 @@ test.each([false, true])(
     });
   },
 );
+
+test("SHELL-A11Y-001 UX-42/43: a skip link leads into the one main landmark", async () => {
+  window.history.replaceState(null, "", "#/history");
+  mockFetch((path) => {
+    if (path.endsWith("/session")) return jsonResponse(session);
+    if (path.endsWith("/csrf")) return jsonResponse({ csrf_token: "csrf" });
+    if (path.endsWith("/health")) return jsonResponse({ status: "ok" });
+    if (path.startsWith("/api/v1/history?"))
+      return jsonResponse({ items: [], total: 0, offset: 0, limit: 50 });
+    return jsonResponse([]);
+  });
+  const user = userEvent.setup();
+  render(<App />);
+  expect(
+    await screen.findByRole("heading", { name: "History", level: 1 }),
+  ).toBeVisible();
+  expect(screen.getAllByRole("main")).toHaveLength(1);
+  const main = screen.getByRole("main", { name: "Workspace content" });
+  await user.tab();
+  const skip = screen.getByRole("link", { name: "Skip to content" });
+  expect(skip).toHaveFocus();
+  await user.keyboard("{Enter}");
+  expect(main).toHaveFocus();
+  expect(window.location.hash).toBe("#/history");
+  expect(document.title).toBe("History · Activity · Florabase");
+});
+
+test("SHELL-A11Y-001 UX-31: an unknown address shows Page not found and no current workspace", async () => {
+  window.history.replaceState(null, "", "#/nowhere/at-all");
+  mockFetch((path) => {
+    if (path.endsWith("/session")) return jsonResponse(session);
+    if (path.endsWith("/csrf")) return jsonResponse({ csrf_token: "csrf" });
+    if (path.endsWith("/health")) return jsonResponse({ status: "ok" });
+    return jsonResponse([]);
+  });
+  render(<App />);
+  expect(
+    await screen.findByRole("heading", { name: "Page not found", level: 1 }),
+  ).toBeVisible();
+  const rail = screen.getByRole("navigation", { name: "Workspaces" });
+  for (const link of within(rail).getAllByRole("link"))
+    expect(link).not.toHaveAttribute("aria-current");
+  const main = screen.getByRole("main", { name: "Workspace content" });
+  expect(
+    within(main).getByRole("link", { name: "Go to Today" }),
+  ).toHaveAttribute("href", "#/dashboard");
+  expect(
+    within(main).getByRole("link", { name: "Open Collection" }),
+  ).toHaveAttribute("href", "#/collection");
+  expect(within(main).getByRole("link", { name: "Open Help" })).toHaveAttribute(
+    "href",
+    "#/help",
+  );
+  expect(window.location.hash).toBe("#/nowhere/at-all");
+  await waitFor(() => {
+    expect(document.title).toBe("Page not found · Florabase");
+  });
+});

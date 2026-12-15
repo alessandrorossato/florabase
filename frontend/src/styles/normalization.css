@@ -545,7 +545,7 @@ input:is([type="checkbox"], [type="radio"]) {
 .bulk-toolbar-actions {
   margin-left: auto;
 }
-main > .card {
+:is(.app-root, main:not(.app-root main)) > .card {
   max-width: 28rem;
   padding: var(--space-8);
   background: var(--surface);
@@ -553,22 +553,22 @@ main > .card {
   border-radius: var(--radius-large);
   box-shadow: none;
 }
-main > .card h1 {
+:is(.app-root, main:not(.app-root main)) > .card h1 {
   font: var(--type-h1);
   color: var(--primary);
   letter-spacing: normal;
 }
-main > .card .intro {
+:is(.app-root, main:not(.app-root main)) > .card .intro {
   margin-block: var(--space-4) var(--space-6);
   color: var(--text-muted);
   font: var(--type-body);
 }
-main > .card form > button {
+:is(.app-root, main:not(.app-root main)) > .card form > button {
   width: 100%;
 }
 /* All directories use document flow, like Dashboard/Activity. Map areas keep their size. */
 @media (min-width: 48.01rem) {
-  main:has(> .application-shell) {
+  .app-root:has(> .application-shell) {
     display: block;
     padding: 0;
   }

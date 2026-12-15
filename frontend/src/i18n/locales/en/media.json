@@ -193,7 +193,6 @@
   "mediaScreen.sourcePage": "Source page",
   "mediaScreen.target": "Target",
   "mediaScreen.thisAssetIsFullyUnreferenced": "This asset is fully unreferenced. Deleting it permanently removes any stored image and local copy.",
-  "mediaScreen.thisMediaAssetWasDeleted": "This media asset was deleted or could not be found. Return to Media to choose another asset.",
   "mediaScreen.thisMediaLinkHasAn": "This media link has an invalid ID. Return to Media to choose an asset.",
   "mediaScreen.thisRemovesTheFullyUnreferenced": "This removes the fully unreferenced media asset from the library. A local original and its thumbnail are permanently deleted.",
   "mediaScreen.titleFilenameOrAttribution": "Title, filename or attribution",

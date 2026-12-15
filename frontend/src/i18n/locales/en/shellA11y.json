@@ -1,0 +1,14 @@
+{
+  "skipLink.skipToContent": "Skip to content",
+  "documentTitle.pageInWorkspace": "{page} · {workspace} · Florabase",
+  "documentTitle.page": "{page} · Florabase",
+  "pageNotFound.title": "Page not found",
+  "pageNotFound.message": "Nothing lives at this address. The link may be mistyped, or the page may have moved.",
+  "pageNotFound.goToToday": "Go to Today",
+  "pageNotFound.openCollection": "Open Collection",
+  "pageNotFound.openHelp": "Open Help",
+  "recordNotFound.title": "Record not found",
+  "recordNotFound.message": "{kind, select, seed_lot {This seed lot} sowing {This sowing} vegetative_lot {This cuttings lot} propagation_attempt {This rooting attempt} plant {This plant} plant_group {This plant group} harvest {This harvest} location {This location} supplier {This supplier} order {This order} botanical_identity {This botanical identity} media_asset {This media item} other {This record}} no longer exists or was deleted.",
+  "recordNotFound.backTo": "Back to {directory}",
+  "recordNotFound.searchCollection": "Search the collection"
+}

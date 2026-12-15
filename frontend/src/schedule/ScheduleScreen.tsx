@@ -1000,9 +1000,9 @@ export function ScheduleScreen() {
             </p>
           )}
           {state.view === "list" && page && (
-            <h3>
+            <h2>
               {t("scheduleScreen.activities", { total: String(page.total) })}
-            </h3>
+            </h2>
           )}
           {notice && <p role="status">{notice}</p>}
           {state.view === "calendar" ? (
@@ -1055,7 +1055,7 @@ export function ScheduleScreen() {
                     aria-label={heading}
                   >
                     <div className="schedule-group__header">
-                      <h3>{heading}</h3>
+                      <h2>{heading}</h2>
                       <span className="schedule-group__count">
                         {t("scheduleScreen.countActivitiesCount", {
                           count: items.length,

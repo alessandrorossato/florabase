@@ -1,3 +1,4 @@
+import { RecordNotFound } from "../components/RecordNotFound";
 import { HierarchyRow } from "../components/HierarchyRow";
 import {
   useEffect,
@@ -1412,28 +1413,30 @@ export function LocationScreen({
                 className="location-detail"
                 visual={false}
               />
-            ) : (
+            ) : directory.status === "error" ? (
               <div className="empty-state">
-                {directory.status === "error" ? (
-                  <div role="alert">
-                    <h3>{t("locationScreen.couldNotLoadLocation")}</h3>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDirectory({ status: "loading" });
-                        setAttempt((value) => value + 1);
-                      }}
-                    >
-                      {t("locationScreen.retryLocation")}
-                    </button>
-                  </div>
-                ) : (
-                  <h3>{t("locationScreen.locationNotFound")}</h3>
-                )}
+                <div role="alert">
+                  <h3>{t("locationScreen.couldNotLoadLocation")}</h3>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDirectory({ status: "loading" });
+                      setAttempt((value) => value + 1);
+                    }}
+                  >
+                    {t("locationScreen.retryLocation")}
+                  </button>
+                </div>
                 <a href="#/locations">
                   {t("locationScreen.returnToLocations")}
                 </a>
               </div>
+            ) : (
+              <RecordNotFound
+                kind="location"
+                directoryHref="#/locations"
+                directoryLabel={t("locationScreen.locations")}
+              />
             )}
           </div>
         )}

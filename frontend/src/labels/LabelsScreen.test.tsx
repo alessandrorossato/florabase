@@ -532,10 +532,12 @@ test("direct composer URL survives authentication and uses saved QR origin indep
       screen.getByRole("navigation", { name: "Primary navigation" }),
     ).getByRole("link", { name: "Labels" }),
   ).toHaveAttribute("aria-current", "page");
-  expect(screen.getByRole("tab", { name: /^Settings/ })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+  expect(
+    within(screen.getByRole("navigation", { name: "Workspaces" })).getByRole(
+      "link",
+      { name: "Settings" },
+    ),
+  ).toHaveAttribute("aria-current", "true");
 });
 
 test("full label content remains readable when fixed paper capacity is exceeded", async () => {

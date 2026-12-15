@@ -632,9 +632,9 @@ export function useDashboardSearch() {
               >
                 {t("dashboardSearch.backToDashboard")}
               </button>
-              <h3 id="dashboard-search-results">
+              <h2 id="dashboard-search-results">
                 {t("dashboardSearch.searchResults")}
-              </h3>
+              </h2>
               {!error && response && response.total > 0 && (
                 <p role="status">
                   {t("dashboardSearch.matching", {
@@ -730,14 +730,14 @@ export function useDashboardSearch() {
                       className="dashboard-result-category"
                       aria-label={category.title}
                     >
-                      <h4>{category.title}</h4>
+                      <h3>{category.title}</h3>
                       {groups.map((group) => (
                         <section
                           key={group.kind}
                           className="dashboard-result-group"
                           aria-label={labels[group.kind]}
                         >
-                          <h5>
+                          <h4>
                             {labels[group.kind]}{" "}
                             <span>
                               ·{" "}
@@ -750,7 +750,7 @@ export function useDashboardSearch() {
                                     total: String(group.total),
                                   })}
                             </span>
-                          </h5>
+                          </h4>
                           <ul>
                             {group.items.map((item) => {
                               const context = item.context.trim();

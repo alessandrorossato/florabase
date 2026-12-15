@@ -230,8 +230,8 @@
 }
 
 /* Override the older document-flow normalization only for opted-in record directories. */
-main:has(.ui-directory-records),
-main:has(.harvest-directory) {
+.app-root:has(.ui-directory-records),
+.app-root:has(.harvest-directory) {
   block-size: 100dvh;
   min-block-size: 0;
   overflow: hidden;
@@ -526,9 +526,9 @@ main:has(.harvest-directory) {
    200% zoom -> 720x422 CSS px) must release the single-screen directory clamp so toolbar,
    filters, Gallery cards, records and pagination remain reachable. */
 @media (max-width: 48rem), (max-height: 30rem) {
-  main:has(.ui-directory-page .ui-directory-records),
-  main:has(.ui-directory-records),
-  main:has(.harvest-directory),
+  .app-root:has(.ui-directory-page .ui-directory-records),
+  .app-root:has(.ui-directory-records),
+  .app-root:has(.harvest-directory),
   .application-shell:has(.ui-directory-records),
   .application-shell:has(.harvest-directory) {
     block-size: auto;

@@ -239,7 +239,8 @@ body {
   min-width: calc(320px - (100vw - 100%));
   min-height: 100vh;
 }
-main {
+/* The page frame: the app root, or a standalone page's own main (onboarding, labs). */
+:where(.app-root, main:not(.app-root main)) {
   min-height: 100vh;
   display: grid;
   place-items: center;
@@ -1883,11 +1884,11 @@ button:disabled {
 }
 
 @media (max-width: 48rem) {
-  main {
+  :where(.app-root, main:not(.app-root main)) {
     align-items: start;
     padding: 0;
   }
-  main:has(> .application-shell) {
+  .app-root:has(> .application-shell) {
     display: block;
   }
   .application-shell {
@@ -4225,7 +4226,7 @@ button:disabled {
   gap: 0 var(--space-3);
   margin-bottom: var(--space-4);
 }
-.dashboard-results-heading h3 {
+.dashboard-results-heading h2 {
   margin: 0;
 }
 .dashboard-results-heading p {
@@ -4313,7 +4314,7 @@ button:disabled {
 .dashboard-result-category {
   margin-block: var(--space-4) var(--space-5);
 }
-.dashboard-result-category > h4 {
+.dashboard-result-category > h3 {
   font: 400 1.4rem/1.2 var(--font-editorial);
   margin: 0 0 var(--space-3);
   padding-bottom: var(--space-2);
@@ -4323,7 +4324,7 @@ button:disabled {
   max-width: 68rem;
   margin-bottom: var(--space-4);
 }
-.dashboard-result-group h5 {
+.dashboard-result-group h4 {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -4331,7 +4332,7 @@ button:disabled {
   margin: 0 0 var(--space-2);
   font-size: 1rem;
 }
-.dashboard-result-group h5 span {
+.dashboard-result-group h4 span {
   color: var(--color-muted);
   font-size: 0.85rem;
   font-weight: 400;
@@ -5146,7 +5147,7 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 @media (min-width: 48.01rem) {
-  main:has(> .application-shell) {
+  .app-root:has(> .application-shell) {
     display: block;
     min-height: 100dvh;
     padding: 0;

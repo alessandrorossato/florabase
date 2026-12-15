@@ -416,9 +416,9 @@ export function AccountScreen({
             className="settings-panel"
             aria-labelledby="change-password-heading"
           >
-            <h3 id="change-password-heading">
+            <h2 id="change-password-heading">
               {t("accountScreen.changePassword")}
-            </h3>
+            </h2>
             {nativeMode ? (
               <p>{t("accountScreen.changeYourPasswordInThe")}</p>
             ) : (
@@ -540,9 +540,9 @@ export function AccountScreen({
             aria-labelledby="connected-devices-heading"
           >
             <div className="device-sessions-header">
-              <h3 id="connected-devices-heading">
+              <h2 id="connected-devices-heading">
                 {t("accountScreen.connectedDevices")}
-              </h3>
+              </h2>
               {devices.length > 0 && (
                 <button
                   type="button"

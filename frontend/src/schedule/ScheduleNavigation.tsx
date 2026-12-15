@@ -47,7 +47,7 @@ export function ScheduleNavigation({
       >
         {/* One compact row: period, navigation and the Agenda/Calendar toggle. */}
         <div className="schedule-view-heading">
-          <h3>{monthLabel(state.month)}</h3>
+          <h2>{monthLabel(state.month)}</h2>
           <div className="actions">
             <button
               className="button--secondary"

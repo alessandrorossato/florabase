@@ -250,7 +250,7 @@ describe("FieldCaptureScreen", () => {
     );
     expect(screen.getByRole("link", { name: /open record/i })).toHaveAttribute(
       "href",
-      "#/seed-lots/lot-001",
+      "#/seeds/lot-001",
     );
 
     // Capture another resets and mints a fresh Idempotency-Key.

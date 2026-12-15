@@ -245,7 +245,7 @@ export function DashboardOverview() {
       aria-labelledby="attention-title"
     >
       <header className="today-panel__header">
-        <h3 id="attention-title">{t("dashboardScreen.nextWork")}</h3>
+        <h2 id="attention-title">{t("dashboardScreen.nextWork")}</h2>
         <a href="#/schedule">{t("dashboardScreen.openSchedule")}</a>
       </header>
       <p className="today-provenance">
@@ -282,7 +282,7 @@ export function DashboardOverview() {
                 aria-labelledby={`today-work-${key}`}
               >
                 <header>
-                  <h4 id={`today-work-${key}`}>
+                  <h3 id={`today-work-${key}`}>
                     {label}{" "}
                     <span>
                       {items.length < total
@@ -292,7 +292,7 @@ export function DashboardOverview() {
                           })
                         : total}
                     </span>
-                  </h4>
+                  </h3>
                   {items.length < total && (
                     <a
                       href={`#/schedule?window=${key}`}
@@ -389,9 +389,9 @@ export function DashboardOverview() {
       aria-labelledby="recent-activity-title"
     >
       <header className="today-panel__header">
-        <h3 id="recent-activity-title">
+        <h2 id="recent-activity-title">
           {t("dashboardScreen.recentActivity")}
-        </h3>
+        </h2>
         <span className="today-links">
           <a href="#/events">{t("dashboardScreen.openJournal")}</a>
           <a href="#/history">{t("dashboardScreen.openHistory")}</a>
@@ -439,7 +439,7 @@ export function DashboardOverview() {
       aria-labelledby="record-title"
     >
       <header className="today-panel__header">
-        <h3 id="record-title">{t("dashboardScreen.record")}</h3>
+        <h2 id="record-title">{t("dashboardScreen.record")}</h2>
         <a href="#/record">{t("dashboardScreen.openAllChoices")}</a>
       </header>
       <p className="today-provenance">
@@ -462,9 +462,9 @@ export function DashboardOverview() {
       aria-labelledby="collection-snapshot-title"
     >
       <header className="today-panel__header">
-        <h3 id="collection-snapshot-title">
+        <h2 id="collection-snapshot-title">
           {t("dashboardScreen.collectionSnapshot")}
-        </h3>
+        </h2>
       </header>
       <p className="today-provenance">{t("dashboardScreen.activeRecords")}</p>
       <div className="today-metrics">
@@ -508,7 +508,7 @@ export function DashboardOverview() {
       aria-labelledby="data-quality-title"
     >
       <header className="today-panel__header">
-        <h3 id="data-quality-title">{t("dashboardScreen.toReview")}</h3>
+        <h2 id="data-quality-title">{t("dashboardScreen.toReview")}</h2>
       </header>
       <p className="today-provenance">
         {t("dashboardScreen.derivedCountsOfCurrentRecords")}

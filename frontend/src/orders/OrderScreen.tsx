@@ -1,3 +1,4 @@
+import { RecordNotFound } from "../components/RecordNotFound";
 import {
   useEffect,
   useLayoutEffect,
@@ -654,6 +655,8 @@ export function OrderScreen({
   const [pageErrorKey, setPageErrorKey] = useState("");
   const [storedDetailError, setStoredDetailError] = useState("");
   const [detailErrorKey, setDetailErrorKey] = useState("");
+  /** The request key of a routed Order that answered 404 (deleted, or a stale link). */
+  const [detailMissingKey, setDetailMissingKey] = useState("");
   const [suppliers, setSuppliers] = useState<SupplierListResponse[] | null>(
     null,
   );
@@ -832,11 +835,10 @@ export function OrderScreen({
           sessionExpired();
           return;
         }
-        setStoredDetailError(
-          error instanceof ApiError && error.status === 404
-            ? t("orderScreen.orderNotFound")
-            : t("orderScreen.florabaseCouldNotLoadThis"),
-        );
+        if (error instanceof ApiError && error.status === 404) {
+          setDetailMissingKey(detailRequestKey);
+          setStoredDetailError("");
+        } else setStoredDetailError(t("orderScreen.florabaseCouldNotLoadThis"));
         setDetailErrorKey(detailRequestKey);
         setDetailLoadedKey(detailRequestKey);
       });
@@ -1148,7 +1150,14 @@ export function OrderScreen({
               </button>
             </div>
           )}
-          {detailError ? (
+          {initialId && detailMissingKey === detailRequestKey ? (
+            <RecordNotFound
+              kind="order"
+              directoryHref="#/orders"
+              directoryLabel={t("orderScreen.orders")}
+              headingRef={detailHeading}
+            />
+          ) : detailError ? (
             <div
               className="notice notice--error"
               role="alert"

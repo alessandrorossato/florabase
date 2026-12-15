@@ -1,3 +1,4 @@
+import { expectHeadingOrder } from "../test/headings";
 import {
   cleanup,
   fireEvent,
@@ -106,6 +107,7 @@ test("active intentions show explicit due day, overdue and Activity purpose", as
   expect(api.listSchedule).toHaveBeenCalledTimes(1);
   expect(screen.getByText("Overdue", { selector: "strong" })).toBeVisible();
   expect(screen.getByRole("heading", { name: "Overdue" })).toBeVisible();
+  expectHeadingOrder();
   expect(
     screen.getByText("Future work planned for your collection."),
   ).toBeVisible();
@@ -364,11 +366,11 @@ test("date groups and displayed day use the same returned projection across midn
   vi.mocked(api.listSchedule).mockResolvedValue(response);
   mount();
   expect(
-    await screen.findByRole("heading", { name: "Today", level: 3 }),
+    await screen.findByRole("heading", { name: "Today", level: 2 }),
   ).toBeVisible();
   expect(screen.queryByText(/Local day:/)).not.toBeInTheDocument();
   expect(
-    screen.queryByRole("heading", { name: "Overdue", level: 3 }),
+    screen.queryByRole("heading", { name: "Overdue", level: 2 }),
   ).not.toBeInTheDocument();
 });
 
@@ -744,7 +746,7 @@ test("phone day panel is reachable and dismissible from the keyboard alone", asy
     const panel = screen.getByRole("region", {
       name: "Scheduled work, Thursday, 1 October 2026",
     });
-    expect(within(panel).getByRole("heading", { level: 4 })).toHaveFocus();
+    expect(within(panel).getByRole("heading", { level: 3 })).toHaveFocus();
     await user.tab();
     expect(
       within(panel).getByRole("button", { name: "Close day" }),

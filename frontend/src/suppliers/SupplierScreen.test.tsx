@@ -799,3 +799,30 @@ test("Suppliers directory sorts by name before pagination and round-trips URL st
   );
   expect(first()).toHaveTextContent("Nursery 25");
 });
+
+test("a deleted Supplier's address shows Record not found (UX-30)", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((input: RequestInfo | URL) =>
+      Promise.resolve(
+        requestUrl(input) === `/api/v1/suppliers/${id}`
+          ? new Response(JSON.stringify({ detail: "Not found" }), {
+              status: 404,
+              headers: { "Content-Type": "application/json" },
+            })
+          : json([]),
+      ),
+    ),
+  );
+  mount({ initialId: id });
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Record not found" }),
+  ).toBeVisible();
+  expect(
+    screen.getByText("This supplier no longer exists or was deleted."),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("link", { name: "Back to Suppliers" }),
+  ).toHaveAttribute("href", "#/suppliers");
+  expect(screen.queryByRole("alert")).toBeNull();
+});

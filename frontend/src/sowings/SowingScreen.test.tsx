@@ -1670,7 +1670,11 @@ test.each([false, true])(
     if (fromDashboard) {
       render(<App />);
       await screen.findByRole("heading", { name: "Today" });
-      await user.click(screen.getByRole("button", { name: "Collection" }));
+      await user.click(
+        within(
+          screen.getByRole("navigation", { name: "Mobile primary navigation" }),
+        ).getByRole("link", { name: "Collection" }),
+      );
       await user.click(await screen.findByRole("link", { name: "New sowing" }));
     } else await user.click(screen.getByRole("button", { name: "New sowing" }));
     await screen.findByRole("heading", { name: "Record Sowing" });
@@ -2110,4 +2114,31 @@ test("UI-POLISH-008: Sowing Actions menu puts Delete last after separator and ta
   expect(pushSpy).not.toHaveBeenCalled();
   expect(replaceSpy).toHaveBeenCalled();
   expect(window.location.hash).toBe(`#/sowings/${sowingId}?tab=activity`);
+});
+
+test("a deleted Sowing's address shows Record not found with directory and search recovery (UX-30)", async () => {
+  window.history.replaceState(
+    null,
+    "",
+    "#/sowings/01900000-0000-7000-8000-000000009999",
+  );
+  mockApi(sowingHandler([sowing()]));
+  render(<App />);
+  expect(
+    await screen.findByRole(
+      "heading",
+      { level: 1, name: "Record not found" },
+      { timeout: 10_000 },
+    ),
+  ).toBeVisible();
+  expect(
+    screen.getByText("This sowing no longer exists or was deleted."),
+  ).toBeVisible();
+  expect(screen.getByRole("link", { name: "Back to Sowings" })).toHaveAttribute(
+    "href",
+    "#/sowings",
+  );
+  expect(
+    screen.getByRole("link", { name: "Search the collection" }),
+  ).toHaveAttribute("href", "#/dashboard?kind=sowing");
 });

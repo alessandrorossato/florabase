@@ -2739,7 +2739,7 @@ test("Overview keeps current-state facts and Sowings has one canonical start act
     "#/sowings/sowing-id",
   );
   const recordPanel = within(
-    screen.getByRole("region", { name: "Workspace content" }),
+    screen.getByRole("main", { name: "Workspace content" }),
   ).getByRole("tabpanel");
   expect(recordPanel).toHaveTextContent("12 seeds used");
   expect(recordPanel).toHaveTextContent("7 germinated");
@@ -3122,24 +3122,30 @@ test.each(["directory", "details"])(
 );
 
 test.each(["not-a-uuid", "01900000-0000-7000-8000-000000009999"])(
-  "unavailable Seed route %s explains the missing record and offers directory recovery",
+  "unavailable Seed route %s shows Record not found with directory and search recovery (UX-30)",
   async (id) => {
     mockApi(directoryHandler([lot()]));
     window.history.replaceState(null, "", `#/seeds/${id}`);
     render(<App />);
     expect(
-      await screen.findByRole("heading", { name: "Seed lot unavailable" }),
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Record not found",
+      }),
     ).toBeVisible();
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "could not find this seed lot",
-    );
+    expect(
+      screen.getByText("This seed lot no longer exists or was deleted."),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Search the collection" }),
+    ).toHaveAttribute("href", "#/dashboard?kind=seed_lot");
     await waitFor(() => {
       expect(
-        screen.getByRole("heading", { name: "Seed lot unavailable" }),
+        screen.getByRole("heading", { name: "Record not found" }),
       ).toHaveFocus();
     });
     const user = userEvent.setup();
-    await user.click(screen.getByRole("link", { name: "Return to Seeds" }));
+    await user.click(screen.getByRole("link", { name: "Back to Seeds" }));
     expect(
       await screen.findByRole("list", { name: "Seed inventory" }),
     ).toBeVisible();

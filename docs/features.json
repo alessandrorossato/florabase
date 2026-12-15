@@ -3661,6 +3661,23 @@
       "status": "implemented"
     },
     {
+      "id": "SHELL-A11Y-001",
+      "category": "ui",
+      "description": "Shell accessibility and navigation: per-page document title, focus/announce on navigation, skip link, single main landmark, heading order, not-found pages for missing records and unknown routes, rail as navigation with a Settings overview page, page title in the phone header, palette ranks sections first; no migration",
+      "acceptance_criteria": [
+        "document.title reads Page · Workspace · Florabase from the routed page's own h1 (a record page names its record, a workspace home is not repeated), and after a navigation to another page focus moves to that h1; first load, a same-page tab or filter change, an open dialog or a page that restores focus itself (a directory returning to its row) keep their focus (UX-40, UX-41)",
+        "A Skip to content link is the first focusable element and moves focus into the one main landmark; sign-in, restoring and recovery screens each have a single main as well (UX-42, UX-43)",
+        "Today, Collection, Plants, Schedule, Account and the plant detail render one h1 and never skip a heading level, with shared helper tests (UX-44)",
+        "Missing records of every family (seed lot, sowing, cuttings lot and rooting attempt, plant, plant group, harvest, location, supplier, order, botanical identity, media) show one shared Record not found page with a focused h1, Back to the directory and Search the collection, and an unknown hash shows Page not found with links to Today, Collection and Help (UX-30, UX-31)",
+        "The rail is a navigation of links with aria-current (page on the workspace home, true on its other pages, none on the Record entry page and on not-found pages); Settings opens a Settings overview page of its sections; the phone bar uses the same links; the phone header shows the page or record title; the command palette lists sections whose name matches exactly before records; RecordTabs sets aria-controls only for a rendered panel (UX-01, F-08, UX-03, F-29)"
+      ],
+      "dependencies": [
+        "UI-POLISH-008"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "UI-POLISH-009",
       "category": "ui",
       "description": "Production feedback and UI audit quick wins: list rows open records without edit/details icons, Edit opens a dialog from the detail page, no native confirm dialogs, empty states with actions, list default for Plants and Identities, clipped-free reference picker with common-name search, consistent dialog headings and date fields, dismissable popovers, cleaner seed lot, media and cover layouts; no migration",
