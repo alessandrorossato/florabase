@@ -720,7 +720,10 @@ export function OrderScreen({
       setTarget(null);
       setFormDirty(false);
       setFormError("");
-      if (initialId) restoreDetailHeading.current = true;
+      // A contextual edit returns focus to its Edit trigger (TaskDialog); only a
+      // direct edit URL, with no trigger, falls back to the detail heading.
+      if (initialId && !editTrigger.current?.isConnected)
+        restoreDetailHeading.current = true;
     },
     detailHash: initialId ? `#/orders/${initialId}` : undefined,
   });
@@ -906,7 +909,8 @@ export function OrderScreen({
       setTarget(null);
       setFormDirty(false);
       setFormError("");
-      if (initialId) restoreDetailHeading.current = true;
+      if (initialId && !editTrigger.current?.isConnected)
+        restoreDetailHeading.current = true;
     }, 0);
     return () => {
       window.clearTimeout(timeout);

@@ -4837,6 +4837,10 @@ test("Geography dedicated record exposes loading, retryable error and missing-re
     "role",
     "status",
   );
+  // The loading state renders before authorization settles; fail the request only once it exists.
+  await waitFor(() => {
+    expect(finish).toBeDefined();
+  });
   act(() => {
     finish?.(jsonResponse({ detail: "failure" }, 500));
   });

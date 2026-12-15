@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { useLayoutEffect } from "react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -18,7 +18,8 @@ vi.mock("./plants/PlantScreen", () => ({
     initialTypeFilter?: string;
     startCreating?: boolean;
   }) {
-    useEffect(() => {
+    // Count in the commit itself: a passive effect can run after the heading is already visible.
+    useLayoutEffect(() => {
       plantMounts();
     }, []);
     seenProps.push({
@@ -128,7 +129,15 @@ describe("KPI-NO-REMOUNT-001: same-section navigation preserves workspace mount"
     window.history.replaceState(null, "", "/#/plants/plant-a");
     render(<App />);
 
-    await screen.findByRole("heading", { name: "Plants workspace" });
+    // The direct route boots the shell and a lazy workspace, as in App.test.tsx openGeography().
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
+    await screen.findByRole(
+      "heading",
+      { name: "Plants workspace" },
+      { timeout: 5000 },
+    );
     expect(screen.getByTestId("plant-route-state")).toHaveTextContent(
       "id:plant-a|type:all|create:false",
     );

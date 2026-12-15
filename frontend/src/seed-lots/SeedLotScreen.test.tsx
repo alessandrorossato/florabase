@@ -230,10 +230,15 @@ async function openSection(
   user: ReturnType<typeof userEvent.setup>,
   name: string,
 ) {
-  const tab = screen.queryByRole("tab", { name });
-  if (tab) await user.click(tab);
-  else
-    expect(screen.getByRole("button", { name: "Add seed lot" })).toBeVisible();
+  // A TaskDialog commits its form before showModal() makes it accessible, so wait
+  // for either the tab or the untabbed form's action instead of reading the DOM once.
+  const control = await waitFor(
+    () =>
+      screen.queryByRole("tab", { name }) ??
+      screen.getByRole("button", { name: "Add seed lot" }),
+  );
+  if (control.getAttribute("role") === "tab") await user.click(control);
+  else expect(control).toBeVisible();
 }
 
 async function chooseReference(
