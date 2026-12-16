@@ -638,7 +638,7 @@ test.each([
   ["active", "Active", "success"],
   ["dead", "Dead", "danger"],
   ["failed", "Failed", "danger"],
-  ["abandoned", "Abandoned", "danger"],
+  ["abandoned", "Abandoned", "muted"],
   ["transferred", "Transferred", "warning"],
   ["completed", "Completed", "success"],
   ["cancelled", "Cancelled", "warning"],

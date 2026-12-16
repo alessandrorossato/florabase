@@ -222,7 +222,7 @@ test("overview exposes distinct coverage, exact places, meaning and local-only s
     screen.getByText(/distinct from occurrences and material origins/),
   ).toBeVisible();
   expect(
-    await screen.findByRole("group", {
+    await screen.findByRole("img", {
       name: /Collection recorded native-range coverage map/,
     }),
   ).toBeVisible();
@@ -367,7 +367,7 @@ test("geometry failure preserves recorded lists and supports retry", async () =>
     screen.getByRole("button", { name: "Retry map boundaries" }),
   );
   expect(
-    await screen.findByRole("group", { name: /Collection recorded/ }),
+    await screen.findByRole("img", { name: /Collection recorded/ }),
   ).toBeVisible();
 });
 
@@ -574,7 +574,7 @@ test("API failures remain retryable and authentication expiry uses the session b
     await screen.findByRole("button", { name: "Retry represented species" }),
   );
   expect(
-    await screen.findByRole("group", { name: /Collection recorded/ }),
+    await screen.findByRole("img", { name: /Collection recorded/ }),
   ).toBeVisible();
   await chooseSpecies(user, /^Synthetic species/);
   await screen.findByRole("heading", { name: identity.display_label });
@@ -807,7 +807,7 @@ test("actual Back and Forward restore selection and filters without persisting t
     );
   });
   const filteredHash = window.location.hash;
-  const map = await screen.findByRole("group", {
+  const map = await screen.findByRole("img", {
     name: /Recorded native-range map for selected species/,
   });
   await user.click(within(map).getByRole("button", { name: /Brazil/ }));
@@ -919,7 +919,7 @@ test("KPI drill-down reveals exact evidence or opens bounded species selection w
 test("chooser returns focus, preserves inspection, and keeps selected IDs through search and closing", async () => {
   const user = userEvent.setup();
   show();
-  const map = await screen.findByRole("group", { name: /Collection recorded/ });
+  const map = await screen.findByRole("img", { name: /Collection recorded/ });
   await user.click(within(map).getByRole("button", { name: /Brazil/ }));
   const trigger = screen.getByRole("button", {
     name: "Choose species",
@@ -1068,7 +1068,7 @@ test("Explore all inspector uses full scoped collection while Compare passes onl
     limit: 50,
   });
   show();
-  const map = await screen.findByRole("group", { name: /Collection recorded/ });
+  const map = await screen.findByRole("img", { name: /Collection recorded/ });
   await user.click(within(map).getByRole("button", { name: /Brazil/ }));
   await waitFor(() => {
     expect(listTerritoryIdentities).toHaveBeenLastCalledWith(
@@ -1114,7 +1114,7 @@ test("Explore all inspector uses full scoped collection while Compare passes onl
     );
   });
   await chooseSpecies(user, /^Synthetic species/);
-  const comparison = await screen.findByRole("group", {
+  const comparison = await screen.findByRole("img", {
     name: /Recorded native-range map for selected species/,
   });
   expect(
@@ -1141,7 +1141,7 @@ test("inspector failures retry and expire authentication without changing compar
     new Error("offline"),
   );
   show();
-  const map = await screen.findByRole("group", { name: /Collection recorded/ });
+  const map = await screen.findByRole("img", { name: /Collection recorded/ });
   await user.click(within(map).getByRole("button", { name: /Brazil/ }));
   expect(
     await screen.findByText("Could not load territory identities."),
@@ -1182,7 +1182,7 @@ test("paging exact recorded evidence retains the dialog and committed map territ
     }),
   );
   show();
-  const map = await screen.findByRole("group", { name: /Collection recorded/ });
+  const map = await screen.findByRole("img", { name: /Collection recorded/ });
   await user.click(within(map).getByRole("button", { name: /Brazil/ }));
   await user.click(
     screen.getByRole("button", { name: "Exact recorded places: 51" }),
@@ -1216,7 +1216,7 @@ test("logout-failed keeps loaded native-range workspace mounted without issuing 
       <NativeRangesScreen />
     </AuthContext.Provider>,
   );
-  await screen.findByRole("group", { name: /Collection recorded/ });
+  await screen.findByRole("img", { name: /Collection recorded/ });
   const callsAfterLoad = vi.mocked(getNativeOverview).mock.calls.length;
   expect(callsAfterLoad).toBeGreaterThan(baseCount);
 
@@ -1245,7 +1245,7 @@ test("logout-failed keeps loaded native-range workspace mounted without issuing 
   await Promise.resolve();
   expect(vi.mocked(getNativeOverview).mock.calls.length).toBe(callsAfterLoad);
   expect(
-    screen.getByRole("group", { name: /Collection recorded/ }),
+    screen.getByRole("img", { name: /Collection recorded/ }),
   ).toBeInTheDocument();
 });
 

@@ -82,10 +82,10 @@ test("Theme holds only palette and appearance, needs no server settings and repe
   expect(screen.queryByRole("link", { name: "Import / Export" })).toBeNull();
   const user = userEvent.setup();
   await user.click(screen.getByRole("radio", { name: "Herbarium" }));
-  await user.click(screen.getByRole("radio", { name: "Dark" }));
+  await user.click(screen.getByRole("button", { name: "Dark" }));
   expect(document.documentElement).toHaveAttribute("data-palette", "herbarium");
   expect(document.documentElement).toHaveAttribute("data-appearance", "dark");
-  expect(screen.getByRole("radio", { name: "Dark" })).toHaveFocus();
+  expect(screen.getByRole("button", { name: "Dark" })).toHaveFocus();
   expect(fetch).not.toHaveBeenCalled();
 });
 

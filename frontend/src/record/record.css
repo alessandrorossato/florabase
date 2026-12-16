@@ -358,7 +358,7 @@
     left: 0;
     right: 0;
     bottom: 0;
-    z-index: 30;
+    z-index: var(--z-sheet);
     background: var(--surface);
     border-top: 1px solid var(--border);
     padding: var(--space-2) var(--space-3)

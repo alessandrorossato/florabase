@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { ThemeControl } from "./ThemeControl";
@@ -8,37 +8,36 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
 });
-test("footer cycles real System, Light, Dark, System and persists without changing palette", async () => {
+
+test("rail exposes the shared System, Light and Dark choices and persists without changing palette", async () => {
   window.florabaseAppearance.setPalette("herbarium");
+  window.florabaseAppearance.setAppearance("system");
   const fetch = vi.spyOn(globalThis, "fetch");
   render(<ThemeControl />);
   const user = userEvent.setup();
-  for (const [index, mode] of ["system", "light", "dark", "system"].entries()) {
-    const button = screen.getByRole("button", { name: /Appearance:/ });
-    expect(button).not.toHaveAttribute("title");
-    expect(button.querySelector("svg")).toHaveAttribute(
-      "data-appearance",
-      mode,
-    );
-    expect(button).toHaveAccessibleName(/Herbarium/);
-    expect(document.documentElement).toHaveAttribute(
-      "data-palette",
-      "herbarium",
-    );
-    expect(document.documentElement).toHaveAttribute(
-      "data-appearance",
-      mode === "dark" ? "dark" : "light",
-    );
-    expect(button).not.toHaveAttribute("aria-expanded");
-    if (index < 3) await user.click(button);
-  }
+  const group = screen.getByRole("group", { name: "Appearance" });
+  expect(within(group).getByRole("button", { name: "System" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await user.click(within(group).getByRole("button", { name: "Light" }));
+  expect(within(group).getByRole("button", { name: "Light" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await user.click(within(group).getByRole("button", { name: "Dark" }));
+  expect(within(group).getByRole("button", { name: "Dark" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   expect(
     JSON.parse(localStorage.getItem("florabase.appearance.v1") ?? "{}"),
-  ).toEqual({ version: 1, palette: "herbarium", appearance: "system" });
+  ).toEqual({ version: 1, palette: "herbarium", appearance: "dark" });
   expect(fetch).not.toHaveBeenCalled();
 });
 
-test("keyboard cycling retains focus; Settings, two footer instances and palette synchronize", async () => {
+test("rail and Settings share one control and keep palette, appearance and status synchronised", async () => {
+  window.florabaseAppearance.setAppearance("system");
   render(
     <>
       <ThemeControl />
@@ -47,25 +46,17 @@ test("keyboard cycling retains focus; Settings, two footer instances and palette
     </>,
   );
   const user = userEvent.setup();
-  await user.tab();
-  const first = screen.getAllByRole("button", { name: /Appearance:/ })[0];
-  expect(first).toHaveFocus();
-  await user.keyboard("{Enter}");
-  expect(first).toHaveFocus();
-  expect(screen.getByRole("radio", { name: "Light" })).toBeChecked();
-  await user.keyboard(" ");
-  expect(screen.getByRole("radio", { name: "Dark" })).toBeChecked();
+  expect(screen.getAllByRole("button", { name: "Dark" })).toHaveLength(3);
+  await user.click(screen.getAllByRole("button", { name: "Dark" })[0]);
+  for (const button of screen.getAllByRole("button", { name: "Dark" }))
+    expect(button).toHaveAttribute("aria-pressed", "true");
   await user.click(screen.getByRole("radio", { name: /Mineral/ }));
-  for (const control of screen.getAllByRole("button", {
-    name: /Appearance:/,
-  })) {
-    expect(control).toHaveAccessibleName(
-      "Appearance: Dark, Mineral. Switch to System.",
-    );
-  }
-  expect(screen.getByRole("radio", { name: /Mineral/ })).toHaveFocus();
-  await user.click(screen.getByRole("radio", { name: "System" }));
-  expect(screen.getByRole("status")).toHaveTextContent(
-    "System · currently Light",
-  );
+  for (const control of screen.getAllByRole("group", { name: "Appearance" }))
+    expect(
+      within(control).getByRole("button", { name: "Dark" }),
+    ).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("status")).toHaveTextContent("Currently Dark.");
+  expect(screen.getByRole("radio", { name: /Mineral/ })).toBeChecked();
+  await user.click(screen.getAllByRole("button", { name: "System" })[0]);
+  expect(screen.getByRole("status")).toHaveTextContent(/System · currently/);
 });

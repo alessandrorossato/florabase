@@ -379,7 +379,7 @@ test("phone bar: Today, Collection, Record, Activity and More; More holds the re
   ).toBeInTheDocument();
   expect(more).toHaveTextContent("Signed in as Test Owner");
   expect(
-    within(more).getByRole("button", { name: /Appearance:/ }),
+    within(more).getByRole("group", { name: "Appearance" }),
   ).toBeInTheDocument();
   for (const group of ["Explore", "Sourcing", "Settings"])
     expect(

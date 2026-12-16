@@ -559,3 +559,15 @@
     max-width: 100%;
   }
 }
+
+/* F-28: taxonomy tree and footer actions keep the 44px house minimum on compact widths. */
+@media (max-width: 48rem) {
+  .taxonomy-tree-tools button,
+  .taxonomy-browser-footer button,
+  .taxonomy-classification button {
+    min-height: var(--control-height-touch);
+  }
+  .taxonomy-identity-link {
+    min-height: var(--control-height-touch);
+  }
+}

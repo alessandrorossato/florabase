@@ -125,9 +125,12 @@ test("forest still shows records caught in a cycle", () => {
 test("identity lineage draws only recorded relationships and marks other identities", async () => {
   request.mockResolvedValue(graph());
   renderWithAuth(<IdentityLineage identityId="basil" />);
-  expect(
-    await screen.findByRole("heading", { name: "Ocimum basilicum" }),
-  ).toBeInTheDocument();
+  const lineageTitle = await screen.findByRole("heading", {
+    name: "Ocimum basilicum",
+  });
+  expect(lineageTitle.querySelector(".scientific-name")).toHaveTextContent(
+    "Ocimum basilicum",
+  );
   expect(request).toHaveBeenCalledWith(
     "/api/v1/lineage/identities/basil/graph",
     expect.anything(),
@@ -221,9 +224,12 @@ test("truncated, empty, missing and failed graphs say so", async () => {
   await userEvent.click(
     await screen.findByRole("button", { name: "Retry lineage" }),
   );
-  expect(
-    await screen.findByRole("heading", { name: "Ocimum basilicum" }),
-  ).toBeInTheDocument();
+  const lineageTitle = await screen.findByRole("heading", {
+    name: "Ocimum basilicum",
+  });
+  expect(lineageTitle.querySelector(".scientific-name")).toHaveTextContent(
+    "Ocimum basilicum",
+  );
 });
 
 test("lineage home searches identities and lineage records and links to their views", async () => {

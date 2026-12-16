@@ -515,6 +515,8 @@ input:is([type="checkbox"], [type="radio"]) {
   border: 1px solid var(--border);
   border-radius: var(--radius-normal);
   box-shadow: none;
+  /* UX-33: cards arriving on this route were dimmed by the shared enter fade. */
+  animation: none;
 }
 .app-content .import-workspace__secondary {
   padding: var(--space-4);

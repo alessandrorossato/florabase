@@ -13,6 +13,7 @@
   "nativeCoverageMap.identities": "{name} ({source_code}) · {identity_count} identities",
   "nativeCoverageMap.loadingLocalMapBoundaries": "Loading local map boundaries…",
   "nativeCoverageMap.mapAndInspectorPanels": "Map and inspector panels",
+  "nativeCoverageMap.nativeRangeMapGraphic": "Native-range map: {title}",
   "nativeCoverageMap.mapBoundariesCouldNotLoad": "Map boundaries could not load. Recorded places remain available.",
   "nativeCoverageMap.mapBoundariesNaturalEarth5": "Map boundaries: <a>Natural Earth 5.1.1 · 1:110m · public domain</a>.",
   "nativeCoverageMap.mapBoundaryUnavailableTerritories": "Map boundary unavailable · {length} territories",
