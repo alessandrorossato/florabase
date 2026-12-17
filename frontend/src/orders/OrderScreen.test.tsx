@@ -1,6 +1,7 @@
 import { browserBack } from "../test/history";
 import { recordRouteProps, useHashRoute } from "../test/hashRoute";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -808,6 +809,9 @@ test("Order rows expose no Edit action; detail Edit Cancel returns focus to Edit
   await waitFor(() => {
     expect(screen.getByRole("button", { name: "Edit Order" })).toHaveFocus();
   });
+  // No later frame may move focus to the heading (it once raced the trigger).
+  await act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+  expect(screen.getByRole("button", { name: "Edit Order" })).toHaveFocus();
   expect(window.location.hash).toBe(`#/orders/${id}`);
 });
 

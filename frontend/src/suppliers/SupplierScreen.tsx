@@ -882,7 +882,13 @@ export function SupplierScreen({
       setSave((current) =>
         current.status === "success" ? current : { status: "idle" },
       );
-      if (initialId && !restoreDirectoryEdit.current) {
+      // A contextual edit returns focus to its Edit trigger (TaskDialog); only a
+      // direct edit URL, with no trigger, falls back to the detail heading.
+      if (
+        initialId &&
+        !restoreDirectoryEdit.current &&
+        !editTrigger.current?.isConnected
+      ) {
         restoreDetailHeading.current = true;
       }
     },
@@ -1047,7 +1053,8 @@ export function SupplierScreen({
     const timeout = window.setTimeout(() => {
       setEditing(false);
       setTarget(null);
-      if (initialId) restoreDetailHeading.current = true;
+      if (initialId && !editTrigger.current?.isConnected)
+        restoreDetailHeading.current = true;
     }, 0);
     return () => {
       window.clearTimeout(timeout);
@@ -1206,6 +1213,8 @@ export function SupplierScreen({
           setEditing(false);
           setTarget(null);
         } else {
+          if (initialId && !restoreDirectoryEdit.current)
+            restoreDetailHeading.current = true;
           edit.close(true);
         }
         if (wasCreating) {
