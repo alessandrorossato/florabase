@@ -2,6 +2,39 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), and milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-17 — Batch 17g sources: flaky tests, shell accessibility, copy, Schedule completion, UI guardrails
+
+- **A — `fix/frontend-flaky-17g` `04484705` (writer `claude-flaky-17g`):** seven load-dependent
+  frontend test races fixed at their cause; Supplier and Order detail pages no longer move focus
+  from the Edit button to the heading a frame after a contextual Edit dialog closes (next-frame
+  assertions added).
+- **B — `SHELL-A11Y-001`, `feat/shell-a11y-001`:** per-page `document.title` and focus to the
+  routed h1 after navigation (`usePageTitle`), skip link, one `<main>`, heading order, per-type
+  `RecordNotFound` on 404 and `PageNotFound` for unknown hashes, rail as links with
+  `aria-current`, Settings overview, phone header title, palette exact-section ranking. Review
+  fixes: skip link `z-index: var(--z-floating)`, not-found titles per type ("Item not found"
+  otherwise), `document.title` reset to Florabase on shell unmount. This branch merges C (with D)
+  and E; conflicts in `scope-v1.md` (both rows), `ScheduleScreen.tsx` (B's h2 with C/D's numeric
+  `count`) and `seedLots.json` (C's value, B's key deletion) resolved.
+- **C — `UX-COPY-001`, `feat/ux-copy-001-finish`:** English copy sweep. Review fixes: the record
+  guard is an explicit `file:key` allowlist of verb uses that also rejects stale entries and now
+  covers `schedule.json` (its target-picker nouns say item); Sheet and CSV import counts are ICU
+  plural/select with numeric arguments; enrichment exclusion names the botanical identity; the
+  plant load error names plant or plant group. `retained_records` and Collection origins counts keep
+  "item": they count mixed collection items, not GBIF occurrences.
+- **D — `SCHEDULE-UX-002`, `feat/schedule-complete-log`:** completion defaults to Mark done and add
+  to Journal on active plant and group targets. Review fix: the Journal-by-default intro and the
+  radios render only when a Journal entry is possible; single-outcome targets show only the
+  explanation (test asserts the intro is absent).
+- **E — `UI-GUARDRAILS-001`, `feat/ui-guardrails-001`:** stylelint ratchet (baseline 154), 44 px
+  compact targets, shared appearance control, map name, Lineage italics, neutral Abandoned,
+  Import/Export fade. Review fixes: the appearance control is a `radiogroup` of `role="radio"`
+  buttons with roving tabindex (arrows, Home, End), the ratchet asks to fix new violations, and
+  the server-error comment matches its `(max-width: 48rem)` query.
+- Checks on each fix: focused Vitest, ESLint, Prettier, `tsc -b` and the stylelint ratchet in the
+  Quality container; `make check` on the final `feat/shell-a11y-001` tree (results in the batch
+  milestone). Unresolved: canonical FULL and delivery are for batch 17g.
+
 ## 2026-12-14 — Batch 17f integration (`ci/batch-17f`)
 
 - Integrated two reviewed sources on `origin/main` `b4d0591a`, in merge order: UI-POLISH-009
