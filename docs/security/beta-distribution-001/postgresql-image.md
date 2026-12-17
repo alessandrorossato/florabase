@@ -1,5 +1,20 @@
 # Florabase PostgreSQL image (`florabase-postgres`)
 
+## `18.6-alpine-florabase.8` (2026-12-17, batch 17g)
+
+`18.6-alpine-florabase.8` moves BusyBox (`busybox`, `busybox-binsh`, `ssl_client`) from
+`1.37.0-r32` to `1.37.0-r35` for HIGH CVE-2026-38754 and `krb5-libs` from `1.22.3-r0` to
+`1.22.4-r0` for HIGH CVE-2026-137717, after the Trivy scan blocked rehearsal run `50175093581` on
+PR #285; Alpine 3.24 had also withdrawn `-r32`. Upstream base digest, the other Alpine pins
+(`zlib=1.4-r0`, `libxslt=1.1.43-r4`, `libxml2=2.13.9-r5`, `libssl3`/`libcrypto3=3.5.10-r0`),
+`gosu` removal, `USER 70:70`, `ENV`, `HEALTHCHECK`, `CMD`, entrypoint guards and
+`source_date_epoch` are unchanged.
+
+- Reproducible identity (`beta_release.py postgres-identity`, then `--check` twice, three builds):
+  - index digest: `sha256:63049ef7007db1ea11fd271393a7214179d0d7169e363713a9982dfaf73d551f`
+  - platform digest: `sha256:14d37aadceddb0060efd82fa6e2683ec2f3cd8aa92d4e442fcb4a9b7dfb0decb`
+- Cluster data compatibility: identical PostgreSQL 18.6 binary and `postgres/18/docker` layout.
+
 ## `18.6-alpine-florabase.7` (2026-12-04, BETA-SECURITY-001)
 
 `18.6-alpine-florabase.7` adds exact Alpine 3.24 security pins for OpenSSL (`libssl3=3.5.10-r0`,

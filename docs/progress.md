@@ -38,9 +38,12 @@
   BusyBox `1.37.0-r32` with `-r35` (busybox, busybox-binsh, ssl_client) and SQLite `3.54.1-r0`
   with `-r1`. `backend/Dockerfile` and `frontend/Dockerfile` now pin the current releases; every
   other exact apk pin was checked against the index and is current. Both runtime images built
-  locally with the new versions installed. `postgres/Dockerfile` (also on `-r32`, and `krb5-libs`
-  `1.22.3-r0` superseded by `1.22.4-r0`) is not built by dev or verification stacks; it needs a
-  reproduced `18.6-alpine-florabase.8` identity in `release/inputs.json` at beta.14 preparation.
+  locally with the new versions installed.
+- PostgreSQL `18.6-alpine-florabase.8`: the PR #285 rehearsal (run `50175093581`) blocked on HIGH
+  CVE-2026-38754 (BusyBox `-r32`) and CVE-2026-137717 (`krb5-libs` `1.22.3-r0`) in the `.7`
+  image. `postgres/Dockerfile` pins BusyBox `1.37.0-r35` and `krb5-libs` `1.22.4-r0`, and
+  `release/inputs.json` pins the `.8` identity reproduced by `beta_release.py postgres-identity`
+  and two `--check` runs (index `sha256:63049ef7…`, platform `sha256:14d37aad…`). GHCR untouched.
 
 ## 2026-12-14 — Batch 17f integration (`ci/batch-17f`)
 

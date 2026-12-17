@@ -103,6 +103,8 @@ to know.
   the detail page, instead of jumping to the page title.
 - The backend and frontend images build again: Alpine replaced BusyBox `1.37.0-r32` with `-r35`
   and SQLite `3.54.1-r0` with `-r1`, so the exact package pins now name the current releases.
+- The PostgreSQL image is `18.6-alpine-florabase.8`: BusyBox `1.37.0-r35` (CVE-2026-38754) and
+  Kerberos `krb5-libs` `1.22.4-r0` (CVE-2026-137717), with a reproduced pinned identity.
 
 ### Upgrade notes
 
