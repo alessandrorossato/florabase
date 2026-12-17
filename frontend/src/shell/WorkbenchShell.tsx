@@ -242,7 +242,7 @@ function WorkspaceLinks({
                       {expanded === item.section
                         ? t("workbenchShell.showFewer")
                         : t("workbenchShell.showAllSavedViews", {
-                            length: String(views.length),
+                            length: views.length,
                           })}
                     </button>
                   </li>

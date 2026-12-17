@@ -1321,18 +1321,18 @@ test("BULK-001 Sowing selection excludes completed records and resets with filte
   );
   const user = await openSowings();
   await selectDirectoryFilter(user, "Lifecycle", "all");
-  await user.click(screen.getByRole("button", { name: "Select records" }));
+  await user.click(screen.getByRole("button", { name: "Select items" }));
   await user.click(screen.getByRole("button", { name: "Select visible" }));
   expect(screen.getByText("1 selected")).toBeVisible();
   expect(
     screen.getByRole("checkbox", { name: /Completed tray/ }),
   ).toBeDisabled();
   expect(screen.getByLabelText("Directory results")).toHaveTextContent(
-    "2 records",
+    "2 items",
   );
   await selectDirectoryFilter(user, "Lifecycle", "active");
   expect(screen.getByLabelText("Directory results")).toHaveTextContent(
-    "1 record",
+    "1 item",
   );
   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
 });
@@ -1658,7 +1658,7 @@ test("Sowing Details offers Undo creation in its header without an inline operat
     await within(dialog).findByText("A descendant depends on this Sowing."),
   ).toBeVisible();
   expect(
-    within(dialog).getByRole("link", { name: "Open related record" }),
+    within(dialog).getByRole("link", { name: "Open related item" }),
   ).toHaveAttribute("href", "#/plants/child");
 });
 
@@ -2102,7 +2102,7 @@ test("UI-POLISH-008: Sowing Actions menu puts Delete last after separator and ta
   const pushSpy = vi.spyOn(window.history, "pushState");
   const replaceSpy = vi.spyOn(window.history, "replaceState");
   const recordTablist = screen.getByRole("tablist", {
-    name: "Record sections",
+    name: "Sections",
   });
   await user.click(
     within(recordTablist).getByRole("tab", { name: "Activity" }),

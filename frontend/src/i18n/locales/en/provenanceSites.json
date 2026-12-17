@@ -41,7 +41,7 @@
   "provenanceSiteManager.moreProvenanceSiteActions": "More provenance site actions",
   "provenanceSiteManager.newProvenanceSite": "New provenance site",
   "provenanceSiteManager.noCoordinatesRecorded": "No coordinates recorded",
-  "provenanceSiteManager.noCoordinatesRecordedForThese": "No coordinates recorded for these sites. Select a site to inspect or edit its record.",
+  "provenanceSiteManager.noCoordinatesRecordedForThese": "No coordinates recorded for these sites. Select a site to inspect or edit its details.",
   "provenanceSiteManager.noNamedGeographicPlace": "No named geographic place",
   "provenanceSiteManager.noProvenanceSitesMatchThis": "No provenance sites match this search.",
   "provenanceSiteManager.noProvenanceSitesRecorded": "No provenance sites recorded.",
@@ -63,7 +63,7 @@
   "provenanceSiteManager.sitesDirectlyAssociatedWith": "Sites directly associated with",
   "provenanceSiteManager.theProvenanceSiteWasDeleted": "The provenance site was deleted.",
   "provenanceSiteManager.theSelectedGeographicPlace": "the selected geographic place",
-  "provenanceSiteManager.thisProvenanceSiteIsUsed": "This provenance site is used by collection records and cannot be deleted.",
+  "provenanceSiteManager.thisProvenanceSiteIsUsed": "This provenance site is used by collection items and cannot be deleted.",
   "provenanceSiteManager.vegetativeLots": "Vegetative lots",
   "provenanceSiteManager.wasSaved": "{name} was saved."
 }

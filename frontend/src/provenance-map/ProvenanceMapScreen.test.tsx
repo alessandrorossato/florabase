@@ -273,7 +273,7 @@ test("functional KPIs deduplicate record keys and identity IDs", async () => {
   const user = userEvent.setup();
   const kpis = await screen.findByLabelText("Collection origin counts");
   expect(
-    within(kpis).getByRole("button", { name: /3 Directly linked records/ }),
+    within(kpis).getByRole("button", { name: /3 Directly linked items/ }),
   ).toBeVisible();
   expect(
     within(kpis).getByRole("link", { name: /1 Without coordinates/ }),
@@ -285,7 +285,7 @@ test("functional KPIs deduplicate record keys and identity IDs", async () => {
   const dialog = screen.getByRole("dialog", {
     name: "Botanical identities represented",
   });
-  expect(within(dialog).getByText("2 directly linked records")).toBeVisible();
+  expect(within(dialog).getByText("2 directly linked items")).toBeVisible();
   await user.type(within(dialog).getByRole("searchbox"), "clitoria");
   expect(
     within(dialog).queryByText("Chamaerops humilis"),
@@ -307,7 +307,7 @@ test("record filters retain eligible inspection and clear excluded selection per
   await user.click(screen.getByRole("button", { name: "Done" }));
   expect(screen.getByRole("heading", { name: site.name })).toBeVisible();
   expect(document.querySelector(".origins-site-counts")).toHaveTextContent(
-    "2 directly linked records · 1 botanical identity",
+    "2 directly linked items · 1 botanical identity",
   );
   expect(screen.queryByText("Historical seeds")).not.toBeInTheDocument();
   await user.type(
@@ -361,7 +361,7 @@ test("mapped sites without linked material remain inspectable in the unfiltered 
     await screen.findByRole("button", { name: "Map marker Recorded locality" }),
   );
   expect(
-    screen.getByText(/No directly linked eligible collection records/),
+    screen.getByText(/No directly linked eligible collection items/),
   ).toBeVisible();
 });
 
@@ -376,7 +376,7 @@ test("initial URL and browser navigation restore legacy filters and clear inspec
     screen.getByRole("searchbox", { name: "Botanical identity" }),
   ).toHaveValue("chamaerops");
   expect(document.querySelector(".origins-site-counts")).toHaveTextContent(
-    "2 directly linked records",
+    "2 directly linked items",
   );
   act(() => {
     window.history.replaceState(null, "", "#/map?q=clitoria&plants=false");
@@ -389,7 +389,7 @@ test("initial URL and browser navigation restore legacy filters and clear inspec
     screen.queryByRole("heading", { name: site.name }),
   ).not.toBeInTheDocument();
   expect(
-    screen.getByRole("button", { name: /1 Directly linked records/ }),
+    screen.getByRole("button", { name: /1 Directly linked items/ }),
   ).toBeVisible();
 });
 
@@ -526,7 +526,7 @@ test("filter labels toggle their complete row and shared dismissals retain appli
     name: "Collection origins filters",
   });
   const categories = within(dialog).getByRole("group", {
-    name: "Directly linked record categories",
+    name: "Directly linked item categories",
   });
   await user.click(within(categories).getByText("Plants and plant groups"));
   expect(

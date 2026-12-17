@@ -132,6 +132,10 @@ export function BotanicalIdentityCover({
   }, [attempt, authorized, capability, identityId, sessionExpired]);
 
   const cover = state.status === "ready" ? state.cover : null;
+  const coverAttribution =
+    cover?.kind === "external"
+      ? displayAttribution(cover.attribution).trim()
+      : "";
   const rawCoverUrl =
     cover && !(cover.kind === "local" && cover.deletion_pending)
       ? (cover.content_url ??
@@ -462,10 +466,10 @@ export function BotanicalIdentityCover({
           <p className="eyebrow">{t("botanicalIdentityCover.cover")}</p>
           {cover?.kind === "external" && (
             <p className="identity-cover-feature__caption">
-              {displayAttribution(cover.attribution)}
+              {coverAttribution}
               {cover.licence_label && (
                 <>
-                  {" · "}
+                  {coverAttribution && " · "}
                   {cover.licence_url ? (
                     <a
                       href={cover.licence_url}
@@ -479,7 +483,7 @@ export function BotanicalIdentityCover({
                   )}
                 </>
               )}
-              {" · "}
+              {(coverAttribution || cover.licence_label) && " · "}
               <a
                 href={cover.source_url}
                 rel="noopener noreferrer"

@@ -276,11 +276,11 @@ test("Supplier detail exposes compact Photos actions and updates/clears its repr
     screen.getByRole("button", { name: "Actions for Representative" }),
   );
   await user.click(
-    screen.getByRole("button", { name: "Unlink from this record" }),
+    screen.getByRole("button", { name: "Unlink from this item" }),
   );
   const dialog = screen.getByRole("dialog");
   await user.click(
-    within(dialog).getByRole("button", { name: "Unlink from this record" }),
+    within(dialog).getByRole("button", { name: "Unlink from this item" }),
   );
   await screen.findByText("No photos yet.");
   expect(

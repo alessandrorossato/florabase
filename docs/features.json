@@ -3678,6 +3678,24 @@
       "status": "implemented"
     },
     {
+      "id": "UX-COPY-001",
+      "category": "ui",
+      "description": "Copy sweep: \"record\" only as a verb, one name per concept (Journal entry), ICU plurals and catalogued workspace-home units, matching tab labels and headings, no stray separators; no migration",
+      "acceptance_criteria": [
+        "Every noun use of \"record\"/\"records\" across English i18n catalogues (outside schedule.json, owned by SCHEDULE-UX-002) is rewritten to the concrete object or \"item\"/\"row\"/\"entry\", while verb uses remain; a guard test in frontend/src/i18n/catalogs.test.ts prevents regressions (C1)",
+        "\"Journal Event\"/\"Journal event\" and standalone \"Event\" referring to a Journal entry are replaced with \"Journal entry\"/\"entry\" outside schedule.json; Plant, Plant group, and Botanical identity Journal tabs match their \"Journal entries\" headings (C2)",
+        "Concatenated count strings outside schedule.json are converted to ICU plurals with numeric call-site arguments; hardcoded workspace-home units in WorkspaceHome.tsx are moved to workspaces.json with plurals and sentence case (C3)",
+        "Dangling middot separators are removed where adjacent parts can be empty, and the Account \"Also revoke all API tokens\" checkbox renders as a standard checkbox-label row (C4)",
+        "Affected component tests are updated without deleting assertions and make check passes"
+      ],
+      "dependencies": [
+        "ENTRY-FLOW-001",
+        "UI-POLISH-009"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "UI-TOKENS-001",
       "category": "ui",
       "description": "Resolve all undeclared CSS custom properties under frontend/src to semantic tokens, fix Field capture dark-theme secondary text contrast, and add a guard test preventing undeclared var(--...) regressions",

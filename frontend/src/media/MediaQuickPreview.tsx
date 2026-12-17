@@ -201,21 +201,26 @@ export function MediaQuickPreview({
             </h4>
             {detail.links.length ? (
               <ul className="media-preview-links">
-                {detail.links.map((link) => (
-                  <li key={link.id}>
-                    <a href={link.target_url}>{link.target_label}</a>
-                    <p>
-                      {
-                        mediaTargets.find(
-                          (type) => type.id === link.target_type,
-                        )?.label
-                      }
-                      {link.is_primary &&
-                        t("mediaQuickPreview.primaryImageForThisRecord")}
-                    </p>
-                    {link.caption && <p>{link.caption}</p>}
-                  </li>
-                ))}
+                {detail.links.map((link) => {
+                  const targetLabel = mediaTargets.find(
+                    (type) => type.id === link.target_type,
+                  )?.label;
+                  return (
+                    <li key={link.id}>
+                      <a href={link.target_url}>{link.target_label}</a>
+                      <p>
+                        {targetLabel}
+                        {link.is_primary && (
+                          <>
+                            {targetLabel && " · "}
+                            {t("mediaQuickPreview.primaryImageForThisRecord")}
+                          </>
+                        )}
+                      </p>
+                      {link.caption && <p>{link.caption}</p>}
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
               <p>{t("mediaQuickPreview.noRecordLinksTheAsset")}</p>

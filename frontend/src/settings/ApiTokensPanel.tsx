@@ -280,7 +280,7 @@ export function ApiTokensPanel() {
               <option key={choice} value={choice}>
                 {choice === "never"
                   ? t("apiTokensPanel.never")
-                  : t("apiTokensPanel.days", { days: choice })}
+                  : t("apiTokensPanel.days", { days: Number(choice) })}
               </option>
             ))}
           </select>

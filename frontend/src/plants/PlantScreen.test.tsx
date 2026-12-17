@@ -23,9 +23,10 @@ import { openSection } from "../test/navigation";
 import { answerDiscard } from "../test/discard";
 
 function activityTab() {
-  return within(
-    screen.getByRole("tablist", { name: "Record sections" }),
-  ).getByRole("tab", { name: "Activity" });
+  return within(screen.getByRole("tablist", { name: "Sections" })).getByRole(
+    "tab",
+    { name: "Journal" },
+  );
 }
 
 async function openRecordAction(
@@ -614,16 +615,16 @@ test("unified rows, search, lifecycle and type filters, detail, and Back remain 
   expect(screen.getByText("Seedlings 2026")).toBeInTheDocument();
   await user.clear(search);
 
-  await selectDirectoryFilter(user, "Record type", "plant");
+  await selectDirectoryFilter(user, "Type", "plant");
   expect(screen.getByText("Avocado #1")).toBeInTheDocument();
   expect(screen.queryByText("Seedlings 2026")).not.toBeInTheDocument();
-  await selectDirectoryFilter(user, "Record type", "group");
+  await selectDirectoryFilter(user, "Type", "group");
   expect(screen.getByText("Seedlings 2026")).toBeInTheDocument();
   expect(screen.queryByText("Avocado #1")).not.toBeInTheDocument();
   await selectDirectoryFilter(user, "Lifecycle", "active");
   expect(screen.getByText(/No Plants match/)).toBeInTheDocument();
   await selectDirectoryFilter(user, "Lifecycle", "all");
-  await selectDirectoryFilter(user, "Record type", "plant");
+  await selectDirectoryFilter(user, "Type", "plant");
   const selectedRow = screen.getByRole("link", {
     name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Avocado #1/,
   });
@@ -1078,7 +1079,7 @@ test("known Sowing clears direct provenance and preserves an independently chose
   await openFormSection(user, "Origin");
   expect(
     screen.getByText(
-      "This record will show the acquisition of the record it comes from.",
+      "This item will show the acquisition of the item it comes from.",
     ),
   ).toBeVisible();
   await openFormSection(user, "Lifecycle & notes");
@@ -1461,7 +1462,7 @@ test("detail loading, detail failure, authorization, and session expiry are expl
     }),
   );
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "could not load this record",
+    "could not load this item",
   );
   expect(
     screen.getByRole("button", { name: "Retry detail" }),
@@ -2141,7 +2142,7 @@ test("whole-group transfer has no quantity control and extraction Events link th
   await user.click(screen.getByRole("button", { name: "Actions" }));
   await user.click(screen.getByRole("menuitem", { name: "Transfer group" }));
   const dialog = screen.getByRole("dialog");
-  expect(within(dialog).getByText(/entire Plant group/)).toBeInTheDocument();
+  expect(within(dialog).getByText(/entire plant group/)).toBeInTheDocument();
   expect(
     within(dialog).getByText(/extract it as a Plant first/),
   ).toBeInTheDocument();
@@ -2457,7 +2458,7 @@ test("Event creation validates movement, explains side effects and authoritative
   for (const kind of ["death", "loss", "discarded"]) {
     await user.selectOptions(screen.getByLabelText("Entry type"), kind);
     expect(
-      screen.getByText(/also changes the current lifecycle/),
+      screen.getByText(/also changes the current status/),
     ).toHaveTextContent(kind);
   }
   await user.selectOptions(screen.getByLabelText("Entry type"), "death");
@@ -2522,7 +2523,7 @@ test("historical edit and delete refresh the target without synthesizing rollbac
   const readsAfterOpen = targetReads;
   await user.click(screen.getByRole("button", { name: "Edit" }));
   expect(screen.getByText(/Editing changes history only/)).toHaveTextContent(
-    "does not move the record again",
+    "does not move the plant again",
   );
   await user.selectOptions(screen.getByLabelText("Entry type"), "death");
   await user.click(screen.getByRole("button", { name: "Save changes" }));
@@ -3001,7 +3002,7 @@ test("Plant detail and correction share a clear record header and identity conte
   expect(
     screen.getByRole("heading", { name: "Edit Plant" }).closest("header"),
   ).toHaveTextContent(
-    /Record\s*Avocado #1\s*Botanical identity\s*Persea americana/,
+    /Plant\s*Avocado #1\s*Botanical identity\s*Persea americana/,
   );
   expect(screen.getByLabelText("Label")).toHaveValue("Avocado #1");
 });
@@ -3019,7 +3020,7 @@ test("BULK-001 mixed Plant and Group directory selection retains concrete kind",
     ),
   );
   const user = await openPlants();
-  await user.click(screen.getByRole("button", { name: "Select records" }));
+  await user.click(screen.getByRole("button", { name: "Select items" }));
   await user.click(screen.getByRole("button", { name: "Select visible" }));
   expect(screen.getByText("2 selected")).toBeVisible();
   const controls = screen.getAllByRole("checkbox");
@@ -3027,11 +3028,11 @@ test("BULK-001 mixed Plant and Group directory selection retains concrete kind",
   expect(controls[0]).toHaveAccessibleName(/Select (Plant|Plant group)/);
   expect(controls[1]).toHaveAccessibleName(/Select (Plant|Plant group)/);
   expect(screen.getByLabelText("Directory results")).toHaveTextContent(
-    "2 records",
+    "2 items",
   );
-  await selectDirectoryFilter(user, "Record type", "group");
+  await selectDirectoryFilter(user, "Type", "group");
   expect(screen.getByLabelText("Directory results")).toHaveTextContent(
-    "1 record",
+    "1 item",
   );
   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
 });
@@ -3591,7 +3592,7 @@ test("identity scope composes with the Plants ownership model and separate group
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Other plant/,
     }),
   ).toBeNull();
-  await selectDirectoryFilter(user, "Record type", "all");
+  await selectDirectoryFilter(user, "Type", "all");
   expect(
     await screen.findByRole("link", {
       name: /^(?!Create or record for |Create or record for |Open details |Preview |Details |Edit ).*Scoped plant/,
@@ -3662,7 +3663,7 @@ test("Plants Gallery/List keeps group scope, search, Details history and bulk ch
     screen.queryByRole("complementary", { name: /preview|inspection/i }),
   ).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "List" })).toBeVisible();
-  await selectDirectoryFilter(user, "Record type", "group");
+  await selectDirectoryFilter(user, "Type", "group");
   await user.type(screen.getByLabelText("Search Plants"), "Tamarillo");
   const row = within(
     screen.getByRole("list", { name: "Plants collection" }),
@@ -3681,7 +3682,7 @@ test("Plants Gallery/List keeps group scope, search, Details history and bulk ch
   expect(
     screen.queryByRole("complementary", { name: /preview|inspection/i }),
   ).not.toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Select records" }));
+  await user.click(screen.getByRole("button", { name: "Select items" }));
   await user.click(screen.getByRole("button", { name: "Select visible" }));
   await user.click(screen.getByRole("button", { name: "Gallery" }));
   expect(
@@ -4435,10 +4436,9 @@ test("UI-POLISH-008: Plant Actions menu puts Delete last after separator and ?ta
   const pushSpy = vi.spyOn(window.history, "pushState");
   const replaceSpy = vi.spyOn(window.history, "replaceState");
   await user.click(
-    within(screen.getByRole("tablist", { name: "Record sections" })).getByRole(
-      "tab",
-      { name: "Overview" },
-    ),
+    within(screen.getByRole("tablist", { name: "Sections" })).getByRole("tab", {
+      name: "Overview",
+    }),
   );
   expect(pushSpy).not.toHaveBeenCalled();
   expect(replaceSpy).toHaveBeenCalled();

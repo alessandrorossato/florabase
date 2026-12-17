@@ -1349,6 +1349,10 @@ export function LocationScreen({
                                     {child.usage_scopes
                                       .map((scope) => scopeLabels[scope])
                                       .join(" · ")}
+                                    {child.usage_scopes.length > 0 &&
+                                    child.retired_at
+                                      ? " · "
+                                      : ""}
                                     {child.retired_at
                                       ? t("locationScreen.retiredSuffix")
                                       : ""}

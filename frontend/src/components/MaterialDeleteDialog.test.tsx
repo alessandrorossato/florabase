@@ -251,7 +251,7 @@ describe("MaterialDeleteDialog cascade preview", () => {
       screen.getByText("Crosses · 000000a3: pollen parent becomes unknown"),
     ).toBeVisible();
     expect(
-      screen.getByText("Acquisition ACQ-05 stays, with no linked records"),
+      screen.getByText("Acquisition ACQ-05 stays, with no linked items"),
     ).toBeVisible();
     expect(screen.getByText("1 photo used elsewhere is kept")).toBeVisible();
     const confirm = screen.getByRole("button", { name: "Delete permanently" });
@@ -318,7 +318,7 @@ describe("MaterialDeleteDialog cascade preview", () => {
     );
     renderCascade();
     expect(
-      await screen.findByText(/This would delete 140 records; at most 100/),
+      await screen.findByText(/This would delete 140 items; at most 100/),
     ).toBeVisible();
     expect(
       screen.getByRole("button", { name: "Delete permanently" }),

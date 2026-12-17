@@ -57,6 +57,36 @@ describe("English message catalogs", () => {
       expect(module).toContain(`"../locales/en/${area}.json"`);
     }
   });
+
+  it("use 'record' only as a verb, never as a noun (UX-COPY-001)", () => {
+    // Narrow allowlist of verb uses; noun uses must name the concrete object or "item"/"row"/"entry".
+    const verbLabels = new Set(["Record", "+ Record", "Record choices"]);
+    const verbPhrases = [
+      /\bRecord\s+(?:a|an|the|harvest|sowing|phenology|germination|disposition|cross|plant|observations?|collection|what|only|material|partial|operator-confirmed|manual|bud)\b/gi,
+      /\b(?:to|can|you|and|or|not|entries)\s+record\b/gi,
+      /;\s*record\b/gi,
+      /\band\s+records\b/gi,
+    ];
+    const stripPlaceholders = (text: string) =>
+      text.replace(/\{[a-zA-Z0-9_]+\}/g, "");
+
+    const offenders: string[] = [];
+    for (const [area, messages] of englishCatalogs()) {
+      // TODO(SCHEDULE-UX-002): remove schedule.json exclusion once SCHEDULE-UX-002 lands.
+      if (area === "schedule") continue;
+      for (const [key, value] of Object.entries(messages)) {
+        if (verbLabels.has(value.trim())) continue;
+        let scrubbed = stripPlaceholders(value);
+        for (const pattern of verbPhrases) {
+          scrubbed = scrubbed.replace(pattern, "");
+        }
+        if (/\brecords?\b/i.test(scrubbed)) {
+          offenders.push(`${area}.${key}: ${value}`);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
 });
 
 describe("catalog check", () => {

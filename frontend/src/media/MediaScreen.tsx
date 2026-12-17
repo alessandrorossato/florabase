@@ -853,104 +853,112 @@ export function MediaScreen({
                   <p>{t("mediaScreen.noRecordLinksThisAsset")}</p>
                 ) : (
                   <ul className="media-link-list">
-                    {detail.links.map((link) => (
-                      <li key={link.id}>
-                        <div>
-                          <a href={link.target_url}>{link.target_label}</a>
-                          <span className="record-preview__type">
-                            {
-                              mediaTargets.find(
-                                (type) => type.id === link.target_type,
-                              )?.label
-                            }
-                            {link.is_primary && t("mediaScreen.primaryImage")}
-                          </span>
-                          {link.caption && <p>{link.caption}</p>}
-                          <p>
-                            {t("mediaScreen.displayOrder", {
-                              display_order: String(link.display_order),
-                            })}
-                          </p>
-                        </div>
-                        <div className="actions">
-                          <ActionButton
-                            icon="edit"
-                            type="button"
-                            className="button--secondary"
-                            disabled={pending || detail.deletion_pending}
-                            onClick={() => {
-                              setEditingLink(link);
-                            }}
-                          >
-                            {t("mediaScreen.editLinkDetails")}
-                          </ActionButton>
-                          {(link.target_type === "seed_lot" ||
-                            link.target_type === "plant" ||
-                            link.target_type === "plant_group" ||
-                            link.target_type === "harvest" ||
-                            link.target_type === "supplier") && (
-                            <button
+                    {detail.links.map((link) => {
+                      const targetLabel = mediaTargets.find(
+                        (type) => type.id === link.target_type,
+                      )?.label;
+                      return (
+                        <li key={link.id}>
+                          <div>
+                            <a href={link.target_url}>{link.target_label}</a>
+                            <span className="record-preview__type">
+                              {targetLabel}
+                              {link.is_primary && (
+                                <>
+                                  {targetLabel && " · "}
+                                  {t("mediaScreen.primaryImage")}
+                                </>
+                              )}
+                            </span>
+                            {link.caption && <p>{link.caption}</p>}
+                            <p>
+                              {t("mediaScreen.displayOrder", {
+                                display_order: String(link.display_order),
+                              })}
+                            </p>
+                          </div>
+                          <div className="actions">
+                            <ActionButton
+                              icon="edit"
                               type="button"
                               className="button--secondary"
                               disabled={pending || detail.deletion_pending}
                               onClick={() => {
-                                const type = link.target_type;
-                                if (
-                                  type !== "seed_lot" &&
-                                  type !== "plant" &&
-                                  type !== "plant_group" &&
-                                  type !== "harvest" &&
-                                  type !== "supplier"
-                                )
-                                  return;
-                                void action(
-                                  async () => {
-                                    if (link.is_primary)
-                                      await clearPrimaryPhoto(
-                                        type,
-                                        link.target_id,
-                                        token,
-                                        capability,
-                                      );
-                                    else
-                                      await setPrimaryPhoto(
-                                        type,
-                                        link.target_id,
-                                        {
-                                          kind: detail.kind,
-                                          photo_id: link.id,
-                                        },
-                                        token,
-                                        capability,
-                                      );
-                                  },
-                                  link.is_primary
-                                    ? t("mediaScreen.primaryDesignationCleared")
-                                    : t(
-                                        "mediaScreen.primaryImageSelectedForThis",
-                                      ),
-                                );
+                                setEditingLink(link);
                               }}
                             >
-                              {link.is_primary
-                                ? t("mediaScreen.clearPrimary")
-                                : t("mediaScreen.setAsPrimary")}
+                              {t("mediaScreen.editLinkDetails")}
+                            </ActionButton>
+                            {(link.target_type === "seed_lot" ||
+                              link.target_type === "plant" ||
+                              link.target_type === "plant_group" ||
+                              link.target_type === "harvest" ||
+                              link.target_type === "supplier") && (
+                              <button
+                                type="button"
+                                className="button--secondary"
+                                disabled={pending || detail.deletion_pending}
+                                onClick={() => {
+                                  const type = link.target_type;
+                                  if (
+                                    type !== "seed_lot" &&
+                                    type !== "plant" &&
+                                    type !== "plant_group" &&
+                                    type !== "harvest" &&
+                                    type !== "supplier"
+                                  )
+                                    return;
+                                  void action(
+                                    async () => {
+                                      if (link.is_primary)
+                                        await clearPrimaryPhoto(
+                                          type,
+                                          link.target_id,
+                                          token,
+                                          capability,
+                                        );
+                                      else
+                                        await setPrimaryPhoto(
+                                          type,
+                                          link.target_id,
+                                          {
+                                            kind: detail.kind,
+                                            photo_id: link.id,
+                                          },
+                                          token,
+                                          capability,
+                                        );
+                                    },
+                                    link.is_primary
+                                      ? t(
+                                          "mediaScreen.primaryDesignationCleared",
+                                        )
+                                      : t(
+                                          "mediaScreen.primaryImageSelectedForThis",
+                                        ),
+                                  );
+                                }}
+                              >
+                                {link.is_primary
+                                  ? t("mediaScreen.clearPrimary")
+                                  : t("mediaScreen.setAsPrimary")}
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              className="button--danger"
+                              disabled={pending}
+                              onClick={() => {
+                                setError(null);
+                                setRemoving(link);
+                              }}
+                            >
+                              {t("mediaScreen.unlinkFromThisRecord")}
                             </button>
-                          )}
-                          <button
-                            type="button"
-                            className="button--danger"
-                            disabled={pending}
-                            onClick={() => {
-                              setError(null);
-                              setRemoving(link);
-                            }}
-                          >
-                            {t("mediaScreen.unlinkFromThisRecord")}
-                          </button>
-                        </div>
-                      </li>
-                    ))}
+                          </div>
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
               </section>
@@ -978,12 +986,8 @@ export function MediaScreen({
                 {detail.can_delete
                   ? t("mediaScreen.thisAssetIsFullyUnreferenced")
                   : t("mediaScreen.deletionBlockedRecordLinkS", {
-                      collection_link_count: String(
-                        detail.collection_link_count,
-                      ),
-                      cover_reference_count: String(
-                        detail.cover_reference_count,
-                      ),
+                      collection_link_count: detail.collection_link_count,
+                      cover_reference_count: detail.cover_reference_count,
                     })}
               </p>
               <button
@@ -1045,15 +1049,12 @@ export function MediaScreen({
                         {asset.collection_link_count === 0
                           ? t("mediaScreen.unlinked")
                           : t("mediaScreen.collectionLinkCountRecordLinks", {
-                              collection_link_count: String(
+                              collection_link_count:
                                 asset.collection_link_count,
-                              ),
                             })}
                         {asset.cover_reference_count > 0 &&
                           t("mediaScreen.coverReferenceS", {
-                            cover_reference_count: String(
-                              asset.cover_reference_count,
-                            ),
+                            cover_reference_count: asset.cover_reference_count,
                           })}
                       </span>
                     </a>

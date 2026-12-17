@@ -87,7 +87,7 @@ export function HeightHistory({ events }: { events: EventResponse[] }) {
               unit,
               partialDate: formatPartialDate(first),
               partialDate2: formatPartialDate(last),
-              length: String(plotted.length),
+              length: plotted.length,
             })}
           >
             <line

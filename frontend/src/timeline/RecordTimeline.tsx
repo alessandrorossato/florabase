@@ -317,7 +317,7 @@ export function RecordTimeline({
           {undated === 1
             ? t("recordTimeline.n1JournalEntryHasNo")
             : t("recordTimeline.journalEntriesHaveNoRecorded", {
-                undated: String(undated),
+                undated,
               })}
         </p>
       )}
@@ -459,7 +459,7 @@ export function RecordTimeline({
               <a href={journal.href} onClick={journal.onOpen}>
                 {recorded.status === "ready" && recorded.value.length > 3
                   ? t("recordTimeline.openJournalEntries", {
-                      length: String(recorded.value.length),
+                      length: recorded.value.length,
                     })
                   : t("recordTimeline.openJournal")}
               </a>

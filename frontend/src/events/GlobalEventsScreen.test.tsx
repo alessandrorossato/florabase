@@ -242,7 +242,7 @@ test("unannotated movement facts remain in History while notebook context is ret
     await screen.findByText("Moved outside because nights are now stable."),
   ).toBeVisible();
   expect(screen.getAllByText("Movement", { selector: "h3" })).toHaveLength(1);
-  expect(screen.getByText("1 record")).toBeVisible();
+  expect(screen.getByText("1 item")).toBeVisible();
 });
 
 test("entry categories are a live union with one counted dimension and preserved search", async () => {

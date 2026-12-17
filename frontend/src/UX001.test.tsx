@@ -339,7 +339,7 @@ test("Botanical identity detail is a cross-collection hub without implied lineag
   await user.click(
     within(sowingWorkflow).getByRole("button", { name: "Cancel" }),
   );
-  const sectionTabs = screen.getByRole("tablist", { name: "Record sections" });
+  const sectionTabs = screen.getByRole("tablist", { name: "Sections" });
   await user.click(
     within(sectionTabs).getByRole("tab", { name: "Collection" }),
   );
@@ -358,7 +358,7 @@ test("Botanical identity detail is a cross-collection hub without implied lineag
       href,
     );
   }
-  await user.click(within(sectionTabs).getByRole("tab", { name: "Activity" }));
+  await user.click(within(sectionTabs).getByRole("tab", { name: "Journal" }));
   expect(screen.getByText(/Strong new growth\./)).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Courtyard maple" })).toHaveAttribute(
     "href",
@@ -478,14 +478,14 @@ test("A Botanical identity tab deep link restores the selected collection view",
   render(<App />);
 
   const sectionTabs = await screen.findByRole("tablist", {
-    name: "Record sections",
+    name: "Sections",
   });
   expect(
-    within(sectionTabs).getByRole("tab", { name: "Activity" }),
+    within(sectionTabs).getByRole("tab", { name: "Journal" }),
   ).toHaveAttribute("aria-selected", "true");
   expect(
     await screen.findByText(
-      "No events belong to plants or plant groups with this identity.",
+      "No Journal entries belong to plants or plant groups with this identity.",
     ),
   ).toBeInTheDocument();
 });
@@ -651,7 +651,7 @@ test("Botanical identity edit and guarded deletion stay explicit", async () => {
     screen.getByRole("menuitem", { name: "Delete botanical identity" }),
   );
   expect(screen.getByRole("dialog")).toHaveTextContent(
-    "Collection records are never cascaded",
+    "Collection items are never cascaded",
   );
   await user.click(
     within(screen.getByRole("dialog")).getByRole("button", {
@@ -660,7 +660,7 @@ test("Botanical identity edit and guarded deletion stay explicit", async () => {
   );
   expect(
     await screen.findByText(
-      "This botanical identity has collection records, a cover image, or retained native-range source evidence and cannot be deleted.",
+      "This botanical identity has collection items, a cover image, or retained native-range source evidence and cannot be deleted.",
     ),
   ).toHaveAttribute("role", "alert");
 

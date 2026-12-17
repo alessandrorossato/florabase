@@ -1497,12 +1497,7 @@ export function OrderScreen({
                                   <strong>{orderPrice(order)}</strong>
                                   <small>
                                     {t("orderScreen.seed", {
-                                      seed_lot_count: String(
-                                        order.seed_lot_count,
-                                      ),
-                                      value: t("orderScreen.lots", {
-                                        count: order.seed_lot_count,
-                                      }),
+                                      seed_lot_count: order.seed_lot_count,
                                     })}
                                   </small>
                                 </>

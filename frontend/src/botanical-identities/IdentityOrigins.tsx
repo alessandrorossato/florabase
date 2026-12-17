@@ -98,7 +98,7 @@ export function IdentityOrigins({
             >
               {t("identityOrigins.linkedRecords", {
                 name: s.name,
-                length: String(s.records.length),
+                length: s.records.length,
               })}
             </button>
           </li>

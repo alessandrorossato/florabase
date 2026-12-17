@@ -432,7 +432,7 @@ test("lot details save corrections with the version of the displayed lot", async
 
 test.each([
   ["#/cuttings", "No material lots yet. Take or add cuttings to get started."],
-  ["#/cuttings?q=basil", "No cutting records match these filters."],
+  ["#/cuttings?q=basil", "No cuttings match these filters."],
 ])(
   "Cuttings distinguishes a new collection from empty search results (%s)",
   async (hash, message) => {
@@ -633,9 +633,7 @@ test("MOVE-001 cuttings lots join the shared bulk Move; attempts and inactive lo
   );
   show();
   const user = userEvent.setup();
-  await user.click(
-    await screen.findByRole("button", { name: "Select records" }),
-  );
+  await user.click(await screen.findByRole("button", { name: "Select items" }));
   expect(
     screen.getByRole("checkbox", {
       name: "Select Cuttings lot · Bench cuttings",
@@ -668,7 +666,7 @@ test("MOVE-001 cuttings lots join the shared bulk Move; attempts and inactive lo
   await user.click(screen.getByRole("button", { name: "Rooting attempts" }));
   await screen.findByRole("link", { name: /^Perlite trial/ });
   expect(
-    screen.queryByRole("button", { name: "Select records" }),
+    screen.queryByRole("button", { name: "Select items" }),
   ).not.toBeInTheDocument();
 });
 

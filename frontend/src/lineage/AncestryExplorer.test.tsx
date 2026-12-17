@@ -259,14 +259,14 @@ test("missing, failed and failed-expansion states are explicit and retryable", a
     <AncestryExplorer kind="plant" id="gone" />,
   );
   expect(
-    await screen.findByText("This record was not found."),
+    await screen.findByText("This item was not found."),
   ).toBeInTheDocument();
   unmount();
   // A malformed address is not a retryable failure.
   request.mockRejectedValueOnce(new ApiError(422));
   renderWithAuth(<AncestryExplorer kind="plant" id="not-a-uuid" />);
   expect(
-    await screen.findByText("This record was not found."),
+    await screen.findByText("This item was not found."),
   ).toBeInTheDocument();
   cleanup();
 

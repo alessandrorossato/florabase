@@ -93,7 +93,7 @@ test("UI-POLISH-008 R4 Maps renders local map immediately on mount with zero rem
   // Local origins map renders immediately without clicking an Inspect button.
   expect(await screen.findByText("Origin view mounted")).toBeVisible();
   expect(
-    await screen.findByText("0 mapped sites · 0 direct record links"),
+    await screen.findByText("0 mapped sites · 0 direct item links"),
   ).toBeVisible();
   expect(refreshOccurrenceDensityGrid).not.toHaveBeenCalled();
   expect(getOccurrenceDensityGrid).not.toHaveBeenCalled();
@@ -185,7 +185,7 @@ test("summary uses only saved occurrence evidence and exact direct provenance me
   const user = userEvent.setup();
   render(mapsElement({ identity, csrfToken: "csrf", onEditRange: vi.fn() }));
   expect(
-    await screen.findByText("1 mapped site · 1 direct record links"),
+    await screen.findByText("1 mapped site · 1 direct item link"),
   ).toBeVisible();
   expect(getOccurrenceDensityGrid).toHaveBeenCalledWith(
     "identity",

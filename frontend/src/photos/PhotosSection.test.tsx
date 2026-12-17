@@ -234,17 +234,17 @@ test.each([false, true])(
     expect(within(refreshedCard).getByText("Primary")).toBeVisible();
     await user.click(
       within(refreshedCard).getByRole("button", {
-        name: "Unlink from this record",
+        name: "Unlink from this item",
       }),
     );
     const removal = screen.getByRole("dialog", {
       name: "Unlink external image reference?",
     });
     expect(removal).toHaveTextContent(
-      /media asset, other record links, and identity cover references remain/i,
+      /media asset, other item links, and identity cover references remain/i,
     );
     await user.click(
-      within(removal).getByRole("button", { name: "Unlink from this record" }),
+      within(removal).getByRole("button", { name: "Unlink from this item" }),
     );
     await waitFor(() => {
       expect(fetch).toHaveBeenCalledWith(
@@ -261,7 +261,7 @@ test.each([false, true])(
     ).not.toBeInTheDocument();
     if (refreshFails)
       expect(screen.getByRole("alert")).toHaveTextContent(
-        "Media was unlinked, but Photos could not be refreshed.",
+        "Media was unlinked, but photos could not be refreshed.",
       );
   },
 );
@@ -522,7 +522,7 @@ test("compact attached media retains primary, metadata, details and explicit unl
     screen.getByRole("button", { name: "Actions for Flowering specimen" }),
   );
   await user.click(
-    screen.getByRole("button", { name: "Unlink from this record" }),
+    screen.getByRole("button", { name: "Unlink from this item" }),
   );
   const removal = screen.getByRole("dialog", {
     name: "Unlink external image reference?",

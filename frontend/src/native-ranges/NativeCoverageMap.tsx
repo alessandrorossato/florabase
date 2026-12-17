@@ -680,7 +680,7 @@ export function NativeCoverageMap({
             <section>
               <h4>
                 {t("nativeCoverageMap.mapBoundaryUnavailableTerritories", {
-                  length: String(unavailable.length),
+                  length: unavailable.length,
                 })}
               </h4>
               <ul>
@@ -689,7 +689,7 @@ export function NativeCoverageMap({
                     {t("nativeCoverageMap.identities", {
                       name: unit.name,
                       source_code: unit.source_code,
-                      identity_count: String(unit.identity_count),
+                      identity_count: unit.identity_count,
                     })}
                   </li>
                 ))}

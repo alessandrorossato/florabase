@@ -180,7 +180,7 @@ describe("Harvest directory and detail", () => {
       await screen.findByRole("heading", { name: harvest.display_title }),
     ).toBeVisible();
     expect(
-      screen.getByRole("link", { name: /View owned harvest Event/ }),
+      screen.getByRole("link", { name: /View owned harvest entry/ }),
     ).toHaveAttribute("href", "#/plants/plant-1?tab=events&event=event-1");
     expect(screen.getByText("Picked ripe fruit")).toBeVisible();
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
@@ -468,11 +468,11 @@ it("filters exact source identity across Plants and groups and composes search/m
     }),
   ).not.toBeInTheDocument();
   expect(screen.getByLabelText("Directory results")).toHaveTextContent(
-    /1–2 of 2 records/,
+    /1–2 of 2 items/,
   );
   await selectDirectoryFilter(user, "Material", "seed");
   expect(screen.getByLabelText("Directory results")).toHaveTextContent(
-    /1–1 of 1 record/,
+    /1–1 of 1 item/,
   );
   await selectDirectoryFilter(user, "Source type", "plant");
   expect(screen.getByText("No Harvests match these filters.")).toBeVisible();
@@ -481,7 +481,7 @@ it("filters exact source identity across Plants and groups and composes search/m
   expect(screen.getByText("No Harvests match these filters.")).toBeVisible();
   await user.clear(screen.getByLabelText("Search Harvests"));
   expect(screen.getByLabelText("Directory results")).toHaveTextContent(
-    /1–1 of 1 record/,
+    /1–1 of 1 item/,
   );
   await user.click(screen.getByRole("button", { name: /^Filters/ }));
   await user.click(
@@ -693,7 +693,7 @@ it("Harvest deletion opens on Cancel and retains pending and failed confirmation
   await user.click(screen.getByRole("menuitem", { name: "Delete harvest" }));
   dialog = screen.getByRole("dialog", { name: "Delete harvest" });
   const confirm = within(dialog).getByRole("button", {
-    name: "Delete harvest and Event",
+    name: "Delete harvest and Journal entry",
   });
   expect(confirm).toHaveClass("button--danger");
   await user.click(confirm);
@@ -766,7 +766,7 @@ it("Harvest fallback image is labelled with its actual owner", async () => {
       })
     ).getAttribute("src"),
   ).toMatch(/^blob:/);
-  expect(primary.getByText("Record primary photo")).toBeVisible();
+  expect(primary.getByText("Primary photo")).toBeVisible();
   expect(globalThis.fetch).toHaveBeenCalledWith(
     "/harvest.jpg",
     expect.objectContaining({ credentials: "same-origin" }),

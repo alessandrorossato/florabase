@@ -221,8 +221,8 @@ export function IdentityLineage({ identityId }: { identityId: string }) {
       {graph.truncated && (
         <p className="notice" role="note">
           {t("identityLineage.showingTheFirstOfRecords", {
-            limit: String(graph.limit),
-            total: String(graph.total),
+            limit: graph.limit,
+            total: graph.total,
           })}
         </p>
       )}

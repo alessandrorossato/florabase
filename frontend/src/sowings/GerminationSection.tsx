@@ -305,7 +305,7 @@ export function GerminationSection({
                 })}
             {summary.days_to_first_germination !== null
               ? ` · ${t("germinationSection.firstAfterDays", {
-                  days: String(summary.days_to_first_germination),
+                  days: summary.days_to_first_germination,
                 })}`
               : ""}
             {summary.last_observation_on

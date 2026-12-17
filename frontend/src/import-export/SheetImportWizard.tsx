@@ -455,11 +455,8 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
               </div>
               <p role="status">
                 {t("sheetImportWizard.dataColumns", {
-                  row_count: String(inspect.row_count),
-                  value: t("sheetImportWizard.rowsCount", {
-                    count: inspect.row_count,
-                  }),
-                  length: String(inspect.columns.length),
+                  row_count: inspect.row_count,
+                  length: inspect.columns.length,
                   join: inspect.columns
                     .map((column) => column.header)
                     .join(", "),
@@ -647,15 +644,9 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
               {t("sheetImportWizard.importWillCreateIdentitiesLocations", {
                 ready: String(preview.response.ready),
                 value: pluralLabels[recordType],
-                will_create_identities: String(
-                  preview.response.will_create_identities,
-                ),
-                will_create_locations: String(
-                  preview.response.will_create_locations,
-                ),
-                will_create_suppliers: String(
-                  preview.response.will_create_suppliers,
-                ),
+                will_create_identities: preview.response.will_create_identities,
+                will_create_locations: preview.response.will_create_locations,
+                will_create_suppliers: preview.response.will_create_suppliers,
               })}
             </p>
           ) : (
@@ -670,9 +661,9 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
             {t("sheetImportWizard.createdIdentitiesLocationsAndSuppliers", {
               records_created: String(result.records_created),
               value: pluralLabels[recordType],
-              identities_created: String(result.identities_created),
-              locations_created: String(result.locations_created),
-              suppliers_created: String(result.suppliers_created),
+              identities_created: result.identities_created,
+              locations_created: result.locations_created,
+              suppliers_created: result.suppliers_created,
             })}
           </p>
           <ul className="sheet-import__created">

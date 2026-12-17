@@ -4425,10 +4425,9 @@ export function PlantScreen({
                                       {t(
                                         "plantScreen.observationSWillRemainOn",
                                         {
-                                          length: String(
+                                          length:
                                             reintegration.eligibility
                                               .retained_observations.length,
-                                          ),
                                         },
                                       )}
                                     </p>

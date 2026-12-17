@@ -248,7 +248,7 @@ describe("FieldCaptureScreen", () => {
       undefined,
       expect.any(AbortSignal),
     );
-    expect(screen.getByRole("link", { name: /open record/i })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /open item/i })).toHaveAttribute(
       "href",
       "#/seed-lots/lot-001",
     );
@@ -357,7 +357,7 @@ describe("FieldCaptureScreen", () => {
       await screen.findByText(/this capture may already be saved/i),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: /open recent records/i }),
+      screen.getByRole("link", { name: /open recent items/i }),
     ).toHaveAttribute("href", "#/seeds");
 
     const [, firstKey] = vi.mocked(createFieldCapture).mock.calls[0];
@@ -378,7 +378,7 @@ describe("FieldCaptureScreen", () => {
     [
       410,
       "capture_record_gone",
-      /saved record was deleted before the photo arrived/i,
+      /saved item was deleted before the photo arrived/i,
     ],
     [409, "capture_photo_conflict", /different photo is already attached/i],
   ])(

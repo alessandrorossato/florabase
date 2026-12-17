@@ -239,7 +239,7 @@ test("unsupported territory remains selectable textually and limits stay accessi
   ).toBeVisible();
   await user.click(screen.getByRole("button", { name: /About this map/ }));
   expect(screen.getByRole("dialog")).toHaveTextContent(
-    "Map boundary unavailable · 1 territories",
+    "Map boundary unavailable · 1 territory",
   );
   expect(screen.getByRole("dialog")).toHaveTextContent(
     "Custom places never inherit",

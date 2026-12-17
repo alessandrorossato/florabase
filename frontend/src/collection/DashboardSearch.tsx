@@ -638,10 +638,7 @@ export function useDashboardSearch() {
               {!error && response && response.total > 0 && (
                 <p role="status">
                   {t("dashboardSearch.matching", {
-                    total: String(response.total),
-                    value: t("dashboardSearch.records", {
-                      count: response.total,
-                    }),
+                    total: response.total,
                   })}
                 </p>
               )}

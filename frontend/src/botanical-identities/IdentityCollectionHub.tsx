@@ -106,7 +106,7 @@ export function IdentityCollectionHub({
         id: r.id,
         label: r.display_title,
         detail: t("identityCollectionHub.materialLines", {
-          length: String(r.items.length),
+          length: r.items.length,
         }),
         href: `#/harvests/${r.id}`,
       })),

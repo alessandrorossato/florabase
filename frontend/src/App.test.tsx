@@ -2068,7 +2068,7 @@ test("supplier hub links direct material, identity context, counts, dates, and h
     await screen.findByRole("heading", { name: supplier.name }),
   ).toBeInTheDocument();
   expect(screen.getByLabelText("Current Supplier state")).toHaveTextContent(
-    "Direct records4",
+    "Direct items4",
   );
   expect(
     screen.getByRole("heading", { name: "Recent acquisitions" }),
@@ -2588,7 +2588,7 @@ test("location rename reparent retire and reactivate use hierarchy-aware control
   await user.click(screen.getByRole("button", { name: "Actions" }));
   await user.click(screen.getByRole("menuitem", { name: "Retire location" }));
   expect(
-    await screen.findByText(/remains available for historical records/i),
+    await screen.findByText(/remains available for historical items/i),
   ).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Actions" }));
   await user.click(
@@ -2596,7 +2596,7 @@ test("location rename reparent retire and reactivate use hierarchy-aware control
   );
   await waitFor(() => {
     expect(
-      screen.queryByText(/remains available for historical records/i),
+      screen.queryByText(/remains available for historical items/i),
     ).not.toBeInTheDocument();
   });
 });
@@ -3224,7 +3224,7 @@ test("Botanical identity editor keeps name and profile drafts across its separat
     screen.queryByRole("button", { name: "Next" }),
   ).not.toBeInTheDocument();
   expect(
-    screen.queryByRole("tablist", { name: "Record sections" }),
+    screen.queryByRole("tablist", { name: "Sections" }),
   ).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Close" }));
   await answerDiscard(user, "keep");
@@ -3236,9 +3236,9 @@ test("Botanical identity editor keeps name and profile drafts across its separat
   expect(
     screen.queryByRole("tablist", { name: "Botanical identity edit sections" }),
   ).not.toBeInTheDocument();
-  expect(
-    screen.getByRole("tablist", { name: "Record sections" }),
-  ).not.toHaveAttribute("inert");
+  expect(screen.getByRole("tablist", { name: "Sections" })).not.toHaveAttribute(
+    "inert",
+  );
 });
 
 test.each([
@@ -3324,7 +3324,7 @@ test("Location empty usage avoids repeated zeroes in directory and preview, deta
   });
   const user = await openLocations();
   const row = await screen.findByRole("link", { name: /^House/ });
-  expect(within(row).getByText("No collection records")).toBeInTheDocument();
+  expect(within(row).getByText("No collection items")).toBeInTheDocument();
   await user.click(row);
   await user.click(await screen.findByRole("tab", { name: "Contents" }));
   await screen.findByRole("table");
@@ -4015,7 +4015,7 @@ test.each([
   {
     route: "plants",
     toolbar: "Plants",
-    labels: ["Botanical identity", "Lifecycle", "Record type"],
+    labels: ["Botanical identity", "Lifecycle", "Type"],
   },
   {
     route: "harvests",
@@ -4080,7 +4080,7 @@ test("Location state defaults to Active, composes with search/scope and keeps re
     throw new Error(`unexpected request: ${path}`);
   });
   const user = await openLocations();
-  expect(await screen.findByText("3 records")).toBeVisible();
+  expect(await screen.findByText("3 items")).toBeVisible();
   expect(
     screen.getByRole("button", { name: "Remove state filter" }),
   ).toHaveTextContent("State: Active");
@@ -4105,7 +4105,7 @@ test("Location state defaults to Active, composes with search/scope and keeps re
   expect(row).toHaveTextContent("Retired");
   expect(screen.getByRole("link", { name: /^House/ })).toBeVisible();
   await user.type(screen.getByLabelText("Search locations"), "Seed");
-  expect(screen.getByText("1 record")).toBeVisible();
+  expect(screen.getByText("1 item")).toBeVisible();
   await selectDirectoryFilter(user, "Usage scope", "sowings");
   expect(
     screen.getByText("No locations match this search and scope."),
@@ -4406,7 +4406,7 @@ test("identity edit opens a contextual native workspace, saves without losing an
   await waitFor(() => {
     expect(trigger).toHaveFocus();
   });
-  const sectionTabs = screen.getByRole("tablist", { name: "Record sections" });
+  const sectionTabs = screen.getByRole("tablist", { name: "Sections" });
   expect(
     within(sectionTabs).getByRole("tab", { name: "Collection" }),
   ).toHaveAttribute("aria-selected", "true");
@@ -4501,7 +4501,7 @@ test("identity delete lives last in Actions menu, requires confirmation, and rep
     }),
   );
   await screen.findByText(
-    /has collection records, a cover image, or retained native-range source evidence/,
+    /has collection items, a cover image, or retained native-range source evidence/,
   );
   expect(writes).toEqual(["delete"]);
 });
@@ -4542,15 +4542,17 @@ test.each(["seeds", "sowings", "plants", "harvests", "events"])(
     await screen.findByRole("button", { name: "Actions" });
     if (tab === "events") {
       expect(
-        screen.getByRole("tab", { name: "Activity", selected: true }),
+        screen.getByRole("tab", { name: "Journal", selected: true }),
       ).toBeVisible();
-      await screen.findByText(/No events belong to plants or plant groups/);
+      await screen.findByText(
+        /No Journal entries belong to plants or plant groups/,
+      );
     } else {
       expect(
         screen.getByRole("tab", { name: "Collection", selected: true }),
       ).toBeVisible();
       expect(
-        await screen.findByText("No matching collection records."),
+        await screen.findByText("No matching collection items."),
       ).toBeVisible();
       expect(
         screen.getByRole("link", { name: "Open in directory" }),
@@ -4601,7 +4603,7 @@ test.each([
   ["sowings", "Collection"],
   ["plants", "Collection"],
   ["harvests", "Collection"],
-  ["events", "Activity"],
+  ["events", "Journal"],
   ["profile", "Reference"],
   ["source", "Reference"],
   ["native-range", "Maps"],
@@ -4612,8 +4614,8 @@ test.each([
   ["maps", "Maps"],
   ["media", "Photos"],
   ["photos", "Photos"],
-  ["history", "Activity"],
-  ["activity", "Activity"],
+  ["history", "Journal"],
+  ["activity", "Journal"],
 ])(
   "identity section URL %s resolves to %s without changing the legacy address",
   async (route, selected) => {
@@ -4622,7 +4624,7 @@ test.each([
     identityVisualFixture();
     const view = render(<App />);
     const main = await screen.findByRole("tablist", {
-      name: "Record sections",
+      name: "Sections",
     });
     expect(
       within(main)
@@ -4672,7 +4674,7 @@ test("identity section keyboard navigation uses roving focus and replaceState hi
   expect(replaceSpy).toHaveBeenCalledWith(null, "", activityHash);
   expect(pushSpy).not.toHaveBeenCalled();
   expect(
-    await screen.findByRole("tab", { name: "Activity", selected: true }),
+    await screen.findByRole("tab", { name: "Journal", selected: true }),
   ).toHaveFocus();
   await user.keyboard("{Home}");
   await waitFor(() => {

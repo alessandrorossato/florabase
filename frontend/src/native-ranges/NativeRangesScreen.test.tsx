@@ -1083,7 +1083,7 @@ test("Explore all inspector uses full scoped collection while Compare passes onl
   });
   expect(
     await screen.findByText(
-      /Brazil: drawing coverage only · broad record: South America/,
+      /Brazil: drawing coverage only · broad entry: South America/,
     ),
   ).toBeVisible();
   await user.click(within(map).getByRole("button", { name: /Argentina/ }));

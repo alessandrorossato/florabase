@@ -136,6 +136,7 @@ recommendation and await an explicit ruling.
 | FN-03 | Watering and feeding Journal kinds | Delivered with `CARE-BULK-001` (migration `20261125_0049_event_care_kinds.py`; evidence in [`care-bulk-001.md`](evidence/care-bulk-001.md)) |
 | FN-04 | Searchable pickers for large reference lists | |
 | UI-POLISH-009 | Production feedback and UI audit quick wins: link rows, Edit in a dialog from the detail page, no native confirm dialogs, empty states with actions, list default for Plants and Identities, picker, dialog, popover and layout polish | Registered 2026-12-14 (proposed `best-effort`; three UI slices, no migration) |
+| UX-COPY-001 | Copy sweep: "record" only as a verb, one name per concept (Journal entry), ICU plurals and catalogued workspace-home units, matching tab labels and headings, no stray separators; no migration | Registered 2026-12-15 (proposed `best-effort`; catalogue sweep + guard test, no migration) |
 | UI-TOKENS-001 | Resolve undeclared CSS custom properties to semantic tokens, fix Field capture dark-theme contrast, and add a guard test | Registered 2026-12-13 (proposed `best-effort`) |
 | MAPS-DISTRIBUTION-002 | Saved regional GBIF density grid per taxon replacing the raster tile proxy and cache | Registered 2026-12-14 (proposed `best-effort`); [ADR 0025](../decisions/0025-species-distribution-density-grid.md) |
 | FN-07 | PWA installation verified on physical devices | Otherwise labelled experimental |

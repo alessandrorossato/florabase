@@ -72,9 +72,7 @@ export function OriginBreakdown({
           }}
         />
       </label>
-      <p role="status">
-        {t("originBreakdown.count", { kind, count: String(count) })}
-      </p>
+      <p role="status">{t("originBreakdown.count", { kind, count })}</p>
       {kind === "records" ? (
         <OriginRecords key={query} records={records} />
       ) : (
@@ -89,7 +87,7 @@ export function OriginBreakdown({
                   </a>
                   <span>
                     {t("originBreakdown.directlyLinkedRecords", {
-                      length: String(item.records.length),
+                      length: item.records.length,
                     })}
                   </span>
                 </li>
@@ -110,7 +108,7 @@ export function OriginBreakdown({
                     </span>
                     <small>
                       {t("originBreakdown.totalDirectlyLinkedRecords", {
-                        total: String(item.usage.total),
+                        total: item.usage.total,
                       })}
                     </small>
                   </button>

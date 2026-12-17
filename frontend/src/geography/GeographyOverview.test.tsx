@@ -127,7 +127,7 @@ test("overview reads local evidence only and links exact identities, sites and s
     `#/geography/native-ranges?mode=species&identity=${identity}`,
   );
   await userEvent.click(
-    await screen.findByText("Linked sites and source records"),
+    await screen.findByText("Linked sites and source items"),
   );
   expect(await screen.findByRole("link", { name: site.name })).toHaveAttribute(
     "href",
@@ -181,7 +181,7 @@ test("a failed summary does not hide successful evidence or navigation and can r
   const fetch = localEvidence({ failNative: true });
   renderOverview();
   await screen.findByRole("alert");
-  await user.click(await screen.findByText("Linked sites and source records"));
+  await user.click(await screen.findByText("Linked sites and source items"));
   expect(
     await screen.findByRole("link", { name: site.name }),
   ).toBeInTheDocument();
@@ -218,7 +218,7 @@ test("coordinate-less sites report the missing record contract without a map req
   renderSiteSource(siteId, false);
   expect(
     screen.getByText(
-      /Exact record links are currently available only for sites with coordinates/,
+      /Exact item links are currently available only for sites with coordinates/,
     ),
   ).toBeInTheDocument();
   expect(fetch).not.toHaveBeenCalled();
@@ -232,11 +232,9 @@ test("source-record failure is retryable and does not substitute records from an
     .mockResolvedValue(json({ sites: [{ ...site, id: "another-site" }] }));
   renderSiteSource(siteId, true);
   await screen.findByRole("alert");
-  await user.click(
-    screen.getByRole("button", { name: "Retry source records" }),
-  );
+  await user.click(screen.getByRole("button", { name: "Retry source items" }));
   await screen.findByText(
-    "No directly linked source records in Collection origins.",
+    "No directly linked source items in Collection origins.",
   );
   expect(
     screen.queryByRole("link", { name: "Original packet" }),

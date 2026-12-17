@@ -416,7 +416,7 @@ describe("FIELD-OUTBOX-001 UI flows", () => {
 
     expect(
       await screen.findByText(
-        "The record already exists; you can only replace or remove the photo.",
+        "The item already exists; you can only replace or remove the photo.",
       ),
     ).toBeInTheDocument();
     expect(screen.getByLabelText(/take or choose photo/i)).toBeInTheDocument();

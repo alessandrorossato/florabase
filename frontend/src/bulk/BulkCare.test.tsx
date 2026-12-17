@@ -84,7 +84,7 @@ test("BulkToolbar shows Log care only when every selected item is a Plant or Pla
     { kind: "seed_lot", id: "s-1", label: "Seed lot 1", eligible: true },
   ];
   render(<SelectionHarness choices={mixedChoices} />);
-  await user.click(screen.getByRole("button", { name: "Select records" }));
+  await user.click(screen.getByRole("button", { name: "Select items" }));
 
   // Select 1 plant + 1 plant group -> Log care is visible.
   await user.click(screen.getByRole("checkbox", { name: "Select Hoya 1" }));
@@ -155,7 +155,7 @@ test("selection bulk care flow previews, logs, and undoes (with partial edit kep
     { kind: "plant_group", id: "g-1", label: "Tray 1", eligible: true },
   ];
   render(<SelectionHarness choices={choices} />);
-  await user.click(screen.getByRole("button", { name: "Select records" }));
+  await user.click(screen.getByRole("button", { name: "Select items" }));
   await user.click(screen.getByRole("button", { name: "Select visible" }));
   await user.click(screen.getByRole("button", { name: "Bulk actions" }));
   await user.click(screen.getByRole("button", { name: "Log care…" }));
