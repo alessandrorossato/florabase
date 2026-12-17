@@ -75,7 +75,7 @@ export function ratchetProblems(baseline, current) {
     for (const entry of up) lines.push(`  + ${entry}`);
   }
   if (added.length > 0) {
-    lines.push("New baseline files or rules (fix them or run --update):");
+    lines.push("New baseline files or rules (fix them):");
     for (const entry of added) lines.push(`  + ${entry}`);
   }
   if (down.length > 0) {

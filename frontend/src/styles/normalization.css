@@ -859,19 +859,25 @@ textarea:disabled {
   white-space: normal;
   text-align: center;
 }
-.segmented-control button[aria-pressed="true"] {
+.segmented-control
+  button:is([aria-pressed="true"], [role="radio"][aria-checked="true"]) {
   background: var(--primary);
   color: var(--on-primary);
   border: 1px solid var(--primary);
   font-weight: 600;
 }
-.segmented-control button[aria-pressed="false"] {
+.segmented-control
+  button:is([aria-pressed="false"], [role="radio"][aria-checked="false"]) {
   color: var(--text);
   background: transparent;
   border: 1px solid transparent;
   box-shadow: none;
   font-weight: 500;
 }
-.segmented-control button[aria-pressed="false"]:hover:not(:disabled) {
+.segmented-control
+  button:is(
+    [aria-pressed="false"],
+    [role="radio"][aria-checked="false"]
+  ):hover:not(:disabled) {
   background: var(--surface-hover);
 }
