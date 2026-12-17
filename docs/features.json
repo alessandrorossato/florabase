@@ -3710,6 +3710,24 @@
       "status": "implemented"
     },
     {
+      "id": "UI-GUARDRAILS-001",
+      "category": "ui",
+      "description": "UI guardrails batch 17g: stylelint ratchet for colour, fallback, !important and z-index rules; 44px compact touch targets; Theme page and shared System/Light/Dark control; native-range map name, Lineage italic titles, neutral Abandoned tone and Import/Export loading polish; no migration",
+      "acceptance_criteria": [
+        "`pnpm lint` runs a stylelint ratchet over `frontend/src/**/*.css` (tokens excluded) that rejects hex, named, rgb() and hsl() colour literals, literal var(--token, literal) fallbacks, !important and raw z-index values; new or increased violations fail, decreases require lowering `frontend/stylelint-baseline.json`, and a Vitest test covers the comparison and fallback parser",
+        "At <=48rem the server error notice, identity sub-tabs, detail activity chips, taxonomy tree/footer actions, demo notices/tour controls and other named controls keep at least the 44px `--control-height-touch` target",
+        "The Theme page shows one heading with the Colour palette and Light or dark legends and no Selected badge; the rail/More sheet and Settings share one accessible System/Light/Dark segmented control that persists the browser preference without changing the palette and keeps tests in both places",
+        "The native-range map SVG exposes an accessible image name from a new nativeRanges catalog key; Lineage page titles use `.scientific-name` italics; Abandoned renders as neutral/muted rather than danger in workspace records and its test; Import/Export no longer shows a long dimmed control state",
+        "Taxonomy Branches is reachable at 360px and 1440px and the Plants list shows at least ten rows above the fold at 1280x800 (CSS-only fix if the gap is small, otherwise reported); screenshots at 360/1440 light/dark cover Theme, rail control, server error, identity sub-tabs, lineage title, an Abandoned badge and Import/Export after load",
+        "`make check`, focused frontend tests, touched integration tests and `git diff --check` pass; canonical FULL verification and operator delivery remain pending"
+      ],
+      "dependencies": [
+        "UI-TOKENS-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "PROD-FIX-001",
       "category": "ux",
       "description": "Quick fixes from production use on beta.13 (2026-12-12 feedback P1-P6): provenance sites entered in degrees/minutes/seconds save, the taxonomy review and Confirm stay in view, the Species distribution map survives closed GBIF connections and stays inside one world, New supplier shows only its form, an unknown seed lot date takes the Order date by default, and the identity cover dialog is clearer; no migration",

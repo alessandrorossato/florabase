@@ -534,7 +534,7 @@ test("restores an existing session and recovers CSRF without a password", async 
   ).toBeInTheDocument();
   const footer = sidebar.querySelector(".wb-panel__footer");
   expect(footer).toContainElement(
-    within(sidebar).getByRole("button", { name: /Appearance:/ }),
+    within(sidebar).getByRole("radiogroup", { name: "Appearance" }),
   );
   expect(footer).toContainElement(
     within(sidebar).getByRole("button", { name: "Sign out" }),

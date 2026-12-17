@@ -17,7 +17,7 @@
   position: fixed;
   inset-inline: var(--space-3);
   inset-block-end: calc(var(--wb-obscured-bottom, 0px) + var(--space-3));
-  z-index: 30;
+  z-index: var(--z-sheet);
   display: grid;
   gap: var(--space-2);
   padding: var(--space-3);

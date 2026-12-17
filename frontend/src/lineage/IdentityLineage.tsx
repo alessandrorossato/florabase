@@ -205,6 +205,7 @@ export function IdentityLineage({ identityId }: { identityId: string }) {
         eyebrow=""
         title={identity.display_label}
         titleId={titleId}
+        titleClassName="scientific-name"
         description={t("identityLineage.everyRecordOfThisIdentity")}
         actions={
           <a

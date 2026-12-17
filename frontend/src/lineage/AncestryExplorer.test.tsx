@@ -91,9 +91,13 @@ test("the recorded chain reads oldest first with origin, generations, evidence a
     "/api/v1/lineage/plant/Second-generation plant?limit=25",
     expect.objectContaining({ capability: auth.capability }),
   );
-  expect(
-    screen.getByRole("heading", { level: 1, name: "Second-generation plant" }),
-  ).toBeInTheDocument();
+  const title = screen.getByRole("heading", {
+    level: 1,
+    name: "Second-generation plant",
+  });
+  expect(title.querySelector(".scientific-name")).toHaveTextContent(
+    "Second-generation plant",
+  );
   expect(
     screen.getByText(/Purchased\. Independently acquired/),
   ).toBeInTheDocument();

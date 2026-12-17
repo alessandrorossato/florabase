@@ -476,7 +476,7 @@
   min-block-size: var(--control-height-compact);
   box-sizing: border-box;
 }
-.sowings-workspace :is(.lifecycle-badge--failed, .lifecycle-badge--abandoned) {
+.sowings-workspace .lifecycle-badge--failed {
   color: var(--danger);
   background: var(--danger-subtle);
 }

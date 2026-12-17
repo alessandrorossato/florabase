@@ -243,8 +243,10 @@ export function NativeCoverageMap({
             />
             <svg
               viewBox={data.viewBox}
-              role="group"
-              aria-labelledby={`${id}-title`}
+              role="img"
+              aria-label={t("nativeCoverageMap.nativeRangeMapGraphic", {
+                title,
+              })}
               aria-describedby={`${id}-desc`}
             >
               <title id={`${id}-title`}>{title}</title>

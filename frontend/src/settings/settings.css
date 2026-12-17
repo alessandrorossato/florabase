@@ -121,9 +121,9 @@
   margin: 0;
   flex: none;
 }
-.appearance-selected {
-  font: var(--type-small);
-  color: var(--primary);
+.appearance-settings .appearance-mode-control {
+  width: max-content;
+  max-width: 100%;
 }
 .appearance-preview {
   display: flex;

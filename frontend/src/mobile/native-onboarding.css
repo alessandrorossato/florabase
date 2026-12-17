@@ -76,7 +76,7 @@
   );
   inset-inline-start: max(var(--space-4, 1rem), env(safe-area-inset-left));
   inset-inline-end: max(var(--space-4, 1rem), env(safe-area-inset-right));
-  z-index: 1000;
+  z-index: var(--z-notice);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -107,7 +107,7 @@
 .native-image-viewer {
   position: fixed;
   inset: 0;
-  z-index: 1200;
+  z-index: var(--z-image-viewer);
   display: flex;
   flex-direction: column;
   background: #0d1612;
