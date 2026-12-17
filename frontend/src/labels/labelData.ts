@@ -255,9 +255,10 @@ export const labelPreset = labelPresets.medium;
 export const labelsPerPage = labelPreset.columns * labelPreset.rows;
 export const maxLabels = 360;
 export function pickerLabel(record: LabelRecord): string {
+  const context = record.context?.trim() ?? "";
   return [
     record.botanicalName + (record.cultivar ? ` ‘${record.cultivar}’` : ""),
-    record.context ?? labelTypeNames[record.kind],
+    context === "" ? labelTypeNames[record.kind] : context,
   ].join(" · ");
 }
 export function pickerDescription(record: LabelRecord): string {

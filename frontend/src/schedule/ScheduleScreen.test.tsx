@@ -1,3 +1,4 @@
+import { expectHeadingOrder } from "../test/headings";
 import {
   cleanup,
   fireEvent,
@@ -106,6 +107,7 @@ test("active intentions show explicit due day, overdue and Activity purpose", as
   expect(api.listSchedule).toHaveBeenCalledTimes(1);
   expect(screen.getByText("Overdue", { selector: "strong" })).toBeVisible();
   expect(screen.getByRole("heading", { name: "Overdue" })).toBeVisible();
+  expectHeadingOrder();
   expect(
     screen.getByText("Future work planned for your collection."),
   ).toBeVisible();
@@ -151,7 +153,7 @@ test("reschedule uses current version and preserved typed target", async () => {
   fireEvent.change(within(d).getByLabelText("Due date"), {
     target: { value: "2026-11-09" },
   });
-  await screen.findByRole("combobox", { name: "Target record" });
+  await screen.findByRole("combobox", { name: "Target item" });
   await u.click(within(d).getByRole("button", { name: "Save activity" }));
   await waitFor(() => {
     expect(api.writeActivity).toHaveBeenCalledWith(
@@ -166,25 +168,14 @@ test("reschedule uses current version and preserved typed target", async () => {
     );
   });
 });
-test("completion defaults to no Event; explicit recording asks actual date and notes", async () => {
+test("completion defaults to adding a Journal entry for an active plant", async () => {
   const u = userEvent.setup();
   mount();
-  await u.click(await screen.findByRole("button", { name: "Complete" }));
-  expect(
-    screen.getByLabelText("Complete without a Journal Event"),
-  ).toBeChecked();
-  await u.click(screen.getByRole("button", { name: "Complete without Event" }));
-  await waitFor(() => {
-    expect(api.transitionActivity).toHaveBeenCalledWith(
-      expect.objectContaining({ id, version: 1 }),
-      "complete",
-      "csrf",
-      auth.capability,
-      null,
-    );
-  });
-  await u.click(await screen.findByRole("button", { name: "Complete" }));
-  await u.click(screen.getByLabelText("Record what happened in Journal"));
+  await u.click(
+    await screen.findByRole("button", { name: "Complete Repot basil" }),
+  );
+  expect(screen.getByLabelText("Mark done and add to Journal")).toBeChecked();
+  expect(screen.getByLabelText("Mark done only")).not.toBeChecked();
   expect(screen.getByLabelText("Actual occurrence date")).toHaveValue(
     localDay(),
   );
@@ -192,15 +183,15 @@ test("completion defaults to no Event; explicit recording asks actual date and n
     target: { value: "2026-10-08" },
   });
   await u.type(
-    screen.getByLabelText("Event notes"),
+    screen.getByLabelText("Journal entry notes"),
     "Repotted into larger pot",
   );
   await u.click(
-    screen.getByRole("button", { name: "Complete and record Event" }),
+    screen.getByRole("button", { name: "Mark done and add to Journal" }),
   );
   await waitFor(() => {
-    expect(api.transitionActivity).toHaveBeenLastCalledWith(
-      expect.objectContaining({ id }),
+    expect(api.transitionActivity).toHaveBeenCalledWith(
+      expect.objectContaining({ id, version: 1 }),
       "complete",
       "csrf",
       auth.capability,
@@ -213,6 +204,97 @@ test("completion defaults to no Event; explicit recording asks actual date and n
     );
   });
 });
+test("Mark done only still completes the activity without a Journal entry", async () => {
+  const u = userEvent.setup();
+  mount();
+  await u.click(
+    await screen.findByRole("button", { name: "Complete Repot basil" }),
+  );
+  expect(
+    screen.getByText(/adds what happened to Journal by default/),
+  ).toBeVisible();
+  await u.click(screen.getByLabelText("Mark done only"));
+  expect(screen.getByLabelText("Mark done only")).toBeChecked();
+  expect(
+    screen.getByLabelText("Mark done and add to Journal"),
+  ).not.toBeChecked();
+  await u.click(screen.getByRole("button", { name: "Mark done only" }));
+  await waitFor(() => {
+    expect(api.transitionActivity).toHaveBeenCalledWith(
+      expect.objectContaining({ id, version: 1 }),
+      "complete",
+      "csrf",
+      auth.capability,
+      null,
+    );
+  });
+});
+test.each([
+  ["whole-collection", null],
+  ["inactive", { ...target, lifecycle: "transferred" }],
+])(
+  "a %s target completes only and offers no Journal option",
+  async (_label, rowTarget) => {
+    vi.mocked(api.listSchedule).mockResolvedValue(
+      page([item({ target: rowTarget })]),
+    );
+    const u = userEvent.setup();
+    mount();
+    await u.click(
+      await screen.findByRole("button", { name: "Complete Repot basil" }),
+    );
+    expect(
+      screen.queryByLabelText("Mark done and add to Journal"),
+    ).not.toBeInTheDocument();
+    // One outcome: no Journal-by-default intro and no lone radio, only the explanation.
+    expect(
+      screen.queryByText(/adds what happened to Journal by default/),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    expect(screen.getByText(/completes without a Journal entry/)).toBeVisible();
+    await u.click(screen.getByRole("button", { name: "Mark done only" }));
+    await waitFor(() => {
+      expect(api.transitionActivity).toHaveBeenCalledWith(
+        expect.objectContaining({ id, version: 1 }),
+        "complete",
+        "csrf",
+        auth.capability,
+        null,
+      );
+    });
+  },
+);
+test("movement completion cannot submit without its destination", async () => {
+  vi.mocked(api.listSchedule).mockResolvedValue(
+    page([item({ activity_kind: "move", title: "Move basil" })]),
+  );
+  const u = userEvent.setup();
+  mount();
+  await u.click(
+    await screen.findByRole("button", { name: "Complete Move basil" }),
+  );
+  expect(screen.getByLabelText("Mark done and add to Journal")).toBeChecked();
+  expect(
+    screen.getByRole("button", { name: "Mark done and add to Journal" }),
+  ).toBeDisabled();
+  expect(api.transitionActivity).not.toHaveBeenCalled();
+});
+test("every Complete button names its activity", async () => {
+  vi.mocked(api.listSchedule).mockResolvedValue(
+    page([
+      item({ id: `${id}-1`, title: "Water basil" }),
+      item({ id: `${id}-2`, title: "Repot mint" }),
+    ]),
+  );
+  mount();
+  expect(
+    await screen.findByRole("button", { name: "Complete Water basil" }),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "Complete Repot mint" }),
+  ).toBeVisible();
+  expect(screen.getAllByRole("button", { name: /^Complete / })).toHaveLength(2);
+});
 test("cancel confirmation retains planning evidence and sends version", async () => {
   const u = userEvent.setup();
   mount();
@@ -220,7 +302,7 @@ test("cancel confirmation retains planning evidence and sends version", async ()
     await screen.findByRole("button", { name: "Actions for Repot basil" }),
   );
   await u.click(await screen.findByRole("button", { name: "Cancel activity" }));
-  expect(screen.getByText(/planning record will remain/)).toBeVisible();
+  expect(screen.getByText(/remain available under Cancelled/)).toBeVisible();
   await u.click(screen.getByRole("button", { name: "Confirm cancellation" }));
   await waitFor(() => {
     expect(api.transitionActivity).toHaveBeenCalledWith(
@@ -242,7 +324,7 @@ test("stale save preserves entries and offers current server reload", async () =
   await u.click(
     await screen.findByRole("button", { name: "Edit / reschedule" }),
   );
-  await screen.findByRole("combobox", { name: "Target record" });
+  await screen.findByRole("combobox", { name: "Target item" });
   await u.clear(screen.getByLabelText("Title"));
   await u.type(screen.getByLabelText("Title"), "My correction");
   await u.click(screen.getByRole("button", { name: "Save activity" }));
@@ -270,7 +352,7 @@ test("contextual create resolves exact selected target", async () => {
   const d = await screen.findByRole("dialog", { name: "Schedule activity" });
   expect(within(d).getByLabelText("Target type")).toHaveValue("plant");
   expect(
-    await screen.findByRole("combobox", { name: "Target record" }),
+    await screen.findByRole("combobox", { name: "Target item" }),
   ).toHaveValue("Basil");
   expect(api.getTarget).toHaveBeenCalledWith(
     "plant",
@@ -301,7 +383,7 @@ test("completed and cancelled evidence remains inspectable with no write actions
   mount();
   await screen.findByRole("button", { name: "Repot basil" });
   expect(
-    screen.queryByRole("button", { name: "Complete" }),
+    screen.queryByRole("button", { name: "Complete Repot basil" }),
   ).not.toBeInTheDocument();
   expect(screen.getByText("Completed without a Journal entry")).toBeVisible();
 });
@@ -364,11 +446,11 @@ test("date groups and displayed day use the same returned projection across midn
   vi.mocked(api.listSchedule).mockResolvedValue(response);
   mount();
   expect(
-    await screen.findByRole("heading", { name: "Today", level: 3 }),
+    await screen.findByRole("heading", { name: "Today", level: 2 }),
   ).toBeVisible();
   expect(screen.queryByText(/Local day:/)).not.toBeInTheDocument();
   expect(
-    screen.queryByRole("heading", { name: "Overdue", level: 3 }),
+    screen.queryByRole("heading", { name: "Overdue", level: 2 }),
   ).not.toBeInTheDocument();
 });
 
@@ -405,7 +487,7 @@ test("editing a retained inactive target keeps its actual lifecycle label", asyn
   ).not.toBeInTheDocument();
   expect(
     within(screen.getByRole("dialog")).getByRole("combobox", {
-      name: "Target record",
+      name: "Target item",
     }),
   ).toHaveValue("Basil");
 });
@@ -515,6 +597,33 @@ test("overflow is bounded, day drawer reveals every item and keyboard returns fo
   expect(api.listCalendar).toHaveBeenCalledTimes(1);
 });
 
+test("calendar counts use the singular for one activity and the plural for two", async () => {
+  calendarRoute();
+  vi.mocked(api.listCalendar).mockResolvedValue(page([item()]));
+  const first = mount();
+  expect(
+    await screen.findByText("1 planned activity in this month"),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("button", {
+      name: "Thursday, 1 October 2026, 1 planned activity",
+    }),
+  ).toBeInTheDocument();
+  first.unmount();
+  vi.mocked(api.listCalendar).mockResolvedValue(
+    page([item(), item({ id: `${id}-2`, title: "Water basil" })]),
+  );
+  mount();
+  expect(
+    await screen.findByText("2 planned activities in this month"),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("button", {
+      name: "Thursday, 1 October 2026, 2 planned activities",
+    }),
+  ).toBeInTheDocument();
+});
+
 test("selected-date create and day actions reuse versioned Schedule dialogs including conflicts", async () => {
   calendarRoute();
   const user = userEvent.setup();
@@ -550,7 +659,7 @@ test("selected-date create and day actions reuse versioned Schedule dialogs incl
     within(drawer).getByRole("button", { name: "Edit / reschedule" }),
   );
   form = screen.getByRole("dialog", { name: "Edit / reschedule activity" });
-  await within(form).findByRole("combobox", { name: "Target record" });
+  await within(form).findByRole("combobox", { name: "Target item" });
   fireEvent.change(within(form).getByLabelText("Due date"), {
     target: { value: "2026-11-01" },
   });
@@ -569,10 +678,11 @@ test("selected-date create and day actions reuse versioned Schedule dialogs incl
   expect(
     within(drawer).getByRole("button", { name: "Actions for Repot basil" }),
   ).toHaveFocus();
-  await user.click(within(drawer).getByRole("button", { name: "Complete" }));
   await user.click(
-    screen.getByRole("button", { name: "Complete without Event" }),
+    within(drawer).getByRole("button", { name: "Complete Repot basil" }),
   );
+  await user.click(screen.getByLabelText("Mark done only"));
+  await user.click(screen.getByRole("button", { name: "Mark done only" }));
   await waitFor(() => {
     expect(api.transitionActivity).toHaveBeenCalledWith(
       expect.objectContaining({ version: 1 }),
@@ -620,7 +730,7 @@ test("terminal calendar evidence uses explicit state and no completion actions",
     within(drawer).getByText("Cancelled", { selector: "strong" }),
   ).toBeVisible();
   expect(
-    within(drawer).queryByRole("button", { name: "Complete" }),
+    within(drawer).queryByRole("button", { name: "Complete Repot basil" }),
   ).not.toBeInTheDocument();
 });
 
@@ -744,7 +854,7 @@ test("phone day panel is reachable and dismissible from the keyboard alone", asy
     const panel = screen.getByRole("region", {
       name: "Scheduled work, Thursday, 1 October 2026",
     });
-    expect(within(panel).getByRole("heading", { level: 4 })).toHaveFocus();
+    expect(within(panel).getByRole("heading", { level: 3 })).toHaveFocus();
     await user.tab();
     expect(
       within(panel).getByRole("button", { name: "Close day" }),
@@ -883,23 +993,23 @@ test.each([0, 1, 50])(
         target: { value: "plant" },
       },
     );
-    const group = await screen.findByRole("group", { name: "Target record" });
+    const group = await screen.findByRole("group", { name: "Target item" });
     expect(
       await within(group).findByText(
-        `${String(total)} matching ${total === 1 ? "record" : "records"}`,
+        `${String(total)} matching ${total === 1 ? "item" : "items"}`,
       ),
     ).toBeVisible();
     expect(
-      within(group).getByRole("searchbox", { name: "Find collection record" }),
+      within(group).getByRole("searchbox", { name: "Find collection item" }),
     ).toBeVisible();
     expect(
-      within(group).getByRole("combobox", { name: "Target record" }),
+      within(group).getByRole("combobox", { name: "Target item" }),
     ).toBeVisible();
     expect(
-      within(group).queryByRole("navigation", { name: "Target record pages" }),
+      within(group).queryByRole("navigation", { name: "Target item pages" }),
     ).not.toBeInTheDocument();
     expect(
-      within(group).queryByRole("button", { name: "Next records" }),
+      within(group).queryByRole("button", { name: "Next items" }),
     ).not.toBeInTheDocument();
   },
 );
@@ -923,32 +1033,32 @@ test("target pages remain bounded and preserve selection while server search res
       target: { value: "plant" },
     },
   );
-  const group = await screen.findByRole("group", { name: "Target record" });
-  await within(group).findByText("51 matching records");
-  const picker = within(group).getByRole("combobox", { name: "Target record" });
+  const group = await screen.findByRole("group", { name: "Target item" });
+  await within(group).findByText("51 matching items");
+  const picker = within(group).getByRole("combobox", { name: "Target item" });
   await user.click(picker);
   await user.click(
     within(screen.getByRole("dialog")).getByRole("option", { name: "Basil" }),
   );
   const nav = within(group).getByRole("navigation", {
-    name: "Target record pages",
+    name: "Target item pages",
   });
   expect(
-    within(nav).getByRole("button", { name: "Previous records" }),
+    within(nav).getByRole("button", { name: "Previous items" }),
   ).toBeDisabled();
-  await user.click(within(nav).getByRole("button", { name: "Next records" }));
+  await user.click(within(nav).getByRole("button", { name: "Next items" }));
   await within(group).findByText("Page 2");
   const secondNav = within(group).getByRole("navigation", {
-    name: "Target record pages",
+    name: "Target item pages",
   });
   expect(
-    within(secondNav).getByRole("button", { name: "Next records" }),
+    within(secondNav).getByRole("button", { name: "Next items" }),
   ).toBeDisabled();
   expect(
-    within(secondNav).getByRole("button", { name: "Previous records" }),
+    within(secondNav).getByRole("button", { name: "Previous items" }),
   ).toBeEnabled();
   expect(
-    within(group).getByRole("combobox", { name: "Target record" }),
+    within(group).getByRole("combobox", { name: "Target item" }),
   ).toHaveValue("Basil");
   expect(api.listTargets).toHaveBeenLastCalledWith(
     "plant",
@@ -958,7 +1068,7 @@ test("target pages remain bounded and preserve selection while server search res
     expect.any(AbortSignal),
   );
   await user.type(
-    within(group).getByRole("searchbox", { name: "Find collection record" }),
+    within(group).getByRole("searchbox", { name: "Find collection item" }),
     "b",
   );
   await waitFor(() => {
@@ -970,9 +1080,9 @@ test("target pages remain bounded and preserve selection while server search res
       expect.any(AbortSignal),
     );
   });
-  await within(group).findByText("1 matching record");
+  await within(group).findByText("1 matching item");
   expect(
-    within(group).getByRole("combobox", { name: "Target record" }),
+    within(group).getByRole("combobox", { name: "Target item" }),
   ).toHaveValue("Basil");
 });
 
@@ -1363,7 +1473,7 @@ test("row overflow supports outside, Escape, arrows, and focus before versioned 
   expect(trigger).toHaveFocus();
   await user.click(trigger);
   await user.click(screen.getByRole("button", { name: "Edit / reschedule" }));
-  await screen.findByRole("combobox", { name: "Target record" });
+  await screen.findByRole("combobox", { name: "Target item" });
   await user.keyboard("{Escape}");
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(trigger).toHaveFocus();

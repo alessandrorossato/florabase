@@ -81,7 +81,7 @@
 /* The toolbar can consume the entire results scrollport at native browser
    zoom. Keep the whole directory in document flow in short viewports. */
 @media (max-height: 30rem) {
-  main:has(.cuttings-directory),
+  .app-root:has(.cuttings-directory),
   .application-shell:has(.cuttings-directory),
   .application-shell > .app-content:has(.cuttings-directory),
   .app-content .cuttings-directory:has(.ui-directory-records),
@@ -91,7 +91,7 @@
     block-size: auto;
     overflow: visible;
   }
-  main:has(.cuttings-directory),
+  .app-root:has(.cuttings-directory),
   .application-shell:has(.cuttings-directory) {
     min-block-size: 100dvh;
   }

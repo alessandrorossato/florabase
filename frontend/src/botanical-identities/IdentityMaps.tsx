@@ -111,8 +111,7 @@ export function IdentityMaps({
         range:
           range.status === "fulfilled"
             ? t("identityMaps.structuredRecorded", {
-                length: String(range.value.length),
-                value: t("identityMaps.entries", { count: range.value.length }),
+                length: range.value.length,
               })
             : t("identityMaps.nativeRangeAvailabilityCouldNot"),
         hasGbifLink:
@@ -130,11 +129,8 @@ export function IdentityMaps({
         originsCount: sites ? sites.length : null,
         origins: sites
           ? t("identityMaps.mappedDirectRecordLinks", {
-              length: String(sites.length),
-              value: t("identityMaps.sites", { count: sites.length }),
-              reduce: String(
-                sites.reduce((n, site) => n + site.records.length, 0),
-              ),
+              length: sites.length,
+              reduce: sites.reduce((n, site) => n + site.records.length, 0),
             })
           : t("identityMaps.recordedOriginsCouldNotLoad"),
         sites,
@@ -142,11 +138,7 @@ export function IdentityMaps({
           source.status === "fulfilled" && source.value.link
             ? source.value.cache?.summary
               ? t("identityMaps.cacheSummary", {
-                  count: formatNumber(
-                    source.value.cache.summary.eligible_mapped_records,
-                    undefined,
-                    "device",
-                  ),
+                  count: source.value.cache.summary.eligible_mapped_records,
                   state: source.value.cache.stale ? "stale" : "fresh",
                 })
               : t("identityMaps.noSavedOccurrenceEvidence")

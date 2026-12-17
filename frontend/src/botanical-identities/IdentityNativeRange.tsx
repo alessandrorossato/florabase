@@ -120,8 +120,8 @@ export function IdentityNativeRange({ id }: { id: string }) {
           {data.total > data.ranges.length && (
             <p>
               {t("identityNativeRange.showingOfRecordedAreasOpen", {
-                length: String(data.ranges.length),
-                total: String(data.total),
+                length: data.ranges.length,
+                total: data.total,
               })}
             </p>
           )}

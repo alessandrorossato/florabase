@@ -1,0 +1,64 @@
+{
+  "base": "5ecc61c449e656004fb1a609f38c50da26d7b8ca",
+  "bootstrap": "5ecc61c449e656004fb1a609f38c50da26d7b8ca",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-17g2",
+  "reconciliation": {
+    "docs/progress.md": "Add the batch 17g2 integration milestone at the top and point the sources milestone's A line to A's own milestone instead of repeating it.",
+    "docs/release/evidence/wf-04-batch-17g2.md": "Record batch 17g2 sources (three features merged into SHELL-A11Y-001 at source), the image commits, review pointers, conflict handling, the stylelint dev dependency and open items."
+  },
+  "sources": [
+    {
+      "base": "5ecc61c449e656004fb1a609f38c50da26d7b8ca",
+      "branch": "fix/frontend-flaky-17g",
+      "claim": "32114d3792db",
+      "commits": [
+        "0448470548bba234aed06b90e81bfcc2eef8b313",
+        "fe5e7444582a4d735d4f68294839074d79cf386b"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "FRONTEND-FLAKY-17G-1",
+      "merge": "f151e5769110c6c5a86903001ec65b4bddd19876",
+      "resolutions": [],
+      "reviewer": "claude-17g-review",
+      "tip": "fe5e7444582a4d735d4f68294839074d79cf386b",
+      "writer": "claude-flaky-17g"
+    },
+    {
+      "base": "5ecc61c449e656004fb1a609f38c50da26d7b8ca",
+      "branch": "feat/shell-a11y-001",
+      "claim": "9f204f9261f0",
+      "commits": [
+        "334081ec24afce018e21a6afd242efaee72755f8",
+        "a77249d9b1119ed935020c53a0133e4e12d4eeb6",
+        "cf5a410fb5de0ba681349941c03f47157513af9e",
+        "3c327e06d2c73ad48b1f56e1a5798aac3b8c8471",
+        "bb1afca94b19f5661a600204b22333521beee6b6",
+        "c8c333419708e9b0d21b7b85d4f85a7c618780ef",
+        "a79213bf2a66d4b39e81de93ece4e4d3f0052a15",
+        "a8ee66a58937a218b8a9c647678c250111fca26d",
+        "f7789e4a58d5b755da850901e568cc0190e83a55",
+        "11e713abcbacb86a5277c921e8f73a38bf6c0873",
+        "ee6f5649a5f351aa1004b505f9d21e0a57608ae5",
+        "ec3177d6b477c6232056627567d0cd955b7ffe22",
+        "dd5db1af5ebcacfb4b4ee2294060fd016ecff118",
+        "11dc666d252afeda091e9c94cc8dabac4d03697c"
+      ],
+      "evidence": [
+        "docs/progress.md"
+      ],
+      "id": "SHELL-A11Y-001",
+      "merge": "8919201eccdeadf8afdee215d5e61f6dafb616ad",
+      "resolutions": [
+        "docs/progress.md"
+      ],
+      "reviewer": "claude-17g-review",
+      "tip": "11dc666d252afeda091e9c94cc8dabac4d03697c",
+      "writer": "claude-shell-a11y-001"
+    }
+  ],
+  "summary": "Shell accessibility, copy sweep, Schedule Journal, UI guardrails",
+  "version": 1
+}

@@ -167,7 +167,7 @@ describe("TaxonomyRecheckDialog", () => {
     const link = screen.getByRole("link", { name: "Review in Taxonomy" });
     expect(link).toHaveAttribute(
       "href",
-      "#/botanical-identities/019a0000-0000-7000-8000-000000000012?tab=taxonomy",
+      "#/identities/019a0000-0000-7000-8000-000000000012?tab=taxonomy",
     );
 
     // Uncheck "refresh" so only "link" (1 change) is applied

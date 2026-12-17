@@ -290,11 +290,11 @@ test("selective Apply is confirmed, keeps manual ranges and exposes source limit
   ).toBe(false);
   expect(
     screen.getByText(
-      /Add 1 selected ranges. Keep all 1 existing ranges. Remove none./,
+      /Add 1 selected range. Keep the existing range. Remove none./,
     ),
   ).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Confirm Apply" }));
-  await screen.findByText(/Applied 1 additions. Kept 1 existing ranges./);
+  await screen.findByText(/Applied 1 addition. Kept 1 existing range./);
   const call = fetch.mock.calls.find(([url]) =>
     requestUrl(url).endsWith("/apply"),
   );

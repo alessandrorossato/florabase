@@ -843,10 +843,7 @@ export function EventJournal({
                       <details className="event-corrections">
                         <summary>
                           {t("eventJournal.corrected", {
-                            length: String(item.measurement_corrections.length),
-                            value: t("eventJournal.times", {
-                              count: item.measurement_corrections.length,
-                            }),
+                            length: item.measurement_corrections.length,
                           })}
                         </summary>
                         <ol>

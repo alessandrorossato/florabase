@@ -339,7 +339,9 @@ describe("MOBILE-UX-001 slice d phone flows", () => {
 
     await user.click(screen.getByRole("button", { name: "Start select" }));
     await user.click(screen.getByRole("button", { name: "Select visible" }));
-    const logEventBtn = screen.getByRole("button", { name: "Log event (2)" });
+    const logEventBtn = screen.getByRole("button", {
+      name: "Add Journal entry (2)",
+    });
     expect(logEventBtn.closest("[data-phone-action-bar]")).toHaveClass(
       "bulk-phone-bar",
     );

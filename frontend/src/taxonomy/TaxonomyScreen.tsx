@@ -209,10 +209,7 @@ function IdentityReview({
           {t("taxonomyScreen.retained", {
             value: commonName ? `${commonName} · ` : "",
             value2: representation[identity.representation],
-            retained_records: String(identity.retained_records),
-            value3: t("taxonomyScreen.records", {
-              count: identity.retained_records,
-            }),
+            retained_records: identity.retained_records,
           })}
         </p>
       </header>
@@ -451,10 +448,9 @@ function CollectionTree({
               <span>
                 {t("taxonomyScreen.representedPlacedFamilies", {
                   represented: String(data.counts.represented),
-                  length: String(
-                    data.nodes.filter((node) => node.taxon.rank === "family")
-                      .length,
-                  ),
+                  length: data.nodes.filter(
+                    (node) => node.taxon.rank === "family",
+                  ).length,
                 })}
               </span>
             </div>
@@ -1172,7 +1168,7 @@ export function TaxonomyScreen() {
           <>
             <p className="sr-only" role="status">
               {t("taxonomyScreen.representedIdentitiesUnresolvedTaxonomy", {
-                represented: String(data.counts.represented),
+                represented: data.counts.represented,
                 unresolved: String(data.unresolved),
               })}
             </p>

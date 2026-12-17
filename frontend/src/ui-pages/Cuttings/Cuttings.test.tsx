@@ -432,7 +432,7 @@ test("lot details save corrections with the version of the displayed lot", async
 
 test.each([
   ["#/cuttings", "No material lots yet. Take or add cuttings to get started."],
-  ["#/cuttings?q=basil", "No cutting records match these filters."],
+  ["#/cuttings?q=basil", "No cuttings match these filters."],
 ])(
   "Cuttings distinguishes a new collection from empty search results (%s)",
   async (hash, message) => {
@@ -633,9 +633,7 @@ test("MOVE-001 cuttings lots join the shared bulk Move; attempts and inactive lo
   );
   show();
   const user = userEvent.setup();
-  await user.click(
-    await screen.findByRole("button", { name: "Select records" }),
-  );
+  await user.click(await screen.findByRole("button", { name: "Select items" }));
   expect(
     screen.getByRole("checkbox", {
       name: "Select Cuttings lot · Bench cuttings",
@@ -668,7 +666,7 @@ test("MOVE-001 cuttings lots join the shared bulk Move; attempts and inactive lo
   await user.click(screen.getByRole("button", { name: "Rooting attempts" }));
   await screen.findByRole("link", { name: /^Perlite trial/ });
   expect(
-    screen.queryByRole("button", { name: "Select records" }),
+    screen.queryByRole("button", { name: "Select items" }),
   ).not.toBeInTheDocument();
 });
 
@@ -808,3 +806,40 @@ test("UI-POLISH-009 A2: direct edit route opens Cuttings lot and attempt editors
     ).not.toBeInTheDocument();
   });
 });
+
+test.each([
+  [
+    "lots",
+    "Cuttings lot not found",
+    "This cuttings lot no longer exists or was deleted.",
+  ],
+  [
+    "attempts",
+    "Rooting attempt not found",
+    "This rooting attempt no longer exists or was deleted.",
+  ],
+] as const)(
+  "a deleted cuttings %s address shows its not-found page (UX-30)",
+  async (route, title, message) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve(json({ detail: { message: "Not found" } }, 404)),
+      ),
+    );
+    show({ route, id: "missing" });
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: title,
+      }),
+    ).toBeVisible();
+    expect(screen.getByText(message)).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Back to Cuttings" }),
+    ).toHaveAttribute("href", "#/cuttings");
+    expect(
+      screen.getByRole("link", { name: "Search the collection" }),
+    ).toHaveAttribute("href", "#/dashboard");
+  },
+);

@@ -383,7 +383,7 @@ export function TaxonomyRecheckDialog({
                             scientificName={item.scientific_name}
                           />
                           <a
-                            href={`#/botanical-identities/${encodeURIComponent(item.identity_id)}?tab=taxonomy`}
+                            href={`#/identities/${encodeURIComponent(item.identity_id)}?tab=taxonomy`}
                             onClick={onClose}
                           >
                             {t("recheckDialog.openTaxonomyPanel")}

@@ -1,6 +1,7 @@
 import { browserBack } from "../test/history";
 import { recordRouteProps, useHashRoute } from "../test/hashRoute";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -163,7 +164,7 @@ test("directory exposes exact price, partial date, authoritative count and a hid
   expect(screen.getByText("EUR 42.5000")).toBeVisible();
   expect(screen.getByText("2026-10 · Nursery")).toBeVisible();
   expect(screen.getByLabelText("Directory results")).toHaveTextContent(
-    /1–1 of 1 record/,
+    /1–1 of 1 item/,
   );
   expect(screen.getByText("Search Orders", { selector: "label" })).toHaveClass(
     "sr-only",
@@ -404,6 +405,25 @@ test("detail dashboard keeps partial dates, exact totals and independent seed lo
   expect(orderPrice({ total_price: null, currency: null })).toBe(
     "Price unknown",
   );
+});
+
+test("a deleted Order's address shows Order not found, other failures stay retryable (UX-30)", async () => {
+  vi.mocked(getOrder).mockRejectedValueOnce(new ApiError(404));
+  mount(id);
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Order not found" }),
+  ).toBeVisible();
+  expect(
+    screen.getByText("This order no longer exists or was deleted."),
+  ).toBeVisible();
+  expect(screen.getByRole("link", { name: "Back to Orders" })).toHaveAttribute(
+    "href",
+    "#/orders",
+  );
+  expect(
+    screen.getByRole("link", { name: "Search the collection" }),
+  ).toHaveAttribute("href", "#/dashboard?kind=order");
+  expect(screen.queryByRole("button", { name: "Retry Order" })).toBeNull();
 });
 
 test("edit preserves values and reports domain conflicts inside the modal", async () => {
@@ -808,6 +828,9 @@ test("Order rows expose no Edit action; detail Edit Cancel returns focus to Edit
   await waitFor(() => {
     expect(screen.getByRole("button", { name: "Edit Order" })).toHaveFocus();
   });
+  // No later frame may move focus to the heading (it once raced the trigger).
+  await act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+  expect(screen.getByRole("button", { name: "Edit Order" })).toHaveFocus();
   expect(window.location.hash).toBe(`#/orders/${id}`);
 });
 

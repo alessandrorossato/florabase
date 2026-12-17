@@ -158,11 +158,11 @@ test("no saved grid performs only a local read, then explicit Load saves and dra
   const legend = screen.getByRole("list", {
     name: "Occurrence density legend",
   });
-  expect(legend).toHaveTextContent("1–5 records");
-  expect(legend).toHaveTextContent("501+ records");
+  expect(legend).toHaveTextContent("1–5 occurrences");
+  expect(legend).toHaveTextContent("501+ occurrences");
   expect(legend.querySelectorAll("li")).toHaveLength(5);
   await user.click(screen.getByText("Data details", { selector: "summary" }));
-  expect(screen.getByText(/excludes records GBIF flags/)).toBeVisible();
+  expect(screen.getByText(/excludes occurrences GBIF flags/)).toBeVisible();
   expect(screen.getByText(/do not share one blanket licence/)).toBeVisible();
 });
 test("saved and stale grids restore locally across remount without a provider request", async () => {
@@ -308,7 +308,7 @@ test("no link makes no read; zero records and provider failure remain distinct",
   const zero = render(
     <OccurrenceMapPanel identityId={identityId} link={link} />,
   );
-  expect(await screen.findByText("No mapped occurrence records")).toBeVisible();
+  expect(await screen.findByText("No mapped occurrences")).toBeVisible();
   expect(screen.getByText(/^Checked /)).toBeVisible();
   zero.unmount();
   render(<OccurrenceMapPanel identityId={identityId} link={link} />);

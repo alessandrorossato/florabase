@@ -754,7 +754,7 @@
   .record-cta-bar {
     position: fixed;
     inset: auto 0 0;
-    z-index: 30;
+    z-index: var(--z-sheet);
     display: flex;
     gap: var(--space-2);
     padding: var(--space-2) var(--space-3)
@@ -873,5 +873,12 @@
 
   .application-shell > .app-content:has(.record-cta-bar) {
     padding-block-end: var(--space-4);
+  }
+}
+
+/* F-28: activity chips keep the 44px house minimum on compact widths. */
+@media (max-width: 48rem) {
+  .activity-chip {
+    min-height: var(--control-height-touch);
   }
 }

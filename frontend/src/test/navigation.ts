@@ -5,9 +5,9 @@ import { workspaces } from "../shell/navigation";
 
 /**
  * Opens a section the way an operator does in the Workbench shell: use the link
- * in the context panel when the current workspace shows it, otherwise select the
- * owning workspace tab in the rail first (which also opens that workspace's home
- * page, or Today itself). Returns the clicked link or tab.
+ * in the context panel when the current workspace shows it, otherwise follow the
+ * owning workspace's rail link first (which opens that workspace's page, and Today
+ * is its own page). Returns the clicked link.
  */
 export async function openSection(user: UserEvent, label: string) {
   let primary = await screen.findByRole("navigation", {
@@ -23,14 +23,14 @@ export async function openSection(user: UserEvent, label: string) {
       ),
     );
     if (!owner) throw new Error(`No workspace contains "${label}"`);
-    const tab = screen.getByRole("tab", {
-      name: new RegExp(`^${owner.label}`),
-    });
-    await user.click(tab);
-    // The Today tab is the Today destination itself: it navigates without a panel link.
-    if (owner.id === "today") return tab;
+    const workspaceLink = within(
+      screen.getByRole("navigation", { name: "Workspaces" }),
+    ).getByRole("link", { name: owner.label });
+    await user.click(workspaceLink);
+    // The Today rail item is the Today destination itself: no panel link to follow.
+    if (owner.id === "today") return workspaceLink;
     primary = screen.getByRole("navigation", { name: "Primary navigation" });
-    link = within(primary).getByRole("link", { name: label });
+    link = await within(primary).findByRole("link", { name: label });
   }
   await user.click(link);
   return link;

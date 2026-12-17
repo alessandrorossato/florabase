@@ -230,10 +230,15 @@ async function openSection(
   user: ReturnType<typeof userEvent.setup>,
   name: string,
 ) {
-  const tab = screen.queryByRole("tab", { name });
-  if (tab) await user.click(tab);
-  else
-    expect(screen.getByRole("button", { name: "Add seed lot" })).toBeVisible();
+  // A TaskDialog commits its form before showModal() makes it accessible, so wait
+  // for either the tab or the untabbed form's action instead of reading the DOM once.
+  const control = await waitFor(
+    () =>
+      screen.queryByRole("tab", { name }) ??
+      screen.getByRole("button", { name: "Add seed lot" }),
+  );
+  if (control.getAttribute("role") === "tab") await user.click(control);
+  else expect(control).toBeVisible();
 }
 
 async function chooseReference(
@@ -1787,17 +1792,17 @@ test("BULK-001 seed selection is transient, visible-only and reset by search", a
   );
   const user = await openSeeds();
   expect(screen.getByLabelText("Directory results")).toHaveTextContent(
-    "2 records",
+    "2 items",
   );
   expect(
-    screen.getByRole("button", { name: "Select records" }).parentElement,
+    screen.getByRole("button", { name: "Select items" }).parentElement,
   ).toBe(
     screen
       .getByLabelText("Directory results")
       .parentElement?.querySelector(".directory-pagination-controls"),
   );
   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Select records" }));
+  await user.click(screen.getByRole("button", { name: "Select items" }));
   await user.click(screen.getByRole("button", { name: "Select visible" }));
   expect(screen.getByText("2 selected")).toBeVisible();
   expect(
@@ -1811,9 +1816,9 @@ test("BULK-001 seed selection is transient, visible-only and reset by search", a
   );
   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   expect(screen.getByLabelText("Directory results")).toHaveTextContent(
-    "1 record",
+    "1 item",
   );
-  expect(screen.getByRole("button", { name: "Select records" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Select items" })).toBeEnabled();
 });
 
 test("BULK-001 successful move refreshes the directory, clears preview and retains filters", async () => {
@@ -1921,7 +1926,7 @@ test("BULK-001 successful move refreshes the directory, clears preview and retai
     "Blue",
   );
   const hash = window.location.hash;
-  await user.click(screen.getByRole("button", { name: "Select records" }));
+  await user.click(screen.getByRole("button", { name: "Select items" }));
   await user.click(screen.getByRole("button", { name: "Select visible" }));
   await user.click(screen.getByRole("button", { name: "Bulk actions" }));
   await user.click(screen.getByRole("button", { name: "Move to location" }));
@@ -2739,7 +2744,7 @@ test("Overview keeps current-state facts and Sowings has one canonical start act
     "#/sowings/sowing-id",
   );
   const recordPanel = within(
-    screen.getByRole("region", { name: "Workspace content" }),
+    screen.getByRole("main", { name: "Workspace content" }),
   ).getByRole("tabpanel");
   expect(recordPanel).toHaveTextContent("12 seeds used");
   expect(recordPanel).toHaveTextContent("7 germinated");
@@ -2944,7 +2949,7 @@ test("Seeds List/Gallery keeps canonical filters, Details history and bulk choic
   expect(
     screen.queryByRole("complementary", { name: /preview|inspection/i }),
   ).not.toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Select records" }));
+  await user.click(screen.getByRole("button", { name: "Select items" }));
   await user.click(screen.getByRole("button", { name: "Select visible" }));
   await user.click(screen.getByRole("button", { name: "List" }));
   expect(
@@ -3047,7 +3052,7 @@ test("Seed selection highlights the whole row without navigation; normal click o
   expect(
     screen.queryByRole("complementary", { name: /Quick preview|inspection/i }),
   ).not.toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Select records" }));
+  await user.click(screen.getByRole("button", { name: "Select items" }));
   // Selection mode swaps the record link for a pressed-state toggle button.
   const toggle = within(row).getByRole("button", {
     name: /^(?!Create or record for ).*Blue packet/,
@@ -3122,24 +3127,30 @@ test.each(["directory", "details"])(
 );
 
 test.each(["not-a-uuid", "01900000-0000-7000-8000-000000009999"])(
-  "unavailable Seed route %s explains the missing record and offers directory recovery",
+  "unavailable Seed route %s shows Seed lot not found with directory and search recovery (UX-30)",
   async (id) => {
     mockApi(directoryHandler([lot()]));
     window.history.replaceState(null, "", `#/seeds/${id}`);
     render(<App />);
     expect(
-      await screen.findByRole("heading", { name: "Seed lot unavailable" }),
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Seed lot not found",
+      }),
     ).toBeVisible();
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "could not find this seed lot",
-    );
+    expect(
+      screen.getByText("This seed lot no longer exists or was deleted."),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Search the collection" }),
+    ).toHaveAttribute("href", "#/dashboard?kind=seed_lot");
     await waitFor(() => {
       expect(
-        screen.getByRole("heading", { name: "Seed lot unavailable" }),
+        screen.getByRole("heading", { name: "Seed lot not found" }),
       ).toHaveFocus();
     });
     const user = userEvent.setup();
-    await user.click(screen.getByRole("link", { name: "Return to Seeds" }));
+    await user.click(screen.getByRole("link", { name: "Back to Seeds" }));
     expect(
       await screen.findByRole("list", { name: "Seed inventory" }),
     ).toBeVisible();
@@ -3227,7 +3238,7 @@ test("UI-POLISH-008: Seed lot header has single primary action, Actions menu wit
   const user = userEvent.setup();
   render(<App />);
   const recordTablist = await screen.findByRole("tablist", {
-    name: "Record sections",
+    name: "Sections",
   });
   expect(
     within(recordTablist).getByRole("tab", { name: "Activity" }),

@@ -387,7 +387,7 @@ it("directory defaults to active and retained depleted state remains reachable",
   ]);
   wrap(<StoredMaterialDirectory />);
   expect(await screen.findByLabelText("Directory results")).toHaveTextContent(
-    /1–1 of 1 record/,
+    /1–1 of 1 item/,
   );
   await userEvent.click(
     await screen.findByRole("button", {
@@ -470,7 +470,7 @@ it("filters stored material by exact source identity with state, material, Locat
     screen.queryByText("Coffea arabica misleading title"),
   ).not.toBeInTheDocument();
   expect(screen.getByLabelText("Directory results")).toHaveTextContent(
-    /1–1 of 1 record/,
+    /1–1 of 1 item/,
   );
   await user.selectOptions(screen.getByLabelText("Material"), "fruit");
   expect(
@@ -491,13 +491,13 @@ it("filters stored material by exact source identity with state, material, Locat
   await user.click(screen.getByRole("button", { name: /^Filters/ }));
   await user.selectOptions(screen.getByLabelText("State"), "");
   expect(screen.getByLabelText("Directory results")).toHaveTextContent(
-    /1–2 of 2 records/,
+    /1–2 of 2 items/,
   );
   await user.click(
     screen.getByRole("button", { name: "Clear botanical identity filter" }),
   );
   expect(screen.getByLabelText("Directory results")).toHaveTextContent(
-    /1–3 of 3 records/,
+    /1–3 of 3 items/,
   );
   expect(api.inventoryList).toHaveBeenCalledTimes(1);
 });
@@ -510,7 +510,7 @@ it("BULK-001 selects only active Stored material and clears on search", async ()
   wrap(<StoredMaterialDirectory />);
   const user = userEvent.setup();
   await screen.findByLabelText("Directory results");
-  await user.click(screen.getByRole("button", { name: "Select records" }));
+  await user.click(screen.getByRole("button", { name: "Select items" }));
   await user.click(screen.getByRole("button", { name: "Select visible" }));
   expect(screen.getByText("1 selected")).toBeVisible();
   expect(
@@ -614,7 +614,7 @@ it("uses complete media, identity and metric columns with grouped tools and remo
     "State",
     "Storage Location",
     "Material",
-    "Records per page",
+    "Items per page",
   ]);
 });
 

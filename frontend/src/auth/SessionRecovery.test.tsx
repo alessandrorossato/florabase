@@ -279,8 +279,8 @@ test("reauthentication preserves EditWorkspace Plant draft, traps Escape/Tab, un
   ).toBe("alice");
   expect(screen.getByRole("alert")).toHaveTextContent(/session expired/i);
 
-  // Retained workspace remains direct child of <main> (CSS main > .application-shell) and is hidden/inert.
-  const mainEl = container.querySelector("main");
+  // Retained workspace remains direct child of the app root (CSS .app-root > .application-shell) and is hidden/inert.
+  const mainEl = container.querySelector(".app-root");
   const appShell = mainEl?.querySelector(":scope > .application-shell");
   expect(appShell).not.toBeNull();
   expect(appShell).toHaveAttribute("hidden");

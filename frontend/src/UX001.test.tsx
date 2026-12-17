@@ -129,13 +129,13 @@ test("Dashboard is the default workspace with Workbench workspaces and mobile wo
   }
   expect(screen.getByText(/Strong new growth\./)).toBeInTheDocument();
 
-  // Workbench: a rail of workspace tabs switches the context panel and opens the
-  // workspace's home; the panel lists the selected workspace's sections.
-  const workspaceTabs = screen.getByRole("tablist", { name: "Workspaces" });
+  // Workbench: a rail of workspace links (SHELL-A11Y-001 UX-01) opens each workspace's
+  // page; the panel lists the current workspace's sections.
+  const workspaceRail = screen.getByRole("navigation", { name: "Workspaces" });
   expect(
-    within(workspaceTabs)
-      .getAllByRole("tab")
-      .map((tab) => tab.querySelector(".wb-tab__label")?.textContent),
+    within(workspaceRail)
+      .getAllByRole("link")
+      .map((link) => link.querySelector(".wb-tab__label")?.textContent),
   ).toEqual([
     "Today",
     "Collection",
@@ -145,40 +145,37 @@ test("Dashboard is the default workspace with Workbench workspaces and mobile wo
     "Settings",
   ]);
   expect(
-    within(workspaceTabs).getByRole("tab", { name: /^Today/ }),
-  ).toHaveAttribute("aria-selected", "true");
+    within(workspaceRail).getByRole("link", { name: "Today" }),
+  ).toHaveAttribute("aria-current", "page");
   expect(
     within(
       screen.getByRole("navigation", { name: "Primary navigation" }),
     ).getByRole("link", { name: "Today" }),
   ).toHaveAttribute("aria-current", "page");
   await user.click(
-    within(workspaceTabs).getByRole("tab", { name: /^Explore/ }),
+    within(workspaceRail).getByRole("link", { name: "Explore" }),
   );
+  expect(window.location.hash).toBe("#/explore");
+  expect(
+    await screen.findByRole("heading", { name: "Explore", level: 1 }),
+  ).toBeInTheDocument();
   expect(
     within(
       screen.getByRole("navigation", { name: "Primary navigation" }),
     ).getByRole("link", { name: "Botanical identities" }),
   ).toBeInTheDocument();
-  // Another workspace's tab also opens that workspace's home page.
-  expect(window.location.hash).toBe("#/explore");
-  expect(
-    await screen.findByRole("heading", { name: "Explore", level: 1 }),
-  ).toBeInTheDocument();
   const mobile = screen.getByRole("navigation", {
     name: "Mobile primary navigation",
   });
   expect(
-    within(mobile)
-      .getAllByRole("button")
-      .map((item) => item.textContent),
+    [...mobile.querySelectorAll("a, button")].map((item) => item.textContent),
   ).toEqual(["Today", "Collection", "Record", "Activity", "More"]);
   expect(
     within(snapshot).getByRole("link", { name: /Plant groups.*3/ }),
   ).toHaveAttribute("href", "#/plants?type=group");
   expect(screen.queryByRole("button", { name: "New record" })).toBeNull();
   expect(within(mobile).getByRole("button", { name: "Record" })).toBeVisible();
-  await user.click(within(mobile).getByRole("button", { name: "Activity" }));
+  await user.click(within(mobile).getByRole("link", { name: "Activity" }));
   expect(window.location.hash).toBe("#/activity");
   expect(
     screen.queryByRole("dialog", { name: "Activity" }),
@@ -307,7 +304,7 @@ test("Botanical identity detail is a cross-collection hub without implied lineag
     "panel-overview",
   );
   expect(
-    within(screen.getByRole("region", { name: "Workspace content" })).getByRole(
+    within(screen.getByRole("main", { name: "Workspace content" })).getByRole(
       "tabpanel",
     ),
   ).toHaveAttribute("id", "panel-overview");
@@ -339,7 +336,7 @@ test("Botanical identity detail is a cross-collection hub without implied lineag
   await user.click(
     within(sowingWorkflow).getByRole("button", { name: "Cancel" }),
   );
-  const sectionTabs = screen.getByRole("tablist", { name: "Record sections" });
+  const sectionTabs = screen.getByRole("tablist", { name: "Sections" });
   await user.click(
     within(sectionTabs).getByRole("tab", { name: "Collection" }),
   );
@@ -358,7 +355,7 @@ test("Botanical identity detail is a cross-collection hub without implied lineag
       href,
     );
   }
-  await user.click(within(sectionTabs).getByRole("tab", { name: "Activity" }));
+  await user.click(within(sectionTabs).getByRole("tab", { name: "Journal" }));
   expect(screen.getByText(/Strong new growth\./)).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Courtyard maple" })).toHaveAttribute(
     "href",
@@ -478,14 +475,14 @@ test("A Botanical identity tab deep link restores the selected collection view",
   render(<App />);
 
   const sectionTabs = await screen.findByRole("tablist", {
-    name: "Record sections",
+    name: "Sections",
   });
   expect(
-    within(sectionTabs).getByRole("tab", { name: "Activity" }),
+    within(sectionTabs).getByRole("tab", { name: "Journal" }),
   ).toHaveAttribute("aria-selected", "true");
   expect(
     await screen.findByText(
-      "No events belong to plants or plant groups with this identity.",
+      "No Journal entries belong to plants or plant groups with this identity.",
     ),
   ).toBeInTheDocument();
 });
@@ -651,7 +648,7 @@ test("Botanical identity edit and guarded deletion stay explicit", async () => {
     screen.getByRole("menuitem", { name: "Delete botanical identity" }),
   );
   expect(screen.getByRole("dialog")).toHaveTextContent(
-    "Collection records are never cascaded",
+    "Collection items are never cascaded",
   );
   await user.click(
     within(screen.getByRole("dialog")).getByRole("button", {
@@ -660,7 +657,7 @@ test("Botanical identity edit and guarded deletion stay explicit", async () => {
   );
   expect(
     await screen.findByText(
-      "This botanical identity has collection records, a cover image, or retained native-range source evidence and cannot be deleted.",
+      "This botanical identity has collection items, a cover image, or retained native-range source evidence and cannot be deleted.",
     ),
   ).toHaveAttribute("role", "alert");
 

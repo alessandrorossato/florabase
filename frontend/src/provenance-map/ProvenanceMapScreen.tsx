@@ -390,7 +390,7 @@ export function ProvenanceMapScreen() {
             <p className="sr-only" role="status">
               {t("provenanceMapScreen.selectedSiteDirectlyLinkedRecords", {
                 name: selected.name,
-                total: String(selected.usage.total),
+                total: selected.usage.total,
               })}
             </p>
           )}

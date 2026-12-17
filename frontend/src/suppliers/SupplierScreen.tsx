@@ -1,3 +1,4 @@
+import { RecordNotFound } from "../components/RecordNotFound";
 import {
   useEffect,
   useLayoutEffect,
@@ -106,7 +107,7 @@ type DetailState =
   | { status: "idle" }
   | { status: "loading" }
   | { status: "ready"; supplier: SupplierDetailResponse }
-  | { status: "error" };
+  | { status: "error"; notFound?: boolean };
 type SaveState =
   | { status: "idle" }
   | { status: "saving" }
@@ -882,7 +883,13 @@ export function SupplierScreen({
       setSave((current) =>
         current.status === "success" ? current : { status: "idle" },
       );
-      if (initialId && !restoreDirectoryEdit.current) {
+      // A contextual edit returns focus to its Edit trigger (TaskDialog); only a
+      // direct edit URL, with no trigger, falls back to the detail heading.
+      if (
+        initialId &&
+        !restoreDirectoryEdit.current &&
+        !editTrigger.current?.isConnected
+      ) {
         restoreDetailHeading.current = true;
       }
     },
@@ -951,7 +958,11 @@ export function SupplierScreen({
         if (controller.signal.aborted || isExpectedAuthCancellation(error))
           return;
         if (error instanceof ApiError && error.status === 401) sessionExpired();
-        else setDetail({ status: "error" });
+        else
+          setDetail({
+            status: "error",
+            notFound: error instanceof ApiError && error.status === 404,
+          });
       });
     return () => {
       controller.abort();
@@ -1047,7 +1058,8 @@ export function SupplierScreen({
     const timeout = window.setTimeout(() => {
       setEditing(false);
       setTarget(null);
-      if (initialId) restoreDetailHeading.current = true;
+      if (initialId && !editTrigger.current?.isConnected)
+        restoreDetailHeading.current = true;
     }, 0);
     return () => {
       window.clearTimeout(timeout);
@@ -1206,6 +1218,8 @@ export function SupplierScreen({
           setEditing(false);
           setTarget(null);
         } else {
+          if (initialId && !restoreDirectoryEdit.current)
+            restoreDetailHeading.current = true;
           edit.close(true);
         }
         if (wasCreating) {
@@ -1392,7 +1406,15 @@ export function SupplierScreen({
               className="supplier-detail"
             />
           )}
-          {detail.status === "error" && (
+          {detail.status === "error" && detail.notFound && (
+            <RecordNotFound
+              kind="supplier"
+              directoryHref="#/suppliers"
+              directoryLabel={t("supplierScreen.suppliers")}
+              headingRef={detailHeading}
+            />
+          )}
+          {detail.status === "error" && !detail.notFound && (
             <div className="notice notice--error" role="alert">
               <p>{t("supplierScreen.florabaseCouldNotLoadThis")}</p>
               <button

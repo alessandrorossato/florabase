@@ -12,6 +12,7 @@ import {
 import { BulkCheckbox, BulkSelect, BulkToolbar } from "../bulk/BulkLocation";
 import { useBulkSelection } from "../bulk/useBulkSelection";
 import { ActionButton, ActionLink } from "../components/Action";
+import { RecordNotFound } from "../components/RecordNotFound";
 import "../components/collection-directory.css";
 import "../components/collection-page.css";
 import "../components/collection-visual.css";
@@ -150,7 +151,7 @@ type DetailState =
   | { status: "idle" }
   | { status: "loading"; id: string }
   | { status: "ready"; sowing: SowingResponse }
-  | { status: "error"; id: string };
+  | { status: "error"; id: string; notFound?: boolean };
 type SaveState =
   | { status: "idle" }
   | { status: "saving" }
@@ -1220,7 +1221,12 @@ export function SowingScreen({
         if (controller.signal.aborted || isExpectedAuthCancellation(error))
           return;
         if (error instanceof ApiError && error.status === 401) sessionExpired();
-        else setDetail({ status: "error", id: selectedId });
+        else
+          setDetail({
+            status: "error",
+            id: selectedId,
+            notFound: error instanceof ApiError && error.status === 404,
+          });
       });
     return () => {
       controller.abort();
@@ -2341,6 +2347,15 @@ export function SowingScreen({
                     { label: t("sowingScreen.sowings"), href: "#/sowings" },
                   ]}
                   className="sowing-detail"
+                />
+              ) : detail.status === "error" &&
+                detail.notFound &&
+                (mobileDetail || !selected) ? (
+                <RecordNotFound
+                  kind="sowing"
+                  directoryHref="#/sowings"
+                  directoryLabel={t("sowingScreen.sowings")}
+                  headingRef={detailHeading}
                 />
               ) : detail.status === "error" && (mobileDetail || !selected) ? (
                 <div className="notice notice--error" role="alert">

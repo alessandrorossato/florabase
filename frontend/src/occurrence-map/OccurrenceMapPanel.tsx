@@ -300,18 +300,22 @@ export function OccurrenceMapPanel({
           <p>
             {t("occurrenceMapPanel.taxonomy", {
               checklist_name: summary.checklist_name,
-            })}{" "}
-            <code>{summary.checklist_key}</code>
+            })}
+            {summary.checklist_key && (
+              <>
+                {" · "}
+                <code>{summary.checklist_key}</code>
+              </>
+            )}
           </p>
           <h4>{t("occurrenceMapPanel.mappingAndQualityPolicy")}</h4>
           <p>
             {t("occurrenceMapPanel.theMapIncludesPresentRecords")}{" "}
             {summary.total_matching_records >= summary.eligible_mapped_records
               ? t("occurrenceMapPanel.matchingRecordsAreOutsideThis", {
-                  number: number(
+                  number:
                     summary.total_matching_records -
-                      summary.eligible_mapped_records,
-                  ),
+                    summary.eligible_mapped_records,
                 })
               : t("occurrenceMapPanel.theTwoLiveCountsChanged")}{" "}
             {t("occurrenceMapPanel.providerFlagsCannotEliminateEvery")}

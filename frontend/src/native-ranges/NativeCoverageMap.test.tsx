@@ -91,7 +91,7 @@ test("map and textual chooser toggle multiple territories independently, union d
   const user = userEvent.setup();
   const fetch = vi.spyOn(globalThis, "fetch");
   show();
-  const map = screen.getByRole("group", { name: /coverage map/ });
+  const map = screen.getByRole("img", { name: /coverage map/ });
   const inspector = screen.getByRole("complementary");
   const brazil = within(map).getByRole("button", { name: /Brazil/ });
   await user.click(brazil);
@@ -130,7 +130,7 @@ test("map and textual chooser toggle multiple territories independently, union d
 test("roving keys toggle selection without modifier keys and preview never replaces committed territories", async () => {
   const user = userEvent.setup();
   show();
-  const map = screen.getByRole("group", { name: /coverage map/ });
+  const map = screen.getByRole("img", { name: /coverage map/ });
   const brazil = within(map).getByRole("button", { name: /Brazil/ });
   const argentina = within(map).getByRole("button", { name: /Argentina/ });
   expect(brazil).toHaveAttribute("tabindex", "0");
@@ -157,7 +157,7 @@ test.each([1, 2, 3, 5])(
   (count) => {
     const { container } = show(count);
     const fill = within(
-      screen.getByRole("group", { name: /coverage map/ }),
+      screen.getByRole("img", { name: /coverage map/ }),
     ).getByRole("button", { name: /Brazil/ });
     const legend = screen.getByRole("list", {
       name: "Comparison species and colors",
@@ -194,7 +194,7 @@ test("color reconciliation preserves surviving layers and reuses only freed colo
 test("selected outlines remain inert and inward clipped above fixed boundaries", async () => {
   const user = userEvent.setup();
   const { container } = show(3);
-  const map = screen.getByRole("group", { name: /coverage map/ });
+  const map = screen.getByRole("img", { name: /coverage map/ });
   await user.click(within(map).getByRole("button", { name: /Brazil/ }));
   await user.click(within(map).getByRole("button", { name: /Argentina/ }));
   const fills = container.querySelector(".native-coverage-layer");
@@ -227,7 +227,7 @@ test("selected outlines remain inert and inward clipped above fixed boundaries",
 test("unsupported territory remains selectable textually and limits stay accessible without false absence", async () => {
   const user = userEvent.setup();
   show();
-  const map = screen.getByRole("group", { name: /coverage map/ });
+  const map = screen.getByRole("img", { name: /coverage map/ });
   expect(
     within(map).queryByRole("button", { name: /Vatican/ }),
   ).not.toBeInTheDocument();
@@ -239,7 +239,7 @@ test("unsupported territory remains selectable textually and limits stay accessi
   ).toBeVisible();
   await user.click(screen.getByRole("button", { name: /About this map/ }));
   expect(screen.getByRole("dialog")).toHaveTextContent(
-    "Map boundary unavailable · 1 territories",
+    "Map boundary unavailable · 1 territory",
   );
   expect(screen.getByRole("dialog")).toHaveTextContent(
     "Custom places never inherit",
@@ -271,7 +271,7 @@ test("a retained territory with no coverage stays neutral and removable after sc
     </AuthContext.Provider>,
   );
   const brazil = within(
-    screen.getByRole("group", { name: /coverage map/ }),
+    screen.getByRole("img", { name: /coverage map/ }),
   ).getByRole("button", { name: "Brazil · 0 identities" });
   expect(brazil).toHaveAttribute("aria-pressed", "true");
   expect(brazil).toHaveAttribute("fill", "var(--native-land)");
@@ -287,7 +287,7 @@ test("a retained territory with no coverage stays neutral and removable after sc
 test("map/inspector controls keep both panels mounted, focus and chosen territories", async () => {
   const user = userEvent.setup();
   const { container } = show(2);
-  const map = screen.getByRole("group", { name: /coverage map/ });
+  const map = screen.getByRole("img", { name: /coverage map/ });
   await user.click(within(map).getByRole("button", { name: /Brazil/ }));
   const inspectorButton = screen.getByRole("button", {
     name: "Show territory inspector (1)",
@@ -312,7 +312,7 @@ test("map/inspector controls keep both panels mounted, focus and chosen territor
 test("Photos on hover adds the hovered territory's identity covers to the preview, only when switched on", async () => {
   const user = userEvent.setup();
   const view = show();
-  const map = screen.getByRole("group", { name: /coverage map/ });
+  const map = screen.getByRole("img", { name: /coverage map/ });
   await user.hover(within(map).getByRole("button", { name: /Brazil/ }));
   expect(screen.getByRole("tooltip").querySelector(".hover-photos")).toBeNull();
   view.unmount();
@@ -330,7 +330,7 @@ test("Photos on hover adds the hovered territory's identity covers to the previe
     </AuthContext.Provider>,
   );
   await user.hover(
-    within(screen.getByRole("group", { name: /coverage map/ })).getByRole(
+    within(screen.getByRole("img", { name: /coverage map/ })).getByRole(
       "button",
       { name: /Argentina/ },
     ),
@@ -363,7 +363,7 @@ test("territories without identity lists ask the page for their photos", async (
     </AuthContext.Provider>,
   );
   await user.hover(
-    within(screen.getByRole("group", { name: /coverage map/ })).getByRole(
+    within(screen.getByRole("img", { name: /coverage map/ })).getByRole(
       "button",
       { name: /Brazil/ },
     ),

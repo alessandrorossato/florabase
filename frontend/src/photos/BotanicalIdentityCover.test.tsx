@@ -379,9 +379,10 @@ test("featured cover saves an external image locally by default and offers the c
   );
   expect(screen.getByText("Not saved locally")).toBeVisible();
   expect(screen.getByRole("button", { name: "Save local copy" })).toBeEnabled();
-  expect(
-    screen.getByRole("link", { name: "Open media record" }),
-  ).toHaveAttribute("href", `#/media/${assetId}`);
+  expect(screen.getByRole("link", { name: "Open media" })).toHaveAttribute(
+    "href",
+    `#/media/${assetId}`,
+  );
 });
 
 test("integrated Manage cover menu closes on outside tap, Escape, and phone Back with focus return", async () => {

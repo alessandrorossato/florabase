@@ -5,8 +5,10 @@
   container-type: inline-size;
   min-inline-size: 0;
 }
-.record-timeline > h4 {
+/* SHELL-A11Y-001 UX-44: an h3 under the record's h2 sections, sized as before. */
+.record-timeline > h3 {
   margin: 0 0 var(--space-3);
+  font-size: 1em;
 }
 .record-timeline__lanes {
   display: grid;

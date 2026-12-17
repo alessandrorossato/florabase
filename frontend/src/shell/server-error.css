@@ -38,3 +38,11 @@
   padding: 0.2rem 0.6rem;
   font: var(--type-label);
 }
+
+/* F-28: compact-width (<=48rem) controls keep the 44px house minimum. */
+@media (max-width: 48rem) {
+  .error-reference button,
+  .server-error-notice__dismiss {
+    min-height: var(--control-height-touch);
+  }
+}

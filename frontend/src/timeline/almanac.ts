@@ -157,8 +157,8 @@ export function dueLabel(due: string, today: string): string {
   const days = Math.round(dayNumber(due) - dayNumber(today));
   if (days === 0) return t("almanac.today");
   if (days === 1) return t("almanac.tomorrow");
-  if (days > 1) return t("almanac.inDays", { days: String(days) });
+  if (days > 1) return t("almanac.inDays", { days });
   return days === -1
     ? t("almanac.n1DayOverdue")
-    : t("almanac.daysOverdue", { value: String(-days) });
+    : t("almanac.daysOverdue", { value: -days });
 }

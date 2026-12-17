@@ -43,7 +43,7 @@ ENV PATH="/opt/venv/bin:$PATH" \
 # (CVE-2026-119373, CVE-2026-119374, CVE-2026-119379; Python's sqlite3 module links it). Exact
 # versions fail the build once Alpine supersedes them; drop them when the base carries them.
 # pg_dump and pg_restore back up before every compose.yaml upgrade (ADR 0008).
-RUN apk add --no-cache zlib=1.4-r0 libssl3=3.5.10-r0 libcrypto3=3.5.10-r0 busybox=1.37.0-r32 busybox-binsh=1.37.0-r32 ssl_client=1.37.0-r32 sqlite-libs=3.54.1-r0 postgresql18-client=18.7-r0 \
+RUN apk add --no-cache zlib=1.4-r0 libssl3=3.5.10-r0 libcrypto3=3.5.10-r0 busybox=1.37.0-r35 busybox-binsh=1.37.0-r35 ssl_client=1.37.0-r35 sqlite-libs=3.54.1-r1 postgresql18-client=18.7-r0 \
     && addgroup -S -g 10001 florabase \
     && adduser -S -D -H -u 10001 -G florabase -h /app florabase \
     && install --directory --owner=10001 --group=10001 --mode=0700 /var/lib/florabase/attachments

@@ -40,7 +40,7 @@
 .seeds-workspace .collection-form .form-section-footer {
   padding: var(--space-3) 0;
   background: var(--surface);
-  z-index: 1;
+  z-index: var(--z-base);
 }
 @media (min-height: 40rem) and (min-width: 48.01rem) {
   html:has(.seed-form .form-sections--edit),

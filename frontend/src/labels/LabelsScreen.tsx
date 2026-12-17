@@ -204,8 +204,7 @@ export function LabelsScreen({
     setMessage(
       t("labelsScreen.addedInTheBatch", {
         value: labelTypeNames[kind],
-        value2: String(total + 1),
-        value3: t("labelsScreen.labelsCount", { count: total + 1 }),
+        count: total + 1,
       }),
     );
   }
@@ -389,9 +388,9 @@ export function LabelsScreen({
             {defaultMessage && <p role="status">{defaultMessage}</p>}
             <small>
               {t("labelsScreen.a4ColumnsRowsLabelsSheet", {
-                columns: String(preset.columns),
-                rows: String(preset.rows),
-                labelsPerPage: String(labelsPerPage),
+                columns: preset.columns,
+                rows: preset.rows,
+                labelsPerPage,
               })}
             </small>
           </div>
@@ -584,20 +583,15 @@ export function LabelsScreen({
 
           <p className="label-totals" aria-live="polite">
             {t("labelsScreen.a4", {
-              length: String(entries.length),
-              value: t("labelsScreen.recordsCount", { count: entries.length }),
-              total: String(total),
-              value2: t("labelsScreen.labelsCount", { count: total }),
-              length2: String(pages.length),
-              value3: t("labelsScreen.sheets", { count: pages.length }),
+              length: entries.length,
+              total,
+              length2: pages.length,
             })}
           </p>
           {total > 0 && (
             <p className="field-help">
               {t("labelsScreen.emptyCellsOnTheFinal", {
-                value: String(
-                  labelsPerPage - (total % labelsPerPage || labelsPerPage),
-                ),
+                value: labelsPerPage - (total % labelsPerPage || labelsPerPage),
               })}
             </p>
           )}

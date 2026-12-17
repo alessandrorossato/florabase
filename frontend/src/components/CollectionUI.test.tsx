@@ -113,7 +113,7 @@ test("Details groups the primary, daily secondary, Edit and rare menu actions", 
       }
     />,
   );
-  const bar = screen.getByRole("group", { name: "Record actions" });
+  const bar = screen.getByRole("group", { name: "Item actions" });
   expect(
     within(bar)
       .getAllByRole("button")
@@ -211,7 +211,7 @@ test("UI-POLISH-006 B2: key facts sit under the action bar and unknown values re
     "detail-key-facts__unknown",
   );
   // Order: actions, then key facts, then lineage.
-  const actions = screen.getByRole("group", { name: "Record actions" });
+  const actions = screen.getByRole("group", { name: "Item actions" });
   expect(
     actions.compareDocumentPosition(facts) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();

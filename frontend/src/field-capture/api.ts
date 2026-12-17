@@ -122,7 +122,7 @@ export function fieldCaptureRecordHref(
 ): string {
   switch (result.record_kind) {
     case "seed_lot":
-      return `#/seed-lots/${result.record_id}`;
+      return `#/seeds/${result.record_id}`;
     case "vegetative_lot":
       return `#/cuttings/lots/${result.record_id}`;
     case "plant":

@@ -129,7 +129,7 @@
 }
 .origins-empty {
   position: absolute;
-  z-index: 500;
+  z-index: var(--z-map-control);
   inset: 5rem var(--space-4) auto;
   padding: var(--space-4);
   background: var(--surface);

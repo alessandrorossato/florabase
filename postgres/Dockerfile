@@ -15,7 +15,7 @@ COPY LICENSE /usr/share/licenses/florabase/LICENSE
 # root on its second line. docker-ensure-initdb.sh (and its docker-enforce-initdb.sh link) source
 # it first, so every entry point, including an overridden --entrypoint, refuses root before
 # touching disk.
-RUN apk add --no-cache zlib=1.4-r0 krb5-libs=1.22.3-r0 libxslt=1.1.43-r4 libxml2=2.13.9-r5 libssl3=3.5.10-r0 libcrypto3=3.5.10-r0 busybox=1.37.0-r32 busybox-binsh=1.37.0-r32 ssl_client=1.37.0-r32 \
+RUN apk add --no-cache zlib=1.4-r0 krb5-libs=1.22.4-r0 libxslt=1.1.43-r4 libxml2=2.13.9-r5 libssl3=3.5.10-r0 libcrypto3=3.5.10-r0 busybox=1.37.0-r35 busybox-binsh=1.37.0-r35 ssl_client=1.37.0-r35 \
     && rm -f /var/log/apk.log \
     && rm /usr/local/bin/gosu \
     && sed -i '1a florabase-postgres-refuse-root || exit 64' /usr/local/bin/docker-entrypoint.sh \
@@ -23,7 +23,7 @@ RUN apk add --no-cache zlib=1.4-r0 krb5-libs=1.22.3-r0 libxslt=1.1.43-r4 libxml2
     && grep -q '^source /usr/local/bin/docker-entrypoint.sh$' /usr/local/bin/docker-ensure-initdb.sh
 LABEL org.opencontainers.image.title="Florabase PostgreSQL" \
     org.opencontainers.image.description="Official postgres:18.6-alpine without gosu; runs only as 70:70" \
-    org.opencontainers.image.version="18.6-alpine-florabase.7" \
+    org.opencontainers.image.version="18.6-alpine-florabase.8" \
     org.opencontainers.image.source="https://github.com/alessandrorossato/florabase" \
     org.opencontainers.image.licenses="PostgreSQL AND AGPL-3.0-or-later" \
     org.opencontainers.image.base.name="docker.io/library/postgres:18.6-alpine" \

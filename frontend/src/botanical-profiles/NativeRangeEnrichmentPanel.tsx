@@ -567,7 +567,7 @@ export function NativeRangeEnrichmentPanel({
                       {t(
                         "nativeRangeEnrichmentPanel.addedRangesKeptRemovedNone",
                         {
-                          length: String(proposal.application.added.length),
+                          length: proposal.application.added.length,
                           length2: String(proposal.application.kept.length),
                         },
                       )}
@@ -658,8 +658,8 @@ export function NativeRangeEnrichmentPanel({
                       <small>
                         {assertion.mapping === "equivalent"
                           ? t("nativeRangeEnrichmentPanel.mappedEquivalentUnit")
-                          : t("nativeRangeEnrichmentPanel.unmappedSource")}{" "}
-                        · {assertion.note}
+                          : t("nativeRangeEnrichmentPanel.unmappedSource")}
+                        {assertion.note.trim() ? ` · ${assertion.note}` : ""}
                       </small>
                       <small>
                         {t(
@@ -701,14 +701,12 @@ export function NativeRangeEnrichmentPanel({
                         {t(
                           "nativeRangeEnrichmentPanel.addSelectedRangesKeepAll",
                           {
-                            length: String(
-                              proposal.choices.filter(
-                                (c) =>
-                                  selected.includes(c.place_id) &&
-                                  c.change === "ADD",
-                              ).length,
-                            ),
-                            length2: String(proposal.current_ids.length),
+                            length: proposal.choices.filter(
+                              (c) =>
+                                selected.includes(c.place_id) &&
+                                c.change === "ADD",
+                            ).length,
+                            length2: proposal.current_ids.length,
                             version: proposal.source.version,
                           },
                         )}
@@ -734,8 +732,8 @@ export function NativeRangeEnrichmentPanel({
                               t(
                                 "nativeRangeEnrichmentPanel.appliedAdditionsKeptExistingRanges",
                                 {
-                                  length: String(result.added.length),
-                                  length2: String(result.kept.length),
+                                  length: result.added.length,
+                                  length2: result.kept.length,
                                 },
                               ),
                             );

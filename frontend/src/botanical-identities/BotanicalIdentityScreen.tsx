@@ -1,3 +1,4 @@
+import { RecordNotFound } from "../components/RecordNotFound";
 import {
   useCallback,
   useEffect,
@@ -2571,12 +2572,11 @@ export function BotanicalIdentityScreen({
             wcvpReady={wcvpReady}
           />
         ) : (
-          <div className="empty-state">
-            <h1>{t("botanicalIdentityScreen.botanicalIdentityNotFound")}</h1>
-            <ActionLink icon="back" href="#/identities">
-              {t("botanicalIdentityScreen.backToBotanicalIdentities")}
-            </ActionLink>
-          </div>
+          <RecordNotFound
+            kind="botanical_identity"
+            directoryHref="#/identities"
+            directoryLabel={t("botanicalIdentityScreen.botanicalIdentities")}
+          />
         )}
       </section>
     );

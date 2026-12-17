@@ -1,3 +1,4 @@
+import { expectHeadingOrder } from "../test/headings";
 import {
   cleanup,
   render,
@@ -64,6 +65,7 @@ test("Account validates, clears submitted fields, updates CSRF, and releases the
   const repeat = screen.getByLabelText("Confirm new password");
   expect(current).toHaveAttribute("autocomplete", "current-password");
   expect(next).toHaveAttribute("autocomplete", "new-password");
+  expectHeadingOrder();
   await user.type(current, "synthetic current");
   await user.type(next, "synthetic replacement");
   const theme = screen.getByRole("link", { name: "Theme" });

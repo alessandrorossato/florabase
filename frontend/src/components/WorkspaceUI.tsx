@@ -106,7 +106,7 @@ export function LifecycleStatus({
     completed: "success",
     dead: "danger",
     failed: "danger",
-    abandoned: "danger",
+    abandoned: "muted",
     lost: "danger",
     transferred: "warning",
     cancelled: "warning",

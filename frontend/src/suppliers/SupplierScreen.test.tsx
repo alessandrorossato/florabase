@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -276,11 +277,11 @@ test("Supplier detail exposes compact Photos actions and updates/clears its repr
     screen.getByRole("button", { name: "Actions for Representative" }),
   );
   await user.click(
-    screen.getByRole("button", { name: "Unlink from this record" }),
+    screen.getByRole("button", { name: "Unlink from this item" }),
   );
   const dialog = screen.getByRole("dialog");
   await user.click(
-    within(dialog).getByRole("button", { name: "Unlink from this record" }),
+    within(dialog).getByRole("button", { name: "Unlink from this item" }),
   );
   await screen.findByText("No photos yet.");
   expect(
@@ -306,8 +307,11 @@ test("Direct edit URL opens the editor from the loaded detail while directory is
   );
   const user = userEvent.setup();
   mount({ initialId: id, initialTab: "edit" });
-  await screen.findByDisplayValue("Review nursery");
-  const dialog = screen.getByRole("dialog", { name: "Edit Review nursery" });
+  // TaskDialog commits its form before showModal() makes the dialog accessible.
+  const dialog = await screen.findByRole("dialog", {
+    name: "Edit Review nursery",
+  });
+  expect(within(dialog).getByLabelText("Name")).toHaveValue("Review nursery");
   expect(
     screen.getByRole("heading", {
       level: 1,
@@ -576,6 +580,9 @@ test("Contextual edit guards dirty dismissal, closes on outside click and Escape
   await waitFor(() => {
     expect(screen.getByRole("button", { name: "Edit supplier" })).toHaveFocus();
   });
+  // No later frame may move focus to the heading (it once raced the trigger).
+  await act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+  expect(screen.getByRole("button", { name: "Edit supplier" })).toHaveFocus();
 
   await user.click(screen.getByRole("button", { name: "Edit supplier" }));
   dialog = screen.getByRole("dialog", { name: "Edit Review nursery" });
@@ -798,4 +805,34 @@ test("Suppliers directory sorts by name before pagination and round-trips URL st
     "name_desc",
   );
   expect(first()).toHaveTextContent("Nursery 25");
+});
+
+test("a deleted Supplier's address shows Supplier not found (UX-30)", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((input: RequestInfo | URL) =>
+      Promise.resolve(
+        requestUrl(input) === `/api/v1/suppliers/${id}`
+          ? new Response(JSON.stringify({ detail: "Not found" }), {
+              status: 404,
+              headers: { "Content-Type": "application/json" },
+            })
+          : json([]),
+      ),
+    ),
+  );
+  mount({ initialId: id });
+  expect(
+    await screen.findByRole("heading", {
+      level: 1,
+      name: "Supplier not found",
+    }),
+  ).toBeVisible();
+  expect(
+    screen.getByText("This supplier no longer exists or was deleted."),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("link", { name: "Back to Suppliers" }),
+  ).toHaveAttribute("href", "#/suppliers");
+  expect(screen.queryByRole("alert")).toBeNull();
 });

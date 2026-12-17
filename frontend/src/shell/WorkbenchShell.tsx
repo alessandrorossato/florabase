@@ -7,7 +7,6 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
 } from "react";
@@ -28,11 +27,12 @@ import { useOutboxWaitingCount } from "../field-capture/outbox/context";
 import { SavedViewRemoval } from "./SavedViewRemoval";
 import {
   currentLink,
+  demoHiddenSettingsSections,
   destinationOfHash,
   isRecordSection,
-  isWorkspaceHome,
   phoneBarWorkspaces,
   sectionOfHash,
+  workspaceHref,
   workspaceOf,
   workspaces,
   type Section,
@@ -40,9 +40,12 @@ import {
   type WorkspaceId,
 } from "./navigation";
 import { useSavedViewLinks, type SavedViewLink } from "./useSavedViewLinks";
+import { pageOfHash, usePageTitle } from "./usePageTitle";
 import { getT } from "../i18n";
 import { shellCatalog } from "../i18n/catalogs/shell";
+import { shellA11yCatalog } from "../i18n/catalogs/shellA11y";
 const t = getT(shellCatalog);
+const tA11y = getT(shellA11yCatalog);
 
 // MOBILE-005: post-scan quick actions and "Scan next label" (Android app only, lazily loaded).
 const NativeScanLayer = lazy(() =>
@@ -102,11 +105,6 @@ const shortcutLabel =
     : t("workbenchShell.ctrlK");
 
 const savedViewLimit = 5;
-const demoHiddenSettingsSections: ReadonlySet<Section> = new Set<Section>([
-  "account",
-  "media-settings",
-  "import-export",
-]);
 
 function filterWorkspaceForDemo(
   workspace: Workspace,
@@ -242,7 +240,7 @@ function WorkspaceLinks({
                       {expanded === item.section
                         ? t("workbenchShell.showFewer")
                         : t("workbenchShell.showAllSavedViews", {
-                            length: String(views.length),
+                            length: views.length,
                           })}
                     </button>
                   </li>
@@ -332,11 +330,10 @@ function LinkGroup({
 }
 
 /**
- * Florabase Next Workbench shell. A rail of workspaces (a vertical tablist)
- * switches the context panel without navigating, like an activity bar; the
- * panel holds global tools, the workspace's sections and the account. Below
- * 48rem the rail becomes a header with a section strip plus a bottom bar of
- * workspaces. Routes, history and the page content are owned by App.
+ * Florabase Next Workbench shell. A rail of workspaces (navigation links: each opens its
+ * workspace's page) and a context panel with global tools, the current workspace's sections
+ * and the account. Below 48rem the rail becomes a header with a section strip plus a bottom
+ * bar of workspaces. Routes, history and the page content are owned by App.
  */
 export function WorkbenchShell({
   section,
@@ -361,21 +358,8 @@ export function WorkbenchShell({
 }) {
   const routeWorkspace = workspaceOf(section);
   const outboxWaitingCount = useOutboxWaitingCount();
-  // A panel choice lasts until the next navigation; then the panel shows the
-  // workspace of the page that was opened.
-  const [panelChoice, setPanelChoice] = useState<{
-    from: string;
-    id: WorkspaceId;
-  } | null>(null);
-  const panelId =
-    panelChoice?.from === hash ? panelChoice.id : routeWorkspace.id;
-  const setPanelId = (id: WorkspaceId) => {
-    setPanelChoice({ from: hash, id });
-  };
   const [storedCollapsed, setCollapsed] = useState(readCollapsed);
-  const collapsed =
-    storedCollapsed ||
-    (recordPagePattern.test(hash) && panelChoice?.from !== hash);
+  const collapsed = storedCollapsed || recordPagePattern.test(hash);
   const savedViews = useSavedViewLinks();
   const [removal, setRemoval] = useState<SavedViewLink | null>(null);
   const removalTrigger = useRef<HTMLElement | null>(null);
@@ -421,13 +405,13 @@ export function WorkbenchShell({
   const railSearch = useRef<HTMLButtonElement>(null);
   const mobileSearch = useRef<HTMLButtonElement>(null);
   const paletteReturn = useRef<HTMLElement | null>(null);
-  const tabs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const railLinks = useRef<Record<string, HTMLAnchorElement | null>>({});
+  const shell = useRef<HTMLDivElement>(null);
   const sidebar = useRef<HTMLElement>(null);
   const rail = useRef<HTMLDivElement>(null);
   const strip = useRef<HTMLElement>(null);
   const bottombar = useRef<HTMLElement>(null);
-  const panel =
-    workspaces.find((item) => item.id === panelId) ?? routeWorkspace;
+  const panel = routeWorkspace;
 
   // Publish how much of the viewport the pinned phone header and bottom bar cover, so the
   // document's scroll-padding keeps focused and scrolled-to content clear of them.
@@ -520,7 +504,7 @@ export function WorkbenchShell({
     const pill = current.getBoundingClientRect();
     container.scrollLeft +=
       pill.left + pill.width / 2 - (box.left + box.width / 2);
-  }, [hash, panelId]);
+  }, [hash]);
 
   // MOBILE-UX-001 scroll restoration: Back returns to where the page was left. Positions are
   // kept for this session only; forward navigation still starts at the top (App).
@@ -637,43 +621,21 @@ export function WorkbenchShell({
     onNavigate(href);
   }
 
-  /**
-   * Today opens the Today page itself. Another workspace's tab opens its panel and, when the
-   * current page belongs elsewhere, that workspace's home; a second click on an open panel
-   * still collapses it.
-   */
-  function selectTab(id: WorkspaceId) {
-    if (id === "today" && section !== "dashboard") {
-      setCollapsed(false);
-      onNavigate("#/dashboard");
-      return;
-    }
-    if (id === panelId && !collapsed) {
-      setCollapsed(true);
-      return;
-    }
-    setPanelId(id);
-    setCollapsed(false);
-    if (id !== routeWorkspace.id && isWorkspaceHome(id)) onNavigate(`#/${id}`);
-  }
-
-  function tabKeys(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    const keys: Record<string, number> = {
-      ArrowDown: index + 1,
-      ArrowUp: index - 1,
-      Home: 0,
-      End: workspaces.length - 1,
-    };
-    if (!(event.key in keys)) return;
-    event.preventDefault();
-    const next =
-      workspaces[(keys[event.key] + workspaces.length) % workspaces.length];
-    setPanelId(next.id);
-    setCollapsed(false);
-    tabs.current[next.id]?.focus();
-  }
-
   const isRecordRoute = isRecordSection(section);
+  // Record pages and unknown addresses belong to no workspace: no rail item is current.
+  const placed = !isRecordRoute && section !== "not-found";
+  const pageTitle = usePageTitle(
+    shell,
+    hash,
+    placed ? routeWorkspace.label : null,
+  );
+  /** "page" on the workspace's own page, "true" on one of its other pages (UX-01). */
+  const currentOf = (id: WorkspaceId) =>
+    !placed || id !== routeWorkspace.id
+      ? undefined
+      : pageOfHash(hash) === workspaceHref(id)
+        ? ("page" as const)
+        : true;
   const visiblePanel = filterWorkspaceForDemo(panel, demoReadOnly);
   const workspaceSavedViews = savedViews.filter(
     (view) => view.workspace === visiblePanel.id,
@@ -688,17 +650,28 @@ export function WorkbenchShell({
   const moreWorkspaces = workspaces
     .filter((workspace) => !phoneBarWorkspaces.includes(workspace.id))
     .map((workspace) => filterWorkspaceForDemo(workspace, demoReadOnly));
-  const inMore =
-    !isRecordRoute && !phoneBarWorkspaces.includes(routeWorkspace.id);
+  const inMore = placed && !phoneBarWorkspaces.includes(routeWorkspace.id);
   // Today, Record, and detail pages have no section strip on a phone (their header says where you are).
   const noStrip =
-    section === "dashboard" || isRecordRoute || recordPagePattern.test(hash);
+    section === "dashboard" || !placed || recordPagePattern.test(hash);
   const canScan = isNativeShell() || !demoReadOnly;
 
   return (
     <div
+      ref={shell}
       className={`application-shell wb-shell${collapsed ? " wb-shell--collapsed" : ""}${noStrip ? " wb-shell--no-strip" : ""}`}
     >
+      {/* UX-42: the first focusable element; hash routing needs a focus move, not a jump. */}
+      <a
+        className="wb-skip-link"
+        href="#main-content"
+        onClick={(event) => {
+          event.preventDefault();
+          document.getElementById("main-content")?.focus();
+        }}
+      >
+        {tA11y("skipLink.skipToContent")}
+      </a>
       <aside
         ref={sidebar}
         className="wb-sidebar"
@@ -721,10 +694,12 @@ export function WorkbenchShell({
               />
               <span className="wb-brand__name">Florabase</span>
             </a>
+            {/* F-08: the page or record title; the page's own h1 is what assistive tech reads. */}
             <span className="wb-mobile-title" aria-hidden="true">
-              {isRecordRoute
-                ? t("workbenchShell.record")
-                : routeWorkspace.label}
+              {pageTitle ??
+                (isRecordRoute
+                  ? t("workbenchShell.record")
+                  : routeWorkspace.label)}
             </span>
           </div>
           {!demoReadOnly && (
@@ -741,47 +716,34 @@ export function WorkbenchShell({
               {t("workbenchShell.record")}
             </button>
           )}
-          <div
+          <nav
             className="wb-rail__tabs"
-            role="tablist"
             aria-label={t("workbenchShell.workspaces")}
-            aria-orientation="vertical"
           >
-            {workspaces.map((workspace, index) => {
-              const selected =
-                !isRecordRoute && workspace.id === panel.id && !collapsed;
-              const here = !isRecordRoute && workspace.id === routeWorkspace.id;
+            {workspaces.map((workspace) => {
+              const href = workspaceHref(workspace.id);
+              const current = currentOf(workspace.id);
               return (
-                <button
+                <a
                   key={workspace.id}
                   ref={(element) => {
-                    tabs.current[workspace.id] = element;
+                    railLinks.current[workspace.id] = element;
                   }}
-                  type="button"
-                  role="tab"
-                  id={`wb-tab-${workspace.id}`}
-                  aria-selected={selected}
-                  aria-controls="wb-panel"
-                  tabIndex={workspace.id === panel.id ? 0 : -1}
-                  className={`wb-tab${here ? " wb-tab--here" : ""}${workspace.id === "settings" ? " wb-tab--utility" : ""}`}
-                  onClick={() => {
-                    selectTab(workspace.id);
-                  }}
-                  onKeyDown={(event) => {
-                    tabKeys(event, index);
+                  href={href}
+                  aria-current={current}
+                  className={`wb-tab${current ? " wb-tab--here" : ""}${workspace.id === "settings" ? " wb-tab--utility" : ""}`}
+                  onClick={(event) => {
+                    if (!plainClick(event)) return;
+                    setCollapsed(false);
+                    follow(event, href);
                   }}
                 >
                   <Icon name={workspace.icon} shell />
                   <span className="wb-tab__label">{workspace.label}</span>
-                  {here && (
-                    <span className="wb-visually-hidden">
-                      {t("workbenchShell.currentLocation")}
-                    </span>
-                  )}
-                </button>
+                </a>
               );
             })}
-          </div>
+          </nav>
           {/* After the tabs in reading order; drawn just above Settings (workbench.css). */}
           <button
             type="button"
@@ -826,12 +788,7 @@ export function WorkbenchShell({
           </div>
         </div>
 
-        <div
-          className="wb-panel"
-          id="wb-panel"
-          role="tabpanel"
-          aria-labelledby={`wb-tab-${panel.id}`}
-        >
+        <div className="wb-panel" id="wb-panel">
           <div className="wb-panel__tools">
             <button
               type="button"
@@ -848,11 +805,7 @@ export function WorkbenchShell({
             </button>
           </div>
           <header className="wb-panel__header">
-            <p className="wb-panel__eyebrow">
-              {panel.id === routeWorkspace.id
-                ? t("workbenchShell.youAreIn")
-                : t("workbenchShell.workspace")}
-            </p>
+            <p className="wb-panel__eyebrow">{t("workbenchShell.youAreIn")}</p>
             <p className="wb-panel__title">{panel.label}</p>
             <p className="wb-panel__summary">{panel.summary}</p>
           </header>
@@ -891,7 +844,10 @@ export function WorkbenchShell({
                 className="button--quiet wb-collapse"
                 onClick={() => {
                   setCollapsed(true);
-                  window.setTimeout(() => tabs.current[panel.id]?.focus(), 0);
+                  window.setTimeout(
+                    () => railLinks.current[panel.id]?.focus(),
+                    0,
+                  );
                 }}
               >
                 {t("workbenchShell.hidePanel")}
@@ -921,8 +877,7 @@ export function WorkbenchShell({
         className="wb-bottombar"
       >
         {barWorkspaces.map((workspace, index) => {
-          const targetHref =
-            workspace.id === "today" ? "#/dashboard" : `#/${workspace.id}`;
+          const targetHref = workspaceHref(workspace.id);
           return (
             <Fragment key={workspace.id}>
               {/* The centre slot: Record opens #/record. */}
@@ -945,22 +900,16 @@ export function WorkbenchShell({
                   )}
                 </button>
               )}
-              <button
-                type="button"
-                aria-current={
-                  !isRecordRoute && workspace.id === routeWorkspace.id
-                    ? "page"
-                    : undefined
-                }
-                onClick={() => {
-                  setSheet(null);
-                  setPanelChoice(null);
-                  onNavigate(targetHref);
+              <a
+                href={targetHref}
+                aria-current={currentOf(workspace.id)}
+                onClick={(event) => {
+                  follow(event, targetHref);
                 }}
               >
                 <Icon name={workspace.icon} shell />
                 {workspace.label}
-              </button>
+              </a>
             </Fragment>
           );
         })}

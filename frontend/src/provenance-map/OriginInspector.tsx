@@ -211,13 +211,13 @@ export function OriginInspector({
             </p>
             <p className="field-help">
               {t("originInspector.seedlotsPlantsPlantgroups", {
-                seed_lots: String(selected.usage.seed_lots),
-                plants: String(selected.usage.plants),
-                plant_groups: String(selected.usage.plant_groups),
+                seed_lots: selected.usage.seed_lots,
+                plants: selected.usage.plants,
+                plant_groups: selected.usage.plant_groups,
               })}
               {selected.usage.vegetative_lots > 0 &&
                 t("originInspector.vegetativeLots", {
-                  vegetative_lots: String(selected.usage.vegetative_lots),
+                  vegetative_lots: selected.usage.vegetative_lots,
                 })}
             </p>
             <ActionLink icon="edit" href={`#/geography/${selected.id}`}>
@@ -248,8 +248,8 @@ export function OriginInspector({
           </label>
           <p className="field-help">
             {t("originInspector.ofVisibleSites", {
-              length: String(matches.length),
-              length2: String(sites.length),
+              length: matches.length,
+              length2: sites.length,
             })}
           </p>
           <ul className="origins-sites">
@@ -277,11 +277,8 @@ export function OriginInspector({
                     </span>
                     <small>
                       {t("originInspector.linkedIdentities", {
-                        total: String(site.usage.total),
-                        value: t("originInspector.recordsCount", {
-                          count: site.usage.total,
-                        }),
-                        length: String(identityGroups(site.records).length),
+                        total: site.usage.total,
+                        length: identityGroups(site.records).length,
                       })}
                     </small>
                   </button>

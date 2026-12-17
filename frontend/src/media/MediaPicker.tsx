@@ -140,7 +140,7 @@ export function MediaPicker({
                     ? t("mediaPicker.localImage")
                     : t("mediaPicker.externalReference")}{" "}
                   {t("mediaPicker.collectionLinks", {
-                    collection_link_count: String(asset.collection_link_count),
+                    collection_link_count: asset.collection_link_count,
                   })}
                 </span>
               </button>
@@ -159,9 +159,7 @@ export function MediaPicker({
             >
               {t("mediaPicker.previous")}
             </button>
-            <span>
-              {t("mediaPicker.mediaAssets", { total: String(page.total) })}
-            </span>
+            <span>{t("mediaPicker.mediaAssets", { total: page.total })}</span>
             <button
               type="button"
               disabled={pending || offset + page.limit >= page.total}

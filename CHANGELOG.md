@@ -74,6 +74,37 @@ to know.
   Botanical identities open as a list, with a List/Gallery toggle. Reference pickers, dialog
   headings, date fields, popovers and the seed lot, media and cover layouts are tidied. No
   database migration.
+- **Shell accessibility and navigation (`SHELL-A11Y-001`):** every page sets the browser title to
+  "Page · Workspace · Florabase" and moves focus to its heading after a navigation; a **Skip to
+  content** link and a single main landmark; the address of a deleted record (for example from a
+  QR label) shows a not-found page naming the missing type, and an unknown address shows **Page
+  not found**; the rail is a navigation of links and **Settings** opens a Settings overview; the
+  phone header shows the page or record title; the command palette lists exactly matching
+  sections first. No database migration.
+- **English copy sweep (`UX-COPY-001`):** "record" is used only as a verb (a per-key guard test
+  enforces it, Schedule included); Journal entries are named consistently, with matching Journal
+  tabs and headings; counts use proper plurals, including Sheet and CSV import results ("1 plant",
+  "1 item"); stray separators are removed and the Account "Also revoke all API tokens" checkbox is
+  a standard checkbox row. No database migration.
+- **Schedule completion adds to Journal (`SCHEDULE-UX-002`):** completing an activity on an
+  active plant or plant group adds a Journal entry by default (**Mark done only** stays
+  available); whole-collection and inactive targets explain that they complete without a Journal
+  entry. Every **Complete** button names its activity, and counts use proper plurals.
+- **UI guardrails (`UI-GUARDRAILS-001`):** a stylelint ratchet in `pnpm lint` rejects new colour
+  literals, literal `var()` fallbacks, `!important` and raw `z-index` values; compact controls keep
+  44 px touch targets at phone widths; Settings, the rail and the More sheet share one
+  System/Light/Dark radio group (arrow keys move the choice); the Theme page has clear Colour
+  palette and Light or dark legends; the native-range map has an accessible name, Lineage titles
+  are italic, Abandoned shows a neutral tone and Import/Export cards no longer load dimmed.
+
+### Fixed
+
+- Focus now stays on the **Edit** button after closing a Supplier or Order edit dialog opened from
+  the detail page, instead of jumping to the page title.
+- The backend and frontend images build again: Alpine replaced BusyBox `1.37.0-r32` with `-r35`
+  and SQLite `3.54.1-r0` with `-r1`, so the exact package pins now name the current releases.
+- The PostgreSQL image is `18.6-alpine-florabase.8`: BusyBox `1.37.0-r35` (CVE-2026-38754) and
+  Kerberos `krb5-libs` `1.22.4-r0` (CVE-2026-137717), with a reproduced pinned identity.
 
 ### Upgrade notes
 

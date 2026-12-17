@@ -31,9 +31,10 @@
 .activity-page .schedule-group {
   margin-bottom: var(--space-6);
 }
-.activity-page .schedule-group > h3 {
+.activity-page .schedule-group > h2 {
   margin: 0 0 var(--space-2);
   font: var(--type-h2);
+  letter-spacing: normal;
 }
 .schedule-row {
   display: flex;
@@ -175,7 +176,7 @@
   padding-block-end: var(--space-2);
   border-block-end: 2px solid var(--text);
 }
-.activity-page .schedule-group .schedule-group__header > h3 {
+.activity-page .schedule-group .schedule-group__header > h2 {
   margin: 0;
   font: var(--type-label);
   font-size: 0.8125rem;
@@ -193,7 +194,7 @@
 .schedule-group--overdue .schedule-group__header {
   border-block-end-color: var(--warning);
 }
-.schedule-group--overdue .schedule-group__header > h3 {
+.schedule-group--overdue .schedule-group__header > h2 {
   color: var(--warning-text);
 }
 .schedule-group--later .schedule-group__header,

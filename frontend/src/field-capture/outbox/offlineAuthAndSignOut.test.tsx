@@ -141,6 +141,7 @@ describe("Android cold-start offline auth & sign-out guards (Ruling #4)", () => 
       getDefaultDeviceLabel: () => Promise.resolve("Pixel"),
     });
 
+    const addListener = vi.spyOn(window, "addEventListener");
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
       .mockRejectedValueOnce(new TypeError("NetworkError"));
@@ -153,6 +154,8 @@ describe("Android cold-start offline auth & sign-out guards (Ruling #4)", () => 
 
     await waitFor(() => {
       expect(screen.getByTestId("auth-status")).toHaveTextContent("offline");
+      // The reconnect listener attaches in a passive effect after the offline commit.
+      expect(addListener).toHaveBeenCalledWith("online", expect.any(Function));
     });
     // Security invariant: capability.isAuthorized() MUST be false while offline.
     expect(screen.getByTestId("cap-authorized")).toHaveTextContent("false");
@@ -287,8 +290,14 @@ describe("Android cold-start offline auth & sign-out guards (Ruling #4)", () => 
     window.history.replaceState(null, "", "#/field-capture/outbox");
     render(<App />);
 
-    // Wait for the outbox provider to hydrate the waiting entry from IndexedDB.
-    expect(await screen.findByText("Aloe vera")).toBeInTheDocument();
+    // The direct route boots the shell and a lazy workspace, as in App.test.tsx openGeography();
+    // then the outbox provider hydrates the waiting entry from IndexedDB.
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
+    expect(
+      await screen.findByText("Aloe vera", undefined, { timeout: 5000 }),
+    ).toBeInTheDocument();
 
     const signOutButton = screen.getByRole("button", {
       name: /sign out/i,

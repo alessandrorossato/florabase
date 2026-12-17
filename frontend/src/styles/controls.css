@@ -47,7 +47,7 @@
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 1100;
+  z-index: var(--z-tooltip);
 }
 .controls-overlay-host .overflow-popover {
   pointer-events: auto;
@@ -109,3 +109,13 @@
 }
 
 /* Mobile account controls already live in More; desktop collapse has no mobile target. */
+
+/* F-34: the rail and More-sheet preference reuses the shared segmented control, compact. */
+.appearance-mode-control--compact {
+  width: auto;
+  max-width: 100%;
+}
+.appearance-mode-control--compact button {
+  padding-inline: var(--space-2);
+  font: var(--type-label);
+}

@@ -203,6 +203,20 @@ const AboutScreen = lazy(() =>
   }),
 );
 
+const SettingsOverview = lazy(() =>
+  loadWorkspaceChunk(async () => {
+    const module = await import("./workspaces/WorkspaceHome");
+    return { default: module.SettingsOverview };
+  }),
+);
+
+const PageNotFound = lazy(() =>
+  loadWorkspaceChunk(async () => {
+    const module = await import("./shell/PageNotFound");
+    return { default: module.PageNotFound };
+  }),
+);
+
 const RecordScreen = lazy(() =>
   loadWorkspaceChunk(async () => {
     const module = await import("./record/RecordScreen");
@@ -471,6 +485,7 @@ function currentRoute(): Route {
     "import-export",
     "labels",
     "settings",
+    "settings-overview",
     "media-settings",
     "help",
     "data-sources",
@@ -485,7 +500,7 @@ function currentRoute(): Route {
   return {
     section: valid.includes(first as Section)
       ? (first as Section)
-      : "dashboard",
+      : "not-found",
     recordId: id,
     tab,
     placeId,
@@ -701,8 +716,10 @@ function ApplicationShell({
       }}
       onNavigate={navigateTo}
     >
-      <section
+      <main
         ref={appContentRef}
+        id="main-content"
+        tabIndex={-1}
         aria-label={t("app.workspaceContent")}
         className="app-content"
         onFocusCapture={(event) => {
@@ -964,6 +981,10 @@ function ApplicationShell({
                 />
               ) : route.section === "settings" ? (
                 <SettingsScreen />
+              ) : route.section === "settings-overview" ? (
+                <SettingsOverview />
+              ) : route.section === "not-found" ? (
+                <PageNotFound />
               ) : route.section === "media-settings" ? (
                 <MediaSettingsScreen />
               ) : route.section === "help" ? (
@@ -1076,7 +1097,7 @@ function ApplicationShell({
           demoReadOnly={demoReadOnly}
           deferred={isReauthenticationState(state)}
         />
-      </section>
+      </main>
     </WorkbenchShell>
   );
 }
@@ -1244,19 +1265,19 @@ function AuthenticatedApplication() {
 
   if (state.status === "restoring") {
     return (
-      <section aria-labelledby="page-title" className="card">
+      <main aria-labelledby="page-title" className="card">
         <p className="eyebrow">{t("app.selfHostedBotanicalRecords")}</p>
         <h1 id="page-title">Florabase</h1>
         <p aria-live="polite" className="notice">
           {t("app.restoringYourSession")}
         </p>
-      </section>
+      </main>
     );
   }
 
   if (state.status === "recovery-failed") {
     return (
-      <section aria-labelledby="page-title" className="card">
+      <main aria-labelledby="page-title" className="card">
         <p className="eyebrow">{t("app.selfHostedBotanicalRecords")}</p>
         <h1 id="page-title">Florabase</h1>
         <div className="notice notice--error" role="alert">
@@ -1283,7 +1304,7 @@ function AuthenticatedApplication() {
             )}
           </div>
         </div>
-      </section>
+      </main>
     );
   }
 
@@ -1293,12 +1314,12 @@ function AuthenticatedApplication() {
     !reauthRequired
   ) {
     return (
-      <section aria-labelledby="page-title" className="card">
+      <main aria-labelledby="page-title" className="card">
         <p className="eyebrow">{t("app.selfHostedBotanicalRecords")}</p>
         <h1 id="page-title">Florabase</h1>
         <p className="intro">{t("app.signInWithTheLocal")}</p>
         <LoginForm />
-      </section>
+      </main>
     );
   }
 
@@ -1330,14 +1351,15 @@ export function App({
 }: {
   nativeChildren?: ReactNode;
 } = {}) {
+  // The one <main> is the page content inside the shell, or the sign-in card (SHELL-A11Y-001).
   return (
-    <main>
+    <div className="app-root">
       <AuthProvider>
         <FieldOutboxProvider>
           <AuthenticatedApplication />
           {nativeChildren}
         </FieldOutboxProvider>
       </AuthProvider>
-    </main>
+    </div>
   );
 }

@@ -330,9 +330,7 @@ export function CreationReversal({
                         }}
                       />
                       {t("creationReversal.iConfirmThatObservationFlowering", {
-                        length: String(
-                          eligibility.retained_observation_ids.length,
-                        ),
+                        length: eligibility.retained_observation_ids.length,
                       })}
                     </label>
                   )}

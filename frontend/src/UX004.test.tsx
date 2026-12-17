@@ -218,7 +218,7 @@ test("open details, browser back and forward preserve the directory and dedicate
   expect(
     screen.queryByRole("region", { name: "Identity directory" }),
   ).not.toBeInTheDocument();
-  const sectionTabs = screen.getByRole("tablist", { name: "Record sections" });
+  const sectionTabs = screen.getByRole("tablist", { name: "Sections" });
   expect(
     within(sectionTabs)
       .getAllByRole("tab")
@@ -284,7 +284,7 @@ test("legacy collection deep links and same-record navigation restore the right 
   setup(`#/identities/${identity.id}?tab=sowings`);
   render(<App />);
   const sectionTabs = await screen.findByRole("tablist", {
-    name: "Record sections",
+    name: "Sections",
   });
   expect(
     within(sectionTabs).getByRole("tab", { name: "Collection" }),
@@ -307,10 +307,10 @@ test("legacy collection deep links and same-record navigation restore the right 
     window.dispatchEvent(new PopStateEvent("popstate"));
   });
   expect(
-    await within(sectionTabs).findByRole("tab", { name: "Activity" }),
+    await within(sectionTabs).findByRole("tab", { name: "Journal" }),
   ).toHaveAttribute("aria-selected", "true");
   expect(
-    await screen.findByRole("tabpanel", { name: "Activity" }),
+    await screen.findByRole("tabpanel", { name: "Journal" }),
   ).toBeInTheDocument();
 });
 
@@ -328,7 +328,7 @@ test("Reference is textual, contextual editing returns correctly, and Maps stays
     `#/plants?action=create&identity=${identity.id}&kind=plant`,
   );
   await user.keyboard("{Escape}");
-  const sectionTabs = screen.getByRole("tablist", { name: "Record sections" });
+  const sectionTabs = screen.getByRole("tablist", { name: "Sections" });
   await user.click(within(sectionTabs).getByRole("tab", { name: "Photos" }));
   await screen.findByRole("button", { name: "Set cover image" });
   await user.click(screen.getByRole("button", { name: "Set cover image" }));
@@ -355,7 +355,7 @@ test("Reference is textual, contextual editing returns correctly, and Maps stays
   await user.click(within(editor).getByRole("button", { name: "Close" }));
   await screen.findByRole("tabpanel", { name: "Reference" });
   const tabsAfterClose = screen.getByRole("tablist", {
-    name: "Record sections",
+    name: "Sections",
   });
   await user.click(within(tabsAfterClose).getByRole("tab", { name: "Maps" }));
   expect(
@@ -406,7 +406,7 @@ test("identity keeps one canonical Details header and its actions across work ta
       name: "Actions",
     }),
   ).toBeVisible();
-  const sectionTabs = screen.getByRole("tablist", { name: "Record sections" });
+  const sectionTabs = screen.getByRole("tablist", { name: "Sections" });
   await user.click(within(sectionTabs).getByRole("tab", { name: "Reference" }));
   expect(
     await screen.findByRole("heading", { name: "Botanical profile" }),
@@ -414,7 +414,7 @@ test("identity keeps one canonical Details header and its actions across work ta
   expect(
     screen.getByRole("heading", { level: 1, name: identity.display_label }),
   ).toBe(title);
-  await user.click(within(sectionTabs).getByRole("tab", { name: "Activity" }));
+  await user.click(within(sectionTabs).getByRole("tab", { name: "Journal" }));
   expect(
     screen.getByRole("heading", { level: 1, name: identity.display_label }),
   ).toBe(title);
