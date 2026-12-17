@@ -2,6 +2,21 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), and milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-15 — Load-dependent frontend test races (`fix/frontend-flaky-17g`)
+
+- On `origin/main` `5ecc61c4`, writer `claude-flaky-17g`. Seven frontend tests that failed only
+  under CPU load were fixed at their cause, found by running 16 parallel Vitest processes beside
+  busy-loop CPU hogs: passive effects not yet run when the DOM was visible, a closed `<dialog>`
+  before `showModal`, cold lazy workspace chunks (`vi.dynamicImportSettled` and a 5 s first
+  `findBy`), and an `online` event dispatched before its listener was attached.
+- Product fix: Supplier and Order detail pages no longer move focus from the **Edit** button to
+  the page heading a frame after a contextual Edit dialog closes; the heading fallback applies only
+  to direct edit URLs and saves. The focus tests gain a next-frame assertion that fails without
+  the fix.
+- Checks: the seven files under the load reproduction, then the full Vitest suite, ESLint and
+  `tsc -b`. Unresolved: SeedLot "selection shows complete details" can exceed the 15 s test
+  timeout under heavy load (CPU cost, not a race). FULL and delivery are for batch 17g.
+
 ## 2026-12-14 — Batch 17f integration (`ci/batch-17f`)
 
 - Integrated two reviewed sources on `origin/main` `b4d0591a`, in merge order: UI-POLISH-009

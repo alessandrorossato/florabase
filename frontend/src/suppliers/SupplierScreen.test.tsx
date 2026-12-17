@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -306,8 +307,11 @@ test("Direct edit URL opens the editor from the loaded detail while directory is
   );
   const user = userEvent.setup();
   mount({ initialId: id, initialTab: "edit" });
-  await screen.findByDisplayValue("Review nursery");
-  const dialog = screen.getByRole("dialog", { name: "Edit Review nursery" });
+  // TaskDialog commits its form before showModal() makes the dialog accessible.
+  const dialog = await screen.findByRole("dialog", {
+    name: "Edit Review nursery",
+  });
+  expect(within(dialog).getByLabelText("Name")).toHaveValue("Review nursery");
   expect(
     screen.getByRole("heading", {
       level: 1,
@@ -576,6 +580,9 @@ test("Contextual edit guards dirty dismissal, closes on outside click and Escape
   await waitFor(() => {
     expect(screen.getByRole("button", { name: "Edit supplier" })).toHaveFocus();
   });
+  // No later frame may move focus to the heading (it once raced the trigger).
+  await act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+  expect(screen.getByRole("button", { name: "Edit supplier" })).toHaveFocus();
 
   await user.click(screen.getByRole("button", { name: "Edit supplier" }));
   dialog = screen.getByRole("dialog", { name: "Edit Review nursery" });
