@@ -2784,6 +2784,23 @@
       "status": "verified"
     },
     {
+      "id": "SCHEDULE-UX-002",
+      "category": "ux",
+      "description": "Completing a planned activity on an active plant or group adds a Journal entry by default (Mark done only stays available), unique Complete button names, plain Schedule wording and correct plurals; no migration",
+      "acceptance_criteria": [
+        "Completing a planned activity on an active plant or plant group defaults to Mark done and add to Journal with the first suggested Journal entry kind preselected",
+        "Mark done only completes the activity without a Journal entry, and whole-collection or inactive targets do not offer the Journal option",
+        "Every agenda and calendar Complete button carries an accessible name that includes the activity title",
+        "Schedule user-facing copy uses Journal entry, drops intention and keeps record as a verb, and every count uses an ICU plural that renders one activity and two activities correctly",
+        "Focused Schedule regressions cover the default, the opt-out, the unavailable-target, movement and unique-name cases; no migration and no API change"
+      ],
+      "dependencies": [
+        "SCHEDULE-UX-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "UI-POLISH-001",
       "category": "ux",
       "description": "Correct confirmed low-risk Wave 3 missing-record, history and focus defects while retaining unresolved visual decisions",

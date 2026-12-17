@@ -166,25 +166,14 @@ test("reschedule uses current version and preserved typed target", async () => {
     );
   });
 });
-test("completion defaults to no Event; explicit recording asks actual date and notes", async () => {
+test("completion defaults to adding a Journal entry for an active plant", async () => {
   const u = userEvent.setup();
   mount();
-  await u.click(await screen.findByRole("button", { name: "Complete" }));
-  expect(
-    screen.getByLabelText("Complete without a Journal Event"),
-  ).toBeChecked();
-  await u.click(screen.getByRole("button", { name: "Complete without Event" }));
-  await waitFor(() => {
-    expect(api.transitionActivity).toHaveBeenCalledWith(
-      expect.objectContaining({ id, version: 1 }),
-      "complete",
-      "csrf",
-      auth.capability,
-      null,
-    );
-  });
-  await u.click(await screen.findByRole("button", { name: "Complete" }));
-  await u.click(screen.getByLabelText("Record what happened in Journal"));
+  await u.click(
+    await screen.findByRole("button", { name: "Complete Repot basil" }),
+  );
+  expect(screen.getByLabelText("Mark done and add to Journal")).toBeChecked();
+  expect(screen.getByLabelText("Mark done only")).not.toBeChecked();
   expect(screen.getByLabelText("Actual occurrence date")).toHaveValue(
     localDay(),
   );
@@ -192,15 +181,15 @@ test("completion defaults to no Event; explicit recording asks actual date and n
     target: { value: "2026-10-08" },
   });
   await u.type(
-    screen.getByLabelText("Event notes"),
+    screen.getByLabelText("Journal entry notes"),
     "Repotted into larger pot",
   );
   await u.click(
-    screen.getByRole("button", { name: "Complete and record Event" }),
+    screen.getByRole("button", { name: "Mark done and add to Journal" }),
   );
   await waitFor(() => {
-    expect(api.transitionActivity).toHaveBeenLastCalledWith(
-      expect.objectContaining({ id }),
+    expect(api.transitionActivity).toHaveBeenCalledWith(
+      expect.objectContaining({ id, version: 1 }),
       "complete",
       "csrf",
       auth.capability,
@@ -213,6 +202,97 @@ test("completion defaults to no Event; explicit recording asks actual date and n
     );
   });
 });
+test("Mark done only still completes the activity without a Journal entry", async () => {
+  const u = userEvent.setup();
+  mount();
+  await u.click(
+    await screen.findByRole("button", { name: "Complete Repot basil" }),
+  );
+  expect(
+    screen.getByText(/adds what happened to Journal by default/),
+  ).toBeVisible();
+  await u.click(screen.getByLabelText("Mark done only"));
+  expect(screen.getByLabelText("Mark done only")).toBeChecked();
+  expect(
+    screen.getByLabelText("Mark done and add to Journal"),
+  ).not.toBeChecked();
+  await u.click(screen.getByRole("button", { name: "Mark done only" }));
+  await waitFor(() => {
+    expect(api.transitionActivity).toHaveBeenCalledWith(
+      expect.objectContaining({ id, version: 1 }),
+      "complete",
+      "csrf",
+      auth.capability,
+      null,
+    );
+  });
+});
+test.each([
+  ["whole-collection", null],
+  ["inactive", { ...target, lifecycle: "transferred" }],
+])(
+  "a %s target completes only and offers no Journal option",
+  async (_label, rowTarget) => {
+    vi.mocked(api.listSchedule).mockResolvedValue(
+      page([item({ target: rowTarget })]),
+    );
+    const u = userEvent.setup();
+    mount();
+    await u.click(
+      await screen.findByRole("button", { name: "Complete Repot basil" }),
+    );
+    expect(
+      screen.queryByLabelText("Mark done and add to Journal"),
+    ).not.toBeInTheDocument();
+    // One outcome: no Journal-by-default intro and no lone radio, only the explanation.
+    expect(
+      screen.queryByText(/adds what happened to Journal by default/),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    expect(screen.getByText(/completes without a Journal entry/)).toBeVisible();
+    await u.click(screen.getByRole("button", { name: "Mark done only" }));
+    await waitFor(() => {
+      expect(api.transitionActivity).toHaveBeenCalledWith(
+        expect.objectContaining({ id, version: 1 }),
+        "complete",
+        "csrf",
+        auth.capability,
+        null,
+      );
+    });
+  },
+);
+test("movement completion cannot submit without its destination", async () => {
+  vi.mocked(api.listSchedule).mockResolvedValue(
+    page([item({ activity_kind: "move", title: "Move basil" })]),
+  );
+  const u = userEvent.setup();
+  mount();
+  await u.click(
+    await screen.findByRole("button", { name: "Complete Move basil" }),
+  );
+  expect(screen.getByLabelText("Mark done and add to Journal")).toBeChecked();
+  expect(
+    screen.getByRole("button", { name: "Mark done and add to Journal" }),
+  ).toBeDisabled();
+  expect(api.transitionActivity).not.toHaveBeenCalled();
+});
+test("every Complete button names its activity", async () => {
+  vi.mocked(api.listSchedule).mockResolvedValue(
+    page([
+      item({ id: `${id}-1`, title: "Water basil" }),
+      item({ id: `${id}-2`, title: "Repot mint" }),
+    ]),
+  );
+  mount();
+  expect(
+    await screen.findByRole("button", { name: "Complete Water basil" }),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "Complete Repot mint" }),
+  ).toBeVisible();
+  expect(screen.getAllByRole("button", { name: /^Complete / })).toHaveLength(2);
+});
 test("cancel confirmation retains planning evidence and sends version", async () => {
   const u = userEvent.setup();
   mount();
@@ -220,7 +300,7 @@ test("cancel confirmation retains planning evidence and sends version", async ()
     await screen.findByRole("button", { name: "Actions for Repot basil" }),
   );
   await u.click(await screen.findByRole("button", { name: "Cancel activity" }));
-  expect(screen.getByText(/planning record will remain/)).toBeVisible();
+  expect(screen.getByText(/remain available under Cancelled/)).toBeVisible();
   await u.click(screen.getByRole("button", { name: "Confirm cancellation" }));
   await waitFor(() => {
     expect(api.transitionActivity).toHaveBeenCalledWith(
@@ -301,7 +381,7 @@ test("completed and cancelled evidence remains inspectable with no write actions
   mount();
   await screen.findByRole("button", { name: "Repot basil" });
   expect(
-    screen.queryByRole("button", { name: "Complete" }),
+    screen.queryByRole("button", { name: "Complete Repot basil" }),
   ).not.toBeInTheDocument();
   expect(screen.getByText("Completed without a Journal entry")).toBeVisible();
 });
@@ -515,6 +595,33 @@ test("overflow is bounded, day drawer reveals every item and keyboard returns fo
   expect(api.listCalendar).toHaveBeenCalledTimes(1);
 });
 
+test("calendar counts use the singular for one activity and the plural for two", async () => {
+  calendarRoute();
+  vi.mocked(api.listCalendar).mockResolvedValue(page([item()]));
+  const first = mount();
+  expect(
+    await screen.findByText("1 planned activity in this month"),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("button", {
+      name: "Thursday, 1 October 2026, 1 planned activity",
+    }),
+  ).toBeInTheDocument();
+  first.unmount();
+  vi.mocked(api.listCalendar).mockResolvedValue(
+    page([item(), item({ id: `${id}-2`, title: "Water basil" })]),
+  );
+  mount();
+  expect(
+    await screen.findByText("2 planned activities in this month"),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("button", {
+      name: "Thursday, 1 October 2026, 2 planned activities",
+    }),
+  ).toBeInTheDocument();
+});
+
 test("selected-date create and day actions reuse versioned Schedule dialogs including conflicts", async () => {
   calendarRoute();
   const user = userEvent.setup();
@@ -569,10 +676,11 @@ test("selected-date create and day actions reuse versioned Schedule dialogs incl
   expect(
     within(drawer).getByRole("button", { name: "Actions for Repot basil" }),
   ).toHaveFocus();
-  await user.click(within(drawer).getByRole("button", { name: "Complete" }));
   await user.click(
-    screen.getByRole("button", { name: "Complete without Event" }),
+    within(drawer).getByRole("button", { name: "Complete Repot basil" }),
   );
+  await user.click(screen.getByLabelText("Mark done only"));
+  await user.click(screen.getByRole("button", { name: "Mark done only" }));
   await waitFor(() => {
     expect(api.transitionActivity).toHaveBeenCalledWith(
       expect.objectContaining({ version: 1 }),
@@ -620,7 +728,7 @@ test("terminal calendar evidence uses explicit state and no completion actions",
     within(drawer).getByText("Cancelled", { selector: "strong" }),
   ).toBeVisible();
   expect(
-    within(drawer).queryByRole("button", { name: "Complete" }),
+    within(drawer).queryByRole("button", { name: "Complete Repot basil" }),
   ).not.toBeInTheDocument();
 });
 
