@@ -62,7 +62,7 @@ export function RecordAlmanac(props: RecordAlmanacProps) {
       className={`record-timeline ${props.className ?? ""}`.trim()}
       aria-labelledby={titleId}
     >
-      <h4 id={titleId}>{t("recordAlmanac.almanac")}</h4>
+      <h3 id={titleId}>{t("recordAlmanac.almanac")}</h3>
       <NextUp
         scheduleHref={props.sourceScheduleHref ?? "#/schedule"}
         emptyText={t("recordAlmanac.plansAreKeptOnThe")}

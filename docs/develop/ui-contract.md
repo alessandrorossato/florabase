@@ -54,10 +54,11 @@ UI: Source Sans 3 Variable, with system sans fallback. Botanical accent: Source 
 with Georgia fallback. Both are exactly pinned Fontsource 5.3.0 packages (2026-07-19 release),
 OFL-1.1, served from bundled same-origin WOFF2 assets with font-display swap. Runtime needs no CDN.
 Font licenses are also shipped under `/licenses/`. The package release-age policy is unchanged.
-Florabase Next (experimental branch `feat/ui-redesign-exploration-001` only) adds the Field Ledger
-system with Instrument Sans, Newsreader and IBM Plex Mono, all exact-pinned Fontsource 5.3.0 OFL-1.1
-packages bundled the same way, with licences under `/licenses/`. The six themes in this contract
-are unchanged; see [Florabase Next](../design/florabase-next/README.md).
+Florabase Next adds the Field Ledger system with Instrument Sans, Newsreader and IBM Plex Mono,
+all exact-pinned Fontsource 5.3.0 OFL-1.1 packages bundled the same way, with licences under
+`/licenses/`. Field Ledger is a first-class palette alongside Botanical (its internal name is
+`field-ledger`) and Mineral; the six palette × appearance themes in this contract are unchanged.
+See [Florabase Next](../design/florabase-next/README.md).
 See [Fontsource Sans](https://fontsource.org/fonts/source-sans-3/about) and
 [Serif delivery](https://fontsource.org/fonts/source-serif-4/use).
 
@@ -85,6 +86,22 @@ legacy editorial usages are not a mandate for new UI.
 vertical padding, metric surfaces 16px, related sections 24–32px. Radius-small 6px, normal 10px,
 large 14px. Default surfaces use borders, no shadow. Overlay elevation only:
 `0 8px 32px rgb(30 38 33 / 16%)`. Controls are not pills by default.
+
+## CSS guardrails
+
+`pnpm lint:css` (also part of `pnpm lint`) runs
+[`frontend/scripts/stylelint-ratchet.mjs`](../../frontend/scripts/stylelint-ratchet.mjs) with
+[`frontend/stylelint.config.mjs`](../../frontend/stylelint.config.mjs). The rules keep new CSS
+semantic: no hex, named, `rgb()` or `hsl()` colour literals; no literal `var(--token, <literal>)`
+fallbacks (fall back to another `var(--token)` instead); no `!important`; and `z-index` only via
+`var(--z-…)` tokens declared in `styles/tokens.css`. `styles/tokens.css` is the single token source
+and is excluded, because palette values and print geometry legitimately carry raw colours.
+
+The committed [`frontend/stylelint-baseline.json`](../../frontend/stylelint-baseline.json) records
+the remaining violations per file and rule. The ratchet fails when a count rises or a new file/rule
+appears, and also when a count falls so the baseline cannot drift above the tree. After fixing
+violations run `pnpm lint:css --update` and commit the lowered baseline with the fix. Do not add a
+new exception instead of consuming a token or fixing the cascade.
 
 ## Page grammar and shared components
 

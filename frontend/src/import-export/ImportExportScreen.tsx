@@ -425,10 +425,7 @@ export function ImportExportScreen() {
           {result && (
             <div className="notice" role="status">
               {t("importExportScreen.createdUpdatedUsedExisting", {
-                created: String(result.created),
-                value: t("importExportScreen.records", {
-                  count: result.created,
-                }),
+                created: result.created,
                 updated: String(result.updated),
                 already_exists: String(result.already_exists),
               })}

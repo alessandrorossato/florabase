@@ -11,6 +11,7 @@ import {
 import { BulkCheckbox, BulkSelect, BulkToolbar } from "../bulk/BulkLocation";
 import { useBulkSelection } from "../bulk/useBulkSelection";
 import { ActionButton, ActionLink } from "../components/Action";
+import { RecordNotFound } from "../components/RecordNotFound";
 import { DetailEmptyState } from "../components/DetailEmptyState";
 import {
   DirectoryCard,
@@ -1613,24 +1614,12 @@ export function SeedLotScreen({
         aria-labelledby="seeds-title"
       >
         <WorkspaceIntro {...seedPage} contextOnly />
-        <DetailPage className="seed-detail">
-          <Breadcrumbs
-            items={[
-              { label: t("seedLotScreen.collection"), href: "#/dashboard" },
-              { label: t("seedLotScreen.seeds"), href: "#/seeds" },
-              { label: t("seedLotScreen.unavailable") },
-            ]}
-          />
-          <DetailHeader
-            eyebrow={t("seedLotScreen.seedLot")}
-            title={t("seedLotScreen.seedLotUnavailable")}
-            headingRef={detailHeading}
-          />
-          <div role="alert" className="notice notice--error">
-            <p>{t("seedLotScreen.florabaseCouldNotFindThis")}</p>
-            <a href="#/seeds">{t("seedLotScreen.returnToSeeds")}</a>
-          </div>
-        </DetailPage>
+        <RecordNotFound
+          kind="seed_lot"
+          directoryHref="#/seeds"
+          directoryLabel={t("seedLotScreen.seeds")}
+          headingRef={detailHeading}
+        />
       </section>
     );
   }

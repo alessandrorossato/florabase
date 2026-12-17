@@ -148,7 +148,7 @@ export function WhatsNewDialog({
           <p className="whats-new-dialog__extra">
             {extraCount === 1
               ? t("moreEarlierUpdatesOne")
-              : t("moreEarlierUpdatesMany", { count: String(extraCount) })}
+              : t("moreEarlierUpdatesMany", { count: extraCount })}
           </p>
         )}
 

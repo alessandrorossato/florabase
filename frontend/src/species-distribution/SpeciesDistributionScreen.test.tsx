@@ -173,7 +173,7 @@ test("local open, scope/search/select are provider-free; explicit Load reuses MA
   ).toBeVisible();
   expect(
     screen.getByText(
-      "Occurrence records show observed presence and do not establish native range.",
+      "Occurrence observations show observed presence and do not establish native range.",
     ),
   ).toBeVisible();
   const metric = await findMetric();
@@ -242,7 +242,7 @@ test("local open, scope/search/select are provider-free; explicit Load reuses MA
   await user.click(screen.getByText("Data details", { selector: "summary" }));
   expect(screen.getByText(/Attribution: GBIF.org/)).toBeVisible();
   expect(
-    screen.getByText(/PRESENT records with usable coordinates/),
+    screen.getByText(/PRESENT occurrences with usable coordinates/),
   ).toBeVisible();
   await user.click(screen.getByRole("button", { name: /Aloe vera/ }));
   expect(
@@ -282,7 +282,7 @@ test("provider failure/retry and zero eligible records keep the directory usable
     await screen.findByRole("button", { name: /Aloe vera/ }),
   ).toBeEnabled();
   await user.click(screen.getByRole("button", { name: "Load from GBIF" }));
-  expect(await screen.findByText("No mapped occurrence records")).toBeVisible();
+  expect(await screen.findByText("No mapped occurrences")).toBeVisible();
   expect(screen.queryByText("Shared density map")).not.toBeInTheDocument();
 });
 
@@ -534,7 +534,7 @@ test("unsupported local link and an empty directory never imply absence or reque
     }),
   ).toBeVisible();
   expect(
-    screen.getByText(/does not mean the species has no occurrence records/),
+    screen.getByText(/does not mean the species has no occurrences/),
   ).toBeVisible();
   expect(
     screen.getByRole("link", { name: "Link botanical source" }),

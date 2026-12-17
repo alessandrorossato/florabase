@@ -501,6 +501,7 @@ export function AncestryExplorer({
         eyebrow=""
         title={nameOf(focus)}
         titleId={titleId}
+        titleClassName="scientific-name"
         description={t("ancestryExplorer.recordedMaterialRelationshipsOnly", {
           value: lineageKindLabels[focus.record.kind],
         })}

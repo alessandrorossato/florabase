@@ -2784,6 +2784,23 @@
       "status": "verified"
     },
     {
+      "id": "SCHEDULE-UX-002",
+      "category": "ux",
+      "description": "Completing a planned activity on an active plant or group adds a Journal entry by default (Mark done only stays available), unique Complete button names, plain Schedule wording and correct plurals; no migration",
+      "acceptance_criteria": [
+        "Completing a planned activity on an active plant or plant group defaults to Mark done and add to Journal with the first suggested Journal entry kind preselected",
+        "Mark done only completes the activity without a Journal entry, and whole-collection or inactive targets do not offer the Journal option",
+        "Every agenda and calendar Complete button carries an accessible name that includes the activity title",
+        "Schedule user-facing copy uses Journal entry, drops intention and keeps record as a verb, and every count uses an ICU plural that renders one activity and two activities correctly",
+        "Focused Schedule regressions cover the default, the opt-out, the unavailable-target, movement and unique-name cases; no migration and no API change"
+      ],
+      "dependencies": [
+        "SCHEDULE-UX-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "UI-POLISH-001",
       "category": "ux",
       "description": "Correct confirmed low-risk Wave 3 missing-record, history and focus defects while retaining unresolved visual decisions",
@@ -3661,6 +3678,23 @@
       "status": "implemented"
     },
     {
+      "id": "SHELL-A11Y-001",
+      "category": "ui",
+      "description": "Shell accessibility and navigation: per-page document title, focus/announce on navigation, skip link, single main landmark, heading order, not-found pages for missing records and unknown routes, rail as navigation with a Settings overview page, page title in the phone header, palette ranks sections first; no migration",
+      "acceptance_criteria": [
+        "document.title reads Page · Workspace · Florabase from the routed page's own h1 (a record page names its record, a workspace home is not repeated), and after a navigation to another page focus moves to that h1; first load, a same-page tab or filter change, an open dialog or a page that restores focus itself (a directory returning to its row) keep their focus (UX-40, UX-41)",
+        "A Skip to content link is the first focusable element and moves focus into the one main landmark; sign-in, restoring and recovery screens each have a single main as well (UX-42, UX-43)",
+        "Today, Collection, Plants, Schedule, Account and the plant detail render one h1 and never skip a heading level, with shared helper tests (UX-44)",
+        "Missing records of every family (seed lot, sowing, cuttings lot and rooting attempt, plant, plant group, harvest, location, supplier, order, botanical identity, media) show one shared Record not found page with a focused h1, Back to the directory and Search the collection, and an unknown hash shows Page not found with links to Today, Collection and Help (UX-30, UX-31)",
+        "The rail is a navigation of links with aria-current (page on the workspace home, true on its other pages, none on the Record entry page and on not-found pages); Settings opens a Settings overview page of its sections; the phone bar uses the same links; the phone header shows the page or record title; the command palette lists sections whose name matches exactly before records; RecordTabs sets aria-controls only for a rendered panel (UX-01, F-08, UX-03, F-29)"
+      ],
+      "dependencies": [
+        "UI-POLISH-008"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "UI-POLISH-009",
       "category": "ui",
       "description": "Production feedback and UI audit quick wins: list rows open records without edit/details icons, Edit opens a dialog from the detail page, no native confirm dialogs, empty states with actions, list default for Plants and Identities, clipped-free reference picker with common-name search, consistent dialog headings and date fields, dismissable popovers, cleaner seed lot, media and cover layouts; no migration",
@@ -3678,6 +3712,24 @@
       "status": "implemented"
     },
     {
+      "id": "UX-COPY-001",
+      "category": "ui",
+      "description": "Copy sweep: \"record\" only as a verb, one name per concept (Journal entry), ICU plurals and catalogued workspace-home units, matching tab labels and headings, no stray separators; no migration",
+      "acceptance_criteria": [
+        "Every noun use of \"record\"/\"records\" across English i18n catalogues (outside schedule.json, owned by SCHEDULE-UX-002) is rewritten to the concrete object or \"item\"/\"row\"/\"entry\", while verb uses remain; a guard test in frontend/src/i18n/catalogs.test.ts prevents regressions (C1)",
+        "\"Journal Event\"/\"Journal event\" and standalone \"Event\" referring to a Journal entry are replaced with \"Journal entry\"/\"entry\" outside schedule.json; Plant, Plant group, and Botanical identity Journal tabs match their \"Journal entries\" headings (C2)",
+        "Concatenated count strings outside schedule.json are converted to ICU plurals with numeric call-site arguments; hardcoded workspace-home units in WorkspaceHome.tsx are moved to workspaces.json with plurals and sentence case (C3)",
+        "Dangling middot separators are removed where adjacent parts can be empty, and the Account \"Also revoke all API tokens\" checkbox renders as a standard checkbox-label row (C4)",
+        "Affected component tests are updated without deleting assertions and make check passes"
+      ],
+      "dependencies": [
+        "ENTRY-FLOW-001",
+        "UI-POLISH-009"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "UI-TOKENS-001",
       "category": "ui",
       "description": "Resolve all undeclared CSS custom properties under frontend/src to semantic tokens, fix Field capture dark-theme secondary text contrast, and add a guard test preventing undeclared var(--...) regressions",
@@ -3689,6 +3741,24 @@
         "make check passes"
       ],
       "dependencies": [],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
+      "id": "UI-GUARDRAILS-001",
+      "category": "ui",
+      "description": "UI guardrails batch 17g: stylelint ratchet for colour, fallback, !important and z-index rules; 44px compact touch targets; Theme page and shared System/Light/Dark control; native-range map name, Lineage italic titles, neutral Abandoned tone and Import/Export loading polish; no migration",
+      "acceptance_criteria": [
+        "`pnpm lint` runs a stylelint ratchet over `frontend/src/**/*.css` (tokens excluded) that rejects hex, named, rgb() and hsl() colour literals, literal var(--token, literal) fallbacks, !important and raw z-index values; new or increased violations fail, decreases require lowering `frontend/stylelint-baseline.json`, and a Vitest test covers the comparison and fallback parser",
+        "At <=48rem the server error notice, identity sub-tabs, detail activity chips, taxonomy tree/footer actions, demo notices/tour controls and other named controls keep at least the 44px `--control-height-touch` target",
+        "The Theme page shows one heading with the Colour palette and Light or dark legends and no Selected badge; the rail/More sheet and Settings share one accessible System/Light/Dark segmented control that persists the browser preference without changing the palette and keeps tests in both places",
+        "The native-range map SVG exposes an accessible image name from a new nativeRanges catalog key; Lineage page titles use `.scientific-name` italics; Abandoned renders as neutral/muted rather than danger in workspace records and its test; Import/Export no longer shows a long dimmed control state",
+        "Taxonomy Branches is reachable at 360px and 1440px and the Plants list shows at least ten rows above the fold at 1280x800 (CSS-only fix if the gap is small, otherwise reported); screenshots at 360/1440 light/dark cover Theme, rail control, server error, identity sub-tabs, lineage title, an Abandoned badge and Import/Export after load",
+        "`make check`, focused frontend tests, touched integration tests and `git diff --check` pass; canonical FULL verification and operator delivery remain pending"
+      ],
+      "dependencies": [
+        "UI-TOKENS-001"
+      ],
       "priority": "P2",
       "status": "implemented"
     },

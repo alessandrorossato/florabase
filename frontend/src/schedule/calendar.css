@@ -354,7 +354,7 @@
        clear of the pinned header and bottom bar. */
     scroll-margin-block: var(--space-3);
   }
-  .schedule-mobile-day h4 {
+  .schedule-mobile-day h3 {
     font: var(--type-h3);
   }
   .schedule-mobile-day__purpose {
@@ -407,9 +407,10 @@ body:has(.schedule-workspace dialog[open]) {
 .schedule-view-heading > .schedule-view-switch {
   margin-inline-start: auto;
 }
-.schedule-view-heading h3 {
+.schedule-view-heading h2 {
   margin: 0;
   font: var(--type-h2);
+  letter-spacing: normal;
 }
 .schedule-view-controls {
   display: flex;
@@ -419,7 +420,7 @@ body:has(.schedule-workspace dialog[open]) {
   margin-left: auto;
 }
 @media (max-width: 48rem) {
-  .schedule-view-heading h3 {
+  .schedule-view-heading h2 {
     flex-basis: 100%;
   }
   .schedule-view-controls {
@@ -505,7 +506,7 @@ body:has(.schedule-workspace dialog[open]) {
   padding-block-end: var(--space-2);
   border-block-end: 1px solid var(--text);
 }
-.schedule-mobile-day__header h4 {
+.schedule-mobile-day__header h3 {
   margin: 0;
   overflow-wrap: anywhere;
 }

@@ -114,12 +114,12 @@ test("empty and bounded record batches do not invent images or load the whole co
       <IdentityRecordMedia records={many} />
     </AuthContext.Provider>,
   );
-  expect(await screen.findByText(/No photos on the records/)).toBeVisible();
+  expect(await screen.findByText(/No photos on the items/)).toBeVisible();
   expect(listPhotos).toHaveBeenCalledTimes(6);
   expect(getMedia).not.toHaveBeenCalled();
   await user.click(
     screen.getByRole("button", {
-      name: "Show photos from more records",
+      name: "Show photos from more items",
     }),
   );
   await waitFor(() => {
@@ -143,6 +143,6 @@ test("older photos with no asset reference remain source-record evidence rather 
     </AuthContext.Provider>,
   );
   expect(await screen.findByText(/Some older photo entries/)).toBeVisible();
-  expect(screen.queryByText(/No photos on the records/)).toBeNull();
+  expect(screen.queryByText(/No photos on the items/)).toBeNull();
   expect(getMedia).not.toHaveBeenCalled();
 });

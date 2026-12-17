@@ -264,7 +264,7 @@ export function TerritoryInspector({
               {filters && !data
                 ? t("territoryInspector.checkingIdentities")
                 : t("territoryInspector.distinctBotanicalIdentities", {
-                    value: String(data?.total ?? local.length),
+                    value: data?.total ?? local.length,
                   })}{" "}
               ·{" "}
               {match === "any"

@@ -679,7 +679,7 @@ describe("Enrichment page", () => {
       await screen.findByText("Enrichment run finished with partial failures"),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/1 batch request\(s\) failed while running/i),
+      screen.getByText(/1 batch request failed while running/i),
     ).toBeInTheDocument();
   });
 
@@ -762,9 +762,7 @@ describe("Enrichment page", () => {
     await screen.findByRole("table");
 
     // Cancel during preparing phase aborts the id-collection request immediately
-    await user.click(
-      screen.getByRole("button", { name: "Run on all 1 matching" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Run on 1 matching" }));
     const dialog = await screen.findByRole("dialog");
     await user.click(
       within(dialog).getByRole("button", { name: "Run on 1 species" }),

@@ -102,7 +102,7 @@
   position: fixed;
   right: var(--space-4);
   bottom: var(--space-4);
-  z-index: 45;
+  z-index: var(--z-demo-banner);
   width: min(26rem, calc(100vw - 1.5rem));
   max-height: calc(100dvh - 2rem);
   overflow-y: auto;
@@ -221,5 +221,18 @@
     right: 0.75rem;
     bottom: 4.5rem;
     width: auto;
+  }
+}
+
+/* F-28: demo notices and tour controls keep the 44px house minimum on compact widths. */
+@media (max-width: 48rem) {
+  .demo-banner__actions button,
+  .demo-banner__actions a,
+  .demo-readonly-notice button,
+  .demo-tour__close {
+    min-height: var(--control-height-touch);
+  }
+  .demo-tour__close {
+    min-width: var(--control-height-touch);
   }
 }

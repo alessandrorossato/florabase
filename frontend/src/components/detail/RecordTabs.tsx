@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import { getT } from "../../i18n";
 import { componentsCatalog } from "../../i18n/catalogs/components";
 import { replaceTabInHash } from "./tabRouting";
@@ -48,6 +48,16 @@ export function RecordTabs<T extends string>({
       list.scrollLeft += tabBox.right - listBox.right;
   }, [activeIndex]);
 
+  // F-29: a tab names only a panel that is in the document (pages render the open panel only).
+  useLayoutEffect(() => {
+    refs.current.forEach((tab, idx) => {
+      const panel = `panel-${tabs[idx]?.id ?? ""}`;
+      if (tab && document.getElementById(panel))
+        tab.setAttribute("aria-controls", panel);
+      else tab?.removeAttribute("aria-controls");
+    });
+  });
+
   function activate(id: T) {
     if (syncHash) replaceTabInHash(id, defaultTab);
     onSelect(id);
@@ -86,7 +96,6 @@ export function RecordTabs<T extends string>({
             type="button"
             role="tab"
             aria-selected={selected}
-            aria-controls={`panel-${tab.id}`}
             tabIndex={selected ? 0 : -1}
             className="record-tabs__tab"
             onClick={() => {

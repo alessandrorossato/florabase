@@ -29,6 +29,7 @@ export type Section =
   | "labels"
   | "account"
   | "settings"
+  | "settings-overview"
   | "media-settings"
   | "help"
   | "data-sources"
@@ -37,7 +38,9 @@ export type Section =
   | "record"
   | "quick-add"
   | "field-capture"
-  | "reference-catalog";
+  | "reference-catalog"
+  /** An address no route owns (SHELL-A11Y-001 UX-31). */
+  | "not-found";
 
 export type WorkspaceId =
   "today" | "collection" | "activity" | "explore" | "sourcing" | "settings";
@@ -209,6 +212,11 @@ export const workspaces: Workspace[] = [
     icon: "gear",
     summary: t("navigation.themeMediaDefaultsPrintedLabels"),
     destinations: [
+      {
+        section: "settings-overview",
+        label: t("navigation.overview"),
+        icon: "overview",
+      },
       destination("account", t("navigation.account")),
       destination("settings", t("navigation.theme")),
       destination("media-settings", t("navigation.media")),
@@ -220,6 +228,19 @@ export const workspaces: Workspace[] = [
     ],
   },
 ];
+
+/** Where each rail item leads: Today and Settings have their own pages, the rest their homes. */
+export function workspaceHref(id: WorkspaceId): string {
+  return id === "today"
+    ? "#/dashboard"
+    : id === "settings"
+      ? "#/settings-overview"
+      : `#/${id}`;
+}
+
+/** Settings sections a read-only demo visitor never sees. */
+export const demoHiddenSettingsSections: ReadonlySet<Section> =
+  new Set<Section>(["account", "media-settings", "import-export"]);
 
 export const primaryWorkspaces = workspaces.filter(
   (workspace) => workspace.id !== "settings",
@@ -322,7 +343,8 @@ export function destinationOfHash(
         return {
           // Every home is labelled "Overview" in its menu; elsewhere it names its workspace.
           label:
-            item.section === workspace.id
+            item.section === workspace.id ||
+            item.section === "settings-overview"
               ? `${workspace.label} overview`
               : item.label,
           href: `#/${item.section}`,

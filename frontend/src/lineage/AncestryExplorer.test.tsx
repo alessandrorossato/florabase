@@ -91,9 +91,13 @@ test("the recorded chain reads oldest first with origin, generations, evidence a
     "/api/v1/lineage/plant/Second-generation plant?limit=25",
     expect.objectContaining({ capability: auth.capability }),
   );
-  expect(
-    screen.getByRole("heading", { level: 1, name: "Second-generation plant" }),
-  ).toBeInTheDocument();
+  const title = screen.getByRole("heading", {
+    level: 1,
+    name: "Second-generation plant",
+  });
+  expect(title.querySelector(".scientific-name")).toHaveTextContent(
+    "Second-generation plant",
+  );
   expect(
     screen.getByText(/Purchased\. Independently acquired/),
   ).toBeInTheDocument();
@@ -259,14 +263,14 @@ test("missing, failed and failed-expansion states are explicit and retryable", a
     <AncestryExplorer kind="plant" id="gone" />,
   );
   expect(
-    await screen.findByText("This record was not found."),
+    await screen.findByText("This item was not found."),
   ).toBeInTheDocument();
   unmount();
   // A malformed address is not a retryable failure.
   request.mockRejectedValueOnce(new ApiError(422));
   renderWithAuth(<AncestryExplorer kind="plant" id="not-a-uuid" />);
   expect(
-    await screen.findByText("This record was not found."),
+    await screen.findByText("This item was not found."),
   ).toBeInTheDocument();
   cleanup();
 

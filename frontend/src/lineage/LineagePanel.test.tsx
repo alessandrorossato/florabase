@@ -94,7 +94,7 @@ test("recorded ancestry keeps reversed ancestors explicit and correctly linked",
     "href",
     "#/plant-groups/original?tab=lineage",
   );
-  const current = screen.getByLabelText("This record");
+  const current = screen.getByLabelText("This item");
   expect(within(current).getByText("Individual")).toBeInTheDocument();
   expect(
     current.querySelector('[aria-current="location"]'),
@@ -165,7 +165,7 @@ test.each([false, true])(
         await screen.findByRole("link", { name: /Original group/ }),
       ).toHaveAttribute("href", "#/plant-groups/original?tab=lineage");
       expect(
-        within(screen.getByLabelText("This record")).getByText(/This Seed lot/),
+        within(screen.getByLabelText("This item")).getByText(/This Seed lot/),
       ).toBeInTheDocument();
     } else {
       expect(await screen.findByText("No recorded lineage.")).toBeVisible();
@@ -202,7 +202,7 @@ test.each(["plant", "plant_group"] as const)(
       expect.stringContaining("Packet"),
       expect.stringContaining("Original sowing"),
     ]);
-    const current = screen.getByLabelText("This record");
+    const current = screen.getByLabelText("This item");
     expect(current).toHaveTextContent("Current record");
     expect(
       current.querySelector('[aria-current="location"]'),
@@ -270,7 +270,7 @@ test("a failed descendants request keeps the loaded upstream path and retries on
   renderWithAuth(<LineagePanel kind="plants" id="extracted" />);
   expect(await screen.findByLabelText("Ancestors")).toBeVisible();
   expect(screen.getByRole("alert")).toHaveTextContent(
-    "could not load what was recorded from this record",
+    "could not load what was recorded from this item",
   );
   fail = false;
   screen.getByRole("button", { name: "Retry recorded descendants" }).click();

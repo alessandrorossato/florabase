@@ -182,9 +182,9 @@ export function ScheduleCalendar({
     >
       {navigation ?? (
         <div className="schedule-view-heading">
-          <h3 id="calendar-period" aria-live="polite">
+          <h2 id="calendar-period" aria-live="polite">
             {monthLabel(state.month)}
-          </h3>
+          </h2>
           <div className="schedule-view-controls">
             {viewSwitcher}
             <nav
@@ -239,7 +239,7 @@ export function ScheduleCalendar({
         <>
           <p className="schedule-calendar-summary" role="status">
             {t("scheduleCalendar.activitiesInThisMonth", {
-              length: String(page.items.length),
+              count: page.items.length,
               value: state.status.length === 1 ? state.status[0] : "scheduled",
             })}
           </p>
@@ -287,7 +287,7 @@ export function ScheduleCalendar({
                           data-day={day}
                           aria-pressed={day === selected}
                           aria-current={day === today ? "date" : undefined}
-                          aria-label={`${dayLabel(day)}${day === today ? t("scheduleCalendar.todaySuffix") : ""}${page ? t("scheduleCalendar.activities", { length: String(items.length), value: state.status.length === 1 ? state.status[0] : "scheduled" }) : ""}`}
+                          aria-label={`${dayLabel(day)}${day === today ? t("scheduleCalendar.todaySuffix") : ""}${page ? t("scheduleCalendar.activities", { count: items.length, value: state.status.length === 1 ? state.status[0] : "scheduled" }) : ""}`}
                           onClick={() => {
                             select(day);
                           }}
@@ -343,7 +343,7 @@ export function ScheduleCalendar({
                             type="button"
                             className="link-button schedule-day-more"
                             aria-label={t("scheduleCalendar.moreActivitiesOn", {
-                              value: String(items.length - 2),
+                              count: items.length - 2,
                               dayLabel: dayLabel(day),
                             })}
                             onClick={() => {
@@ -381,9 +381,9 @@ export function ScheduleCalendar({
               <p className="schedule-mobile-day__purpose">
                 {t("scheduleCalendar.scheduledWorkPlain")}
               </p>
-              <h4 id="schedule-selected-day" ref={panelHeading} tabIndex={-1}>
+              <h3 id="schedule-selected-day" ref={panelHeading} tabIndex={-1}>
                 {dayLabel(selected)}
-              </h4>
+              </h3>
             </div>
             <button
               type="button"

@@ -51,7 +51,7 @@
   "germinationSection.edit": "Edit",
   "germinationSection.editGerminationObservation": "Edit germination observation",
   "germinationSection.enterAnExactDateAnd": "Enter an exact date and a non-negative whole number.",
-  "germinationSection.firstAfterDays": "First germination after {days} days",
+  "germinationSection.firstAfterDays": "First germination after {days, plural, one {# day} other {# days}}",
   "germinationSection.florabaseCouldNotSaveThe": "Florabase could not save the observation. Check the connection and try again.",
   "germinationSection.germination": "Germination",
   "germinationSection.lastChecked": "Last checked {last_observation_on}",

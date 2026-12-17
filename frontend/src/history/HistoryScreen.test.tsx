@@ -180,7 +180,7 @@ test("loading, empty, failure, retry and session expiry", async () => {
   await screen.findByRole("alert");
   await userEvent.setup().click(screen.getByRole("button", { name: "Retry" }));
   await screen.findByText("No recorded activity matches these filters.");
-  expect(screen.getByText("0 records")).toBeInTheDocument();
+  expect(screen.getByText("0 items")).toBeInTheDocument();
   vi.mocked(api.getHistory).mockRejectedValueOnce(new ApiError(401));
   fireEvent.popState(window);
   await waitFor(() => {
@@ -258,7 +258,7 @@ test("refresh restores filters, bounded count, previous page and year validation
   const user = userEvent.setup();
   mount();
   await screen.findByText("Movement");
-  expect(screen.getByText("1 of 51 records")).toBeVisible();
+  expect(screen.getByText("1 of 51 items")).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Next page" }));
   await screen.findByText("Page 2");
   await user.click(screen.getByRole("button", { name: "Previous page" }));
@@ -491,7 +491,7 @@ test("multiple primary records and fact types count dimensions and save determin
   ).toBe("#/history?subject_kind=plant&subject_kind=seed_lot");
   await user.click(within(drawer).getByRole("button", { name: "Done" }));
   await user.click(
-    screen.getByRole("button", { name: "Remove record type filter" }),
+    screen.getByRole("button", { name: "Remove item type filter" }),
   );
   expect(readHistoryState().subject_kind).toEqual([]);
   expect(readHistoryState().year).toBe("2026");

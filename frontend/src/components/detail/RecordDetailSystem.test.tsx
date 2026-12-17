@@ -291,7 +291,7 @@ describe("UI-POLISH-008 shared record detail components", () => {
         "raw server msg",
         "fallback",
       ),
-    ).toMatch(/harvest record/i);
+    ).toMatch(/belongs to a harvest/i);
     expect(
       mapConflictCodeToMessage("location_in_use", "raw server msg", "fallback"),
     ).toMatch(/location/i);

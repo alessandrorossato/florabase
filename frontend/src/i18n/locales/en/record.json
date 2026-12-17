@@ -8,7 +8,7 @@
   "page.noMatchingChoices": "No choices match “{query}”. Try another word.",
   "page.recentlyUsed": "Recently used",
   "page.allChoices": "All choices",
-  "page.demoReadOnly": "Demo mode is read-only. Sign in to your own Florabase installation to record new items or events.",
+  "page.demoReadOnly": "Demo mode is read-only. Sign in to your own Florabase installation to record new items or Journal entries.",
   "choice.gotSeeds.label": "I got seeds",
   "choice.gotSeeds.description": "Add a seed lot with its species, supplier, optional order and acquisition.",
   "choice.gotPlant.label": "I got a plant",

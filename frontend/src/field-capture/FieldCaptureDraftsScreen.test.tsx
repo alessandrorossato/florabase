@@ -139,7 +139,7 @@ test("To complete lists drafts cleanly for desktop and supports Create new item,
 
   // Attach is disabled on draft without photo and enabled on draft with photo.
   const attachButtons = screen.getAllByRole("button", {
-    name: /attach to existing record/i,
+    name: /attach to existing item/i,
   });
   expect(attachButtons[0]).toBeEnabled();
   expect(attachButtons[1]).toBeDisabled();
@@ -159,9 +159,9 @@ test("To complete lists drafts cleanly for desktop and supports Create new item,
     );
   });
   expect(
-    await screen.findByText(/photo attached to the selected record/i),
+    await screen.findByText(/photo attached to the selected item/i),
   ).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: /open record/i })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: /open item/i })).toHaveAttribute(
     "href",
     "#/plants/plant-42",
   );
@@ -228,7 +228,7 @@ test("attach 409 draft_not_open shows already-completed notice and refreshes the
   renderDrafts();
   await screen.findByText(/west slope specimen/i);
   await user.click(
-    screen.getByRole("button", { name: /attach to existing record/i }),
+    screen.getByRole("button", { name: /attach to existing item/i }),
   );
   await user.click(await screen.findByText(/iris pallida · bed 3/i));
   await user.click(screen.getByRole("button", { name: /^attach photo$/i }));

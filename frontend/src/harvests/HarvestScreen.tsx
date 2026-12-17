@@ -1,3 +1,4 @@
+import { RecordNotFound } from "../components/RecordNotFound";
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import {
   activeCsrfToken,
@@ -154,6 +155,8 @@ export function HarvestScreen({
   const detailHeading = useRef<HTMLHeadingElement>(null);
   const [records, setRecords] = useState<Harvest[] | null>(null);
   const [detail, setDetail] = useState<Harvest | null>(null);
+  /** The routed harvest that answered 404 (deleted, or a stale link). */
+  const [missingId, setMissingId] = useState<string | null>(null);
   const [, setSelectedId] = useState<string | null>(null);
   const [editor, setEditor] = useState<Harvest | null>(null);
   const moreTrigger = useRef<HTMLButtonElement>(null);
@@ -211,6 +214,12 @@ export function HarvestScreen({
           return;
         if (failure instanceof ApiError && failure.status === 401)
           sessionExpired();
+        else if (
+          initialId &&
+          failure instanceof ApiError &&
+          failure.status === 404
+        )
+          setMissingId(initialId);
         else setError(t("harvestScreen.couldNotLoadHarvestsPlease"));
       });
     return () => {
@@ -1000,6 +1009,13 @@ export function HarvestScreen({
               </div>
             )}
           </DetailPage>
+        ) : missingId === displayId ? (
+          <RecordNotFound
+            kind="harvest"
+            directoryHref="#/harvests"
+            directoryLabel={t("harvestScreen.harvests")}
+            headingRef={detailHeading}
+          />
         ) : (
           !error && (
             <DetailLoading

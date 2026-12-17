@@ -266,7 +266,7 @@
 .native-ranges .native-species-dialog > .section-heading {
   position: sticky;
   top: calc(-1 * var(--space-4));
-  z-index: 1;
+  z-index: var(--z-base);
   background: var(--surface);
   margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) var(--space-3);
   padding: var(--space-3) var(--space-4);
@@ -785,7 +785,7 @@
   position: absolute;
   inset-block-end: var(--space-2);
   inset-inline-end: var(--space-2);
-  z-index: 2;
+  z-index: var(--z-raised);
 }
 /* Full screen keeps the map and its inspector side by side and lets the map grow. */
 .native-ranges .native-spatial-workspace.is-fullscreen {

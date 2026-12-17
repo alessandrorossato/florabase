@@ -119,7 +119,7 @@ test.each([
     );
     expect(
       within(
-        screen.getByRole("region", { name: "Workspace content" }),
+        screen.getByRole("main", { name: "Workspace content" }),
       ).getAllByRole("heading", { level: 1 }),
     ).toHaveLength(1);
     const sidebar = screen.getByRole("navigation", {

@@ -545,7 +545,7 @@ test("Harvest and Media URL kinds render compact groups and page together withou
   ).toHaveAttribute("href", `#/media/${id}`);
   expect(
     within(result)
-      .getAllByRole("heading", { level: 4 })
+      .getAllByRole("heading", { level: 3 })
       .map((h) => h.textContent),
   ).toEqual(["Collection", "Media"]);
   expect(
@@ -746,7 +746,7 @@ test("Orders and Suppliers share Sourcing search with exact Order deep links", a
   const result = await screen.findByRole("link", { name: /PO-1/ });
   expect(result).toHaveAttribute("href", `#/orders/${id}`);
   expect(
-    screen.getByRole("heading", { name: "Sourcing", level: 4 }),
+    screen.getByRole("heading", { name: "Sourcing", level: 3 }),
   ).toBeVisible();
   expect(result).toHaveTextContent("2026-10 · Nursery · EUR 42.50");
 });
