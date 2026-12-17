@@ -7,8 +7,8 @@
   "pageNotFound.goToToday": "Go to Today",
   "pageNotFound.openCollection": "Open Collection",
   "pageNotFound.openHelp": "Open Help",
-  "recordNotFound.title": "Record not found",
-  "recordNotFound.message": "{kind, select, seed_lot {This seed lot} sowing {This sowing} vegetative_lot {This cuttings lot} propagation_attempt {This rooting attempt} plant {This plant} plant_group {This plant group} harvest {This harvest} location {This location} supplier {This supplier} order {This order} botanical_identity {This botanical identity} media_asset {This media item} other {This record}} no longer exists or was deleted.",
+  "recordNotFound.title": "{kind, select, seed_lot {Seed lot not found} sowing {Sowing not found} vegetative_lot {Cuttings lot not found} propagation_attempt {Rooting attempt not found} plant {Plant not found} plant_group {Plant group not found} harvest {Harvest not found} location {Location not found} supplier {Supplier not found} order {Order not found} botanical_identity {Botanical identity not found} media_asset {Media item not found} other {Item not found}}",
+  "recordNotFound.message": "{kind, select, seed_lot {This seed lot} sowing {This sowing} vegetative_lot {This cuttings lot} propagation_attempt {This rooting attempt} plant {This plant} plant_group {This plant group} harvest {This harvest} location {This location} supplier {This supplier} order {This order} botanical_identity {This botanical identity} media_asset {This media item} other {This item}} no longer exists or was deleted.",
   "recordNotFound.backTo": "Back to {directory}",
   "recordNotFound.searchCollection": "Search the collection"
 }

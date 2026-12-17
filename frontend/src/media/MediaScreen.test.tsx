@@ -1044,7 +1044,10 @@ test("exact media detail reports a missing asset with a safe return link", async
   mount(<MediaScreen initialId={assetId} />);
   // SHELL-A11Y-001 UX-30: the shared not-found page, not a bare error.
   expect(
-    await screen.findByRole("heading", { name: "Record not found", level: 1 }),
+    await screen.findByRole("heading", {
+      name: "Media item not found",
+      level: 1,
+    }),
   ).toBeVisible();
   expect(
     screen.getByText("This media item no longer exists or was deleted."),

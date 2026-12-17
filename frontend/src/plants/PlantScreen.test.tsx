@@ -4687,18 +4687,22 @@ test("Add journal entry is one-shot across tab switches and status-change remoun
 });
 
 test.each([
-  ["plants", "This plant no longer exists or was deleted."],
-  ["plant-groups", "This plant group no longer exists or was deleted."],
+  ["plants", "Plant not found", "This plant no longer exists or was deleted."],
+  [
+    "plant-groups",
+    "Plant group not found",
+    "This plant group no longer exists or was deleted.",
+  ],
 ] as const)(
-  "a deleted record's address (#/%s/<id>, e.g. its QR label) shows Record not found (UX-30)",
-  async (route, message) => {
+  "a deleted record's address (#/%s/<id>, e.g. its QR label) shows its not-found page (UX-30)",
+  async (route, title, message) => {
     window.location.hash = `#/${route}/01900000-0000-7000-8000-000000009999`;
     mockApi(plantHandler([plant()], [group()]));
     render(<App />);
     expect(
       await screen.findByRole(
         "heading",
-        { level: 1, name: "Record not found" },
+        { level: 1, name: title },
         { timeout: 10_000 },
       ),
     ).toBeVisible();

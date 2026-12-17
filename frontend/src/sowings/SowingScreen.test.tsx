@@ -2116,7 +2116,7 @@ test("UI-POLISH-008: Sowing Actions menu puts Delete last after separator and ta
   expect(window.location.hash).toBe(`#/sowings/${sowingId}?tab=activity`);
 });
 
-test("a deleted Sowing's address shows Record not found with directory and search recovery (UX-30)", async () => {
+test("a deleted Sowing's address shows Sowing not found with directory and search recovery (UX-30)", async () => {
   window.history.replaceState(
     null,
     "",
@@ -2127,7 +2127,7 @@ test("a deleted Sowing's address shows Record not found with directory and searc
   expect(
     await screen.findByRole(
       "heading",
-      { level: 1, name: "Record not found" },
+      { level: 1, name: "Sowing not found" },
       { timeout: 10_000 },
     ),
   ).toBeVisible();

@@ -808,11 +808,19 @@ test("UI-POLISH-009 A2: direct edit route opens Cuttings lot and attempt editors
 });
 
 test.each([
-  ["lots", "This cuttings lot no longer exists or was deleted."],
-  ["attempts", "This rooting attempt no longer exists or was deleted."],
+  [
+    "lots",
+    "Cuttings lot not found",
+    "This cuttings lot no longer exists or was deleted.",
+  ],
+  [
+    "attempts",
+    "Rooting attempt not found",
+    "This rooting attempt no longer exists or was deleted.",
+  ],
 ] as const)(
-  "a deleted cuttings %s address shows Record not found (UX-30)",
-  async (route, message) => {
+  "a deleted cuttings %s address shows its not-found page (UX-30)",
+  async (route, title, message) => {
     vi.stubGlobal(
       "fetch",
       vi.fn(() =>
@@ -823,7 +831,7 @@ test.each([
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: "Record not found",
+        name: title,
       }),
     ).toBeVisible();
     expect(screen.getByText(message)).toBeVisible();

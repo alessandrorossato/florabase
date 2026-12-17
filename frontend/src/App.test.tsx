@@ -2331,10 +2331,10 @@ test("Location detail deep links stay synchronized with hash navigation", async 
 
   window.history.pushState(null, "", "#/locations/missing-location");
   window.dispatchEvent(new HashChangeEvent("hashchange"));
-  // UX-30: the shared Record not found state, focused after the navigation.
+  // UX-30: the shared not-found state, focused after the navigation.
   const missing = await screen.findByRole("heading", {
     level: 1,
-    name: "Record not found",
+    name: "Location not found",
   });
   expect(
     screen.getByText("This location no longer exists or was deleted."),

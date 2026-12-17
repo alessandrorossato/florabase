@@ -406,11 +406,11 @@ test("detail dashboard keeps partial dates, exact totals and independent seed lo
   );
 });
 
-test("a deleted Order's address shows Record not found, other failures stay retryable (UX-30)", async () => {
+test("a deleted Order's address shows Order not found, other failures stay retryable (UX-30)", async () => {
   vi.mocked(getOrder).mockRejectedValueOnce(new ApiError(404));
   mount(id);
   expect(
-    await screen.findByRole("heading", { level: 1, name: "Record not found" }),
+    await screen.findByRole("heading", { level: 1, name: "Order not found" }),
   ).toBeVisible();
   expect(
     screen.getByText("This order no longer exists or was deleted."),

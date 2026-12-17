@@ -34,7 +34,7 @@ export function RecordNotFound({
   return (
     <section className="empty-state record-not-found" aria-labelledby={titleId}>
       <h1 id={titleId} ref={headingRef} tabIndex={-1}>
-        {t("recordNotFound.title")}
+        {t("recordNotFound.title", { kind })}
       </h1>
       <p>{t("recordNotFound.message", { kind })}</p>
       <p className="actions">

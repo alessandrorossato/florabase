@@ -800,7 +800,7 @@ test("Suppliers directory sorts by name before pagination and round-trips URL st
   expect(first()).toHaveTextContent("Nursery 25");
 });
 
-test("a deleted Supplier's address shows Record not found (UX-30)", async () => {
+test("a deleted Supplier's address shows Supplier not found (UX-30)", async () => {
   vi.stubGlobal(
     "fetch",
     vi.fn((input: RequestInfo | URL) =>
@@ -816,7 +816,10 @@ test("a deleted Supplier's address shows Record not found (UX-30)", async () => 
   );
   mount({ initialId: id });
   expect(
-    await screen.findByRole("heading", { level: 1, name: "Record not found" }),
+    await screen.findByRole("heading", {
+      level: 1,
+      name: "Supplier not found",
+    }),
   ).toBeVisible();
   expect(
     screen.getByText("This supplier no longer exists or was deleted."),

@@ -41,6 +41,14 @@ export function usePageTitle(
   const page = pageOfHash(hash);
   const previousPage = useRef<string | null>(null);
 
+  // Leaving the shell (sign-out, expired session) must not keep the last page's title.
+  useEffect(
+    () => () => {
+      document.title = "Florabase";
+    },
+    [],
+  );
+
   useEffect(() => {
     const element = root.current;
     if (!element) return;

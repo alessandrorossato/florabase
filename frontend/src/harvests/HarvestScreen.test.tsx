@@ -203,13 +203,13 @@ describe("Harvest directory and detail", () => {
       screen.getByRole("dialog", { name: "Delete harvest" }),
     ).toHaveTextContent("Linked media remain in the Media library");
   });
-  it("a deleted harvest's address shows Record not found (UX-30)", async () => {
+  it("a deleted harvest's address shows Harvest not found (UX-30)", async () => {
     vi.mocked(api.getHarvest).mockRejectedValueOnce(new ApiError(404));
     wrap(<HarvestScreen initialId="harvest-missing" />);
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: "Record not found",
+        name: "Harvest not found",
       }),
     ).toBeVisible();
     expect(

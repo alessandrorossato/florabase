@@ -138,3 +138,16 @@ test("UX-41: an open dialog and a page that placed focus itself keep their focus
   await new Promise((resolve) => setTimeout(resolve, 80));
   expect(row).toHaveFocus();
 });
+
+test("leaving the shell (sign-out) resets the document title", async () => {
+  const view = render(
+    <Shell hash="#/history" workspace="Activity">
+      <h1>History</h1>
+    </Shell>,
+  );
+  await waitFor(() => {
+    expect(document.title).toBe("History · Activity · Florabase");
+  });
+  view.unmount();
+  expect(document.title).toBe("Florabase");
+});

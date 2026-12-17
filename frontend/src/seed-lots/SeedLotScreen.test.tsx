@@ -3122,7 +3122,7 @@ test.each(["directory", "details"])(
 );
 
 test.each(["not-a-uuid", "01900000-0000-7000-8000-000000009999"])(
-  "unavailable Seed route %s shows Record not found with directory and search recovery (UX-30)",
+  "unavailable Seed route %s shows Seed lot not found with directory and search recovery (UX-30)",
   async (id) => {
     mockApi(directoryHandler([lot()]));
     window.history.replaceState(null, "", `#/seeds/${id}`);
@@ -3130,7 +3130,7 @@ test.each(["not-a-uuid", "01900000-0000-7000-8000-000000009999"])(
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: "Record not found",
+        name: "Seed lot not found",
       }),
     ).toBeVisible();
     expect(
@@ -3141,7 +3141,7 @@ test.each(["not-a-uuid", "01900000-0000-7000-8000-000000009999"])(
     ).toHaveAttribute("href", "#/dashboard?kind=seed_lot");
     await waitFor(() => {
       expect(
-        screen.getByRole("heading", { name: "Record not found" }),
+        screen.getByRole("heading", { name: "Seed lot not found" }),
       ).toHaveFocus();
     });
     const user = userEvent.setup();
