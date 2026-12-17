@@ -151,7 +151,7 @@ test("reschedule uses current version and preserved typed target", async () => {
   fireEvent.change(within(d).getByLabelText("Due date"), {
     target: { value: "2026-11-09" },
   });
-  await screen.findByRole("combobox", { name: "Target record" });
+  await screen.findByRole("combobox", { name: "Target item" });
   await u.click(within(d).getByRole("button", { name: "Save activity" }));
   await waitFor(() => {
     expect(api.writeActivity).toHaveBeenCalledWith(
@@ -322,7 +322,7 @@ test("stale save preserves entries and offers current server reload", async () =
   await u.click(
     await screen.findByRole("button", { name: "Edit / reschedule" }),
   );
-  await screen.findByRole("combobox", { name: "Target record" });
+  await screen.findByRole("combobox", { name: "Target item" });
   await u.clear(screen.getByLabelText("Title"));
   await u.type(screen.getByLabelText("Title"), "My correction");
   await u.click(screen.getByRole("button", { name: "Save activity" }));
@@ -350,7 +350,7 @@ test("contextual create resolves exact selected target", async () => {
   const d = await screen.findByRole("dialog", { name: "Schedule activity" });
   expect(within(d).getByLabelText("Target type")).toHaveValue("plant");
   expect(
-    await screen.findByRole("combobox", { name: "Target record" }),
+    await screen.findByRole("combobox", { name: "Target item" }),
   ).toHaveValue("Basil");
   expect(api.getTarget).toHaveBeenCalledWith(
     "plant",
@@ -485,7 +485,7 @@ test("editing a retained inactive target keeps its actual lifecycle label", asyn
   ).not.toBeInTheDocument();
   expect(
     within(screen.getByRole("dialog")).getByRole("combobox", {
-      name: "Target record",
+      name: "Target item",
     }),
   ).toHaveValue("Basil");
 });
@@ -657,7 +657,7 @@ test("selected-date create and day actions reuse versioned Schedule dialogs incl
     within(drawer).getByRole("button", { name: "Edit / reschedule" }),
   );
   form = screen.getByRole("dialog", { name: "Edit / reschedule activity" });
-  await within(form).findByRole("combobox", { name: "Target record" });
+  await within(form).findByRole("combobox", { name: "Target item" });
   fireEvent.change(within(form).getByLabelText("Due date"), {
     target: { value: "2026-11-01" },
   });
@@ -991,23 +991,23 @@ test.each([0, 1, 50])(
         target: { value: "plant" },
       },
     );
-    const group = await screen.findByRole("group", { name: "Target record" });
+    const group = await screen.findByRole("group", { name: "Target item" });
     expect(
       await within(group).findByText(
-        `${String(total)} matching ${total === 1 ? "record" : "records"}`,
+        `${String(total)} matching ${total === 1 ? "item" : "items"}`,
       ),
     ).toBeVisible();
     expect(
-      within(group).getByRole("searchbox", { name: "Find collection record" }),
+      within(group).getByRole("searchbox", { name: "Find collection item" }),
     ).toBeVisible();
     expect(
-      within(group).getByRole("combobox", { name: "Target record" }),
+      within(group).getByRole("combobox", { name: "Target item" }),
     ).toBeVisible();
     expect(
-      within(group).queryByRole("navigation", { name: "Target record pages" }),
+      within(group).queryByRole("navigation", { name: "Target item pages" }),
     ).not.toBeInTheDocument();
     expect(
-      within(group).queryByRole("button", { name: "Next records" }),
+      within(group).queryByRole("button", { name: "Next items" }),
     ).not.toBeInTheDocument();
   },
 );
@@ -1031,32 +1031,32 @@ test("target pages remain bounded and preserve selection while server search res
       target: { value: "plant" },
     },
   );
-  const group = await screen.findByRole("group", { name: "Target record" });
-  await within(group).findByText("51 matching records");
-  const picker = within(group).getByRole("combobox", { name: "Target record" });
+  const group = await screen.findByRole("group", { name: "Target item" });
+  await within(group).findByText("51 matching items");
+  const picker = within(group).getByRole("combobox", { name: "Target item" });
   await user.click(picker);
   await user.click(
     within(screen.getByRole("dialog")).getByRole("option", { name: "Basil" }),
   );
   const nav = within(group).getByRole("navigation", {
-    name: "Target record pages",
+    name: "Target item pages",
   });
   expect(
-    within(nav).getByRole("button", { name: "Previous records" }),
+    within(nav).getByRole("button", { name: "Previous items" }),
   ).toBeDisabled();
-  await user.click(within(nav).getByRole("button", { name: "Next records" }));
+  await user.click(within(nav).getByRole("button", { name: "Next items" }));
   await within(group).findByText("Page 2");
   const secondNav = within(group).getByRole("navigation", {
-    name: "Target record pages",
+    name: "Target item pages",
   });
   expect(
-    within(secondNav).getByRole("button", { name: "Next records" }),
+    within(secondNav).getByRole("button", { name: "Next items" }),
   ).toBeDisabled();
   expect(
-    within(secondNav).getByRole("button", { name: "Previous records" }),
+    within(secondNav).getByRole("button", { name: "Previous items" }),
   ).toBeEnabled();
   expect(
-    within(group).getByRole("combobox", { name: "Target record" }),
+    within(group).getByRole("combobox", { name: "Target item" }),
   ).toHaveValue("Basil");
   expect(api.listTargets).toHaveBeenLastCalledWith(
     "plant",
@@ -1066,7 +1066,7 @@ test("target pages remain bounded and preserve selection while server search res
     expect.any(AbortSignal),
   );
   await user.type(
-    within(group).getByRole("searchbox", { name: "Find collection record" }),
+    within(group).getByRole("searchbox", { name: "Find collection item" }),
     "b",
   );
   await waitFor(() => {
@@ -1078,9 +1078,9 @@ test("target pages remain bounded and preserve selection while server search res
       expect.any(AbortSignal),
     );
   });
-  await within(group).findByText("1 matching record");
+  await within(group).findByText("1 matching item");
   expect(
-    within(group).getByRole("combobox", { name: "Target record" }),
+    within(group).getByRole("combobox", { name: "Target item" }),
   ).toHaveValue("Basil");
 });
 
@@ -1471,7 +1471,7 @@ test("row overflow supports outside, Escape, arrows, and focus before versioned 
   expect(trigger).toHaveFocus();
   await user.click(trigger);
   await user.click(screen.getByRole("button", { name: "Edit / reschedule" }));
-  await screen.findByRole("combobox", { name: "Target record" });
+  await screen.findByRole("combobox", { name: "Target item" });
   await user.keyboard("{Escape}");
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(trigger).toHaveFocus();

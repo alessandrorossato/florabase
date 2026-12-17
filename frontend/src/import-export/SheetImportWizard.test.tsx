@@ -308,7 +308,7 @@ test("walks every step from an Italian sheet to a created record", async () => {
 
   expect(
     await screen.findByText(
-      "Created 1 Plants, 1 identity, 1 location and 0 suppliers.",
+      "Created 1 plant, 1 identity, 1 location and 0 suppliers.",
     ),
   ).toBeVisible();
   expect(screen.getByRole("link", { name: "P-1" })).toHaveAttribute(

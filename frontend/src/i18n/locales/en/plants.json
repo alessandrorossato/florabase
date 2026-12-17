@@ -91,7 +91,7 @@
   "plantScreen.florabaseCouldNotCheckReintegration": "Florabase could not check reintegration eligibility.",
   "plantScreen.florabaseCouldNotFindThe": "Florabase could not find the source Plant group.",
   "plantScreen.florabaseCouldNotLoadThe": "Florabase could not load the Plant collection or its choices.",
-  "plantScreen.florabaseCouldNotLoadThis": "Florabase could not load this item.",
+  "plantScreen.florabaseCouldNotLoadThis": "Florabase could not load this {kind, select, group {plant group} other {plant}}.",
   "plantScreen.florabaseCouldNotReintegrateThis": "Florabase could not reintegrate this Plant. Check the connection and try again.",
   "plantScreen.florabaseCouldNotSaveOr": "Florabase could not save or refresh this item. Check the connection and try again.",
   "plantScreen.florabaseCouldNotTransferThis": "Florabase could not transfer this item. Check the details and try again.",

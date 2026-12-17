@@ -4086,7 +4086,11 @@ export function PlantScreen({
                   ) : detail.status === "error" &&
                     (mobileDetail || !selected) ? (
                     <div className="notice notice--error" role="alert">
-                      <p>{t("plantScreen.florabaseCouldNotLoadThis")}</p>
+                      <p>
+                        {t("plantScreen.florabaseCouldNotLoadThis", {
+                          kind: detail.key.split(":", 1)[0],
+                        })}
+                      </p>
                       <button
                         type="button"
                         onClick={() => {

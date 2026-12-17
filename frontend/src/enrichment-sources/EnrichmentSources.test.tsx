@@ -164,11 +164,11 @@ describe("IdentitySourcesPanel", () => {
     await user.click(within(wfo as HTMLElement).getByText("Advanced options"));
     await user.click(
       within(wfo as HTMLElement).getByLabelText(
-        "Exclude this source for this species",
+        "Exclude this source for this botanical identity",
       ),
     );
     expect(
-      await screen.findByText("Excluded for this species"),
+      await screen.findByText("Excluded for this botanical identity"),
     ).toBeInTheDocument();
     expect(calls).toContain(
       "PUT /api/v1/botanical-identities/id-1/enrichment-sources/wfo",

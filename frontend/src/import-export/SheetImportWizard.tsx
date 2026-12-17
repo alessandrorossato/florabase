@@ -57,10 +57,11 @@ const recordTypes: { id: SheetRecordType; label: string; hint: string }[] = [
   },
 ];
 
-const pluralLabels: Record<SheetRecordType, string> = {
-  plants: t("sheetImportWizard.plants"),
-  "plant-groups": t("sheetImportWizard.plantGroups"),
-  "seed-lots": t("sheetImportWizard.seedLots"),
+/** ICU select keys for the record type counts (plural per kind in the catalogue). */
+const countKinds: Record<SheetRecordType, string> = {
+  plants: "plant",
+  "plant-groups": "plant_group",
+  "seed-lots": "seed_lot",
 };
 
 const recordRoutes: Record<SheetRecordType, string> = {
@@ -642,8 +643,8 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
           {preview.response.can_apply ? (
             <p>
               {t("sheetImportWizard.importWillCreateIdentitiesLocations", {
-                ready: String(preview.response.ready),
-                value: pluralLabels[recordType],
+                ready: preview.response.ready,
+                kind: countKinds[recordType],
                 will_create_identities: preview.response.will_create_identities,
                 will_create_locations: preview.response.will_create_locations,
                 will_create_suppliers: preview.response.will_create_suppliers,
@@ -659,8 +660,8 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
         <div role="status">
           <p className="notice">
             {t("sheetImportWizard.createdIdentitiesLocationsAndSuppliers", {
-              records_created: String(result.records_created),
-              value: pluralLabels[recordType],
+              records_created: result.records_created,
+              kind: countKinds[recordType],
               identities_created: result.identities_created,
               locations_created: result.locations_created,
               suppliers_created: result.suppliers_created,

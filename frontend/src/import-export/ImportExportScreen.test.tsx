@@ -149,7 +149,7 @@ test("navigates, validates row issues, retries and explicitly confirms the revie
   expect(await screen.findByText(/identity: Phaseolus vulgaris/)).toBeVisible();
   screen.getByRole("button", { name: "Confirm import" }).focus();
   await user.keyboard("{Enter}");
-  expect(await screen.findByRole("status")).toHaveTextContent("Created 1 row");
+  expect(await screen.findByRole("status")).toHaveTextContent("Created 1 item");
   expect(within(steps).getByText("Import").closest("li")).toHaveAttribute(
     "aria-current",
     "step",

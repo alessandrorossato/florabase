@@ -1462,7 +1462,7 @@ test("detail loading, detail failure, authorization, and session expiry are expl
     }),
   );
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "could not load this item",
+    "could not load this plant.",
   );
   expect(
     screen.getByRole("button", { name: "Retry detail" }),

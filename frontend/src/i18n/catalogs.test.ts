@@ -59,33 +59,100 @@ describe("English message catalogs", () => {
   });
 
   it("use 'record' only as a verb, never as a noun (UX-COPY-001)", () => {
-    // Narrow allowlist of verb uses; noun uses must name the concrete object or "item"/"row"/"entry".
-    const verbLabels = new Set(["Record", "+ Record", "Record choices"]);
-    const verbPhrases = [
-      /\bRecord\s+(?:a|an|the|harvest|sowing|phenology|germination|disposition|cross|plant|observations?|collection|what|only|material|partial|operator-confirmed|manual|bud)\b/gi,
-      /\b(?:to|can|you|and|or|not|entries)\s+record\b/gi,
-      /;\s*record\b/gi,
-      /\band\s+records\b/gi,
-    ];
-    const stripPlaceholders = (text: string) =>
-      text.replace(/\{[a-zA-Z0-9_]+\}/g, "");
-
+    // Every verb use is listed by file:key; any other "record(s)" is a noun and fails.
+    // Noun uses name the concrete object, or "item" on truly mixed lists.
+    const verbUses = new Set([
+      "botanicalIdentities:botanicalIdentityScreen.createOrRecordFor",
+      "botanicalIdentities:botanicalIdentityScreen.recordHarvest",
+      "botanicalIdentities:botanicalIdentityScreen.recordHarvestFor",
+      "botanicalIdentities:identityReconciliationPanel.recordManualAcceptedNameCorrection",
+      "botanicalIdentities:identityReconciliationPanel.thisUpdatesTheBotanicalidentityIn",
+      "botanicalIdentities:identitySourceAction.recordHarvest",
+      "collection:dashboardScreen.record",
+      "collection:dashboardScreen.recordChoices",
+      "components:directoryPage.createOrRecordFor",
+      "crosses:crossDialog.couldNotRecordTheCross",
+      "crosses:crossDialog.recordACross",
+      "crosses:crossDialog.recordCross",
+      "crosses:crossesCard.recordACross",
+      "events:eventJournal.entriesRecordObservationsCultivationWork",
+      "events:eventJournal.recordObservationsNotesAndActions",
+      "events:eventJournal.recordPhenology",
+      "events:eventJournal.recordWhatYouSawFlorabase",
+      "events:eventJournal.workflowRecordHarvest",
+      "events:globalEventsScreen.noJournalEntriesYetChoose",
+      "events:globalEventsScreen.record",
+      "events:globalEventsScreen.recordCollectionWorkAndKeep",
+      "events:phenologyHistory.noPhenologyObservationsRecordedYet",
+      "events:phenologyHistory.recordPhenology",
+      "fieldCapture:fieldCaptureOutbox.offlineBanner",
+      "fieldCapture:fieldCaptureOutbox.offlineRouteUnavailable",
+      "fieldCapture:fieldCaptureScreen.subtitle",
+      "geography:geographyOverview.noProvenanceSitesRecordedRecord",
+      "harvests:conversionDialog.recordACurrentMeasurementIn",
+      "harvests:harvestForm.recordHarvestCapitalized",
+      "harvests:harvestScreen.noHarvestsRecordedYetRecord",
+      "harvests:harvestScreen.recordDisposition",
+      "harvests:harvestScreen.recordFirstHarvest",
+      "harvests:harvestScreen.recordHarvest",
+      "harvests:harvestScreen.recordMaterialCollectedOnOne",
+      "harvests:inventoryDialog.recordDisposition",
+      "harvests:storedMaterial.createOrRecordFor",
+      "harvests:storedMaterial.recordDisposition",
+      "identifications:reidentifyDialog.recordANewBotanicalDetermination",
+      "move:moveDialog.moveThisAndRecordIt",
+      "orders:orderScreen.recordAPurchaseThenAdd",
+      "orders:orderScreen.recordTheTransactionFirstPhysical",
+      "plants:plantFormFields.currentCollectionPositionRecordMovements",
+      "plants:plantScreen.aBotanicalIdentityIsRequired",
+      "plants:plantScreen.recordACross",
+      "plants:plantScreen.recordHarvest",
+      "plants:plantScreen.recordHarvestFrom",
+      "plants:plantScreen.recordPlant",
+      "plants:plantScreen.recordPlantGroup",
+      "plants:plantScreen.useNewPlantOrGroup",
+      "propagation:seedLotSowingWizard.recordPartialUseQuantityStays",
+      "propagation:seedLotSowingWizard.recordTheSowingThenChoose",
+      "record:page.title",
+      "record:page.eyebrow",
+      "record:page.demoReadOnly",
+      "record:choice.moved.description",
+      "record:steps.saveAndAnother",
+      "schedule:scheduleScreen.thisTargetOrActivityUses",
+      "seedLots:seedLotScreen.recordAPhysicalSeedLot",
+      "settings:helpScreen.onlyRelationshipsYouRecordSown",
+      "shell:commandPalette.create",
+      "shell:commandPalette.jumpToAnySectionOr",
+      "shell:workbenchShell.record",
+      "sowings:sowingFormFields.recordOnlyTheDateParts",
+      "sowings:sowingScreen.aSeedlotIsRequiredBefore",
+      "sowings:sowingScreen.record",
+      "sowings:sowingScreen.recordGermination",
+      "sowings:sowingScreen.recordGerminationFor",
+      "sowings:sowingScreen.recordSowing",
+      "sowings:sowingScreen.useNewSowingToRecord",
+      "suppliers:supplierScreen.addASupplierToRecord",
+      "workspaces:workspaceHome.recordHarvest",
+    ]);
     const offenders: string[] = [];
     for (const [area, messages] of englishCatalogs()) {
-      // TODO(SCHEDULE-UX-002): remove schedule.json exclusion once SCHEDULE-UX-002 lands.
-      if (area === "schedule") continue;
       for (const [key, value] of Object.entries(messages)) {
-        if (verbLabels.has(value.trim())) continue;
-        let scrubbed = stripPlaceholders(value);
-        for (const pattern of verbPhrases) {
-          scrubbed = scrubbed.replace(pattern, "");
-        }
-        if (/\brecords?\b/i.test(scrubbed)) {
-          offenders.push(`${area}.${key}: ${value}`);
-        }
+        const text = value.replace(/\{[a-zA-Z0-9_]+\}/g, "");
+        if (/\brecords?\b/i.test(text) && !verbUses.has(`${area}:${key}`))
+          offenders.push(`${area}:${key}: ${value}`);
       }
     }
     expect(offenders).toEqual([]);
+    // A stale allowlist entry would silently permit a future noun use under that key.
+    const catalogs = englishCatalogs();
+    const stale = [...verbUses].filter((entry) => {
+      const [area, key] = entry.split(":", 2);
+      const value = catalogs.get(area)?.[key];
+      return (
+        !value || !/\brecords?\b/i.test(value.replace(/\{[a-zA-Z0-9_]+\}/g, ""))
+      );
+    });
+    expect(stale).toEqual([]);
   });
 });
 
