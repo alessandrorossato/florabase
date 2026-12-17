@@ -280,7 +280,7 @@ test.each(labelKinds)(
         ? `#/harvests/${harvestId}?inventory=${id}`
         : sourceHref({ kind, id }),
     );
-    expect(screen.getByText("1 record · 1 label · 1 A4 sheet")).toBeVisible();
+    expect(screen.getByText("1 item · 1 label · 1 A4 sheet")).toBeVisible();
   },
 );
 
@@ -291,15 +291,15 @@ test("empty workspace, keyboard add, duplicates, copies, multiple sheets, print 
   composer();
   expect(screen.getByRole("button", { name: "Print" })).toBeDisabled();
   expect(screen.getByText(/No material selected/)).toBeVisible();
-  const picker = await screen.findByRole("combobox", { name: "Record" });
+  const picker = await screen.findByRole("combobox", { name: "Item" });
   await user.click(picker);
   await user.keyboard("{Enter}");
-  await user.click(screen.getByRole("button", { name: "Add record" }));
-  await user.click(screen.getByRole("button", { name: "Add record" }));
+  await user.click(screen.getByRole("button", { name: "Add item" }));
+  await user.click(screen.getByRole("button", { name: "Add item" }));
   const copies = screen.getByRole("spinbutton");
   expect(copies).toHaveValue(2);
   fireEvent.change(copies, { target: { value: "37" } });
-  expect(screen.getByText("1 record · 37 labels · 2 A4 sheets")).toBeVisible();
+  expect(screen.getByText("1 item · 37 labels · 2 A4 sheets")).toBeVisible();
   expect(screen.getByText("Sheet 1 · 36 labels · 0 empty cells")).toBeVisible();
   expect(screen.getByText("Sheet 2 · 1 label · 35 empty cells")).toBeVisible();
   fireEvent.change(copies, { target: { value: "0" } });
@@ -311,7 +311,7 @@ test("empty workspace, keyboard add, duplicates, copies, multiple sheets, print 
   expect(print).toHaveBeenCalledTimes(1);
   await user.click(screen.getByRole("button", { name: /^Remove Seed lot/ }));
   expect(screen.getByText(/No material selected/)).toBeVisible();
-  expect(screen.getByRole("combobox", { name: "Record type" })).toHaveFocus();
+  expect(screen.getByRole("combobox", { name: "Item type" })).toHaveFocus();
 });
 
 test("central workspace safely mixes all four record kinds and preserves individual copies", async () => {
@@ -320,15 +320,15 @@ test("central workspace safely mixes all four record kinds and preserves individ
   composer();
   for (const kind of labelKinds) {
     await user.selectOptions(
-      screen.getByRole("combobox", { name: "Record type" }),
+      screen.getByRole("combobox", { name: "Item type" }),
       kind,
     );
-    const picker = await screen.findByRole("combobox", { name: "Record" });
+    const picker = await screen.findByRole("combobox", { name: "Item" });
     await user.click(picker);
     await user.keyboard("{Enter}");
-    await user.click(screen.getByRole("button", { name: "Add record" }));
+    await user.click(screen.getByRole("button", { name: "Add item" }));
   }
-  expect(screen.getByText("4 records · 4 labels · 1 A4 sheet")).toBeVisible();
+  expect(screen.getByText("4 items · 4 labels · 1 A4 sheet")).toBeVisible();
   expect(screen.getAllByRole("spinbutton")).toHaveLength(4);
   expect(
     screen.getByRole("list", { name: "Selected material" }).children,
@@ -348,7 +348,7 @@ test("retry and unavailable initial references remain actionable; expired auth r
   );
   composer({ initialKind: "location", initialId: id });
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Could not load records",
+    "Could not load items",
   );
   fetch.mockImplementation((path) =>
     Promise.resolve(
@@ -562,7 +562,7 @@ test.each(labelKinds)(
     composer({ initialKind: kind, initialId: id });
     await screen.findByRole("spinbutton");
     const user = userEvent.setup();
-    await user.click(screen.getByRole("combobox", { name: "Record" }));
+    await user.click(screen.getByRole("combobox", { name: "Item" }));
     for (const option of screen
       .getAllByRole("option")
       .filter((item) => item.closest("[role=listbox]")))
@@ -572,7 +572,7 @@ test.each(labelKinds)(
     }).firstElementChild;
     expect(row?.querySelector(".label-source-meta")).not.toHaveTextContent(id);
     expect(
-      within(row as HTMLElement).getByText(`Record ID: ${id}`),
+      within(row as HTMLElement).getByText(`Item ID: ${id}`),
     ).not.toBeVisible();
     const first = {
       ...sample,
@@ -631,7 +631,7 @@ test("workspace size override changes pages immediately without writing global s
   await user.selectOptions(size, "small");
   expect(screen.getByText("Sheet 1 · 65 labels · 0 empty cells")).toBeVisible();
   await user.selectOptions(size, "large");
-  expect(screen.getByText("1 record · 66 labels · 5 A4 sheets")).toBeVisible();
+  expect(screen.getByText("1 item · 66 labels · 5 A4 sheets")).toBeVisible();
   expect(
     fetch.mock.calls.every(
       ([, init]) => !init?.method || init.method === "GET",

@@ -284,7 +284,7 @@ test("a label from another instance or a deleted record says so", async () => {
   });
   mountLayer(`#/plants/${otherId}`);
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "This label does not match a record on this server.",
+    "This label does not match an item on this server.",
   );
   expect(
     screen.queryByRole("navigation", { name: /Quick actions/ }),
@@ -408,7 +408,7 @@ test.each([
     await user.click(within(sheet).getByRole("button", { name: "Save photo" }));
 
     expect(
-      await within(sheet).findByText("Photo added to this record."),
+      await within(sheet).findByText("Photo added to this item."),
     ).toBeVisible();
     expect(uploadedUrls).toEqual([expectedUploadPath]);
     expect(
@@ -503,7 +503,7 @@ test("post-scan Take photo retries on upload failure and rejects unsupported tar
   });
   await user.click(retryButton);
   expect(
-    await within(sheet).findByText("Photo added to this record."),
+    await within(sheet).findByText("Photo added to this item."),
   ).toBeVisible();
   expect(attempt).toBe(2);
 });

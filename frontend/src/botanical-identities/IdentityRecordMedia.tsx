@@ -117,7 +117,7 @@ export function IdentityRecordMedia({
         <div role="alert">
           <p>
             {t("identityRecordMedia.imagesFromLinkedRecordsCould", {
-              failed: String(result.failed),
+              failed: result.failed,
             })}
           </p>
           <button

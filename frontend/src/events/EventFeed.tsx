@@ -158,7 +158,11 @@ export function EventFeed({
                 {journal
                   ? t("eventFeed.harvest")
                   : t("eventFeed.structuredHarvest")}
-                {event.harvest_title}
+                {journal
+                  ? (event.harvest_title ?? "")
+                  : event.harvest_title
+                    ? ` · ${event.harvest_title}`
+                    : ""}
               </a>
             </p>
           )}

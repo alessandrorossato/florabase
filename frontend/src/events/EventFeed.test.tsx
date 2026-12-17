@@ -238,7 +238,7 @@ test("identity timeline keeps month precision and full long notes without repeat
     screen.getByRole("link", { name: "Glasshouse plant" }),
   ).toHaveAttribute("href", "#/plants/plant?tab=events");
   expect(screen.queryByRole("link", { name: "Solanum betaceum" })).toBeNull();
-  const details = screen.getByText("Read full event notes").closest("details");
+  const details = screen.getByText("Read full entry notes").closest("details");
   expect(details).toHaveTextContent(notes.trim());
   expect(details).not.toHaveAttribute("open");
 });

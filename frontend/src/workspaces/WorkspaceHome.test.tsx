@@ -161,7 +161,7 @@ test("each home leads with indicators that combine its sections", async () => {
     screen.findByRole("region", { name: `Across ${name}` });
   let view = show("collection");
   let region = await glance("Collection");
-  expect(region).toHaveTextContent("Active records70");
+  expect(region).toHaveTextContent("Active items70");
   expect(region).toHaveTextContent("Germination recorded75%");
   expect(native).not.toHaveBeenCalled();
   view.unmount();

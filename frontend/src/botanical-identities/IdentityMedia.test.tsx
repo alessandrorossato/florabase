@@ -36,7 +36,7 @@ test("identity media shows the cover and record photos without technical explana
   expect(screen.getByText("Cover for identity")).toBeVisible();
   expect(screen.getByText("Actual linked image gallery")).toBeVisible();
   expect(
-    screen.getByRole("heading", { name: "Collection record photos" }),
+    screen.getByRole("heading", { name: "Collection photos" }),
   ).toBeVisible();
   expect(screen.queryByText(/identity-level media contract/)).toBeNull();
   rerender(
@@ -47,7 +47,7 @@ test("identity media shows the cover and record photos without technical explana
     />,
   );
   expect(
-    screen.getByText("No collection records use this identity yet."),
+    screen.getByText("No collection items use this identity yet."),
   ).toBeVisible();
   expect(screen.queryByText("Actual linked image gallery")).toBeNull();
 });

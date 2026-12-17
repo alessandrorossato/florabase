@@ -2229,10 +2229,7 @@ export function AttemptPage({
                 </h2>
                 <RecordTable
                   summary={t("cuttingDetails.rootingRecorded", {
-                    length: String(attempt.observations.length),
-                    value: t("cuttingDetails.observationsCount", {
-                      count: attempt.observations.length,
-                    }),
+                    length: attempt.observations.length,
                   })}
                   emptyMessage={t(
                     "cuttingDetails.noRootingObservationsRecorded",

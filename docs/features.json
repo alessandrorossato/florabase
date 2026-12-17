@@ -2784,6 +2784,23 @@
       "status": "verified"
     },
     {
+      "id": "SCHEDULE-UX-002",
+      "category": "ux",
+      "description": "Completing a planned activity on an active plant or group adds a Journal entry by default (Mark done only stays available), unique Complete button names, plain Schedule wording and correct plurals; no migration",
+      "acceptance_criteria": [
+        "Completing a planned activity on an active plant or plant group defaults to Mark done and add to Journal with the first suggested Journal entry kind preselected",
+        "Mark done only completes the activity without a Journal entry, and whole-collection or inactive targets do not offer the Journal option",
+        "Every agenda and calendar Complete button carries an accessible name that includes the activity title",
+        "Schedule user-facing copy uses Journal entry, drops intention and keeps record as a verb, and every count uses an ICU plural that renders one activity and two activities correctly",
+        "Focused Schedule regressions cover the default, the opt-out, the unavailable-target, movement and unique-name cases; no migration and no API change"
+      ],
+      "dependencies": [
+        "SCHEDULE-UX-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "UI-POLISH-001",
       "category": "ux",
       "description": "Correct confirmed low-risk Wave 3 missing-record, history and focus defects while retaining unresolved visual decisions",
@@ -3690,6 +3707,24 @@
       ],
       "dependencies": [
         "UI-POLISH-008"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
+      "id": "UX-COPY-001",
+      "category": "ui",
+      "description": "Copy sweep: \"record\" only as a verb, one name per concept (Journal entry), ICU plurals and catalogued workspace-home units, matching tab labels and headings, no stray separators; no migration",
+      "acceptance_criteria": [
+        "Every noun use of \"record\"/\"records\" across English i18n catalogues (outside schedule.json, owned by SCHEDULE-UX-002) is rewritten to the concrete object or \"item\"/\"row\"/\"entry\", while verb uses remain; a guard test in frontend/src/i18n/catalogs.test.ts prevents regressions (C1)",
+        "\"Journal Event\"/\"Journal event\" and standalone \"Event\" referring to a Journal entry are replaced with \"Journal entry\"/\"entry\" outside schedule.json; Plant, Plant group, and Botanical identity Journal tabs match their \"Journal entries\" headings (C2)",
+        "Concatenated count strings outside schedule.json are converted to ICU plurals with numeric call-site arguments; hardcoded workspace-home units in WorkspaceHome.tsx are moved to workspaces.json with plurals and sentence case (C3)",
+        "Dangling middot separators are removed where adjacent parts can be empty, and the Account \"Also revoke all API tokens\" checkbox renders as a standard checkbox-label row (C4)",
+        "Affected component tests are updated without deleting assertions and make check passes"
+      ],
+      "dependencies": [
+        "ENTRY-FLOW-001",
+        "UI-POLISH-009"
       ],
       "priority": "P2",
       "status": "implemented"

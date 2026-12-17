@@ -186,7 +186,7 @@ function Representation({
         <span>
           {t("nativeRangesScreen.currentRetainedRecords", {
             current_records: String(identity.current_records),
-            retained_records: String(identity.retained_records),
+            retained_records: identity.retained_records,
           })}
         </span>
       )}
@@ -234,7 +234,7 @@ function IdentityBrowser({
         <>
           <p className="directory-results" role="status">
             {t("nativeRangesScreen.representedIdentities", {
-              total: String(query.data.total),
+              total: query.data.total,
             })}
           </p>
           {!query.data.items.length ? (
@@ -345,10 +345,8 @@ function RangeList({
                 : mapping
                   ? mapping.missing.length
                     ? t("nativeRangesScreen.partialMapOfTerritoryBoundaries", {
-                        length: String(mapping.codes.length),
-                        value: String(
-                          mapping.codes.length + mapping.missing.length,
-                        ),
+                        length: mapping.codes.length,
+                        value: mapping.codes.length + mapping.missing.length,
                       })
                     : t("nativeRangesScreen.mapBoundaryAvailable")
                   : geometry.status === "error"
@@ -832,7 +830,7 @@ function ComparisonPanel({
       {ids.length > 5 && (
         <p role="status" className="notice">
           {t("nativeRangesScreen.thisSavedSelectionContainsIdentities", {
-            length: String(ids.length),
+            length: ids.length,
           })}
         </p>
       )}

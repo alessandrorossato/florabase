@@ -177,9 +177,7 @@ export function MediaLinker({
               >
                 {t("mediaLinker.previousRecords")}
               </button>
-              <span>
-                {t("mediaLinker.records", { total: String(page.total) })}
-              </span>
+              <span>{t("mediaLinker.records", { total: page.total })}</span>
               <button
                 type="button"
                 disabled={pending || offset + page.limit >= page.total}

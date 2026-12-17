@@ -163,7 +163,7 @@ test("directory exposes exact price, partial date, authoritative count and a hid
   expect(screen.getByText("EUR 42.5000")).toBeVisible();
   expect(screen.getByText("2026-10 · Nursery")).toBeVisible();
   expect(screen.getByLabelText("Directory results")).toHaveTextContent(
-    /1–1 of 1 record/,
+    /1–1 of 1 item/,
   );
   expect(screen.getByText("Search Orders", { selector: "label" })).toHaveClass(
     "sr-only",

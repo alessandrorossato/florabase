@@ -107,13 +107,17 @@ export function ActivityDialog({
   const [targetId, setTargetId] = useState(
     (item?.target ?? dialog.target)?.id ?? "",
   );
-  const [recordEvent, setRecordEvent] = useState(false);
+  // Completing active plant work adds a Journal entry unless the operator opts out.
+  // Targets without a compatible event kind keep the complete-only flow.
   const possible =
     item &&
     (item.target?.kind === "plant" || item.target?.kind === "plant_group") &&
     item.target.lifecycle === "active"
       ? eventKinds[item.activity_kind]
       : undefined;
+  const [recordEvent, setRecordEvent] = useState(
+    dialog.action === "complete" && Boolean(possible),
+  );
   const [eventKind, setEventKind] = useState<ScheduleEvent["kind"]>(
     possible?.[0] ?? "observation",
   );
@@ -341,50 +345,53 @@ export function ActivityDialog({
                     )}
                     {item?.linked_event_id && item.target && (
                       <a href={`${targetHref(item.target)}?tab=events`}>
-                        {t("scheduleScreen.viewLinkedJournalEvent")}
+                        {t("scheduleScreen.viewLinkedJournalEntry")}
                       </a>
                     )}
                     {item?.status === "completed" && !item.linked_event_id && (
-                      <p>{t("scheduleScreen.completedWithoutAJournalEvent")}</p>
+                      <p>{t("scheduleScreen.completedWithoutAJournalEntry")}</p>
                     )}
                   </>
                 ) : dialog.action === "cancel" ? (
-                  <p>{t("scheduleScreen.cancelThisIntentionThePlanning")}</p>
+                  <p>{t("scheduleScreen.cancelThisPlannedActivity")}</p>
                 ) : (
                   <fieldset disabled={busy}>
-                    <p>
-                      {t("scheduleScreen.completionClosesThisIntentionChoose")}
-                    </p>
-                    <label>
-                      <input
-                        type="radio"
-                        name="completion"
-                        checked={!recordEvent}
-                        onChange={() => {
-                          setRecordEvent(false);
-                        }}
-                      />{" "}
-                      {t("scheduleScreen.completeWithoutAJournalEvent")}
-                    </label>
                     {possible ? (
-                      <label>
-                        <input
-                          type="radio"
-                          name="completion"
-                          checked={recordEvent}
-                          onChange={() => {
-                            setRecordEvent(true);
-                          }}
-                        />{" "}
-                        {t("scheduleScreen.recordWhatHappenedInJournal")}
-                      </label>
+                      <>
+                        <p>
+                          {t("scheduleScreen.completionAddsToJournalByDefault")}
+                        </p>
+                        <label>
+                          <input
+                            type="radio"
+                            name="completion"
+                            checked={recordEvent}
+                            onChange={() => {
+                              setRecordEvent(true);
+                            }}
+                          />{" "}
+                          {t("scheduleScreen.markDoneAndAddToJournal")}
+                        </label>
+                        <label>
+                          <input
+                            type="radio"
+                            name="completion"
+                            checked={!recordEvent}
+                            onChange={() => {
+                              setRecordEvent(false);
+                            }}
+                          />{" "}
+                          {t("scheduleScreen.markDoneOnly")}
+                        </label>
+                      </>
                     ) : (
+                      // One outcome only: no lone radio; the submit button says "Mark done only".
                       <p>{t("scheduleScreen.thisTargetOrActivityUses")}</p>
                     )}
                     {recordEvent && (
                       <>
                         <label className="field">
-                          {t("scheduleScreen.eventKind")}
+                          {t("scheduleScreen.journalEntryKind")}
                           <select
                             value={eventKind}
                             onChange={(e) => {
@@ -425,7 +432,7 @@ export function ActivityDialog({
                           />
                         )}
                         <label className="field">
-                          {t("scheduleScreen.eventNotes")}
+                          {t("scheduleScreen.journalEntryNotes")}
                           <textarea
                             value={eventNotes}
                             maxLength={20000}
@@ -477,8 +484,8 @@ export function ActivityDialog({
                     : dialog.action === "cancel"
                       ? t("scheduleScreen.confirmCancellation")
                       : recordEvent
-                        ? t("scheduleScreen.completeAndRecordEvent")
-                        : t("scheduleScreen.completeWithoutEvent")}
+                        ? t("scheduleScreen.markDoneAndAddToJournal")
+                        : t("scheduleScreen.markDoneOnly")}
               </button>
             )}
           </FormActions>
@@ -983,7 +990,7 @@ export function ScheduleScreen() {
                 })}
               >
                 {t("scheduleScreen.plannedOverdueActivitiesInThe", {
-                  overdue_count: String(page.overdue_count),
+                  count: page.overdue_count,
                 })}
               </a>
             </p>
@@ -991,7 +998,7 @@ export function ScheduleScreen() {
           {state.view === "list" && page && (
             <p role="status" className="sr-only">
               {t("scheduleScreen.matchingActivities", {
-                total: String(page.total),
+                count: page.total,
               })}
               {state.date
                 ? ` ${t("scheduleScreen.onDate", { date: state.date })}`
@@ -1000,9 +1007,7 @@ export function ScheduleScreen() {
             </p>
           )}
           {state.view === "list" && page && (
-            <h2>
-              {t("scheduleScreen.activities", { total: String(page.total) })}
-            </h2>
+            <h2>{t("scheduleScreen.activities", { count: page.total })}</h2>
           )}
           {notice && <p role="status">{notice}</p>}
           {state.view === "calendar" ? (

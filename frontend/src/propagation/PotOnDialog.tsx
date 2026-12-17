@@ -1248,7 +1248,7 @@ export function PotOnDialog({
                 <div className="notice notice--duplicate" role="status">
                   {t("potOnDialog.patternDoesNotInclude")} <code>{"{n}"}</code>{" "}
                   {t("potOnDialog.allPlantsWillReceiveThe", {
-                    parsedCount: String(parsedCount),
+                    parsedCount,
                   })}
                 </div>
               )}

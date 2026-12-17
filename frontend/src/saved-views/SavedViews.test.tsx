@@ -273,7 +273,7 @@ test("delete asks confirmation, removes only the shortcut, and permits future-st
   expect(api.deleteSavedView).not.toHaveBeenCalled();
   const dialog = screen.getByRole("dialog");
   expect(
-    within(dialog).getByText(/Collection and reference records are kept/),
+    within(dialog).getByText(/Collection and reference items are kept/),
   ).toBeVisible();
   vi.mocked(api.listSavedViews).mockResolvedValue([]);
   await user.click(

@@ -136,7 +136,7 @@ test("identity lineage draws only recorded relationships and marks other identit
     expect.anything(),
   );
   const counts = screen.getByLabelText("Identity lineage counts");
-  expect(counts).toHaveTextContent("6 Records");
+  expect(counts).toHaveTextContent("6 items");
   expect(counts).toHaveTextContent("4 Recorded relationships");
   expect(counts).toHaveTextContent("1 Without relationships");
 
@@ -146,7 +146,7 @@ test("identity lineage draws only recorded relationships and marks other identit
   expect(within(lines).getAllByText("produced")).toHaveLength(2);
   expect(
     within(lines).getByText(
-      "Purchased. Independently acquired; no earlier collection record.",
+      "Purchased. Independently acquired; no earlier collection item.",
     ),
   ).toBeInTheDocument();
   // The foreign parent is shown with its own identity, flagged.
@@ -198,7 +198,7 @@ test("truncated, empty, missing and failed graphs say so", async () => {
   renderWithAuth(<IdentityLineage identityId="basil" />);
   expect(
     await screen.findByText(
-      "Showing the first 500 of 900 records. Open a record’s ancestry to follow the rest.",
+      "Showing the first 500 of 900 items. Open an item’s ancestry to follow the rest.",
     ),
   ).toBeInTheDocument();
   cleanup();
@@ -206,7 +206,7 @@ test("truncated, empty, missing and failed graphs say so", async () => {
   request.mockResolvedValueOnce(graph({ total: 0, nodes: [], edges: [] }));
   renderWithAuth(<IdentityLineage identityId="basil" />);
   expect(
-    await screen.findByText("No records use this identity yet."),
+    await screen.findByText("No items use this identity yet."),
   ).toBeInTheDocument();
   cleanup();
 
@@ -276,7 +276,7 @@ test("lineage home searches identities and lineage records and links to their vi
     }),
   ).toBeInTheDocument();
   await userEvent.type(
-    screen.getByLabelText("Find an identity or record"),
+    screen.getByLabelText("Find an identity or item"),
     "basil",
   );
   expect(
@@ -286,11 +286,11 @@ test("lineage home searches identities and lineage records and links to their vi
     screen.getByRole("link", { name: "Windowsill basil" }),
   ).toHaveAttribute("href", "#/lineage/plant/p1");
   expect(
-    screen.queryByRole("heading", { name: "Seed lot records" }),
+    screen.queryByRole("heading", { name: "Seed lot items" }),
   ).not.toBeInTheDocument();
   expect(
     screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent),
-  ).toEqual(["Botanical identities", "Plant records"]);
+  ).toEqual(["Botanical identities", "Plant items"]);
   const [path] = request.mock.calls[request.mock.calls.length - 1];
   expect(path).toBe(
     "/api/v1/search?q=basil&limit=8&kind=botanical_identity&kind=plant&kind=plant_group&kind=seed_lot&kind=sowing",

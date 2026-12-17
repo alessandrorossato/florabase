@@ -66,42 +66,35 @@ test("Agenda retains exact targets, due days and current versus historical targe
     within(panel).getByRole("button", { name: "Complete" }),
   );
   expect(
-    screen.queryByRole("radio", { name: /Record what happened/ }),
+    screen.queryByRole("radio", { name: /Mark done and add to Journal/ }),
   ).not.toBeInTheDocument();
-  await userEvent.click(
-    screen.getByRole("button", { name: "Complete without Event" }),
-  );
+  await userEvent.click(screen.getByRole("button", { name: "Mark done only" }));
   await waitFor(() => {
     expect(fixture.items[1].status).toBe("completed");
   });
   expect(fixture.events).toHaveLength(0);
 });
 
-test("canonical complete dialog defaults to no occurrence and exposes explicit supported Event recording", async () => {
+test("canonical complete dialog defaults to adding a Journal entry and keeps Mark done only available", async () => {
   mount();
   const panel = await inspect();
   await userEvent.click(
     within(panel).getByRole("button", { name: "Complete" }),
   );
   const dialog = screen.getByRole("dialog", { name: "Complete activity" });
-  expect(
-    within(dialog).getByRole("button", { name: "Complete without Event" }),
-  ).toBeInTheDocument();
   const choice = within(dialog).getByRole("radio", {
-    name: "Record what happened in Journal",
+    name: "Mark done and add to Journal",
   });
-  expect(choice).not.toBeChecked();
-  await userEvent.click(choice);
+  expect(choice).toBeChecked();
   expect(within(dialog).getByLabelText(/Actual occurrence date/)).toHaveValue(
     localDay(),
   );
   await userEvent.click(
-    within(dialog).getByRole("radio", {
-      name: "Complete without a Journal Event",
-    }),
+    within(dialog).getByRole("radio", { name: "Mark done only" }),
   );
+  expect(choice).not.toBeChecked();
   await userEvent.click(
-    within(dialog).getByRole("button", { name: "Complete without Event" }),
+    within(dialog).getByRole("button", { name: "Mark done only" }),
   );
   await waitFor(() => {
     expect(fixture.items[0].status).toBe("completed");

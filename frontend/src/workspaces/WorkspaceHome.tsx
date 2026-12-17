@@ -53,7 +53,9 @@ const tiles: Partial<Record<Section, Tile>> = {
   seeds: {
     count: (value) => ({
       value: value.counts.active_seed_lots,
-      unit: "active seed lots",
+      unit: t("workspaceHome.unitActiveSeedLots", {
+        count: value.counts.active_seed_lots,
+      }),
     }),
     detail: (value) =>
       value.overview.purchase_packets_without_order
@@ -71,7 +73,9 @@ const tiles: Partial<Record<Section, Tile>> = {
   sowings: {
     count: (value) => ({
       value: value.counts.active_sowings,
-      unit: "active sowings",
+      unit: t("workspaceHome.unitActiveSowings", {
+        count: value.counts.active_sowings,
+      }),
     }),
     detail: (value) =>
       value.overview.sowings_unknown_germination
@@ -90,7 +94,9 @@ const tiles: Partial<Record<Section, Tile>> = {
   plants: {
     count: (value) => ({
       value: value.counts.active_plants,
-      unit: "active Plants",
+      unit: t("workspaceHome.unitActivePlants", {
+        count: value.counts.active_plants,
+      }),
     }),
     detail: (value) =>
       t("workspaceHome.countPlantGroupsCount", {
@@ -123,13 +129,18 @@ const tiles: Partial<Record<Section, Tile>> = {
     },
   },
   events: {
-    count: (value) => ({ value: value.counts.events, unit: "recorded events" }),
+    count: (value) => ({
+      value: value.counts.events,
+      unit: t("workspaceHome.unitRecordedEntries", {
+        count: value.counts.events,
+      }),
+    }),
   },
   history: {},
   schedule: {
     count: (value) => ({
       value: value.overview.due_today,
-      unit: "due today",
+      unit: t("workspaceHome.unitDueToday"),
     }),
     detail: (value) =>
       t("workspaceHome.overdueInTheNext7", {
@@ -147,7 +158,7 @@ const tiles: Partial<Record<Section, Tile>> = {
   identities: {
     count: (value) => ({
       value: value.overview.current_identities,
-      unit: "in current material",
+      unit: t("workspaceHome.unitInCurrentMaterial"),
     }),
     detail: (value) =>
       t("workspaceHome.withAConfirmedWfoLink", {

@@ -1787,17 +1787,17 @@ test("BULK-001 seed selection is transient, visible-only and reset by search", a
   );
   const user = await openSeeds();
   expect(screen.getByLabelText("Directory results")).toHaveTextContent(
-    "2 records",
+    "2 items",
   );
   expect(
-    screen.getByRole("button", { name: "Select records" }).parentElement,
+    screen.getByRole("button", { name: "Select items" }).parentElement,
   ).toBe(
     screen
       .getByLabelText("Directory results")
       .parentElement?.querySelector(".directory-pagination-controls"),
   );
   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Select records" }));
+  await user.click(screen.getByRole("button", { name: "Select items" }));
   await user.click(screen.getByRole("button", { name: "Select visible" }));
   expect(screen.getByText("2 selected")).toBeVisible();
   expect(
@@ -1811,9 +1811,9 @@ test("BULK-001 seed selection is transient, visible-only and reset by search", a
   );
   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   expect(screen.getByLabelText("Directory results")).toHaveTextContent(
-    "1 record",
+    "1 item",
   );
-  expect(screen.getByRole("button", { name: "Select records" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Select items" })).toBeEnabled();
 });
 
 test("BULK-001 successful move refreshes the directory, clears preview and retains filters", async () => {
@@ -1921,7 +1921,7 @@ test("BULK-001 successful move refreshes the directory, clears preview and retai
     "Blue",
   );
   const hash = window.location.hash;
-  await user.click(screen.getByRole("button", { name: "Select records" }));
+  await user.click(screen.getByRole("button", { name: "Select items" }));
   await user.click(screen.getByRole("button", { name: "Select visible" }));
   await user.click(screen.getByRole("button", { name: "Bulk actions" }));
   await user.click(screen.getByRole("button", { name: "Move to location" }));
@@ -2944,7 +2944,7 @@ test("Seeds List/Gallery keeps canonical filters, Details history and bulk choic
   expect(
     screen.queryByRole("complementary", { name: /preview|inspection/i }),
   ).not.toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Select records" }));
+  await user.click(screen.getByRole("button", { name: "Select items" }));
   await user.click(screen.getByRole("button", { name: "Select visible" }));
   await user.click(screen.getByRole("button", { name: "List" }));
   expect(
@@ -3047,7 +3047,7 @@ test("Seed selection highlights the whole row without navigation; normal click o
   expect(
     screen.queryByRole("complementary", { name: /Quick preview|inspection/i }),
   ).not.toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Select records" }));
+  await user.click(screen.getByRole("button", { name: "Select items" }));
   // Selection mode swaps the record link for a pressed-state toggle button.
   const toggle = within(row).getByRole("button", {
     name: /^(?!Create or record for ).*Blue packet/,
@@ -3233,7 +3233,7 @@ test("UI-POLISH-008: Seed lot header has single primary action, Actions menu wit
   const user = userEvent.setup();
   render(<App />);
   const recordTablist = await screen.findByRole("tablist", {
-    name: "Record sections",
+    name: "Sections",
   });
   expect(
     within(recordTablist).getByRole("tab", { name: "Activity" }),

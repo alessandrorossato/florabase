@@ -180,13 +180,13 @@ test("identity History lists linked recorded events once, newest first, with Har
   const view = render(<App />);
   await vi.dynamicImportSettled();
 
-  const panel = await screen.findByRole("tabpanel", { name: "Activity" });
+  const panel = await screen.findByRole("tabpanel", { name: "Journal" });
   expect(
-    within(panel).getByRole("heading", { name: "Recorded history", level: 2 }),
+    within(panel).getByRole("heading", { name: "Journal entries", level: 2 }),
   ).toBeVisible();
   expect(
     within(panel).getByText(
-      /Sowing and germination records remain in their source directories\. This view does not infer earlier lifecycle facts from current state or include planned work\./,
+      /Sowing and germination entries remain in their source directories\. This view does not infer earlier lifecycle facts from current state or include planned work\./,
     ),
   ).toBeVisible();
   expect(
@@ -242,10 +242,10 @@ test("identity History lists linked recorded events once, newest first, with Har
   render(<App />);
   await vi.dynamicImportSettled();
 
-  const emptyPanel = await screen.findByRole("tabpanel", { name: "Activity" });
+  const emptyPanel = await screen.findByRole("tabpanel", { name: "Journal" });
   expect(
     within(emptyPanel).getByText(
-      "No events belong to plants or plant groups with this identity.",
+      "No Journal entries belong to plants or plant groups with this identity.",
     ),
   ).toBeVisible();
   expect(within(emptyPanel).queryByRole("listitem")).toBeNull();

@@ -202,7 +202,7 @@ test("attaches a shared photo via record search with caption, never auto-uploads
     fetchMock.mock.calls.some(([u]) => urlOf(u).includes("/photos/local")),
   ).toBe(false);
 
-  await user.type(within(dialog).getByLabelText("Find a record"), "basil");
+  await user.type(within(dialog).getByLabelText("Find an item"), "basil");
   const hit = await within(dialog).findByRole("button", {
     name: /Basil mother plant/,
   });
@@ -367,7 +367,7 @@ test.each(SHARE_SEARCH_TARGETS)(
     const dialog = await screen.findByRole("dialog", {
       name: "Add shared photo",
     });
-    await user.type(within(dialog).getByLabelText("Find a record"), "rec");
+    await user.type(within(dialog).getByLabelText("Find an item"), "rec");
     await user.click(
       await within(dialog).findByRole("button", { name: `Target ${kind}` }),
     );
@@ -500,7 +500,7 @@ test("record search waits for a pause in typing before it asks the server", asyn
   const dialog = await screen.findByRole("dialog", {
     name: "Add shared photo",
   });
-  await user.type(within(dialog).getByLabelText("Find a record"), "basil");
+  await user.type(within(dialog).getByLabelText("Find an item"), "basil");
   await waitFor(() => {
     expect(
       fetchMock.mock.calls.filter(([input]) =>

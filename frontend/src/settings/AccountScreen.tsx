@@ -89,7 +89,7 @@ function changeError(error: unknown): FormError {
         message:
           Number.isSafeInteger(seconds) && seconds > 0
             ? t("accountScreen.tooManyAttemptsTryAgain", {
-                seconds: String(seconds),
+                seconds,
               })
             : t("accountScreen.tooManyAttemptsWaitBefore"),
       };
@@ -493,7 +493,7 @@ export function AccountScreen({
                     </div>
                   ))}
                   <div className="field">
-                    <label>
+                    <label className="checkbox-label">
                       <input
                         ref={revokeTokensInput}
                         type="checkbox"

@@ -114,7 +114,7 @@ function Harness({
 }
 async function openMove() {
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "Select records" }));
+  await user.click(screen.getByRole("button", { name: "Select items" }));
   await waitFor(() => {
     expect(
       screen.getByRole("button", { name: "Select visible" }),
@@ -156,7 +156,7 @@ test("selection is explicit, counts changes, excludes historical rows and clears
   const user = userEvent.setup();
   render(<Harness />);
   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Select records" }));
+  await user.click(screen.getByRole("button", { name: "Select items" }));
   expect(screen.getByText("0 selected")).toBeVisible();
   await waitFor(() => {
     expect(
@@ -184,9 +184,7 @@ test("selection is explicit, counts changes, excludes historical rows and clears
   expect(screen.getByText("0 selected")).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Exit selection" }));
   await waitFor(() => {
-    expect(
-      screen.getByRole("button", { name: "Select records" }),
-    ).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Select items" })).toHaveFocus();
   });
   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
 });
@@ -199,7 +197,7 @@ test("100-record bound never truncates Select visible and allows explicit indivi
     label: `Plant ${String(index)}`,
   }));
   render(<Harness rows={rows} />);
-  await user.click(screen.getByRole("button", { name: "Select records" }));
+  await user.click(screen.getByRole("button", { name: "Select items" }));
   expect(screen.getByRole("button", { name: "Select visible" })).toBeDisabled();
   for (const checkbox of screen.getAllByRole("checkbox").slice(0, 100))
     await user.click(checkbox);
@@ -216,14 +214,14 @@ test("100-record bound never truncates Select visible and allows explicit indivi
 test("filters, visible membership and reopening an identical Saved View reset selection", async () => {
   const user = userEvent.setup();
   const view = render(<Harness />);
-  await user.click(screen.getByRole("button", { name: "Select records" }));
+  await user.click(screen.getByRole("button", { name: "Select items" }));
   await user.click(screen.getByRole("button", { name: "Select visible" }));
   view.rerender(<Harness scope="plants?q=Basil" />);
   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Select records" }));
+  await user.click(screen.getByRole("button", { name: "Select items" }));
   view.rerender(<Harness scope="plants?q=Basil" rows={choices.slice(0, 1)} />);
   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Select records" }));
+  await user.click(screen.getByRole("button", { name: "Select items" }));
   act(() => {
     openDirectoryRoute("#/plants?q=Basil");
   });
@@ -437,7 +435,7 @@ test("Location failure can retry without applying and only shared eligible scope
   vi.mocked(listLocations).mockRejectedValueOnce(new Error("offline"));
   render(<Harness />);
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "Select records" }));
+  await user.click(screen.getByRole("button", { name: "Select items" }));
   await waitFor(() => {
     expect(
       screen.getByRole("button", { name: "Select visible" }),
@@ -635,26 +633,26 @@ test.each(["ctrlKey", "metaKey"])(
       screen.getByRole("checkbox", { name: `Select ${choices[0].label}` }),
     ).toBeChecked();
     expect(
-      screen.getByRole("group", { name: "Selected records" }),
+      screen.getByRole("group", { name: "Selected items" }),
     ).toHaveTextContent("1 selected");
     fireEvent.click(
       screen.getByRole("checkbox", { name: `Select ${choices[1].label}` }),
     );
     expect(
-      screen.getByRole("group", { name: "Selected records" }),
+      screen.getByRole("group", { name: "Selected items" }),
     ).toHaveTextContent("2 selected");
     act(() => {
       window.history.pushState(null, "", "#/plants?view=list");
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
     expect(
-      screen.getByRole("group", { name: "Selected records" }),
+      screen.getByRole("group", { name: "Selected items" }),
     ).toHaveTextContent("2 selected");
     fireEvent.click(
       screen.getByRole("button", { name: `Body ${choices[0].label}` }),
     );
     expect(
-      screen.getByRole("group", { name: "Selected records" }),
+      screen.getByRole("group", { name: "Selected items" }),
     ).toHaveTextContent("1 selected");
     rendered.rerender(<RecordHarness scope="changed" />);
     expect(screen.queryByRole("checkbox")).toBeNull();

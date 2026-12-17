@@ -457,7 +457,7 @@ export function LinkExistingSeedLot({
         <>
           <p className="order-link-count">
             {t("purchaseContext.eligiblePhysicalSeedLots", {
-              total: String(current.total),
+              total: current.total,
             })}
           </p>
           <ul className="order-link-list">

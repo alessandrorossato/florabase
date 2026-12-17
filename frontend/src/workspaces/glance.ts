@@ -121,7 +121,7 @@ export function glanceKpis(
             value: percent(overview.identities_with_wfo, current),
             hint: t("glance.ofCurrentIdentities", {
               identities_with_wfo: String(overview.identities_with_wfo),
-              current: String(current),
+              current,
             }),
             href: "#/taxonomy",
           }
@@ -132,7 +132,7 @@ export function glanceKpis(
             value: percent(overview.identities_with_profile, current),
             hint: t("glance.identitiesWithProfileOfCurrentCurrent", {
               identities_with_profile: String(overview.identities_with_profile),
-              current: String(current),
+              current,
             }),
             href: "#/identities",
           }
@@ -144,7 +144,7 @@ export function glanceKpis(
             hint: t("glance.ofTerritories", {
               with_range: String(extras.native.with_range),
               represented: String(extras.native.represented),
-              length: String(extras.native.territories.length),
+              length: extras.native.territories.length,
             }),
             href: "#/native-ranges",
           }
@@ -157,9 +157,7 @@ export function glanceKpis(
                 extras.origins.coordinate_less_sites,
             ),
             hint: t("glance.ofRecordedSites", {
-              total_provenance_sites: String(
-                extras.origins.total_provenance_sites,
-              ),
+              total_provenance_sites: extras.origins.total_provenance_sites,
             }),
             href: "#/map",
           }

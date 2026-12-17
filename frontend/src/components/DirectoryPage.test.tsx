@@ -615,22 +615,22 @@ test("directory pagination defaults to twenty and resets on filtering while All 
   const list = screen.getByRole("list", { name: "Paged records" });
   expect(within(list).getAllByRole("listitem")).toHaveLength(20);
   expect(screen.getByLabelText("Directory results")).toHaveTextContent(
-    "1–20 of 45 records · 50 total",
+    "1–20 of 45 items · 50 total",
   );
   await user.click(screen.getByRole("button", { name: "Next page" }));
   expect(within(list).getByText("Packet 21")).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Next page" }));
   expect(within(list).getAllByRole("listitem")).toHaveLength(5);
   expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
-  await user.selectOptions(screen.getByLabelText("Records per page"), "all");
+  await user.selectOptions(screen.getByLabelText("Items per page"), "all");
   expect(within(list).getAllByRole("listitem")).toHaveLength(45);
-  await user.selectOptions(screen.getByLabelText("Records per page"), "20");
+  await user.selectOptions(screen.getByLabelText("Items per page"), "20");
   await user.click(screen.getByRole("button", { name: "Next page" }));
   await user.click(screen.getByRole("button", { name: "Narrow records" }));
   expect(within(list).getAllByRole("listitem")).toHaveLength(3);
   expect(screen.getByRole("button", { name: "Previous page" })).toBeDisabled();
   expect(screen.getByLabelText("Directory results")).toHaveTextContent(
-    "1–3 of 3 records · 50 total",
+    "1–3 of 3 items · 50 total",
   );
 });
 

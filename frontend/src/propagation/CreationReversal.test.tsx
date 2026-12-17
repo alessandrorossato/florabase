@@ -171,7 +171,7 @@ test("typed blockers explain legacy metadata and link a dependent result", async
   await user.click(trigger);
   expect(await screen.findByText(/predates complete/)).toBeInTheDocument();
   expect(
-    screen.getByRole("link", { name: "Open related record" }),
+    screen.getByRole("link", { name: "Open related item" }),
   ).toHaveAttribute("href", "#/plants/child");
   const dialog = screen.getByRole("dialog", { name: "Undo sowing creation" });
   expect(
@@ -200,7 +200,7 @@ test("stale reversal requires refreshed eligibility and never silently succeeds"
   await userEvent
     .setup()
     .click(await screen.findByRole("button", { name: "Undo plant creation" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("record changed");
+  expect(await screen.findByRole("alert")).toHaveTextContent("item changed");
   expect(
     screen.getByRole("button", { name: "Refresh eligibility" }),
   ).toBeInTheDocument();
@@ -215,7 +215,7 @@ test("historical reversed detail never requests another reversal", async () => {
     .setup()
     .click(screen.getByRole("button", { name: "Creation reversed" }));
   expect(screen.getByRole("status")).toHaveTextContent(
-    "Repeating the forward action creates a new record",
+    "Repeating the forward action creates a new item",
   );
   expect(fetch).not.toHaveBeenCalled();
 });
@@ -268,7 +268,7 @@ test("Details More entry uses the established menu and returns focus after rever
   );
   show("sowing", "active", true);
   const user = userEvent.setup();
-  const more = screen.getByRole("button", { name: "More record actions" });
+  const more = screen.getByRole("button", { name: "More actions" });
   more.focus();
   await user.keyboard("{ArrowDown}");
   const undo = await screen.findByRole("button", { name: "Undo creation" });
