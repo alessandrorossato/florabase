@@ -208,6 +208,9 @@ test("Mark done only still completes the activity without a Journal entry", asyn
   await u.click(
     await screen.findByRole("button", { name: "Complete Repot basil" }),
   );
+  expect(
+    screen.getByText(/adds what happened to Journal by default/),
+  ).toBeVisible();
   await u.click(screen.getByLabelText("Mark done only"));
   expect(screen.getByLabelText("Mark done only")).toBeChecked();
   expect(
@@ -241,7 +244,12 @@ test.each([
     expect(
       screen.queryByLabelText("Mark done and add to Journal"),
     ).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Mark done only")).toBeChecked();
+    // One outcome: no Journal-by-default intro and no lone radio, only the explanation.
+    expect(
+      screen.queryByText(/adds what happened to Journal by default/),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    expect(screen.getByText(/completes without a Journal entry/)).toBeVisible();
     await u.click(screen.getByRole("button", { name: "Mark done only" }));
     await waitFor(() => {
       expect(api.transitionActivity).toHaveBeenCalledWith(

@@ -356,34 +356,36 @@ export function ActivityDialog({
                   <p>{t("scheduleScreen.cancelThisPlannedActivity")}</p>
                 ) : (
                   <fieldset disabled={busy}>
-                    <p>
-                      {t("scheduleScreen.completionAddsToJournalByDefault")}
-                    </p>
-                    {possible && (
-                      <label>
-                        <input
-                          type="radio"
-                          name="completion"
-                          checked={recordEvent}
-                          onChange={() => {
-                            setRecordEvent(true);
-                          }}
-                        />{" "}
-                        {t("scheduleScreen.markDoneAndAddToJournal")}
-                      </label>
-                    )}
-                    <label>
-                      <input
-                        type="radio"
-                        name="completion"
-                        checked={!recordEvent}
-                        onChange={() => {
-                          setRecordEvent(false);
-                        }}
-                      />{" "}
-                      {t("scheduleScreen.markDoneOnly")}
-                    </label>
-                    {!possible && (
+                    {possible ? (
+                      <>
+                        <p>
+                          {t("scheduleScreen.completionAddsToJournalByDefault")}
+                        </p>
+                        <label>
+                          <input
+                            type="radio"
+                            name="completion"
+                            checked={recordEvent}
+                            onChange={() => {
+                              setRecordEvent(true);
+                            }}
+                          />{" "}
+                          {t("scheduleScreen.markDoneAndAddToJournal")}
+                        </label>
+                        <label>
+                          <input
+                            type="radio"
+                            name="completion"
+                            checked={!recordEvent}
+                            onChange={() => {
+                              setRecordEvent(false);
+                            }}
+                          />{" "}
+                          {t("scheduleScreen.markDoneOnly")}
+                        </label>
+                      </>
+                    ) : (
+                      // One outcome only: no lone radio; the submit button says "Mark done only".
                       <p>{t("scheduleScreen.thisTargetOrActivityUses")}</p>
                     )}
                     {recordEvent && (
