@@ -2,6 +2,24 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), and milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-17 — Batch 17g integration (`ci/batch-17g`)
+
+- Integrated two sources on `origin/main` `5ecc61c4`, in merge order: the frontend test race fixes
+  (`fix/frontend-flaky-17g` `fe5e7444`, batch label `FRONTEND-FLAKY-17G-1`, not a backlog
+  identifier) and SHELL-A11Y-001 (`feat/shell-a11y-001` `dd5db1af`), which already merges
+  UI-GUARDRAILS-001 (`cf5a410f`) and UX-COPY-001 (`f7789e4a`, which merges SCHEDULE-UX-002
+  `a79213bf`). All four feature sources had an independent read-only review (PASS WITH FIXES);
+  the fixes are described in the sources milestone below. `dd5db1af` pins the current Alpine
+  BusyBox and SQLite releases after the first FULL failed in `production-builds`.
+- No migration, no API change, no new dependency (stylelint was added by UI-GUARDRAILS-001 as a dev
+  dependency).
+- Open: the UX-COPY-001 acceptance text in `docs/features.json` still says the guard runs "outside
+  schedule.json"; the guard now covers it as well. `postgres/Dockerfile` pins are superseded and
+  need a reproduced identity at beta.14 preparation. Review status of the fix deltas and image pin commit: see independent review
+  `/mnt/project-files/beta-14/batch-17g-fix-delta-review.md`.
+- Evidence: [wf-04-batch-17g.md](release/evidence/wf-04-batch-17g.md); manifest
+  [batch-17g.json](release/evidence/batches/batch-17g.json).
+
 ## 2026-12-15 — Load-dependent frontend test races (`fix/frontend-flaky-17g`)
 
 - On `origin/main` `5ecc61c4`, writer `claude-flaky-17g`. Seven frontend tests that failed only
@@ -19,10 +37,7 @@
 
 ## 2026-12-17 — Batch 17g sources: flaky tests, shell accessibility, copy, Schedule completion, UI guardrails
 
-- **A — `fix/frontend-flaky-17g` `04484705` (writer `claude-flaky-17g`):** seven load-dependent
-  frontend test races fixed at their cause; Supplier and Order detail pages no longer move focus
-  from the Edit button to the heading a frame after a contextual Edit dialog closes (next-frame
-  assertions added).
+- **A — `fix/frontend-flaky-17g`:** see its own milestone below.
 - **B — `SHELL-A11Y-001`, `feat/shell-a11y-001`:** per-page `document.title` and focus to the
   routed h1 after navigation (`usePageTitle`), skip link, one `<main>`, heading order, per-type
   `RecordNotFound` on 404 and `PageNotFound` for unknown hashes, rail as links with
