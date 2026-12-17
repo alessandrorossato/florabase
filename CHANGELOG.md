@@ -101,6 +101,8 @@ to know.
 
 - Focus now stays on the **Edit** button after closing a Supplier or Order edit dialog opened from
   the detail page, instead of jumping to the page title.
+- The backend and frontend images build again: Alpine replaced BusyBox `1.37.0-r32` with `-r35`
+  and SQLite `3.54.1-r0` with `-r1`, so the exact package pins now name the current releases.
 
 ### Upgrade notes
 

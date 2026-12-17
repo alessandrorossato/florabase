@@ -34,6 +34,13 @@
 - Checks on each fix: focused Vitest, ESLint, Prettier, `tsc -b` and the stylelint ratchet in the
   Quality container; `make check` on the final `feat/shell-a11y-001` tree (results in the batch
   milestone). Unresolved: canonical FULL and delivery are for batch 17g.
+- Image pins: the first batch 17g FULL failed in `production-builds` because Alpine v3.24 replaced
+  BusyBox `1.37.0-r32` with `-r35` (busybox, busybox-binsh, ssl_client) and SQLite `3.54.1-r0`
+  with `-r1`. `backend/Dockerfile` and `frontend/Dockerfile` now pin the current releases; every
+  other exact apk pin was checked against the index and is current. Both runtime images built
+  locally with the new versions installed. `postgres/Dockerfile` (also on `-r32`, and `krb5-libs`
+  `1.22.3-r0` superseded by `1.22.4-r0`) is not built by dev or verification stacks; it needs a
+  reproduced `18.6-alpine-florabase.8` identity in `release/inputs.json` at beta.14 preparation.
 
 ## 2026-12-14 — Batch 17f integration (`ci/batch-17f`)
 
