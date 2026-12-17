@@ -408,3 +408,65 @@ test("task dialog legends use the field-label style and h3 stays smaller than di
     /\.task-dialog\s+:is\(h3,\s*h4\),\s*\.task-dialog\s+legend\s*\{[^}]*--type-h2/,
   );
 });
+
+function compactWidthBlocks(css: string) {
+  const blocks: string[] = [];
+  const media = /@media\s*\(max-width:\s*48rem\)\s*\{/g;
+  let match: RegExpExecArray | null;
+  while ((match = media.exec(css))) {
+    let depth = 1;
+    let index = match.index + match[0].length;
+    const start = index;
+    while (index < css.length && depth > 0) {
+      if (css[index] === "{") depth++;
+      else if (css[index] === "}") depth--;
+      index++;
+    }
+    blocks.push(css.slice(start, index - 1));
+  }
+  return blocks.join("\n");
+}
+
+test("compact-width guardrails keep the named controls at the 44px touch target", () => {
+  const files: [string, string[]][] = [
+    [
+      "src/shell/server-error.css",
+      [".error-reference button", ".server-error-notice__dismiss"],
+    ],
+    ["src/components/detail/detail-redesign.css", [".activity-chip"]],
+    [
+      "src/styles.css",
+      [
+        "#panel-collection > .detail-tabs .detail-tab",
+        "#panel-reference > .detail-tabs .detail-tab",
+      ],
+    ],
+    [
+      "src/taxonomy/explorer.css",
+      [
+        ".taxonomy-tree-tools button",
+        ".taxonomy-browser-footer button",
+        ".taxonomy-classification button",
+        ".taxonomy-identity-link",
+      ],
+    ],
+    ["src/taxonomy/tree-explorer.css", [".tree-focus-note button"]],
+    [
+      "src/shell/demo/demo.css",
+      [
+        ".demo-banner__actions button",
+        ".demo-banner__actions a",
+        ".demo-readonly-notice button",
+        ".demo-tour__close",
+      ],
+    ],
+  ];
+  for (const [file, selectors] of files) {
+    const phone = compactWidthBlocks(readFileSync(file, "utf8"));
+    expect(phone, `${file} needs a <=48rem touch-target block`).toMatch(
+      /min-height:\s*var\(--control-height-touch\)/,
+    );
+    for (const selector of selectors)
+      expect(phone, `${file} must raise ${selector}`).toContain(selector);
+  }
+});

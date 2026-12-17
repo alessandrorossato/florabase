@@ -107,7 +107,7 @@ test("navigates, validates row issues, retries and explicitly confirms the revie
     "aria-current",
     "step",
   );
-  await user.selectOptions(screen.getByLabelText("Record type"), "seed-lots");
+  await user.selectOptions(screen.getByLabelText("Item type"), "seed-lots");
   expect(
     within(screen.getByRole("complementary", { name: "Export CSV" })).getByRole(
       "button",
@@ -149,9 +149,7 @@ test("navigates, validates row issues, retries and explicitly confirms the revie
   expect(await screen.findByText(/identity: Phaseolus vulgaris/)).toBeVisible();
   screen.getByRole("button", { name: "Confirm import" }).focus();
   await user.keyboard("{Enter}");
-  expect(await screen.findByRole("status")).toHaveTextContent(
-    "Created 1 record",
-  );
+  expect(await screen.findByRole("status")).toHaveTextContent("Created 1 item");
   expect(within(steps).getByText("Import").closest("li")).toHaveAttribute(
     "aria-current",
     "step",
@@ -330,7 +328,7 @@ test("guides a human Supplier import and requires a reviewed update choice", asy
   render(<App />);
   await openSection(user, "Import / Export");
   await user.selectOptions(
-    await screen.findByLabelText("Record type"),
+    await screen.findByLabelText("Item type"),
     "suppliers",
   );
   const guideToggle = screen.getByRole("button", { name: "Field guide" });

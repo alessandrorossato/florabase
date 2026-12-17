@@ -341,14 +341,14 @@ body:has(.activity-page dialog[open]) {
   .activity-page .history-chips[data-overflow-end] {
     mask-image: linear-gradient(
       to right,
-      #000 calc(100% - var(--chip-fade)),
+      var(--mask-opaque) calc(100% - var(--chip-fade)),
       transparent
     );
   }
   .activity-page .history-chips[data-overflow-start] {
     mask-image: linear-gradient(
       to left,
-      #000 calc(100% - var(--chip-fade)),
+      var(--mask-opaque) calc(100% - var(--chip-fade)),
       transparent
     );
   }
@@ -356,8 +356,8 @@ body:has(.activity-page dialog[open]) {
     mask-image: linear-gradient(
       to right,
       transparent,
-      #000 var(--chip-fade),
-      #000 calc(100% - var(--chip-fade)),
+      var(--mask-opaque) var(--chip-fade),
+      var(--mask-opaque) calc(100% - var(--chip-fade)),
       transparent
     );
   }

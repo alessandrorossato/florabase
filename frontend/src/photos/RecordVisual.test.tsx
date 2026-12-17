@@ -225,7 +225,7 @@ test("gallery source labels follow primary-to-reference fallback and never call 
     />,
   );
   await screen.findByRole("img");
-  expect(screen.getByText("Record primary photo")).toBeVisible();
+  expect(screen.getByText("Primary photo")).toBeVisible();
   fireEvent.error(screen.getByRole("img"));
   await screen.findByRole("img");
   expect(
@@ -248,7 +248,7 @@ test("photo source stays attached to its image and updates after fallback", asyn
     />,
   );
   const img = await screen.findByRole("img");
-  expect(screen.getByTitle("Record primary photo")).toContainElement(img);
+  expect(screen.getByTitle("Primary photo")).toContainElement(img);
   fireEvent.error(img);
   const fallbackImg = await screen.findByRole("img");
   expect(

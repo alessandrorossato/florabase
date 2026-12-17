@@ -14,6 +14,7 @@ import "../components/collection-directory.css";
 import "../components/collection-page.css";
 import "../components/collection-visual.css";
 import { DetailEmptyState } from "../components/DetailEmptyState";
+import { RecordNotFound } from "../components/RecordNotFound";
 import {
   DirectoryCard,
   DirectoryPage,
@@ -214,7 +215,7 @@ type DetailState =
   | { status: "idle" }
   | { status: "loading"; key: string }
   | { status: "ready"; record: PlantRecord }
-  | { status: "error"; key: string };
+  | { status: "error"; key: string; notFound?: boolean };
 type SaveState =
   | { status: "idle" }
   | { status: "saving" }
@@ -1956,6 +1957,8 @@ export function PlantScreen({
     if (!selectedKey || !authorized) return;
     if (detail.status === "ready" && recordKey(detail.record) === selectedKey)
       return;
+    // A failed read stays failed until Retry: re-reading on every error would loop.
+    if (detail.status === "error" && detail.key === selectedKey) return;
     const [kind, id] = selectedKey.split(":", 2) as [RecordKind, string];
     const controller = new AbortController();
     const request =
@@ -1976,7 +1979,12 @@ export function PlantScreen({
         if (controller.signal.aborted || isExpectedAuthCancellation(error))
           return;
         if (error instanceof ApiError && error.status === 401) sessionExpired();
-        else setDetail({ status: "error", key: selectedKey });
+        else
+          setDetail({
+            status: "error",
+            key: selectedKey,
+            notFound: error instanceof ApiError && error.status === 404,
+          });
       });
     return () => {
       controller.abort();
@@ -4084,9 +4092,26 @@ export function PlantScreen({
                       className="plant-detail"
                     />
                   ) : detail.status === "error" &&
+                    detail.notFound &&
+                    (mobileDetail || !selected) ? (
+                    <RecordNotFound
+                      kind={
+                        detail.key.startsWith("group:")
+                          ? "plant_group"
+                          : "plant"
+                      }
+                      directoryHref="#/plants"
+                      directoryLabel={t("plantScreen.plants")}
+                      headingRef={detailHeading}
+                    />
+                  ) : detail.status === "error" &&
                     (mobileDetail || !selected) ? (
                     <div className="notice notice--error" role="alert">
-                      <p>{t("plantScreen.florabaseCouldNotLoadThis")}</p>
+                      <p>
+                        {t("plantScreen.florabaseCouldNotLoadThis", {
+                          kind: detail.key.split(":", 1)[0],
+                        })}
+                      </p>
                       <button
                         type="button"
                         onClick={() => {
@@ -4425,10 +4450,9 @@ export function PlantScreen({
                                       {t(
                                         "plantScreen.observationSWillRemainOn",
                                         {
-                                          length: String(
+                                          length:
                                             reintegration.eligibility
                                               .retained_observations.length,
-                                          ),
                                         },
                                       )}
                                     </p>

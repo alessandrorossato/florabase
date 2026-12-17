@@ -132,7 +132,7 @@
   padding: var(--space-1);
   background: var(--surface);
   font: var(--type-small);
-  z-index: 1;
+  z-index: var(--z-base);
 }
 
 .photos-section--compact .external-preview-disclosure > span {

@@ -159,7 +159,7 @@ test("Gallery distinguishes source and references, uses thumbnails and filters/p
   mount(<MediaScreen />);
   await screen.findByRole("link", { name: /Garden image/ });
   expect(screen.getByLabelText("Directory results")).toHaveTextContent(
-    "2 of 30 records",
+    "2 of 30 items",
   );
   const thumbImg = await screen.findByRole("img", { name: "Garden image" });
   expect(thumbImg.getAttribute("src")).toMatch(/^blob:/);
@@ -176,14 +176,14 @@ test("Gallery distinguishes source and references, uses thumbnails and filters/p
     screen.getByRole("link", { name: "Open media details" }),
   ).toHaveAttribute("href", `#/media/${assetId}`);
   await user.click(screen.getByRole("button", { name: "Close preview" }));
-  await selectDirectoryFilter(user, "Record links", "unlinked");
+  await selectDirectoryFilter(user, "Item links", "unlinked");
   await waitFor(() => {
     expect(fetch).toHaveBeenLastCalledWith(
       expect.stringContaining("association=unlinked"),
       expect.anything(),
     );
   });
-  expect(await screen.findByText("1 of 30 records")).toBeVisible();
+  expect(await screen.findByText("1 of 30 items")).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Next media" }));
   await waitFor(() => {
     expect(fetch).toHaveBeenLastCalledWith(
@@ -191,7 +191,7 @@ test("Gallery distinguishes source and references, uses thumbnails and filters/p
       expect.anything(),
     );
   });
-  expect(await screen.findByText("1 of 30 records")).toBeVisible();
+  expect(await screen.findByText("1 of 30 items")).toBeVisible();
   expect(
     fetch.mock.calls.every(([input]) => requestUrl(input).startsWith("/api/")),
   ).toBe(true);
@@ -219,12 +219,12 @@ test("cover-only asset cannot be deleted and cover reference is separate from re
   expect(
     screen.getByRole("button", { name: "Delete media asset" }),
   ).toBeDisabled();
-  expect(screen.getByText(/Deletion blocked: 0 record link/)).toBeVisible();
+  expect(screen.getByText(/Deletion blocked: 0 item links/)).toBeVisible();
   expect(screen.getByRole("link", { name: "Garden species" })).toHaveAttribute(
     "href",
     `#/identities/${recordId}`,
   );
-  expect(screen.getByText(/No record links. This asset remains/)).toBeVisible();
+  expect(screen.getByText(/No item links. This asset remains/)).toBeVisible();
 });
 
 test.each(["plant", "supplier"] as const)(
@@ -283,18 +283,18 @@ test.each(["plant", "supplier"] as const)(
       screen.getAllByRole("button", { name: "Edit link details" })[0],
     );
     const editor = screen.getByRole("dialog", {
-      name: "Edit record link details",
+      name: "Edit item link details",
     });
-    await user.clear(within(editor).getByLabelText("Caption for this record"));
+    await user.clear(within(editor).getByLabelText("Caption for this item"));
     await user.type(
-      within(editor).getByLabelText("Caption for this record"),
+      within(editor).getByLabelText("Caption for this item"),
       "Changed caption",
     );
     await user.clear(
-      within(editor).getByLabelText("Display order for this record"),
+      within(editor).getByLabelText("Display order for this item"),
     );
     await user.type(
-      within(editor).getByLabelText("Display order for this record"),
+      within(editor).getByLabelText("Display order for this item"),
       "7",
     );
     await user.click(
@@ -317,10 +317,10 @@ test.each(["plant", "supplier"] as const)(
       expect.objectContaining({ method: "PUT" }),
     );
     await user.click(
-      screen.getAllByRole("button", { name: "Unlink from this record" })[0],
+      screen.getAllByRole("button", { name: "Unlink from this item" })[0],
     );
     const confirmation = screen.getByRole("dialog", {
-      name: "Unlink from this record?",
+      name: "Unlink from this item?",
     });
     expect(
       within(confirmation).getByText(
@@ -329,11 +329,11 @@ test.each(["plant", "supplier"] as const)(
     ).toBeVisible();
     await user.click(
       within(confirmation).getByRole("button", {
-        name: "Unlink from this record",
+        name: "Unlink from this item",
       }),
     );
     await screen.findByText(
-      "Record link removed. Media retained in the library.",
+      "Item link removed. Media retained in the library.",
     );
     expect(screen.getByRole("link", { name: "Plant B" })).toBeVisible();
     expect(
@@ -418,14 +418,14 @@ test("Link existing picker reuses the asset ID with independent caption/order an
   );
   await user.click(await screen.findByRole("button", { name: /Garden image/ }));
   await user.type(
-    screen.getByLabelText("Caption for this record"),
+    screen.getByLabelText("Caption for this item"),
     "Evidence for A",
   );
-  await user.click(screen.getByRole("button", { name: "Link to this record" }));
+  await user.click(screen.getByRole("button", { name: "Link to this item" }));
   await screen.findByText("This record already links to that media asset.");
   expect(onLinked).not.toHaveBeenCalled();
   conflict = false;
-  await user.click(screen.getByRole("button", { name: "Link to this record" }));
+  await user.click(screen.getByRole("button", { name: "Link to this item" }));
   await waitFor(() => {
     expect(onLinked).toHaveBeenCalledOnce();
   });
@@ -608,7 +608,7 @@ test("external detail explicitly saves, refreshes and removes the persistent loc
   const dialog = screen.getByRole("dialog", { name: "Remove local copy?" });
   expect(
     within(dialog).getByText(
-      /record links, primary selections and covers remain/,
+      /item links, primary selections and covers remain/,
     ),
   ).toBeVisible();
   await user.click(
@@ -1019,7 +1019,7 @@ test("Supplier is available in bounded Link to record choices", async () => {
   const user = userEvent.setup();
   mount(<MediaLinker asset={asset()} onClose={vi.fn()} onLinked={linked} />);
   await user.selectOptions(
-    screen.getByRole("combobox", { name: "Record type" }),
+    screen.getByRole("combobox", { name: "Item type" }),
     "supplier",
   );
   await user.click(
@@ -1042,10 +1042,18 @@ test("exact media detail reports a missing asset with a safe return link", async
       json({ detail: { message: "Media asset not found" } }, 404),
     );
   mount(<MediaScreen initialId={assetId} />);
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "This media asset was deleted or could not be found",
-  );
-  expect(screen.getByRole("link", { name: "Media" })).toHaveAttribute(
+  // SHELL-A11Y-001 UX-30: the shared not-found page, not a bare error.
+  expect(
+    await screen.findByRole("heading", {
+      name: "Media item not found",
+      level: 1,
+    }),
+  ).toBeVisible();
+  expect(
+    screen.getByText("This media item no longer exists or was deleted."),
+  ).toBeVisible();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByRole("link", { name: "Back to Media" })).toHaveAttribute(
     "href",
     "#/media",
   );
@@ -1233,7 +1241,7 @@ test("deliberate preview loads one original and exact shared records, Escape res
     await within(preview).findByRole("link", { name: "Plant B" }),
   ).toBeVisible();
   expect(
-    within(preview).getByText("Plant · Primary image for this record"),
+    within(preview).getByText("Plant · Primary image for this item"),
   ).toBeVisible();
   expect((await within(preview).findByRole("img")).getAttribute("src")).toMatch(
     /^blob:/,

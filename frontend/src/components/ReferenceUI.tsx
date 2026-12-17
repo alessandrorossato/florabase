@@ -40,6 +40,7 @@ export function BotanicalName({
 export function PageHeader({
   title,
   titleId,
+  titleClassName,
   description,
   actions,
   tools,
@@ -49,6 +50,7 @@ export function PageHeader({
 }: {
   title: string;
   titleId: string;
+  titleClassName?: string;
   description?: string;
   actions?: ReactNode;
   tools?: ReactNode;
@@ -70,7 +72,13 @@ export function PageHeader({
       >
         <div className="page-identity">
           {!breadcrumbs && eyebrow && <p className="eyebrow">{eyebrow}</p>}
-          <Heading id={titleId}>{title}</Heading>
+          <Heading id={titleId}>
+            {titleClassName ? (
+              <span className={titleClassName}>{title}</span>
+            ) : (
+              title
+            )}
+          </Heading>
           {description && <p>{description}</p>}
         </div>
         {tools && <div className="page-tools">{tools}</div>}

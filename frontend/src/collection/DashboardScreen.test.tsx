@@ -1,3 +1,4 @@
+import { expectHeadingOrder } from "../test/headings";
 import {
   cleanup,
   render,
@@ -10,7 +11,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { ReactElement } from "react";
 import { AuthContext, type AuthContextValue } from "../auth/context";
 import { acquireTestAuth } from "../test/auth";
-import { DashboardOverview } from "./DashboardScreen";
+import { DashboardOverview, DashboardScreen } from "./DashboardScreen";
 import { emptyOverview, journalFixture } from "./dashboardFixtures";
 import type { DashboardResponse } from "./api";
 import { ApiError } from "../auth/api";
@@ -85,6 +86,15 @@ test("empty collection preserves all operational areas and uses the local calend
   expect(get).toHaveBeenCalledTimes(1);
   for (const name of ["Propagation", "Sourcing", "Botanical coverage"])
     expect(screen.queryByRole("heading", { name })).not.toBeInTheDocument();
+});
+
+test("Today keeps one h1 and never skips a heading level (UX-44)", async () => {
+  get.mockResolvedValue(empty);
+  mountOverview(<DashboardScreen />);
+  expect(
+    await screen.findByRole("heading", { name: "Collection snapshot" }),
+  ).toBeInTheDocument();
+  expectHeadingOrder();
 });
 
 test("loading, recoverable failure and retry never manufacture zero metrics", async () => {
@@ -313,7 +323,7 @@ test("sections follow the work-first order in the DOM, which is also the visual 
   const { container } = renderWithAuth(<DashboardOverview />);
   await screen.findByRole("heading", { name: "Next work" });
   expect(
-    screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent),
+    screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent),
   ).toEqual([
     "Next work",
     "Recent activity",

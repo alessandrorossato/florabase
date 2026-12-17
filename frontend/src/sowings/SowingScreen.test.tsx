@@ -1321,18 +1321,18 @@ test("BULK-001 Sowing selection excludes completed records and resets with filte
   );
   const user = await openSowings();
   await selectDirectoryFilter(user, "Lifecycle", "all");
-  await user.click(screen.getByRole("button", { name: "Select records" }));
+  await user.click(screen.getByRole("button", { name: "Select items" }));
   await user.click(screen.getByRole("button", { name: "Select visible" }));
   expect(screen.getByText("1 selected")).toBeVisible();
   expect(
     screen.getByRole("checkbox", { name: /Completed tray/ }),
   ).toBeDisabled();
   expect(screen.getByLabelText("Directory results")).toHaveTextContent(
-    "2 records",
+    "2 items",
   );
   await selectDirectoryFilter(user, "Lifecycle", "active");
   expect(screen.getByLabelText("Directory results")).toHaveTextContent(
-    "1 record",
+    "1 item",
   );
   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
 });
@@ -1658,7 +1658,7 @@ test("Sowing Details offers Undo creation in its header without an inline operat
     await within(dialog).findByText("A descendant depends on this Sowing."),
   ).toBeVisible();
   expect(
-    within(dialog).getByRole("link", { name: "Open related record" }),
+    within(dialog).getByRole("link", { name: "Open related item" }),
   ).toHaveAttribute("href", "#/plants/child");
 });
 
@@ -1670,7 +1670,11 @@ test.each([false, true])(
     if (fromDashboard) {
       render(<App />);
       await screen.findByRole("heading", { name: "Today" });
-      await user.click(screen.getByRole("button", { name: "Collection" }));
+      await user.click(
+        within(
+          screen.getByRole("navigation", { name: "Mobile primary navigation" }),
+        ).getByRole("link", { name: "Collection" }),
+      );
       await user.click(await screen.findByRole("link", { name: "New sowing" }));
     } else await user.click(screen.getByRole("button", { name: "New sowing" }));
     await screen.findByRole("heading", { name: "Record Sowing" });
@@ -2102,7 +2106,7 @@ test("UI-POLISH-008: Sowing Actions menu puts Delete last after separator and ta
   const pushSpy = vi.spyOn(window.history, "pushState");
   const replaceSpy = vi.spyOn(window.history, "replaceState");
   const recordTablist = screen.getByRole("tablist", {
-    name: "Record sections",
+    name: "Sections",
   });
   await user.click(
     within(recordTablist).getByRole("tab", { name: "Activity" }),
@@ -2110,4 +2114,31 @@ test("UI-POLISH-008: Sowing Actions menu puts Delete last after separator and ta
   expect(pushSpy).not.toHaveBeenCalled();
   expect(replaceSpy).toHaveBeenCalled();
   expect(window.location.hash).toBe(`#/sowings/${sowingId}?tab=activity`);
+});
+
+test("a deleted Sowing's address shows Sowing not found with directory and search recovery (UX-30)", async () => {
+  window.history.replaceState(
+    null,
+    "",
+    "#/sowings/01900000-0000-7000-8000-000000009999",
+  );
+  mockApi(sowingHandler([sowing()]));
+  render(<App />);
+  expect(
+    await screen.findByRole(
+      "heading",
+      { level: 1, name: "Sowing not found" },
+      { timeout: 10_000 },
+    ),
+  ).toBeVisible();
+  expect(
+    screen.getByText("This sowing no longer exists or was deleted."),
+  ).toBeVisible();
+  expect(screen.getByRole("link", { name: "Back to Sowings" })).toHaveAttribute(
+    "href",
+    "#/sowings",
+  );
+  expect(
+    screen.getByRole("link", { name: "Search the collection" }),
+  ).toHaveAttribute("href", "#/dashboard?kind=sowing");
 });

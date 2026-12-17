@@ -243,8 +243,10 @@ export function NativeCoverageMap({
             />
             <svg
               viewBox={data.viewBox}
-              role="group"
-              aria-labelledby={`${id}-title`}
+              role="img"
+              aria-label={t("nativeCoverageMap.nativeRangeMapGraphic", {
+                title,
+              })}
               aria-describedby={`${id}-desc`}
             >
               <title id={`${id}-title`}>{title}</title>
@@ -680,7 +682,7 @@ export function NativeCoverageMap({
             <section>
               <h4>
                 {t("nativeCoverageMap.mapBoundaryUnavailableTerritories", {
-                  length: String(unavailable.length),
+                  length: unavailable.length,
                 })}
               </h4>
               <ul>
@@ -689,7 +691,7 @@ export function NativeCoverageMap({
                     {t("nativeCoverageMap.identities", {
                       name: unit.name,
                       source_code: unit.source_code,
-                      identity_count: String(unit.identity_count),
+                      identity_count: unit.identity_count,
                     })}
                   </li>
                 ))}

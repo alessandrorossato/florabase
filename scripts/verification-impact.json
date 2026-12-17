@@ -20,6 +20,8 @@
     "frontend/tsconfig",
     "frontend/vite",
     "frontend/eslint",
+    "frontend/stylelint",
+    "frontend/scripts/stylelint",
     "frontend/nginx.conf",
     "frontend/dev-",
     ".dockerignore",
@@ -140,7 +142,10 @@
     "frontend/src/App.sameSection.test.tsx",
     "frontend/src/collection/OverviewCacheFollowup.test.tsx",
     "frontend/src/components/useUnsavedChangesGuard.test.tsx",
-    "frontend/src/components/detail/RecordResetNoRemount.test.tsx"
+    "frontend/src/components/detail/RecordResetNoRemount.test.tsx",
+    "frontend/src/appearance/AppearanceSettings.test.tsx",
+    "frontend/src/components/ThemeControl.test.tsx",
+    "frontend/scripts/stylelint-ratchet.test.mjs"
   ],
   "documentation_prefixes": [
     "docs/"

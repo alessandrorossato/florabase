@@ -177,7 +177,7 @@ export function ApiTokensPanel() {
   const loading = loadedKey !== reload;
   return (
     <section className="settings-panel" aria-labelledby="api-tokens-heading">
-      <h3 id="api-tokens-heading">{t("apiTokensPanel.apiTokens")}</h3>
+      <h2 id="api-tokens-heading">{t("apiTokensPanel.apiTokens")}</h2>
       <p>{t("apiTokensPanel.tokensLetScriptsUse")}</p>
       {error && (
         <p className="notice notice--error" role="alert">
@@ -280,7 +280,7 @@ export function ApiTokensPanel() {
               <option key={choice} value={choice}>
                 {choice === "never"
                   ? t("apiTokensPanel.never")
-                  : t("apiTokensPanel.days", { days: choice })}
+                  : t("apiTokensPanel.days", { days: Number(choice) })}
               </option>
             ))}
           </select>

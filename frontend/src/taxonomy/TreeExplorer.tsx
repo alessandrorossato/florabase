@@ -220,8 +220,8 @@ export function TreeExplorer({
       />
       <p className="tree-explorer-caption">
         {t("treeExplorer.displayedTaxaEligibleIdentitiesRepresented", {
-          length: String(layout.nodes.length),
-          represented: String(data.counts.represented),
+          length: layout.nodes.length,
+          represented: data.counts.represented,
         })}
         {layout.limited ? t("treeExplorer.displayLimitReached240Nodes") : ""}{" "}
         {t("treeExplorer.taxonomicClassificationWithoutEvolutionaryDistance")}
@@ -553,7 +553,7 @@ function TreeDiagram({
                     aria-label={t("treeExplorer.identities", {
                       scientific_name: node.taxon.scientific_name,
                       rank: node.taxon.rank,
-                      represented: String(node.counts.represented),
+                      represented: node.counts.represented,
                     })}
                     aria-pressed={id === selected}
                     tabIndex={

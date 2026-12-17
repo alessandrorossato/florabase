@@ -57,7 +57,7 @@ function Representation({ identity }: { identity: RepresentedIdentity }) {
       <span>
         {t("speciesDistributionScreen.currentRetainedRecords", {
           current_records: String(identity.current_records),
-          retained_records: String(identity.retained_records),
+          retained_records: identity.retained_records,
         })}
       </span>
     </span>

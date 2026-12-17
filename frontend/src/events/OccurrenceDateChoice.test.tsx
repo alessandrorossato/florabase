@@ -571,9 +571,7 @@ test("EventJournal maps harvest_event_owned 409 conflict on delete (R7)", async 
       name: "Delete entry",
     }),
   );
-  expect(
-    await screen.findByText(/belongs to a harvest record/i),
-  ).toBeInTheDocument();
+  expect(await screen.findByText(/belongs to a harvest/i)).toBeInTheDocument();
   expect(
     screen.queryByText("raw backend english message"),
   ).not.toBeInTheDocument();

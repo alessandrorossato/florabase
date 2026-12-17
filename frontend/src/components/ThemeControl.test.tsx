@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { ThemeControl } from "./ThemeControl";
@@ -8,37 +8,64 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
 });
-test("footer cycles real System, Light, Dark, System and persists without changing palette", async () => {
+
+test("rail exposes the shared System, Light and Dark choices and persists without changing palette", async () => {
   window.florabaseAppearance.setPalette("herbarium");
+  window.florabaseAppearance.setAppearance("system");
   const fetch = vi.spyOn(globalThis, "fetch");
   render(<ThemeControl />);
   const user = userEvent.setup();
-  for (const [index, mode] of ["system", "light", "dark", "system"].entries()) {
-    const button = screen.getByRole("button", { name: /Appearance:/ });
-    expect(button).not.toHaveAttribute("title");
-    expect(button.querySelector("svg")).toHaveAttribute(
-      "data-appearance",
-      mode,
-    );
-    expect(button).toHaveAccessibleName(/Herbarium/);
-    expect(document.documentElement).toHaveAttribute(
-      "data-palette",
-      "herbarium",
-    );
-    expect(document.documentElement).toHaveAttribute(
-      "data-appearance",
-      mode === "dark" ? "dark" : "light",
-    );
-    expect(button).not.toHaveAttribute("aria-expanded");
-    if (index < 3) await user.click(button);
-  }
+  const group = screen.getByRole("radiogroup", { name: "Appearance" });
+  expect(within(group).getByRole("radio", { name: "System" })).toBeChecked();
+  await user.click(within(group).getByRole("radio", { name: "Light" }));
+  expect(within(group).getByRole("radio", { name: "Light" })).toBeChecked();
+  await user.click(within(group).getByRole("radio", { name: "Dark" }));
+  expect(within(group).getByRole("radio", { name: "Dark" })).toBeChecked();
+  expect(
+    within(group).getByRole("radio", { name: "System" }),
+  ).not.toBeChecked();
   expect(
     JSON.parse(localStorage.getItem("florabase.appearance.v1") ?? "{}"),
-  ).toEqual({ version: 1, palette: "herbarium", appearance: "system" });
+  ).toEqual({ version: 1, palette: "herbarium", appearance: "dark" });
   expect(fetch).not.toHaveBeenCalled();
 });
 
-test("keyboard cycling retains focus; Settings, two footer instances and palette synchronize", async () => {
+test("the appearance radio group is one tab stop; arrows, Home and End move and select", async () => {
+  window.florabaseAppearance.setAppearance("light");
+  render(
+    <>
+      <button type="button">Before</button>
+      <ThemeControl />
+      <button type="button">After</button>
+    </>,
+  );
+  const user = userEvent.setup();
+  const radio = (name: string) => screen.getByRole("radio", { name });
+  await user.click(screen.getByRole("button", { name: "Before" }));
+  await user.tab();
+  expect(radio("Light")).toHaveFocus();
+  await user.tab();
+  expect(screen.getByRole("button", { name: "After" })).toHaveFocus();
+  await user.tab({ shift: true });
+  expect(radio("Light")).toHaveFocus();
+  await user.keyboard("{ArrowRight}");
+  expect(radio("Dark")).toHaveFocus();
+  expect(radio("Dark")).toBeChecked();
+  await user.keyboard("{ArrowRight}");
+  expect(radio("System")).toHaveFocus();
+  expect(radio("System")).toBeChecked();
+  await user.keyboard("{ArrowLeft}");
+  expect(radio("Dark")).toBeChecked();
+  await user.keyboard("{Home}");
+  expect(radio("System")).toBeChecked();
+  await user.keyboard("{End}");
+  expect(radio("Dark")).toHaveFocus();
+  expect(radio("Dark")).toBeChecked();
+  expect(document.documentElement).toHaveAttribute("data-appearance", "dark");
+});
+
+test("rail and Settings share one control and keep palette, appearance and status synchronised", async () => {
+  window.florabaseAppearance.setAppearance("system");
   render(
     <>
       <ThemeControl />
@@ -47,25 +74,17 @@ test("keyboard cycling retains focus; Settings, two footer instances and palette
     </>,
   );
   const user = userEvent.setup();
-  await user.tab();
-  const first = screen.getAllByRole("button", { name: /Appearance:/ })[0];
-  expect(first).toHaveFocus();
-  await user.keyboard("{Enter}");
-  expect(first).toHaveFocus();
-  expect(screen.getByRole("radio", { name: "Light" })).toBeChecked();
-  await user.keyboard(" ");
-  expect(screen.getByRole("radio", { name: "Dark" })).toBeChecked();
+  expect(screen.getAllByRole("radio", { name: "Dark" })).toHaveLength(3);
+  await user.click(screen.getAllByRole("radio", { name: "Dark" })[0]);
+  for (const radio of screen.getAllByRole("radio", { name: "Dark" }))
+    expect(radio).toBeChecked();
   await user.click(screen.getByRole("radio", { name: /Mineral/ }));
-  for (const control of screen.getAllByRole("button", {
-    name: /Appearance:/,
-  })) {
-    expect(control).toHaveAccessibleName(
-      "Appearance: Dark, Mineral. Switch to System.",
-    );
-  }
-  expect(screen.getByRole("radio", { name: /Mineral/ })).toHaveFocus();
-  await user.click(screen.getByRole("radio", { name: "System" }));
-  expect(screen.getByRole("status")).toHaveTextContent(
-    "System · currently Light",
-  );
+  for (const control of screen.getAllByRole("radiogroup", {
+    name: "Appearance",
+  }))
+    expect(within(control).getByRole("radio", { name: "Dark" })).toBeChecked();
+  expect(screen.getByRole("status")).toHaveTextContent("Currently Dark.");
+  expect(screen.getByRole("radio", { name: /Mineral/ })).toBeChecked();
+  await user.click(screen.getAllByRole("radio", { name: "System" })[0]);
+  expect(screen.getByRole("status")).toHaveTextContent(/System · currently/);
 });

@@ -117,6 +117,7 @@ test("the navigation model lists every former destination and Settings tool exac
       "suppliers",
       "orders",
       "acquisitions",
+      "settings-overview",
       "account",
       "settings",
       "media-settings",
@@ -297,6 +298,37 @@ test("palette exact Record label match ranks above collection search hits (Q5)",
   expect(options[0]).toHaveTextContent("I got seeds");
 });
 
+test("palette ranks a section named by the query above records and saved views (UX-03)", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((path: string) =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify(
+            path.startsWith("/api/v1/saved-views")
+              ? []
+              : searchResponse("sowing"),
+          ),
+          { headers: { "Content-Type": "application/json" } },
+        ),
+      ),
+    ),
+  );
+  const user = userEvent.setup();
+  renderShell();
+  await user.click(screen.getByRole("button", { name: "Search" }));
+  const dialog = screen.getByRole("dialog", { name: "Search and commands" });
+  await user.type(within(dialog).getByRole("combobox"), "sowing");
+  await within(dialog).findByRole("option", { name: /Basil counted packet/ });
+  const options = within(dialog).getAllByRole("option");
+  expect(options[0]).toHaveTextContent(/^Sowings/);
+  expect(
+    options.findIndex((option) =>
+      option.textContent.includes("Basil counted packet"),
+    ),
+  ).toBeGreaterThan(0);
+});
+
 test("palette search failure keeps sections and actions usable", async () => {
   vi.stubGlobal(
     "fetch",
@@ -356,20 +388,27 @@ test("phone bar: Today, Collection, Record, Activity and More; More holds the re
   const mobile = screen.getByRole("navigation", {
     name: "Mobile primary navigation",
   });
+  // Workspaces are links (they navigate); Record and More are actions.
   expect(
-    within(mobile)
-      .getAllByRole("button")
-      .map((button) => button.textContent),
-  ).toEqual(["Today", "Collection", "Record", "Activity", "More"]);
+    [...mobile.querySelectorAll("a, button")].map(
+      (control) => `${control.tagName.toLowerCase()}:${control.textContent}`,
+    ),
+  ).toEqual([
+    "a:Today",
+    "a:Collection",
+    "button:Record",
+    "a:Activity",
+    "button:More",
+  ]);
   // Sourcing lives behind More, so More marks where you are.
   expect(within(mobile).getByRole("button", { name: "More" })).toHaveAttribute(
     "aria-current",
     "page",
   );
   expect(
-    within(mobile).getByRole("button", { name: "Collection" }),
+    within(mobile).getByRole("link", { name: "Collection" }),
   ).not.toHaveAttribute("aria-haspopup");
-  await user.click(within(mobile).getByRole("button", { name: "Collection" }));
+  await user.click(within(mobile).getByRole("link", { name: "Collection" }));
   expect(onNavigate).toHaveBeenCalledWith("#/collection");
 
   await user.click(within(mobile).getByRole("button", { name: "More" }));
@@ -379,7 +418,7 @@ test("phone bar: Today, Collection, Record, Activity and More; More holds the re
   ).toBeInTheDocument();
   expect(more).toHaveTextContent("Signed in as Test Owner");
   expect(
-    within(more).getByRole("button", { name: /Appearance:/ }),
+    within(more).getByRole("radiogroup", { name: "Appearance" }),
   ).toBeInTheDocument();
   for (const group of ["Explore", "Sourcing", "Settings"])
     expect(
@@ -416,10 +455,10 @@ test("#/record and #/quick-add highlight + Record (not Collection or Today), whi
     within(mobile).getByRole("button", { name: "Record" }),
   ).toHaveAttribute("aria-current", "page");
   expect(
-    within(mobile).getByRole("button", { name: "Collection" }),
+    within(mobile).getByRole("link", { name: "Collection" }),
   ).not.toHaveAttribute("aria-current");
   expect(
-    within(mobile).getByRole("button", { name: "Today" }),
+    within(mobile).getByRole("link", { name: "Today" }),
   ).not.toHaveAttribute("aria-current");
   unmount();
 
@@ -431,7 +470,7 @@ test("#/record and #/quick-add highlight + Record (not Collection or Today), whi
     within(qaMobile).getByRole("button", { name: "Record" }),
   ).toHaveAttribute("aria-current", "page");
   expect(
-    within(qaMobile).getByRole("button", { name: "Collection" }),
+    within(qaMobile).getByRole("link", { name: "Collection" }),
   ).not.toHaveAttribute("aria-current");
   quickAdd.unmount();
 
@@ -440,8 +479,8 @@ test("#/record and #/quick-add highlight + Record (not Collection or Today), whi
     name: "Mobile primary navigation",
   });
   expect(
-    within(fcMobile).getByRole("button", { name: "Collection" }),
-  ).toHaveAttribute("aria-current", "page");
+    within(fcMobile).getByRole("link", { name: "Collection" }),
+  ).toHaveAttribute("aria-current", "true");
 });
 
 test("Today and record pages drop the phone section strip; directories keep it", () => {
@@ -562,9 +601,13 @@ test("supported Saved Views are sub-items of their owning section and open as or
   expect(screen.queryByText("Broken")).toBeNull();
   await user.click(within(saved).getByRole("link", { name: /Basil lots/ }));
   expect(onNavigate).toHaveBeenCalledWith("#/seeds?q=basil");
-  await user.click(screen.getByRole("tab", { name: /^Sourcing/ }));
+  await user.click(
+    within(screen.getByRole("navigation", { name: "Workspaces" })).getByRole(
+      "link",
+      { name: "Sourcing" },
+    ),
+  );
   expect(onNavigate).toHaveBeenLastCalledWith("#/sourcing");
-  expect(screen.queryByRole("link", { name: /Basil lots/ })).toBeNull();
   await user.keyboard("{Control>}k{/Control}");
   expect(
     within(
@@ -719,7 +762,7 @@ test("many Saved Views in one section stay reachable: five shown, the rest behin
   ).toBeInTheDocument();
 });
 
-test("collapsing the active workspace removes the panel from layout and focus, and reopening restores it", async () => {
+test("collapsing the panel removes it from layout and focus, and the rail reopens it", async () => {
   vi.stubGlobal("fetch", savedViewsFetch([]));
   // Load the real shell stylesheet so the cascade, not a class name, is under test (M8 P1:
   // a same-specificity base rule after the collapsed rule kept the panel displayed). jsdom
@@ -732,29 +775,37 @@ test("collapsing the active workspace removes the panel from layout and focus, a
   document.head.append(style);
   try {
     const user = userEvent.setup();
-    renderShell({ section: "seeds", hash: "#/seeds" });
-    const tab = screen.getByRole("tab", { name: /Collection/ });
-    const panel = screen.getByRole("tabpanel", { hidden: true });
-    expect(panel).toHaveAttribute("id", "wb-panel");
+    const { container, onNavigate } = renderShell({
+      section: "seeds",
+      hash: "#/seeds",
+    });
+    const link = within(rail()).getByRole("link", { name: "Collection" });
+    const panel = container.querySelector<HTMLElement>("#wb-panel");
+    if (!panel) throw new Error("panel missing");
     expect(getComputedStyle(panel).display).toBe("flex");
-    expect(tab).toHaveAttribute("aria-selected", "true");
 
-    await user.click(tab);
+    await user.click(screen.getByRole("button", { name: "Hide panel" }));
     expect(getComputedStyle(panel).display).toBe("none");
-    expect(tab).toHaveAttribute("aria-selected", "false");
     expect(localStorage.getItem("florabase.workbench.panel-collapsed.v1")).toBe(
       "true",
     );
+    await waitFor(() => {
+      expect(link).toHaveFocus();
+    });
 
-    await user.click(tab);
+    await user.click(link);
+    expect(onNavigate).toHaveBeenCalledWith("#/collection");
     expect(getComputedStyle(panel).display).toBe("flex");
-    expect(tab).toHaveAttribute("aria-selected", "true");
-    expect(tab).toHaveFocus();
     expect(within(panel).getByRole("link", { name: "Seeds" })).toBeVisible();
   } finally {
     style.remove();
   }
 });
+
+/** The rail of workspaces (SHELL-A11Y-001 UX-01: navigation links, not tabs). */
+function rail() {
+  return screen.getByRole("navigation", { name: "Workspaces" });
+}
 
 function withoutMediaBlocks(css: string) {
   let out = "";
@@ -775,22 +826,21 @@ function withoutMediaBlocks(css: string) {
   return out;
 }
 
-test("record pages start with the panel collapsed; the rail opens it there without changing the saved preference", async () => {
+test("record pages start with the panel collapsed; the rail leads to the workspace page", async () => {
   vi.stubGlobal("fetch", savedViewsFetch([]));
   const user = userEvent.setup();
   const record = "#/plants/0190d2a8-0000-7000-8000-000000000002";
-  const { container, rerender } = renderShell({
+  const { container, rerender, onNavigate } = renderShell({
     section: "plants",
     hash: record,
   });
   const shell = container.querySelector(".wb-shell");
   expect(shell).toHaveClass("wb-shell--collapsed");
-  const tab = screen.getByRole("tab", { name: /Collection/ });
-  expect(tab).toHaveAttribute("aria-selected", "false");
+  const link = within(rail()).getByRole("link", { name: "Collection" });
+  expect(link).toHaveAttribute("aria-current", "true");
 
-  await user.click(tab);
-  expect(shell).not.toHaveClass("wb-shell--collapsed");
-  expect(tab).toHaveAttribute("aria-selected", "true");
+  await user.click(link);
+  expect(onNavigate).toHaveBeenCalledWith("#/collection");
   expect(localStorage.getItem("florabase.workbench.panel-collapsed.v1")).toBe(
     "false",
   );
@@ -911,27 +961,69 @@ test("a desktop side rail is not published as a pinned top header", () => {
   }
 });
 
-test("Today's tab opens Today; another workspace's tab opens its home, but not from inside it", async () => {
+test.each([
+  ["seeds", "#/seeds", "Collection", "true"],
+  ["collection", "#/collection", "Collection", "page"],
+  ["dashboard", "#/dashboard", "Today", "page"],
+  ["settings-overview", "#/settings-overview", "Settings", "page"],
+  ["account", "#/account", "Settings", "true"],
+] as const)(
+  "the rail is a navigation of links: on %s exactly one item is current",
+  (section, hash, current, value) => {
+    vi.stubGlobal("fetch", savedViewsFetch([]));
+    renderShell({ section, hash });
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.queryByRole("tab")).toBeNull();
+    const marked = within(rail())
+      .getAllByRole("link")
+      .filter((link) => link.hasAttribute("aria-current"));
+    expect(marked.map((link) => link.textContent)).toEqual([current]);
+    expect(marked[0]).toHaveAttribute("aria-current", value);
+  },
+);
+
+test("every rail item navigates to its workspace page; Settings opens the Settings overview", async () => {
   vi.stubGlobal("fetch", savedViewsFetch([]));
   const user = userEvent.setup();
   const { onNavigate } = renderShell({ section: "seeds", hash: "#/seeds" });
-  await user.click(screen.getByRole("tab", { name: /^Today/ }));
-  expect(onNavigate).toHaveBeenCalledWith("#/dashboard");
+  const expected = {
+    Today: "#/dashboard",
+    Collection: "#/collection",
+    Activity: "#/activity",
+    Explore: "#/explore",
+    Sourcing: "#/sourcing",
+    Settings: "#/settings-overview",
+  };
+  for (const [name, href] of Object.entries(expected)) {
+    const link = within(rail()).getByRole("link", { name });
+    expect(link).toHaveAttribute("href", href);
+    onNavigate.mockClear();
+    await user.click(link);
+    expect(onNavigate).toHaveBeenCalledWith(href);
+  }
+  // A modified click keeps the browser's own behaviour (new tab).
   onNavigate.mockClear();
-  await user.click(screen.getByRole("tab", { name: /^Explore/ }));
-  expect(onNavigate).toHaveBeenCalledWith("#/explore");
+  await user.keyboard("{Control>}");
+  await user.click(within(rail()).getByRole("link", { name: "Explore" }));
+  await user.keyboard("{/Control}");
+  expect(onNavigate).not.toHaveBeenCalled();
+});
+
+test("record pages and unknown addresses mark no rail item", () => {
+  vi.stubGlobal("fetch", savedViewsFetch([]));
+  const { unmount } = renderShell({ section: "record", hash: "#/record" });
   expect(
-    within(screen.getByRole("tabpanel", { hidden: true })).getByRole("link", {
-      name: "Overview",
-    }),
-  ).toHaveAttribute("href", "#/explore");
-  onNavigate.mockClear();
-  // Back to the workspace of the current page: the panel opens, the page stays.
-  await user.click(screen.getByRole("tab", { name: /^Collection/ }));
-  expect(onNavigate).not.toHaveBeenCalled();
-  // Arrow keys move between panels without navigating.
-  await user.keyboard("{ArrowDown}");
-  expect(onNavigate).not.toHaveBeenCalled();
+    within(rail())
+      .getAllByRole("link")
+      .filter((link) => link.hasAttribute("aria-current")),
+  ).toEqual([]);
+  unmount();
+  renderShell({ section: "not-found", hash: "#/nowhere" });
+  expect(
+    within(rail())
+      .getAllByRole("link")
+      .filter((link) => link.hasAttribute("aria-current")),
+  ).toEqual([]);
 });
 
 test("the mobile Today button opens Today directly instead of a one-link sheet", async () => {
@@ -940,7 +1032,7 @@ test("the mobile Today button opens Today directly instead of a one-link sheet",
   const mobile = screen.getByRole("navigation", {
     name: "Mobile primary navigation",
   });
-  await user.click(within(mobile).getByRole("button", { name: "Today" }));
+  await user.click(within(mobile).getByRole("link", { name: "Today" }));
   expect(onNavigate).toHaveBeenCalledWith("#/dashboard");
   expect(screen.queryByRole("dialog", { name: "Today" })).toBeNull();
 });
@@ -961,8 +1053,8 @@ test.each([
     const mobile = screen.getByRole("navigation", {
       name: "Mobile primary navigation",
     });
-    const button = within(mobile).getByRole("button", { name: workspaceLabel });
-    expect(button).toHaveAttribute("aria-current", "page");
+    const button = within(mobile).getByRole("link", { name: workspaceLabel });
+    expect(button).toHaveAttribute("aria-current", "true");
     expect(button).not.toHaveAttribute("aria-haspopup");
     await user.click(button);
     expect(onNavigate).toHaveBeenCalledWith(expectedOverview);
@@ -1003,8 +1095,8 @@ test("bottom-bar CSS removes Android tap-highlight flash while keeping keyboard 
   const css = readFileSync("src/shell/workbench.css", "utf8");
   expect(css).toContain("-webkit-tap-highlight-color: transparent");
   expect(css).toContain("touch-action: manipulation");
-  expect(css).toContain(".wb-shell .wb-bottombar button:focus-visible");
-  expect(css).toContain('button[aria-current="page"]');
+  expect(css).toContain(".wb-shell .wb-bottombar :is(a, button):focus-visible");
+  expect(css).toContain(".wb-bottombar :is(a, button)[aria-current]");
 });
 
 test.each([

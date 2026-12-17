@@ -217,7 +217,7 @@
 .reference-catalog-tray {
   position: sticky;
   bottom: var(--space-4);
-  z-index: 20;
+  z-index: var(--z-overlay);
   display: flex;
   flex-wrap: wrap;
   align-items: center;

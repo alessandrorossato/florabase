@@ -277,11 +277,11 @@ test("Supplier detail exposes compact Photos actions and updates/clears its repr
     screen.getByRole("button", { name: "Actions for Representative" }),
   );
   await user.click(
-    screen.getByRole("button", { name: "Unlink from this record" }),
+    screen.getByRole("button", { name: "Unlink from this item" }),
   );
   const dialog = screen.getByRole("dialog");
   await user.click(
-    within(dialog).getByRole("button", { name: "Unlink from this record" }),
+    within(dialog).getByRole("button", { name: "Unlink from this item" }),
   );
   await screen.findByText("No photos yet.");
   expect(
@@ -805,4 +805,34 @@ test("Suppliers directory sorts by name before pagination and round-trips URL st
     "name_desc",
   );
   expect(first()).toHaveTextContent("Nursery 25");
+});
+
+test("a deleted Supplier's address shows Supplier not found (UX-30)", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((input: RequestInfo | URL) =>
+      Promise.resolve(
+        requestUrl(input) === `/api/v1/suppliers/${id}`
+          ? new Response(JSON.stringify({ detail: "Not found" }), {
+              status: 404,
+              headers: { "Content-Type": "application/json" },
+            })
+          : json([]),
+      ),
+    ),
+  );
+  mount({ initialId: id });
+  expect(
+    await screen.findByRole("heading", {
+      level: 1,
+      name: "Supplier not found",
+    }),
+  ).toBeVisible();
+  expect(
+    screen.getByText("This supplier no longer exists or was deleted."),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("link", { name: "Back to Suppliers" }),
+  ).toHaveAttribute("href", "#/suppliers");
+  expect(screen.queryByRole("alert")).toBeNull();
 });

@@ -78,6 +78,13 @@ function includes(text: string, query: string) {
   return text.toLocaleLowerCase().includes(query.toLocaleLowerCase());
 }
 
+/** A section named by the query, singular or plural ("sowing" names Sowings; UX-03). */
+function namesSection(label: string, query: string) {
+  const name = (text: string) =>
+    text.trim().toLocaleLowerCase().replace(/s$/, "");
+  return name(label) === name(query);
+}
+
 /**
  * Global finder: sections and creation actions are local and always available;
  * records come from the existing authenticated search endpoint. Choosing an
@@ -148,20 +155,28 @@ export function CommandPalette({
 
   const hasFieldCapture = useServerCapability("field-capture");
   const groups = useMemo<Group[]>(() => {
-    const destinations = allDestinations()
-      .filter(
-        (item) =>
-          !trimmed ||
-          includes(item.label, trimmed) ||
-          includes(item.workspace, trimmed),
-      )
-      .map((item) => ({
-        key: `go:${item.href}`,
-        label: item.label,
-        detail: item.workspace,
-        href: item.href,
-        icon: item.icon,
-      }));
+    const matchingDestinations = allDestinations().filter(
+      (item) =>
+        !trimmed ||
+        includes(item.label, trimmed) ||
+        includes(item.workspace, trimmed),
+    );
+    const exactDestinations = trimmed
+      ? matchingDestinations.filter((item) => namesSection(item.label, trimmed))
+      : [];
+    const hasExactDestination = exactDestinations.length > 0;
+    const destinations = [
+      ...exactDestinations,
+      ...matchingDestinations.filter(
+        (item) => !exactDestinations.includes(item),
+      ),
+    ].map((item) => ({
+      key: `go:${item.href}`,
+      label: item.label,
+      detail: item.workspace,
+      href: item.href,
+      icon: item.icon,
+    }));
     const matchingChoices = getRecordChoices().filter(
       (choice) =>
         (hasFieldCapture || !choice.requiresFieldCapture) &&
@@ -232,12 +247,18 @@ export function CommandPalette({
     const all: Group[] = trimmed
       ? [
           { label: hereLabel, options: here },
+          // A section or action named exactly comes before records and saved views.
+          ...(hasExactDestination
+            ? [{ label: t("commandPalette.goTo"), options: destinations }]
+            : []),
           ...(hasExactAction
             ? [{ label: t("commandPalette.create"), options: actions }]
             : []),
           { label: t("commandPalette.records"), options: found },
           { label: t("commandPalette.savedViews"), options: views },
-          { label: t("commandPalette.goTo"), options: destinations },
+          ...(!hasExactDestination
+            ? [{ label: t("commandPalette.goTo"), options: destinations }]
+            : []),
           ...(!hasExactAction
             ? [{ label: t("commandPalette.create"), options: actions }]
             : []),

@@ -1,3 +1,4 @@
+import { RecordNotFound } from "../components/RecordNotFound";
 import {
   useEffect,
   useLayoutEffect,
@@ -106,7 +107,7 @@ type DetailState =
   | { status: "idle" }
   | { status: "loading" }
   | { status: "ready"; supplier: SupplierDetailResponse }
-  | { status: "error" };
+  | { status: "error"; notFound?: boolean };
 type SaveState =
   | { status: "idle" }
   | { status: "saving" }
@@ -957,7 +958,11 @@ export function SupplierScreen({
         if (controller.signal.aborted || isExpectedAuthCancellation(error))
           return;
         if (error instanceof ApiError && error.status === 401) sessionExpired();
-        else setDetail({ status: "error" });
+        else
+          setDetail({
+            status: "error",
+            notFound: error instanceof ApiError && error.status === 404,
+          });
       });
     return () => {
       controller.abort();
@@ -1401,7 +1406,15 @@ export function SupplierScreen({
               className="supplier-detail"
             />
           )}
-          {detail.status === "error" && (
+          {detail.status === "error" && detail.notFound && (
+            <RecordNotFound
+              kind="supplier"
+              directoryHref="#/suppliers"
+              directoryLabel={t("supplierScreen.suppliers")}
+              headingRef={detailHeading}
+            />
+          )}
+          {detail.status === "error" && !detail.notFound && (
             <div className="notice notice--error" role="alert">
               <p>{t("supplierScreen.florabaseCouldNotLoadThis")}</p>
               <button

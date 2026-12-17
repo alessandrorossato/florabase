@@ -17,6 +17,46 @@
   `tsc -b`. Unresolved: SeedLot "selection shows complete details" can exceed the 15 s test
   timeout under heavy load (CPU cost, not a race). FULL and delivery are for batch 17g.
 
+## 2026-12-17 — Batch 17g sources: flaky tests, shell accessibility, copy, Schedule completion, UI guardrails
+
+- **A — `fix/frontend-flaky-17g` `04484705` (writer `claude-flaky-17g`):** seven load-dependent
+  frontend test races fixed at their cause; Supplier and Order detail pages no longer move focus
+  from the Edit button to the heading a frame after a contextual Edit dialog closes (next-frame
+  assertions added).
+- **B — `SHELL-A11Y-001`, `feat/shell-a11y-001`:** per-page `document.title` and focus to the
+  routed h1 after navigation (`usePageTitle`), skip link, one `<main>`, heading order, per-type
+  `RecordNotFound` on 404 and `PageNotFound` for unknown hashes, rail as links with
+  `aria-current`, Settings overview, phone header title, palette exact-section ranking. Review
+  fixes: skip link `z-index: var(--z-floating)`, not-found titles per type ("Item not found"
+  otherwise), `document.title` reset to Florabase on shell unmount. This branch merges C (with D)
+  and E; conflicts in `scope-v1.md` (both rows), `ScheduleScreen.tsx` (B's h2 with C/D's numeric
+  `count`) and `seedLots.json` (C's value, B's key deletion) resolved.
+- **C — `UX-COPY-001`, `feat/ux-copy-001-finish`:** English copy sweep. Review fixes: the record
+  guard is an explicit `file:key` allowlist of verb uses that also rejects stale entries and now
+  covers `schedule.json` (its target-picker nouns say item); Sheet and CSV import counts are ICU
+  plural/select with numeric arguments; enrichment exclusion names the botanical identity; the
+  plant load error names plant or plant group. `retained_records` and Collection origins counts keep
+  "item": they count mixed collection items, not GBIF occurrences.
+- **D — `SCHEDULE-UX-002`, `feat/schedule-complete-log`:** completion defaults to Mark done and add
+  to Journal on active plant and group targets. Review fix: the Journal-by-default intro and the
+  radios render only when a Journal entry is possible; single-outcome targets show only the
+  explanation (test asserts the intro is absent).
+- **E — `UI-GUARDRAILS-001`, `feat/ui-guardrails-001`:** stylelint ratchet (baseline 154), 44 px
+  compact targets, shared appearance control, map name, Lineage italics, neutral Abandoned,
+  Import/Export fade. Review fixes: the appearance control is a `radiogroup` of `role="radio"`
+  buttons with roving tabindex (arrows, Home, End), the ratchet asks to fix new violations, and
+  the server-error comment matches its `(max-width: 48rem)` query.
+- Checks on each fix: focused Vitest, ESLint, Prettier, `tsc -b` and the stylelint ratchet in the
+  Quality container; `make check` on the final `feat/shell-a11y-001` tree (results in the batch
+  milestone). Unresolved: canonical FULL and delivery are for batch 17g.
+- Image pins: the first batch 17g FULL failed in `production-builds` because Alpine v3.24 replaced
+  BusyBox `1.37.0-r32` with `-r35` (busybox, busybox-binsh, ssl_client) and SQLite `3.54.1-r0`
+  with `-r1`. `backend/Dockerfile` and `frontend/Dockerfile` now pin the current releases; every
+  other exact apk pin was checked against the index and is current. Both runtime images built
+  locally with the new versions installed. `postgres/Dockerfile` (also on `-r32`, and `krb5-libs`
+  `1.22.3-r0` superseded by `1.22.4-r0`) is not built by dev or verification stacks; it needs a
+  reproduced `18.6-alpine-florabase.8` identity in `release/inputs.json` at beta.14 preparation.
+
 ## 2026-12-14 — Batch 17f integration (`ci/batch-17f`)
 
 - Integrated two reviewed sources on `origin/main` `b4d0591a`, in merge order: UI-POLISH-009

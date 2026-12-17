@@ -391,7 +391,7 @@
   position: absolute;
   top: var(--space-2);
   right: var(--space-2);
-  z-index: 1;
+  z-index: var(--z-base);
   padding: var(--space-2);
   background: var(--surface);
   border-radius: var(--radius-small);
@@ -642,8 +642,8 @@
   height: min(75%, 7rem);
   background: linear-gradient(
     to bottom,
-    rgb(0 0 0 / 80%),
-    rgb(0 0 0 / 55%) 65%,
+    var(--scrim-strong),
+    var(--scrim-soft) 65%,
     transparent
   );
 }
@@ -655,7 +655,7 @@
   top: var(--space-3);
   left: var(--space-3);
   right: 3.5rem;
-  color: #fff;
+  color: var(--on-overlay);
   -webkit-line-clamp: 2;
 }
 .ui-directory-records--photo-titles

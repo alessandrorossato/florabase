@@ -113,7 +113,7 @@ test("#/settings stays valid as Theme; the Settings workspace lists Theme, Label
     within(nav).getAllByRole("link", { name: "Import / Export" }),
   ).toHaveLength(1);
   expect(within(nav).queryByRole("link", { name: "Settings" })).toBeNull();
-  const content = screen.getByRole("region", { name: "Workspace content" });
+  const content = screen.getByRole("main", { name: "Workspace content" });
   expect(within(content).queryByRole("link", { name: "Labels" })).toBeNull();
   expect(
     within(content).queryByRole("textbox", { name: "Public / QR base URL" }),

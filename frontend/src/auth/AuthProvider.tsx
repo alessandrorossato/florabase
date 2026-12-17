@@ -1174,9 +1174,13 @@ function loginErrorMessage(error: unknown): string {
     return t("authProvider.theLoginNameOrPassword");
   }
   if (error instanceof ApiError && error.status === 429) {
-    const retry = error.retryAfter
-      ? t("authProvider.tryAgainInSeconds", { retryAfter: error.retryAfter })
-      : t("authProvider.pleaseWaitBeforeTryingAgain");
+    const retrySeconds = error.retryAfter
+      ? Number(error.retryAfter)
+      : Number.NaN;
+    const retry =
+      Number.isFinite(retrySeconds) && retrySeconds >= 0
+        ? t("authProvider.tryAgainInSeconds", { retryAfter: retrySeconds })
+        : t("authProvider.pleaseWaitBeforeTryingAgain");
     return t("authProvider.tooManyLoginAttempts", { retry });
   }
   if (error instanceof ApiError && error.status === 422) {

@@ -1078,10 +1078,8 @@ export function StoredMaterialDirectory({
                         }
                         name={
                           <>
-                            {
-                              materials.find((m) => m.id === row.material_kind)
-                                ?.label
-                            }{" "}
+                            {materials.find((m) => m.id === row.material_kind)
+                              ?.label ?? row.material_kind}{" "}
                             · {row.harvest_title}
                           </>
                         }

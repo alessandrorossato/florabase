@@ -47,6 +47,27 @@
   --radius-small: 6px;
   --radius-normal: 10px;
   --radius-large: 14px;
+  /* Layering: components never invent a raw z-index; they use these tokens. */
+  --z-base: 1;
+  --z-raised: 2;
+  --z-sticky: 8;
+  --z-popover: 12;
+  --z-overlay: 20;
+  --z-bottom-bar: 25;
+  --z-sheet: 30;
+  --z-floating: 40;
+  --z-demo-banner: 45;
+  --z-fullscreen: 60;
+  --z-dialog: 100;
+  --z-map-control: 500;
+  --z-notice: 1000;
+  --z-tooltip: 1100;
+  --z-image-viewer: 1200;
+  /* Text and scrims layered over imagery keep their contrast in every theme. */
+  --on-overlay: #ffffff;
+  --scrim-strong: rgb(0 0 0 / 80%);
+  --scrim-soft: rgb(0 0 0 / 55%);
+  --mask-opaque: #000000;
   --control-height: 2.75rem;
   --form-width: 56rem;
   --marker-halo-light: #ffffff;

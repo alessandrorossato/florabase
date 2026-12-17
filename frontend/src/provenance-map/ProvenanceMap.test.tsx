@@ -133,7 +133,7 @@ test("retains exact coordinates, accuracy circles, safe tooltip and Space/click 
   expect(marker.point).toEqual([38.166667, 13.35]);
   expect(marker.tooltip.querySelector("img")).toBeNull();
   expect(marker.tooltip).toHaveTextContent(site.name);
-  expect(marker.tooltip).toHaveTextContent("3 linked records");
+  expect(marker.tooltip).toHaveTextContent("3 linked items");
   fireEvent.focus(marker.element);
   expect(marker.openTooltip).toHaveBeenCalled();
   fireEvent.keyDown(marker.element, { key: " " });
