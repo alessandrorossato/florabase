@@ -35,6 +35,7 @@ def test_system_info_returns_compatibility_contract_without_secrets() -> None:
     assert payload == {
         "server_version": __version__,
         "api_version": 1,
+        # Raised only as docs/operate/versioning.md ("Android app and server") allows.
         "min_client_version": "0.1.0-beta.8",
         "capabilities": ["device-auth", "field-capture", "field-capture-drafts"],
         "runtime_config": {

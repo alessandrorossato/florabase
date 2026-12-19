@@ -184,7 +184,7 @@ The opt-in workflow [`.github/workflows/mobile-android-release.yml`](../../.gith
 4. For beta releases (`v0.1.0-beta.*`), enable **Include prereleases**.
 5. Tap **Add** and install the verified APK.
 
-When your Florabase server is upgraded to a version newer than the installed APK, the app displays a non-blocking banner prompting you to update from Obtainium or GitHub Releases. If the server's `min_client_version` exceeds the app version, sign-in is blocked until you update.
+When your Florabase server is upgraded to a version newer than the installed APK, the app displays a non-blocking banner prompting you to update from Obtainium or GitHub Releases. When the app is the newer one, the banner asks you to update the server. The [compatibility rules](versioning.md#android-app-and-server) say which versions work together. If the server's `min_client_version` exceeds the app version, sign-in is blocked until you update.
 
 ## Runtime map configuration and file actions in the app
 

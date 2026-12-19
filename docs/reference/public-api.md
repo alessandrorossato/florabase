@@ -5,7 +5,9 @@
 Florabase's HTTP API is the boundary between its own frontend and backend. A small part of it is
 declared **stable**: those operations keep working the same way across every 1.x release, and
 they are the only ones a personal access token can call. Everything else is internal and may
-change in any release ([ADR 0021](../decisions/0021-public-api-and-personal-access-tokens.md)).
+change in any release ([ADR 0021](../decisions/0021-public-api-and-personal-access-tokens.md)),
+within the limits that keep Florabase's own
+[Android app](../operate/versioning.md#android-app-and-server) working.
 
 The machine-readable description of the stable subset is served by every instance at
 `GET /api/v1/openapi-public.json` (no sign-in needed; it holds no collection data). The committed

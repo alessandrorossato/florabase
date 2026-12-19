@@ -7,6 +7,13 @@ to know.
 
 ## Unreleased
 
+### Added
+
+- **App and server compatibility:** from this version, the Android app and the server work together within one release
+  series (betas, 1.x, 2.x) with the basic functions of the older one. The app now also says when the
+  server is the older side, or when the two belong to different series
+  ([policy](docs/operate/versioning.md#android-app-and-server)).
+
 ### Changed
 
 - **Taxonomy links stay valid (`TAXONOMY-005`):** a confirmed World Flora Online link asks for a new

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../../App";
 import { AuthProvider } from "../../auth/AuthProvider";
 import { useAuth } from "../../auth/context";
+import { NativeApp } from "../../mobile/NativeApp";
 import {
   configureNativeBearerTransport,
   resetAuthTransport,
@@ -329,5 +330,39 @@ describe("Android cold-start offline auth & sign-out guards (Ruling #4)", () => 
     const stillStored = await listOutboxEntries(webScope);
     expect(stillStored).toHaveLength(1);
     expect(stillStored[0].id).toBe("unsent-1");
+  });
+
+  it("keeps waiting captures when the server refuses an app below min_client_version", async () => {
+    await enqueueOutboxEntry(makeEntry({ id: "waiting-1" }));
+    render(
+      <NativeApp
+        allowDebugHttp={false}
+        urlStore={{
+          load: () => Promise.resolve(SERVER_URL),
+          save: () => Promise.resolve(),
+          clear: () => Promise.resolve(),
+        }}
+        httpGet={(url) =>
+          Promise.resolve({
+            status: 200,
+            data: url.endsWith("/api/v1/health")
+              ? { status: "ok" }
+              : {
+                  server_version: "0.1.0-beta.20",
+                  api_version: 1,
+                  min_client_version: "0.1.0-beta.18",
+                  capabilities: ["device-auth"],
+                },
+          })
+        }
+        appVersion="0.1.0-beta.15"
+      />,
+    );
+    expect(await screen.findByText(/App update required/i)).toBeVisible();
+    const waiting = await listOutboxEntries({
+      serverUrl: SERVER_URL,
+      userId: "user-1",
+    });
+    expect(waiting.map((entry) => entry.id)).toEqual(["waiting-1"]);
   });
 });

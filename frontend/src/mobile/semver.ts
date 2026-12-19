@@ -96,6 +96,16 @@ export function compareSemver(a: string, b: string): -1 | 0 | 1 | null {
   return aPre.length < bPre.length ? -1 : 1;
 }
 
+/**
+ * Whether two versions belong to the same release series, which is the major version: the betas
+ * (`0.1.0-beta.N`), then 1.x with its release candidates, then 2.x. Returns `null` if invalid.
+ */
+export function isSameReleaseSeries(a: string, b: string): boolean | null {
+  const pa = parseSemver(a);
+  const pb = parseSemver(b);
+  return pa === null || pb === null ? null : pa.major === pb.major;
+}
+
 export function isVersionAtLeast(
   currentVersion: string,
   minVersion: string,
