@@ -80,7 +80,13 @@ origin). It fills only empty fields and links only certain matches. A cultivar i
 species, and when several names match but only one is accepted, that one is used.
 
 Anything doubtful (two accepted names, a synonym, a spelling that is close but not equal) is not
-applied: the identity appears in **Taxonomy → Needs review** with the reason in plain words.
+applied: the identity appears in **Taxonomy → Needs review** with the reason in plain words. Open it
+and the name is already searched: pick the right match and confirm, or edit the name and search
+again.
+
+A confirmed link asks for a new review only if you change the scientific or cultivar name. Editing
+common names, synonyms or photos does not affect it, and after a World Flora Online update the
+links that are still valid are refreshed on their own.
 
 On the identity's **Reference** tab, **Sources** shows one line per source: linked, not found, to
 review, not available (the dataset is not loaded yet), or excluded. **Refresh all sources** runs

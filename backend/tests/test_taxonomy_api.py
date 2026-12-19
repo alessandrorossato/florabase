@@ -3,14 +3,17 @@ from typing import cast
 from uuid import uuid7
 
 import pytest
-from fastapi import FastAPI, HTTPException
+from fastapi import BackgroundTasks, FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 import florabase.taxonomy.service as taxonomy_service
 from florabase.auth.dependencies import AuthenticatedActor, require_authenticated_actor
 from florabase.botanical_identities.model import BotanicalIdentity
+from florabase.core.config import Settings
 from florabase.db.session import get_database_session
+from florabase.enrichment_sources.service import SessionFactory
+from florabase.native_range_enrichment.source import WcvpSource
 from florabase.taxonomy import api, service
 from florabase.taxonomy.schemas import (
     IdentityTaxonomy,
@@ -34,6 +37,40 @@ def source() -> WfoSource:
     return cast(WfoSource, SimpleNamespace(search=lambda _query: []))
 
 
+def read_tree(
+    database: Session,
+    wfo: WfoSource,
+    *,
+    include_covers: bool = False,
+    demo: bool = False,
+    background: BackgroundTasks | None = None,
+) -> TaxonomyTree:
+    return api.tree(
+        database,
+        actor(),
+        wfo,
+        cast(WcvpSource, object()),
+        cast(Settings, SimpleNamespace(demo_readonly=demo)),
+        cast(SessionFactory, object()),
+        background or BackgroundTasks(),
+        include_covers=include_covers,
+    )
+
+
+@pytest.mark.parametrize(
+    ("available", "demo", "scheduled"),
+    [(True, False, 1), (False, False, 0), (True, True, 0)],
+)
+def test_tree_schedules_the_link_refresh_only_when_it_may_write(
+    monkeypatch: pytest.MonkeyPatch, available: bool, demo: bool, scheduled: int
+) -> None:
+    result = cast(TaxonomyTree, SimpleNamespace(source_available=available))
+    monkeypatch.setattr(taxonomy_service, "tree", lambda *args, **kwargs: result)
+    background = BackgroundTasks()
+    assert read_tree(session(), source(), demo=demo, background=background) is result
+    assert len(background.tasks) == scheduled
+
+
 @pytest.mark.parametrize(
     ("error", "status", "code"),
     [
@@ -52,10 +89,10 @@ def test_fail_maps_taxonomy_errors(error: Exception, status: int, code: str) -> 
 
 def test_read_routes_dispatch_with_default_filters(monkeypatch: pytest.MonkeyPatch) -> None:
     database, wfo = session(), source()
-    tree = cast(TaxonomyTree, object())
+    tree = cast(TaxonomyTree, SimpleNamespace(source_available=False))
     identity_taxonomy = cast(IdentityTaxonomy, object())
     monkeypatch.setattr(taxonomy_service, "tree", lambda *args, **kwargs: tree)
-    assert api.tree(database, actor(), wfo) is tree
+    assert read_tree(database, wfo) is tree
     node = cast(TaxonomyNodeDetail, object())
     monkeypatch.setattr(taxonomy_service, "node_detail", lambda _value, _selected: node)
     assert api.node("wfo-0000000001", database, actor(), wfo) is node
@@ -214,14 +251,14 @@ def test_tree_cover_projection_is_an_explicit_optional_read(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     calls: list[dict[str, object]] = []
-    result = cast(TaxonomyTree, object())
+    result = cast(TaxonomyTree, SimpleNamespace(source_available=False))
 
     def read(*_args: object, **kwargs: object) -> TaxonomyTree:
         calls.append(kwargs)
         return result
 
     monkeypatch.setattr(taxonomy_service, "tree", read)
-    assert api.tree(session(), actor(), source(), include_covers=True) is result
+    assert read_tree(session(), source(), include_covers=True) is result
     assert calls[-1]["include_covers"] is True
-    assert api.tree(session(), actor(), source()) is result
+    assert read_tree(session(), source()) is result
     assert calls[-1]["include_covers"] is False
