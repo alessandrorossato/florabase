@@ -158,7 +158,7 @@ def verify_confirmation_token(
     return hmac.compare_digest(parts[2], expected_sig)
 
 
-def _probe_wcvp(
+def probe_wcvp(
     wcvp_source: WcvpSource | None,
 ) -> tuple[WcvpSourceMetadata | None, bool, bool]:
     if wcvp_source is None:
@@ -563,7 +563,7 @@ def _relaxed_wfo_candidate(match: IdentityMatchResult) -> CandidateEvidence | No
     return candidate
 
 
-def excluded_sources(database: Session, identity_ids: Sequence[UUID]) -> set[tuple[UUID, str]]:
+def _excluded_sources(database: Session, identity_ids: Sequence[UUID]) -> set[tuple[UUID, str]]:
     from florabase.enrichment_sources.model import EnrichmentSourceState
 
     if not identity_ids:
@@ -613,7 +613,7 @@ def preview_recheck(
             counts=RecheckCounts(),
         )
 
-    wcvp_metadata, wcvp_available, wcvp_preparing = _probe_wcvp(wcvp_source)
+    wcvp_metadata, wcvp_available, wcvp_preparing = probe_wcvp(wcvp_source)
     target_rows = _load_target_identities(database, payload)
     if not target_rows:
         token = (
@@ -702,7 +702,7 @@ def preview_recheck(
     counts = RecheckCounts(total=len(target_rows))
     actions: list[RecheckActionItem] = []
     review_items: list[RecheckReviewItem] = []
-    excluded = excluded_sources(database, selected_ids)
+    excluded = _excluded_sources(database, selected_ids)
 
     for identity, _retained in target_rows:
         match = results_by_id[identity.id]
@@ -882,8 +882,13 @@ def refresh_link(
     identity_updated_at: datetime,
     wfo_metadata: WfoMetadata,
     wfo_source: WfoSource,
+    *,
+    automatic: bool = False,
 ) -> None:
-    """Rewrite the evidence of the same linked taxon; ``confirm`` locks and revalidates."""
+    """Rewrite the evidence of the same linked taxon; ``confirm`` locks and revalidates.
+
+    An automatic refresh never edits the identity itself: bumping it would outdate its WCVP link.
+    """
     taxonomy_service.confirm(
         database,
         link.identity_id,
@@ -900,6 +905,7 @@ def refresh_link(
             at=datetime.now(UTC),
             wfo_version=wfo_metadata.version,
         ),
+        fill_authorship=not automatic,
     )
 
 
@@ -962,7 +968,7 @@ def apply_recheck(
 ) -> TaxonomyRecheckApplyResponse:
     """Revalidate token and commit each selected recheck action per identity."""
     wfo_metadata = wfo_source.metadata()
-    wcvp_metadata, wcvp_available, _ = _probe_wcvp(wcvp_source)
+    wcvp_metadata, wcvp_available, _ = probe_wcvp(wcvp_source)
     wcvp_checksum = wcvp_metadata.checksum if wcvp_metadata else None
 
     if not verify_confirmation_token(

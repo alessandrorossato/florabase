@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import datetime
@@ -11,7 +11,7 @@ from threading import Lock
 from uuid import UUID
 
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import exists, or_, select
 from sqlalchemy.orm import Session
 
 from florabase.botanical_identities.model import BotanicalIdentity
@@ -20,7 +20,7 @@ from florabase.taxonomy import recheck, service
 from florabase.taxonomy.model import WfoLink
 from florabase.taxonomy.schemas import TaxonomyEvidence, TaxonomyRecheckPreviewRequest
 from florabase.taxonomy.source import SourceUnavailableError, WfoMetadata, WfoSource
-from florabase.taxonomy.staleness import has_name_snapshot, identity_changed
+from florabase.taxonomy.staleness import identity_changed
 
 logger = logging.getLogger(__name__)
 
@@ -39,15 +39,31 @@ def _candidates(
     database: Session, metadata: WfoMetadata, identity_ids: Sequence[UUID] | None
 ) -> list[_Candidate]:
     """Links whose evidence is outdated although the botanical name did not change."""
+    from florabase.enrichment_sources.model import EnrichmentSourceState
     from florabase.enrichment_sources.state import disabled_keys
 
     if "wfo" in disabled_keys(database):
         return []
+    saved_source = WfoLink.evidence["source"]
     statement = (
         select(WfoLink, BotanicalIdentity)
         .join(BotanicalIdentity, BotanicalIdentity.id == WfoLink.identity_id)
-        .where(BotanicalIdentity.merged_into_id.is_(None))
+        .where(
+            BotanicalIdentity.merged_into_id.is_(None),
+            # Links saved with names from the installed release need nothing; skip them in SQL.
+            or_(
+                WfoLink.evidence["identity_scientific_name"].astext.is_(None),
+                saved_source["checksum"].astext.is_distinct_from(metadata.checksum),
+                saved_source["version"].astext.is_distinct_from(metadata.version),
+            ),
+            ~exists().where(
+                EnrichmentSourceState.identity_id == WfoLink.identity_id,
+                EnrichmentSourceState.source_key == "wfo",
+                EnrichmentSourceState.excluded.is_(True),
+            ),
+        )
         .order_by(WfoLink.identity_id)
+        .execution_options(populate_existing=True)
     )
     if identity_ids is not None:
         statement = statement.where(WfoLink.identity_id.in_(identity_ids))
@@ -63,17 +79,90 @@ def _candidates(
                 evidence, identity
             ):
                 continue
-            current_release = (
+            backfill = (
                 evidence.source.checksum == metadata.checksum
                 and evidence.source.version == metadata.version
             )
-            if current_release and has_name_snapshot(evidence):
-                continue
-            backfill = current_release
         found.append(_Candidate(identity.id, identity.updated_at, link.version, backfill))
-        if len(found) == recheck.MAX_RECHECK_IDENTITIES:
-            break
     return found
+
+
+def _store_names(database: Session, item: _Candidate) -> None:
+    """Add the names a still valid link was confirmed for; nothing else about it changes."""
+    identity = database.scalar(
+        select(BotanicalIdentity)
+        .where(BotanicalIdentity.id == item.identity_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    link = database.get(WfoLink, item.identity_id, populate_existing=True)
+    if (
+        identity is None
+        or link is None
+        or identity.updated_at != item.updated_at
+        or link.version != item.version
+    ):
+        raise service.TaxonomyConflictError("Identity or taxonomy link changed.")
+    link.evidence = {
+        **link.evidence,
+        "identity_scientific_name": identity.scientific_name,
+        "identity_cultivar_name": identity.cultivar_name,
+    }
+
+
+def _refresh_candidates(
+    database: Session,
+    wfo_source: WfoSource,
+    wcvp_source: WcvpSource | None,
+    metadata: WfoMetadata,
+    candidates: Sequence[_Candidate],
+) -> tuple[int, set[_Candidate]]:
+    """Return how many links changed and which ones must wait for the next run."""
+    refreshable: set[UUID] = set()
+    outdated = [item.identity_id for item in candidates if not item.backfill]
+    for start in range(0, len(outdated), recheck.MAX_RECHECK_IDENTITIES):
+        preview = recheck.preview_recheck(
+            database,
+            TaxonomyRecheckPreviewRequest(
+                identity_ids=outdated[start : start + recheck.MAX_RECHECK_IDENTITIES]
+            ),
+            wfo_source,
+            wcvp_source,
+            None,
+        )
+        refreshable |= {i.identity_id for i in preview.actions if i.outcome == "refresh"}
+    database.rollback()
+
+    refreshed = 0
+    retry: set[_Candidate] = set()
+    for item in candidates:
+        if not item.backfill and item.identity_id not in refreshable:
+            continue
+        try:
+            if item.backfill:
+                _store_names(database, item)
+            else:
+                link = database.get(WfoLink, item.identity_id, populate_existing=True)
+                if link is None or link.version != item.version:
+                    raise service.TaxonomyConflictError("Taxonomy link changed.")
+                recheck.refresh_link(
+                    database, link, item.updated_at, metadata, wfo_source, automatic=True
+                )
+            database.commit()
+            refreshed += 1
+        except (
+            service.TaxonomyConflictError,
+            service.TaxonomyNotFoundError,
+            SourceUnavailableError,
+        ):
+            database.rollback()  # Changed meanwhile: leave it to the next run.
+            retry.add(item)
+        except Exception:
+            database.rollback()  # One bad link must not stop the others.
+            logger.exception("Taxonomy link refresh failed for identity %s", item.identity_id)
+    if refreshed:
+        logger.info("Refreshed %d taxonomy links whose names did not change", refreshed)
+    return refreshed, retry
 
 
 def auto_refresh_safe_links(
@@ -96,58 +185,24 @@ def auto_refresh_safe_links(
     if not candidates:
         database.rollback()
         return 0
-    preview = recheck.preview_recheck(
-        database,
-        TaxonomyRecheckPreviewRequest(identity_ids=[item.identity_id for item in candidates]),
-        wfo_source,
-        wcvp_source,
-        None,
-    )
-    refreshable = {item.identity_id for item in preview.actions if item.outcome == "refresh"}
-    in_review = {item.identity_id for item in preview.review_items}
-    excluded = {
-        identity_id
-        for identity_id, key in recheck.excluded_sources(
-            database, [item.identity_id for item in candidates]
-        )
-        if key == "wfo"
-    }
-    database.rollback()
-
-    refreshed = 0
-    for item in candidates:
-        if item.identity_id in excluded or not (
-            item.identity_id in refreshable or (item.backfill and item.identity_id not in in_review)
-        ):
-            continue
-        try:
-            link = database.get(WfoLink, item.identity_id, populate_existing=True)
-            if link is None or link.version != item.version:
-                database.rollback()
-                continue
-            recheck.refresh_link(database, link, item.updated_at, metadata, wfo_source)
-            database.commit()
-            refreshed += 1
-        except (
-            service.TaxonomyConflictError,
-            service.TaxonomyNotFoundError,
-            SourceUnavailableError,
-        ):
-            database.rollback()  # Changed meanwhile: leave it to the next run.
-    if refreshed:
-        logger.info("Refreshed %d taxonomy links whose names did not change", refreshed)
-    return refreshed
+    return _refresh_candidates(database, wfo_source, wcvp_source, metadata, candidates)[0]
 
 
 _RUN_LOCK = Lock()
-# Outdated links this process already examined: those left for review are not retried on every
-# page load, only after the identity, the link or the source release changes.
-_EXAMINED: set[tuple[_Candidate, str]] = set()
+_Examined = tuple[_Candidate, str, str | None]
+# Outdated links this process left for review: not retried on every page load, only after the
+# identity, the link or an installed source release changes.
+_EXAMINED: set[_Examined] = set()
 
 
 def reset_examined() -> None:
     """Forget examined links (for tests)."""
     _EXAMINED.clear()
+
+
+def _wcvp_checksum(wcvp_source: WcvpSource | None) -> str | None:
+    metadata, available, _preparing = recheck.probe_wcvp(wcvp_source)
+    return metadata.checksum if available and metadata is not None else None
 
 
 def run_auto_refresh(
@@ -159,14 +214,22 @@ def run_auto_refresh(
     try:
         metadata = wfo_source.metadata()
         with session_factory() as database:
-            pending = {(item, metadata.checksum) for item in _candidates(database, metadata, None)}
-            if pending <= _EXAMINED:
+            found = _candidates(database, metadata, None)
+            if not found:
+                _EXAMINED.clear()
                 return
-            auto_refresh_safe_links(database, wfo_source, wcvp_source)
-            _EXAMINED.clear()
-            _EXAMINED.update(
-                (item, metadata.checksum) for item in _candidates(database, metadata, None)
+            wcvp_checksum = _wcvp_checksum(wcvp_source)
+
+            def examined(items: Iterable[_Candidate]) -> set[_Examined]:
+                return {(item, metadata.checksum, wcvp_checksum) for item in items}
+
+            if examined(found) <= _EXAMINED:
+                return
+            _refreshed, retry = _refresh_candidates(
+                database, wfo_source, wcvp_source, metadata, found
             )
+            _EXAMINED.clear()
+            _EXAMINED.update(examined(item for item in found if item not in retry))
     except SourceUnavailableError:
         return
     except Exception:

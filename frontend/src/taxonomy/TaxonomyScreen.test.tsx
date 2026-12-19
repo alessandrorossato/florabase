@@ -529,6 +529,77 @@ test("a link that needs review proposes its current taxon for a one-click confir
   });
 });
 
+test("a renamed identity lists its linked taxon first without selecting it", async () => {
+  vi.mocked(getIdentityTaxonomy).mockResolvedValue({
+    source_available: true,
+    source_preparing: false,
+    source,
+    link: { ...link, stale: true },
+    related: [],
+  });
+  vi.mocked(searchCandidates).mockResolvedValue([
+    { taxon: genus, classification: [root, genus] },
+  ]);
+  render(
+    <IdentityTaxonomyPanel
+      identityId={identityId}
+      scientificName="Salvia officinalis"
+      updatedAt="2026-10-10T00:00:00Z"
+    />,
+  );
+  const linked = await screen.findByRole("button", {
+    name: /Ocimum basilicum L\. · species · accepted/,
+  });
+  expect(linked).toHaveAttribute("aria-pressed", "false");
+  const other = screen.getByRole("button", { name: /Ocimum .*genus/ });
+  expect(
+    linked.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(
+    screen.queryByRole("button", { name: "Confirm taxonomy link" }),
+  ).not.toBeInTheDocument();
+});
+
+test("signing in again keeps the owner's choice over the proposed taxon", async () => {
+  const user = userEvent.setup();
+  vi.mocked(getIdentityTaxonomy).mockResolvedValue({
+    source_available: true,
+    source_preparing: false,
+    source,
+    link: { ...link, stale: true },
+    related: [],
+  });
+  vi.mocked(searchCandidates).mockImplementation(() =>
+    Promise.resolve([
+      { taxon: species, classification: [root, genus, species] },
+      { taxon: genus, classification: [root, genus] },
+    ]),
+  );
+  const panel = (value: AuthContextValue) => (
+    <AuthContext.Provider value={value}>
+      <IdentityTaxonomyPanel
+        identityId={identityId}
+        scientificName="Ocimum basilicum"
+        updatedAt="2026-10-10T00:00:00Z"
+      />
+    </AuthContext.Provider>
+  );
+  const view = rtlRender(panel(auth));
+  await user.click(
+    await screen.findByRole("button", { name: /Ocimum .*genus/ }),
+  );
+  view.rerender(panel({ ...auth, state: { status: "restoring" } }));
+  view.rerender(panel(auth));
+  await waitFor(() => {
+    expect(searchCandidates).toHaveBeenCalledTimes(2);
+  });
+  await waitFor(() => {
+    expect(
+      screen.getByRole("button", { name: /Ocimum .*genus/ }),
+    ).toHaveAttribute("aria-pressed", "true");
+  });
+});
+
 test("a valid link does not trigger a search", async () => {
   vi.mocked(getIdentityTaxonomy).mockResolvedValue({
     source_available: true,

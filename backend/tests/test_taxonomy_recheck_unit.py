@@ -1108,11 +1108,11 @@ def test_recheck_helpers_and_cap_branches() -> None:
 
     assert recheck._display_label("Ficus carica", "Brown Turkey") == "Ficus carica 'Brown Turkey'"
     assert recheck._display_label("Ficus carica", None) == "Ficus carica"
-    assert recheck._probe_wcvp(None) == (None, False, False)
+    assert recheck.probe_wcvp(None) == (None, False, False)
 
     prep_wcvp = MagicMock(spec=WcvpSource)
     prep_wcvp.metadata.side_effect = WcvpSourcePreparingError("Preparing")
-    assert recheck._probe_wcvp(prep_wcvp) == (None, False, True)
+    assert recheck.probe_wcvp(prep_wcvp) == (None, False, True)
 
     bad_link: Any = SimpleNamespace(evidence={"method": "unknown_method"})
     assert recheck._preserved_method(bad_link) is None

@@ -66,6 +66,7 @@ def confirm(
     *,
     method: TaxonomyConfirmMethod | None = None,
     last_recheck: TaxonomyRecheckAudit | None = None,
+    fill_authorship: bool = True,
 ) -> TaxonomyLink:
     metadata = source.metadata()
     nodes = source.hierarchy([payload.source_taxon_id])
@@ -90,7 +91,7 @@ def confirm(
             "Identity or taxonomy link changed. Reload and review before confirming."
         )
     taxon = nodes[payload.source_taxon_id]
-    if identity.authorship is None and taxon.authorship:
+    if fill_authorship and identity.authorship is None and taxon.authorship:
         try:
             normalized_authorship = normalize_optional_text(taxon.authorship)
         except ValueError:

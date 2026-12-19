@@ -20,6 +20,7 @@ from florabase.botanical_identities.service import add_operator_synonym, sync_co
 from florabase.enrichment_sources.model import EnrichmentSourceState
 from florabase.enrichment_sources.service import background_session_factory_dependency
 from florabase.main import app
+from florabase.native_range_enrichment.service import identity_snapshot
 from florabase.taxonomy import auto_refresh, service
 from florabase.taxonomy.api import source_dependency
 from florabase.taxonomy.model import WfoLink
@@ -139,7 +140,9 @@ def test_refresh_applies_only_safe_links_once_and_keeps_method_and_audit(
         _edit_evidence(database, renamed.id)
         renamed.scientific_name = "Genus unknown"
         renamed.updated_at += timedelta(seconds=5)
-        cultivar = _linked(database, source, "Genus second", SECOND, cultivar="Blue")
+        cultivar = _linked(
+            database, source, "Genus second", SECOND, cultivar="Blue", method="catalog_selection"
+        )
         _other_release(database, cultivar.id)
         recultivated = _linked(database, source, "Genus second", SECOND, cultivar="Green")
         recultivated.cultivar_name = "Yellow"
@@ -163,13 +166,16 @@ def test_refresh_applies_only_safe_links_once_and_keeps_method_and_audit(
         links = {i: database.get(WfoLink, i, populate_existing=True) for i in ids}
         refreshed = links[legacy.id]
         assert refreshed is not None
-        assert refreshed.version != versions[legacy.id]
+        assert refreshed.version == versions[legacy.id]  # Only the names were added.
         assert refreshed.evidence["identity_scientific_name"] == "Genus species"
         assert refreshed.evidence["method"] == "catalog_selection"
-        audit = cast(dict[str, Any], refreshed.evidence["last_recheck"])
-        assert audit["wfo_version"] == META.version
+        assert "last_recheck" not in refreshed.evidence
         moved = links[cultivar.id]
         assert moved is not None
+        assert moved.version != versions[cultivar.id]
+        assert moved.evidence["method"] == "catalog_selection"
+        audit = cast(dict[str, Any], moved.evidence["last_recheck"])
+        assert audit["wfo_version"] == META.version
         assert cast(dict[str, Any], moved.evidence["source"])["checksum"] == META.checksum
         assert moved.evidence["identity_cultivar_name"] == "Blue"
         for untouched in (renamed, recultivated, excluded):
@@ -178,6 +184,35 @@ def test_refresh_applies_only_safe_links_once_and_keeps_method_and_audit(
             assert kept.version == versions[untouched.id]
         assert links[unlinked.id] is None
         assert _stale(database, recultivated)
+
+
+def test_refresh_never_edits_the_identity_or_outdates_its_wcvp_link(
+    database_connection: Connection, source: WfoSource
+) -> None:
+    with _session(database_connection) as database:
+        legacy = _linked(database, source)
+        _edit_evidence(database, legacy.id)
+        outdated = _linked(database, source, cultivar="Blue")
+        _other_release(database, outdated.id)
+        identities = [legacy, outdated]
+        for identity in identities:
+            identity.authorship = None  # As on links confirmed before authorship autofill.
+        database.commit()
+        for item in identities:
+            database.refresh(item)
+        before = {item.id: identity_snapshot(item) for item in identities}
+
+        assert (
+            auto_refresh.auto_refresh_safe_links(
+                database, source, None, identity_ids=[item.id for item in identities]
+            )
+            == 2
+        )
+        for item in identities:
+            database.refresh(item)
+            assert item.authorship is None
+            # A WCVP link is stale as soon as this snapshot differs.
+            assert identity_snapshot(item) == before[item.id]
 
 
 def test_tree_request_backfills_old_links_after_the_response(

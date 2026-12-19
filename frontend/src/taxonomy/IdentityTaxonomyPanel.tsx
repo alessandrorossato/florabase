@@ -73,10 +73,14 @@ export function IdentityTaxonomyPanel({
   const [query, setQuery] = useState(scientificName);
   const [submitted, setSubmitted] = useState<{
     query: string;
-    /** Set on the automatic search: the linked taxon to propose first. */
-    proposeId?: string;
+    /** Set on the automatic search: the linked taxon, listed first. */
+    linkedId?: string;
+    /** The linked taxon itself, when it comes from the installed release. */
+    linked?: Candidate;
   } | null>(null);
   const autoSearched = useRef(false);
+  // The proposal is preselected at most once, never over the owner's own choice.
+  const proposalDone = useRef(false);
   const focusReview = useRef(false);
   const [candidates, setCandidates] = useState<Candidate[] | null>(null);
   const [candidate, setCandidate] = useState<Candidate | null>(null);
@@ -121,7 +125,11 @@ export function IdentityTaxonomyPanel({
         setQuery(name);
         setSubmitted({
           query: name,
-          proposeId: data.link?.evidence.taxon.source_taxon_id,
+          linkedId: data.link?.evidence.taxon.source_taxon_id,
+          linked:
+            data.link?.evidence.source.checksum === data.source?.checksum
+              ? data.link?.evidence
+              : undefined,
         });
       })
       .catch((error: unknown) => {
@@ -153,15 +161,16 @@ export function IdentityTaxonomyPanel({
     )
       .then((data) => {
         if (controller.signal.aborted) return;
-        const proposed = data.find(
-          (item) => item.taxon.source_taxon_id === submitted.proposeId,
+        const match = data.find(
+          (item) => item.taxon.source_taxon_id === submitted.linkedId,
         );
+        const first = match ?? submitted.linked;
         setCandidates(
-          proposed
-            ? [proposed, ...data.filter((item) => item !== proposed)]
-            : data,
+          first ? [first, ...data.filter((item) => item !== match)] : data,
         );
-        if (proposed) setCandidate(proposed);
+        // After a rename the linked taxon no longer matches the name: listed, not preselected.
+        if (match && !proposalDone.current) setCandidate(match);
+        proposalDone.current = true;
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted || isExpectedAuthCancellation(error))
@@ -598,6 +607,7 @@ export function IdentityTaxonomyPanel({
                       }
                       onClick={() => {
                         focusReview.current = true;
+                        proposalDone.current = true;
                         setCandidate(item);
                       }}
                     >
