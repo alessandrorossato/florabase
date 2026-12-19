@@ -634,6 +634,7 @@ function Detail({
     setShowIdHistory(false);
     setCrossing(false);
     setConfirmDelete(false);
+    setShowQr(false);
     setCrossVersion(0);
   } else if (lastRouteTab !== initialTab) {
     setLastRouteTab(initialTab);

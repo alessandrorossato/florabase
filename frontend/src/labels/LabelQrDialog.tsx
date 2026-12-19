@@ -1,4 +1,4 @@
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { ApiError, isExpectedAuthCancellation } from "../auth/api";
 import { useAuth } from "../auth/context";
@@ -42,6 +42,7 @@ export function LabelQrDialog({
     status: "loading",
   });
   const [attempt, setAttempt] = useState(0);
+  const closeButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const controller = new AbortController();
     void getApplicationSettings(capability, controller.signal)
@@ -73,6 +74,7 @@ export function LabelQrDialog({
       returnFocusTo={returnFocusTo}
       onClose={onClose}
     >
+      <h3>{t("labelQrDialog.qrCode")}</h3>
       {destination.status === "loading" && (
         <p role="status">{t("labelQrDialog.loading")}</p>
       )}
@@ -107,12 +109,14 @@ export function LabelQrDialog({
           </>
         ))}
       <div className="label-qr-dialog__actions">
-        <ActionButton variant="secondary" onClick={onClose}>
+        <ActionButton ref={closeButton} variant="secondary" onClick={onClose}>
           {t("labelQrDialog.close")}
         </ActionButton>
         {destination.status === "error" && (
           <ActionButton
             onClick={() => {
+              // This button disappears while loading: keep the focus in the dialog.
+              closeButton.current?.focus();
               setDestination({ status: "loading" });
               setAttempt(attempt + 1);
             }}

@@ -97,6 +97,7 @@ test("a failed load can be retried and an expired session signs out", async () =
     "Could not load the QR code.",
   );
   await user.click(screen.getByRole("button", { name: "Try again" }));
+  expect(screen.getByRole("button", { name: "Close" })).toHaveFocus();
   await vi.waitFor(() => {
     expect(sessionExpired).toHaveBeenCalledOnce();
   });

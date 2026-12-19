@@ -622,6 +622,7 @@ function Detail({
     setTab(tabOf(initialTab));
     setShowIdHistory(false);
     setConfirmDelete(false);
+    setShowQr(false);
   } else if (lastRouteTab !== initialTab) {
     setLastRouteTab(initialTab);
     if (initialTab !== "edit") setTab(tabOf(initialTab));

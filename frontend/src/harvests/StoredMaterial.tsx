@@ -512,7 +512,10 @@ export function StoredMaterialSection({
                               icon="qr"
                               className="button--secondary"
                               onClick={() => {
-                                setQr({ inventory, name: materialLabel });
+                                setQr({
+                                  inventory,
+                                  name: `${materialLabel} · ${inventory.harvest_title}`,
+                                });
                               }}
                             >
                               {tLabels("labelQrDialog.showQrCode")}
