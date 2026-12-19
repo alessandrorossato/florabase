@@ -27771,6 +27771,28 @@
             "title": "Classification",
             "type": "array"
           },
+          "identity_cultivar_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Identity Cultivar Name"
+          },
+          "identity_scientific_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Identity Scientific Name"
+          },
           "identity_updated_at": {
             "format": "date-time",
             "title": "Identity Updated At",

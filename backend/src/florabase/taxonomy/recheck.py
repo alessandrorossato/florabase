@@ -28,6 +28,7 @@ from florabase.botanical_matching.discovery import (
 from florabase.botanical_matching.normalizer import normalize_whitespace
 from florabase.botanical_matching.schemas import (
     CandidateEvidence,
+    CrossSourceDisagreement,
     ExistingLinkInput,
     IdentityMatchInput,
     IdentityMatchResult,
@@ -375,6 +376,14 @@ def _wcvp_review_reason(
     )
 
 
+def _blocking_disagreement(match: IdentityMatchResult) -> CrossSourceDisagreement | None:
+    """Formatting alone (hybrid or rank notation) never needs the owner's review."""
+    return next(
+        (item for item in match.disagreements if item.kind != "cross_source_formatting_difference"),
+        None,
+    )
+
+
 def _evaluate_existing_wfo_link(
     identity: BotanicalIdentity,
     link: WfoLink,
@@ -457,9 +466,10 @@ def _evaluate_existing_wfo_link(
         == normalize_whitespace(current_taxon.scientific_name).casefold()
     )
 
+    conflict = _blocking_disagreement(match)
     if not evidence_valid or saved_link is None:
         # Case 2: stored evidence JSON invalid; refresh only if name still matches exactly.
-        if identity_name_matches and not match.disagreements:
+        if identity_name_matches and conflict is None:
             return "refresh", None, None
         return (
             "review",
@@ -469,16 +479,13 @@ def _evaluate_existing_wfo_link(
         )
 
     saved_ev = saved_link.evidence
-    if saved_link.stale:
+    if saved_link.stale and not identity_name_matches:
         # Case 3: identity changed since confirmation; refresh only if scientific name matches.
-        if not identity_name_matches:
-            return (
-                "review",
-                "identity_name_changed",
-                f"Name changed since confirmation (linked to {current_taxon.scientific_name}).",
-            )
-        if match.disagreements:
-            return "review", match.disagreements[0].kind, match.disagreements[0].message
+        return (
+            "review",
+            "identity_name_changed",
+            f"Name changed since confirmation (linked to {current_taxon.scientific_name}).",
+        )
 
     if not identity_name_matches:
         return (
@@ -515,6 +522,8 @@ def _evaluate_existing_wfo_link(
             "review the link.",
         )
 
+    if conflict is not None:
+        return "review", conflict.kind, conflict.message
     return "refresh", None, None
 
 
@@ -554,7 +563,7 @@ def _relaxed_wfo_candidate(match: IdentityMatchResult) -> CandidateEvidence | No
     return candidate
 
 
-def _excluded_sources(database: Session, identity_ids: Sequence[UUID]) -> set[tuple[UUID, str]]:
+def excluded_sources(database: Session, identity_ids: Sequence[UUID]) -> set[tuple[UUID, str]]:
     from florabase.enrichment_sources.model import EnrichmentSourceState
 
     if not identity_ids:
@@ -575,11 +584,13 @@ def preview_recheck(
     payload: TaxonomyRecheckPreviewRequest,
     wfo_source: WfoSource,
     wcvp_source: WcvpSource | None,
-    actor: AuthenticatedActor,
+    actor: AuthenticatedActor | None,
     *,
     report_wcvp_review: bool = False,
 ) -> TaxonomyRecheckPreviewResponse:
     """Compute read-only recheck outcomes and a stateless HMAC confirmation token.
+
+    Without an actor (automatic refresh) there is no token, so nothing can be applied from it.
 
     Sources the owner excluded on a record (ENRICHMENT-005) are left alone.
     """
@@ -605,11 +616,15 @@ def preview_recheck(
     wcvp_metadata, wcvp_available, wcvp_preparing = _probe_wcvp(wcvp_source)
     target_rows = _load_target_identities(database, payload)
     if not target_rows:
-        token = build_confirmation_token(
-            actor,
-            wfo_metadata.checksum,
-            wcvp_metadata.checksum if wcvp_metadata else None,
-            [],
+        token = (
+            build_confirmation_token(
+                actor,
+                wfo_metadata.checksum,
+                wcvp_metadata.checksum if wcvp_metadata else None,
+                [],
+            )
+            if actor is not None
+            else None
         )
         return TaxonomyRecheckPreviewResponse(
             scope=payload.scope,
@@ -687,7 +702,7 @@ def preview_recheck(
     counts = RecheckCounts(total=len(target_rows))
     actions: list[RecheckActionItem] = []
     review_items: list[RecheckReviewItem] = []
-    excluded = _excluded_sources(database, selected_ids)
+    excluded = excluded_sources(database, selected_ids)
 
     for identity, _retained in target_rows:
         match = results_by_id[identity.id]
@@ -828,11 +843,15 @@ def preview_recheck(
                 )
             )
 
-    token = build_confirmation_token(
-        actor,
-        wfo_metadata.checksum,
-        wcvp_metadata.checksum if wcvp_metadata else None,
-        actions,
+    token = (
+        build_confirmation_token(
+            actor,
+            wfo_metadata.checksum,
+            wcvp_metadata.checksum if wcvp_metadata else None,
+            actions,
+        )
+        if actor is not None
+        else None
     )
     return TaxonomyRecheckPreviewResponse(
         scope=payload.scope,
@@ -855,6 +874,33 @@ def _preserved_method(link: WfoLink) -> TaxonomyConfirmMethod | None:
     if isinstance(raw, str) and raw in _VALID_CONFIRM_METHODS:
         return cast(TaxonomyConfirmMethod, raw)
     return None
+
+
+def refresh_link(
+    database: Session,
+    link: WfoLink,
+    identity_updated_at: datetime,
+    wfo_metadata: WfoMetadata,
+    wfo_source: WfoSource,
+) -> None:
+    """Rewrite the evidence of the same linked taxon; ``confirm`` locks and revalidates."""
+    taxonomy_service.confirm(
+        database,
+        link.identity_id,
+        TaxonomyLinkWrite(
+            source_taxon_id=link.external_id,
+            checksum=wfo_metadata.checksum,
+            expected_version=link.version,
+            identity_updated_at=identity_updated_at,
+        ),
+        wfo_source,
+        method=_preserved_method(link),
+        last_recheck=TaxonomyRecheckAudit(
+            method="bulk_recheck",
+            at=datetime.now(UTC),
+            wfo_version=wfo_metadata.version,
+        ),
+    )
 
 
 def _count_wcvp_follow_ups(
@@ -995,24 +1041,7 @@ def apply_recheck(
                         )
                     )
                     continue
-                preserved = _preserved_method(link)
-                taxonomy_service.confirm(
-                    database,
-                    action.identity_id,
-                    TaxonomyLinkWrite(
-                        source_taxon_id=action.target_wfo_id,
-                        checksum=wfo_metadata.checksum,
-                        expected_version=action.expected_wfo_version,
-                        identity_updated_at=action.identity_updated_at,
-                    ),
-                    wfo_source,
-                    method=preserved,
-                    last_recheck=TaxonomyRecheckAudit(
-                        method="bulk_recheck",
-                        at=datetime.now(UTC),
-                        wfo_version=wfo_metadata.version,
-                    ),
-                )
+                refresh_link(database, link, action.identity_updated_at, wfo_metadata, wfo_source)
                 database.commit()
                 results.append(
                     RecheckApplyEntry(

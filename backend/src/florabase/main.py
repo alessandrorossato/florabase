@@ -19,9 +19,15 @@ from florabase.core.config import Environment, get_settings
 from florabase.core.cors import NativeAppCorsMiddleware
 from florabase.core.logging import configure_logging
 from florabase.core.request_id import RequestIdMiddleware, UnhandledErrorMiddleware
-from florabase.enrichment_sources.service import shutdown_online_worker
+from florabase.enrichment_sources.service import (
+    default_background_session,
+    shutdown_online_worker,
+)
 from florabase.external_botany.legacy_cleanup import cleanup_legacy_tile_cache
+from florabase.native_range_enrichment.source import WcvpSource
 from florabase.reference_setup.runner import ReferenceSetupCoordinator
+from florabase.taxonomy.auto_refresh import run_auto_refresh
+from florabase.taxonomy.source import WfoSource
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +42,17 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     if settings.demo_readonly:
         verify_demo_marker(settings.attachment_storage_root)
         logger.warning(DEMO_STARTUP_WARNING)
-    coordinator = ReferenceSetupCoordinator(settings)
+
+    def refresh_taxonomy_links() -> None:
+        run_auto_refresh(
+            default_background_session,
+            WfoSource.from_settings(settings),
+            WcvpSource.from_settings(settings, "16"),
+        )
+
+    coordinator = ReferenceSetupCoordinator(
+        settings, on_wfo_ready=None if settings.demo_readonly else refresh_taxonomy_links
+    )
     application.state.reference_setup = coordinator
     coordinator.start()
     try:

@@ -559,6 +559,23 @@ def test_evaluate_existing_wfo_link_branches() -> None:
             )[0]
             == "review"
         )
+        # A formatting-only difference between sources is not a reason to review
+        formatting = _make_match(
+            disagreements=[
+                SimpleNamespace(kind="cross_source_formatting_difference", message="Format")
+            ]
+        )
+        assert (
+            recheck._evaluate_existing_wfo_link(identity, link, meta, nodes, formatting)[0]
+            == "refresh"
+        )
+        formatting.disagreements.append(
+            SimpleNamespace(kind="cross_source_status_divergence", message="Status differs")
+        )
+        assert (
+            recheck._evaluate_existing_wfo_link(identity, link, meta, nodes, formatting)[1]
+            == "cross_source_status_divergence"
+        )
         # Stale with matching name -> refresh
         assert (
             recheck._evaluate_existing_wfo_link(identity, link, meta, nodes, _make_match())[0]

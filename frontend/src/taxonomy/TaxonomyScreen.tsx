@@ -239,6 +239,7 @@ function IdentityReview({
       {result?.data && (
         <IdentityTaxonomyPanel
           identityId={identity.id}
+          scientificName={result.data.scientific_name}
           updatedAt={result.data.updated_at}
           onLinkChanged={refresh}
           onIdentityRefreshed={(fresh) => {

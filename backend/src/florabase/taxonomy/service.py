@@ -37,6 +37,7 @@ from florabase.taxonomy.source import (
     WfoTaxon,
     path,
 )
+from florabase.taxonomy.staleness import identity_changed
 
 
 class TaxonomyConflictError(Exception):
@@ -53,7 +54,7 @@ def link_response(link: WfoLink, identity: BotanicalIdentity) -> TaxonomyLink:
         version=link.version,
         evidence=evidence,
         confirmed_at=link.confirmed_at,
-        stale=evidence.identity_updated_at != identity.updated_at,
+        stale=identity_changed(evidence, identity),
     )
 
 
@@ -107,6 +108,8 @@ def confirm(
         taxon=taxon,
         classification=classification,
         identity_updated_at=identity.updated_at,
+        identity_scientific_name=identity.scientific_name,
+        identity_cultivar_name=identity.cultivar_name,
         method=method,
         last_recheck=last_recheck,
     ).model_dump(mode="json")

@@ -133,8 +133,7 @@ stateless session HMAC token). Every checked identity receives one outcome:
   can be done automatically for WCVP. Nothing to change.
 - **`refresh` (Refresh outdated WFO links):** The identity is already linked to a WFO taxon that
   still exists in the current snapshot with the same accepted/synonym status and classification, and
-  only the stored evidence is stale (for example after editing a common name or updating the WFO
-  snapshot). Apply re-confirms the same taxon with fresh evidence, preserves the original confirmation
+  only the stored evidence is outdated (for example after updating the WFO snapshot). Apply re-confirms the same taxon with fresh evidence, preserves the original confirmation
   `method`, and records `last_recheck`.
 - **`link` (Link unlinked exact matches):** The identity has no WFO link and the local matcher finds
   exactly one unambiguous accepted WFO match (never fuzzy matches, homonyms, synonyms, cultivars, or
@@ -156,6 +155,28 @@ stateless session HMAC token). Every checked identity receives one outcome:
 Bulk recheck commits **per identity** (so a concurrent edit on one identity marks only that row
 `skipped_changed` without rolling back others) and **never** changes scientific, cultivar, or common
 names, merges identities, deletes links, or overwrites non-empty native ranges.
+
+## When a link goes out of date (`TAXONOMY-005`)
+
+A confirmed link is **stale** only when the identity's scientific or cultivar name differs from the
+name that was confirmed (case and spacing are ignored). The confirmation stores both names in the
+evidence (`identity_scientific_name`, `identity_cultivar_name`). Editing common names, synonyms,
+photos or any other field never outdates the link. Evidence saved before this change has no stored
+names: it is stale only when the identity was edited later and its name differs from the linked
+taxon. No migration is involved, and the missing names are filled in by the refresh below.
+
+Links outdated for a harmless reason are refreshed without the owner, only where **Recheck all**
+would say `refresh`: after the WFO source becomes ready, after **Refresh all sources**, and in the
+background after the taxonomy tree is read. Each link is its own commit under the same version
+checks as a manual confirmation, so a concurrent edit always wins. `method` is preserved and
+`last_recheck` records the run. A refresh never creates or moves a link and never touches a review
+case, an excluded or switched-off source, a synthetic Golden link, or a read-only demo.
+
+A formatting-only difference between WFO and WCVP does not block a refresh; a real disagreement does.
+
+The panel of an identity that needs review opens with its scientific name already searched. For an
+outdated link the current taxon is proposed first with **Confirm** available. Nothing is preselected
+for an identity without a link.
 
 Migration `20261009_0040` follows `0039`, adds only `wfo_links`. Empty downgrade/reupgrade preserves
 other domain state. Downgrade takes an exclusive writer lock and refuses if confirmed links exist,
