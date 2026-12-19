@@ -253,7 +253,7 @@ pasted label links, USB scanners).
 - **Direct camera capture ("Take photo"):** Record photo dialogs (`PhotosSection`) and the Media
   upload dialog (`MediaEditor`) offer a **Take photo** button backed by `<input type="file"
   accept="image/*" capture="environment">`, so the same code works in the mobile PWA and in the
-  Android app with zero native camera plugins. In the Android app, Capacitor 8's
+  Android app with zero native camera plugins. In the Android app, Capacitor's
   `BridgeWebChromeClient` opens the device camera directly via `MediaStore.ACTION_IMAGE_CAPTURE`
   (using `<queries>` for `android.media.action.IMAGE_CAPTURE` on Android 11+ and the scoped
   `file_paths.xml` `<external-files-path name="capture_pictures" path="Pictures/" />` entry).
