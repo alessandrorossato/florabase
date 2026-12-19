@@ -79,25 +79,11 @@ export function LabelQrDialog({
       {destination.status === "error" && (
         <div role="alert">
           <p>{t("labelQrDialog.couldNotLoad")}</p>
-          <ActionButton
-            variant="secondary"
-            onClick={() => {
-              setDestination({ status: "loading" });
-              setAttempt(attempt + 1);
-            }}
-          >
-            {t("labelQrDialog.tryAgain")}
-          </ActionButton>
         </div>
       )}
       {destination.status === "ready" &&
         (destination.baseUrl === null ? (
-          <>
-            <p>{t("labelQrDialog.setTheAddressFirst")}</p>
-            <ActionLink variant="secondary" href="#/labels?qr=edit">
-              {t("labelQrDialog.setQrDestination")}
-            </ActionLink>
-          </>
+          <p>{t("labelQrDialog.setTheAddressFirst")}</p>
         ) : (
           <>
             <LabelQr
@@ -118,6 +104,28 @@ export function LabelQrDialog({
               <strong>{name}</strong>
               <span>{labelTypeNames[kind]}</span>
             </p>
+          </>
+        ))}
+      <div className="label-qr-dialog__actions">
+        <ActionButton variant="secondary" onClick={onClose}>
+          {t("labelQrDialog.close")}
+        </ActionButton>
+        {destination.status === "error" && (
+          <ActionButton
+            onClick={() => {
+              setDestination({ status: "loading" });
+              setAttempt(attempt + 1);
+            }}
+          >
+            {t("labelQrDialog.tryAgain")}
+          </ActionButton>
+        )}
+        {destination.status === "ready" &&
+          (destination.baseUrl === null ? (
+            <ActionLink variant="primary" href="#/labels?qr=edit">
+              {t("labelQrDialog.setQrDestination")}
+            </ActionLink>
+          ) : (
             <ActionLink
               icon="print"
               variant="secondary"
@@ -125,8 +133,8 @@ export function LabelQrDialog({
             >
               {t("labelQrDialog.printLabel")}
             </ActionLink>
-          </>
-        ))}
+          ))}
+      </div>
     </TaskDialog>
   );
 }

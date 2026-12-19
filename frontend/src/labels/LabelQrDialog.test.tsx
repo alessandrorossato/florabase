@@ -78,11 +78,13 @@ test.each([
 
 test("without a QR destination it links to the setting", async () => {
   vi.mocked(getApplicationSettings).mockResolvedValue(settings(null));
-  show();
+  const onClose = show();
   expect(
     await screen.findByRole("link", { name: "Set QR destination" }),
   ).toHaveAttribute("href", "#/labels?qr=edit");
   expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  screen.getByRole("button", { name: "Close" }).click();
+  expect(onClose).toHaveBeenCalledOnce();
 });
 
 test("a failed load can be retried and an expired session signs out", async () => {

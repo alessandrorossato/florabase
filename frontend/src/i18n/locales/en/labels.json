@@ -20,6 +20,7 @@
   "labelData.supplier": "Supplier: {name}",
   "labelData.unsupportedLabelTarget": "Unsupported label target.",
   "labelQr.qrToSourceRecord": "QR to {value} source item",
+  "labelQrDialog.close": "Close",
   "labelQrDialog.couldNotLoad": "Could not load the QR code.",
   "labelQrDialog.loading": "Loading the QR code…",
   "labelQrDialog.printLabel": "Print label",
