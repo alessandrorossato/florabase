@@ -238,6 +238,8 @@ function IdentityReview({
       )}
       {result?.data && (
         <IdentityTaxonomyPanel
+          // A rename starts the review again: the old search and selection no longer apply.
+          key={`${result.data.scientific_name}|${result.data.cultivar_name ?? ""}`}
           identityId={identity.id}
           scientificName={result.data.scientific_name}
           updatedAt={result.data.updated_at}

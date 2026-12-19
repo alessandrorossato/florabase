@@ -7,6 +7,7 @@ from unittest.mock import MagicMock
 from uuid import UUID
 
 import pytest
+from sqlalchemy.exc import OperationalError
 from test_taxonomy_service import identity, linked, source
 
 from florabase.botanical_identities.model import BotanicalIdentity
@@ -169,6 +170,10 @@ def test_background_run_is_single_memoized_and_never_raises(
     run()
     run()
     assert len(calls) == 5
+    stub.error = OperationalError("UPDATE", {}, Exception("connection lost"))
+    run()
+    run()
+    assert len(calls) == 7
 
     def broken() -> Any:
         raise RuntimeError("database offline")

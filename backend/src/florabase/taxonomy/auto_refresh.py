@@ -12,6 +12,7 @@ from uuid import UUID
 
 from pydantic import ValidationError
 from sqlalchemy import exists, or_, select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from florabase.botanical_identities.model import BotanicalIdentity
@@ -154,8 +155,9 @@ def _refresh_candidates(
             service.TaxonomyConflictError,
             service.TaxonomyNotFoundError,
             SourceUnavailableError,
+            OperationalError,
         ):
-            database.rollback()  # Changed meanwhile: leave it to the next run.
+            database.rollback()  # Changed or interrupted meanwhile: leave it to the next run.
             retry.add(item)
         except Exception:
             database.rollback()  # One bad link must not stop the others.

@@ -170,15 +170,17 @@ Links outdated for a harmless reason are refreshed without the owner, only where
 would say `refresh`: after the WFO source becomes ready, after **Refresh all sources**, and in the
 background after the taxonomy tree is read. Each link is its own commit under the same version
 checks as a manual confirmation, so a concurrent edit always wins. `method` is preserved and
-`last_recheck` records the run. The identity itself is never edited. A refresh never creates or moves a link and never touches a review
+`last_recheck` records the run. This refresh never edits the
+identity; the WFO step of **Refresh all sources** may still fill an empty authorship, as before. A
+refresh never creates or moves a link and never touches a review
 case, an excluded or switched-off source, a synthetic Golden link, or a read-only demo.
 
 A formatting-only difference between WFO and WCVP does not block a refresh; a real disagreement does,
 also when only the WFO release changed.
 
 The panel of an identity that needs review opens with its scientific name already searched. For an
-outdated link the current taxon is listed first; when it still matches the name it is also
-preselected, with **Confirm** available. After a rename, or without a link, nothing is preselected.
+outdated link the current taxon is listed first (after a rename only while its WFO release is still
+the installed one); when it still has the same name it is also preselected, with **Confirm** available. After a rename, or without a link, nothing is preselected.
 
 Migration `20261009_0040` follows `0039`, adds only `wfo_links`. Empty downgrade/reupgrade preserves
 other domain state. Downgrade takes an exclusive writer lock and refuses if confirmed links exist,

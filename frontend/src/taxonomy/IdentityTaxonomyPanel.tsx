@@ -26,6 +26,10 @@ import { taxonomyCatalog } from "../i18n/catalogs/taxonomy";
 import { formatDate } from "../i18n/format";
 const t = getT(taxonomyCatalog);
 
+function nameKey(name: string) {
+  return name.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
 function linkIsValid(data: IdentityTaxonomy) {
   const link = data.link;
   return Boolean(
@@ -168,8 +172,13 @@ export function IdentityTaxonomyPanel({
         setCandidates(
           first ? [first, ...data.filter((item) => item !== match)] : data,
         );
-        // After a rename the linked taxon no longer matches the name: listed, not preselected.
-        if (match && !proposalDone.current) setCandidate(match);
+        // After a rename the linked taxon no longer has this name: listed, not preselected.
+        if (
+          match &&
+          !proposalDone.current &&
+          nameKey(match.taxon.scientific_name) === nameKey(submitted.query)
+        )
+          setCandidate(match);
         proposalDone.current = true;
       })
       .catch((error: unknown) => {

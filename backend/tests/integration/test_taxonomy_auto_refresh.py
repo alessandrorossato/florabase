@@ -12,7 +12,7 @@ from uuid import UUID, uuid7
 import pytest
 from sqlalchemy import Connection, Engine, text
 from sqlalchemy.orm import Session
-from test_taxonomy import META, SECOND, SPECIES, data
+from test_taxonomy import META, SECOND, SPECIES, SYNONYM, data
 
 from florabase.botanical_identities.model import BotanicalIdentity
 from florabase.botanical_identities.schemas import OperatorSynonymCreate
@@ -213,6 +213,36 @@ def test_refresh_never_edits_the_identity_or_outdates_its_wcvp_link(
             assert item.authorship is None
             # A WCVP link is stale as soon as this snapshot differs.
             assert identity_snapshot(item) == before[item.id]
+
+
+def test_local_names_synonyms_and_incomplete_evidence_on_postgresql(
+    database_connection: Connection, source: WfoSource
+) -> None:
+    with _session(database_connection) as database:
+        local = _linked(database, source, "Local name")
+        _edit_evidence(database, local.id)
+        null_name = _linked(database, source, "Genus second", SECOND, cultivar="Null")
+        link = cast(WfoLink, database.get(WfoLink, null_name.id))
+        link.evidence = {**link.evidence, "identity_scientific_name": None}
+        synonym = _linked(database, source, "Old species", SYNONYM)
+        _other_release(database, synonym.id)
+        broken = _linked(database, source, "Genus second", SECOND, cultivar="Broken")
+        link = cast(WfoLink, database.get(WfoLink, broken.id))
+        link.evidence = {**link.evidence, "source": None}
+        database.commit()
+        ids = [local.id, null_name.id, synonym.id, broken.id]
+
+        assert auto_refresh.auto_refresh_safe_links(database, source, None, identity_ids=ids) == 4
+        for identity, taxon_id in (
+            (local, SPECIES),
+            (null_name, SECOND),
+            (synonym, SYNONYM),
+            (broken, SECOND),
+        ):
+            link = cast(WfoLink, database.get(WfoLink, identity.id, populate_existing=True))
+            assert link.external_id == taxon_id
+            assert link.evidence["identity_scientific_name"] == identity.scientific_name
+            assert not _stale(database, identity)
 
 
 def test_tree_request_backfills_old_links_after_the_response(

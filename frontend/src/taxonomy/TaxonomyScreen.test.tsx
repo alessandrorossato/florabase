@@ -529,36 +529,47 @@ test("a link that needs review proposes its current taxon for a one-click confir
   });
 });
 
-test("a renamed identity lists its linked taxon first without selecting it", async () => {
-  vi.mocked(getIdentityTaxonomy).mockResolvedValue({
-    source_available: true,
-    source_preparing: false,
-    source,
-    link: { ...link, stale: true },
-    related: [],
-  });
-  vi.mocked(searchCandidates).mockResolvedValue([
-    { taxon: genus, classification: [root, genus] },
-  ]);
-  render(
-    <IdentityTaxonomyPanel
-      identityId={identityId}
-      scientificName="Salvia officinalis"
-      updatedAt="2026-10-10T00:00:00Z"
-    />,
-  );
-  const linked = await screen.findByRole("button", {
-    name: /Ocimum basilicum L\. · species · accepted/,
-  });
-  expect(linked).toHaveAttribute("aria-pressed", "false");
-  const other = screen.getByRole("button", { name: /Ocimum .*genus/ });
-  expect(
-    linked.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
-  expect(
-    screen.queryByRole("button", { name: "Confirm taxonomy link" }),
-  ).not.toBeInTheDocument();
-});
+test.each([
+  // The search is a prefix match, so a shorter new name still returns the old taxon.
+  ["Salvia officinalis", [{ taxon: genus, classification: [root, genus] }]],
+  [
+    "Ocimum",
+    [
+      { taxon: genus, classification: [root, genus] },
+      { taxon: species, classification: [root, genus, species] },
+    ],
+  ],
+])(
+  "an identity renamed to %s lists its linked taxon first without selecting it",
+  async (name, results) => {
+    vi.mocked(getIdentityTaxonomy).mockResolvedValue({
+      source_available: true,
+      source_preparing: false,
+      source,
+      link: { ...link, stale: true },
+      related: [],
+    });
+    vi.mocked(searchCandidates).mockResolvedValue(results);
+    render(
+      <IdentityTaxonomyPanel
+        identityId={identityId}
+        scientificName={name}
+        updatedAt="2026-10-10T00:00:00Z"
+      />,
+    );
+    const linked = await screen.findByRole("button", {
+      name: /Ocimum basilicum L\. · species · accepted/,
+    });
+    expect(linked).toHaveAttribute("aria-pressed", "false");
+    const other = screen.getByRole("button", { name: /Ocimum .*genus/ });
+    expect(
+      linked.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Confirm taxonomy link" }),
+    ).not.toBeInTheDocument();
+  },
+);
 
 test("signing in again keeps the owner's choice over the proposed taxon", async () => {
   const user = userEvent.setup();
@@ -598,6 +609,50 @@ test("signing in again keeps the owner's choice over the proposed taxon", async 
       screen.getByRole("button", { name: /Ocimum .*genus/ }),
     ).toHaveAttribute("aria-pressed", "true");
   });
+});
+
+test("a rename found while reviewing starts the review again with the new name", async () => {
+  const user = userEvent.setup();
+  window.history.replaceState(
+    null,
+    "",
+    `#/taxonomy?panel=unresolved&identity=${unresolvedId}`,
+  );
+  vi.mocked(searchCandidates).mockResolvedValue([
+    { taxon: species, classification: [root, genus, species] },
+  ]);
+  vi.mocked(confirmLink).mockRejectedValue(new ApiError(409));
+  render(<TaxonomyScreen />);
+  await user.click(
+    await screen.findByRole("button", {
+      name: /Ocimum basilicum L\. · species · accepted/,
+    }),
+  );
+  await user.click(
+    screen.getByRole("button", { name: "Confirm taxonomy link" }),
+  );
+  await screen.findByText(/This identity or source link changed/);
+  vi.mocked(getBotanicalIdentity).mockResolvedValue({
+    ...unresolved,
+    id: unresolvedId,
+    scientific_name: "Salvia officinalis",
+    created_at: "2026-10-09T00:00:00Z",
+    updated_at: "2026-10-11T00:00:00Z",
+  });
+  await user.click(
+    screen.getByRole("button", { name: "Refresh identity and review again" }),
+  );
+  await waitFor(() => {
+    expect(vi.mocked(searchCandidates).mock.lastCall?.[1]).toBe(
+      "Salvia officinalis",
+    );
+  });
+  expect(screen.getByRole("textbox", { name: "Search WFO names" })).toHaveValue(
+    "Salvia officinalis",
+  );
+  expect(
+    screen.queryByRole("button", { name: "Confirm taxonomy link" }),
+  ).not.toBeInTheDocument();
 });
 
 test("a valid link does not trigger a search", async () => {
