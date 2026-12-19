@@ -9,10 +9,10 @@ exact version tag. Portable Compose selects all three images by digest and expli
 ## Prepare and rehearse
 
 1. In an isolated checkout, run `make release-set-version VERSION=<version>` (without the leading
-   `v`; wrapper around `python3 scripts/beta_release.py set-version <version>`). It updates the 7
+   `v`; wrapper around `python3 scripts/beta_release.py set-version <version>`). It updates the 8
    synchronized version files, prints the expected `backend/alembic/release-upgrade-from.json`
    content (write it with `WRITE_UPGRADE_FROM=1` / `--write-upgrade-from`), and reminds you to
-   regenerate OpenAPI. Across a release bump, all 9 version surfaces stay synchronized:
+   regenerate OpenAPI. Across a release bump, all 10 version surfaces stay synchronized:
    - `release/inputs.json`
    - `backend/pyproject.toml`
    - `backend/src/florabase/__init__.py`
@@ -20,6 +20,7 @@ exact version tag. Portable Compose selects all three images by digest and expli
    - `frontend/Dockerfile` (`ARG VERSION`, 2 occurrences)
    - `frontend/package.json`
    - `mobile/package.json`
+   - `backend/tests/fixtures/openapi-public-v1.json` (only `info.version`)
    - `backend/openapi.json` (regenerated in step 2)
    - `backend/alembic/release-upgrade-from.json` (previous published release tag and Alembic head)
 2. Run `make api-generate`, check the generated artifacts, and commit the synchronized version locally.
