@@ -87,8 +87,8 @@ not from `main`:
 1. Run the one-time
    [folder setup block](docs/operate/installation.md#1-create-the-folders-and-set-owners-once) on the
    host **before the first deploy**.
-2. Set your folder paths, passwords and HTTPS address in `compose.yaml`, then deploy it. A new installation initializes
-   itself; no container runs as root.
+2. Set your folder paths, passwords and HTTPS address in `compose.yaml`, then deploy it. A new
+   installation initializes itself; no container runs as root.
 3. Put it behind an HTTPS reverse proxy, or Tailscale Serve, with your exact HTTPS origin.
 
 **Upgrades and backups:** take a

@@ -3,9 +3,10 @@
 > Summary: Installable Progressive Web App (PWA) manifest, service worker scope, and offline/update behavior.
 
 Florabase can be installed on phones, tablets and desktops as a standalone app that opens in its
-own window with its icon. It stays an **online-only client for your own server**: it does not
-store collection records on the device, works without push notifications or background sync, and
-never edits data offline.
+own window with its icon. It stays a **client for your own server**, which holds the collection. The
+device keeps only a [limited local copy](#collection-data-kept-on-the-device) of recent reads and
+any field captures waiting to be sent. It works without push notifications or background sync, and
+existing records cannot be edited offline.
 
 ## Requirements
 
@@ -50,15 +51,33 @@ service worker with a fetch handler before they offer installation; the worker i
 | Page navigations                                                                         | **Network first, never stored.** If the network fails, or the reverse proxy answers 502/503/504 (for example during an upgrade), a static **"Florabase cannot be reached"** page with a **Retry** button is shown instead. Every other response, including sign-in and errors, is passed through unchanged. |
 | `/offline.html`, `/offline.css`, `/offline.js`, `/manifest.webmanifest`, icons, favicons | Precached at install; refreshed from the network first, cache used only when offline.                                                                                                                                                                                                                       |
 
-The cache (`florabase-shell-v<N>`) therefore only ever contains those public, identical-for-everyone
-files. Sessions remain server-side in the `HttpOnly` cookie described in [security](security.md);
-nothing is written to `localStorage`, IndexedDB or Cache Storage on behalf of a user, and
-cookie, `SameSite`, Origin and CSRF protections are unchanged. While offline the app shows no
-collection content at all, so there is nothing stale or private to expose.
+The service worker cache (`florabase-shell-v<N>`) therefore only ever contains those public,
+identical-for-everyone files. Browser sessions remain server-side in the `HttpOnly` cookie described
+in [security](security.md): session and CSRF tokens are never written to `localStorage`, IndexedDB or
+Cache Storage, and cookie, `SameSite`, Origin and CSRF protections are unchanged.
 
 Nginx serves `/sw.js` with `Cache-Control: no-cache, no-store, must-revalidate`, the manifest,
 `/offline.{html,css,js}` and `/index.html` with `no-cache`, and icons and favicons with a one-day
 cache.
+
+## Collection data kept on the device
+
+The app itself, not the service worker, keeps some collection data in the browser's storage for this
+site. It is separated by server address and user, and Florabase does not encrypt it, so protect the
+device with a screen lock and sign out on a shared one.
+
+| What | Where | Contents | Removed |
+| --- | --- | --- | --- |
+| **Read copy** (`READ-CACHE-001`) | `localStorage` | Responses of recent Today, directory and record reads, up to about 1.5 million characters in total, oldest removed first. Image files are not included. | After any successful save, at sign-out and whenever the app finds that the session has ended. |
+| **Waiting to send** (`FIELD-OUTBOX-001`) | IndexedDB | Field captures and **Save for later** drafts with their photo, position and date. | Unsent entries stay until they are sent or you discard them, **also after sign-out**, which warns you first. Sent entries are pruned within about a day of use, or at sign-out. |
+| **Field capture lists** (`FIELD-OUTBOX-001`) | IndexedDB | Botanical identities and locations to choose from without a connection. | At sign-out. |
+| **Unfinished Field capture form** | `sessionStorage` | The text and position entered so far, not the photo. | When the capture is saved, or when the tab closes. |
+
+The read copy is used only when the server does not answer within 0.4 seconds or cannot be reached,
+so a page can briefly show older data; the server's answer then updates the copy for the next visit.
+Server errors such as 403 or 404 are never hidden by it. A photo waiting to be sent can still contain
+its GPS metadata if it was not resized on the device; the server removes location data when it
+receives the photo.
 
 ## Updates
 
@@ -91,7 +110,8 @@ longer exists after an upgrade, reload the app.
 
 - Uninstall like any other app (long-press the icon on Android/iOS; app window menu on desktop).
   On iOS this also deletes the Home Screen app's separate cookies.
-- To clear the service worker from a browser: site settings → **Clear data** (Chrome/Edge/Android),
+- To clear the service worker and the data above from a browser (this also deletes captures that are
+  still waiting to be sent, so send them first): site settings → **Clear data** (Chrome/Edge/Android),
   or Settings → Safari → Advanced → Website Data (iOS).
 - To withdraw the service worker from every client in a future release, ship a `/sw.js` whose
   `install` handler calls `self.skipWaiting()` and whose `activate` handler deletes all

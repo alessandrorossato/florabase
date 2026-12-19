@@ -12,8 +12,9 @@
   delivered, not post-1.0, and Species distribution is a saved grid, not an on-demand request.
   Install now comes before development, and the development requirements moved to their section.
 - Open: `docs/assets/readme-showcase.png` dates from 2026-11-22 and shows the old phone navigation;
-  a curated public screenshot set is still wanted before 1.0. `docs/operate/pwa.md` still says that
-  the app stores no collection records on the device, which predates `READ-CACHE-001`.
+  a curated public screenshot set is still wanted before 1.0.
+- `docs/operate/pwa.md` no longer says that nothing is stored on the device: it lists the read copy
+  (`READ-CACHE-001`), the field-capture outbox and lists (`FIELD-OUTBOX-001`) and when each is removed.
 - Checks: `make doc-links` and `git diff --check`.
 
 ## 2026-12-19 — Batch beta.14 prep integration (`ci/batch-beta14-prep`)
