@@ -258,13 +258,31 @@ no feature ID). All `.github/dependabot.yml` deferrals remain untouched.
   `2.0.58 → 2.0.59`, `uvicorn` `0.55.0 → 0.57.0`, and `ruff` `0.17.6 → 0.17.7`.
 - **Release lockfile (`release/requirements.txt`, PR #264):** `jsonschema` `4.25.1 → 4.26.0` with
   refreshed SHA-256 hashes; `scripts/test-release-tools-lock.py` passes.
-- **Mobile pins (`mobile/package.json`, PRs #276, #273 and #272):** `@capacitor/android`
-  `8.6.2 → 8.6.3`, `@capacitor/core` `8.6.2 → 8.7.1`, and `@capacitor/filesystem` `8.1.5 → 8.1.6`.
+- **Mobile pins (`mobile/package.json`, PRs #276, #273 and #272):** `@capacitor/core`
+  `8.6.2 → 8.7.1`, `@capacitor/filesystem` `8.1.5 → 8.1.6`, `@capacitor/android`
+  `8.6.2 → 8.7.1` (exceeding PR #276's `8.6.3` target), and `@capacitor/cli` `8.6.2 → 8.7.1`
+  (staying on 8.x; PR #274's 9.x proposal remains untouched). `@capacitor/android` `8.7.1` leaves
+  the vulnerable range `8.4.0–<8.7.0` of critical advisory GHSA-7h4g-wwcm-g79w, which covers
+  cross-origin frame bridge/cookie/media access on iOS and cookie writes/media capture on Android.
+  8.7.0 also changes Android behaviour so https `allowNavigation` pages get the bridge and media
+  capture in third-party iframes is denied. This app's config sets no `server.url` or
+  `allowNavigation` and its app source embeds no iframes; `LabelScanFlow` requests `getUserMedia`
+  from the main app frame, so those behavioural changes do not alter its flow. No exploitability
+  of Florabase is claimed. `mobile/pnpm-lock.yaml` and `mobile/android/capacitor.settings.gradle`
+  were regenerated with the pinned Node 24.19.0 / pnpm 11.19.0 toolchain and `cap sync android`.
 - **Runtime base (`frontend/Dockerfile` and `release/inputs.json`, PR #260):**
-  `nginx/nginx-unprivileged:1.30.7-alpine3.24-slim` moves to
-  `1.31.11-alpine3.24-slim@sha256:9a8911e851d2d43483d4972312b9b46da6f05afb5ac5d28e77ddcf0710d829dc`.
-  The existing `apk` pins resolve unchanged on the new Alpine 3.24.4 base (BusyBox, `ssl_client` and
-  `zlib` upgrade inside the base); no Dockerfile `apk` pin changes were required.
+  `nginx/nginx-unprivileged:1.30.7-alpine3.24-slim` moves to the stable line
+  `1.30.9-alpine3.24-slim@sha256:2f4941bde3c236817a85477f838e0a327cca4f221a20d01bcd49d5b34153636f`
+  (Docker Hub index digest resolved 2026-12-19). Dependabot #260 proposed mainline
+  `1.31.11-alpine3.24-slim`, but the maintainer chose stable `1.30.9` on 2026-12-19; stable 1.30.8
+  and 1.30.9 carry the security fixes for excessive CPU with `ssl_early_data` (CVE-2026-132779),
+  use-after-free while discarding a request body in a subrequest (CVE-2026-137663), TLSv1.3
+  keepalive segfault (CVE-2026-141128), `underscores_in_headers` proxy buffer overflow
+  (CVE-2026-141132), `$document_root` variable uninitialized-memory disclosure (CVE-2026-141133),
+  HTTP/3 OCSP stapling use-after-free (CVE-2026-141135), and crafted-MP4 buffer overflow
+  (CVE-2026-141138). This is not a claim that Florabase was exploitable. The existing `apk` pins
+  resolve unchanged on the new Alpine 3.24.4 base (BusyBox, `ssl_client` and `zlib` upgrade inside
+  the base); no Dockerfile `apk` pin changes were required.
 - **GitHub Actions (PRs #268, #269, #267 and #265):** `actions/checkout` v7.0.1
   (`3d3c42e5aac5ba805825da76410c181273ba90b1`), `actions/setup-node` v7.2.0
   (`8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`), `actions/setup-java` v6.3.0

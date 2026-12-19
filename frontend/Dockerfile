@@ -25,7 +25,7 @@ ARG SOURCE=https://github.com/alessandrorossato/florabase
 RUN pnpm build && node build-notices.mjs > dist/THIRD_PARTY_NOTICES.txt \
     && node -e 'const {version} = require("./package.json"); if (version !== process.env.VERSION) throw new Error("frontend package version mismatch"); require("fs").writeFileSync("dist/release.json", JSON.stringify({version, revision: process.env.REVISION, source: process.env.SOURCE}))'
 
-FROM nginx/nginx-unprivileged:1.31.11-alpine3.24-slim@sha256:9a8911e851d2d43483d4972312b9b46da6f05afb5ac5d28e77ddcf0710d829dc AS runtime
+FROM nginx/nginx-unprivileged:1.30.9-alpine3.24-slim@sha256:2f4941bde3c236817a85477f838e0a327cca4f221a20d01bcd49d5b34153636f AS runtime
 COPY --from=build /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY LICENSE /usr/share/nginx/html/LICENSE

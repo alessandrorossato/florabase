@@ -4,19 +4,31 @@
 
 ## 2026-12-19 — Dependency refresh sweep (`fix/deps-2026-12b`)
 
-- Folded Dependabot PRs #287, #281, #264, #260, #276, #273, #272, #268, #269, #267 and #265 on
+- Folded Dependabot PRs #287, #281, #264, #276, #273, #272, #268, #269, #267 and #265 on
   `fix/deps-2026-12b` from `origin/main` `672be822` (v0.1.0-beta.14; writer
   `deepseek-deps-2026-12b`; no product change, no migration, no feature ID). `make dependency-update`
   regenerated `backend/requirements.lock`, `backend/requirements-dev.lock` and
   `frontend/pnpm-lock.yaml`; `mobile/pnpm-lock.yaml` and `release/requirements.txt` were refreshed
   with their pinned toolchains. `scripts/test-release-tools-lock.py` passed (4 tests).
-- Backend pins: FastAPI 0.168.1, psycopg[binary] 3.3.10, pydantic-settings 2.16.4, SQLAlchemy
+- Final pins: #260's mainline `1.31.11` proposal was not adopted in favour of stable nginx `1.30.9`.
+  Backend pins: FastAPI 0.168.1, psycopg[binary] 3.3.10, pydantic-settings 2.16.4, SQLAlchemy
   2.0.59, Uvicorn 0.57.0, Ruff 0.17.7. Frontend pins: fontsource 5.3.1/5.3.2, user-event 14.6.15,
   @types/node 24.19.5, ESLint 10.17.0, Prettier 3.10.3, typescript-eslint 8.76.0, Vite 8.4.4.
-  Mobile: @capacitor/android 8.6.3, core 8.7.1, filesystem 8.1.6. Release: jsonschema 4.26.0.
-  Nginx runtime moves to `nginx-unprivileged:1.31.11-alpine3.24-slim` with exact digest in
-  `frontend/Dockerfile` and `release/inputs.json`. GitHub Actions: checkout v7.0.1, setup-node
-  v7.2.0, setup-java v6.3.0 and attest-build-provenance v3.0.0 by full SHA.
+  Mobile: @capacitor/android 8.7.1 (exceeding #276's 8.6.3 target), @capacitor/cli 8.7.1 (within
+  8.x; #274 9.x untouched), core 8.7.1, filesystem 8.1.6. Release: jsonschema 4.26.0.
+  Nginx runtime stays on the stable line,
+  `nginx-unprivileged:1.30.9-alpine3.24-slim@sha256:2f4941bde3c236817a85477f838e0a327cca4f221a20d01bcd49d5b34153636f`,
+  in `frontend/Dockerfile` and `release/inputs.json`; existing apk pins resolve on Alpine 3.24.4.
+  Stable 1.30.8/1.30.9 include security fixes since 1.30.7 (CVE-2026-132779, CVE-2026-137663,
+  CVE-2026-141128, CVE-2026-141132, CVE-2026-141133, CVE-2026-141135, CVE-2026-141138); no
+  Florabase exploitability is claimed. GitHub Actions: checkout v7.0.1, setup-node v7.2.0,
+  setup-java v6.3.0 and attest-build-provenance v3.0.0 by full SHA.
+- Security review: @capacitor/android 8.7.1 leaves GHSA-7h4g-wwcm-g79w's vulnerable `8.4.0–<8.7.0`
+  range; the app sets no `server.url` or `allowNavigation` and embeds no iframes, and its
+  main-frame `getUserMedia` capture is unchanged by 8.7.0's Android third-party-iframe/bridge
+  changes. `mobile/pnpm-lock.yaml` and `mobile/android/capacitor.settings.gradle` were regenerated
+  with pinned Node 24.19.0 / pnpm 11.19.0 and `cap sync android`; no Florabase exploitability is
+  claimed.
 - Dropped #262 (Node 26.15.0): raw one-line image bump fails `corepack: not found` because Node 26
   no longer bundles Corepack; a workaround would add an unpinned bootstrap install and the Node
   contract stays `>=24 <25`. Evaluated only: #270 TypeScript 7.0.2 in `/mobile` passes type-check
@@ -30,6 +42,9 @@
   passed (doc-links 495, backend 1802 passed / 4 skipped, frontend 224 files / 2028 passed);
   `make workflow-check` passed; `make test-beta-runtime` passed; `make mobile-android-debug` passed;
   `make release-preflight-local` ended `BETA_RELEASE_REHEARSAL_PASSED`; `git diff --check` clean.
+  Review follow-up gate set on the final tip: `make check`, `make test-integration`,
+  `make workflow-check`, `make test-beta-runtime`, `make mobile-android-debug`,
+  `make release-preflight-local`, and `git diff --check origin/main...HEAD`.
 
 ## 2026-12-19 — Batch beta.14 prep integration (`ci/batch-beta14-prep`)
 
