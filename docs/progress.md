@@ -2,6 +2,35 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), and milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-19 — Dependency refresh sweep (`fix/deps-2026-12b`)
+
+- Folded Dependabot PRs #287, #281, #264, #260, #276, #273, #272, #268, #269, #267 and #265 on
+  `fix/deps-2026-12b` from `origin/main` `672be822` (v0.1.0-beta.14; writer
+  `deepseek-deps-2026-12b`; no product change, no migration, no feature ID). `make dependency-update`
+  regenerated `backend/requirements.lock`, `backend/requirements-dev.lock` and
+  `frontend/pnpm-lock.yaml`; `mobile/pnpm-lock.yaml` and `release/requirements.txt` were refreshed
+  with their pinned toolchains. `scripts/test-release-tools-lock.py` passed (4 tests).
+- Backend pins: FastAPI 0.168.1, psycopg[binary] 3.3.10, pydantic-settings 2.16.4, SQLAlchemy
+  2.0.59, Uvicorn 0.57.0, Ruff 0.17.7. Frontend pins: fontsource 5.3.1/5.3.2, user-event 14.6.15,
+  @types/node 24.19.5, ESLint 10.17.0, Prettier 3.10.3, typescript-eslint 8.76.0, Vite 8.4.4.
+  Mobile: @capacitor/android 8.6.3, core 8.7.1, filesystem 8.1.6. Release: jsonschema 4.26.0.
+  Nginx runtime moves to `nginx-unprivileged:1.31.11-alpine3.24-slim` with exact digest in
+  `frontend/Dockerfile` and `release/inputs.json`. GitHub Actions: checkout v7.0.1, setup-node
+  v7.2.0, setup-java v6.3.0 and attest-build-provenance v3.0.0 by full SHA.
+- Dropped #262 (Node 26.15.0): raw one-line image bump fails `corepack: not found` because Node 26
+  no longer bundles Corepack; a workaround would add an unpinned bootstrap install and the Node
+  contract stays `>=24 <25`. Evaluated only: #270 TypeScript 7.0.2 in `/mobile` passes type-check
+  and `cap sync` under Node 24.19.0 but fails Capacitor config loading under Node 22, so defer to a
+  coordinated TS7 toolchain increment; #282 Gradle 9.9.4 is not compatible with current AGP 8.13.0,
+  keep Gradle 8.14.3 until AGP 9. Left #274 (@capacitor/cli 9.x) and #263 (PostgreSQL digest)
+  untouched.
+- New Ruff 0.17.7 findings were fixed in `scripts/` (import order, `capture_output`, exception
+  chaining, `zip(strict=...)`, f-string manifest fixtures, loop-bound lambdas) and frontend ESLint
+  findings were fixed with optional chaining; no rule disables or test skips. Checks: `make check`
+  passed (doc-links 495, backend 1802 passed / 4 skipped, frontend 224 files / 2028 passed);
+  `make workflow-check` passed; `make test-beta-runtime` passed; `make mobile-android-debug` passed;
+  `make release-preflight-local` ended `BETA_RELEASE_REHEARSAL_PASSED`; `git diff --check` clean.
+
 ## 2026-12-19 — Batch beta.14 prep integration (`ci/batch-beta14-prep`)
 
 - Integrated two sources on `origin/main` `814efa88`, in merge order: the beta.14 reliability

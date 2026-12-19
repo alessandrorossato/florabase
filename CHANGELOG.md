@@ -7,6 +7,14 @@ to know.
 
 ## Unreleased
 
+### Changed
+
+- **Dependency refresh (`DEPS-2026-12B`):** updated frontend, backend, mobile, release-tooling and
+  CI dependencies (Dependabot #287, #281, #264, #260, #276, #273, #272, #268, #269, #267, #265) and
+  regenerated the lockfiles; the frontend runtime image moves to nginx 1.31.11 on Alpine 3.24.
+  Node stays 24.19.0. No migration is required and no operator-visible behavior change is expected;
+  evaluated Node 26, mobile TypeScript 7 and Gradle 9.9.4 proposals were not applied.
+
 ## v0.1.0-beta.14 — 2026-12-19
 
 Prerelease of the private beta series: changes since `v0.1.0-beta.13`. Six database migrations

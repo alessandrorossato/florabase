@@ -173,7 +173,7 @@ class PreviewIsolationTests(unittest.TestCase):
         self.assertIn("--project-name", command)
         self.assertEqual(command[command.index("--project-name") + 1], "florabase-preview")
         self.assertEqual(command[command.index("--project-directory") + 1], str(self.preview_path))
-        files = [value for flag, value in zip(command, command[1:]) if flag == "--file"]
+        files = [value for flag, value in zip(command, command[1:], strict=False) if flag == "--file"]
         # This selected revision has no stack definitions, so its own tracked files load.
         self.assertEqual(
             files,

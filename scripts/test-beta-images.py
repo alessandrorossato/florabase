@@ -2162,7 +2162,7 @@ class ReleaseTests(unittest.TestCase):
                     r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40}$",
                 )
         self.assertEqual(
-            uses.count("actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803"),
+            uses.count("actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"),
             4,
         )
         self.assertEqual(
