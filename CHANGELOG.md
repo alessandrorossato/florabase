@@ -11,9 +11,17 @@ to know.
 
 - **QR code on screen:** seed lots, plants, plant groups and stored material can show their label QR
   code in a dialog, to scan it with a phone without printing.
+- **App and server compatibility:** from this version, the Android app and the server work together
+  within one release series (betas, 1.x, 2.x) with the basic functions of the older one. The app now
+  also says when the server is the older side, or when the two belong to different series
+  ([policy](docs/operate/versioning.md#android-app-and-server)).
 
 ### Changed
 
+- **Taxonomy links stay valid (`TAXONOMY-005`):** a confirmed World Flora Online link asks for a new
+  review only when the scientific or cultivar name changes, no longer after editing common names or
+  other details. Links that were outdated for a harmless reason are repaired automatically, and
+  **Needs review** opens with the name already searched. No migration.
 - **Dependency refresh:** updated frontend, backend, mobile, release-tooling and CI dependencies
   (Dependabot #287, #281, #264, #276, #273, #272, #268, #269, #267 and #265) and regenerated the
   lockfiles. The frontend runtime stays on the stable nginx line at

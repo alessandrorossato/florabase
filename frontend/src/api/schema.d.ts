@@ -13147,6 +13147,10 @@ export interface components {
         TaxonomyEvidence: {
             /** Classification */
             classification: components["schemas"]["WfoTaxon"][];
+            /** Identity Cultivar Name */
+            identity_cultivar_name?: string | null;
+            /** Identity Scientific Name */
+            identity_scientific_name?: string | null;
             /**
              * Identity Updated At
              * Format: date-time

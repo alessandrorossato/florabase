@@ -65,13 +65,39 @@ assert.ok(
   ),
 );
 assert.ok(existsSync(path.join(root, "release/requirements.txt")));
-for (const key of [
-  "github-actions /",
-  "npm /mobile",
-  "gradle /mobile/android",
-  "pip /release",
-])
+for (const key of ["github-actions /", "pip /release"])
   assert.equal(byKey[key].ignore, undefined);
+// Deferred majors stay bounded, so the next major is proposed again instead of being hidden.
+assert.deepEqual(rules.docker.ignore, [
+  { "dependency-name": "node", versions: [">=25, <27"] },
+]);
+assert.deepEqual(byKey["npm /mobile"].ignore, [
+  { "dependency-name": "typescript", versions: [">=7.0.0 <8.0.0"] },
+]);
+assert.deepEqual(byKey["gradle /mobile/android"].ignore, [
+  { "dependency-name": "gradle-wrapper", versions: ["[9.0.0,10.0.0)"] },
+]);
+const mobileTypescript = byKey["npm /mobile"].ignore[0].versions[0];
+assert.equal(semver.satisfies("6.0.0", mobileTypescript), false);
+assert.equal(semver.satisfies("7.0.2", mobileTypescript), true);
+assert.equal(semver.satisfies("8.0.0", mobileTypescript), false);
+// Each deferral still describes the pin it protects; a deliberate upgrade must remove its rule.
+assert.match(
+  readFileSync(path.join(root, "frontend/Dockerfile"), "utf8"),
+  /^FROM node:24\./m,
+);
+assert.match(
+  JSON.parse(readFileSync(path.join(root, "mobile/package.json"), "utf8"))
+    .devDependencies.typescript,
+  /^5\./,
+);
+assert.match(
+  readFileSync(
+    path.join(root, "mobile/android/gradle/wrapper/gradle-wrapper.properties"),
+    "utf8",
+  ),
+  /gradle-8\./,
+);
 assert.deepEqual(rules.pip.groups, {
   "backend-minor-patches": { "update-types": ["minor", "patch"] },
 });
@@ -114,7 +140,6 @@ assert.equal(semver.satisfies("24.99.0", expected["@types/node"]), false);
 assert.equal(semver.satisfies("25.0.0", expected["@types/node"]), true);
 assert.equal(semver.satisfies("26.6.4", expected["@types/node"]), true);
 assert.equal(semver.satisfies("27.0.0", expected["@types/node"]), true);
-assert.equal(rules.docker.ignore, undefined);
 assert.equal(pkg.engines.node, ">=24 <25");
 assert.match(pins.react, /^19\.2\./);
 assert.match(pins["react-dom"], /^19\.2\./);

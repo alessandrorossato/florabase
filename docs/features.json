@@ -2231,6 +2231,24 @@
       "status": "implemented"
     },
     {
+      "id": "TAXONOMY-005",
+      "category": "taxonomy",
+      "description": "WFO links go out of date only when the botanical name changes; safe refreshes are automatic and the review panel opens with its proposals; no migration",
+      "acceptance_criteria": [
+        "A confirmed WFO link is stale only when the identity's scientific or cultivar name differs from the one confirmed (case and spacing ignored), recorded in the evidence at confirmation; common names, synonyms, photos and other edits never outdate it, and evidence saved before this change is compared with the linked taxon name",
+        "Links whose evidence is outdated without a name change are refreshed automatically after the WFO source becomes ready, after Refresh all sources and in the background of the taxonomy tree request: one commit per identity under the same version checks as an owner's confirmation, preserving evidence.method and recording last_recheck, idempotent, never editing the identity, linking, relinking or touching a review case, and skipped for excluded or switched-off sources, synthetic Golden links and read-only demo mode",
+        "The recheck refreshes over formatting-only differences between WFO and WCVP, while a real disagreement requires review",
+        "The review panel opens with the identity's scientific name already searched once and, for an outdated link, its current taxon listed first (after a rename only while its WFO release is the installed one) and, when it still matches the name, preselected with Confirm available; nothing else is preselected and the owner's own choice is never replaced, focus is not moved, and the owner can edit the name and search again"
+      ],
+      "dependencies": [
+        "TAXONOMY-004",
+        "ENRICHMENT-005",
+        "REF-SETUP-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "CATALOG-001",
       "category": "taxonomy",
       "description": "Add a browsable local WFO botanical catalogue with one-click bulk collection add and strictly gated local WCVP enrichment",

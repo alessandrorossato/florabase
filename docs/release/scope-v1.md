@@ -24,7 +24,7 @@ entry relates to this release and is stored in the release-scope manifest
 | 1 | **Release line.** The existing private beta (`v0.1.0-beta.N`) is followed by `v1.0.0-rc.N` and then `v1.0.0`. There is no intermediate public 0.1 stable release. |
 | 2 | **No new domains.** No new roadmap domain is mandatory before 1.0. |
 | 3 | **Installation.** Portable Docker Compose on linux/amd64 is the official installation. Building from source is for development only. The controller bundle is advanced and best-effort; it is not a separately certified installation path. *Amended 2026-11-21 ([ADR 0008](../decisions/0008-self-initializing-single-compose.md)): the official installation becomes the single self-initializing `compose.yaml`, and the controller bundle is withdrawn when INSTALL-001 is delivered.* |
-| 4 | **Compatibility.** 1.0 supports documented database upgrades, paired database and media backups, and the documented CSV contracts. Compatibility of the HTTP API for outside clients is not guaranteed. *Amended 2026-12-04 ([ADR 0021](../decisions/0021-public-api-and-personal-access-tokens.md)): 1.0 also declares a small stable subset of `/api/v1`, reached with personal access tokens; the rest of `/api/v1` stays internal.* |
+| 4 | **Compatibility.** 1.0 supports documented database upgrades, paired database and media backups, and the documented CSV contracts. Compatibility of the HTTP API for outside clients is not guaranteed. *Amended 2026-12-04 ([ADR 0021](../decisions/0021-public-api-and-personal-access-tokens.md)): 1.0 also declares a small stable subset of `/api/v1`, reached with personal access tokens; the rest of `/api/v1` stays internal.* *Amended 2026-12-19: Florabase's own Android app and the server stay compatible within one release series ([versioning](../operate/versioning.md#android-app-and-server)); this is no promise to outside clients.* |
 | 5 | **Care entries.** Journal kinds for watering and feeding are wanted before 1.0. They are dropped from 1.0 if their implementation or migration risk threatens the release. |
 | 6 | **Cuttings.** Cuttings is finished and certified, not hidden. |
 | 7 | **Performance.** Thresholds are set from fresh measurements. No number is adopted before it is measured. |
@@ -215,8 +215,10 @@ Alembic head `20261125_0050`) was published on 2026-11-28
 ([publication record](evidence/beta-11-publication.md)). `v0.1.0-beta.12` (commit `b5a1d7c`,
 Alembic head `20261129_0054`) was published on 2026-12-05
 ([publication record](evidence/beta-12-publication.md)). `v0.1.0-beta.13` (commit `b7f497b`,
-Alembic head `20261205_0055`) was published on 2026-12-07 and is the current baseline under this
-rule ([publication record](evidence/beta-13-publication.md)).
+Alembic head `20261205_0055`) was published on 2026-12-07
+([publication record](evidence/beta-13-publication.md)). `v0.1.0-beta.14` (commit `672be82`,
+Alembic head `20261214_0061`) was published on 2026-12-19 and is the current baseline under this
+rule ([publication record](evidence/beta-14-publication.md)).
 
 ### Core acceptance script (G-CORE)
 
@@ -340,6 +342,7 @@ functional batch, with these requirements:
 | 2026-12-15 | SHELL-A11Y-001 | Proposed class `best-effort`: shell accessibility and navigation (UX-01, UX-03, UX-30, UX-31, UX-40 to UX-44, F-08, F-29); UI only, no migration. | UI audit, batch 17g branch B | Proposed (awaiting operator confirmation) |
 | 2026-12-15 | SCHEDULE-UX-002 | Proposed class `best-effort`: completing a planned activity on an active plant or group adds a Journal entry by default (Mark done only stays available), every Complete button names its activity, Schedule copy uses Journal entry and ICU plurals; no migration or API change. | UX review 2026-12-13 items UX-11, UX-45, UX-48 and UX-61 (batch 17g) | Proposed (awaiting operator confirmation) |
 | 2026-12-19 | LABEL-002 | Proposed class `best-effort`: seed lots, plants, plant groups and stored material show their label QR code in a dialog; UI only, no migration. | Owner request 2026-12-19 | Proposed (awaiting operator confirmation) |
+| 2026-12-19 | Decision 4 | Amended: from `0.1.0-beta.15`, the Android app and the server are compatible within one release series (betas, 1.x with its release candidates, 2.x) with the basic functions of the older side; across series compatibility is not guaranteed and the app says so ([versioning](../operate/versioning.md#android-app-and-server)). No entry or class changes; no promise to outside clients | The app and the server are updated separately (owner decision 2026-12-19) | Operator |
 
 ## History
 

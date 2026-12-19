@@ -37,6 +37,7 @@ from florabase.taxonomy.source import (
     WfoTaxon,
     path,
 )
+from florabase.taxonomy.staleness import identity_changed
 
 
 class TaxonomyConflictError(Exception):
@@ -53,7 +54,7 @@ def link_response(link: WfoLink, identity: BotanicalIdentity) -> TaxonomyLink:
         version=link.version,
         evidence=evidence,
         confirmed_at=link.confirmed_at,
-        stale=evidence.identity_updated_at != identity.updated_at,
+        stale=identity_changed(evidence, identity),
     )
 
 
@@ -65,6 +66,7 @@ def confirm(
     *,
     method: TaxonomyConfirmMethod | None = None,
     last_recheck: TaxonomyRecheckAudit | None = None,
+    fill_authorship: bool = True,
 ) -> TaxonomyLink:
     metadata = source.metadata()
     nodes = source.hierarchy([payload.source_taxon_id])
@@ -89,7 +91,7 @@ def confirm(
             "Identity or taxonomy link changed. Reload and review before confirming."
         )
     taxon = nodes[payload.source_taxon_id]
-    if identity.authorship is None and taxon.authorship:
+    if fill_authorship and identity.authorship is None and taxon.authorship:
         try:
             normalized_authorship = normalize_optional_text(taxon.authorship)
         except ValueError:
@@ -107,6 +109,8 @@ def confirm(
         taxon=taxon,
         classification=classification,
         identity_updated_at=identity.updated_at,
+        identity_scientific_name=identity.scientific_name,
+        identity_cultivar_name=identity.cultivar_name,
         method=method,
         last_recheck=last_recheck,
     ).model_dump(mode="json")

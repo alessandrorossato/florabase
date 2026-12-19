@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { ActionButton } from "../components/Action";
 import { useWhatsNewBlocker } from "../whats-new/deferral";
-import { compareSemver } from "./semver";
+import { compareSemver, isSameReleaseSeries } from "./semver";
 import { getT } from "../i18n";
 import { mobileCatalog } from "../i18n/catalogs/mobile";
 const t = getT(mobileCatalog);
@@ -16,8 +16,10 @@ export interface NativeUpdateBannerProps {
 }
 
 /**
- * Native-only non-blocking banner shown when the connected Florabase server is
- * newer than the installed Android APK (`server_version > appVersion`).
+ * Native-only non-blocking banner shown when the connected Florabase server and
+ * the installed Android APK have different versions (docs/operate/versioning.md,
+ * "Android app and server"). It names the side to update, or says that two
+ * release series are not guaranteed to work together.
  * Replaces the web-only `UpdateNotice` (`/release.json` poller).
  */
 export function NativeUpdateBanner({
@@ -26,14 +28,26 @@ export function NativeUpdateBanner({
 }: NativeUpdateBannerProps) {
   const [dismissed, setDismissed] = useState(false);
 
-  const serverIsNewer = compareSemver(serverVersion, appVersion) === 1;
-  const visible = serverIsNewer && !dismissed;
+  const order = compareSemver(serverVersion, appVersion);
+  const visible = order !== null && order !== 0 && !dismissed;
   useWhatsNewBlocker("native-update-banner", visible);
 
-  const message = t("nativeUpdateBanner.yourServerIsRunningFlorabase", {
-    serverVersion,
-    appVersion,
-  });
+  const versions = { serverVersion, appVersion };
+  const [label, message] =
+    isSameReleaseSeries(serverVersion, appVersion) === false
+      ? [
+          t("nativeUpdateBanner.versionCompatibility"),
+          t("nativeUpdateBanner.differentReleaseSeries", versions),
+        ]
+      : order === -1
+        ? [
+            t("nativeUpdateBanner.florabaseServerUpdate"),
+            t("nativeUpdateBanner.thisAppIsNewer", versions),
+          ]
+        : [
+            t("nativeUpdateBanner.florabaseAppUpdate"),
+            t("nativeUpdateBanner.yourServerIsRunningFlorabase", versions),
+          ];
 
   return (
     <>
@@ -41,10 +55,7 @@ export function NativeUpdateBanner({
         {visible ? message : ""}
       </p>
       {visible && (
-        <aside
-          className="native-update-notice"
-          aria-label={t("nativeUpdateBanner.florabaseAppUpdate")}
-        >
+        <aside className="native-update-notice" aria-label={label}>
           <p>{message}</p>
           <div className="native-update-notice__actions">
             <a

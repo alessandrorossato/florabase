@@ -66,6 +66,7 @@ from florabase.enrichment_sources.state import (
     record_state,
 )
 from florabase.native_range_enrichment.source import WcvpSource
+from florabase.taxonomy.auto_refresh import auto_refresh_safe_links
 from florabase.taxonomy.source import WfoSource
 
 logger = logging.getLogger(__name__)
@@ -313,6 +314,13 @@ def run_sources(
             result = SourceResult("failed", "source_failed")
         record_state(database, identity_id, source.key, result)
         database.commit()
+    try:
+        auto_refresh_safe_links(
+            database, context.wfo_source, context.wcvp_source, identity_ids=[identity_id]
+        )
+    except Exception:
+        database.rollback()
+        logger.exception("Taxonomy link refresh failed for identity %s", identity_id)
 
 
 def run_online_sources_background(

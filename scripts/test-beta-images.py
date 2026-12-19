@@ -3148,6 +3148,7 @@ class ReleaseSemverAndSetVersionTests(unittest.TestCase):
         "frontend/Dockerfile",
         "frontend/package.json",
         "mobile/package.json",
+        "backend/tests/fixtures/openapi-public-v1.json",
     )
 
     def _copy_release_tree(self, root: Path) -> None:
@@ -3224,7 +3225,7 @@ class ReleaseSemverAndSetVersionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "mobile version mismatch"):
                 inputs(root)
 
-    def test_set_version_writes_only_the_seven_places_is_idempotent_and_guards_downgrade(
+    def test_set_version_writes_only_the_eight_places_is_idempotent_and_guards_downgrade(
         self,
     ) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -3273,6 +3274,41 @@ class ReleaseSemverAndSetVersionTests(unittest.TestCase):
             downgraded = beta_release.set_version(root, "1.0.0", allow_downgrade=True)
             self.assertEqual(downgraded["version"], "1.0.0")
             self.assertEqual(inputs(root)["version"], "1.0.0")
+
+    def test_set_version_changes_only_the_snapshot_info_version_and_refuses_without_it(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self._copy_release_tree(root)
+            snapshot = root / "backend/tests/fixtures/openapi-public-v1.json"
+            before = snapshot.read_bytes()
+            old = json.loads(before)["info"]["version"]
+
+            beta_release.set_version(root, "1.0.1")
+            after = snapshot.read_bytes()
+            self.assertEqual(json.loads(after)["info"]["version"], "1.0.1")
+            changed = [
+                (a, b)
+                for a, b in zip(
+                    before.splitlines(keepends=True), after.splitlines(keepends=True), strict=True
+                )
+                if a != b
+            ]
+            self.assertEqual(
+                changed,
+                [(f'    "version": "{old}"\n'.encode(), b'    "version": "1.0.1"\n')],
+            )
+
+            # Without info.version nothing is written, not even the other version files.
+            broken = json.loads(after)
+            del broken["info"]["version"]
+            broken["paths"] = {"/x": {"version": "1.0.1"}}
+            snapshot.write_text(json.dumps(broken, indent=2) + "\n")
+            untouched = (root / "release/inputs.json").read_bytes()
+            with self.assertRaisesRegex(ValueError, r"exactly 1 info\.version"):
+                beta_release.set_version(root, "1.0.2")
+            self.assertEqual((root / "release/inputs.json").read_bytes(), untouched)
 
     def test_set_version_cli_prints_and_optionally_writes_upgrade_from_across_post_v1_tags(
         self,

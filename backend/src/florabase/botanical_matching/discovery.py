@@ -66,6 +66,7 @@ from florabase.taxonomy.source import (
     WfoExactBatchResult,
     WfoSource,
 )
+from florabase.taxonomy.staleness import identity_changed
 
 _FUZZY_MIN_RATIO = 0.88
 _FUZZY_MAX_CANDIDATES = 5
@@ -580,7 +581,7 @@ def _wfo_link_input(link: WfoLink, identity: BotanicalIdentity) -> ExistingLinkI
         authorship=evidence.taxon.authorship,
         taxonomic_status=evidence.taxon.taxonomic_status,
         identity_updated_at=evidence.identity_updated_at,
-        stale=evidence.identity_updated_at != identity.updated_at,
+        stale=identity_changed(evidence, identity),
         synthetic_golden=evidence.taxon.authorship.strip() == "Golden",
     )
 
