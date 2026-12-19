@@ -58,6 +58,8 @@ import {
 import { componentsCatalog } from "../i18n/catalogs/components";
 import { BotanicalIdentityFilter } from "../harvests/BotanicalIdentityFilter";
 import { labelComposerHref } from "../labels/labelData";
+import { LabelQrDialog } from "../labels/LabelQrDialog";
+import { labelsCatalog } from "../i18n/catalogs/labels";
 import { CreationReversal } from "../propagation/CreationReversal";
 import { PotOnDialog } from "../propagation/PotOnDialog";
 import { SavedViews } from "../saved-views/SavedViews";
@@ -201,6 +203,7 @@ import {
 import { getT } from "../i18n";
 import { plantsCatalog } from "../i18n/catalogs/plants";
 const t = getT(plantsCatalog);
+const tLabels = getT(labelsCatalog);
 const tComponents = getT(componentsCatalog);
 
 type RecordKind = "plant" | "group";
@@ -612,6 +615,8 @@ function Detail({
   const [showIdHistory, setShowIdHistory] = useState(false);
   const [crossing, setCrossing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [showQr, setShowQr] = useState(false);
+  const qrTrigger = useRef<HTMLButtonElement | null>(null);
   const [crossVersion, setCrossVersion] = useState(0);
   const crossable = canWrite && value.lifecycle === "active";
   const photoCount = usePhotoCount(
@@ -629,6 +634,7 @@ function Detail({
     setShowIdHistory(false);
     setCrossing(false);
     setConfirmDelete(false);
+    setShowQr(false);
     setCrossVersion(0);
   } else if (lastRouteTab !== initialTab) {
     setLastRouteTab(initialTab);
@@ -734,6 +740,16 @@ function Detail({
           },
         ]
       : []),
+    {
+      id: "qr",
+      label: tLabels("labelQrDialog.showQrCode"),
+      icon: "qr" as const,
+      quick: true,
+      onSelect: (trigger) => {
+        qrTrigger.current = trigger;
+        setShowQr(true);
+      },
+    },
     {
       id: "print",
       label: t("plantScreen.printLabel"),
@@ -970,6 +986,17 @@ function Detail({
                 ]
           }
         />
+        {showQr && (
+          <LabelQrDialog
+            kind={record.kind === "plant" ? "plant" : "plant-group"}
+            id={value.id}
+            name={title}
+            returnFocusTo={qrTrigger}
+            onClose={() => {
+              setShowQr(false);
+            }}
+          />
+        )}
         {confirmDelete && onDelete && onDeleted && (
           <MaterialDeleteDialog
             recordLabel={(() => {

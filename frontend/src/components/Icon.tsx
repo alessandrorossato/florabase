@@ -191,6 +191,13 @@ const shapes = {
       <path d="M16.5 11h.5" />
     </>
   ),
+  // Three finder squares and a few modules: a stylised QR code.
+  qr: (
+    <>
+      <path d="M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4Z" />
+      <path d="M14 14h2v2M20 14v2M18 18h2v2M14 20h1" />
+    </>
+  ),
   refresh: (
     <>
       <path d="M20 10a8 8 0 0 0-14-5L3 8m0-5v5h5M4 14a8 8 0 0 0 14 5l3-3m0 5v-5h-5" />
