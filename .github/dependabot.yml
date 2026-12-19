@@ -71,10 +71,6 @@ updates:
     directory: /mobile/android
     schedule:
       interval: weekly
-    # Bounded on purpose: Gradle 10 is proposed again. Same reopening criteria page.
-    ignore:
-      - dependency-name: gradle-wrapper
-        versions: ["[9.0.0,10.0.0)"]
     groups:
       android-minor-patches:
         update-types: [minor, patch]

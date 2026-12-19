@@ -22,6 +22,8 @@ to know.
   review only when the scientific or cultivar name changes, no longer after editing common names or
   other details. Links that were outdated for a harmless reason are repaired automatically, and
   **Needs review** opens with the name already searched. No migration.
+- **Android app on Capacitor 9:** the app now needs Android 8.0 or later; phones with Android 7 keep the
+  last version that installs. The connection to a server on the home network is unchanged.
 - **Dependency refresh:** updated frontend, backend, mobile, release-tooling and CI dependencies
   (Dependabot #287, #281, #264, #276, #273, #272, #268, #269, #267 and #265) and regenerated the
   lockfiles. The frontend runtime stays on the stable nginx line at
@@ -31,12 +33,13 @@ to know.
   keepalive segmentation fault (CVE-2026-141128), an `underscores_in_headers` proxy buffer overflow
   (CVE-2026-141132), `$document_root` variable uninitialized-memory disclosure (CVE-2026-141133),
   an HTTP/3 OCSP stapling use-after-free (CVE-2026-141135), and a crafted-MP4 buffer overflow
-  (CVE-2026-141138). Mobile updates `@capacitor/android` and `@capacitor/cli` to 8.7.1, exceeding
+  (CVE-2026-141138). Before the move to Capacitor 9 described above, mobile updated
+  `@capacitor/android` and `@capacitor/cli` to 8.7.1, exceeding
   #276's 8.6.3 and outside GHSA-7h4g-wwcm-g79w's vulnerable `@capacitor/android` range
   `8.4.0–<8.7.0`; this advisory covers cross-origin frame bridge/cookie/media access on iOS and
   cookie writes/media capture on Android, and is not a claim that Florabase was exploitable. Node
   stays 24.19.0; no migration is required and no operator-visible behavior change is expected.
-  Evaluated Node 26, mobile TypeScript 7 and Gradle 9.9.4 proposals were not applied.
+  Evaluated Node 26 and mobile TypeScript 7 proposals were not applied.
 
 ## v0.1.0-beta.14 — 2026-12-19
 
