@@ -2,6 +2,20 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), and milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-19 — README alignment with beta.14 (`docs/readme-alignment`)
+
+- On `docs/readme-alignment` from `origin/main` `672be822` (writer `claude-readme`; docs only, no
+  feature status change). An interim pass before the release-candidate README review (`G-DOCS`).
+- Removed the written Screenshots section (a one-line note under the showcase says the data is
+  invented and some screens have changed). Added **+ Record**, Field capture, Enrichment, the public
+  API, full data export and the Android app. Corrected two stale statements: quick capture is
+  delivered, not post-1.0, and Species distribution is a saved grid, not an on-demand request.
+  Install now comes before development, and the development requirements moved to their section.
+- Open: `docs/assets/readme-showcase.png` dates from 2026-11-22 and shows the old phone navigation;
+  a curated public screenshot set is still wanted before 1.0. `docs/operate/pwa.md` still says that
+  the app stores no collection records on the device, which predates `READ-CACHE-001`.
+- Checks: `make doc-links` and `git diff --check`.
+
 ## 2026-12-19 — Batch beta.14 prep integration (`ci/batch-beta14-prep`)
 
 - Integrated two sources on `origin/main` `814efa88`, in merge order: the beta.14 reliability
