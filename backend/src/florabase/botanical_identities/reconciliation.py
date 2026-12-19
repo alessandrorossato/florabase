@@ -76,6 +76,7 @@ from florabase.taxonomy.source import (
     WfoSource,
     path,
 )
+from florabase.taxonomy.staleness import identity_changed
 
 INFRASPECIFIC_MARKERS = frozenset(
     {"subsp.", "ssp.", "var.", "subvar.", "f.", "forma", "subf.", "convar.", "prol."}
@@ -352,7 +353,7 @@ def _inspect_wfo(
             )
             return assessments, suggestions
 
-        stale = evidence.identity_updated_at != identity.updated_at
+        stale = identity_changed(evidence, identity)
         if live_metadata is not None and (
             evidence.source.checksum != live_metadata.checksum
             or evidence.source.version != live_metadata.version

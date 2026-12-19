@@ -258,14 +258,22 @@ def test_run_sources_order_switches_exclusions_and_failures(
     )
     database = MagicMock()
     database.scalars.return_value = ["skip"]
+    refreshed: list[object] = []
+
+    def refresh(*_args: object, identity_ids: list[object]) -> int:
+        refreshed.extend(identity_ids)
+        raise RuntimeError("refresh failed")
+
+    monkeypatch.setattr(service, "auto_refresh_safe_links", refresh)
     service.run_sources(_context(database), IDENTITY)
+    assert refreshed == [IDENTITY]
     assert recorded == [
         ("one", SourceResult("linked")),
         ("two", SourceResult("failed", "source_failed")),
         ("later", SourceResult("unavailable", "dataset_missing")),
     ]
     assert [source.calls for source in sources] == [1, 1, 0, 0, 0]
-    database.rollback.assert_called_once()
+    assert database.rollback.call_count == 2  # the failing source and the failing refresh
 
 
 def test_switch_and_exclusion_validate_keys() -> None:

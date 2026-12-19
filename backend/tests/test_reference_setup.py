@@ -816,6 +816,42 @@ def test_coordinator_start_does_no_io_and_readiness_checks_run_off_the_event_loo
     reset_runtime_state()
 
 
+@pytest.mark.parametrize("already_ready", [True, False])
+def test_coordinator_runs_the_wfo_ready_hook_once_and_survives_its_failure(
+    tmp_path: Path, already_ready: bool
+) -> None:
+    reset_runtime_state()
+    settings = _settings(tmp_path, references_setup=ReferencesSetupMode.AUTO)
+    if already_ready:
+        _build_valid_wfo(managed_wfo_path(settings.references_state_dir))
+    calls: list[bool] = []
+
+    def hook() -> None:
+        calls.append(managed_wfo_path(settings.references_state_dir).exists())
+        raise RuntimeError("database offline")
+
+    async def worker(key: str, state_dir: Path, _max_seconds: float) -> ProvisionOutcome:
+        if key == "wfo":
+            _build_valid_wfo(managed_wfo_path(state_dir))
+        else:
+            _build_valid_wcvp_v16(managed_wcvp_v16_path(state_dir), with_seal=True)
+        return ProvisionOutcome(status="ready")
+
+    async def run() -> None:
+        coordinator = ReferenceSetupCoordinator(settings, worker_runner=worker, on_wfo_ready=hook)
+        coordinator.start()
+        deadline = time.monotonic() + 5.0
+        while coordinator.is_running and time.monotonic() < deadline:
+            await asyncio.sleep(0.02)
+        assert coordinator.is_running is False
+        await coordinator.stop()
+
+    asyncio.run(run())
+    assert calls == [True]
+    assert get_runtime_status(settings).wcvp_v16.state == "ready"
+    reset_runtime_state()
+
+
 def test_coordinator_checksum_failure_is_not_retried_until_restart(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:

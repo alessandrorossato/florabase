@@ -141,6 +141,7 @@ beforeEach(async () => {
   auth = { ...acquired.auth, sessionExpired };
   window.history.replaceState(null, "", "#/taxonomy");
   vi.mocked(getTree).mockResolvedValue(tree);
+  vi.mocked(searchCandidates).mockResolvedValue([]);
   vi.mocked(getBotanicalIdentity).mockResolvedValue({
     ...unresolved,
     id: unresolvedId,
@@ -406,6 +407,7 @@ test("explicit search, candidate inspection and confirmation preserve literal so
   render(
     <IdentityTaxonomyPanel
       identityId="identity-1"
+      scientificName=""
       updatedAt="2026-10-09T00:00:00Z"
     />,
   );
@@ -455,6 +457,223 @@ test("explicit search, candidate inspection and confirmation preserve literal so
   });
 });
 
+test("an unlinked identity opens with its own name already searched, once", async () => {
+  const user = userEvent.setup();
+  vi.mocked(searchCandidates).mockResolvedValue([
+    { taxon: species, classification: [root, genus, species] },
+  ]);
+  render(
+    <IdentityTaxonomyPanel
+      identityId={identityId}
+      scientificName="Ocimum basilicum"
+      updatedAt="2026-10-09T00:00:00Z"
+      collapseSearch
+    />,
+  );
+  const candidateButton = await screen.findByRole("button", {
+    name: /Ocimum basilicum L\. · species · accepted/,
+  });
+  const field = screen.getByRole("textbox", { name: "Search WFO names" });
+  expect(field).toHaveValue("Ocimum basilicum");
+  expect(searchCandidates).toHaveBeenCalledTimes(1);
+  // Nothing is chosen for the owner, and opening the panel does not move focus.
+  expect(candidateButton).toHaveAttribute("aria-pressed", "false");
+  expect(document.body).toHaveFocus();
+
+  await user.clear(field);
+  await user.type(field, "Ocimum");
+  expect(searchCandidates).toHaveBeenCalledTimes(1);
+  await user.click(
+    screen.getByRole("button", { name: "Search taxonomy source" }),
+  );
+  await waitFor(() => {
+    expect(searchCandidates).toHaveBeenCalledTimes(2);
+  });
+  expect(vi.mocked(searchCandidates).mock.calls[1]?.[1]).toBe("Ocimum");
+});
+
+test("a link that needs review proposes its current taxon for a one-click confirmation", async () => {
+  const user = userEvent.setup();
+  vi.mocked(getIdentityTaxonomy).mockResolvedValue({
+    source_available: true,
+    source_preparing: false,
+    source,
+    link: { ...link, stale: true },
+    related: [],
+  });
+  vi.mocked(searchCandidates).mockResolvedValue([
+    { taxon: genus, classification: [root, genus] },
+    { taxon: species, classification: [root, genus, species] },
+  ]);
+  render(
+    <IdentityTaxonomyPanel
+      identityId={identityId}
+      scientificName="Ocimum basilicum"
+      updatedAt="2026-10-10T00:00:00Z"
+    />,
+  );
+  const confirm = await screen.findByRole("button", {
+    name: "Confirm taxonomy link",
+  });
+  expect(
+    screen.getByRole("heading", { name: "Review exact source taxon" }),
+  ).not.toHaveFocus();
+  expect(
+    screen.queryByText(/Confirmation replaces the current taxonomy/i),
+  ).not.toBeInTheDocument();
+  await user.click(confirm);
+  expect(vi.mocked(confirmLink).mock.calls[0]?.[1]).toMatchObject({
+    source_taxon_id: speciesId,
+    expected_version: "version-1",
+    identity_updated_at: "2026-10-10T00:00:00Z",
+  });
+});
+
+test.each([
+  // The search is a prefix match, so a shorter new name still returns the old taxon.
+  ["Salvia officinalis", [{ taxon: genus, classification: [root, genus] }]],
+  [
+    "Ocimum",
+    [
+      { taxon: genus, classification: [root, genus] },
+      { taxon: species, classification: [root, genus, species] },
+    ],
+  ],
+])(
+  "an identity renamed to %s lists its linked taxon first without selecting it",
+  async (name, results) => {
+    vi.mocked(getIdentityTaxonomy).mockResolvedValue({
+      source_available: true,
+      source_preparing: false,
+      source,
+      link: { ...link, stale: true },
+      related: [],
+    });
+    vi.mocked(searchCandidates).mockResolvedValue(results);
+    render(
+      <IdentityTaxonomyPanel
+        identityId={identityId}
+        scientificName={name}
+        updatedAt="2026-10-10T00:00:00Z"
+      />,
+    );
+    const linked = await screen.findByRole("button", {
+      name: /Ocimum basilicum L\. · species · accepted/,
+    });
+    expect(linked).toHaveAttribute("aria-pressed", "false");
+    const other = screen.getByRole("button", { name: /Ocimum .*genus/ });
+    expect(
+      linked.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Confirm taxonomy link" }),
+    ).not.toBeInTheDocument();
+  },
+);
+
+test("signing in again keeps the owner's choice over the proposed taxon", async () => {
+  const user = userEvent.setup();
+  vi.mocked(getIdentityTaxonomy).mockResolvedValue({
+    source_available: true,
+    source_preparing: false,
+    source,
+    link: { ...link, stale: true },
+    related: [],
+  });
+  vi.mocked(searchCandidates).mockImplementation(() =>
+    Promise.resolve([
+      { taxon: species, classification: [root, genus, species] },
+      { taxon: genus, classification: [root, genus] },
+    ]),
+  );
+  const panel = (value: AuthContextValue) => (
+    <AuthContext.Provider value={value}>
+      <IdentityTaxonomyPanel
+        identityId={identityId}
+        scientificName="Ocimum basilicum"
+        updatedAt="2026-10-10T00:00:00Z"
+      />
+    </AuthContext.Provider>
+  );
+  const view = rtlRender(panel(auth));
+  await user.click(
+    await screen.findByRole("button", { name: /Ocimum .*genus/ }),
+  );
+  view.rerender(panel({ ...auth, state: { status: "restoring" } }));
+  view.rerender(panel(auth));
+  await waitFor(() => {
+    expect(searchCandidates).toHaveBeenCalledTimes(2);
+  });
+  await waitFor(() => {
+    expect(
+      screen.getByRole("button", { name: /Ocimum .*genus/ }),
+    ).toHaveAttribute("aria-pressed", "true");
+  });
+});
+
+test("a rename found while reviewing starts the review again with the new name", async () => {
+  const user = userEvent.setup();
+  window.history.replaceState(
+    null,
+    "",
+    `#/taxonomy?panel=unresolved&identity=${unresolvedId}`,
+  );
+  vi.mocked(searchCandidates).mockResolvedValue([
+    { taxon: species, classification: [root, genus, species] },
+  ]);
+  vi.mocked(confirmLink).mockRejectedValue(new ApiError(409));
+  render(<TaxonomyScreen />);
+  await user.click(
+    await screen.findByRole("button", {
+      name: /Ocimum basilicum L\. · species · accepted/,
+    }),
+  );
+  await user.click(
+    screen.getByRole("button", { name: "Confirm taxonomy link" }),
+  );
+  await screen.findByText(/This identity or source link changed/);
+  vi.mocked(getBotanicalIdentity).mockResolvedValue({
+    ...unresolved,
+    id: unresolvedId,
+    scientific_name: "Salvia officinalis",
+    created_at: "2026-10-09T00:00:00Z",
+    updated_at: "2026-10-11T00:00:00Z",
+  });
+  await user.click(
+    screen.getByRole("button", { name: "Refresh identity and review again" }),
+  );
+  await waitFor(() => {
+    expect(vi.mocked(searchCandidates).mock.lastCall?.[1]).toBe(
+      "Salvia officinalis",
+    );
+  });
+  expect(screen.getByRole("textbox", { name: "Search WFO names" })).toHaveValue(
+    "Salvia officinalis",
+  );
+  expect(
+    screen.queryByRole("button", { name: "Confirm taxonomy link" }),
+  ).not.toBeInTheDocument();
+});
+
+test("a valid link does not trigger a search", async () => {
+  vi.mocked(getIdentityTaxonomy).mockResolvedValue({
+    source_available: true,
+    source_preparing: false,
+    source,
+    link,
+    related: [],
+  });
+  render(
+    <IdentityTaxonomyPanel
+      identityId={identityId}
+      scientificName="Ocimum basilicum"
+      updatedAt="2026-10-09T00:00:00Z"
+    />,
+  );
+  await screen.findByRole("navigation", { name: "Taxonomy classification" });
+  expect(searchCandidates).not.toHaveBeenCalled();
+});
+
 test("confirming the default review identity preserves its inspector while the queue updates", async () => {
   window.history.replaceState(null, "", "#/taxonomy?panel=unresolved");
   vi.mocked(getTree)
@@ -476,10 +695,12 @@ test("confirming the default review identity preserves its inspector while the q
   ]);
   const user = userEvent.setup();
   render(<TaxonomyScreen />);
-  await user.type(
-    await screen.findByRole("textbox", { name: "Search WFO names" }),
-    "Ocimum",
-  );
+  const search = await screen.findByRole("textbox", {
+    name: "Search WFO names",
+  });
+  expect(search).toHaveValue("Unknown sage");
+  await user.clear(search);
+  await user.type(search, "Ocimum");
   await user.click(
     screen.getByRole("button", { name: "Search taxonomy source" }),
   );
@@ -520,6 +741,7 @@ test("breadcrumb and Related in my collection remain read-only", async () => {
   render(
     <IdentityTaxonomyPanel
       identityId="identity-1"
+      scientificName=""
       updatedAt="2026-10-09T00:00:00Z"
       summary
     />,
@@ -550,6 +772,7 @@ test("reloading an unavailable source discards previously inspected candidates",
   render(
     <IdentityTaxonomyPanel
       identityId="identity-1"
+      scientificName=""
       updatedAt="2026-10-09T00:00:00Z"
     />,
   );
@@ -591,6 +814,7 @@ test("source matching rejects a whitespace-only prefix before searching", async 
   render(
     <IdentityTaxonomyPanel
       identityId={identityId}
+      scientificName=""
       updatedAt="2026-10-09T00:00:00Z"
     />,
   );
@@ -626,6 +850,7 @@ test("a 409 refreshes the authoritative identity and requires new candidate revi
   render(
     <IdentityTaxonomyPanel
       identityId={identityId}
+      scientificName=""
       updatedAt="2026-10-09T00:00:00Z"
     />,
   );
