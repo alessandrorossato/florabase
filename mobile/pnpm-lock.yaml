@@ -9,32 +9,32 @@ importers:
   .:
     dependencies:
       '@capacitor/android':
-        specifier: 8.7.1
-        version: 8.7.1(@capacitor/core@8.7.1)
+        specifier: 9.2.0
+        version: 9.2.0(@capacitor/core@9.2.0)
       '@capacitor/app':
         specifier: 8.1.2
-        version: 8.1.2(@capacitor/core@8.7.1)
+        version: 8.1.2(@capacitor/core@9.2.0)
       '@capacitor/core':
-        specifier: 8.7.1
-        version: 8.7.1
+        specifier: 9.2.0
+        version: 9.2.0
       '@capacitor/filesystem':
         specifier: 8.1.6
-        version: 8.1.6(@capacitor/core@8.7.1)
+        version: 8.1.6(@capacitor/core@9.2.0)
       '@capacitor/haptics':
         specifier: 8.0.2
-        version: 8.0.2(@capacitor/core@8.7.1)
+        version: 8.0.2(@capacitor/core@9.2.0)
       '@capacitor/local-notifications':
         specifier: 8.3.1
-        version: 8.3.1(@capacitor/core@8.7.1)
+        version: 8.3.1(@capacitor/core@9.2.0)
       '@capacitor/preferences':
         specifier: 8.0.1
-        version: 8.0.1(@capacitor/core@8.7.1)
+        version: 8.0.1(@capacitor/core@9.2.0)
       '@capacitor/share':
         specifier: 8.0.3
-        version: 8.0.3(@capacitor/core@8.7.1)
+        version: 8.0.3(@capacitor/core@9.2.0)
       '@capacitor/status-bar':
         specifier: 8.0.4
-        version: 8.0.4(@capacitor/core@8.7.1)
+        version: 8.0.4(@capacitor/core@9.2.0)
     devDependencies:
       '@capacitor/cli':
         specifier: 8.7.1
@@ -45,10 +45,10 @@ importers:
 
 packages:
 
-  '@capacitor/android@8.7.1':
-    resolution: {integrity: sha512-SAEjhi2IbjTKpGKi/D2NPJViJnqtPsdo23kTotOHH4kLbxlrt5tyDyaItmsvodhLbbWScrx6dvIRHsIl7rpvwA==}
+  '@capacitor/android@9.2.0':
+    resolution: {integrity: sha512-vhBUIK8FPp2fMJdCUMoaEKw6Rc775360Jvyn8rUaY8HlB+sEdToPu1WHThWjivF4Xne7MkQigsMoQU+cZD+53w==}
     peerDependencies:
-      '@capacitor/core': ^8.7.0
+      '@capacitor/core': ^9.2.0
 
   '@capacitor/app@8.1.2':
     resolution: {integrity: sha512-uKBlsrXH0IdvUn69e/KKYbZ32A06pcrUdG8LWuZ/6y33YMXZXLEEdNSwl+jKS/SrsTWqnePs8EqSWaiQM3mUGA==}
@@ -60,8 +60,8 @@ packages:
     engines: {node: '>=22.0.0'}
     hasBin: true
 
-  '@capacitor/core@8.7.1':
-    resolution: {integrity: sha512-ysrJo4CG4ympkKotvSWLR1y/mDdJArUcIApVQcULGHWAc06fWwXK66kSFght9q/6Nmcdfr8yTzVn/tu2U9iMZQ==}
+  '@capacitor/core@9.2.0':
+    resolution: {integrity: sha512-9vQsUqeDrHHhfZPcqbgcg2X/0QEy3rzIlt6UxL2ozgSnET3ELJBDxJedMl9bHyfeCrOnEmdYBLDyuGPgEVUiWA==}
 
   '@capacitor/filesystem@8.1.6':
     resolution: {integrity: sha512-gDSaxJB85Q4Iy0Ot4Qd/i8bCFK+qkT6RDQdr1Mv51UgWvHJQHXw+kzGP8wniBklakOor4Gh/6r4rEEFd0U+6Ww==}
@@ -453,13 +453,13 @@ packages:
 
 snapshots:
 
-  '@capacitor/android@8.7.1(@capacitor/core@8.7.1)':
+  '@capacitor/android@9.2.0(@capacitor/core@9.2.0)':
     dependencies:
-      '@capacitor/core': 8.7.1
+      '@capacitor/core': 9.2.0
 
-  '@capacitor/app@8.1.2(@capacitor/core@8.7.1)':
+  '@capacitor/app@8.1.2(@capacitor/core@9.2.0)':
     dependencies:
-      '@capacitor/core': 8.7.1
+      '@capacitor/core': 9.2.0
 
   '@capacitor/cli@8.7.1':
     dependencies:
@@ -484,34 +484,34 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@capacitor/core@8.7.1':
+  '@capacitor/core@9.2.0':
     dependencies:
       tslib: 2.9.1
 
-  '@capacitor/filesystem@8.1.6(@capacitor/core@8.7.1)':
+  '@capacitor/filesystem@8.1.6(@capacitor/core@9.2.0)':
     dependencies:
-      '@capacitor/core': 8.7.1
+      '@capacitor/core': 9.2.0
       '@capacitor/synapse': 1.0.4
 
-  '@capacitor/haptics@8.0.2(@capacitor/core@8.7.1)':
+  '@capacitor/haptics@8.0.2(@capacitor/core@9.2.0)':
     dependencies:
-      '@capacitor/core': 8.7.1
+      '@capacitor/core': 9.2.0
 
-  '@capacitor/local-notifications@8.3.1(@capacitor/core@8.7.1)':
+  '@capacitor/local-notifications@8.3.1(@capacitor/core@9.2.0)':
     dependencies:
-      '@capacitor/core': 8.7.1
+      '@capacitor/core': 9.2.0
 
-  '@capacitor/preferences@8.0.1(@capacitor/core@8.7.1)':
+  '@capacitor/preferences@8.0.1(@capacitor/core@9.2.0)':
     dependencies:
-      '@capacitor/core': 8.7.1
+      '@capacitor/core': 9.2.0
 
-  '@capacitor/share@8.0.3(@capacitor/core@8.7.1)':
+  '@capacitor/share@8.0.3(@capacitor/core@9.2.0)':
     dependencies:
-      '@capacitor/core': 8.7.1
+      '@capacitor/core': 9.2.0
 
-  '@capacitor/status-bar@8.0.4(@capacitor/core@8.7.1)':
+  '@capacitor/status-bar@8.0.4(@capacitor/core@9.2.0)':
     dependencies:
-      '@capacitor/core': 8.7.1
+      '@capacitor/core': 9.2.0
 
   '@capacitor/synapse@1.0.4': {}
 
