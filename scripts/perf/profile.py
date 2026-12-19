@@ -4,11 +4,12 @@ import cProfile
 import pstats
 from io import StringIO
 
+from sqlalchemy.orm import Session
+
 from florabase.core.config import get_settings
 from florabase.db.session import get_engine
 from florabase.geographic_places.api import list_all
 from florabase.seed_lots.service import list_seed_lots, responses
-from sqlalchemy.orm import Session
 
 settings = get_settings()
 if not settings.database_disposable or not settings.database_url.endswith(

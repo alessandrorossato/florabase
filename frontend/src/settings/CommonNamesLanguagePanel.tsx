@@ -19,9 +19,7 @@ const t = getT(settingsCatalog);
 export function CommonNamesLanguagePanel() {
   const auth = useContext(AuthContext);
   const authorized =
-    auth !== null &&
-    auth.state.status === "authenticated" &&
-    auth.capability.isAuthorized();
+    auth?.state.status === "authenticated" && auth.capability.isAuthorized();
   const token = auth ? activeCsrfToken(auth.state) : null;
   const selectId = useId();
   const [preview, setPreview] = useState<UnlabelledCommonNamesPreview | null>(

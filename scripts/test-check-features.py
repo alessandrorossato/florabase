@@ -285,10 +285,10 @@ class CheckFeaturesTest(unittest.TestCase):
         document = graph(feature("A"))
         header = '"version": 1, "release": "1.0.0", "classes": ' + json.dumps(CLASSES)
         repeated = (
-            '{%s, "membership": {"A": "post-1.0", "A": "post-1.0"}}' % header,
-            '{%s, "membership": {"A": "tooling"}, "membership": {"A": "post-1.0"}}' % header,
+            f'{{{header}, "membership": {{"A": "post-1.0", "A": "post-1.0"}}}}',
+            f'{{{header}, "membership": {{"A": "tooling"}}, "membership": {{"A": "post-1.0"}}}}',
         )
-        for raw, key in zip(repeated, ("A", "membership")):
+        for raw, key in zip(repeated, ("A", "membership"), strict=True):
             with self.subTest(key=key):
                 self.assert_fails(
                     check(document, raw_manifest=raw),

@@ -1,0 +1,71 @@
+{
+  "base": "672be8229fbad040a12486f21c989f41e86dee28",
+  "bootstrap": "672be8229fbad040a12486f21c989f41e86dee28",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-deps-2026-12b2",
+  "reconciliation": {
+    "docs/progress.md": "Add the dependency refresh and README batch integration milestone at the top."
+  },
+  "sources": [
+    {
+      "base": "672be8229fbad040a12486f21c989f41e86dee28",
+      "branch": "fix/deps-2026-12b",
+      "claim": "e1df1eb873c2",
+      "commits": [
+        "18faadc9f8039f202ca5cd0cf361dcd1aa0eb2ee",
+        "335756e1f169219f38addb16e6c1192d73f62549"
+      ],
+      "evidence": [
+        "docs/develop/dependency-maintenance-baseline.md"
+      ],
+      "id": "DEPS-REFRESH-1",
+      "merge": "0680c73feba82f8cbcef5fc0b875e574c4ca5f28",
+      "resolutions": [],
+      "reviewer": "claude-local-review",
+      "tip": "335756e1f169219f38addb16e6c1192d73f62549",
+      "writer": "deepseek-deps-2026-12b"
+    },
+    {
+      "base": "672be8229fbad040a12486f21c989f41e86dee28",
+      "branch": "fix/deps-openapi-2026-12b",
+      "claim": "23a672ac7aea",
+      "commits": [
+        "18faadc9f8039f202ca5cd0cf361dcd1aa0eb2ee",
+        "335756e1f169219f38addb16e6c1192d73f62549",
+        "d64b53aab71dfb38bad8e717da96e89ea4e35ce5"
+      ],
+      "evidence": [
+        "docs/develop/dependency-maintenance-baseline.md"
+      ],
+      "id": "DEPS-OPENAPI-1",
+      "merge": "3ad1c8d00790d1ab95b88607e09fe981e31066ec",
+      "resolutions": [],
+      "reviewer": "claude-cloud-review",
+      "tip": "d64b53aab71dfb38bad8e717da96e89ea4e35ce5",
+      "writer": "claude-deps-openapi"
+    },
+    {
+      "base": "672be8229fbad040a12486f21c989f41e86dee28",
+      "branch": "docs/readme-alignment",
+      "claim": "d1ab93b4f629",
+      "commits": [
+        "d644b2c9c9795b605fee34a240f724eb211a8249",
+        "9595318991c2ce0b35c0b31b4456b4e9cb900a11"
+      ],
+      "evidence": [
+        "docs/operate/pwa.md",
+        "docs/progress.md"
+      ],
+      "id": "README-ALIGNMENT-1",
+      "merge": "a7503ae468a27306be61bd0bc5a4023dfce2c06b",
+      "resolutions": [
+        "docs/progress.md"
+      ],
+      "reviewer": "claude-cloud-review",
+      "tip": "9595318991c2ce0b35c0b31b4456b4e9cb900a11",
+      "writer": "claude-readme"
+    }
+  ],
+  "summary": "Dependency refresh, stable nginx 1.30.9 and README alignment",
+  "version": 1
+}

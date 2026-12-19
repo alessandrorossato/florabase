@@ -197,15 +197,13 @@ export function useProtectedImage({
   }
 
   const matchesLoaded =
-    loaded !== null &&
-    loaded.url === classified.url &&
+    loaded?.url === classified.url &&
     capability !== undefined &&
     loaded.capability === capability &&
     retained;
 
   const matchesFailed =
-    failedState !== null &&
-    failedState.url === classified.url &&
+    failedState?.url === classified.url &&
     capability !== undefined &&
     failedState.capability === capability;
 

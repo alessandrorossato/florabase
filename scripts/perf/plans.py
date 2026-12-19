@@ -2,13 +2,14 @@
 
 import json
 
+from sqlalchemy import event
+from sqlalchemy.orm import Session
+
 from florabase.core.config import get_settings
 from florabase.db.session import get_engine
 from florabase.events.service import list_all_events
 from florabase.geographic_places.service import list_geographic_places
 from florabase.seed_lots.service import list_seed_lots
-from sqlalchemy import event
-from sqlalchemy.orm import Session
 
 settings = get_settings()
 if not settings.database_disposable or not settings.database_url.endswith(
