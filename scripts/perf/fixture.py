@@ -8,6 +8,11 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID
 
+from PIL import Image
+from sqlalchemy import func, select
+from sqlalchemy.engine import make_url
+from sqlalchemy.orm import Session
+
 import florabase.main  # noqa: F401 -- register the existing model graph
 from florabase.attachments.model import Attachment
 from florabase.auth.service import bootstrap_owner
@@ -33,10 +38,6 @@ from florabase.provenance_sites.model import ProvenanceSite
 from florabase.seed_lots.model import SeedLot
 from florabase.sowings.model import GerminationObservation, Sowing
 from florabase.suppliers.model import Supplier
-from PIL import Image
-from sqlalchemy import func, select
-from sqlalchemy.engine import make_url
-from sqlalchemy.orm import Session
 
 STAMP = datetime(2026, 9, 1, tzinfo=UTC)
 

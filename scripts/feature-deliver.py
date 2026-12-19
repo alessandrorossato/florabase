@@ -340,7 +340,7 @@ class Delivery:
             if isinstance(value, dict)
             and str(value.get("state", "")).strip().upper() == "OPEN"
             and str((value.get("head") or {}).get("ref", "")) == branch
-            and str((((value.get("head") or {}).get("repo") or {}).get("full_name", "")))
+            and str(((value.get("head") or {}).get("repo") or {}).get("full_name", ""))
             == REPOSITORY
             and str((value.get("base") or {}).get("ref", "")) == "main"
         ]
@@ -637,7 +637,7 @@ def main() -> None:
         Delivery(Commands()).execute()
     except (DeliveryError, WorkflowError, OSError, KeyError, TypeError, ValueError) as error:
         print(f"feature-deliver: {error}", file=sys.stderr)
-        raise SystemExit(1)
+        raise SystemExit(1) from None
 
 
 if __name__ == "__main__":

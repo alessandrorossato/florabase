@@ -3,8 +3,8 @@
 
 from __future__ import annotations
 
-import importlib.util
 import contextlib
+import importlib.util
 import io
 import json
 import os
@@ -288,8 +288,7 @@ class VerifyHelperTests(unittest.TestCase):
             env=env,
             stdin=stdin,
             text=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            capture_output=True,
         )
 
     def establish_helper_baseline(self) -> None:
@@ -686,13 +685,13 @@ class VerifyHelperTests(unittest.TestCase):
         checked = subprocess.run(
             [sys.executable, str(linked / "scripts/feature-tree-fingerprint.py"), "verify",
              "--branch", "fix/worktree-receipt", "--base", base],
-            cwd=linked, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            cwd=linked, text=True, capture_output=True,
         )
         self.assertEqual(checked.returncode, 0, checked.stderr)
         self.assertEqual(self.shell_output("git", "-C", str(primary), "branch", "--show-current"), "main")
         # Dirty/untracked source after commit must invalidate even direct receipt verification.
         migration.write_text(migration.read_text() + "# changed after verification\n")
-        invalid = subprocess.run(checked.args, cwd=linked, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        invalid = subprocess.run(checked.args, cwd=linked, text=True, capture_output=True)
         self.assertNotEqual(invalid.returncode, 0)
         self.assertIn("working tree differs", invalid.stderr)
         dirty_worktree_check = subprocess.run(
@@ -805,7 +804,7 @@ class DeliveryTests(unittest.TestCase):
             result = subprocess.run(
                 [sys.executable, str(DELIVER_PATH)], cwd=ROOT,
                 env={**os.environ, "PATH": temporary}, text=True,
-                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                capture_output=True,
             )
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("GitHub CLI `gh` is required but was not found in PATH", result.stderr)
@@ -987,7 +986,7 @@ class DeliveryTests(unittest.TestCase):
                 merged = feature_deliver.Delivery.pr_from(
                     json.loads(pr(state="closed", merge="main-sha", merged=True))
                 )
-                delivery.current_pr = lambda _: merged  # type: ignore[method-assign]
+                delivery.current_pr = lambda _, merged=merged: merged  # type: ignore[method-assign]
                 delivery.check_runs = lambda _, checks=checks: checks  # type: ignore[method-assign]
                 with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(
                     feature_deliver.DeliveryError
@@ -1007,8 +1006,8 @@ class DeliveryTests(unittest.TestCase):
         for conclusion in ("failure", "cancelled", "timed_out"):
             delivery = self.delivery()
             pull = feature_deliver.Delivery.pr_from(json.loads(pr()))
-            delivery.current_pr = lambda _: pull  # type: ignore[method-assign]
-            delivery.check_runs = lambda _: {  # type: ignore[method-assign]
+            delivery.current_pr = lambda _, pull=pull: pull  # type: ignore[method-assign]
+            delivery.check_runs = lambda _, conclusion=conclusion: {  # type: ignore[method-assign]
                 name: {"status": "completed", "conclusion": conclusion, "details_url": "url"}
                 for name in feature_deliver.REQUIRED_CHECKS
             }

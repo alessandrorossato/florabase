@@ -240,6 +240,98 @@ deferrals (`sqlalchemy >=2.1,<2.2`, `react`/`react-dom`/`@types/react* >=19.3.0`
   builds succeeded with zero deprecation errors, `pip check` clean, and unchanged `florabase-backend`
   `0.1.0b12` (`AGPL-3.0-or-later`) package metadata and `florabase/*` layout.
 
+## Dependabot sweep 2026-12b
+
+Folded Dependabot PRs #287, #281, #264, #260, #276, #273, #272, #268, #269, #267 and #265 on
+`fix/deps-2026-12b` from `origin/main` `672be822` (v0.1.0-beta.14; no product change, no migration,
+no feature ID). All `.github/dependabot.yml` deferrals remain untouched.
+
+- **Frontend pins (`frontend/package.json`, PR #287):** `@fontsource-variable/instrument-sans`
+  `5.3.0 → 5.3.1`, `@fontsource-variable/newsreader` `5.3.0 → 5.3.1`,
+  `@fontsource-variable/source-sans-3` `5.3.1 → 5.3.2`, `@fontsource-variable/source-serif-4`
+  `5.3.1 → 5.3.2`, `@fontsource/ibm-plex-mono` `5.3.0 → 5.3.2`,
+  `@testing-library/user-event` `14.6.14 → 14.6.15`, `@types/node` `24.19.4 → 24.19.5`, `eslint`
+  `10.16.0 → 10.17.0`, `prettier` `3.10.1 → 3.10.3`, `typescript-eslint` `8.74.0 → 8.76.0`, and
+  `vite` `8.4.1 → 8.4.4`.
+- **Backend pins (`backend/pyproject.toml`, PR #281):** `fastapi` `0.165.0 → 0.168.1`,
+  `psycopg[binary]` `3.3.9 → 3.3.10`, `pydantic-settings` `2.16.3 → 2.16.4`, `sqlalchemy`
+  `2.0.58 → 2.0.59`, `uvicorn` `0.55.0 → 0.57.0`, and `ruff` `0.17.6 → 0.17.7`.
+- **Release lockfile (`release/requirements.txt`, PR #264):** `jsonschema` `4.25.1 → 4.26.0` with
+  refreshed SHA-256 hashes; `scripts/test-release-tools-lock.py` passes.
+- **Mobile pins (`mobile/package.json`, PRs #276, #273 and #272):** `@capacitor/core`
+  `8.6.2 → 8.7.1`, `@capacitor/filesystem` `8.1.5 → 8.1.6`, `@capacitor/android`
+  `8.6.2 → 8.7.1` (exceeding PR #276's `8.6.3` target), and `@capacitor/cli` `8.6.2 → 8.7.1`
+  (staying on 8.x; PR #274's 9.x proposal remains untouched). `@capacitor/android` `8.7.1` leaves
+  the vulnerable range `8.4.0–<8.7.0` of critical advisory GHSA-7h4g-wwcm-g79w, which covers
+  cross-origin frame bridge/cookie/media access on iOS and cookie writes/media capture on Android.
+  8.7.0 also changes Android behaviour so https `allowNavigation` pages get the bridge and media
+  capture in third-party iframes is denied. This app's config sets no `server.url` or
+  `allowNavigation` and its app source embeds no iframes; `LabelScanFlow` requests `getUserMedia`
+  from the main app frame, so those behavioural changes do not alter its flow. No exploitability
+  of Florabase is claimed. `mobile/pnpm-lock.yaml` and `mobile/android/capacitor.settings.gradle`
+  were regenerated with the pinned Node 24.19.0 / pnpm 11.19.0 toolchain and `cap sync android`.
+- **Runtime base (`frontend/Dockerfile` and `release/inputs.json`, PR #260):**
+  `nginx/nginx-unprivileged:1.30.7-alpine3.24-slim` moves to the stable line
+  `1.30.9-alpine3.24-slim@sha256:2f4941bde3c236817a85477f838e0a327cca4f221a20d01bcd49d5b34153636f`
+  (Docker Hub index digest resolved 2026-12-19). Dependabot #260 proposed mainline
+  `1.31.11-alpine3.24-slim`, but the maintainer chose stable `1.30.9` on 2026-12-19; stable 1.30.8
+  and 1.30.9 carry the security fixes for excessive CPU with `ssl_early_data` (CVE-2026-132779),
+  use-after-free while discarding a request body in a subrequest (CVE-2026-137663), TLSv1.3
+  keepalive segfault (CVE-2026-141128), `underscores_in_headers` proxy buffer overflow
+  (CVE-2026-141132), `$document_root` variable uninitialized-memory disclosure (CVE-2026-141133),
+  HTTP/3 OCSP stapling use-after-free (CVE-2026-141135), and crafted-MP4 buffer overflow
+  (CVE-2026-141138). This is not a claim that Florabase was exploitable. The existing `apk` pins
+  resolve unchanged on the new Alpine 3.24.4 base (BusyBox, `ssl_client` and `zlib` upgrade inside
+  the base); no Dockerfile `apk` pin changes were required.
+- **GitHub Actions (PRs #268, #269, #267 and #265):** `actions/checkout` v7.0.1
+  (`3d3c42e5aac5ba805825da76410c181273ba90b1`), `actions/setup-node` v7.2.0
+  (`8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`), `actions/setup-java` v6.3.0
+  (`d1374f8ac74474200d16ef8ecee22c7ae7a51880`) and `actions/attest-build-provenance` v3.0.0
+  (`977bb373ede98d70efdf65b84cb5f73e068dcc2a`), each by full SHA with a version comment. Release
+  notes showed no required input changes: checkout v7's fork `pull_request_target`/`workflow_run`
+  safety change does not affect these workflows, setup-node v7 keeps its inputs, setup-java v6.3.0
+  makes its Java problem matcher opt-in (these workflows do not consume compiler annotations), and
+  attest-build-provenance v3 moves to the Node 24 runtime with unchanged inputs.
+  `scripts/test-beta-images.py` only updated the asserted `checkout` SHA.
+- **Lock regeneration (`make dependency-update`):** regenerated `backend/requirements.lock` and
+  `backend/requirements-dev.lock` (`pip-compile` with hashes) and `frontend/pnpm-lock.yaml` with the
+  pinned pnpm 11.19.0 toolchain; `release/requirements.txt` and `mobile/pnpm-lock.yaml` were refreshed
+  with the locked Node 24 / pnpm 11.19.0 chain. Backend transitive versions did not move
+  (`starlette==1.6.0`, `anyio==4.14.2`, `httpcore==1.0.9`, `h11==0.16.0` unchanged).
+- **Changelog review (`FastAPI`, `Starlette`, `SQLAlchemy`, `Uvicorn`, `psycopg`,
+  `pydantic-settings`):** FastAPI 0.166–0.168.1 only adds optional lifespan/`Annotated`/
+  context-manager dependencies and documentation; Starlette is unchanged; SQLAlchemy 2.0.59 fixes
+  ORM DML/`synchronize_session`/`WHERE NULL` edge cases; psycopg 3.3.10 fixes binary COPY, range,
+  JSON, segfault and concurrency issues; pydantic-settings 2.16.4 hardens `secrets_dir`, CLI and GCP
+  secret handling; Uvicorn 0.56/0.57 adds opt-in `--limit-connection-max-age` and
+  `--timeout-lame-duck` with existing defaults and production flags unchanged. No request
+  body/form-limit, upload, lifespan or async-session behavior change affects Florabase; no route
+  overrides are required.
+- **Lint updates:** ESLint 10.17.0 / typescript-eslint 8.76.0 findings were fixed with optional
+  chaining in `frontend/src/photos/useProtectedImage.ts` and
+  `frontend/src/settings/CommonNamesLanguagePanel.tsx` (no disables). Ruff 0.17.7 passed on backend;
+  its new findings across `scripts/` (import order, `capture_output`, exception chaining,
+  `zip(strict=...)`, f-string manifest fixtures and loop-bound lambdas) were fixed in
+  `scripts/feature-deliver.py`, `scripts/perf/{fixture,plans,profile}.py`,
+  `scripts/test-check-features.py`, `scripts/test-feature-workflow.py` and
+  `scripts/test-preview-workflow.py`.
+- **Dropped (PR #262):** Node 26.15.0 is not adopted; the one-line runtime base bump failed with
+  `corepack: not found` (exit 127) because Node 26 drops bundled Corepack. A temporary
+  `npm install --global corepack@0.35.0` workaround built the image but would introduce an unpinned
+  bootstrap and the repository Node contract remains `>=24 <25` with `@types/node` 24.x; keep
+  Node 24.19.0 in `frontend/Dockerfile` and `release/inputs.json`.
+- **Evaluated only (PR #270):** TypeScript 7.0.2 in `/mobile` was not applied. `tsc --noEmit` and
+  `cap sync android` pass under Node 24.19.0 with `@capacitor/cli` 8.6.2 (Capacitor's TS7 fallback),
+  but `cap config` fails under the repository host's Node 22.22.1 with `ERR_NO_TYPESCRIPT` and
+  TypeScript 7 removes the JavaScript compiler API. Defer to a coordinated TypeScript 7 toolchain
+  increment that aligns `frontend`, host Node 24 enforcement and CI.
+- **Evaluated only (PR #282):** Gradle 9.9.4 in `/mobile/android` was not applied. The module uses
+  Android Gradle Plugin 8.13.0 (minimum Gradle 8.13); Gradle 9.9.4 is tested with AGP 9.0 through
+  9.5.0-alpha10 and is incompatible with AGP 8.13 (upstream issue #38073). Keep Gradle 8.14.3 until
+  an AGP 9 migration is planned.
+- **Untouched:** PR #274 (`@capacitor/cli` 9.x) and PR #263 (PostgreSQL base digest) remain open for
+  separate review.
+
 ## Lifecycle and next work
 
 All cleanup uses CI-003 positive ownership. Protected DEV, Review, persistent UAT,
