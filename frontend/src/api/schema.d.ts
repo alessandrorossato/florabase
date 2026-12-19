@@ -5115,7 +5115,10 @@ export interface components {
         };
         /** Body_applySheetImport */
         Body_applySheetImport: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
             /** Options */
             options: string;
@@ -5124,20 +5127,27 @@ export interface components {
         Body_attachFieldCapturePhoto: {
             /** Caption */
             caption?: string | null;
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_createAttachment */
         Body_createAttachment: {
             /**
              * File
+             * Format: binary
              * @description JPEG, PNG, or WebP attachment
              */
             file: string;
         };
         /** Body_inspectSheetImport */
         Body_inspectSheetImport: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
             /** Header Row */
             header_row?: number | null;
@@ -5152,7 +5162,10 @@ export interface components {
         };
         /** Body_previewSheetImport */
         Body_previewSheetImport: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
             /** Options */
             options: string;
@@ -5161,6 +5174,7 @@ export interface components {
         Body_setLocalBotanicalIdentityCoverImage: {
             /**
              * File
+             * Format: binary
              * @description JPEG, PNG, or WebP identity cover
              */
             file: string;
@@ -5173,6 +5187,7 @@ export interface components {
             caption?: string | null;
             /**
              * File
+             * Format: binary
              * @description JPEG, PNG, or WebP collection photo
              */
             file: string;
@@ -5183,14 +5198,20 @@ export interface components {
         };
         /** Body_uploadFieldCaptureDraftPhoto */
         Body_uploadFieldCaptureDraftPhoto: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_uploadMediaAsset */
         Body_uploadMediaAsset: {
             /** Attribution */
             attribution?: string | null;
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
             /** Licence Label */
             licence_label?: string | null;
