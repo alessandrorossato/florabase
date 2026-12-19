@@ -2,6 +2,18 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), and milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-19 — Batch beta.14 prep integration (`ci/batch-beta14-prep`)
+
+- Integrated two sources on `origin/main` `814efa88`, in merge order: the beta.14 reliability
+  fixes (`fix/beta-14-reliability` `babbd8b1`, batch label `BETA-14-RELIABILITY-1`, not a backlog
+  identifier) and the release preparation (`docs/release-beta-14` `00fd3358`, batch label
+  `RELEASE-BETA-14`). Both had an independent read-only review (PASS); the release preparation
+  then gained the reliability fixes' CHANGELOG lines and progress milestone, as the review asked.
+- No migration, no API change, no new dependency, no feature status change. PostgreSQL
+  `18.6-alpine-florabase.8` keeps its re-pinned identity (index `sha256:9147dd52…`), still
+  unpublished; tag, protected publication and beta.14 publication evidence remain operator actions.
+- Manifest: [batch-beta14-prep.json](release/evidence/batches/batch-beta14-prep.json).
+
 ## 2026-12-19 — v0.1.0-beta.14 release preparation
 
 - On `docs/release-beta-14` from `origin/main` `814efa88` (writer `claude-release-beta14`; no product

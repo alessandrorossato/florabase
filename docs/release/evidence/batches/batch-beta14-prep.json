@@ -1,0 +1,52 @@
+{
+  "base": "814efa88f59b0ff10ff2a122bab8574043f23406",
+  "bootstrap": "814efa88f59b0ff10ff2a122bab8574043f23406",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-beta14-prep",
+  "reconciliation": {
+    "docs/progress.md": "Add the batch beta.14 prep integration milestone at the top."
+  },
+  "sources": [
+    {
+      "base": "814efa88f59b0ff10ff2a122bab8574043f23406",
+      "branch": "fix/beta-14-reliability",
+      "claim": "7c0b5a4f33b5",
+      "commits": [
+        "9da672e04846ffb97152857a06885aea24c2a7f7",
+        "babbd8b19fb35a98c92e10583ef901b9b71b309f"
+      ],
+      "evidence": [
+        "docs/security/beta-distribution-001/postgresql-image.md",
+        "docs/security/beta-distribution-001/release-publication-preflight.md"
+      ],
+      "id": "BETA-14-RELIABILITY-1",
+      "merge": "7c6ac53735ad1427e14ec04ff47ce1fc1cc108cf",
+      "resolutions": [],
+      "reviewer": "claude-cloud-review",
+      "tip": "babbd8b19fb35a98c92e10583ef901b9b71b309f",
+      "writer": "claude-beta14-fixes"
+    },
+    {
+      "base": "814efa88f59b0ff10ff2a122bab8574043f23406",
+      "branch": "docs/release-beta-14",
+      "claim": "e63d0bf6b437",
+      "commits": [
+        "efda808a0b1c7396dcad90fdac04bfef7c007bae",
+        "24ebfd4eba01dadf44fe88ba105fa6dcfefa7634",
+        "00fd3358bed8ad3b90b10c91e57f2daffae1ce0f"
+      ],
+      "evidence": [
+        "docs/release/evidence/beta-13-publication.md",
+        "docs/progress.md"
+      ],
+      "id": "RELEASE-BETA-14",
+      "merge": "92884c089ff1172629c1a15fda316cf7eea764d0",
+      "resolutions": [],
+      "reviewer": "claude-cloud-review",
+      "tip": "00fd3358bed8ad3b90b10c91e57f2daffae1ce0f",
+      "writer": "claude-release-beta14"
+    }
+  ],
+  "summary": "Release preparation for v0.1.0-beta.14 and reliability fixes",
+  "version": 1
+}
