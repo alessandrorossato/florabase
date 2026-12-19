@@ -9,6 +9,10 @@ to know.
 
 ### Changed
 
+- **Taxonomy links stay valid (`TAXONOMY-005`):** a confirmed World Flora Online link asks for a new
+  review only when the scientific or cultivar name changes, no longer after editing common names or
+  other details. Links that were outdated for a harmless reason are repaired automatically, and
+  **Needs review** opens with the name already searched. No migration.
 - **Dependency refresh:** updated frontend, backend, mobile, release-tooling and CI dependencies
   (Dependabot #287, #281, #264, #276, #273, #272, #268, #269, #267 and #265) and regenerated the
   lockfiles. The frontend runtime stays on the stable nginx line at

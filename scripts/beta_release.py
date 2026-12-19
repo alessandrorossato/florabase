@@ -32,6 +32,7 @@ RELEASE_VERSION = re.compile(
 RELEASE_TAG = re.compile(rf"v({RELEASE_VERSION.pattern})")
 BETA_RELEASE_TAG = re.compile(r"v(0\.1\.0-beta\.([1-9][0-9]*))")
 UPGRADE_FROM_FILE = "backend/alembic/release-upgrade-from.json"
+PUBLIC_API_SNAPSHOT = "backend/tests/fixtures/openapi-public-v1.json"
 SOURCE = "https://github.com/alessandrorossato/florabase"
 POSTGRES_REPOSITORY = "ghcr.io/alessandrorossato/florabase-postgres"
 UPSTREAM_POSTGRES = "docker.io/library/postgres"
@@ -217,6 +218,17 @@ def _replace_pyproject_version(text: str, version: str) -> str:
     return updated
 
 
+def _replace_snapshot_version(text: str, version: str) -> str:
+    """Replace only info.version in the stable API snapshot, keeping every other byte."""
+    matches = list(
+        re.finditer(r'^  "info": \{\n(?:    .*\n)*?    "version": "([^"\n]+)"', text, re.M)
+    )
+    if len(matches) != 1:
+        raise ValueError(f"expected exactly 1 info.version in {PUBLIC_API_SNAPSHOT}")
+    start, end = matches[0].span(1)
+    return text[:start] + version + text[end:]
+
+
 def set_version(
     root: Path,
     version: str,
@@ -224,7 +236,9 @@ def set_version(
     allow_downgrade: bool = False,
     write_upgrade_from: bool = False,
 ) -> dict[str, Any]:
-    """Synchronize the release version across the 7 version-bearing files (idempotent).
+    """Synchronize the release version across the 8 version-bearing files (idempotent).
+
+    The stable API snapshot gets only its ``info.version`` string replaced, byte for byte.
 
     Never touches backend/openapi.json (regenerated via `make api-generate`) or any unrelated file.
     Prints/returns the expected backend/alembic/release-upgrade-from.json content and writes it
@@ -286,6 +300,13 @@ def set_version(
         planned.append(
             (df_rel, re.sub(r"^ARG VERSION=.*$", f"ARG VERSION={version}", df_text, flags=re.M))
         )
+
+    planned.append(
+        (
+            PUBLIC_API_SNAPSHOT,
+            _replace_snapshot_version((root / PUBLIC_API_SNAPSHOT).read_text(), version),
+        )
+    )
 
     upgrade_from_info: dict[str, str] | None = None
     upgrade_from_note: str | None = None

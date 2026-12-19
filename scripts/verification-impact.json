@@ -715,6 +715,7 @@
         "backend/tests/test_reference_index.py",
         "backend/tests/test_taxonomy.py",
         "backend/tests/test_taxonomy_api.py",
+        "backend/tests/test_taxonomy_auto_refresh_unit.py",
         "backend/tests/test_taxonomy_recheck_unit.py",
         "backend/tests/test_taxonomy_service.py"
       ],
@@ -722,6 +723,7 @@
         "backend/tests/integration/test_botanical_matching_readonly.py",
         "backend/tests/integration/test_reference_catalog_integration.py",
         "backend/tests/integration/test_taxonomy.py",
+        "backend/tests/integration/test_taxonomy_auto_refresh.py",
         "backend/tests/integration/test_taxonomy_migration.py",
         "backend/tests/integration/test_taxonomy_recheck_integration.py"
       ],

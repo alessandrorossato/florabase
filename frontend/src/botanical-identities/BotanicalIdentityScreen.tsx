@@ -1661,6 +1661,7 @@ function IdentityDetails({
                 <IdentityTaxonomyPanel
                   key={`${identity.id}:${identity.updated_at}:${String(taxonomyAttempt)}`}
                   identityId={identity.id}
+                  scientificName={identity.scientific_name}
                   updatedAt={identity.updated_at}
                   collapseSearch
                   onRecheck={() => {

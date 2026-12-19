@@ -3,7 +3,7 @@
 import asyncio
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from unittest.mock import patch
 
 import httpx
@@ -225,7 +225,8 @@ def test_recheck_all_outcomes_apply_and_never_invariants(
                 session, id_ok.id, "2001", wcvp_src.metadata().checksum, wcvp_src
             )
 
-            # 2. refresh (stale catalog_selection link; preserves catalog_selection method - Q2)
+            # 2. refresh (other-release catalog_selection link; preserves the method - Q2). The
+            # common-name edit alone no longer outdates it (TAXONOMY-005).
             id_refresh = create_botanical_identity(
                 session,
                 BotanicalIdentityCreate(
@@ -247,6 +248,14 @@ def test_recheck_all_outcomes_apply_and_never_invariants(
             )
             id_refresh.common_name = "Updated common"
             id_refresh.updated_at = id_refresh.updated_at + timedelta(seconds=5)
+            refresh_link = session.get(WfoLink, id_refresh.id)
+            assert refresh_link is not None
+            other_release = {**refresh_link.evidence}
+            other_release["source"] = {
+                **cast(dict[str, object], other_release["source"]),
+                "checksum": "0" * 64,
+            }
+            refresh_link.evidence = other_release
             session.flush()
 
             # 3. link (unlinked exact accepted match; will trigger WCVP follow-up count - Q3)

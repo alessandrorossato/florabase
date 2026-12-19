@@ -192,7 +192,11 @@ def test_tree_marks_stale_and_source_unavailable_links_unresolved(source: WfoSou
     record = identity()
     database = Database([projection_row(record)])
     old_link = linked(record, source)
-    old_link.evidence = {**old_link.evidence, "identity_updated_at": "2026-10-08T00:00:00Z"}
+    old_link.evidence = {
+        **old_link.evidence,
+        "identity_updated_at": "2026-10-08T00:00:00Z",
+        "identity_scientific_name": "Genus previous",
+    }
     database.links = [old_link]
     stale = service.tree(as_session(database), source)
     assert (
@@ -353,3 +357,49 @@ def test_identity_taxonomy_flags_source_placement_changed_after_confirmation(
 
     assert result.source_available
     assert result.message == "Source placement differs from confirmed evidence; review the link."
+
+
+@pytest.mark.parametrize(
+    ("change", "stale"),
+    [
+        ({"common_name": "Basil"}, False),
+        ({"scientific_name": "  genus   SPECIES "}, False),
+        ({"scientific_name": "Genus second"}, True),
+        ({"cultivar_name": "Red"}, True),
+    ],
+)
+def test_confirmed_link_is_stale_only_after_a_name_change(
+    source: WfoSource, change: dict[str, str], stale: bool
+) -> None:
+    record = identity()
+    database = Database()
+    database.identity = record
+    service.confirm(
+        as_session(database),
+        record.id,
+        TaxonomyLinkWrite(
+            source_taxon_id=SPECIES,
+            checksum=META.checksum,
+            expected_version=None,
+            identity_updated_at=record.updated_at,
+        ),
+        source,
+    )
+    for field, value in change.items():
+        setattr(record, field, value)
+    record.updated_at = datetime(2026, 11, 1, tzinfo=UTC)
+    assert service.link_response(database.links[0], record).stale is stale
+
+
+def test_evidence_without_name_snapshot_falls_back_to_the_linked_name(source: WfoSource) -> None:
+    record = identity()
+    legacy = linked(record, source)
+    assert "identity_scientific_name" not in {k for k, v in legacy.evidence.items() if v}
+    record.updated_at = datetime(2026, 11, 1, tzinfo=UTC)
+    assert not service.link_response(legacy, record).stale
+    record.scientific_name = "Genus second"
+    assert service.link_response(legacy, record).stale
+
+    # A link confirmed on purpose under another name stays valid while nothing is edited.
+    other = identity("Local name")
+    assert not service.link_response(linked(other, source), other).stale

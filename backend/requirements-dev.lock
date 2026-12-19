@@ -140,7 +140,7 @@ typing-inspection==0.4.4
     #   fastapi
     #   pydantic
     #   pydantic-settings
-uvicorn==0.57.0
+uvicorn==0.58.0
     # via florabase-backend (pyproject.toml)
 wheel==0.48.0
     # via pip-tools
