@@ -2,6 +2,39 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), and milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-19 — Batch beta.15 A (`ci/batch-beta15-a`)
+
+- Integrated five sources on `origin/main` `840c862b`, in merge order: `TAXONOMY-005`
+  (`feat/taxonomy-005` `01eb3d1f`), the beta.14 publication record (`docs/beta-14-publication`
+  `1d8a6268`, batch label `BETA-14-RECORD-1`), the `set-version` fix
+  (`fix/set-version-public-snapshot` `cda8f5de`, label `SET-VERSION-SNAPSHOT-1`), the Dependabot
+  deferrals (`ci/dependabot-deferrals` `598c55b4`, label `DEPENDABOT-DEFERRALS-1`) and Uvicorn
+  0.58.0 (`fix/uvicorn-0-58` `4c72b2a1`, label `UVICORN-58-1`, Dependabot #291). The labels are not
+  backlog identifiers. No migration.
+- Manifest: [batch-beta15-a.json](release/evidence/batches/batch-beta15-a.json).
+
+## 2026-12-19 — Taxonomy links stay valid (`TAXONOMY-005`)
+
+- A confirmed WFO link is stale only when the scientific or cultivar name changes; links outdated for
+  a harmless reason are refreshed automatically without editing the identity, and the review panel
+  opens with its proposals ([collection taxonomy](features/explore/collection-taxonomy.md)). Status
+  `implemented`; proposed release class `best-effort`.
+- Independent review asked for changes twice (the refresh filled authorship and so outdated WCVP
+  links; the panel could preselect the old taxon after a rename) and then passed at `c8af14a9`.
+  `01eb3d1f` only adapts a test coordinator and one sentence.
+- Checks: backend unit suite, targeted PostgreSQL tests, golden SMOKE dataset (before the review
+  fixes), taxonomy and identity frontend tests, `make api-check`, `make doc-links`. The whole
+  integration suite on a trial merge at `db056992` had 1,047 passed and 2 failed, both from that test
+  coordinator, which now passes.
+- Open: WCVP links still become stale after any identity edit, because their snapshot includes
+  `updated_at`.
+
+## 2026-12-19 — `set-version` covers the public API snapshot (`fix/set-version-public-snapshot`)
+
+- `make release-set-version` also updates `info.version` in the public OpenAPI snapshot, which had to
+  be corrected by hand for beta.14 ([release tooling](release/rel-01-tooling.md)). Checks:
+  `make test-beta-images`, `make workflow-check`, and a scratch run that changed exactly eight files.
+
 ## 2026-12-19 — Bounded Dependabot deferrals (`ci/dependabot-deferrals`)
 
 - On `ci/dependabot-deferrals` from `origin/main` `840c862b` (writer `claude-dependabot`; no product
