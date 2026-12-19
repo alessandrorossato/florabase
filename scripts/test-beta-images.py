@@ -1359,6 +1359,13 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("\nFROM " + pinned["upstream"]["reference"] + "\n", dockerfile)
         self.assertIn("COPY LICENSE /usr/share/licenses/florabase/LICENSE", dockerfile)
         self.assertIn("    && rm /usr/local/bin/gosu \\\n", dockerfile)
+        # Package-script users are dated to SOURCE_DATE_EPOCH, never to the build day.
+        self.assertIn(
+            f"-v fixed={pinned['source_date_epoch'] // 86400} 'NR == FNR {{ before[$1] = 1; next }}"
+            ' !($1 in before) && $3 != "" { $3 = fixed }',
+            dockerfile,
+        )
+        self.assertIn("    && cat /tmp/shadow > /etc/shadow \\\n", dockerfile)
         # The upstream entrypoint (sourced first by docker-ensure-initdb.sh) refuses root too.
         self.assertIn("sed -i '1a florabase-postgres-refuse-root || exit 64'", dockerfile)
         self.assertIn('= "florabase-postgres-refuse-root || exit 64"', dockerfile)
@@ -1369,6 +1376,11 @@ class ReleaseTests(unittest.TestCase):
             dockerfile.replace(pinned["upstream"]["index_digest"], "sha256:" + "f" * 64, 1),
             dockerfile.replace(f'version="{pinned["version"]}"', 'version="other"'),
             dockerfile.replace("FROM ", "ARG BASE\nFROM ", 1),
+            # The shadow date must stay bound to the pinned SOURCE_DATE_EPOCH day.
+            dockerfile.replace(
+                f"-v fixed={pinned['source_date_epoch'] // 86400} ",
+                f"-v fixed={pinned['source_date_epoch'] // 86400 + 1} ",
+            ),
         ):
             with tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary)
