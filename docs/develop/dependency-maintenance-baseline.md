@@ -353,6 +353,8 @@ no feature ID). All `.github/dependabot.yml` deferrals remain untouched.
   an AGP 9 migration is planned.
 - **Untouched:** PR #274 (`@capacitor/cli` 9.x) and PR #263 (PostgreSQL base digest) remain open for
   separate review.
+- **Later the same day (PR #291):** `uvicorn` `0.57.0 → 0.58.0` with both backend lockfiles. Its only
+  behaviour change prefers `zttp` and `zuvloop` when they are installed; Florabase installs neither.
 
 ## Lifecycle and next work
 
