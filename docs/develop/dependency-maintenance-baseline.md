@@ -115,6 +115,23 @@ exceptions, followed by canonical FULL verification and protected CI.
 Node 26 types remain inappropriate for the Node 24 runtime contract.
 @types/node stays 24.13.3. Reconsider only with an explicit runtime/platform upgrade.
 
+### Deferred major versions
+
+These majors cannot be adopted yet, so Dependabot does not open a pull request for them. Each
+ignore covers only the major that was reviewed: the next one (Node 27, TypeScript 8, Gradle 10) is
+proposed again and reopens the question. Nothing else is hidden: updates within the current major
+are still proposed.
+
+| Dependency | Now | Ignored | Why | Reopen when |
+| --- | --- | --- | --- | --- |
+| Node (`frontend/Dockerfile`) | 24 | 25 and 26 | Node 26 no longer ships Corepack, so the image build fails (#262) | pnpm is installed and pinned without Corepack, or Node 24 approaches its end of life |
+| TypeScript (`/mobile`) | 5.9 | 7.x | `cap config` fails under Node 22 (#270) | The frontend and mobile toolchains move to TypeScript 7 together |
+| Gradle wrapper (`/mobile/android`) | 8.14 | 9.x | Not compatible with Android Gradle Plugin 8.13 (#282) | The Android build moves to Android Gradle Plugin 9, checked with the Capacitor 9 upgrade (#274, #290) |
+
+**Review this table, and the deferrals above it, when preparing each release.** An `ignore` with
+`versions` also hides a security update inside the ignored range, so check the advisories of the
+version in use at the same time.
+
 ## Dependabot defer policy
 
 [`.github/dependabot.yml`](../../.github/dependabot.yml) now encodes the approved deferrals per

@@ -2,6 +2,16 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), and milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-19 — Bounded Dependabot deferrals (`ci/dependabot-deferrals`)
+
+- On `ci/dependabot-deferrals` from `origin/main` `840c862b` (writer `claude-dependabot`; no product
+  change). Dependabot stops proposing Node 25/26, mobile TypeScript 7 and Gradle 9, which the
+  2026-12-19 sweep could not adopt. The ranges are bounded, so the next major is proposed again.
+- The [deferred major versions](develop/dependency-maintenance-baseline.md#deferred-major-versions)
+  table gives each reason and reopening condition, for review at each release preparation.
+  `scripts/test-dependabot-policy.mjs` fails if a pin moves and its rule stays.
+- Checks: `make workflow-check`, `make doc-links`, `git diff --check`.
+
 ## 2026-12-19 — Batch dependency refresh and README alignment (`ci/batch-deps-2026-12b2`)
 
 - Integrated three sources on `origin/main` `672be822`, in merge order: the dependency refresh
