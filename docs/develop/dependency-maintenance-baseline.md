@@ -125,7 +125,7 @@ are still proposed.
 | Dependency | Now | Ignored | Why | Reopen when |
 | --- | --- | --- | --- | --- |
 | Node (`frontend/Dockerfile`) | 24 | 25 and 26 | Node 26 no longer ships Corepack, so the image build fails (#262) | pnpm is installed and pinned without Corepack, or Node 24 approaches its end of life |
-| TypeScript (`/mobile`) | 5.9 | 7.x | `cap config` fails under Node 22 (#270) | The frontend and mobile toolchains move to TypeScript 7 together |
+| TypeScript (`/mobile`) | 5.9 | 7.x | TypeScript 7 removes the JavaScript compiler API that `cap config` relies on: it failed under Node 22, while `cap sync` passed under Node 24 through Capacitor's fallback (#270) | The frontend and mobile toolchains move to TypeScript 7 together |
 | Gradle wrapper (`/mobile/android`) | 8.14 | 9.x | Not compatible with Android Gradle Plugin 8.13 (#282) | The Android build moves to Android Gradle Plugin 9, checked with the Capacitor 9 upgrade (#274, #290) |
 
 **Review this table, and the deferrals above it, when preparing each release.** An `ignore` with
