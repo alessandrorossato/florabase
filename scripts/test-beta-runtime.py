@@ -612,8 +612,14 @@ class MobileReleaseContract(unittest.TestCase):
         self.assertIn("@capacitor/local-notifications", mobile_deps)
         self.assertIn("@capacitor/share", mobile_deps)
         # MOBILE-UX-001: status bar theme sync and light haptics (MIT, no Google Play Services).
-        self.assertEqual(mobile_deps.get("@capacitor/status-bar"), "8.0.4")
-        self.assertEqual(mobile_deps.get("@capacitor/haptics"), "8.0.2")
+        self.assertEqual(mobile_deps.get("@capacitor/status-bar"), "9.0.2")
+        self.assertEqual(mobile_deps.get("@capacitor/haptics"), "9.0.0")
+
+        # Target 37 makes Android 17 block a LAN server without ACCESS_LOCAL_NETWORK
+        # (docs/operate/mobile.md): raise it only together with a permission request.
+        variables = (ROOT / "mobile/android/variables.gradle").read_text()
+        self.assertIn("minSdkVersion = 26\n", variables)
+        self.assertIn("targetSdkVersion = 36\n", variables)
 
     def test_mobile_local_notifications_contract(self) -> None:
         capacitor_config = (ROOT / "mobile/capacitor.config.ts").read_text()
@@ -1042,8 +1048,10 @@ class MobileReleaseContract(unittest.TestCase):
         assert mobile_sync_match is not None
         mobile_sync_recipe = mobile_sync_match.group(1)
         self.assertNotIn("pnpm --dir", mobile_sync_recipe)
+        self.assertIn("cd mobile && pnpm install --frozen-lockfile\n", mobile_sync_recipe)
+        # The Capacitor 9 CLI needs Node 24, which the frontend container pins.
         self.assertIn(
-            "cd mobile && pnpm install --frozen-lockfile && pnpm exec cap sync android",
+            "-w /repo/mobile frontend node node_modules/@capacitor/cli/bin/capacitor sync android",
             mobile_sync_recipe,
         )
         # The runner drops build-tools newer than the declared 36.0.0 before the tag's release script.

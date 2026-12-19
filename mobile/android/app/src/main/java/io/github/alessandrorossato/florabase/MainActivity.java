@@ -33,6 +33,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(QrScannerPlugin.class);
         registerPlugin(IncomingSharePlugin.class);
         super.onCreate(savedInstanceState);
+        // No EdgeToEdge.enable() (Capacitor 9 template): Android 15+ is edge-to-edge anyway, and on
+        // older versions it would hide the status bar colour set from the app (systemBars.ts).
 
         // Debug builds only: permit mixed-content fetch() from the bundled https://localhost
         // WebView to local HTTP dev servers (e.g. http://10.0.2.2:5173). Release builds always
