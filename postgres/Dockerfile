@@ -15,8 +15,18 @@ COPY LICENSE /usr/share/licenses/florabase/LICENSE
 # root on its second line. docker-ensure-initdb.sh (and its docker-enforce-initdb.sh link) source
 # it first, so every entry point, including an overridden --entrypoint, refuses root before
 # touching disk.
-RUN apk add --no-cache zlib=1.4-r0 krb5-libs=1.22.4-r0 libxslt=1.1.43-r4 libxml2=2.13.9-r5 libssl3=3.5.10-r0 libcrypto3=3.5.10-r0 busybox=1.37.0-r35 busybox-binsh=1.37.0-r35 ssl_client=1.37.0-r35 \
+# Package scripts that add users (busybox adds klogd) write the build day into the
+# last-password-change field of /etc/shadow, which would tie the image identity to the UTC day
+# of the build. Every entry that apk adds gets 20398 instead, the day of SOURCE_DATE_EPOCH in
+# release/inputs.json (scripts/beta_release.py checks the value). New entries are found by
+# comparing with a copy taken before apk runs, so no clock is involved, and the file is rewritten
+# in place so its owner and mode stay unchanged.
+RUN cp /etc/shadow /tmp/shadow.before \
+    && apk add --no-cache zlib=1.4-r0 krb5-libs=1.22.4-r0 libxslt=1.1.43-r4 libxml2=2.13.9-r5 libssl3=3.5.10-r0 libcrypto3=3.5.10-r0 busybox=1.37.0-r35 busybox-binsh=1.37.0-r35 ssl_client=1.37.0-r35 \
     && rm -f /var/log/apk.log \
+    && awk -F: -v OFS=: -v fixed=20398 'NR == FNR { before[$1] = 1; next } !($1 in before) && $3 != "" { $3 = fixed } { print }' /tmp/shadow.before /etc/shadow > /tmp/shadow \
+    && cat /tmp/shadow > /etc/shadow \
+    && rm /tmp/shadow /tmp/shadow.before \
     && rm /usr/local/bin/gosu \
     && sed -i '1a florabase-postgres-refuse-root || exit 64' /usr/local/bin/docker-entrypoint.sh \
     && test "$(sed -n 2p /usr/local/bin/docker-entrypoint.sh)" = "florabase-postgres-refuse-root || exit 64" \

@@ -10,9 +10,19 @@ PR #285; Alpine 3.24 had also withdrawn `-r32`. Upstream base digest, the other 
 `gosu` removal, `USER 70:70`, `ENV`, `HEALTHCHECK`, `CMD`, entrypoint guards and
 `source_date_epoch` are unchanged.
 
+- Build-day independence (re-pinned 2026-12-19 before publication, keeping the unpublished `.8`
+  label): BusyBox's install script adds the `klogd` user, and `/etc/shadow` recorded the UTC build
+  day in its last-password-change field, so the first `.8` pin (index `sha256:63049ef7…`, made
+  and reproduced on 2026-12-17) could not be rebuilt on any other day. The `RUN` step now sets
+  that field of every entry `apk` adds to `20398`, the day of `source_date_epoch`, finding new
+  entries by comparison with a copy taken before `apk` runs (no clock involved), and
+  `scripts/beta_release.py` refuses a Dockerfile whose value differs from the pinned epoch.
+  Evidence: builds that force `klogd` to days `21000` and `30000` before the normalisation give
+  the same `RUN` layer (`sha256:71e9bef4…`) as the normal build, and that layer differs from the
+  unnormalised one only in the content of `/etc/shadow` (same entries, owner `0:42`, mode `0640`).
 - Reproducible identity (`beta_release.py postgres-identity`, then `--check` twice, three builds):
-  - index digest: `sha256:63049ef7007db1ea11fd271393a7214179d0d7169e363713a9982dfaf73d551f`
-  - platform digest: `sha256:14d37aadceddb0060efd82fa6e2683ec2f3cd8aa92d4e442fcb4a9b7dfb0decb`
+  - index digest: `sha256:9147dd524165401c8378b196bfa1bfa04cca3dbf9674443a918ee38b8fa6a08e`
+  - platform digest: `sha256:b77e8b99f468fa86934e44cf2431c8a6aff8b2b4f26c11e545fa5cfee6d31a74`
 - Cluster data compatibility: identical PostgreSQL 18.6 binary and `postgres/18/docker` layout.
 
 ## `18.6-alpine-florabase.7` (2026-12-04, BETA-SECURITY-001)
