@@ -256,6 +256,11 @@ no feature ID). All `.github/dependabot.yml` deferrals remain untouched.
 - **Backend pins (`backend/pyproject.toml`, PR #281):** `fastapi` `0.165.0 → 0.168.1`,
   `psycopg[binary]` `3.3.9 → 3.3.10`, `pydantic-settings` `2.16.3 → 2.16.4`, `sqlalchemy`
   `2.0.58 → 2.0.59`, `uvicorn` `0.55.0 → 0.57.0`, and `ruff` `0.17.6 → 0.17.7`.
+- **Generated API contract:** FastAPI `0.168.1` describes uploaded files with `"format": "binary"`
+  next to `contentMediaType`, so `backend/openapi.json` and `frontend/src/api/schema.d.ts` were
+  regenerated. Nine upload request bodies gain that annotation; no path, field or type changes. The
+  source branch's `make check` had passed against a backend quality image still holding FastAPI
+  `0.165.0`; the batch run on the updated image found the drift.
 - **Release lockfile (`release/requirements.txt`, PR #264):** `jsonschema` `4.25.1 → 4.26.0` with
   refreshed SHA-256 hashes; `scripts/test-release-tools-lock.py` passes.
 - **Mobile pins (`mobile/package.json`, PRs #276, #273 and #272):** `@capacitor/core`

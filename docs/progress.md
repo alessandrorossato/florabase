@@ -45,6 +45,10 @@
   Review follow-up gate set on the final tip: `make check`, `make test-integration`,
   `make workflow-check`, `make test-beta-runtime`, `make mobile-android-debug`,
   `make release-preflight-local`, and `git diff --check origin/main...HEAD`.
+- Follow-up on `fix/deps-openapi-2026-12b` (writer `claude-deps-openapi`, on top of `335756e1`):
+  regenerated the OpenAPI artifacts for FastAPI 0.168.1 (`"format": "binary"` on nine upload
+  bodies). The `make check` results above used a backend image with FastAPI 0.165.0 and do not cover
+  the new backend pins; the batch gates do.
 
 ## 2026-12-19 — Batch beta.14 prep integration (`ci/batch-beta14-prep`)
 
