@@ -2,6 +2,19 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), and milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-19 — Batch dependency refresh and README alignment (`ci/batch-deps-2026-12b2`)
+
+- Integrated three sources on `origin/main` `672be822`, in merge order: the dependency refresh
+  (`fix/deps-2026-12b` `335756e1`, batch label `DEPS-REFRESH-1`), its regenerated API contract
+  (`fix/deps-openapi-2026-12b` `d64b53aa`, batch label `DEPS-OPENAPI-1`) and the README and PWA
+  guide alignment (`docs/readme-alignment` `95953189`, batch label `README-ALIGNMENT-1`). The labels
+  are not backlog identifiers.
+- Replaces the local candidate `ci/batch-deps-2026-12b`, never pushed, whose `make check` found
+  `backend/openapi.json` stale under FastAPI 0.168.1.
+- No migration and no feature status change; nine upload bodies in the API description gain
+  `"format": "binary"`. Dependabot #274 (Capacitor 9) and #263 (PostgreSQL base) stay open.
+- Manifest: [batch-deps-2026-12b2.json](release/evidence/batches/batch-deps-2026-12b2.json).
+
 ## 2026-12-19 — Dependency refresh sweep (`fix/deps-2026-12b`)
 
 - Folded Dependabot PRs #287, #281, #264, #276, #273, #272, #268, #269, #267 and #265 on
