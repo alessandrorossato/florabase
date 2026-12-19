@@ -6,69 +6,95 @@
   <img src="docs/assets/readme-showcase.png" alt="Florabase screens: Today, a botanical identity, native ranges, taxonomy, collection origins, the Schedule calendar and two phone views" width="100%">
 </p>
 
-Florabase is a self-hosted web application for managing a personal botanical collection. It keeps
-botanical reference information separate from the material and plants in a collection, while
-preserving explicit provenance through real collection workflows.
+<p align="center"><sub>Invented demonstration data, captured on an earlier beta; some screens have changed since.</sub></p>
 
-Florabase is under active pre-release development. The current application is usable for one local
-owner, but no stable public release has been published yet. The public pre-release (beta) series
-(`v0.1.0-beta.N`) leads to release candidates (`v1.0.0-rc.N`) and then v1.0.0, the first
-public stable release.
-The [v1.0.0 release scope](docs/release/scope-v1.md) defines what that release contains, its
-gates and its exclusions.
+Florabase is a self-hosted application for managing a personal botanical collection, in the browser
+and on Android. It keeps botanical reference information separate from the seeds, cuttings and
+plants you own, and preserves where each of them came from.
+
+> **Status: public beta.** Florabase is usable today by one owner per installation, but there is no
+> stable release yet. The beta series (`v0.1.0-beta.N`) leads to release candidates
+> (`v1.0.0-rc.N`) and then v1.0.0, the first stable release. The
+> [v1.0.0 release scope](docs/release/scope-v1.md) defines its contents, gates and exclusions.
+
+[Install](docs/operate/installation.md) · [User guide](docs/user-guide/README.md) ·
+[Android app](docs/operate/mobile.md#installing-and-updating-with-obtainium) ·
+[Changelog](CHANGELOG.md) · [Roadmap](docs/product/product-roadmap.md)
 
 ## What works today
 
-- **Today** (operational dashboard): current holdings, due work, recent activity, global search, and
-  saved operator views
-- **Collection → Seeds & Sowings**: seed lots with source, partial dates, quantity, storage,
-  lifecycle and optional producer lineage; sowings with cultivation details and dated germination
-  observations
-- **Collection → Cuttings**: vegetative propagation lots and rooting observations (delivered and
-  being finished and certified for v1.0.0)
-- **Collection → Plants & Plant groups**: individually tracked plants and quantity-aware plant
-  groups, with extraction, height measurements and explicit transfers
-- **Collection → Harvests & Stored material**: structured harvests collected from a plant or plant
-  group, stored material inventory, and explicit conversion to new seed lots (see the
-  [Harvest guide](docs/features/collection/harvests.md))
-- **Collection → Locations**: scoped hierarchical collection locations with atomic bulk moves
-- **Activity → Journal & History**: plant and plant-group journal events (including phenology
-  observations) and read-only cross-domain operational history
-- **Activity → Schedule & Calendar (planned work)**: concrete planned work in list and month
-  calendar views
-- **Explore → Botanical identities**: incomplete-friendly operator-authored profiles, structured
-  native ranges, accepted-name correction with retained name history and synonyms, optional covers,
-  and explicit links to external GBIF references
-- **Explore → Taxonomy & Lineage**: classification taxonomy tree backed by a local reviewed WFO
-  snapshot, plus explicit material and identity lineage (`SeedLot → Sowing → Plant / PlantGroup`,
-  extraction, collection-produced seed lots) with receipt-proven reversal for supported operations
-- **Explore → Media**: [shared media library](docs/features/explore/media-library.md) with reusable local/external
-  images, per-record captions and order, explicit primary selection, collection-photo galleries,
-  protected thumbnails, retained unlinked assets and guarded deletion
-- **Explore → Geography**: local places and provenance sites, **Collection origins** provenance map,
-  **Species distribution** (on-demand GBIF occurrence density), and **Native ranges** map with
-  reviewed WCVP enrichment
-- **Sourcing → Suppliers & Orders**: supplier directory and purchase orders linking received
-  material
-- **Settings → Account, Theme, Media, Labels, Import / Export, Data sources, Help & About**: local
-  owner authentication with server-side sessions and CSRF protection, multi-theme light/dark
-  appearances, installation-wide media defaults, printable labels with authenticated QR lookup,
-  guided CSV import/export, transparent data-source attribution with links to each official
-  source, layered contextual help, and the running release with its changelog and licence
-- **Installable web app ([PWA](docs/operate/pwa.md))**: installable as a progressive web app (installation
-  on physical phones is not yet verified)
+**Every day**
 
-Each increment's implementation and verification status is in the
-[feature backlog](docs/features.json) and its
-[reconciliation against the release scope](docs/release/feature-reconciliation-v1.md). Mobile quick
-capture and the other themes after v1.0.0 are in the [product roadmap](docs/product/product-roadmap.md).
+- **Today**: overdue and upcoming work, recent activity, what you hold, global search and saved views
+- **+ Record**: one page to add a plant, sowing, harvest, journal entry or other item in short steps
+- **Field capture**: record wild-collected material on the spot with photo and position; without a
+  connection, captures wait on the device and are sent later
+  ([guide](docs/features/collection/field-capture.md))
 
-## Screenshots
+**Collection**
 
-The showcase above uses invented demonstration data (no real collection, provenance or locations):
-Today, a botanical identity, native ranges, the WFO taxonomy, collection origins and the month
-calendar on desktop, plus Today and an identity on a phone, in the light and dark appearances. A
-curated public screenshot set remains a release gate.
+- **Seeds, Sowings and Cuttings**: source, partial dates, quantity, storage, cultivation details,
+  germination and rooting observations (Cuttings certification for v1.0.0 is still open)
+- **Plants and Plant groups**: individual plants and counted groups, with extraction, height
+  measurements, transfers and bulk actions
+- **Harvests and Stored material**: harvests, stored inventory and conversion into new seed lots
+  ([guide](docs/features/collection/harvests.md))
+- **Locations**: a hierarchy of places, with moves of many items at once
+
+**Activity**
+
+- **Journal and History**: care, observations and phenology, plus a read-only operational history
+- **Schedule and Calendar**: planned work as a list or a month calendar
+
+**Explore**
+
+- **Botanical identities**: profiles you can leave incomplete, names in several languages, synonyms
+  and accepted-name history
+- **Enrichment**: fills only empty fields from local World Flora Online (WFO) and Kew WCVP reference
+  data; GBIF, Wikidata, Wikipedia and Wikimedia Commons are optional and off by default
+- **Taxonomy and Lineage**: a classification tree, and the ancestry from seed or cutting to plant
+- **Media**: a shared photo library with captions, covers and guarded deletion
+  ([guide](docs/features/explore/media-library.md))
+- **Geography**: maps of collection origins, native ranges and species distribution (a GBIF density
+  grid saved on your server and refreshed only when you ask)
+
+**Sourcing and your data**
+
+- **Suppliers, Orders and Acquisitions**: purchases and provenance linked to the material received
+- **Labels**: printable QR labels that open the matching item after sign-in
+- **Import and export**: guided CSV and spreadsheet import, CSV export and a full data export
+  ([guide](docs/features/tools/import-export.md))
+- **Public API**: a declared subset of `/api/v1` with personal access tokens
+  ([reference](docs/reference/public-api.md))
+
+**On your phone**
+
+- **Android app**: the same interface, plus QR label scanning, sharing photos to Florabase and
+  optional local reminders. Signed APKs come with each GitHub Release and can be updated with
+  [Obtainium](docs/operate/mobile.md#installing-and-updating-with-obtainium); update the server first
+- **Installable web app ([PWA](docs/operate/pwa.md))**: installation on physical phones is not yet
+  verified
+
+Implementation and verification status is tracked in the [feature backlog](docs/features.json) and
+its [reconciliation against the release scope](docs/release/feature-reconciliation-v1.md).
+
+## Install
+
+You need a linux/amd64 Docker host with Engine 24+ and Compose 2.20+. Follow
+[Install Florabase](docs/operate/installation.md) with the `compose.yaml` from the latest release tag,
+not from `main`:
+
+1. Run the one-time
+   [folder setup block](docs/operate/installation.md#1-create-the-folders-and-set-owners-once) on the
+   host **before the first deploy**.
+2. Set your folder paths, passwords and HTTPS address in `compose.yaml`, then deploy it. A new
+   installation initializes itself; no container runs as root.
+3. Put it behind an HTTPS reverse proxy, or Tailscale Serve, with your exact HTTPS origin.
+
+**Upgrades and backups:** take a
+[paired backup](docs/operate/installation.md#paired-backup) of database and photos before each
+[upgrade](docs/operate/installation.md#upgrade). Florabase also writes a verified database dump before
+a schema upgrade, but that dump does not include your photos.
 
 ## Architecture
 
@@ -85,23 +111,12 @@ The production-oriented Compose stack publishes only the frontend proxy on `127.
 PostgreSQL and the backend publish no ports (and can be isolated on a separate `internal: true`
 network via the optional hardened override in [docs/operate/security.md](docs/operate/security.md#optional-container-hardening)).
 
-## Requirements
-
-Repository development requires Docker Engine with Docker Compose **2.24.4 or newer**, GNU Make,
-Python 3 and `curl`. The development overlay uses Compose's `!override` tag (see
-[Docker Compose merge rules](https://docs.docker.com/reference/compose-file/merge/)). Host Node.js
-is optional.
-
-For self-hosting, follow [Install Florabase](docs/operate/installation.md) using `compose.yaml` from the
-latest release tag (Compose 2.20 baseline; no container runs as root). **Run the one-time
-[folder setup block](docs/operate/installation.md#1-create-the-folders-and-set-owners-once) on the host
-before the first deploy.** The single Compose stack initializes a fresh installation automatically
-and writes a verified backup before schema upgrades. Put it behind an HTTPS reverse proxy (or
-Tailscale Serve) with your exact canonical HTTPS origin.
-
-[Building from a source checkout](docs/operate/deployment.md) is for development only.
-
 ## Quick start for development
+
+Development requires Docker Engine with Docker Compose **2.24.4 or newer** (the development overlay
+uses the `!override` [merge tag](https://docs.docker.com/reference/compose-file/merge/)), GNU Make,
+Python 3 and `curl`. Host Node.js is needed only for the Android app.
+[Building from a source checkout](docs/operate/deployment.md) is for development only.
 
 Run this in the primary checkout:
 
@@ -134,12 +149,8 @@ tests, and generated API drift checks. PostgreSQL integration tests run separate
 `make test-integration`. See [development.md](docs/develop/development.md) for focused workflows, migrations,
 code generation, and Git practices.
 
-## Backup and restore
-
-`make backup` stops backend writes while creating a paired custom-format PostgreSQL dump and local
-attachment-volume archive. `make restore` deliberately replaces both and requires explicit
-confirmation. Read [backup-restore.md](docs/operate/backup-restore.md) before restoring; deployment
-configuration and secrets still need a separate protected backup.
+For a source checkout, `make backup` and `make restore` handle the database and photos together.
+Restore replaces both, so read [backup-restore.md](docs/operate/backup-restore.md) first.
 
 ## Project information
 

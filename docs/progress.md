@@ -50,6 +50,21 @@
   bodies). The `make check` results above used a backend image with FastAPI 0.165.0 and do not cover
   the new backend pins; the batch gates do.
 
+## 2026-12-19 — README alignment with beta.14 (`docs/readme-alignment`)
+
+- On `docs/readme-alignment` from `origin/main` `672be822` (writer `claude-readme`; docs only, no
+  feature status change). An interim pass before the release-candidate README review (`G-DOCS`).
+- Removed the written Screenshots section (a one-line note under the showcase says the data is
+  invented and some screens have changed). Added **+ Record**, Field capture, Enrichment, the public
+  API, full data export and the Android app. Corrected two stale statements: quick capture is
+  delivered, not post-1.0, and Species distribution is a saved grid, not an on-demand request.
+  Install now comes before development, and the development requirements moved to their section.
+- Open: `docs/assets/readme-showcase.png` dates from 2026-11-22 and shows the old phone navigation;
+  a curated public screenshot set is still wanted before 1.0.
+- `docs/operate/pwa.md` no longer says that nothing is stored on the device: it lists the read copy
+  (`READ-CACHE-001`), the field-capture outbox and lists (`FIELD-OUTBOX-001`) and when each is removed.
+- Checks: `make doc-links` and `git diff --check`.
+
 ## 2026-12-19 — Batch beta.14 prep integration (`ci/batch-beta14-prep`)
 
 - Integrated two sources on `origin/main` `814efa88`, in merge order: the beta.14 reliability
