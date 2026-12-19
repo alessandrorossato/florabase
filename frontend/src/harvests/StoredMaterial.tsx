@@ -43,6 +43,8 @@ import { DirectorySortSelect } from "../components/DirectorySort";
 import { sortDirectory } from "../components/directorySort";
 import { formatPartialDate } from "../events/eventData";
 import { labelComposerHref } from "../labels/labelData";
+import { LabelQrDialog } from "../labels/LabelQrDialog";
+import { labelsCatalog } from "../i18n/catalogs/labels";
 import { RecordVisual } from "../photos/RecordVisual";
 import { SavedViews } from "../saved-views/SavedViews";
 import { useDirectoryView } from "../saved-views/useDirectoryView";
@@ -71,6 +73,7 @@ import {
 import { getT } from "../i18n";
 import { harvestsCatalog } from "../i18n/catalogs/harvests";
 const t = getT(harvestsCatalog);
+const tLabels = getT(labelsCatalog);
 const tComponents = getT(componentsCatalog);
 
 function History({ inventory }: { inventory: Inventory }) {
@@ -198,6 +201,9 @@ export function StoredMaterialSection({
     inventory?: Inventory;
     disposition?: boolean;
   } | null>(null);
+  const [qr, setQr] = useState<{ inventory: Inventory; name: string } | null>(
+    null,
+  );
   const [converting, setConverting] = useState<Inventory | null>(null);
   const [created, setCreated] = useState<Conversion | null>(null);
   const [removing, setRemoving] = useState<Inventory | null>(null);
@@ -502,6 +508,18 @@ export function StoredMaterialSection({
                                   {t("storedMaterial.createSeedLot")}
                                 </button>
                               )}
+                            <ActionButton
+                              icon="qr"
+                              className="button--secondary"
+                              onClick={() => {
+                                setQr({
+                                  inventory,
+                                  name: `${materialLabel} · ${inventory.harvest_title}`,
+                                });
+                              }}
+                            >
+                              {tLabels("labelQrDialog.showQrCode")}
+                            </ActionButton>
                             <ActionLink
                               icon="print"
                               className="button-link button--secondary"
@@ -630,6 +648,18 @@ export function StoredMaterialSection({
             </button>
           </div>
         </TaskDialog>
+      )}
+      {qr && (
+        <LabelQrDialog
+          kind="stored-material"
+          id={qr.inventory.id}
+          harvestId={harvest.id}
+          name={qr.name}
+          returnFocusTo={operationReturn}
+          onClose={() => {
+            setQr(null);
+          }}
+        />
       )}
       {editor && (
         <InventoryDialog

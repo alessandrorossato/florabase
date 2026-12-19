@@ -2,6 +2,44 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), and milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-19 — Batch beta.15 B (`ci/batch-beta15-b`)
+
+- Integrated three sources on `origin/main` `ac337cf4`, in merge order: the app and server
+  compatibility policy (`feat/app-server-compat` `c8c33481`, batch label `APP-SERVER-COMPAT-1`),
+  `LABEL-002` (`feat/label-qr-002` `4f2a2cc4`, stacked on the first) and Capacitor 9
+  (`feat/capacitor-9` `d3656762`, batch label `CAPACITOR-9`, Dependabot #274 and #290). The batch
+  labels are not backlog identifiers. No migration.
+- Manifest: [batch-beta15-b.json](release/evidence/batches/batch-beta15-b.json).
+
+## 2026-12-19 — Android app on Capacitor 9 (`feat/capacitor-9`)
+
+- Capacitor 9.2.0 and matching plugins, Android Gradle Plugin 9.4.1, Gradle 9.8.2, compile SDK 37.
+  Android 8.0 is the new minimum. The target stays 36: at 37, Android 17 blocks a server on the home
+  network without a runtime permission ([mobile guide](operate/mobile.md#android-17-and-a-server-on-the-home-network)).
+  `make mobile-sync` runs the CLI in the Node 24 frontend container. The Gradle 9 deferral is closed.
+- Checks: `make mobile-android-debug`, `make test-beta-runtime`, `make test-dependabot-policy`; on an
+  Android 16 emulator the app installs, starts and reaches a server's sign-in page. The owner tried the
+  debug APK on a phone and reported that it works.
+- Open: target SDK 37 with the local network permission and an Android 17 test.
+
+## 2026-12-19 — App and server compatibility (`feat/app-server-compat`)
+
+- Owner decision: app and server are compatible within one release series with the basic functions of
+  the older side; across series compatibility is not guaranteed. The rules are in
+  [versioning](operate/versioning.md#android-app-and-server), with an amendment to scope decision 4.
+  The app's notice now covers an older server and different series.
+- Checks: frontend mobile, field-capture and i18n tests, lint, types, `make doc-links`.
+- Open: the notice's live region is remounted with its text, so a screen reader may not announce it.
+
+## 2026-12-19 — QR code on screen (`LABEL-002`)
+
+- Seed lots, plants, plant groups and stored material show their label QR code in a dialog, from a
+  button beside Actions or the menu ([labels](features/collection/labels.md)). Status `implemented`;
+  proposed release class `best-effort`.
+- Checks: full frontend suite (one test that listed the menu items was updated, then passed),
+  tests for labels, harvests, seed lots and plants after the review fixes, screenshots with sample
+  data in light and dark. Scanning the screen with a phone was not tested.
+
 ## 2026-12-19 — Batch beta.15 A (`ci/batch-beta15-a`)
 
 - Integrated five sources on `origin/main` `840c862b`, in merge order: `TAXONOMY-005`

@@ -74,6 +74,7 @@
     "TUBER-001": "post-1.0",
     "CUTTING-001": "certify",
     "LABEL-001": "baseline",
+    "LABEL-002": "best-effort",
     "SEARCH-001": "certify",
     "SEARCH-002": "baseline",
     "VIEW-001": "baseline",

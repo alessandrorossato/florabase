@@ -98,11 +98,14 @@ store secrets in WebView storage, or add deprecated/third-party Android security
   - `server_version`: backend release version.
   - `api_version`: integer (`1`).
   - `min_client_version`: SemVer floor (`"0.1.0-beta.8"`).
-  - `capabilities`: feature capability list (currently `["device-auth"]`).
+  - `capabilities`: feature capability list (`device-auth` is required; the current list is
+    `SERVER_CAPABILITIES` in `backend/src/florabase/api/system.py`).
 - No secrets, database details, or host origins are included.
 - The mobile app embeds its own version from `frontend/package.json` at build time and compares
   SemVer including pre-release precedence (`0.1.0-beta.8 < 0.1.0-beta.10 < 0.1.0`), refusing sign-in
   with an explicit message when either the server or the app must be updated.
+- Which versions work together, and when `min_client_version` may be raised, is stated in the
+  [versioning policy](../operate/versioning.md#android-app-and-server).
 
 ### 5. Android Keystore storage and permanent application ID
 

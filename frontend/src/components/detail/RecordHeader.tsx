@@ -5,7 +5,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { ActionButton } from "../Action";
+import { ActionButton, IconButton } from "../Action";
 import { BottomSheet } from "../BottomSheet";
 import { Breadcrumbs, type BreadcrumbItem } from "../Breadcrumbs";
 import { Icon, type IconName } from "../Icon";
@@ -26,6 +26,8 @@ export interface RecordActionItem {
   disabled?: boolean;
   title?: string;
   danger?: boolean;
+  /** Also an icon button beside the Actions menu on wide screens; needs an icon. */
+  quick?: boolean;
 }
 
 export interface RecordStatItem {
@@ -84,6 +86,22 @@ export function RecordActions({
         >
           {editLabel}
         </ActionButton>
+      )}
+      {actions.map(
+        (item) =>
+          item.quick &&
+          item.icon && (
+            <IconButton
+              key={item.id}
+              icon={item.icon}
+              label={item.label}
+              tooltip={item.label}
+              disabled={item.disabled}
+              onClick={(event) => {
+                item.onSelect?.(event.currentTarget);
+              }}
+            />
+          ),
       )}
       {hasMenu && (
         <OverflowMenu

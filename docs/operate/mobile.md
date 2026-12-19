@@ -15,8 +15,8 @@ Install the following host tools before building the APK:
 | **Docker** | Current Docker Engine + Compose | Used by `make mobile-sync` to build `frontend/dist` with the repo's pinned Node 24 / pnpm 11 toolchain. |
 | **Node.js** | `24.x` (`>=24 <25`, repo pins `24.19.0`) | Matches `frontend/package.json` and `frontend/Dockerfile`. |
 | **pnpm** | `11.19.0` | Matches `packageManager` in `frontend/package.json` and `mobile/package.json`. |
-| **JDK** | **JDK 21 LTS** (e.g. Eclipse Temurin 21) | Required by Android Gradle Plugin `8.13.0` and Gradle `8.14.3`. Set `JAVA_HOME`. |
-| **Android SDK** | Platform API **36**, Build-Tools **36.0.0**, `platform-tools` | Set `ANDROID_HOME` (default `$HOME/Android/Sdk`). `minSdkVersion` is 24 (Android 7.0). |
+| **JDK** | **JDK 21 LTS** (e.g. Eclipse Temurin 21) | Required by Android Gradle Plugin `9.4.1` and Gradle `9.8.2`. Set `JAVA_HOME`. |
+| **Android SDK** | Platform API **37** (`platforms;android-37.0`), Build-Tools **36.0.0**, `platform-tools` | Set `ANDROID_HOME` (default `$HOME/Android/Sdk`). `minSdkVersion` is 26 (Android 8.0) since Capacitor 9; `targetSdkVersion` stays 36 (see [Android 17 and a server on the home network](#android-17-and-a-server-on-the-home-network)). |
 | **Android Emulator** *(optional, for local testing)* | `emulator` + `system-images;android-36;default;x86_64` | Pure AOSP image (no Google Play Services required). Hardware acceleration (`/dev/kvm` on Linux) strongly recommended. |
 
 ### Installing Android SDK packages from the command line
@@ -31,7 +31,7 @@ export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME
 # Install required build and emulator packages (AOSP image, no Google Play Services)
 android sdk install \
   "platform-tools" \
-  "platforms;android-36" \
+  "platforms;android-37.0" \
   "build-tools;36.0.0" \
   "emulator" \
   "system-images;android-36;default;x86_64"
@@ -51,7 +51,7 @@ What this target runs:
 
 1. `make mobile-sync MOBILE_DEBUG_HTTP=true`:
    - Builds `frontend/dist` inside the repository's quality frontend container with `VITE_MOBILE_ALLOW_DEBUG_HTTP=true` (enabling local debug HTTP URLs such as `http://10.0.2.2:5173`).
-   - Runs `cd mobile && pnpm install --frozen-lockfile && pnpm exec cap sync android` from the `mobile/` package directory (so Corepack resolves the pinned `pnpm@11.19.0` from `mobile/package.json`) to copy `frontend/dist` and register Capacitor plugins (`@capacitor/app`, `@capacitor/filesystem`, `@capacitor/haptics`, `@capacitor/local-notifications`, `@capacitor/preferences`, `@capacitor/share`, `@capacitor/status-bar`).
+   - Runs `cd mobile && pnpm install --frozen-lockfile` (so Corepack resolves the pinned `pnpm@11.19.0` from `mobile/package.json`), then `cap sync android` in the same container, because the Capacitor 9 CLI refuses Node versions before 24, to copy `frontend/dist` and register Capacitor plugins (`@capacitor/app`, `@capacitor/filesystem`, `@capacitor/haptics`, `@capacitor/local-notifications`, `@capacitor/preferences`, `@capacitor/share`, `@capacitor/status-bar`).
 2. Runs `./gradlew assembleDebug` inside `mobile/android/`.
 
 Output APK path (gitignored):
@@ -67,6 +67,14 @@ To sync without enabling debug local-HTTP mode (matching release JS validation):
 ```bash
 make mobile-sync
 ```
+
+## Android 17 and a server on the home network
+
+The app compiles against API 37 but keeps `targetSdkVersion = 36`. For apps that target 37, Android 17
+blocks connections to local network addresses until the user grants the `ACCESS_LOCAL_NETWORK` runtime
+permission ([Android documentation](https://developer.android.com/privacy-and-security/local-network-permission)).
+A self-hosted server is often exactly there, and Florabase does not request that permission yet. Raise the
+target only together with a permission request in onboarding and a test on Android 17.
 
 ## Branding assets (`make mobile-assets`)
 
@@ -184,7 +192,7 @@ The opt-in workflow [`.github/workflows/mobile-android-release.yml`](../../.gith
 4. For beta releases (`v0.1.0-beta.*`), enable **Include prereleases**.
 5. Tap **Add** and install the verified APK.
 
-When your Florabase server is upgraded to a version newer than the installed APK, the app displays a non-blocking banner prompting you to update from Obtainium or GitHub Releases. If the server's `min_client_version` exceeds the app version, sign-in is blocked until you update.
+When your Florabase server is upgraded to a version newer than the installed APK, the app displays a non-blocking banner prompting you to update from Obtainium or GitHub Releases. When the app is the newer one, the banner asks you to update the server. The [compatibility rules](versioning.md#android-app-and-server) say which versions work together. If the server's `min_client_version` exceeds the app version, sign-in is blocked until you update.
 
 ## Runtime map configuration and file actions in the app
 
@@ -245,7 +253,7 @@ pasted label links, USB scanners).
 - **Direct camera capture ("Take photo"):** Record photo dialogs (`PhotosSection`) and the Media
   upload dialog (`MediaEditor`) offer a **Take photo** button backed by `<input type="file"
   accept="image/*" capture="environment">`, so the same code works in the mobile PWA and in the
-  Android app with zero native camera plugins. In the Android app, Capacitor 8's
+  Android app with zero native camera plugins. In the Android app, Capacitor's
   `BridgeWebChromeClient` opens the device camera directly via `MediaStore.ACTION_IMAGE_CAPTURE`
   (using `<queries>` for `android.media.action.IMAGE_CAPTURE` on Android 11+ and the scoped
   `file_paths.xml` `<external-files-path name="capture_pictures" path="Pictures/" />` entry).

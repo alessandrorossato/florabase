@@ -1,0 +1,2 @@
+# Gradle generates this Windows script with CRLF line endings.
+mobile/android/gradlew.bat whitespace=cr-at-eol

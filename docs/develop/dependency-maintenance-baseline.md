@@ -118,7 +118,7 @@ Node 26 types remain inappropriate for the Node 24 runtime contract.
 ### Deferred major versions
 
 These majors cannot be adopted yet, so Dependabot does not open a pull request for them. Each
-ignore covers only the major that was reviewed: the next one (Node 27, TypeScript 8, Gradle 10) is
+ignore covers only the major that was reviewed: the next one (Node 27, TypeScript 8) is
 proposed again and reopens the question. Nothing else is hidden: updates within the current major
 are still proposed.
 
@@ -126,7 +126,6 @@ are still proposed.
 | --- | --- | --- | --- | --- |
 | Node (`frontend/Dockerfile`) | 24 | 25 and 26 | Node 26 no longer ships Corepack, so the image build fails (#262) | pnpm is installed and pinned without Corepack, or Node 24 approaches its end of life |
 | TypeScript (`/mobile`) | 5.9 | 7.x | TypeScript 7 removes the JavaScript compiler API that `cap config` relies on: it failed under Node 22, while `cap sync` passed under Node 24 through Capacitor's fallback (#270) | The frontend and mobile toolchains move to TypeScript 7 together |
-| Gradle wrapper (`/mobile/android`) | 8.14 | 9.x | Not compatible with Android Gradle Plugin 8.13 (#282) | The Android build moves to Android Gradle Plugin 9, checked with the Capacitor 9 upgrade (#274, #290) |
 
 **Review this table, and the deferrals above it, when preparing each release.** An `ignore` with
 `versions` also hides a security update inside the ignored range, so check the advisories of the
@@ -355,6 +354,10 @@ no feature ID). All `.github/dependabot.yml` deferrals remain untouched.
   separate review.
 - **Later the same day (PR #291):** `uvicorn` `0.57.0 → 0.58.0` with both backend lockfiles. Its only
   behaviour change prefers `zttp` and `zuvloop` when they are installed; Florabase installs neither.
+- **Capacitor 9 (PRs #274 and #290, same day):** `@capacitor/cli`, `core` and `android` `8.7.1 → 9.2.0`
+  with the matching plugins, Android Gradle Plugin 9.4.1 and Gradle 9.8.2, which closes the Gradle 9
+  deferral. Compile SDK 37, minimum SDK 26, target SDK 36 on purpose
+  ([why](../operate/mobile.md#android-17-and-a-server-on-the-home-network)).
 
 ## Lifecycle and next work
 

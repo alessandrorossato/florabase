@@ -3258,7 +3258,7 @@ test("UI-POLISH-008: Seed lot header has single primary action, Actions menu wit
   expect(replaceSpy).toHaveBeenCalled();
   expect(document.querySelector(".record-header--collapsed")).toBeNull();
 
-  // Primary action + visible Edit; Actions menu with Move, Re-identify, Print label, separator, Delete last.
+  // Primary action + visible Edit; Actions menu with Move, Re-identify, Show QR code, Print label, separator, Delete last.
   expect(screen.getByRole("link", { name: "Start sowing" })).toBeVisible();
   expect(screen.getByRole("button", { name: "Edit seed lot" })).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Actions" }));
@@ -3266,6 +3266,7 @@ test("UI-POLISH-008: Seed lot header has single primary action, Actions menu wit
   expect(items.map((el) => el.textContent.trim())).toEqual([
     "Move…",
     "Re-identify…",
+    "Show QR code",
     "Print label",
     "Delete permanently",
   ]);
