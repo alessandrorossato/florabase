@@ -2,19 +2,31 @@
   "releases": [
     {
       "version": "0.1.0-beta.14",
-      "date": "2026-12-08",
+      "date": "2026-12-19",
       "highlights": [
         {
-          "title": "TODO: Fill beta.14 highlight 1 at release prep",
-          "body": "TODO: Plain-language summary of the first user-facing highlight for v0.1.0-beta.14."
+          "title": "One + Record button for everything",
+          "body": "Add a plant, a sowing, a harvest or any other entry from a single + Record page, with recently used choices first and Save and record another."
         },
         {
-          "title": "TODO: Fill beta.14 highlight 2 at release prep",
-          "body": "TODO: Plain-language summary of the second user-facing highlight for v0.1.0-beta.14."
+          "title": "Made for your phone",
+          "body": "On a phone, a bottom bar, bottom sheets, a Back button that closes what is open first, and record pages with a sticky action bar."
         },
         {
-          "title": "TODO: Fill beta.14 highlight 3 at release prep",
-          "body": "TODO: Plain-language summary of the third user-facing highlight for v0.1.0-beta.14."
+          "title": "Species details fill themselves in",
+          "body": "Saving a species fills empty details from the local references. The new Enrichment page shows what each source found, and online sources are optional and off until you turn them on."
+        },
+        {
+          "title": "Species distribution map",
+          "body": "See where a species grows as a regional density grid, saved on your server and refreshed only when you ask."
+        },
+        {
+          "title": "Delete with a clear preview",
+          "body": "Before deleting an item that others depend on, see everything that would be removed, then type its name to confirm."
+        },
+        {
+          "title": "Smaller photos, faster uploads",
+          "body": "Choose the photo size for this device in Settings → Media; photos are shrunk on the device before they are uploaded or saved for later."
         }
       ]
     }

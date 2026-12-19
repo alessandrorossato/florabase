@@ -24,12 +24,24 @@ As a release-prep step:
    or more than 6 highlights. If a patch release has no user-facing entry in `releases.json`,
    `WHATS-NEW-001` advances `lastSeenVersion` silently without popping up.
 
-Use the default local Docker socket on native Linux/amd64 with Compose and Buildx **v0.38.1**.
+Use the default local Docker socket on native Linux/amd64 with Compose. The publisher requires
+exactly Buildx **v0.38.1**, the version every release workflow pins in `docker/setup-buildx-action`.
+`make release-preflight-local` does not depend on the host's Buildx plugin: `scripts/local-buildx.py`
+downloads the official `buildx-v0.38.1.linux-amd64` release binary once into
+`${XDG_CACHE_HOME:-~/.cache}/florabase/buildx/v0.38.1/`, verifies its size and the SHA-256 pinned
+in that script, and runs the preflight with a temporary private `DOCKER_CONFIG` that contains only
+`cli-plugins/docker-buildx`. The global Docker configuration, contexts and builders are neither read
+nor changed, the default context and socket stay selected, and the publisher still checks the
+version and refuses `DOCKER_HOST`, `DOCKER_CONTEXT` and `BUILDX_BUILDER`. A cached binary that no
+longer matches the pin is refused, never replaced; with `FLORABASE_RELEASE_OFFLINE=1` an absent
+binary fails instead of downloading. Protected publication and hosted rehearsal are unchanged and
+keep installing v0.38.1 through the workflow pin.
+
 The command prints a new temporary evidence directory. It uses the hash-locked Python tooling,
 pinned BuildKit, Dockerfile frontend, registry, Syft and Trivy. The first run needs network access
-for pinned images and dependencies, Alpine and Trivy databases. A warm hash-locked Python cache
-supports `FLORABASE_RELEASE_OFFLINE=1` for tooling bootstrap. The builds and scanner still have
-their normal network requirements.
+for pinned images and dependencies, the pinned Buildx binary, Alpine and Trivy databases. A warm
+hash-locked Python cache and cached Buildx binary support `FLORABASE_RELEASE_OFFLINE=1` for
+tooling bootstrap. The builds and scanner still have their normal network requirements.
 
 The local preflight and hosted rehearsal call the same publisher function as protected publication.
 Each uses a fresh, uniquely owned loopback registry and explicitly selected builder. When the pinned

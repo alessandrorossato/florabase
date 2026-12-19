@@ -1,14 +1,14 @@
 {
-  "version": "0.1.0-beta.13",
+  "version": "0.1.0-beta.14",
   "platforms": [
     "linux/amd64"
   ],
   "postgresql": {
     "repository": "ghcr.io/alessandrorossato/florabase-postgres",
     "version": "18.6-alpine-florabase.8",
-    "reference": "ghcr.io/alessandrorossato/florabase-postgres:18.6-alpine-florabase.8@sha256:63049ef7007db1ea11fd271393a7214179d0d7169e363713a9982dfaf73d551f",
-    "index_digest": "sha256:63049ef7007db1ea11fd271393a7214179d0d7169e363713a9982dfaf73d551f",
-    "platform_digest": "sha256:14d37aadceddb0060efd82fa6e2683ec2f3cd8aa92d4e442fcb4a9b7dfb0decb",
+    "reference": "ghcr.io/alessandrorossato/florabase-postgres:18.6-alpine-florabase.8@sha256:9147dd524165401c8378b196bfa1bfa04cca3dbf9674443a918ee38b8fa6a08e",
+    "index_digest": "sha256:9147dd524165401c8378b196bfa1bfa04cca3dbf9674443a918ee38b8fa6a08e",
+    "platform_digest": "sha256:b77e8b99f468fa86934e44cf2431c8a6aff8b2b4f26c11e545fa5cfee6d31a74",
     "platform": "linux/amd64",
     "source_date_epoch": 1762387200,
     "upstream": {

@@ -5947,7 +5947,7 @@
   "info": {
     "description": "The stable subset of /api/v1. Authenticate with a personal access token (Authorization: Bearer fbt_...). See docs/reference/public-api.md.",
     "title": "Florabase stable API",
-    "version": "0.1.0-beta.13"
+    "version": "0.1.0-beta.14"
   },
   "openapi": "3.1.0",
   "paths": {

@@ -3716,9 +3716,9 @@
       "category": "ui",
       "description": "Copy sweep: \"record\" only as a verb, one name per concept (Journal entry), ICU plurals and catalogued workspace-home units, matching tab labels and headings, no stray separators; no migration",
       "acceptance_criteria": [
-        "Every noun use of \"record\"/\"records\" across English i18n catalogues (outside schedule.json, owned by SCHEDULE-UX-002) is rewritten to the concrete object or \"item\"/\"row\"/\"entry\", while verb uses remain; a guard test in frontend/src/i18n/catalogs.test.ts prevents regressions (C1)",
-        "\"Journal Event\"/\"Journal event\" and standalone \"Event\" referring to a Journal entry are replaced with \"Journal entry\"/\"entry\" outside schedule.json; Plant, Plant group, and Botanical identity Journal tabs match their \"Journal entries\" headings (C2)",
-        "Concatenated count strings outside schedule.json are converted to ICU plurals with numeric call-site arguments; hardcoded workspace-home units in WorkspaceHome.tsx are moved to workspaces.json with plurals and sentence case (C3)",
+        "Every noun use of \"record\"/\"records\" across all English i18n catalogues, schedule.json included, is rewritten to the concrete object or \"item\"/\"row\"/\"entry\", while verb uses remain; a guard test in frontend/src/i18n/catalogs.test.ts fails on any \"record(s)\" outside a per-key allowlist of verb uses (file:key, schedule.json keys included) and on stale allowlist entries (C1)",
+        "\"Journal Event\"/\"Journal event\" and standalone \"Event\" referring to a Journal entry are replaced with \"Journal entry\"/\"entry\" in every English catalogue, schedule.json included; Plant, Plant group, and Botanical identity Journal tabs match their \"Journal entries\" headings (C2)",
+        "Concatenated count strings in every English catalogue, schedule.json included, are converted to ICU plurals with numeric call-site arguments; hardcoded workspace-home units in WorkspaceHome.tsx are moved to workspaces.json with plurals and sentence case (C3)",
         "Dangling middot separators are removed where adjacent parts can be empty, and the Account \"Also revoke all API tokens\" checkbox renders as a standard checkbox-label row (C4)",
         "Affected component tests are updated without deleting assertions and make check passes"
       ],

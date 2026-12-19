@@ -27,3 +27,14 @@ test("choosing a palette marks its radio and persists the browser preference", a
     JSON.parse(localStorage.getItem("florabase.appearance.v1") ?? "{}"),
   ).toMatchObject({ version: 1, palette: "herbarium" });
 });
+
+test("the Light or dark radiogroup is named by its visible legend", () => {
+  render(<AppearanceSettings />);
+  const legend = screen.getByText("Light or dark", { selector: "legend" });
+  const group = screen.getByRole("radiogroup", { name: "Light or dark" });
+  expect(group).toHaveAttribute("aria-labelledby", legend.id);
+  expect(group).not.toHaveAttribute("aria-label");
+  expect(
+    screen.getAllByRole("radio", { name: /System|Light|Dark/ }),
+  ).toHaveLength(3);
+});

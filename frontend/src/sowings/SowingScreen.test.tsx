@@ -1905,6 +1905,10 @@ test("switching direct edit records clears a half-typed date and shows each stor
   expect(await screen.findByLabelText("Sowing label")).toHaveValue(
     "First record",
   );
+  // The edit dialog commits closed and opens in a passive effect (showModal). Label
+  // queries already match its fields, but role queries such as the section tabs only
+  // see them once the dialog is open, so wait for the accessible dialog first.
+  await screen.findByRole("dialog", { name: "Edit Sowing" });
   await openFormSection(user, "Essentials");
   await user.selectOptions(
     screen.getByLabelText("Sowing date precision"),

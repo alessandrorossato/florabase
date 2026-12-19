@@ -424,6 +424,8 @@ def inputs(root: Path, publication: bool = False) -> dict[str, Any]:
         not in postgres_dockerfile
         or f'org.opencontainers.image.version="{pg["version"]}"' not in postgres_dockerfile
         or "ARG " in postgres_dockerfile
+        # Users added by package scripts get the SOURCE_DATE_EPOCH day, not the build day.
+        or f"-v fixed={pg['source_date_epoch'] // 86400} " not in postgres_dockerfile
     ):
         raise ValueError("PostgreSQL Dockerfile differs from the pinned derived identity")
     if publication:
