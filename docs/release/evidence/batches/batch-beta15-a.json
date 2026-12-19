@@ -1,0 +1,103 @@
+{
+  "base": "840c862bcb6e6dd5f56be524a5909e7ee522ef29",
+  "bootstrap": "840c862bcb6e6dd5f56be524a5909e7ee522ef29",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-beta15-a",
+  "reconciliation": {
+    "docs/progress.md": "Add the beta.15 A batch milestone and the TAXONOMY-005 and set-version milestones at the top."
+  },
+  "sources": [
+    {
+      "base": "840c862bcb6e6dd5f56be524a5909e7ee522ef29",
+      "branch": "feat/taxonomy-005",
+      "claim": "59818393ea99",
+      "commits": [
+        "7a3015b364f8d033677724dbf687fb8794be31a6",
+        "db056992a23ae1aeb7c63b472af7271d4bb59195",
+        "c8af14a9ab33a7c495a1404b86a84e4c2a751f72",
+        "01eb3d1fb0b77fa0a26c67ceb5ad19a7c500c19f"
+      ],
+      "evidence": [
+        "docs/features/explore/collection-taxonomy.md"
+      ],
+      "id": "TAXONOMY-005",
+      "merge": "5f73e3553654c6eeae6e9162fbc725f8fd6d59ca",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "01eb3d1fb0b77fa0a26c67ceb5ad19a7c500c19f",
+      "writer": "claude-taxonomy-005"
+    },
+    {
+      "base": "840c862bcb6e6dd5f56be524a5909e7ee522ef29",
+      "branch": "docs/beta-14-publication",
+      "claim": "aa05a8b2b839",
+      "commits": [
+        "1d8a626867b7b46a21da6ec2386d0f98ce864327"
+      ],
+      "evidence": [
+        "docs/release/evidence/beta-14-publication.md"
+      ],
+      "id": "BETA-14-RECORD-1",
+      "merge": "e958c634f9aec1e6b070165eace899919ca578c9",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "1d8a626867b7b46a21da6ec2386d0f98ce864327",
+      "writer": "claude-beta-14-publication"
+    },
+    {
+      "base": "840c862bcb6e6dd5f56be524a5909e7ee522ef29",
+      "branch": "fix/set-version-public-snapshot",
+      "claim": "2f152ba064c1",
+      "commits": [
+        "cda8f5de4a3fa058f6cc14b921a0e487f00137be"
+      ],
+      "evidence": [
+        "docs/release/rel-01-tooling.md"
+      ],
+      "id": "SET-VERSION-SNAPSHOT-1",
+      "merge": "30a5c990ef7c26a6016062f3f9984ad65947752e",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "cda8f5de4a3fa058f6cc14b921a0e487f00137be",
+      "writer": "claude-set-version-public-snapshot"
+    },
+    {
+      "base": "840c862bcb6e6dd5f56be524a5909e7ee522ef29",
+      "branch": "ci/dependabot-deferrals",
+      "claim": "de721d8907fc",
+      "commits": [
+        "72bff50082269c4d33c875a298fa9aa1e4e2fffe",
+        "598c55b4577cde7f9a93e61bed6f53b0acc22de8"
+      ],
+      "evidence": [
+        "docs/develop/dependency-maintenance-baseline.md"
+      ],
+      "id": "DEPENDABOT-DEFERRALS-1",
+      "merge": "0ea340feeb73f06799bbf68eb8370007396031dd",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "598c55b4577cde7f9a93e61bed6f53b0acc22de8",
+      "writer": "claude-dependabot"
+    },
+    {
+      "base": "840c862bcb6e6dd5f56be524a5909e7ee522ef29",
+      "branch": "fix/uvicorn-0-58",
+      "claim": "fe003de75f8b",
+      "commits": [
+        "d1056dc965922c15dfecada8fc355357c966f1c6",
+        "4c72b2a15510a3b5e4dd2f57301a12403672bd68"
+      ],
+      "evidence": [
+        "docs/develop/dependency-maintenance-baseline.md"
+      ],
+      "id": "UVICORN-58-1",
+      "merge": "1279fe0aed3e9bcf6b9ca183faadb1439fd59bd4",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "4c72b2a15510a3b5e4dd2f57301a12403672bd68",
+      "writer": "claude-uvicorn-0-58"
+    }
+  ],
+  "summary": "Taxonomy links stay valid, beta.14 record and release tooling",
+  "version": 1
+}

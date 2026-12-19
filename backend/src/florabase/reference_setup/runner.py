@@ -90,11 +90,13 @@ class ReferenceSetupCoordinator:
         retry_interval_seconds: float = RETRY_INTERVAL_SECONDS,
         max_download_seconds: float = DEFAULT_DOWNLOAD_MAX_SECONDS,
         worker_runner: WorkerRunner | None = None,
+        on_wfo_ready: Callable[[], None] | None = None,
     ) -> None:
         self._settings = settings
         self._retry_interval_seconds = retry_interval_seconds
         self._max_download_seconds = max_download_seconds
         self._worker_runner = worker_runner
+        self._on_wfo_ready = on_wfo_ready
         self._stop_event = asyncio.Event()
         self._task: asyncio.Task[None] | None = None
         self._active_process: asyncio.subprocess.Process | None = None
@@ -216,9 +218,21 @@ class ReferenceSetupCoordinator:
         )
         return False
 
+    async def _notify_wfo_ready(self) -> None:
+        """Run the one-time hook off the event loop; its failure never stops provisioning."""
+        hook, self._on_wfo_ready = self._on_wfo_ready, None
+        if hook is None or self._stop_event.is_set():
+            return
+        try:
+            await asyncio.to_thread(hook)
+        except Exception:
+            logger.exception("Follow-up work for the ready WFO index failed")
+
     async def _run_loop(self) -> None:
         while not self._stop_event.is_set():
             pending = await asyncio.to_thread(self._pending_managed_targets)
+            if "wfo" not in self._no_retry and all(key != "wfo" for key, _path in pending):
+                await self._notify_wfo_ready()
             if not pending or self._stop_event.is_set():
                 return
             for key, _path in pending:
@@ -228,6 +242,8 @@ class ReferenceSetupCoordinator:
                 if self._stop_event.is_set():
                     return
                 ok = await self._provision_one(key, target_path)
+                if ok and key == "wfo":
+                    await self._notify_wfo_ready()
                 if not ok and key not in self._no_retry:
                     retry_needed = True
             if not retry_needed or self._stop_event.is_set():

@@ -23,6 +23,9 @@ class TaxonomyEvidence(BaseModel):
     taxon: WfoTaxon
     classification: list[WfoTaxon]
     identity_updated_at: datetime
+    # Names at confirmation time (TAXONOMY-005); absent in older evidence.
+    identity_scientific_name: str | None = None
+    identity_cultivar_name: str | None = None
     method: TaxonomyConfirmMethod | None = None
     last_recheck: TaxonomyRecheckAudit | None = None
 

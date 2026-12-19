@@ -8,6 +8,7 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 from uuid import uuid7
 
@@ -190,8 +191,8 @@ def test_auto_provisioning_end_to_end_with_local_fixture_server(
     cookies, identity_id = _create_owner_cookie_and_identity(database_connection, tmp_path)
     settings = _make_settings(tmp_path, references_setup=ReferencesSetupMode.AUTO)
 
-    def make_coordinator(cfg: Settings) -> ReferenceSetupCoordinator:
-        return ReferenceSetupCoordinator(cfg, worker_runner=in_process_worker)
+    def make_coordinator(cfg: Settings, **hooks: Any) -> ReferenceSetupCoordinator:
+        return ReferenceSetupCoordinator(cfg, worker_runner=in_process_worker, **hooks)
 
     try:
         with (
@@ -345,9 +346,9 @@ def test_offline_failure_reports_failed_keeps_app_healthy_and_manual_ro_never_wr
         wfo_snapshot_path=ro_wfo,
     )
 
-    def make_coordinator(cfg: Settings) -> ReferenceSetupCoordinator:
+    def make_coordinator(cfg: Settings, **hooks: Any) -> ReferenceSetupCoordinator:
         return ReferenceSetupCoordinator(
-            cfg, retry_interval_seconds=3600.0, worker_runner=in_process_worker
+            cfg, retry_interval_seconds=3600.0, worker_runner=in_process_worker, **hooks
         )
 
     try:

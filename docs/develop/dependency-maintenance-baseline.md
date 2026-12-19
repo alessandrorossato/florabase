@@ -115,6 +115,23 @@ exceptions, followed by canonical FULL verification and protected CI.
 Node 26 types remain inappropriate for the Node 24 runtime contract.
 @types/node stays 24.13.3. Reconsider only with an explicit runtime/platform upgrade.
 
+### Deferred major versions
+
+These majors cannot be adopted yet, so Dependabot does not open a pull request for them. Each
+ignore covers only the major that was reviewed: the next one (Node 27, TypeScript 8, Gradle 10) is
+proposed again and reopens the question. Nothing else is hidden: updates within the current major
+are still proposed.
+
+| Dependency | Now | Ignored | Why | Reopen when |
+| --- | --- | --- | --- | --- |
+| Node (`frontend/Dockerfile`) | 24 | 25 and 26 | Node 26 no longer ships Corepack, so the image build fails (#262) | pnpm is installed and pinned without Corepack, or Node 24 approaches its end of life |
+| TypeScript (`/mobile`) | 5.9 | 7.x | TypeScript 7 removes the JavaScript compiler API that `cap config` relies on: it failed under Node 22, while `cap sync` passed under Node 24 through Capacitor's fallback (#270) | The frontend and mobile toolchains move to TypeScript 7 together |
+| Gradle wrapper (`/mobile/android`) | 8.14 | 9.x | Not compatible with Android Gradle Plugin 8.13 (#282) | The Android build moves to Android Gradle Plugin 9, checked with the Capacitor 9 upgrade (#274, #290) |
+
+**Review this table, and the deferrals above it, when preparing each release.** An `ignore` with
+`versions` also hides a security update inside the ignored range, so check the advisories of the
+version in use at the same time.
+
 ## Dependabot defer policy
 
 [`.github/dependabot.yml`](../../.github/dependabot.yml) now encodes the approved deferrals per
@@ -336,6 +353,8 @@ no feature ID). All `.github/dependabot.yml` deferrals remain untouched.
   an AGP 9 migration is planned.
 - **Untouched:** PR #274 (`@capacitor/cli` 9.x) and PR #263 (PostgreSQL base digest) remain open for
   separate review.
+- **Later the same day (PR #291):** `uvicorn` `0.57.0 → 0.58.0` with both backend lockfiles. Its only
+  behaviour change prefers `zttp` and `zuvloop` when they are installed; Florabase installs neither.
 
 ## Lifecycle and next work
 

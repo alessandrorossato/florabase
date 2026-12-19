@@ -1,7 +1,7 @@
 from typing import Annotated, NoReturn
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import StringConstraints
 from sqlalchemy.orm import Session
 
@@ -13,9 +13,13 @@ from florabase.auth.dependencies import (
 )
 from florabase.core.config import Settings, get_settings
 from florabase.db.session import get_database_session
+from florabase.enrichment_sources.service import (
+    SessionFactory,
+    background_session_factory_dependency,
+)
 from florabase.explore.schemas import CollectionRecordCategory, RepresentationScope
 from florabase.native_range_enrichment.source import WcvpSource
-from florabase.taxonomy import recheck, service
+from florabase.taxonomy import auto_refresh, recheck, service
 from florabase.taxonomy.schemas import (
     IdentityTaxonomy,
     TaxonomyLink,
@@ -87,17 +91,27 @@ def tree(
     database: Database,
     _actor: Reader,
     source: Source,
+    wcvp_source: WcvpDep,
+    settings: Annotated[Settings, Depends(get_settings)],
+    session_factory: Annotated[SessionFactory, Depends(background_session_factory_dependency)],
+    background_tasks: BackgroundTasks,
     scope: RepresentationScope = "all",
     record: Categories = None,
     q: Search = "",
     include_covers: bool = False,
 ) -> TaxonomyTree:
     try:
-        return service.tree(
+        result = service.tree(
             database, source, scope=scope, record=record or (), q=q, include_covers=include_covers
         )
     except service.TaxonomyConflictError as error:
         fail(error)
+    # TAXONOMY-005: after the response, in its own session, so the read can never fail on it.
+    if result.source_available and not settings.demo_readonly:
+        background_tasks.add_task(
+            auto_refresh.run_auto_refresh, session_factory, source, wcvp_source
+        )
+    return result
 
 
 @router.get(

@@ -559,6 +559,23 @@ def test_evaluate_existing_wfo_link_branches() -> None:
             )[0]
             == "review"
         )
+        # A formatting-only difference between sources is not a reason to review
+        formatting = _make_match(
+            disagreements=[
+                SimpleNamespace(kind="cross_source_formatting_difference", message="Format")
+            ]
+        )
+        assert (
+            recheck._evaluate_existing_wfo_link(identity, link, meta, nodes, formatting)[0]
+            == "refresh"
+        )
+        formatting.disagreements.append(
+            SimpleNamespace(kind="cross_source_status_divergence", message="Status differs")
+        )
+        assert (
+            recheck._evaluate_existing_wfo_link(identity, link, meta, nodes, formatting)[1]
+            == "cross_source_status_divergence"
+        )
         # Stale with matching name -> refresh
         assert (
             recheck._evaluate_existing_wfo_link(identity, link, meta, nodes, _make_match())[0]
@@ -1091,11 +1108,11 @@ def test_recheck_helpers_and_cap_branches() -> None:
 
     assert recheck._display_label("Ficus carica", "Brown Turkey") == "Ficus carica 'Brown Turkey'"
     assert recheck._display_label("Ficus carica", None) == "Ficus carica"
-    assert recheck._probe_wcvp(None) == (None, False, False)
+    assert recheck.probe_wcvp(None) == (None, False, False)
 
     prep_wcvp = MagicMock(spec=WcvpSource)
     prep_wcvp.metadata.side_effect = WcvpSourcePreparingError("Preparing")
-    assert recheck._probe_wcvp(prep_wcvp) == (None, False, True)
+    assert recheck.probe_wcvp(prep_wcvp) == (None, False, True)
 
     bad_link: Any = SimpleNamespace(evidence={"method": "unknown_method"})
     assert recheck._preserved_method(bad_link) is None

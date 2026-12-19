@@ -26,8 +26,25 @@ import { taxonomyCatalog } from "../i18n/catalogs/taxonomy";
 import { formatDate } from "../i18n/format";
 const t = getT(taxonomyCatalog);
 
+function nameKey(name: string) {
+  return name.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+function linkIsValid(data: IdentityTaxonomy) {
+  const link = data.link;
+  return Boolean(
+    link &&
+    !link.stale &&
+    data.source_available &&
+    link.evidence.source.checksum === data.source?.checksum &&
+    link.evidence.source.version === data.source.version &&
+    !data.message,
+  );
+}
+
 export function IdentityTaxonomyPanel({
   identityId,
+  scientificName,
   updatedAt,
   summary = false,
   collapseSearch = false,
@@ -36,6 +53,8 @@ export function IdentityTaxonomyPanel({
   onIdentityRefreshed,
 }: {
   identityId: string;
+  /** Local scientific name, without cultivar: prefills the WFO search. */
+  scientificName: string;
   updatedAt: string;
   summary?: boolean;
   collapseSearch?: boolean;
@@ -55,15 +74,26 @@ export function IdentityTaxonomyPanel({
     data?: IdentityTaxonomy;
     failed?: boolean;
   } | null>(null);
-  const [query, setQuery] = useState("");
-  const [submitted, setSubmitted] = useState<{ query: string } | null>(null);
+  const [query, setQuery] = useState(scientificName);
+  const [submitted, setSubmitted] = useState<{
+    query: string;
+    /** Set on the automatic search: the linked taxon, listed first. */
+    linkedId?: string;
+    /** The linked taxon itself, when it comes from the installed release. */
+    linked?: Candidate;
+  } | null>(null);
+  const autoSearched = useRef(false);
+  // The proposal is preselected at most once, never over the owner's own choice.
+  const proposalDone = useRef(false);
+  const focusReview = useRef(false);
   const [candidates, setCandidates] = useState<Candidate[] | null>(null);
   const [candidate, setCandidate] = useState<Candidate | null>(null);
   const reviewHeadingRef = useRef<HTMLHeadingElement>(null);
   const candidateId = candidate?.taxon.source_taxon_id ?? null;
   // PROD-FIX-001: the inspector scrolls on its own; bring the review and Confirm into view.
   useEffect(() => {
-    if (candidateId) reviewHeadingRef.current?.focus();
+    if (candidateId && focusReview.current) reviewHeadingRef.current?.focus();
+    focusReview.current = false;
   }, [candidateId]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -82,7 +112,29 @@ export function IdentityTaxonomyPanel({
     const controller = new AbortController();
     void getIdentityTaxonomy(identityId, capability, controller.signal)
       .then((data) => {
-        if (!controller.signal.aborted) setResult({ key, data });
+        if (controller.signal.aborted) return;
+        setResult({ key, data });
+        // TAXONOMY-005: an identity that needs review opens with its proposals, once.
+        const name = scientificName.trim();
+        if (
+          summary ||
+          autoSearched.current ||
+          !data.source_available ||
+          linkIsValid(data) ||
+          name.length < 2
+        )
+          return;
+        autoSearched.current = true;
+        setSearchOpen(true);
+        setQuery(name);
+        setSubmitted({
+          query: name,
+          linkedId: data.link?.evidence.taxon.source_taxon_id,
+          linked:
+            data.link?.evidence.source.checksum === data.source?.checksum
+              ? data.link?.evidence
+              : undefined,
+        });
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted || isExpectedAuthCancellation(error))
@@ -93,7 +145,15 @@ export function IdentityTaxonomyPanel({
     return () => {
       controller.abort();
     };
-  }, [authorized, capability, identityId, key, sessionExpired]);
+  }, [
+    authorized,
+    capability,
+    identityId,
+    key,
+    scientificName,
+    sessionExpired,
+    summary,
+  ]);
   useEffect(() => {
     if (!authorized || !submitted) return;
     const controller = new AbortController();
@@ -104,7 +164,22 @@ export function IdentityTaxonomyPanel({
       controller.signal,
     )
       .then((data) => {
-        if (!controller.signal.aborted) setCandidates(data);
+        if (controller.signal.aborted) return;
+        const match = data.find(
+          (item) => item.taxon.source_taxon_id === submitted.linkedId,
+        );
+        const first = match ?? submitted.linked;
+        setCandidates(
+          first ? [first, ...data.filter((item) => item !== match)] : data,
+        );
+        // After a rename the linked taxon no longer has this name: listed, not preselected.
+        if (
+          match &&
+          !proposalDone.current &&
+          nameKey(match.taxon.scientific_name) === nameKey(submitted.query)
+        )
+          setCandidate(match);
+        proposalDone.current = true;
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted || isExpectedAuthCancellation(error))
@@ -119,13 +194,7 @@ export function IdentityTaxonomyPanel({
   const current = result?.key === key ? result : null;
   const data = current?.data;
   const link = data?.link;
-  const valid =
-    link &&
-    !link.stale &&
-    data.source_available &&
-    link.evidence.source.checksum === data.source?.checksum &&
-    link.evidence.source.version === data.source.version &&
-    !data.message;
+  const valid = link && linkIsValid(data);
   const linkUrl = `#/identities/${identityId}?tab=reference`;
   async function mutate(remove = false) {
     if (!csrfToken || !data || busy || (!remove && conflict)) return;
@@ -504,7 +573,7 @@ export function IdentityTaxonomyPanel({
               {!candidate.classification.length && (
                 <p>{t("identityTaxonomyPanel.thisSourceNameHasNo")}</p>
               )}
-              {link && (
+              {link && link.evidence.taxon.source_taxon_id !== candidateId && (
                 <p>
                   {t(
                     "identityTaxonomyPanel.confirmationReplacesTheCurrentTaxonomy",
@@ -546,6 +615,8 @@ export function IdentityTaxonomyPanel({
                         item.taxon.source_taxon_id
                       }
                       onClick={() => {
+                        focusReview.current = true;
+                        proposalDone.current = true;
                         setCandidate(item);
                       }}
                     >
