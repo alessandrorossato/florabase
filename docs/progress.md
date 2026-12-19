@@ -30,9 +30,31 @@
 - Per-beta progress rotation: milestones older than the `v0.1.0-beta.13` release-prep entry move
   verbatim to [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md), linked from
   the archive header line.
-- No feature status changes. The CHANGELOG lines of the beta.14 reliability fixes
-  (`fix/beta-14-reliability`) are added at batch assembly. Tag, protected publication and beta.14
-  publication evidence remain operator actions.
+- No feature status changes. Tag, protected publication and beta.14 publication evidence remain
+  operator actions.
+
+## 2026-12-19 — beta.14 reliability fixes (`fix/beta-14-reliability`)
+
+- On `fix/beta-14-reliability` from `origin/main` `814efa88` (writer `claude-beta14-fixes`; no
+  migration, no feature status change). Its CHANGELOG lines are in the `v0.1.0-beta.14` section.
+- `make release-preflight-local` runs through `scripts/local-buildx.py`, which downloads the
+  official Buildx v0.38.1 binary once into `${XDG_CACHE_HOME:-~/.cache}/florabase/buildx/v0.38.1/`,
+  verifies size and SHA-256, refuses a tampered cache and exposes it only through a temporary
+  private `DOCKER_CONFIG`; the publisher's own toolchain check is unchanged
+  ([preflight](security/beta-distribution-001/release-publication-preflight.md)).
+- PostgreSQL `18.6-alpine-florabase.8` (unpublished) reproduced only on the UTC day it was pinned:
+  BusyBox's install script adds `klogd` and `/etc/shadow` recorded the build day. The Dockerfile now
+  dates every entry `apk` adds to day `20398` (`SOURCE_DATE_EPOCH`), `scripts/beta_release.py`
+  refuses a mismatching value, and `.8` is re-pinned to index `sha256:9147dd52…` / platform
+  `sha256:b77e8b99…` ([PostgreSQL image](security/beta-distribution-001/postgresql-image.md)).
+  Builds that force `klogd` to days `21000` and `30000` give the same `RUN` layer as the normal build.
+- The Theme page's **Light or dark** radiogroup is named by its legend (`aria-labelledby`), with a
+  test. The SowingScreen "switching direct edit records…" test waits for the open Edit dialog
+  before role queries (28/30 → 90/90 in a loop). `UX-COPY-001` acceptance criteria C1–C3 now match
+  the delivered scope (`schedule.json` included, per-key allowlist guard).
+- Checks: `postgres-identity --check` twice (`POSTGRES_IDENTITY_REPRODUCED`), `make workflow-check`,
+  `make check` (backend 1802 passed / 4 skipped; frontend 224 files / 2027 tests) and
+  `make release-preflight-local` (`BETA_RELEASE_REHEARSAL_PASSED`) on `babbd8b1`.
 
 ## 2026-12-17 — Batch 17g2 integration (`ci/batch-17g2`)
 

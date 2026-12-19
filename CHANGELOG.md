@@ -139,6 +139,9 @@ with prereleases included), and **update the server first**.
   save and on sign-out, and Today shows an error rather than yesterday's lists after midnight.
 - Development: pull requests that touch the Android app now build a debug APK in CI (a signal
   only, never a required check); release signing and the published APK are unchanged.
+- Development: `make release-preflight-local` uses the workflow-pinned Buildx v0.38.1, downloaded
+  once and verified by SHA-256 into a private cache, so the local release check runs on hosts with
+  a newer Buildx.
 - **UI quick wins from production feedback (`UI-POLISH-009`):** list rows now open the record
   directly (no row edit or details icons); **Edit** always opens a dialog over the detail page,
   also from a bookmarked or reloaded `…/edit` link, and Back, Escape or Close return to the detail
@@ -188,6 +191,9 @@ with prereleases included), and **update the server first**.
   and SQLite `3.54.1-r0` with `-r1`, so the exact package pins now name the current releases.
 - The PostgreSQL image is `18.6-alpine-florabase.8`: BusyBox `1.37.0-r35` (CVE-2026-38754) and
   Kerberos `krb5-libs` `1.22.4-r0` (CVE-2026-137717), with a reproduced pinned identity.
+- The PostgreSQL image now rebuilds reproducibly on any day: users added by package scripts get the
+  `SOURCE_DATE_EPOCH` date in `/etc/shadow` instead of the build day.
+- The Theme page's **Light or dark** choice is announced with its name by screen readers.
 
 ### Upgrade notes
 
