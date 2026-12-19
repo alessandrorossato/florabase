@@ -660,6 +660,21 @@ describe("WHATS-NEW-001 release manifest guard", () => {
     ).toEqual([]);
   });
 
+  it("ships plain-language highlights for v0.1.0-beta.14", () => {
+    const release = WHATS_NEW_RELEASES.find(
+      (entry) => entry.version === "0.1.0-beta.14",
+    );
+    expect(release?.date).toBe("2026-12-19");
+    expect(release?.highlights).toHaveLength(6);
+    for (const highlight of release?.highlights ?? []) {
+      // No internal feature IDs, migration revisions or PR numbers in user-facing copy.
+      expect(`${highlight.title} ${highlight.body}`).not.toMatch(
+        /\b[A-Z]+(?:-[A-Z]+)*-\d{3}\b|\b\d{8}_\d{4}\b|#\d+/,
+      );
+      expect(highlight.title.length).toBeLessThanOrEqual(60);
+    }
+  });
+
   it("rejects TODO placeholders and out-of-range highlight counts once version <= packageVersion", () => {
     const badManifest: readonly WhatsNewRelease[] = [
       {

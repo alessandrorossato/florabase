@@ -7,6 +7,25 @@ to know.
 
 ## Unreleased
 
+## v0.1.0-beta.14 — 2026-12-19
+
+Prerelease of the private beta series: changes since `v0.1.0-beta.13`. Six database migrations
+(Alembic `20261205_0055` → `20261214_0061`: `20261208_0056_botanical_names_and_supplier_place`,
+`20261208_0057_profile_field_provenance`, `20261212_0058_personal_access_tokens`,
+`20261212_0059_enrichment_source_states`, `20261213_0060_online_enrichment_sources` and
+`20261214_0061_occurrence_density_grids`), applied automatically on start. PostgreSQL moves to
+`18.6-alpine-florabase.8` (same PostgreSQL 18.6), and `compose.yaml` is unchanged (still `:latest`
+tags). Take `compose.yaml` from the `v0.1.0-beta.14` tag, not from `main`.
+
+**Upgrading from `v0.1.0-beta.13`:** take a paired backup first (this release applies 6 database
+migrations), then run an update (pull and redeploy) in your Compose manager; it pulls the new
+`:latest` `backend`, `frontend` and `postgres` images. Because the Alembic revision changes, the
+first start writes and verifies an automatic pre-upgrade dump and applies the 6 migrations; with
+automatic reference setup the local Kew WCVP index is then rebuilt in the background (see the
+upgrade notes below). Your existing `compose.yaml` keeps working unchanged, and no new host folders,
+volume mounts or settings are required. Android: update the app from the GitHub Release (Obtainium
+with prereleases included), and **update the server first**.
+
 ### Added
 
 - **Saved species distribution grid (`MAPS-DISTRIBUTION-002`):** **Species distribution** now
@@ -57,6 +76,53 @@ to know.
   transfers to their dedicated workflows while keeping existing entries editable), refreshes the
   species Common names editor, removes noun uses of "record" on in-scope casual surfaces, and adds
   tag-pinned **User guide** (Settings → Help) and paired-backup (Import / Export) links.
+- **Automatic enrichment from local references (`ENRICHMENT-005`):** saving a botanical identity
+  now runs every active enrichment source in order (local WFO, then WCVP native range and origin).
+  Sources fill only empty fields and link only deterministic matches; anything uncertain is kept
+  as **Needs review** with a plain reason. The identity's Reference tab shows one line per source
+  with **Refresh all sources** and a per-record exclusion, and **Settings → Data sources** has a
+  switch per source ([ADR 0022](docs/decisions/0022-automatic-enrichment-sources.md)).
+- **Online enrichment sources (`ENRICHMENT-006`):** optional GBIF, Wikidata, Wikipedia and
+  Wikimedia Commons sources behind one owner switch, **Enable online enrichment sources**
+  (Settings → Data sources), off by default; while it is off Florabase makes no outbound
+  enrichment requests. When on, they run in the background after a save or refresh, send only
+  scientific names and public taxon IDs, add common names for the configured languages, fill an
+  empty description from Wikipedia with its licence, and never overwrite your data. Commons photos
+  are suggestions you add or dismiss. The owner is asked once after sign-in
+  ([ADR 0024](docs/decisions/0024-online-enrichment-sources.md)).
+- **Enrichment page (`ENRICHMENT-007`):** **Explore → Enrichment** shows every botanical identity
+  with its status per source, URL-backed filters and search, an owner-only bulk run (100 identities
+  per batch, with progress and Cancel) and a **To review** tab linking to Taxonomy review and the
+  Commons photo actions.
+- **Previewed cascade delete (`RECORD-DELETE-002`):** **Delete permanently** on a plant, plant
+  group, seed lot, sowing or vegetative lot that other items depend on now previews everything that
+  would be removed (descendants, activity, harvest stock, unshared photos) and what is updated
+  instead, and asks you to type the item's label. A preview that is no longer current is refused
+  and can be refreshed; deleting an item with nothing depending on it keeps the one-step
+  confirmation ([ADR 0023](docs/decisions/0023-previewed-cascade-deletion.md)).
+- **On-device read cache (`READ-CACHE-001`):** directories, Today and recently viewed items open at
+  once from a per-server, per-user copy when the signal is slow or missing, and refresh from the
+  server in the background. Writes are never cached, any save and sign-out clear the copy, and
+  server errors are never hidden by it.
+- **Public API with personal access tokens (`API-001`):** a declared stable subset of `/api/v1`
+  for scripts and other tools, described at `/api/v1/openapi-public.json`. Owners create and revoke
+  read or read/write tokens (shown once, 90-day expiry by default) in **Settings → Account → API
+  tokens**. The stable lists keep their JSON array body; `limit` and `cursor` page them, with the
+  next page in the `X-Next-Cursor` and `Link: rel="next"` headers
+  ([public API reference](docs/reference/public-api.md),
+  [ADR 0021](docs/decisions/0021-public-api-and-personal-access-tokens.md)).
+- **Photo size on the device (`PHOTO-RESIZE-001`):** **Settings → Media → This device** sets the
+  photo size used when taking or adding photos (Original, Large 4096 px, Standard 2560 px by
+  default, Small 1600 px). Photos are shrunk on the device before upload or offline queueing,
+  which also drops EXIF metadata including GPS; a photo that already fits is kept as is. Photo,
+  media and import uploads no longer block other requests while they are processed.
+- **Phone navigation, directories and record details (`MOBILE-UX-001` slices a–c):** at phone
+  width (`<= 48rem`, desktop unchanged) a bottom bar with Today, Collection, **+ Record**, Activity
+  and More; a compact header with Search and Scan; Android Back closes menus, sheets and dialogs
+  before going back; shared bottom sheets; one-row directory toolbars with a **Filter & sort**
+  sheet and compact card lists; record detail pages with a single parent link, scrolling tabs and a
+  sticky action bar; and a clearer post-scan sheet. The Android app follows the theme in its
+  status bar and shows **Can't reach your server** with Retry on a first start without signal.
 - **Phone entry flows, work-first Today, multi-plant logging, and outbox indicators
   (`MOBILE-UX-001` slice d):** phone-width (`<= 48rem`, desktop unchanged) sticky keyboard-safe
   step-flow footer replacing the bottom tab bar (`VisualViewport`), Android Back closing an open
@@ -66,6 +132,13 @@ to know.
 
 ### Changed
 
+- **Steady counts and overview cards (`KPI-NO-REMOUNT-001`):** Today, workspace homes and record
+  detail counts no longer flash or jump while you navigate: the last overview stays on screen while
+  it refreshes, counts keep a fixed width while loading, a record never shows another record's
+  number, and moving within a section no longer rebuilds the page. Caches are cleared on any
+  save and on sign-out, and Today shows an error rather than yesterday's lists after midnight.
+- Development: pull requests that touch the Android app now build a debug APK in CI (a signal
+  only, never a required check); release signing and the published APK are unchanged.
 - **UI quick wins from production feedback (`UI-POLISH-009`):** list rows now open the record
   directly (no row edit or details icons); **Edit** always opens a dialog over the detail page,
   also from a bookmarked or reloaded `…/edit` link, and Back, Escape or Close return to the detail
@@ -99,6 +172,16 @@ to know.
 
 ### Fixed
 
+- **Production feedback fixes (`PROD-FIX-001`):** provenance sites entered in
+  degrees/minutes/seconds save (coordinates are rounded to 6 decimals instead of refused); the
+  taxonomy review and **Confirm taxonomy link** stay in view; the Species distribution map
+  survives closed GBIF connections and stays inside one world; **New supplier** shows only its
+  form; an unknown seed lot date takes the Order date by default; and the identity cover dialog is
+  clearer.
+- **Theme tokens and dark contrast (`UI-TOKENS-001`):** every CSS colour variable now resolves to a
+  theme token, and Field capture secondary text meets 4.5:1 contrast in all dark palettes.
+- The backend image pins Alpine SQLite `3.54.1-r0`, fixing three HIGH findings in `sqlite-libs`
+  `3.53.4-r0` (CVE-2026-119373, CVE-2026-119374, CVE-2026-119379).
 - Focus now stays on the **Edit** button after closing a Supplier or Order edit dialog opened from
   the detail page, instead of jumping to the page title.
 - The backend and frontend images build again: Alpine replaced BusyBox `1.37.0-r32` with `-r35`
@@ -108,6 +191,28 @@ to know.
 
 ### Upgrade notes
 
+- **PostgreSQL image `18.6-alpine-florabase.8`:** the bundled database image moves from
+  `18.6-alpine-florabase.7` to `.8` (Alpine BusyBox and Kerberos security fixes). It is the same
+  PostgreSQL 18.6, so the existing data volume is used as is: the update pulls the new image, with
+  no dump and restore.
+- Migration `20261208_0056_botanical_names_and_supplier_place` migrates existing botanical
+  identity common names as "language unknown" (`language = NULL`). Use **Settings → Data sources →
+  Set language of unlabelled common names** to preview the count and assign a language in one click.
+- **Profile field provenance (`BOTANY-003`):** migration `20261208_0057` adds the tables that
+  record which source filled a profile text field. Existing profiles are not rewritten and nothing
+  needs to be done.
+- **API tokens (`API-001`):** migration `20261212_0058` adds the `personal_access_tokens` table.
+  No token exists after the upgrade; scripts need a token created in **Settings → Account → API
+  tokens**. The full `/openapi.json` and `/docs` stay hidden in production.
+- **Automatic local enrichment (`ENRICHMENT-005`):** migration `20261212_0059` adds per-identity
+  source states and the per-source switches, all on by default. From now on, saving a botanical
+  identity fills only empty fields from the local WFO and WCVP references. Existing identities are
+  not enriched during the upgrade and show **Never checked** until you refresh them or run them
+  from **Explore → Enrichment**; switch individual sources off in **Settings → Data sources**.
+- **Online enrichment settings (`ENRICHMENT-006`):** migration `20261213_0060` adds the online
+  enrichment settings with the switch **off** and English as the only enrichment language. The
+  owner sees a one-time prompt after signing in; choosing **Not now** keeps it off, and nothing is
+  sent to online services until it is turned on.
 - **Species distribution grids (`MAPS-DISTRIBUTION-002`):** migration `20261214_0061` adds
   `occurrence_density_grids` and deletes the retired GBIF occurrence summary cache rows; the deploy
   step and backend startup remove the old `occurrence-cache-v1` tile files from the media volume.
@@ -124,9 +229,6 @@ to know.
   - With `FLORABASE_REFERENCES_SETUP=off` or a custom snapshot path (v16 or v15): rebuild in place
     with `docker compose exec backend python -m florabase.native_range_enrichment.snapshot <path> --version 16`
     (or `--version 15`, adding `--archive <wcvp.zip>` for offline rebuilds).
-- Migration `20261208_0056_botanical_names_and_supplier_place` migrates existing botanical
-  identity common names as "language unknown" (`language = NULL`). Use **Settings → Data sources →
-  Set language of unlabelled common names** to preview the count and assign a language in one click.
 
 ## v0.1.0-beta.13 — 2026-12-07
 
