@@ -108,7 +108,7 @@
   "nativeUpdateBanner.florabaseServerUpdate": "Florabase server update",
   "nativeUpdateBanner.githubReleases": "GitHub Releases",
   "nativeUpdateBanner.later": "Later",
-  "nativeUpdateBanner.thisAppIsNewer": "This app ({appVersion}) is newer than your server ({serverVersion}). The basic functions work, but newer ones need a server update.",
+  "nativeUpdateBanner.thisAppIsNewer": "This app ({appVersion}) is newer than your server ({serverVersion}). Functions added after that server version need a server update.",
   "nativeUpdateBanner.versionCompatibility": "Florabase version compatibility",
   "nativeUpdateBanner.yourServerIsRunningFlorabase": "Your server is running Florabase {serverVersion}, which is newer than this app ({appVersion}). Update the app from Obtainium or GitHub Releases.",
   "preferences.preferences": "Preferences",

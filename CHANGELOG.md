@@ -9,7 +9,7 @@ to know.
 
 ### Added
 
-- **App and server compatibility:** the Android app and the server work together within one release
+- **App and server compatibility:** from this version, the Android app and the server work together within one release
   series (betas, 1.x, 2.x) with the basic functions of the older one. The app now also says when the
   server is the older side, or when the two belong to different series
   ([policy](docs/operate/versioning.md#android-app-and-server)).
