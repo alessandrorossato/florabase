@@ -1,0 +1,76 @@
+{
+  "base": "ac337cf4f98c4a77af166d7c91eb96eb177464a6",
+  "bootstrap": "ac337cf4f98c4a77af166d7c91eb96eb177464a6",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-beta15-b",
+  "reconciliation": {
+    "docs/progress.md": "Add the beta.15 B batch milestone and one milestone per source at the top."
+  },
+  "sources": [
+    {
+      "base": "ac337cf4f98c4a77af166d7c91eb96eb177464a6",
+      "branch": "feat/app-server-compat",
+      "claim": "91368e1d9efe",
+      "commits": [
+        "d36dd3319a3f8a0f4457b26b23336422a74401d4",
+        "7014931b3b8234627ab764db13f996689f0b35f0",
+        "c8c33481ac05d4629e1a45a3174281aba6259cb6"
+      ],
+      "evidence": [
+        "docs/operate/versioning.md"
+      ],
+      "id": "APP-SERVER-COMPAT-1",
+      "merge": "905e0997f457db8b4f1f7894364443226b7a55b0",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "c8c33481ac05d4629e1a45a3174281aba6259cb6",
+      "writer": "claude-app-server-compat"
+    },
+    {
+      "base": "ac337cf4f98c4a77af166d7c91eb96eb177464a6",
+      "branch": "feat/label-qr-002",
+      "claim": "bc0ee7bec010",
+      "commits": [
+        "810f784cd947dde624d54abf82747e85336c4af1",
+        "1276b48fd0105a02ec0d48f53c7e0e0c75543a4a",
+        "888470bc4892db76f356c6e1c98c9a130bc54d53",
+        "d36dd3319a3f8a0f4457b26b23336422a74401d4",
+        "7014931b3b8234627ab764db13f996689f0b35f0",
+        "c8c33481ac05d4629e1a45a3174281aba6259cb6",
+        "4f2a2cc46ed24161019bb6c6b042509aae2a7433"
+      ],
+      "evidence": [
+        "docs/features/collection/labels.md"
+      ],
+      "id": "LABEL-002",
+      "merge": "a20312b81e74abb332b12c3ca2448b8509c521ce",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "4f2a2cc46ed24161019bb6c6b042509aae2a7433",
+      "writer": "claude-label-qr-002"
+    },
+    {
+      "base": "ac337cf4f98c4a77af166d7c91eb96eb177464a6",
+      "branch": "feat/capacitor-9",
+      "claim": "b8a092cafbde",
+      "commits": [
+        "5bfcdaf528e6d52fd14cbb1b65cb969f03ee1fb9",
+        "f22c50c30f54db6f522750b21da99ccd50abf04c",
+        "b1612b44d9bfeaec9b17a00ffd91ef627a991ed1",
+        "d65257355990eb8e4327e8d102a145dd6fbd7d6b",
+        "d36567624a1bfe7ac00b3a5e70d2d61d0595ca9a"
+      ],
+      "evidence": [
+        "docs/operate/mobile.md"
+      ],
+      "id": "CAPACITOR-9",
+      "merge": "359f3a6a331ea1662842b20f697db25c92bd0487",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "d36567624a1bfe7ac00b3a5e70d2d61d0595ca9a",
+      "writer": "claude-capacitor-9"
+    }
+  ],
+  "summary": "Capacitor 9, app and server compatibility, on-screen QR codes",
+  "version": 1
+}
