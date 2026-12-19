@@ -7,6 +7,13 @@ and **Settings → Tools → Labels** open the same temporary composer. Routes r
 `#/labels?kind=<kind>&record=<uuid>`; contextual entry selects one exact record and one copy.
 Location labels and untracked/raw Harvest items are outside this increment.
 
+## QR code on screen (LABEL-002)
+
+Seed lot, Plant and Plant group pages have a QR button beside **Actions**, and **Show QR code** next
+to **Print label** in that menu (phones use the menu). Stored material has **Show QR code** in its row
+menu. The dialog shows the same code as the printed label, so a phone can open the record by scanning
+the screen. It uses the shared QR destination and links to that setting when it is missing.
+
 ## Composition and application context
 
 Choose Record type, search/select Record and Add record. Mixed batches retain typed exact sources,

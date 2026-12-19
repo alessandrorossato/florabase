@@ -139,6 +139,8 @@ import {
   type GeographicPlaceResponse,
 } from "../geographic-places/api";
 import { labelComposerHref } from "../labels/labelData";
+import { LabelQrDialog } from "../labels/LabelQrDialog";
+import { labelsCatalog } from "../i18n/catalogs/labels";
 import { LineagePanel } from "../lineage/LineagePanel";
 import { recordHref } from "../lineage/useRecordedLineage";
 import { PedigreePanel } from "../crosses/PedigreePanel";
@@ -204,6 +206,7 @@ import { getT } from "../i18n";
 import { seedLotsCatalog } from "../i18n/catalogs/seedLots";
 import { formatPartialDate as formatIsoPartialDate } from "../i18n/format";
 const t = getT(seedLotsCatalog);
+const tLabels = getT(labelsCatalog);
 const tComponents = getT(componentsCatalog);
 
 type InventoryState =
@@ -532,6 +535,8 @@ function Detail({
     auth.state.status === "authenticated" && capability.isAuthorized();
   const [transaction, setTransaction] = useState<OrderDetail | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [showQr, setShowQr] = useState(false);
+  const qrTrigger = useRef<HTMLButtonElement | null>(null);
   const canWrite = Boolean(activeCsrfToken(auth.state));
   const [relatedSowings, setRelatedSowings] = useState<{
     capability: ProtectedRequestCapability;
@@ -647,6 +652,16 @@ function Detail({
           },
         ]
       : []),
+    {
+      id: "qr",
+      label: tLabels("labelQrDialog.showQrCode"),
+      icon: "qr" as const,
+      quick: true,
+      onSelect: (trigger) => {
+        qrTrigger.current = trigger;
+        setShowQr(true);
+      },
+    },
     {
       id: "print",
       label: t("seedLotScreen.printLabel"),
@@ -822,6 +837,17 @@ function Detail({
           },
         ]}
       />
+      {showQr && (
+        <LabelQrDialog
+          kind="seed-lot"
+          id={lot.id}
+          name={lotTitle}
+          returnFocusTo={qrTrigger}
+          onClose={() => {
+            setShowQr(false);
+          }}
+        />
+      )}
       {confirmDelete && onDelete && onDeleted && (
         <MaterialDeleteDialog
           recordLabel={(() => {

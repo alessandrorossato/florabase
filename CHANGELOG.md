@@ -7,6 +7,11 @@ to know.
 
 ## Unreleased
 
+### Added
+
+- **QR code on screen:** seed lots, plants, plant groups and stored material can show their label QR
+  code in a dialog, to scan it with a phone without printing.
+
 ### Changed
 
 - **Dependency refresh:** updated frontend, backend, mobile, release-tooling and CI dependencies

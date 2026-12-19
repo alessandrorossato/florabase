@@ -1,0 +1,23 @@
+.label-qr-dialog .label-qr {
+  inline-size: min(100%, 18rem);
+  margin-inline: auto;
+}
+
+.label-qr-dialog .label-qr__code {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  border-radius: var(--radius-small);
+}
+
+.label-qr-dialog__name {
+  display: grid;
+  gap: var(--space-1);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.label-qr-dialog__name span {
+  color: var(--text-muted);
+  font: var(--type-small);
+}

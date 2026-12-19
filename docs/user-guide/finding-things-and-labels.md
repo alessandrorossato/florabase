@@ -138,6 +138,12 @@ actions) on a **Seed lot**, **Plant**, **Plant group**, or **Stored material** r
 
 <!-- TODO(DOC-04 screenshot): Settings Labels screen showing QR destination configured, Label size options, Selected material, and Print preview with QR codes -->
 
+### Show a QR code on screen
+
+To open a record on your phone without printing, click the QR button beside **Actions** on a seed lot,
+plant or plant group, or choose **Show QR code** in the menu (for stored material, in its `⋯` menu).
+Then scan the code from the screen as described below.
+
 ## 4. Look up a record from a label QR code
 
 When you scan a printed Florabase QR label with your phone's camera app, it opens the label's link

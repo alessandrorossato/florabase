@@ -4430,6 +4430,21 @@
       ],
       "priority": "P2",
       "status": "implemented"
+    },
+    {
+      "id": "LABEL-002",
+      "category": "label",
+      "description": "Show a record's label QR code on screen, to scan it without opening the label composer",
+      "acceptance_criteria": [
+        "Seed lot, Plant and Plant group pages offer Show QR code as an icon button beside the Actions menu on wide screens and as a menu item next to Print label; Stored material offers it in its row menu",
+        "The dialog shows the same QR code as the printed label, from the configured QR destination and the existing detail routes, with the record's name, its type and a Print label link",
+        "Without a QR destination the dialog explains what is missing and links to the setting; loading, failure with retry and an expired session are handled"
+      ],
+      "dependencies": [
+        "LABEL-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
     }
   ]
 }
