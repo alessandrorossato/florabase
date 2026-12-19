@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 import { AppearanceModeControl } from "./AppearanceModeControl";
 import {
   appearanceLabels,
@@ -14,6 +16,7 @@ const palettes: Palette[] = ["field-ledger", "herbarium", "mineral"];
 export function AppearanceSettings() {
   const { palette, appearance, effectiveAppearance, persistent, setPalette } =
     useAppearance();
+  const lightOrDarkId = useId();
   return (
     <section
       className="settings-panel appearance-settings"
@@ -51,8 +54,10 @@ export function AppearanceSettings() {
         </div>
       </fieldset>
       <fieldset>
-        <legend>{t("appearanceSettings.lightOrDark")}</legend>
-        <AppearanceModeControl />
+        <legend id={lightOrDarkId}>
+          {t("appearanceSettings.lightOrDark")}
+        </legend>
+        <AppearanceModeControl labelledBy={lightOrDarkId} />
       </fieldset>
       <p className="field-help" role="status">
         {appearance === "system"

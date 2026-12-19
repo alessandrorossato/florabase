@@ -64,6 +64,7 @@ def load_tool(name: str) -> Any:
 
 tooling = load_tool("release-tools")
 publisher = load_tool("publish-beta-images")
+local_buildx = load_tool("local-buildx")
 
 
 class PortableSmokeHeaders(unittest.TestCase):
@@ -3334,6 +3335,165 @@ class ReleaseSemverAndSetVersionTests(unittest.TestCase):
                 beta_release.require_upgrade_from(root, "1.0.1-rc.1")["tag"],
                 "v1.0.0",
             )
+
+
+class LocalBuildxTests(unittest.TestCase):
+    """The local preflight uses the exact workflow-pinned Buildx without touching global config."""
+
+    def fake(self, payload: bytes) -> Any:
+        tool = local_buildx
+        calls: list[str] = []
+
+        def fetch(url: str) -> io.BytesIO:
+            calls.append(url)
+            return io.BytesIO(payload)
+
+        patches = (
+            patch.object(tool, "SHA256", hashlib.sha256(b"pinned-buildx").hexdigest()),
+            patch.object(tool, "SIZE", len(b"pinned-buildx")),
+        )
+        return fetch, calls, patches
+
+    def test_pins_match_publisher_and_workflows(self) -> None:
+        self.assertEqual(local_buildx.VERSION, publisher.BUILDX_VERSION)
+        self.assertEqual(local_buildx.ASSET, f"buildx-{publisher.BUILDX_VERSION}.linux-amd64")
+        self.assertEqual(
+            local_buildx.URL,
+            "https://github.com/docker/buildx/releases/download/"
+            + publisher.BUILDX_VERSION
+            + "/"
+            + local_buildx.ASSET,
+        )
+        self.assertRegex(local_buildx.SHA256, r"^[0-9a-f]{64}$")
+        for name in (
+            "beta-images.yml",
+            "beta-release-rehearsal.yml",
+            "postgres-reproducibility.yml",
+        ):
+            workflow = (ROOT / ".github/workflows" / name).read_text()
+            self.assertIn("version: " + local_buildx.VERSION, workflow)
+        makefile = (ROOT / "Makefile").read_text()
+        target = makefile.split("release-preflight-local:", 1)[1].split("\n\n", 1)[0]
+        self.assertIn(
+            "python3 scripts/local-buildx.py -- python3 scripts/release-tools.py "
+            "scripts/rehearse-beta-release.py",
+            target,
+        )
+        # The protected publisher itself never provisions tools; it only verifies the version.
+        self.assertNotIn("local-buildx", (ROOT / ".github/workflows/beta-images.yml").read_text())
+
+    def test_cache_directory_is_per_user_and_versioned(self) -> None:
+        self.assertEqual(
+            local_buildx.cache_directory({"XDG_CACHE_HOME": "/cache"}),
+            Path("/cache/florabase/buildx") / publisher.BUILDX_VERSION,
+        )
+        self.assertEqual(
+            local_buildx.cache_directory({}),
+            Path.home() / ".cache/florabase/buildx" / publisher.BUILDX_VERSION,
+        )
+
+    def test_download_is_verified_private_and_reused(self) -> None:
+        fetch, calls, patches = self.fake(b"pinned-buildx")
+        with tempfile.TemporaryDirectory() as temporary, patches[0], patches[1]:
+            cache = Path(temporary) / "cache"
+            binary = local_buildx.provision(cache, {}, fetch)
+            self.assertEqual(binary.read_bytes(), b"pinned-buildx")
+            self.assertEqual(binary.stat().st_mode & 0o777, 0o700)
+            self.assertEqual(cache.stat().st_mode & 0o777, 0o700)
+            self.assertEqual(local_buildx.provision(cache, {}, fetch), binary)
+            self.assertEqual(calls, [local_buildx.URL])
+            self.assertEqual(sorted(p.name for p in cache.iterdir()), ["docker-buildx", "lock"])
+
+    def test_mismatching_download_leaves_nothing(self) -> None:
+        for payload in (b"tampered-xxxx", b"short", b"pinned-buildx-and-more"):
+            fetch, _, patches = self.fake(payload)
+            with self.subTest(payload=payload), tempfile.TemporaryDirectory() as temporary:
+                cache = Path(temporary) / "cache"
+                with patches[0], patches[1], self.assertRaisesRegex(ValueError, "pinned"):
+                    local_buildx.provision(cache, {}, fetch)
+                self.assertEqual([p.name for p in cache.iterdir()], ["lock"])
+
+    def test_tampered_cache_and_offline_absence_refuse(self) -> None:
+        fetch, calls, patches = self.fake(b"pinned-buildx")
+        with tempfile.TemporaryDirectory() as temporary, patches[0], patches[1]:
+            cache = Path(temporary) / "cache"
+            with self.assertRaisesRegex(ValueError, "offline"):
+                local_buildx.provision(cache, {"FLORABASE_RELEASE_OFFLINE": "1"}, fetch)
+            binary = local_buildx.provision(cache, {}, fetch)
+            binary.write_bytes(b"pinned-buildy")
+            with self.assertRaisesRegex(ValueError, "does not match"):
+                local_buildx.provision(cache, {}, fetch)
+            self.assertEqual(binary.read_bytes(), b"pinned-buildy")  # Refused, never replaced.
+            binary.unlink()
+            binary.symlink_to("/bin/true")
+            with self.assertRaisesRegex(ValueError, "unsafe"):
+                local_buildx.provision(cache, {}, fetch)
+            self.assertEqual(len(calls), 1)
+
+    def test_shared_cache_directory_refuses(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            cache = Path(temporary) / "cache"
+            cache.mkdir(mode=0o777)
+            cache.chmod(0o777)
+            with self.assertRaisesRegex(ValueError, "unsafe Buildx cache"):
+                local_buildx.provision(cache, {}, Mock())
+
+    def test_plugin_config_holds_only_the_pinned_plugin(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            config = Path(temporary) / "config"
+            config.mkdir()
+            binary = Path(temporary) / "docker-buildx"
+            binary.write_bytes(b"x")
+            local_buildx.plugin_config(config, binary)
+            entries = sorted(str(p.relative_to(config)) for p in config.rglob("*"))
+            self.assertEqual(entries, ["cli-plugins", "cli-plugins/docker-buildx"])
+            self.assertEqual((config / "cli-plugins/docker-buildx").resolve(), binary.resolve())
+
+    def test_wrapper_sets_only_a_private_docker_config(self) -> None:
+        seen: list[dict[str, str]] = []
+
+        def check_output(args: list[str], env: dict[str, str], text: bool) -> str:
+            seen.append(env)
+            return f"github.com/docker/buildx {local_buildx.VERSION} abc"
+
+        def run(args: list[str], env: dict[str, str], check: bool) -> Any:
+            seen.append(env)
+            self.assertTrue((Path(env["DOCKER_CONFIG"]) / "cli-plugins/docker-buildx").is_symlink())
+            return Mock(returncode=7)
+
+        with (
+            tempfile.TemporaryDirectory() as temporary,
+            patch.object(local_buildx, "check_platform"),
+            patch.object(local_buildx, "provision", return_value=Path(temporary) / "bin"),
+            patch.object(local_buildx.subprocess, "check_output", side_effect=check_output),
+            patch.object(local_buildx.subprocess, "run", side_effect=run),
+            patch.dict(os.environ, {"DOCKER_CONFIG": "/elsewhere"}),
+        ):
+            self.assertEqual(local_buildx.main(["--", "true"]), 7)
+        config = seen[0]["DOCKER_CONFIG"]
+        self.assertNotEqual(config, "/elsewhere")
+        self.assertFalse(Path(config).exists())  # Temporary config is removed afterwards.
+        for env in seen:
+            self.assertEqual(
+                {k: v for k, v in env.items() if k != "DOCKER_CONFIG"},
+                {k: v for k, v in os.environ.items() if k != "DOCKER_CONFIG"},
+            )
+
+    def test_wrapper_refuses_when_another_buildx_is_selected(self) -> None:
+        with (
+            tempfile.TemporaryDirectory() as temporary,
+            patch.object(local_buildx, "check_platform"),
+            patch.object(local_buildx, "provision", return_value=Path(temporary) / "bin"),
+            patch.object(
+                local_buildx.subprocess,
+                "check_output",
+                return_value="github.com/docker/buildx v0.39.1 334b63fe",
+            ),
+            patch.object(local_buildx.subprocess, "run") as run,
+            self.assertRaisesRegex(ValueError, "was not selected"),
+        ):
+            local_buildx.main(["--", "true"])
+        run.assert_not_called()
 
 
 if __name__ == "__main__":

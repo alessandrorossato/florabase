@@ -8,15 +8,18 @@ const appearances: Appearance[] = ["system", "light", "dark"];
  * One System / Light / Dark control for Settings and the workbench rail: a radio group
  * drawn as a segmented control (arrow keys, Home and End move and select, one tab stop).
  *
- * `compact` keeps the rail variant narrow; the surrounding fieldset legend names the
- * group when `label` is omitted.
+ * `compact` keeps the rail variant narrow. Name the group with `label`, or with
+ * `labelledBy` pointing at a visible heading or legend (a surrounding fieldset legend
+ * does not name a nested radiogroup).
  */
 export function AppearanceModeControl({
   compact = false,
   label,
+  labelledBy,
 }: {
   compact?: boolean;
   label?: string;
+  labelledBy?: string;
 }) {
   const { appearance, setAppearance } = useAppearance();
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
@@ -47,7 +50,8 @@ export function AppearanceModeControl({
     <div
       className={`segmented-control appearance-mode-control${compact ? " appearance-mode-control--compact" : ""}`}
       role="radiogroup"
-      aria-label={label}
+      aria-label={labelledBy ? undefined : label}
+      aria-labelledby={labelledBy}
     >
       {appearances.map((value, index) => (
         <button

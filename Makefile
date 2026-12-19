@@ -393,6 +393,7 @@ WORKFLOW_RUFF_FILES := \
 	/workflow/publish-beta-images.py \
 	/workflow/smoke-beta-images.py \
 	/workflow/rehearse-beta-release.py \
+	/workflow/local-buildx.py \
 	/workflow/build-beta-candidate.py \
 	/workflow/test-beta-images.py \
 	/workflow/test-release-tools-lock.py \
@@ -439,6 +440,7 @@ WORKFLOW_MYPY_STRICT_FILES := \
 	/workflow/publish-beta-images.py \
 	/workflow/smoke-beta-images.py \
 	/workflow/rehearse-beta-release.py \
+	/workflow/local-buildx.py \
 	/workflow/build-beta-candidate.py \
 	/workflow/test-beta-images.py \
 	/workflow/test-release-tools-lock.py \
@@ -623,11 +625,11 @@ release-set-version: ## Set the release version across synchronized version file
 		$(if $(filter 1 true yes,$(ALLOW_DOWNGRADE)),--allow-downgrade,)
 
 .PHONY: release-preflight-local
-release-preflight-local: ## Rehearse protected release preparation and promotion in an owned local registry
+release-preflight-local: ## Rehearse protected release preparation and promotion in an owned local registry (pinned Buildx provisioned privately)
 	@set -eo pipefail; \
 	run_dir=$$(mktemp -d "$${TMPDIR:-/tmp}/florabase-release-preflight.XXXXXXXX"); \
 	echo "Release preflight evidence: $$run_dir"; \
-	python3 scripts/release-tools.py scripts/rehearse-beta-release.py --output "$$run_dir/output" 2>&1 | tee "$$run_dir/preflight.log"
+	python3 scripts/local-buildx.py -- python3 scripts/release-tools.py scripts/rehearse-beta-release.py --output "$$run_dir/output" 2>&1 | tee "$$run_dir/preflight.log"
 
 MOBILE_DEBUG_HTTP ?= false
 
