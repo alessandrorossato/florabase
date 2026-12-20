@@ -834,6 +834,31 @@ function Detail({
             muted: !provenanceValue,
           },
         ]}
+        tabsSlot={
+          <RecordTabs
+            tabs={[
+              { id: "overview", label: t("seedLotScreen.overview") },
+              {
+                id: "sowings",
+                label: t("seedLotScreen.sowings"),
+                count: sowingsForLot?.length ?? null,
+              },
+              {
+                id: "activity",
+                label: t("seedLotScreen.activity"),
+                count: activityEntries.length,
+              },
+              {
+                id: "photos",
+                label: t("seedLotScreen.photos"),
+                count: photoCount,
+              },
+              { id: "lineage", label: t("seedLotScreen.lineage") },
+            ]}
+            activeTab={tab}
+            onSelect={setTab}
+          />
+        }
       />
       {showQr && (
         <LabelQrDialog
@@ -874,25 +899,6 @@ function Detail({
           </p>
         </div>
       )}
-      <RecordTabs
-        tabs={[
-          { id: "overview", label: t("seedLotScreen.overview") },
-          {
-            id: "sowings",
-            label: t("seedLotScreen.sowings"),
-            count: sowingsForLot?.length ?? null,
-          },
-          {
-            id: "activity",
-            label: t("seedLotScreen.activity"),
-            count: activityEntries.length,
-          },
-          { id: "photos", label: t("seedLotScreen.photos"), count: photoCount },
-          { id: "lineage", label: t("seedLotScreen.lineage") },
-        ]}
-        activeTab={tab}
-        onSelect={setTab}
-      />
       {tab === "overview" && (
         <div
           id="panel-overview"

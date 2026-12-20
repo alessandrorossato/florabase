@@ -998,6 +998,40 @@ function IdentityDetails({
             },
           }}
           stats={headerStats}
+          tabsSlot={
+            <RecordTabs
+              tabs={[
+                {
+                  id: "overview" as const,
+                  label: t("botanicalIdentityScreen.tabOverview"),
+                },
+                {
+                  id: "collection" as const,
+                  label: t("botanicalIdentityScreen.tabCollection"),
+                  count: collectionTotal,
+                },
+                {
+                  id: "reference" as const,
+                  label: t("botanicalIdentityScreen.tabReference"),
+                },
+                {
+                  id: "maps" as const,
+                  label: t("botanicalIdentityScreen.tabMaps"),
+                },
+                {
+                  id: "photos" as const,
+                  label: t("botanicalIdentityScreen.tabPhotos"),
+                },
+                {
+                  id: "activity" as const,
+                  label: t("botanicalIdentityScreen.tabActivity"),
+                  count: counts?.events.length,
+                },
+              ]}
+              activeTab={tab}
+              onSelect={selectTab}
+            />
+          }
         />
         <div className="identity-detail-main">
           {identity.merged_into_id && (
@@ -1021,38 +1055,6 @@ function IdentityDetails({
               {mutationError}
             </div>
           )}
-          <RecordTabs
-            tabs={[
-              {
-                id: "overview" as const,
-                label: t("botanicalIdentityScreen.tabOverview"),
-              },
-              {
-                id: "collection" as const,
-                label: t("botanicalIdentityScreen.tabCollection"),
-                count: collectionTotal,
-              },
-              {
-                id: "reference" as const,
-                label: t("botanicalIdentityScreen.tabReference"),
-              },
-              {
-                id: "maps" as const,
-                label: t("botanicalIdentityScreen.tabMaps"),
-              },
-              {
-                id: "photos" as const,
-                label: t("botanicalIdentityScreen.tabPhotos"),
-              },
-              {
-                id: "activity" as const,
-                label: t("botanicalIdentityScreen.tabActivity"),
-                count: counts?.events.length,
-              },
-            ]}
-            activeTab={tab}
-            onSelect={selectTab}
-          />
           <>
             {["overview", "collection", "photos", "activity"].includes(tab) &&
               collection.status === "loading" && (

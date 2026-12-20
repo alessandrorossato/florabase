@@ -984,6 +984,16 @@ function Detail({
                   },
                 ]
           }
+          tabsSlot={
+            <PlantDetailTabs
+              target={record.kind}
+              id={value.id}
+              harvestCount={harvests ? harvests.length : null}
+              photoCount={photoCount}
+              selected={tab}
+              onSelect={setTab}
+            />
+          }
         />
         {showQr && (
           <LabelQrDialog
@@ -1032,14 +1042,6 @@ function Detail({
             }}
           />
         )}
-        <PlantDetailTabs
-          target={record.kind}
-          id={value.id}
-          harvestCount={harvests ? harvests.length : null}
-          photoCount={photoCount}
-          selected={tab}
-          onSelect={setTab}
-        />
         {tab === "overview" && (
           <div
             id="panel-overview"

@@ -1231,6 +1231,24 @@ export function LocationScreen({
                       ),
                     },
                   ]}
+                  tabsSlot={
+                    <RecordTabs
+                      tabs={[
+                        { id: "overview", label: t("locationScreen.overview") },
+                        {
+                          id: "contents",
+                          label: t("locationScreen.contents"),
+                          count: recordKinds.reduce(
+                            (sum, kind) =>
+                              sum + (selected.direct_usage[kind]?.total ?? 0),
+                            0,
+                          ),
+                        },
+                      ]}
+                      activeTab={detailTab}
+                      onSelect={setDetailTab}
+                    />
+                  }
                 />
                 {selected.retired_at && (
                   <p className="record-empty">
@@ -1245,22 +1263,6 @@ export function LocationScreen({
                     }}
                   />
                 )}
-                <RecordTabs
-                  tabs={[
-                    { id: "overview", label: t("locationScreen.overview") },
-                    {
-                      id: "contents",
-                      label: t("locationScreen.contents"),
-                      count: recordKinds.reduce(
-                        (sum, kind) =>
-                          sum + (selected.direct_usage[kind]?.total ?? 0),
-                        0,
-                      ),
-                    },
-                  ]}
-                  activeTab={detailTab}
-                  onSelect={setDetailTab}
-                />
                 {detailTab === "overview" && (
                   <div
                     id="panel-overview"
