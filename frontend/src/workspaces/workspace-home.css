@@ -123,9 +123,6 @@
     font: var(--type-small);
     font-weight: 600;
   }
-  .workspace-home__glance dt a {
-    color: var(--text);
-  }
   .workspace-home__glance dd {
     display: grid;
     gap: var(--space-1);

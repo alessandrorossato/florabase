@@ -151,7 +151,6 @@
   }
   .today-work-list div > a,
   .today-activity a {
-    color: var(--text);
     font: var(--type-strong);
     text-decoration: none;
   }

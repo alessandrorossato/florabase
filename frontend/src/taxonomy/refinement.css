@@ -24,11 +24,7 @@
     gap: var(--space-2) var(--space-4);
     align-items: flex-start;
   }
-  .taxonomy-refined .page-header .page-identity {
-    flex: 1 1 17rem;
-  }
   .taxonomy-refined .page-actions {
-    flex: 2 1 37rem;
     justify-content: flex-end;
   }
   .taxonomy-refined .directory-tools {
@@ -178,17 +174,11 @@
     align-self: flex-end;
   }
   @media (max-width: 1100px) {
-    .taxonomy-refined .page-actions {
-      flex-basis: 100%;
-    }
     .taxonomy-screen.taxonomy-refined .directory-search {
       max-width: none;
     }
   }
   @media (max-width: 850px) {
-    .taxonomy-refined .page-header .page-identity {
-      flex-basis: 100%;
-    }
     .taxonomy-screen.taxonomy-refined .directory-search {
       flex-basis: 100%;
     }

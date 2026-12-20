@@ -131,7 +131,6 @@
   }
 
   .enrichment-table__identity a {
-    color: var(--text);
     font-weight: 600;
     text-decoration: none;
   }
@@ -202,7 +201,6 @@
   }
 
   .enrichment-card__title {
-    color: var(--text);
     font-weight: 600;
     text-decoration: none;
     overflow-wrap: anywhere;

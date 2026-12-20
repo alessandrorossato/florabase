@@ -51,6 +51,10 @@
     gap: 0.45rem;
     margin-bottom: 1.15rem;
   }
+  .checkbox-label,
+  .checkbox-field {
+    font-weight: 400;
+  }
   .field-help {
     display: block;
     color: var(--text-muted);

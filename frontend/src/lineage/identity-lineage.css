@@ -113,7 +113,6 @@
     gap: var(--space-1);
     block-size: 100%;
     padding: var(--space-3) var(--space-4);
-    color: var(--text);
     text-decoration: none;
     background: var(--surface);
     border: 1px solid var(--border);

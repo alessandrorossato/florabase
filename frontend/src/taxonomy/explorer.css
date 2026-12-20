@@ -518,14 +518,6 @@
     }
   }
   @media (max-width: 850px) {
-    .taxonomy-screen .page-header {
-      flex-direction: column;
-      flex-wrap: nowrap;
-      align-items: stretch;
-    }
-    .taxonomy-screen .page-header .page-identity {
-      flex: 0 1 auto;
-    }
     .taxonomy-screen .directory-search {
       min-width: 0;
     }

@@ -70,7 +70,6 @@
   }
   .app-content .location-tree .location-directory-row {
     gap: var(--space-1);
-    padding: var(--space-3);
     border-radius: var(--radius-normal);
   }
   .app-content .location-tree .location-compact-usage {

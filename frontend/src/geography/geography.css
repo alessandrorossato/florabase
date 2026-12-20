@@ -140,7 +140,10 @@
       grid-template-columns: minmax(0, 1fr);
     }
   }
-  .geography-workspace .identity-list-item.geography-directory-row,
+  .geography-workspace .identity-list-item.geography-directory-row {
+    min-height: 2.75rem;
+    gap: var(--space-1);
+  }
   .provenance-sites-workspace .identity-list-item.geography-directory-row {
     padding: var(--space-3);
     min-height: 2.75rem;
@@ -152,6 +155,7 @@
     flex-wrap: wrap;
     align-items: baseline;
     gap: var(--space-2);
+    font-weight: 400;
   }
   .geography-directory-row strong {
     font: var(--type-strong);
