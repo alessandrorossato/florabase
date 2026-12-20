@@ -85,7 +85,7 @@ assert.deepEqual(byKey["npm /mobile"].ignore, [
   { "dependency-name": "typescript", versions: [">=7.0.0 <8.0.0"] },
 ]);
 const mobileTypescript = byKey["npm /mobile"].ignore[0].versions[0];
-assert.equal(semver.satisfies("6.0.0", mobileTypescript), false);
+assert.equal(semver.satisfies("6.0.3", mobileTypescript), false);
 assert.equal(semver.satisfies("7.0.2", mobileTypescript), true);
 assert.equal(semver.satisfies("8.0.0", mobileTypescript), false);
 // Each deferral still describes the pin it protects; a deliberate upgrade must remove its rule.
@@ -100,7 +100,7 @@ assert.match(
 assert.match(
   JSON.parse(readFileSync(path.join(root, "mobile/package.json"), "utf8"))
     .devDependencies.typescript,
-  /^5\./,
+  /^6\./,
 );
 assert.deepEqual(rules.pip.groups, {
   "backend-minor-patches": { "update-types": ["minor", "patch"] },
