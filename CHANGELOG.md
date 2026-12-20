@@ -18,6 +18,16 @@ to know.
 
 ### Changed
 
+- **Consistent pages and record headers (`UI-FOUNDATIONS-001`):** every directory and every record
+  page now uses one shared page header and one record frame, so titles, breadcrumbs, tabs and the
+  Actions menu sit in the same place everywhere and the record header keeps its height when you
+  switch tabs. Main actions are explicitly highlighted, other buttons are neutral, botanical names
+  look the same on every page, and the styles follow a fixed cascade order. No migration.
+- **Dependency refresh (Dependabot #293-#296 and #298):** the frontend build image moves to Node
+  24.24.0 (a Node security release), mypy to 2.5.0, `actions/attest-build-provenance` to v4.2.2,
+  the Android Gradle wrapper to 9.9.4 and the mobile TypeScript to 6.0.3. The frontend runtime
+  stays on stable nginx 1.30.9; the mainline 1.31 line is ignored until nginx 1.32 stable. No
+  migration and no operator-visible behaviour change is expected.
 - **Taxonomy links stay valid (`TAXONOMY-005`):** a confirmed World Flora Online link asks for a new
   review only when the scientific or cultivar name changes, no longer after editing common names or
   other details. Links that were outdated for a harmless reason are repaired automatically, and
