@@ -1,6 +1,7 @@
+import { PageFrame } from "../components/PageFrame";
 import { ScaffoldDirectoryExample } from "../ui-pages/ScaffoldDirectoryExample/ScaffoldDirectoryExample";
 import { useEffect, useRef, useState } from "react";
-import { PageHeader, BotanicalName } from "../components/ReferenceUI";
+import { BotanicalName } from "../components/ReferenceUI";
 import {
   DirectoryTools,
   DirectorySearch,
@@ -30,7 +31,6 @@ import {
   ErrorState,
 } from "../components/WorkspaceUI";
 import { TaskDialog } from "../components/TaskDialog";
-import { ActivityPage } from "../components/ActivityPage";
 import { useDirectoryView } from "../saved-views/useDirectoryView";
 import { savedViewHash, saveDirectoryState } from "../saved-views/state";
 import { useAppearance, paletteLabels } from "../appearance/theme";
@@ -129,7 +129,7 @@ function Dashboard() {
   return (
     <section className="lab-dashboard" aria-labelledby="dashboard-title">
       <div className="lab-dashboard-header">
-        <PageHeader
+        <PageFrame
           title="Your botanical collection"
           titleId="dashboard-title"
           description="Current holdings, botanical imagery and planned work."
@@ -365,7 +365,7 @@ function DirectoryExample({ surface }: { surface: PresentationSurface }) {
       <DirectoryPage
         titleId="directory-title"
         header={
-          <PageHeader
+          <PageFrame
             title={title}
             titleId="directory-title"
             description={
@@ -596,41 +596,35 @@ function DirectoryExample({ surface }: { surface: PresentationSurface }) {
 
 function ActivityExample() {
   return (
-    <ActivityPage
+    <PageFrame
+      title="Journal"
       titleId="journal-title"
-      header={
-        <PageHeader
-          title="Journal"
-          titleId="journal-title"
-          eyebrow="Activity"
-          description="Operator-recorded occurrences; recorded timestamps remain distinct."
-        />
-      }
-      chronology={
-        <div className="lab-chronology">
-          {[
-            ["26 Oct 2026", "Repotting", "Preview — Basil mother plant"],
-            ["13 Oct 2026", "Repotting", "Review v5 — direct plant 04"],
-            ["12 Oct 2026", "Fruiting", "Review v5 — direct plant 03"],
-          ].map(([date, kind, target]) => (
-            <article key={target}>
-              <time>{date}</time>
-              <div>
-                <StatusBadge>Journal</StatusBadge>
-                <h3>{kind}</h3>
-                <p>{target}</p>
-              </div>
-            </article>
-          ))}
-        </div>
-      }
-    />
+      eyebrow="Activity"
+      description="Operator-recorded occurrences; recorded timestamps remain distinct."
+    >
+      <div className="lab-chronology">
+        {[
+          ["26 Oct 2026", "Repotting", "Preview — Basil mother plant"],
+          ["13 Oct 2026", "Repotting", "Review v5 — direct plant 04"],
+          ["12 Oct 2026", "Fruiting", "Review v5 — direct plant 03"],
+        ].map(([date, kind, target]) => (
+          <article key={target}>
+            <time>{date}</time>
+            <div>
+              <StatusBadge>Journal</StatusBadge>
+              <h3>{kind}</h3>
+              <p>{target}</p>
+            </div>
+          </article>
+        ))}
+      </div>
+    </PageFrame>
   );
 }
 function Components() {
   return (
     <section aria-labelledby="components-title">
-      <PageHeader
+      <PageFrame
         title="Working component specimens"
         titleId="components-title"
         eyebrow="UI System v1"

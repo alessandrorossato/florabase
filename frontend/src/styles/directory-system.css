@@ -1,972 +1,978 @@
-/* Family A contract: all density and content slots are domain-independent. */
-.app-content .ui-record-content {
-  display: grid;
-  grid-template-columns: 3rem minmax(0, 1fr) minmax(7rem, 0.45fr);
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  min-width: 0;
-  font: var(--type-body);
-  color: var(--text);
-  text-align: start;
-}
-.app-content .ui-record-visual,
-.app-content .ui-record-visual > :is(.record-visual, .identity-image) {
-  display: grid;
-  place-items: center;
-  width: 3rem;
-  height: 3rem;
-  min-width: 0;
-  overflow: hidden;
-  border-radius: var(--radius-small);
-}
-.app-content .ui-directory-row .ui-record-visual {
-  background: var(--surface-subtle);
-  border: 1px solid var(--border);
-}
-.app-content .ui-record-visual img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-/* A compact placeholder cannot fit a source banner; its icon, label and title remain. */
-.app-content
-  .ui-directory-records
-  .ui-record-visual
-  .record-visual:not(:has(img))
-  .record-visual__source {
-  display: none;
-}
-.app-content .ui-record-identity {
-  display: grid;
-  gap: var(--space-1);
-  min-width: 0;
-}
-.app-content .ui-record-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-2);
-  min-width: 0;
-}
-.app-content .ui-record-title > strong {
-  font: var(--type-strong);
-  overflow-wrap: anywhere;
-}
-.app-content .ui-record-secondary,
-.app-content .ui-record-summary {
-  font: var(--type-small);
-  color: var(--text-muted);
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.app-content .ui-record-secondary .scientific-name {
-  font-family: var(--font-botanical);
-  font-size: 0.9375rem;
-  font-style: italic;
-}
-.app-content .ui-record-summary {
-  display: grid;
-  gap: var(--space-1);
-}
-/* Rows read as a ledger: what is held, aligned at the end of the line. */
-.app-content .ui-directory-row .ui-record-summary {
-  justify-items: end;
-  color: var(--text);
-  text-align: end;
-  font-variant-numeric: tabular-nums;
-}
-.app-content .ui-record-summary strong {
-  font: var(--type-strong);
-}
-.app-content .ui-record-summary small {
-  font: inherit;
-}
-.app-content .ui-directory-trigger:has(> .ui-record-content) {
-  display: block;
-  padding: var(--space-3);
-  min-width: 0;
-  width: 100%;
-  font: var(--type-body);
-  border: 0;
-}
-.app-content .ui-directory-card .ui-record-content {
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  align-items: start;
-}
-.app-content .ui-directory-card .ui-record-title {
-  align-items: start;
-}
-.app-content
-  .ui-directory-card
-  .ui-directory-trigger:has(> .ui-record-content) {
-  /* A stretched <button> centres its content; keep every plate on the card's top edge. */
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
-  padding: 0 0 var(--space-2);
-}
-.app-content .ui-directory-card :is(.ui-record-identity, .ui-record-summary) {
-  padding-inline: var(--space-4);
-}
-/* Cards are specimen plates: a 4:3 photograph, or a labelled hatched plate without one. */
-.app-content .ui-directory-card .ui-record-visual,
-.app-content .ui-directory-card .ui-record-visual > .record-visual {
-  width: 100%;
-  height: auto;
-  margin: 0;
-  aspect-ratio: 4 / 3;
-  border-radius: 0;
-}
-.app-content .ui-directory-card .ui-record-visual {
-  border-block-end: 1px solid var(--border);
-}
-.app-content .ui-directory-card .ui-record-visual:not(:has(img)) {
-  background: repeating-linear-gradient(
-    135deg,
-    var(--surface-subtle) 0 0.5rem,
-    var(--background) 0.5rem 1rem
-  );
-}
-.app-content
-  .ui-directory-card
-  .ui-record-visual:not(:has(img))
-  > .record-visual {
-  background: transparent;
-}
-.app-content .ui-directory-card .ui-record-visual:not(:has(img)) svg {
-  width: 2rem;
-  height: 2rem;
-  color: var(--text-muted);
-}
-.app-content .ui-directory-card .ui-directory-record-actions {
-  margin-top: auto;
-  justify-content: flex-end;
-  border: 0;
-  background: transparent;
-  gap: var(--space-1);
-}
-.app-content
-  .ui-directory-card
-  .ui-directory-record-actions
-  .control-icon-button {
-  background: transparent;
-  border-color: transparent;
-}
-.app-content
-  .ui-directory-card
-  .ui-directory-record-actions
-  .control-icon-button:hover {
-  background: var(--surface-hover);
-}
-@media (max-width: 40rem) {
+@layer components {
+  /* Family A contract: all density and content slots are domain-independent. */
   .app-content .ui-record-content {
-    grid-template-columns: 3rem minmax(0, 1fr);
+    display: grid;
+    grid-template-columns: 3rem minmax(0, 1fr) minmax(7rem, 0.45fr);
+    align-items: center;
+    gap: var(--space-3);
+    width: 100%;
+    min-width: 0;
+    font: var(--type-body);
+    color: var(--text);
+    text-align: start;
+  }
+  .app-content .ui-record-visual,
+  .app-content .ui-record-visual > :is(.record-visual, .identity-image) {
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    min-width: 0;
+    overflow: hidden;
+    border-radius: var(--radius-small);
+  }
+  .app-content .ui-directory-row .ui-record-visual {
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+  }
+  .app-content .ui-record-visual img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  /* A compact placeholder cannot fit a source banner; its icon, label and title remain. */
+  .app-content
+    .ui-directory-records
+    .ui-record-visual
+    .record-visual:not(:has(img))
+    .record-visual__source {
+    display: none;
+  }
+  .app-content .ui-record-identity {
+    display: grid;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+  .app-content .ui-record-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    min-width: 0;
+  }
+  .app-content .ui-record-title > strong {
+    font: var(--type-strong);
+    overflow-wrap: anywhere;
+  }
+  .app-content .ui-record-secondary,
+  .app-content .ui-record-summary {
+    font: var(--type-small);
+    color: var(--text-muted);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .app-content .ui-record-secondary .scientific-name {
+    font-family: var(--font-botanical);
+    font-size: 0.9375rem;
+    font-style: italic;
   }
   .app-content .ui-record-summary {
-    grid-column: 2;
+    display: grid;
+    gap: var(--space-1);
   }
-  .app-content .ui-directory-card .ui-record-summary {
-    grid-column: 1;
+  /* Rows read as a ledger: what is held, aligned at the end of the line. */
+  .app-content .ui-directory-row .ui-record-summary {
+    justify-items: end;
+    color: var(--text);
+    text-align: end;
+    font-variant-numeric: tabular-nums;
   }
-}
-
-/* One proportion and scroll contract for all opted-in record directories. */
-.app-content .ui-directory-workspace:not(.is-detail-view) {
-  display: grid;
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 0;
-  grid-template-columns: minmax(0, 1fr) clamp(18rem, 30%, 25rem);
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: var(--space-3) var(--space-4);
-  align-items: stretch;
-  overflow: hidden;
-}
-.app-content .ui-directory-workspace > .directory-pagination {
-  grid-column: 1 / -1;
-  grid-row: 1;
-  margin: 0;
-}
-.app-content
-  .ui-directory-workspace
-  > :is(.seed-master, .harvest-directory-results) {
-  grid-column: 1;
-  grid-row: 2;
-  min-height: 0;
-  overflow: hidden;
-}
-.app-content
-  .ui-directory-workspace
-  > :is(.seed-detail-pane, .ui-directory-side-preview) {
-  grid-column: 2;
-  grid-row: 2;
-  min-height: 0;
-  margin: 0;
-}
-.app-content .ui-directory-workspace .ui-directory-side-preview {
-  max-height: 100%;
-}
-.app-content .ui-directory-workspace .ui-inspector-content {
-  overflow-y: auto;
-}
-.app-content .ui-directory-workspace .ui-directory-records {
-  margin: 0;
-}
-.app-content
-  .ui-directory-records--list
-  > .ui-directory-row:has(.ui-record-content) {
-  display: flex;
-  align-items: stretch;
-  padding: 0;
-  gap: 0;
-  min-width: 0;
-}
-.app-content
-  .ui-directory-records--list
-  .tooltip-trigger:has(> .ui-directory-trigger),
-.app-content
-  .ui-directory-records--list
-  > .ui-directory-row
-  > .ui-directory-trigger {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-}
-.app-content
-  .ui-directory-records--list
-  > .ui-directory-row
-  > a.ui-directory-trigger:visited {
-  color: var(--text);
-}
-.app-content .ui-directory-records--list .ui-directory-record-actions {
-  flex: none;
-  align-items: center;
-  align-content: center;
-  flex-wrap: wrap;
-  padding: var(--space-2);
-  gap: var(--space-1);
-  max-width: 12rem;
-}
-.app-content .ui-record-summary > small[title] {
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-}
-@media (max-width: 64rem) {
-  .app-content .ui-directory-workspace:not(.is-detail-view) {
+  .app-content .ui-record-summary strong {
+    font: var(--type-strong);
+  }
+  .app-content .ui-record-summary small {
+    font: inherit;
+  }
+  .app-content .ui-directory-trigger:has(> .ui-record-content) {
+    display: block;
+    padding: var(--space-3);
+    min-width: 0;
+    width: 100%;
+    font: var(--type-body);
+    border: 0;
+  }
+  .app-content .ui-directory-card .ui-record-content {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(min(10rem, 25dvh), 25dvh) minmax(12rem, 1fr);
+    align-content: start;
+    align-items: start;
+  }
+  .app-content .ui-directory-card .ui-record-title {
+    align-items: start;
   }
   .app-content
-    .ui-directory-workspace
-    > :is(.seed-detail-pane, .ui-directory-side-preview) {
-    grid-column: 1;
-    grid-row: 2;
+    .ui-directory-card
+    .ui-directory-trigger:has(> .ui-record-content) {
+    /* A stretched <button> centres its content; keep every plate on the card's top edge. */
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    padding: 0 0 var(--space-2);
+  }
+  .app-content .ui-directory-card :is(.ui-record-identity, .ui-record-summary) {
+    padding-inline: var(--space-4);
+  }
+  /* Cards are specimen plates: a 4:3 photograph, or a labelled hatched plate without one. */
+  .app-content .ui-directory-card .ui-record-visual,
+  .app-content .ui-directory-card .ui-record-visual > .record-visual {
+    width: 100%;
+    height: auto;
+    margin: 0;
+    aspect-ratio: 4 / 3;
+    border-radius: 0;
+  }
+  .app-content .ui-directory-card .ui-record-visual {
+    border-block-end: 1px solid var(--border);
+  }
+  .app-content .ui-directory-card .ui-record-visual:not(:has(img)) {
+    background: repeating-linear-gradient(
+      135deg,
+      var(--surface-subtle) 0 0.5rem,
+      var(--background) 0.5rem 1rem
+    );
+  }
+  .app-content
+    .ui-directory-card
+    .ui-record-visual:not(:has(img))
+    > .record-visual {
+    background: transparent;
+  }
+  .app-content .ui-directory-card .ui-record-visual:not(:has(img)) svg {
+    width: 2rem;
+    height: 2rem;
+    color: var(--text-muted);
+  }
+  .app-content .ui-directory-card .ui-directory-record-actions {
+    margin-top: auto;
+    justify-content: flex-end;
+    border: 0;
+    background: transparent;
+    gap: var(--space-1);
+  }
+  .app-content
+    .ui-directory-card
+    .ui-directory-record-actions
+    .control-icon-button {
+    background: transparent;
+    border-color: transparent;
+  }
+  .app-content
+    .ui-directory-card
+    .ui-directory-record-actions
+    .control-icon-button:hover {
+    background: var(--surface-hover);
+  }
+  @media (max-width: 40rem) {
+    .app-content .ui-record-content {
+      grid-template-columns: 3rem minmax(0, 1fr);
+    }
+    .app-content .ui-record-summary {
+      grid-column: 2;
+    }
+    .app-content .ui-directory-card .ui-record-summary {
+      grid-column: 1;
+    }
+  }
+
+  /* One proportion and scroll contract for all opted-in record directories. */
+  .app-content .ui-directory-workspace:not(.is-detail-view) {
+    display: grid;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr) clamp(18rem, 30%, 25rem);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: var(--space-3) var(--space-4);
+    align-items: stretch;
+    overflow: hidden;
+  }
+  .app-content .ui-directory-workspace > .directory-pagination {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    margin: 0;
   }
   .app-content
     .ui-directory-workspace
     > :is(.seed-master, .harvest-directory-results) {
     grid-column: 1;
-    grid-row: 3;
-  }
-}
-.app-content .ui-directory-workspace > .directory-column,
-.app-content .ui-directory-workspace > .directory-column > .identity-directory {
-  display: contents;
-}
-.app-content .ui-directory-workspace .identity-cards {
-  grid-column: 1;
-  grid-row: 2;
-  margin: 0;
-  overflow-y: auto;
-}
-.app-content .ui-directory-workspace > .quick-preview {
-  grid-column: 2;
-  grid-row: 2;
-  margin: 0;
-  align-self: start;
-}
-@media (max-width: 64rem) {
-  .app-content .ui-directory-workspace .identity-cards {
-    grid-column: 1;
-    grid-row: 3;
-  }
-  .app-content .ui-directory-workspace > .quick-preview {
-    grid-column: 1;
     grid-row: 2;
+    min-height: 0;
+    overflow: hidden;
   }
-}
-/* Compatible directories place tools below page identity at every width. */
-.app-content
-  .ui-directory-page:has(.ui-directory-workspace)
-  .page-header--with-tools,
-.app-content :has(.ui-directory-workspace) > .page-header--with-tools {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-3);
-}
-.app-content .ui-directory-page:has(.ui-directory-workspace) .page-tools,
-.app-content
-  :has(.ui-directory-workspace)
-  > .page-header--with-tools
-  > .page-tools {
-  width: 100%;
-  min-width: 0;
-}
-.app-content
-  .ui-directory-page:has(.ui-directory-workspace)
-  .page-header--with-tools
-  > :is(.page-identity, .page-tools),
-.app-content
-  :has(.ui-directory-workspace)
-  > .page-header--with-tools
-  > :is(.page-identity, .page-tools) {
-  flex: none;
-  width: 100%;
-  min-width: 0;
-}
-.app-content .ui-directory-records--list .ui-directory-record-actions {
-  max-width: 14rem;
-}
-.app-content
-  .ui-directory-page:has(.ui-directory-workspace)
-  .page-header
-  :is(h1, h2),
-.app-content :has(.ui-directory-workspace) > .page-header :is(h1, h2) {
-  font: var(--type-h2);
-  margin: 0;
-}
-.app-content .ui-directory-page:has(.ui-directory-workspace) .page-identity > p,
-.app-content :has(.ui-directory-workspace) > .page-header .page-identity > p {
-  font: var(--type-small);
-}
-.app-content .directory-tools > .directory-search {
-  width: 100%;
-  min-width: 0;
-  margin-block: 0;
-}
-.app-content .directory-tools > .directory-sort {
-  width: auto;
-  min-width: 0;
-  max-width: 100%;
-  margin-block: 0;
-}
-/* Phones: the record takes the full line; its actions follow on their own row. */
-@media (max-width: 48rem) {
+  .app-content
+    .ui-directory-workspace
+    > :is(.seed-detail-pane, .ui-directory-side-preview) {
+    grid-column: 2;
+    grid-row: 2;
+    min-height: 0;
+    margin: 0;
+  }
+  .app-content .ui-directory-workspace .ui-directory-side-preview {
+    max-height: 100%;
+  }
+  .app-content .ui-directory-workspace .ui-inspector-content {
+    overflow-y: auto;
+  }
+  .app-content .ui-directory-workspace .ui-directory-records {
+    margin: 0;
+  }
   .app-content
     .ui-directory-records--list
     > .ui-directory-row:has(.ui-record-content) {
-    flex-wrap: wrap;
+    display: flex;
+    align-items: stretch;
+    padding: 0;
+    gap: 0;
+    min-width: 0;
   }
   .app-content
     .ui-directory-records--list
-    .tooltip-trigger:has(> .ui-directory-trigger) {
-    flex-basis: 100%;
+    .tooltip-trigger:has(> .ui-directory-trigger),
+  .app-content
+    .ui-directory-records--list
+    > .ui-directory-row
+    > .ui-directory-trigger {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+  }
+  .app-content
+    .ui-directory-records--list
+    > .ui-directory-row
+    > a.ui-directory-trigger:visited {
+    color: var(--text);
   }
   .app-content .ui-directory-records--list .ui-directory-record-actions {
-    flex-basis: 100%;
-    max-width: none;
-    justify-content: flex-end;
-    padding-block-start: 0;
-  }
-  .app-content .ui-directory-row .ui-record-summary {
-    justify-items: start;
-    text-align: start;
-  }
-}
-
-.app-content .ui-directory-records--gallery {
-  /* auto-fill keeps empty tracks, so a lone record stays card-sized. */
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
-  align-items: stretch;
-}
-/* The inspector owns one content scrollport, including domain operations. */
-.app-content
-  .ui-directory-workspace
-  .ui-directory-side-preview
-  .quick-preview--compact {
-  display: block;
-  max-block-size: none;
-  overflow: visible;
-}
-.app-content
-  .ui-directory-workspace
-  .ui-directory-side-preview
-  .quick-preview-body {
-  overflow: visible;
-  min-block-size: auto;
-}
-.app-content
-  :has(.ui-directory-workspace)
-  > :is(
-    .directory-tools,
-    .directory-filter-summary,
-    .directory-surfaces,
-    .page-header
-  ) {
-  flex: none;
-}
-
-/* On reduced workspaces, retain an inspectable pane and let the page expose all rows. */
-@media (max-width: 64rem) {
-  .app-content .ui-directory-workspace .ui-directory-side-preview {
-    block-size: 100%;
-  }
-}
-@media (max-width: 48rem), (max-height: 30rem) {
-  .app-content :has(.ui-directory-workspace):not(:has(.is-detail-view)),
-  .app-content .ui-directory-workspace:not(.is-detail-view) {
     flex: none;
-    block-size: auto;
-    min-block-size: min-content;
+    align-items: center;
+    align-content: center;
+    flex-wrap: wrap;
+    padding: var(--space-2);
+    gap: var(--space-1);
+    max-width: 12rem;
+  }
+  .app-content .ui-record-summary > small[title] {
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  @media (max-width: 64rem) {
+    .app-content .ui-directory-workspace:not(.is-detail-view) {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(min(10rem, 25dvh), 25dvh) minmax(
+          12rem,
+          1fr
+        );
+    }
+    .app-content
+      .ui-directory-workspace
+      > :is(.seed-detail-pane, .ui-directory-side-preview) {
+      grid-column: 1;
+      grid-row: 2;
+    }
+    .app-content
+      .ui-directory-workspace
+      > :is(.seed-master, .harvest-directory-results) {
+      grid-column: 1;
+      grid-row: 3;
+    }
+  }
+  .app-content .ui-directory-workspace > .directory-column,
+  .app-content
+    .ui-directory-workspace
+    > .directory-column
+    > .identity-directory {
+    display: contents;
+  }
+  .app-content .ui-directory-workspace .identity-cards {
+    grid-column: 1;
+    grid-row: 2;
+    margin: 0;
+    overflow-y: auto;
+  }
+  .app-content .ui-directory-workspace > .quick-preview {
+    grid-column: 2;
+    grid-row: 2;
+    margin: 0;
+    align-self: start;
+  }
+  @media (max-width: 64rem) {
+    .app-content .ui-directory-workspace .identity-cards {
+      grid-column: 1;
+      grid-row: 3;
+    }
+    .app-content .ui-directory-workspace > .quick-preview {
+      grid-column: 1;
+      grid-row: 2;
+    }
+  }
+  /* Compatible directories place tools below page identity at every width. */
+  .app-content
+    .ui-directory-page:has(.ui-directory-workspace)
+    .page-header--with-tools,
+  .app-content :has(.ui-directory-workspace) > .page-header--with-tools {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+  }
+  .app-content .ui-directory-page:has(.ui-directory-workspace) .page-tools,
+  .app-content
+    :has(.ui-directory-workspace)
+    > .page-header--with-tools
+    > .page-tools {
+    width: 100%;
+    min-width: 0;
+  }
+  .app-content
+    .ui-directory-page:has(.ui-directory-workspace)
+    .page-header--with-tools
+    > :is(.page-identity, .page-tools),
+  .app-content
+    :has(.ui-directory-workspace)
+    > .page-header--with-tools
+    > :is(.page-identity, .page-tools) {
+    flex: none;
+    width: 100%;
+    min-width: 0;
+  }
+  .app-content .ui-directory-records--list .ui-directory-record-actions {
+    max-width: 14rem;
+  }
+  .app-content
+    .ui-directory-page:has(.ui-directory-workspace)
+    .page-header
+    :is(h1, h2),
+  .app-content :has(.ui-directory-workspace) > .page-header :is(h1, h2) {
+    font: var(--type-h2);
+    margin: 0;
+  }
+  .app-content
+    .ui-directory-page:has(.ui-directory-workspace)
+    .page-identity
+    > p,
+  .app-content :has(.ui-directory-workspace) > .page-header .page-identity > p {
+    font: var(--type-small);
+  }
+  .app-content .directory-tools > .directory-search {
+    width: 100%;
+    min-width: 0;
+    margin-block: 0;
+  }
+  .app-content .directory-tools > .directory-sort {
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+    margin-block: 0;
+  }
+  /* Phones: the record takes the full line; its actions follow on their own row. */
+  @media (max-width: 48rem) {
+    .app-content
+      .ui-directory-records--list
+      > .ui-directory-row:has(.ui-record-content) {
+      flex-wrap: wrap;
+    }
+    .app-content
+      .ui-directory-records--list
+      .tooltip-trigger:has(> .ui-directory-trigger) {
+      flex-basis: 100%;
+    }
+    .app-content .ui-directory-records--list .ui-directory-record-actions {
+      flex-basis: 100%;
+      max-width: none;
+      justify-content: flex-end;
+      padding-block-start: 0;
+    }
+    .app-content .ui-directory-row .ui-record-summary {
+      justify-items: start;
+      text-align: start;
+    }
+  }
+
+  .app-content .ui-directory-records--gallery {
+    /* auto-fill keeps empty tracks, so a lone record stays card-sized. */
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+    align-items: stretch;
+  }
+  /* The inspector owns one content scrollport, including domain operations. */
+  .app-content
+    .ui-directory-workspace
+    .ui-directory-side-preview
+    .quick-preview--compact {
+    display: block;
+    max-block-size: none;
     overflow: visible;
   }
-}
+  .app-content
+    .ui-directory-workspace
+    .ui-directory-side-preview
+    .quick-preview-body {
+    overflow: visible;
+    min-block-size: auto;
+  }
+  .app-content
+    :has(.ui-directory-workspace)
+    > :is(
+      .directory-tools,
+      .directory-filter-summary,
+      .directory-surfaces,
+      .page-header
+    ) {
+    flex: none;
+  }
 
-/* Interaction cleanup: one textual lifecycle grammar and one bordered action trigger. */
-.app-content .ui-record-title :is(.ui-status-indicator, .lifecycle-badge) {
-  display: inline-flex;
-  width: auto;
-  height: auto;
-  padding: 0.125rem 0.375rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-small);
-  font: var(--type-small);
-  color: var(--text-muted);
-  background: var(--surface-subtle);
-}
-.app-content .ui-directory-records > .ui-directory-card[data-selected="true"] {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 1px var(--primary);
-}
-.app-content
-  .ui-directory-records
-  :is(.ui-directory-row, .ui-directory-card)
-  .ui-directory-record-actions
-  .control-icon-button {
-  /* Florabase Next: quiet repeated row actions; the boundary appears on hover and focus. */
-  color: var(--text-muted);
-  border: 1px solid transparent;
-  border-radius: var(--radius-small);
-  background: transparent;
-  width: var(--control-height);
-  height: var(--control-height);
-}
-.app-content
-  .ui-directory-records
-  :is(.ui-directory-row, .ui-directory-card)
-  .ui-directory-record-actions
-  .control-icon-button:is(:hover, [aria-expanded="true"]) {
-  color: var(--text);
-  border-color: var(--border-strong);
-  background: var(--surface);
-}
-.ui-directory-action-menu[hidden] {
-  display: none;
-}
-.ui-directory-action-menu :is(button, a) {
-  display: flex;
-  width: 100%;
-  height: auto;
-  min-height: 2.75rem;
-  justify-content: flex-start;
-  gap: var(--space-2);
-}
-.ui-directory-action-menu :is(.sr-only, .control-icon-button__label) {
-  position: static;
-  width: auto;
-  height: auto;
-  clip-path: none;
-  overflow: visible;
-  white-space: normal;
-}
-.ui-directory-action-menu {
-  min-width: 14rem;
-}
-.ui-directory-action-menu :is(.sr-only, .control-icon-button__label) {
-  display: inline;
-}
-.ui-directory-action-menu a {
-  color: var(--text);
-  text-decoration: none;
-  padding: var(--space-2);
-  box-sizing: border-box;
-}
-.ui-directory-action-menu svg {
-  width: 1.25rem;
-  height: 1.25rem;
-  flex: none;
-}
-.ui-directory-action-menu > .tooltip-trigger {
-  display: block;
-  width: 100%;
-}
-.ui-record-status {
-  flex: none;
-}
+  /* On reduced workspaces, retain an inspectable pane and let the page expose all rows. */
+  @media (max-width: 64rem) {
+    .app-content .ui-directory-workspace .ui-directory-side-preview {
+      block-size: 100%;
+    }
+  }
+  @media (max-width: 48rem), (max-height: 30rem) {
+    .app-content :has(.ui-directory-workspace):not(:has(.is-detail-view)),
+    .app-content .ui-directory-workspace:not(.is-detail-view) {
+      flex: none;
+      block-size: auto;
+      min-block-size: min-content;
+      overflow: visible;
+    }
+  }
 
-/* Directories have one content track; full records use their own composition. */
-.app-content .ui-directory-workspace:not(.is-detail-view) {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr);
-}
-.app-content
-  .ui-directory-workspace
-  > :is(.seed-master, .harvest-directory-results),
-.app-content .ui-directory-workspace .identity-cards {
-  grid-column: 1;
-  grid-row: 2;
-}
-.app-content .ui-record-detail-workspace {
-  display: block;
-  min-width: 0;
-}
-.app-content .ui-record-detail-workspace > .seed-detail-pane {
-  width: 100%;
-  min-width: 0;
-}
-.app-content .ui-record-detail-workspace .selected-seed {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
-.ui-directory-action-menu :is(.sr-only, .control-icon-button__label) {
-  inline-size: auto;
-  block-size: auto;
-  margin: 0;
-  white-space: nowrap;
-}
+  /* Interaction cleanup: one textual lifecycle grammar and one bordered action trigger. */
+  .app-content .ui-record-title :is(.ui-status-indicator, .lifecycle-badge) {
+    display: inline-flex;
+    width: auto;
+    height: auto;
+    padding: 0.125rem 0.375rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-small);
+    font: var(--type-small);
+    color: var(--text-muted);
+    background: var(--surface-subtle);
+  }
+  .app-content
+    .ui-directory-records
+    > .ui-directory-card[data-selected="true"] {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 1px var(--primary);
+  }
+  .app-content
+    .ui-directory-records
+    :is(.ui-directory-row, .ui-directory-card)
+    .ui-directory-record-actions
+    .control-icon-button {
+    /* Florabase Next: quiet repeated row actions; the boundary appears on hover and focus. */
+    color: var(--text-muted);
+    border: 1px solid transparent;
+    border-radius: var(--radius-small);
+    background: transparent;
+    width: var(--control-height);
+    height: var(--control-height);
+  }
+  .app-content
+    .ui-directory-records
+    :is(.ui-directory-row, .ui-directory-card)
+    .ui-directory-record-actions
+    .control-icon-button:is(:hover, [aria-expanded="true"]) {
+    color: var(--text);
+    border-color: var(--border-strong);
+    background: var(--surface);
+  }
+  .ui-directory-action-menu[hidden] {
+    display: none;
+  }
+  .ui-directory-action-menu :is(button, a) {
+    display: flex;
+    width: 100%;
+    height: auto;
+    min-height: 2.75rem;
+    justify-content: flex-start;
+    gap: var(--space-2);
+  }
+  .ui-directory-action-menu :is(.sr-only, .control-icon-button__label) {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    overflow: visible;
+    white-space: normal;
+  }
+  .ui-directory-action-menu {
+    min-width: 14rem;
+  }
+  .ui-directory-action-menu :is(.sr-only, .control-icon-button__label) {
+    display: inline;
+  }
+  .ui-directory-action-menu a {
+    color: var(--text);
+    text-decoration: none;
+    padding: var(--space-2);
+    box-sizing: border-box;
+  }
+  .ui-directory-action-menu svg {
+    width: 1.25rem;
+    height: 1.25rem;
+    flex: none;
+  }
+  .ui-directory-action-menu > .tooltip-trigger {
+    display: block;
+    width: 100%;
+  }
+  .ui-record-status {
+    flex: none;
+  }
 
-.app-content .ui-directory-record-actions .ui-directory-quick-action {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-small);
-  background: var(--surface);
-}
-.app-content .ui-directory-record-actions .ui-directory-quick-action:hover {
-  background: var(--surface-hover);
-}
+  /* Directories have one content track; full records use their own composition. */
+  .app-content .ui-directory-workspace:not(.is-detail-view) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .app-content
+    .ui-directory-workspace
+    > :is(.seed-master, .harvest-directory-results),
+  .app-content .ui-directory-workspace .identity-cards {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .app-content .ui-record-detail-workspace {
+    display: block;
+    min-width: 0;
+  }
+  .app-content .ui-record-detail-workspace > .seed-detail-pane {
+    width: 100%;
+    min-width: 0;
+  }
+  .app-content .ui-record-detail-workspace .selected-seed {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .ui-directory-action-menu :is(.sr-only, .control-icon-button__label) {
+    inline-size: auto;
+    block-size: auto;
+    margin: 0;
+    white-space: nowrap;
+  }
 
-/* M6B compact phone header (M6A finding R4): the first record should start near the top of
+  .app-content .ui-directory-record-actions .ui-directory-quick-action {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-small);
+    background: var(--surface);
+  }
+  .app-content .ui-directory-record-actions .ui-directory-quick-action:hover {
+    background: var(--surface-hover);
+  }
+
+  /* M6B compact phone header (M6A finding R4): the first record should start near the top of
    the screen. Nothing is removed: the section strip above already names the section, so the
    page title is kept for assistive technology only; search keeps its own row; view, Filters,
    Saved views and New become 44px icon buttons with their accessible names unchanged, and
    the active-filter chips scroll beside them; pagination and record selection follow the
    list instead of preceding it. */
-@media (max-width: 40rem) {
-  .app-content .ui-directory-page .breadcrumbs {
-    display: none;
-  }
-  .app-content .ui-directory-page .page-header--directory {
-    margin-block: 0 var(--space-3);
-    padding: 0;
-  }
-  .app-content .ui-directory-page .page-header--directory .page-identity {
-    /* Anchored: an unpositioned absolute box keeps its static place at the end of the
+  @media (max-width: 40rem) {
+    .app-content .ui-directory-page .breadcrumbs {
+      display: none;
+    }
+    .app-content .ui-directory-page .page-header--directory {
+      margin-block: 0 var(--space-3);
+      padding: 0;
+    }
+    .app-content .ui-directory-page .page-header--directory .page-identity {
+      /* Anchored: an unpositioned absolute box keeps its static place at the end of the
        header row and widened the phone layout viewport by 16px (M7 finding). */
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline-start: 0;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline-start: 0;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .app-content .ui-directory-page .page-header--directory .page-tools {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2);
+      margin: 0;
+    }
+    .app-content .ui-directory-page .page-header--directory .directory-tools {
+      display: contents;
+    }
+    .app-content .ui-directory-page .page-header--directory .directory-search {
+      flex: 1 1 100%;
+      margin: 0;
+    }
+    .app-content
+      .ui-directory-page
+      .page-header--directory
+      :is(.ui-view-switcher, .saved-views, .directory-tools > .control-action) {
+      flex: none;
+      margin: 0;
+    }
+    .app-content .ui-directory-page .page-header--directory .directory-sort {
+      flex: 0 1 auto;
+      width: auto;
+      min-width: 0;
+      max-width: 100%;
+      margin: 0;
+    }
+    /* Icon-only on phones; the visible label is hidden but stays the accessible name. */
+    .app-content
+      .ui-directory-page
+      .page-header--directory
+      .page-tools
+      :is(.ui-view-switcher, .saved-views)
+      .control-action {
+      min-inline-size: var(--control-height);
+      padding-inline: var(--space-2);
+      justify-content: center;
+    }
+    .app-content
+      .ui-directory-page
+      .page-header--directory
+      .page-tools
+      .control-action
+      :is(svg, .control-icon) {
+      inline-size: 1.25rem;
+      block-size: 1.25rem;
+    }
+    .app-content
+      .ui-directory-page
+      .page-header--directory
+      .directory-filter-summary,
+    .app-content
+      :is(.ui-directory-page, .stored-material-directory, .harvest-workspace)
+      .directory-filter-summary {
+      display: flex;
+      flex: 1 1 100%;
+      flex-wrap: wrap;
+      min-width: 0;
+      max-block-size: none;
+      margin: 0;
+      overflow: visible;
+      white-space: normal;
+    }
+    .app-content .ui-directory-page .ui-directory-workspace {
+      display: flex;
+      flex-direction: column;
+    }
+    .app-content
+      .ui-directory-page
+      .ui-directory-workspace
+      > .directory-pagination {
+      order: 1;
+      margin-block-start: var(--space-3);
+    }
   }
-  .app-content .ui-directory-page .page-header--directory .page-tools {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-    margin: 0;
-  }
-  .app-content .ui-directory-page .page-header--directory .directory-tools {
-    display: contents;
-  }
-  .app-content .ui-directory-page .page-header--directory .directory-search {
-    flex: 1 1 100%;
-    margin: 0;
-  }
-  .app-content
-    .ui-directory-page
-    .page-header--directory
-    :is(.ui-view-switcher, .saved-views, .directory-tools > .control-action) {
-    flex: none;
-    margin: 0;
-  }
-  .app-content .ui-directory-page .page-header--directory .directory-sort {
-    flex: 0 1 auto;
-    width: auto;
-    min-width: 0;
-    max-width: 100%;
-    margin: 0;
-  }
-  /* Icon-only on phones; the visible label is hidden but stays the accessible name. */
-  .app-content
-    .ui-directory-page
-    .page-header--directory
-    .page-tools
-    :is(.ui-view-switcher, .saved-views, .directory-tools > .control-action)
-    .control-action,
-  .app-content
-    .ui-directory-page
-    .page-header--directory
-    .directory-tools
-    > .control-action {
-    min-inline-size: var(--control-height);
-    padding-inline: 0;
-    justify-content: center;
-    gap: 0;
-    font-size: 0;
-  }
-  .app-content
-    .ui-directory-page
-    .page-header--directory
-    .page-tools
-    .control-action
-    :is(svg, .control-icon) {
-    inline-size: 1.25rem;
-    block-size: 1.25rem;
-  }
-  .app-content
-    .ui-directory-page
-    .page-header--directory
-    .directory-filter-summary,
-  .app-content
-    :is(.ui-directory-page, .stored-material-directory, .harvest-workspace)
-    .directory-filter-summary {
-    display: flex;
-    flex: 1 1 100%;
-    flex-wrap: wrap;
-    min-width: 0;
-    max-block-size: none;
-    margin: 0;
-    overflow: visible;
-    white-space: normal;
-  }
-  .app-content .ui-directory-page .ui-directory-workspace {
-    display: flex;
-    flex-direction: column;
-  }
-  .app-content
-    .ui-directory-page
-    .ui-directory-workspace
-    > .directory-pagination {
-    order: 1;
-    margin-block-start: var(--space-3);
-  }
-}
 
-/* The Harvests workspace composes the same directory parts outside DirectoryPage (its tools
+  /* The Harvests workspace composes the same directory parts outside DirectoryPage (its tools
    sit beside the header and it adds a Harvests / Stored material switch); same phone rules. */
-@media (max-width: 40rem) {
-  .app-content .harvest-workspace > .breadcrumbs {
-    display: none;
+  @media (max-width: 40rem) {
+    .app-content .harvest-workspace > .breadcrumbs {
+      display: none;
+    }
+    .app-content .harvest-workspace > .page-header--directory {
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline-start: 0;
+      width: 1px;
+      height: 1px;
+      margin: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .app-content .harvest-workspace > .directory-tools {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2);
+    }
+    .app-content .harvest-workspace > .directory-tools > .directory-search {
+      flex: 1 1 100%;
+      margin: 0;
+    }
+    .app-content
+      .harvest-workspace
+      > .directory-tools
+      > :not(.directory-search) {
+      flex: none;
+      margin: 0;
+    }
+    .app-content .harvest-workspace .directory-tools > .directory-sort {
+      flex: 0 1 auto;
+      width: auto;
+      min-width: 0;
+      max-width: 100%;
+      margin: 0;
+    }
+    .app-content .harvest-workspace > .directory-tools .control-action {
+      min-inline-size: var(--control-height);
+      justify-content: center;
+    }
+    .app-content .harvest-workspace .ui-directory-workspace {
+      display: flex;
+      flex-direction: column;
+    }
+    .app-content
+      .harvest-workspace
+      .ui-directory-workspace
+      > .directory-pagination {
+      order: 1;
+      margin-block-start: var(--space-3);
+    }
   }
-  .app-content .harvest-workspace > .page-header--directory {
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline-start: 0;
-    width: 1px;
-    height: 1px;
-    margin: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .app-content .harvest-workspace > .directory-tools {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-  }
-  .app-content .harvest-workspace > .directory-tools > .directory-search {
-    flex: 1 1 100%;
-    margin: 0;
-  }
-  .app-content .harvest-workspace > .directory-tools > :not(.directory-search) {
-    flex: none;
-    margin: 0;
-  }
-  .app-content .harvest-workspace .directory-tools > .directory-sort {
-    flex: 0 1 auto;
-    width: auto;
-    min-width: 0;
-    max-width: 100%;
-    margin: 0;
-  }
-  .app-content .harvest-workspace > .directory-tools .control-action {
-    min-inline-size: var(--control-height);
-    padding-inline: 0;
-    justify-content: center;
-    gap: 0;
-    font-size: 0;
-  }
-  .app-content .harvest-workspace .ui-directory-workspace {
-    display: flex;
-    flex-direction: column;
-  }
-  .app-content
-    .harvest-workspace
-    .ui-directory-workspace
-    > .directory-pagination {
-    order: 1;
-    margin-block-start: var(--space-3);
-  }
-}
 
-/* M8 ledger directory (operator finding A). One language for every directory that uses the
+  /* M8 ledger directory (operator finding A). One language for every directory that uses the
    shared records list: Seeds, Sowings, Plants and groups, Harvests, Stored material, Suppliers,
    Orders, Locations and Botanical identities. A ruled ledger instead of a framed card; a quiet
    mat swatch; botanical names in the serif italic; status as dot and word without a tint;
    recorded quantities in the data face; row actions quiet until the row is hovered or focused.
    Tokens only; structure, controls and behaviour are unchanged. */
-.app-content .ui-directory-records--list {
-  background: transparent;
-  border: 0;
-  border-block-start: 1px solid var(--text);
-  border-radius: 0;
-}
-.app-content .ui-directory-records--list > .ui-directory-row {
-  padding-inline: var(--space-2);
-  border-bottom: 1px solid var(--border);
-}
-.app-content .ui-directory-records--list > .ui-directory-row:last-child {
-  border-bottom: 1px solid var(--border);
-}
-.app-content .ui-directory-row .ui-record-visual {
-  background: var(--surface-subtle);
-  border: 0;
-}
-.app-content .ui-directory-records .ui-record-visual .record-visual {
-  color: var(--border-strong);
-  background: transparent;
-}
-.app-content .ui-directory-records .ui-record-title > strong {
-  font-size: 0.9375rem;
-  letter-spacing: -0.003em;
-}
-.app-content .ui-directory-records .ui-record-status .ui-status-chip {
-  padding: 0;
-  background: none;
-  font: var(--type-small);
-  font-weight: 500;
-}
-.app-content .ui-directory-row .ui-record-summary {
-  font-family: var(--font-data);
-  font-size: 0.8125rem;
-  color: var(--text);
-}
-.app-content .ui-directory-row .ui-record-summary strong {
-  font-family: var(--font-data);
-  font-size: 0.8125rem;
-  font-weight: 500;
-}
-.app-content
-  .ui-directory-records--list
-  .ui-directory-record-actions
-  :is(button, a):not(.button--primary) {
-  color: var(--text-muted);
-  background: transparent;
-  border-color: transparent;
-}
-.app-content
-  .ui-directory-records--list
-  .ui-directory-row:is(:hover, :focus-within)
-  .ui-directory-record-actions
-  :is(button, a):not(.button--primary) {
-  color: var(--text);
-}
-.app-content
-  .ui-directory-records--list
-  .ui-directory-record-actions
-  :is(button, a):not(.button--primary):hover {
-  background: var(--surface-hover);
-}
-/* Gallery: small herbarium sheets; images uncropped on the mat, never enlarged. */
-.app-content .ui-directory-card .ui-record-visual {
-  margin: var(--space-2) var(--space-2) 0;
-  width: auto;
-  aspect-ratio: 1 / 1;
-  background: var(--surface-subtle);
-  border-block-end: 0;
-  border-radius: 2px;
-}
-.app-content .ui-directory-card .ui-record-visual:not(:has(img)) {
-  background: var(--surface-subtle);
-}
-.app-content .ui-directory-card .ui-record-visual:not(:has(img)) svg {
-  width: 1.5rem;
-  height: 1.5rem;
-  color: var(--border-strong);
-}
-.app-content .ui-directory-card .ui-record-visual img {
-  width: auto;
-  height: auto;
-  max-width: calc(100% - 2 * var(--space-3));
-  max-height: calc(100% - 2 * var(--space-3));
-  padding: var(--space-1);
-  object-fit: contain;
-  background: var(--surface);
-  border: 1px solid var(--border);
-}
-/* Unknown is not a number: said in words, in the UI face, muted. */
-.app-content .ui-directory-records .ui-record-summary .ui-record-unknown {
-  font-family: var(--font-ui);
-  font-style: italic;
-  font-weight: 400;
-  color: var(--text-muted);
-}
-.app-content .ui-directory-row .ui-record-summary :is(strong, small) {
-  font-weight: 400;
-}
-
-/* Phones: row actions share the record's last line instead of adding a row of their own. */
-@media (max-width: 48rem) {
-  .app-content .ui-directory-records--list > .ui-directory-row--composed {
-    padding-block: var(--space-1);
-  }
-  .app-content
-    .ui-directory-records--list
-    > .ui-directory-row--composed:has(.ui-record-summary)
-    > .ui-directory-record-actions {
-    width: auto;
-    margin-block-start: calc(-1 * var(--control-height-touch, 2.75rem));
-    margin-inline-start: auto;
-  }
-  .app-content .ui-directory-records--list .ui-record-content {
-    grid-template-columns: 3rem minmax(0, 1fr);
-  }
-  .app-content .ui-directory-records--list .ui-record-summary {
-    grid-column: 2;
-    justify-items: start;
-    text-align: start;
-    min-block-size: var(--control-height-touch, 2.75rem);
-    align-content: center;
-    /* Room for the row's actions, which share this line. */
-    padding-inline-end: calc(3 * var(--control-height-touch, 2.75rem));
-  }
-}
-
-/* M8 phones: the first record within the 240px target (audit P1). The section margin and the
-   frame gap above the list were stacked spacing, not separation the reader needs. */
-@media (max-width: 48rem) {
-  .app-content .ui-directory-page {
-    margin-block-start: 0;
-  }
-  .app-content .workspace:has(.ui-directory-records) {
-    margin-block-start: 0;
-  }
-  .app-content:has(.ui-directory-records) {
-    padding-block-start: var(--space-2);
-  }
-  .app-content .page-header--with-tools .page-tools {
-    gap: var(--space-1) var(--space-2);
-  }
-  .app-content .ui-directory-page .ui-directory-frame,
-  .app-content .ui-directory-workspace {
-    gap: var(--space-2);
-  }
-  .app-content .page-header--with-tools {
-    row-gap: var(--space-1);
-  }
   .app-content .ui-directory-records--list {
-    padding-block-start: 0;
-  }
-}
-
-/* Record-type switch shared by directories with more than one surface (Cuttings, Harvests). */
-.directory-surfaces {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-block: 0 var(--space-3);
-}
-.directory-surfaces [aria-pressed="true"] {
-  color: var(--primary);
-  border-color: var(--primary);
-  background: var(--primary-subtle);
-}
-/* The switch sits directly under the toolbar in every directory, including phone headers. */
-.app-content .directory-tools + .directory-surfaces {
-  /* Own line in a wrapping row (phone headers) without growing in a column container. */
-  flex: none;
-  inline-size: 100%;
-  align-items: flex-start;
-  margin-block: var(--space-3) 0;
-}
-.app-content .ui-directory-action-placeholder {
-  flex: none;
-  inline-size: var(--control-height-compact);
-}
-
-/* MOBILE-UX-001 phone directory toolbar: one row, search and Filter & sort; view, sort,
-   filters and saved views live in the Filter & sort bottom sheet. */
-@media (max-width: 48rem) {
-  .app-content .directory-tools.directory-tools--phone,
-  .app-content
-    .ui-directory-page
-    .page-header--directory
-    .directory-tools.directory-tools--phone {
-    display: flex;
-    flex: 1 1 100%;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-    min-inline-size: 0;
-  }
-  .app-content .directory-tools--phone > .directory-search,
-  .app-content
-    .ui-directory-page
-    .page-header--directory
-    .directory-tools--phone
-    > .directory-search {
-    flex: 1 1 10rem;
-    inline-size: auto;
-    min-inline-size: 0;
-  }
-  .app-content
-    .directory-tools--phone
-    > .directory-tools__phone-filter.control-action,
-  .app-content
-    .ui-directory-page
-    .page-header--directory
-    .directory-tools--phone
-    > .directory-tools__phone-filter.control-action {
-    flex: none;
-    gap: var(--space-2);
-    min-block-size: var(--control-height-touch);
-    padding-inline: var(--space-3);
-    font-size: inherit;
-  }
-  .directory-filter-sheet .directory-filter-fields {
-    margin-block: 0 var(--space-4);
-  }
-  .directory-filter-sheet
-    .directory-filter-fields
-    :is(.directory-sort, select) {
-    inline-size: 100%;
-    max-inline-size: none;
-  }
-}
-
-/* MOBILE-UX-001 phone card rows: each record is a compact card; its controls stay ≥ 44 px. */
-@media (max-width: 48rem) {
-  .app-content .ui-directory-records--list {
-    gap: var(--space-2);
+    background: transparent;
+    border: 0;
+    border-block-start: 1px solid var(--text);
+    border-radius: 0;
   }
   .app-content .ui-directory-records--list > .ui-directory-row {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-normal);
+    padding-inline: var(--space-2);
+    border-bottom: 1px solid var(--border);
+  }
+  .app-content .ui-directory-records--list > .ui-directory-row:last-child {
+    border-bottom: 1px solid var(--border);
+  }
+  .app-content .ui-directory-row .ui-record-visual {
+    background: var(--surface-subtle);
+    border: 0;
+  }
+  .app-content .ui-directory-records .ui-record-visual .record-visual {
+    color: var(--border-strong);
+    background: transparent;
+  }
+  .app-content .ui-directory-records .ui-record-title > strong {
+    font-size: 0.9375rem;
+    letter-spacing: -0.003em;
+  }
+  .app-content .ui-directory-records .ui-record-status .ui-status-chip {
+    padding: 0;
+    background: none;
+    font: var(--type-small);
+    font-weight: 500;
+  }
+  .app-content .ui-directory-row .ui-record-summary {
+    font-family: var(--font-data);
+    font-size: 0.8125rem;
+    color: var(--text);
+  }
+  .app-content .ui-directory-row .ui-record-summary strong {
+    font-family: var(--font-data);
+    font-size: 0.8125rem;
+    font-weight: 500;
   }
   .app-content
     .ui-directory-records--list
     .ui-directory-record-actions
-    :is(a, button, .ui-record-selection) {
-    min-block-size: var(--control-height-touch);
+    :is(button, a):not(.button--primary) {
+    color: var(--text-muted);
+    background: transparent;
+    border-color: transparent;
+  }
+  .app-content
+    .ui-directory-records--list
+    .ui-directory-row:is(:hover, :focus-within)
+    .ui-directory-record-actions
+    :is(button, a):not(.button--primary) {
+    color: var(--text);
+  }
+  .app-content
+    .ui-directory-records--list
+    .ui-directory-record-actions
+    :is(button, a):not(.button--primary):hover {
+    background: var(--surface-hover);
+  }
+  /* Gallery: small herbarium sheets; images uncropped on the mat, never enlarged. */
+  .app-content .ui-directory-card .ui-record-visual {
+    margin: var(--space-2) var(--space-2) 0;
+    width: auto;
+    aspect-ratio: 1 / 1;
+    background: var(--surface-subtle);
+    border-block-end: 0;
+    border-radius: 2px;
+  }
+  .app-content .ui-directory-card .ui-record-visual:not(:has(img)) {
+    background: var(--surface-subtle);
+  }
+  .app-content .ui-directory-card .ui-record-visual:not(:has(img)) svg {
+    width: 1.5rem;
+    height: 1.5rem;
+    color: var(--border-strong);
+  }
+  .app-content .ui-directory-card .ui-record-visual img {
+    width: auto;
+    height: auto;
+    max-width: calc(100% - 2 * var(--space-3));
+    max-height: calc(100% - 2 * var(--space-3));
+    padding: var(--space-1);
+    object-fit: contain;
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+  /* Unknown is not a number: said in words, in the UI face, muted. */
+  .app-content .ui-directory-records .ui-record-summary .ui-record-unknown {
+    font-family: var(--font-ui);
+    font-style: italic;
+    font-weight: 400;
+    color: var(--text-muted);
+  }
+  .app-content .ui-directory-row .ui-record-summary :is(strong, small) {
+    font-weight: 400;
+  }
+
+  /* Phones: row actions share the record's last line instead of adding a row of their own. */
+  @media (max-width: 48rem) {
+    .app-content .ui-directory-records--list > .ui-directory-row--composed {
+      padding-block: var(--space-1);
+    }
+    .app-content
+      .ui-directory-records--list
+      > .ui-directory-row--composed:has(.ui-record-summary)
+      > .ui-directory-record-actions {
+      width: auto;
+      margin-block-start: calc(-1 * var(--control-height-touch));
+      margin-inline-start: auto;
+    }
+    .app-content .ui-directory-records--list .ui-record-content {
+      grid-template-columns: 3rem minmax(0, 1fr);
+    }
+    .app-content .ui-directory-records--list .ui-record-summary {
+      grid-column: 2;
+      justify-items: start;
+      text-align: start;
+      min-block-size: var(--control-height-touch);
+      align-content: center;
+      /* Room for the row's actions, which share this line. */
+      padding-inline-end: calc(3 * var(--control-height-touch));
+    }
+  }
+
+  /* M8 phones: the first record within the 240px target (audit P1). The section margin and the
+   frame gap above the list were stacked spacing, not separation the reader needs. */
+  @media (max-width: 48rem) {
+    .app-content .ui-directory-page {
+      margin-block-start: 0;
+    }
+    .app-content .workspace:has(.ui-directory-records) {
+      margin-block-start: 0;
+    }
+    .app-content:has(.ui-directory-records) {
+      padding-block-start: var(--space-2);
+    }
+    .app-content .page-header--with-tools .page-tools {
+      gap: var(--space-1) var(--space-2);
+    }
+    .app-content .ui-directory-page .ui-directory-frame,
+    .app-content .ui-directory-workspace {
+      gap: var(--space-2);
+    }
+    .app-content .page-header--with-tools {
+      row-gap: var(--space-1);
+    }
+    .app-content .ui-directory-records--list {
+      padding-block-start: 0;
+    }
+  }
+
+  /* Record-type switch shared by directories with more than one surface (Cuttings, Harvests). */
+  .directory-surfaces {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-block: 0 var(--space-3);
+  }
+  .directory-surfaces [aria-pressed="true"] {
+    color: var(--primary);
+    border-color: var(--primary);
+    background: var(--primary-subtle);
+  }
+  /* The switch sits directly under the toolbar in every directory, including phone headers. */
+  .app-content .directory-tools + .directory-surfaces {
+    /* Own line in a wrapping row (phone headers) without growing in a column container. */
+    flex: none;
+    inline-size: 100%;
+    align-items: flex-start;
+    margin-block: var(--space-3) 0;
+  }
+  .app-content .ui-directory-action-placeholder {
+    flex: none;
+    inline-size: var(--control-height-compact);
+  }
+
+  /* MOBILE-UX-001 phone directory toolbar: one row, search and Filter & sort; view, sort,
+   filters and saved views live in the Filter & sort bottom sheet. */
+  @media (max-width: 48rem) {
+    .app-content .directory-tools.directory-tools--phone,
+    .app-content
+      .ui-directory-page
+      .page-header--directory
+      .directory-tools.directory-tools--phone {
+      display: flex;
+      flex: 1 1 100%;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2);
+      min-inline-size: 0;
+    }
+    .app-content .directory-tools--phone > .directory-search,
+    .app-content
+      .ui-directory-page
+      .page-header--directory
+      .directory-tools--phone
+      > .directory-search {
+      flex: 1 1 10rem;
+      inline-size: auto;
+      min-inline-size: 0;
+    }
+    .app-content
+      .directory-tools--phone
+      > .directory-tools__phone-filter.control-action,
+    .app-content
+      .ui-directory-page
+      .page-header--directory
+      .directory-tools--phone
+      > .directory-tools__phone-filter.control-action {
+      flex: none;
+      gap: var(--space-2);
+      min-block-size: var(--control-height-touch);
+      padding-inline: var(--space-3);
+      font-size: inherit;
+    }
+    .directory-filter-sheet .directory-filter-fields {
+      margin-block: 0 var(--space-4);
+    }
+    .directory-filter-sheet
+      .directory-filter-fields
+      :is(.directory-sort, select) {
+      inline-size: 100%;
+      max-inline-size: none;
+    }
+  }
+
+  /* MOBILE-UX-001 phone card rows: each record is a compact card; its controls stay ≥ 44 px. */
+  @media (max-width: 48rem) {
+    .app-content .ui-directory-records--list {
+      gap: var(--space-2);
+    }
+    .app-content .ui-directory-records--list > .ui-directory-row {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-normal);
+    }
+    .app-content
+      .ui-directory-records--list
+      .ui-directory-record-actions
+      :is(a, button, .ui-record-selection) {
+      min-block-size: var(--control-height-touch);
+    }
   }
 }

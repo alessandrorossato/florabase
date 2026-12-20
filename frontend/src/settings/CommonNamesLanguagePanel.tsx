@@ -104,7 +104,7 @@ export function CommonNamesLanguagePanel() {
         <div className="common-names-language__controls">
           <button
             type="button"
-            className="secondary"
+            className="button--secondary"
             disabled={loading}
             onClick={() => void loadPreview()}
           >
@@ -146,6 +146,7 @@ export function CommonNamesLanguagePanel() {
             </select>
           </div>
           <button
+            className="button--primary"
             type="button"
             disabled={applying || !token}
             onClick={() => void applyLanguage()}

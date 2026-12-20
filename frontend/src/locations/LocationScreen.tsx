@@ -1,3 +1,4 @@
+import { PageFrame } from "../components/PageFrame";
 import { RecordNotFound } from "../components/RecordNotFound";
 import { HierarchyRow } from "../components/HierarchyRow";
 import {
@@ -19,11 +20,12 @@ import { DirectoryTools } from "../components/DirectoryTools";
 import { FieldLabel } from "../components/FieldLabel";
 import "../components/hierarchy.css";
 import { Icon } from "../components/Icon";
+import "../components/collection-directory.css";
+import "../components/collection-visual.css";
 import "../harvests/collection-visual.css";
 import { SavedViews } from "../saved-views/SavedViews";
 import { useDirectoryView } from "../saved-views/useDirectoryView";
 import { ReferencePicker } from "../seed-lots/ReferencePicker";
-import "./hierarchy.css";
 
 import {
   ApiError,
@@ -35,15 +37,10 @@ import {
 import { useAuth } from "../auth/context";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import type { DeleteRefusalBlocker } from "../components/deleteRefusal";
-import { DetailPage, DetailLoading } from "../components/CollectionUI";
-import {
-  FactsList,
-  RecordHeader,
-  RecordTabs,
-  replaceTabInHash,
-} from "../components/detail";
+import { DetailLoading } from "../components/CollectionUI";
+import { FactsList, RecordFrame, replaceTabInHash } from "../components/detail";
 import { RecordAlmanac } from "../timeline/RecordAlmanac";
-import { DirectorySearch, PageHeader } from "../components/ReferenceUI";
+import { DirectorySearch } from "../components/ReferenceUI";
 import { TaskDialog } from "../components/TaskDialog";
 import { useCreationDisclosure } from "../components/useCreationDisclosure";
 import { BulkCareDialog, BulkCareSuccessNotice } from "../bulk/BulkCare";
@@ -834,7 +831,7 @@ export function LocationScreen({
       className="workspace locations-workspace ui-hierarchy-workspace"
     >
       {!initialId && (
-        <PageHeader
+        <PageFrame
           title={t("locationScreen.locations")}
           titleId="locations-title"
           eyebrow={t("locationScreen.collection")}
@@ -1090,11 +1087,11 @@ export function LocationScreen({
         {initialId && (
           <div className="record-detail-container" aria-live="polite">
             {selected ? (
-              <DetailPage
+              <article
                 aria-label={t("locationScreen.locationDetail")}
-                className="location-detail record-detail-shell"
+                className="collection-detail ui-detail-page location-detail record-detail-shell"
               >
-                <RecordHeader
+                <RecordFrame
                   breadcrumbs={[
                     {
                       label: t("locationScreen.locations"),
@@ -1104,7 +1101,6 @@ export function LocationScreen({
                   ]}
                   kindLabel={t("locationScreen.location")}
                   title={selected.name}
-                  collapsed={detailTab !== "overview"}
                   subtitle={
                     selected.display_path !== selected.name ? (
                       <span className="record-path">
@@ -1124,6 +1120,7 @@ export function LocationScreen({
                   primaryAction={
                     !selected.retired_at ? (
                       <button
+                        className="button--primary"
                         type="button"
                         disabled={pending}
                         onClick={() => {
@@ -1228,6 +1225,20 @@ export function LocationScreen({
                       ),
                     },
                   ]}
+                  tabs={[
+                    { id: "overview", label: t("locationScreen.overview") },
+                    {
+                      id: "contents",
+                      label: t("locationScreen.contents"),
+                      count: recordKinds.reduce(
+                        (sum, kind) =>
+                          sum + (selected.direct_usage[kind]?.total ?? 0),
+                        0,
+                      ),
+                    },
+                  ]}
+                  activeTab={detailTab}
+                  onSelectTab={setDetailTab}
                 />
                 {selected.retired_at && (
                   <p className="record-empty">
@@ -1242,22 +1253,6 @@ export function LocationScreen({
                     }}
                   />
                 )}
-                <RecordTabs
-                  tabs={[
-                    { id: "overview", label: t("locationScreen.overview") },
-                    {
-                      id: "contents",
-                      label: t("locationScreen.contents"),
-                      count: recordKinds.reduce(
-                        (sum, kind) =>
-                          sum + (selected.direct_usage[kind]?.total ?? 0),
-                        0,
-                      ),
-                    },
-                  ]}
-                  activeTab={detailTab}
-                  onSelect={setDetailTab}
-                />
                 {detailTab === "overview" && (
                   <div
                     id="panel-overview"
@@ -1406,7 +1401,7 @@ export function LocationScreen({
                     <CollectionUsage location={selected} />
                   </div>
                 )}
-              </DetailPage>
+              </article>
             ) : directory.status === "loading" ? (
               <DetailLoading
                 eyebrow={t("locationScreen.location")}

@@ -689,6 +689,7 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
       <div className="actions">
         {step === "upload" && (
           <button
+            className="button--primary"
             type="button"
             disabled={!inspect || busy}
             onClick={() => {
@@ -700,6 +701,7 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
         )}
         {step === "type" && file && inspect && (
           <button
+            className="button--primary"
             type="button"
             disabled={busy}
             onClick={() => {
@@ -723,6 +725,7 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
         )}
         {step === "map" && inspect && (
           <button
+            className="button--primary"
             type="button"
             disabled={busy || problem !== null}
             onClick={() => {
@@ -742,6 +745,7 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
         {step === "review" && (
           <>
             <button
+              className="button--primary"
               type="button"
               disabled={busy}
               onClick={() => {
@@ -766,6 +770,7 @@ export function SheetImportWizard({ onClose }: { onClose: () => void }) {
         )}
         {step === "rows" && preview && (
           <button
+            className="button--primary"
             type="button"
             disabled={busy || !preview.response.can_apply}
             onClick={runApply}

@@ -294,6 +294,7 @@ export function IdentitySourcesPanel({
                       {!readOnly && (
                         <div className="identity-sources__photo-actions">
                           <button
+                            className="button--primary"
                             type="button"
                             disabled={busy || photoBusy !== null}
                             onClick={() => {

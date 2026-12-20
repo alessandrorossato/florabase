@@ -1,3 +1,4 @@
+import { PageFrame } from "../components/PageFrame";
 import {
   useEffect,
   useMemo,
@@ -104,9 +105,6 @@ import { botanicalIdentityChoice } from "../botanical-identities/names";
 import {
   Breadcrumbs,
   DetailContext,
-  DetailHeader,
-  DetailPage,
-  WorkspaceIntro,
   DetailLoading,
 } from "../components/CollectionUI";
 import {
@@ -115,9 +113,8 @@ import {
   FactsList,
   IdentificationFact,
   NotRecordedInline,
-  RecordHeader,
+  RecordFrame,
   RecordTable,
-  RecordTabs,
   replaceTabInHash,
   resolveTabAlias,
   type ActivityEntry,
@@ -720,12 +717,11 @@ function Detail({
   );
   const hasOrigin = Boolean(lot.provenance_site ?? lot.material_provenance);
   return (
-    <DetailPage
-      as="section"
-      className="seed-detail record-detail-shell"
+    <section
+      className="collection-detail ui-detail-page seed-detail record-detail-shell"
       aria-label={t("seedLotScreen.seedLotDetail")}
     >
-      <RecordHeader
+      <RecordFrame
         resetKey={lot.id}
         breadcrumbs={[
           { label: t("seedLotScreen.collection"), href: "#/dashboard" },
@@ -735,7 +731,6 @@ function Detail({
         kindLabel={t("seedLotScreen.seedLot")}
         title={lotTitle}
         headingRef={headingRef}
-        collapsed={tab !== "overview"}
         thumbnail={
           hasThumbnail ? (
             <RecordVisual
@@ -780,7 +775,7 @@ function Detail({
         primaryAction={
           lot.lifecycle === "active" ? (
             <a
-              className="button-link"
+              className="button-link button--primary"
               href={`#/sowings?action=start&seedLot=${lot.id}`}
             >
               {t("seedLotScreen.startSowing")}
@@ -837,6 +832,27 @@ function Detail({
             muted: !provenanceValue,
           },
         ]}
+        tabs={[
+          { id: "overview", label: t("seedLotScreen.overview") },
+          {
+            id: "sowings",
+            label: t("seedLotScreen.sowings"),
+            count: sowingsForLot?.length ?? null,
+          },
+          {
+            id: "activity",
+            label: t("seedLotScreen.activity"),
+            count: activityEntries.length,
+          },
+          {
+            id: "photos",
+            label: t("seedLotScreen.photos"),
+            count: photoCount,
+          },
+          { id: "lineage", label: t("seedLotScreen.lineage") },
+        ]}
+        activeTab={tab}
+        onSelectTab={setTab}
       />
       {showQr && (
         <LabelQrDialog
@@ -877,25 +893,6 @@ function Detail({
           </p>
         </div>
       )}
-      <RecordTabs
-        tabs={[
-          { id: "overview", label: t("seedLotScreen.overview") },
-          {
-            id: "sowings",
-            label: t("seedLotScreen.sowings"),
-            count: sowingsForLot?.length ?? null,
-          },
-          {
-            id: "activity",
-            label: t("seedLotScreen.activity"),
-            count: activityEntries.length,
-          },
-          { id: "photos", label: t("seedLotScreen.photos"), count: photoCount },
-          { id: "lineage", label: t("seedLotScreen.lineage") },
-        ]}
-        activeTab={tab}
-        onSelect={setTab}
-      />
       {tab === "overview" && (
         <div
           id="panel-overview"
@@ -1185,7 +1182,7 @@ function Detail({
           />
         </div>
       )}
-    </DetailPage>
+    </section>
   );
 }
 
@@ -1596,7 +1593,13 @@ export function SeedLotScreen({
         className="workspace seeds-workspace"
         aria-labelledby="seeds-title"
       >
-        <WorkspaceIntro {...seedPage} contextOnly={Boolean(initialId)} />
+        {initialId ? (
+          <span className="sr-only" id={seedPage.titleId}>
+            {seedPage.title}
+          </span>
+        ) : (
+          <PageFrame {...seedPage} />
+        )}
         {initialId ? (
           <DetailLoading
             eyebrow={t("seedLotScreen.seedLot")}
@@ -1619,7 +1622,13 @@ export function SeedLotScreen({
         className="workspace seeds-workspace"
         aria-labelledby="seeds-title"
       >
-        <WorkspaceIntro {...seedPage} />
+        {initialId ? (
+          <span className="sr-only" id={seedPage.titleId}>
+            {seedPage.title}
+          </span>
+        ) : (
+          <PageFrame {...seedPage} />
+        )}
         <div className="notice notice--error" role="alert">
           <p>{t("seedLotScreen.florabaseCouldNotLoadThe")}</p>
           <button
@@ -1640,7 +1649,9 @@ export function SeedLotScreen({
         className="workspace seeds-workspace"
         aria-labelledby="seeds-title"
       >
-        <WorkspaceIntro {...seedPage} contextOnly />
+        <span className="sr-only" id={seedPage.titleId}>
+          {seedPage.title}
+        </span>
         <RecordNotFound
           kind="seed_lot"
           directoryHref="#/seeds"
@@ -2175,7 +2186,9 @@ export function SeedLotScreen({
           },
         ]}
       />
-      <DetailHeader
+      <PageFrame
+        headerOnly
+        keepMobileTitle
         eyebrow={t("seedLotScreen.seedLot")}
         headingLevel={selected ? 2 : 1}
         title={
@@ -2185,7 +2198,7 @@ export function SeedLotScreen({
               })
             : t("seedLotScreen.addSeedLot")
         }
-        secondary={
+        description={
           selected && (
             <DetailContext
               items={[
@@ -2749,11 +2762,14 @@ export function SeedLotScreen({
             inert={isEditModal}
             aria-hidden={isEditModal || undefined}
           >
-            <WorkspaceIntro
-              contextOnly={detailOpen || isCreatePage}
-              {...seedPage}
-              tools={
-                !(detailOpen || isCreatePage) && (
+            {detailOpen || isCreatePage ? (
+              <span className="sr-only" id={seedPage.titleId}>
+                {seedPage.title}
+              </span>
+            ) : (
+              <PageFrame
+                {...seedPage}
+                tools={
                   <DirectoryTools
                     stableFilterSummary
                     context={
@@ -2891,9 +2907,9 @@ export function SeedLotScreen({
                       </>
                     }
                   />
-                )
-              }
-            />
+                }
+              />
+            )}
             {orderContextError && (
               <div role="alert" className="notice notice--error">
                 <p>{t("seedLotScreen.couldNotLoadTheOrder")}</p>

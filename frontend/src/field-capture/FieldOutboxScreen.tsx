@@ -1,8 +1,8 @@
+import { PageFrame } from "../components/PageFrame";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useAuth } from "../auth/context";
 import { ConfirmDialog } from "../components/ConfirmDialog";
-import { PageHeader } from "../components/ReferenceUI";
-import { Page } from "../components/WorkspaceUI";
+
 import { getT } from "../i18n";
 import { fieldCaptureCatalog } from "../i18n/catalogs/fieldCapture";
 import type { PartialDate } from "../seed-lots/api";
@@ -151,11 +151,11 @@ export function FieldOutboxScreen() {
   }
 
   return (
-    <Page
-      titleId={titleId}
-      className="field-capture-page field-capture-page--wide"
+    <section
+      aria-labelledby={titleId}
+      className="workspace ui-page field-capture-page field-capture-page--wide"
     >
-      <PageHeader
+      <PageFrame
         titleId={titleId}
         eyebrow={t("fieldCaptureScreen.collection")}
         title={t("fieldCaptureOutbox.title")}
@@ -388,6 +388,6 @@ export function FieldOutboxScreen() {
           }}
         />
       )}
-    </Page>
+    </section>
   );
 }

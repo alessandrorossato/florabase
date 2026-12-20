@@ -1,8 +1,9 @@
+import { PageFrame } from "../components/PageFrame";
 import { useEffect, useId, useMemo, useState } from "react";
 
 import { useAuth } from "../auth/context";
-import { PageHeader } from "../components/ReferenceUI";
-import { EmptyState, Page } from "../components/WorkspaceUI";
+
+import { EmptyState } from "../components/WorkspaceUI";
 import { useServerCapability } from "../mobile/capabilities";
 import { getT } from "../i18n";
 import { recordCatalog } from "../i18n/catalogs/record";
@@ -127,8 +128,11 @@ export function RecordScreen({
     : null;
 
   return (
-    <Page titleId={titleId} className="workspace--record">
-      <PageHeader
+    <section
+      aria-labelledby={titleId}
+      className="workspace ui-page workspace--record"
+    >
+      <PageFrame
         title={activeChoice ? activeChoice.label : t("page.title")}
         titleId={titleId}
         eyebrow={t("page.eyebrow")}
@@ -249,6 +253,6 @@ export function RecordScreen({
           }}
         />
       ) : null}
-    </Page>
+    </section>
   );
 }

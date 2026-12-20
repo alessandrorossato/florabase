@@ -582,6 +582,7 @@ export function IdentityTaxonomyPanel({
                 </p>
               )}
               <button
+                className="button--primary"
                 type="button"
                 disabled={
                   busy ||

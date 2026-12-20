@@ -1,3 +1,4 @@
+import { PageFrame } from "../components/PageFrame";
 import { useEffect, useId, useState } from "react";
 
 import { ApiError, isExpectedAuthCancellation } from "../auth/api";
@@ -10,8 +11,7 @@ import {
 } from "../collection/api";
 import { cachedWorkspaceExtras, rememberWorkspaceExtras } from "./extrasCache";
 import { Icon } from "../components/Icon";
-import { PageHeader } from "../components/ReferenceUI";
-import { Page } from "../components/WorkspaceUI";
+
 import { localDay } from "../schedule/state";
 import {
   demoHiddenSettingsSections,
@@ -41,9 +41,10 @@ interface TileLink {
   href: string;
 }
 
-/** What a sub-section tile says. Counts come only from the Today summary; none is inferred. */
+/** What a sub-section tile says. Counts come only from already-fetched workspace reads; none is inferred. */
 interface Tile {
   count?: (value: DashboardResponse) => { value: number; unit: string };
+  extraCount?: (extras: GlanceExtras) => { value: number; unit: string } | null;
   detail?: (value: DashboardResponse) => string | null;
   links?: TileLink[];
   action?: TileLink;
@@ -174,6 +175,15 @@ const tiles: Partial<Record<Section, Tile>> = {
   lineage: {},
   media: {},
   geography: {
+    extraCount: (extras) =>
+      extras.origins && extras.origins.total_provenance_sites > 0
+        ? {
+            value: extras.origins.total_provenance_sites,
+            unit: t("workspaceHome.unitOriginSites", {
+              count: extras.origins.total_provenance_sites,
+            }),
+          }
+        : null,
     links: [
       { label: t("workspaceHome.collectionOrigins"), href: "#/map" },
       {
@@ -184,12 +194,26 @@ const tiles: Partial<Record<Section, Tile>> = {
     ],
   },
   suppliers: {
+    extraCount: (extras) =>
+      extras.suppliers === undefined
+        ? null
+        : {
+            value: extras.suppliers,
+            unit: t("workspaceHome.unitSuppliers", { count: extras.suppliers }),
+          },
     action: {
       label: t("workspaceHome.newSupplier"),
       href: "#/suppliers?action=create",
     },
   },
   orders: {
+    extraCount: (extras) =>
+      extras.orders === undefined
+        ? null
+        : {
+            value: extras.orders,
+            unit: t("workspaceHome.unitOrders", { count: extras.orders }),
+          },
     action: {
       label: t("workspaceHome.newOrder"),
       href: "#/orders?action=create",
@@ -319,8 +343,11 @@ export function WorkspaceHome({ id }: { id: WorkspaceHomeId }) {
     counts.status === "ready" ? glanceKpis(id, counts.value, extras) : [];
   const sections = workspace.destinations.filter((item) => item.section !== id);
   return (
-    <Page titleId={titleId} className="workspace-home">
-      <PageHeader
+    <section
+      aria-labelledby={titleId}
+      className="workspace ui-page workspace-home"
+    >
+      <PageFrame
         title={workspace.label}
         titleId={titleId}
         eyebrow={t("workspaceHome.overview")}
@@ -358,20 +385,23 @@ export function WorkspaceHome({ id }: { id: WorkspaceHomeId }) {
         label={workspace.label}
         sections={sections}
         counts={counts}
+        extras={extras}
       />
-    </Page>
+    </section>
   );
 }
 
-/** One tile per section: what it holds, a count where the Today summary has one, its links. */
+/** One tile per section: name, count where already fetched, description, links and first action. */
 function SectionTiles({
   label,
   sections,
   counts,
+  extras = {},
 }: {
   label: string;
   sections: readonly Destination[];
   counts: Counts;
+  extras?: GlanceExtras;
 }) {
   return (
     <ul
@@ -382,6 +412,7 @@ function SectionTiles({
         const tile = tiles[item.section] ?? {};
         const ready = counts.status === "ready" ? counts.value : null;
         const count = ready && tile.count ? tile.count(ready) : null;
+        const extraCount = tile.extraCount ? tile.extraCount(extras) : null;
         const detail = ready && tile.detail ? tile.detail(ready) : null;
         return (
           <li key={item.section} className="workspace-home__tile">
@@ -406,6 +437,11 @@ function SectionTiles({
                     {t("workspaceHome.countUnavailable")}
                   </span>
                 )}
+              </p>
+            )}
+            {!tile.count && extraCount && (
+              <p className="workspace-home__count">
+                <strong>{extraCount.value}</strong> {extraCount.unit}
               </p>
             )}
             <p className="workspace-home__description">
@@ -450,8 +486,11 @@ export function SettingsOverview() {
       !(demoReadOnly && demoHiddenSettingsSections.has(item.section)),
   );
   return (
-    <Page titleId={titleId} className="workspace-home">
-      <PageHeader
+    <section
+      aria-labelledby={titleId}
+      className="workspace ui-page workspace-home"
+    >
+      <PageFrame
         title={workspace.label}
         titleId={titleId}
         eyebrow={t("workspaceHome.overview")}
@@ -462,6 +501,6 @@ export function SettingsOverview() {
         sections={sections}
         counts={{ status: "loading" }}
       />
-    </Page>
+    </section>
   );
 }

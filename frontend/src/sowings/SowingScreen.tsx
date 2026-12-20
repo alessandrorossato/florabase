@@ -1,3 +1,4 @@
+import { PageFrame } from "../components/PageFrame";
 import { ReferencePicker } from "../seed-lots/ReferencePicker";
 import {
   useContext,
@@ -83,17 +84,13 @@ import { useAuth } from "../auth/context";
 import {
   Breadcrumbs,
   DetailContext,
-  DetailHeader,
-  WorkspaceIntro,
   DetailLoading,
-  DetailPage,
 } from "../components/CollectionUI";
 import {
   ActivityTimeline,
   FactsList,
   NotRecordedInline,
-  RecordHeader,
-  RecordTabs,
+  RecordFrame,
   replaceTabInHash,
   resolveTabAlias,
   type ActivityEntry,
@@ -648,8 +645,8 @@ function Detail({
   };
 
   return (
-    <DetailPage className="sowing-detail record-detail-shell">
-      <RecordHeader
+    <article className="collection-detail ui-detail-page sowing-detail record-detail-shell">
+      <RecordFrame
         resetKey={sowing.id}
         breadcrumbs={[
           { label: t("sowingScreen.collection"), href: "#/dashboard" },
@@ -676,7 +673,6 @@ function Detail({
         kindLabel={t("sowingScreen.sowing")}
         title={sowingTitle}
         headingRef={headingRef}
-        collapsed={tab !== "overview"}
         onAddPhoto={() => {
           selectTab("photos");
         }}
@@ -703,14 +699,14 @@ function Detail({
           sowing.lifecycle !== "reversed" ? (
             canCreatePlant ? (
               <a
-                className="button-link"
+                className="button-link button--primary"
                 href={`#/plants?action=from-sowing&sowing=${sowing.id}&kind=plant`}
               >
                 {t("sowingScreen.createPlant")}
               </a>
             ) : (
               <a
-                className="button-link"
+                className="button-link button--primary"
                 href={`#/sowings/${sowing.id}?tab=germination`}
                 onClick={(event) => {
                   event.preventDefault();
@@ -776,8 +772,7 @@ function Detail({
             href: `#/seeds/${sowing.seed_lot.id}`,
           },
         ]}
-      />
-      <RecordTabs
+
         tabs={[
           { id: "overview", label: t("sowingScreen.overview") },
           {
@@ -790,11 +785,15 @@ function Detail({
             label: t("sowingScreen.activity"),
             count: activityEntries.length,
           },
-          { id: "photos", label: t("sowingScreen.photos"), count: photoCount },
+          {
+            id: "photos",
+            label: t("sowingScreen.photos"),
+            count: photoCount,
+          },
           { id: "lineage", label: t("sowingScreen.lineage") },
         ]}
         activeTab={tab}
-        onSelect={setTab}
+        onSelectTab={setTab}
       />
       {tab === "overview" && (
         <div
@@ -1005,7 +1004,7 @@ function Detail({
           />
         </div>
       )}
-    </DetailPage>
+    </article>
   );
 }
 
@@ -1333,7 +1332,13 @@ export function SowingScreen({
         className="workspace ui-directory-page sowings-workspace"
         aria-labelledby="sowings-title"
       >
-        <WorkspaceIntro {...sowingPage} contextOnly={Boolean(initialId)} />
+        {initialId ? (
+          <span className="sr-only" id={sowingPage.titleId}>
+            {sowingPage.title}
+          </span>
+        ) : (
+          <PageFrame {...sowingPage} />
+        )}
         {initialId ? (
           <DetailLoading
             eyebrow={t("sowingScreen.sowing")}
@@ -1356,7 +1361,13 @@ export function SowingScreen({
         className="workspace ui-directory-page sowings-workspace"
         aria-labelledby="sowings-title"
       >
-        <WorkspaceIntro {...sowingPage} />
+        {initialId ? (
+          <span className="sr-only" id={sowingPage.titleId}>
+            {sowingPage.title}
+          </span>
+        ) : (
+          <PageFrame {...sowingPage} />
+        )}
         <div className="notice notice--error" role="alert">
           <p>{t("sowingScreen.florabaseCouldNotLoadThe")}</p>
           <button
@@ -1629,7 +1640,9 @@ export function SowingScreen({
           },
         ]}
       />
-      <DetailHeader
+      <PageFrame
+        headerOnly
+        keepMobileTitle
         eyebrow={t("sowingScreen.sowing")}
         headingLevel={selected ? 2 : 1}
         title={
@@ -1637,7 +1650,7 @@ export function SowingScreen({
             ? t("sowingScreen.editSowing")
             : t("sowingScreen.recordSowing")
         }
-        secondary={
+        description={
           selected && (
             <DetailContext
               items={[
@@ -1909,11 +1922,14 @@ export function SowingScreen({
         inert={isEditModal}
         aria-hidden={isEditModal || undefined}
       >
-        <WorkspaceIntro
-          contextOnly={mobileDetail || isCreatePage}
-          {...sowingPage}
-          tools={
-            !(mobileDetail || isCreatePage) && (
+        {mobileDetail || isCreatePage ? (
+          <span className="sr-only" id={sowingPage.titleId}>
+            {sowingPage.title}
+          </span>
+        ) : (
+          <PageFrame
+            {...sowingPage}
+            tools={
               <DirectoryTools
                 stableFilterSummary
                 context={
@@ -2052,9 +2068,9 @@ export function SowingScreen({
                   </>
                 }
               />
-            )
-          }
-        />
+            }
+          />
+        )}
         {references.seedLots.length === 0 && (
           <div className="notice" role="status">
             <p>{t("sowingScreen.aSeedlotIsRequiredBefore")}</p>

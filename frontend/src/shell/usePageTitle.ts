@@ -15,7 +15,7 @@ function pageHeading(root: HTMLElement): HTMLElement | null {
   for (const heading of root.querySelectorAll<HTMLElement>("main h1")) {
     if (
       !heading.closest(
-        "[role='status'], dialog, [role='dialog'], [aria-hidden='true'], [hidden]",
+        "[role='status'], dialog:not([role='region']), [role='dialog'], [aria-hidden='true'], [hidden]",
       )
     )
       return heading;
