@@ -8,20 +8,23 @@ from ui_page import scaffold
 
 
 class ScaffoldTests(unittest.TestCase):
-    def test_both_compositions_and_no_implicit_route_or_api(self) -> None:
+    def test_all_compositions_and_no_implicit_route_or_api(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            for name, archetype in [
-                ("InventoryExample", "directory"),
-                ("ActivityExample", "activity"),
+            for name, archetype, expected in [
+                ("InventoryExample", "directory", "DirectoryPage"),
+                ("ActivityExample", "activity", "PageFrame"),
+                ("RecordExample", "record", "RecordFrame"),
             ]:
                 paths = scaffold(root, name, archetype)
                 self.assertEqual(len(paths), 3)
                 source = paths[0].read_text()
-                self.assertIn(
-                    "DirectoryPage" if archetype == "directory" else "ActivityPage",
-                    source,
-                )
+                self.assertIn(expected, source)
+                if archetype != "record":
+                    self.assertIn("PageFrame", source)
+                self.assertNotIn("PageHeader", source)
+                self.assertNotIn("ActivityPage", source)
+                self.assertNotIn("DetailHeader", source)
                 self.assertNotIn("fetch(", source)
                 self.assertFalse((root / "frontend/src/App.tsx").exists())
                 before = paths[0].read_bytes()
