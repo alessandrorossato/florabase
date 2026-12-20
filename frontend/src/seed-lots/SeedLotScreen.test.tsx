@@ -3244,9 +3244,11 @@ test("UI-POLISH-008: Seed lot header has single primary action, Actions menu wit
     within(recordTablist).getByRole("tab", { name: "Activity" }),
   ).toHaveAttribute("aria-selected", "true");
   // Non-overview tab collapses the header (no stat cards shown).
+  expect(document.querySelector(".record-header")).toBeInTheDocument();
   expect(
     document.querySelector(".record-header--collapsed"),
-  ).toBeInTheDocument();
+  ).not.toBeInTheDocument();
+  expect(document.querySelector(".record-stats")).not.toBeInTheDocument();
 
   // Switch back to Overview using replaceState (not pushState).
   const pushSpy = vi.spyOn(window.history, "pushState");

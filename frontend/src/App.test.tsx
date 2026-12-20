@@ -1915,15 +1915,17 @@ test("supplier filtering, keyboard selection, optional details, editing, and lif
   await user.type(editName, "Rare Palm Seeds Europe");
   await user.click(screen.getByRole("button", { name: "Save supplier" }));
   expect(await screen.findByText(/was updated/i)).toBeInTheDocument();
-  await user.click(screen.getByLabelText("More supplier actions"));
-  await user.click(screen.getByRole("button", { name: "Retire supplier" }));
+  await user.click(screen.getByLabelText("Actions"));
+  await user.click(screen.getByRole("menuitem", { name: "Retire supplier" }));
   expect(
     await screen.findByText(
       /This supplier is retired.*history remains available/i,
     ),
   ).toBeInTheDocument();
-  await user.click(screen.getByLabelText("More supplier actions"));
-  await user.click(screen.getByRole("button", { name: "Reactivate supplier" }));
+  await user.click(screen.getByLabelText("Actions"));
+  await user.click(
+    screen.getByRole("menuitem", { name: "Reactivate supplier" }),
+  );
   await waitFor(() => {
     expect(
       screen.queryByText(
@@ -2912,6 +2914,9 @@ test("local geography creation supports Thailand to Chiang Mai to Doi Suthep and
   });
   const user = await openGeography();
   await user.type(await screen.findByLabelText("Search places"), "Thailand");
+  expect(
+    screen.getByRole("button", { name: "New local place" }),
+  ).toHaveAttribute("aria-haspopup", "dialog");
   await user.click(screen.getByRole("link", { name: /Thailand.*World/i }));
   await user.click(screen.getByRole("button", { name: "Create local child" }));
   await user.type(
@@ -2923,9 +2928,6 @@ test("local geography creation supports Thailand to Chiang Mai to Doi Suthep and
   expect(
     await screen.findByRole("heading", { name: "Chiang Mai" }),
   ).toBeInTheDocument();
-  expect(
-    screen.getByRole("button", { name: "New local place" }),
-  ).toHaveAttribute("aria-haspopup", "dialog");
   await user.click(screen.getByRole("button", { name: "Create local child" }));
   await user.type(
     screen.getByLabelText("Name", {
@@ -2964,14 +2966,16 @@ test("local geography creation supports Thailand to Chiang Mai to Doi Suthep and
   expect(
     await screen.findByText(/World → Chiang Mai Province was updated/i),
   ).toBeInTheDocument();
-  await user.click(screen.getByLabelText("More geographic place actions"));
-  await user.click(screen.getByRole("button", { name: "Retire local place" }));
+  await user.click(screen.getByLabelText("Actions"));
+  await user.click(
+    screen.getByRole("menuitem", { name: "Retire local place" }),
+  );
   expect(
     await screen.findByText(/retained for historical provenance/i),
   ).toBeInTheDocument();
-  await user.click(screen.getByLabelText("More geographic place actions"));
+  await user.click(screen.getByLabelText("Actions"));
   await user.click(
-    screen.getByRole("button", { name: "Reactivate local place" }),
+    screen.getByRole("menuitem", { name: "Reactivate local place" }),
   );
   await waitFor(() => {
     expect(
