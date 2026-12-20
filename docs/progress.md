@@ -2,6 +2,22 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), and milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-20 — Two canonical FULL gates at once (`VERIFY-PARALLEL-001`)
+
+- The machine-wide FULL lock only protected capacity (CPU, shared BuildKit, Docker address pools):
+  FULL runs share no fixed name, port or volume. It is now a counted pool, `FLORABASE_FULL_SLOTS`
+  (default 2, range 1-4), shared by canonical FULL, UAT instance `up`/`seed`/`reset` and DEV Golden.
+  The UAT instance and DEV Golden smokes, and checkouts older than this change, take every slot.
+  `FULL_WAIT=1` queues instead of refusing. The release tooling cache lock, the one host path two
+  FULLs share, now waits instead of failing; the new scheduling variables never change stage evidence.
+  Independent review: PASS WITH FIXES, all fixed (blocking release tooling lock, evidence digests,
+  no lock probing, live holders only, handles closed on error).
+- Checks: `scripts/test-workflow-resources.py` (10 new tests), `scripts/test-stage-evidence.py`, the FULL lock tests in
+  `scripts/test-feature-workflow.py` (one new), `scripts/test-agent-workflow.py -k machine_lock`,
+  Ruff and strict mypy on `workflow_resources.py`, `check-features.py`.
+- Open: a real two-FULL run on the workstation; no address-pool preflight (each FULL holds at most one
+  disposable network at a time, and the existing Docker error already points to `make workflow-resources`).
+
 ## 2026-12-19 — Batch beta.15 B (`ci/batch-beta15-b`)
 
 - Integrated three sources on `origin/main` `ac337cf4`, in merge order: the app and server

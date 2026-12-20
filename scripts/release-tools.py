@@ -77,7 +77,7 @@ def main() -> None:
         / f"florabase-release-tools-{os.getuid()}-{identity}"
     )
     secure_cache(cache)
-    with FileLock(cache / "lock", "release dependency preparation"):
+    with FileLock(cache / "lock", "release dependency preparation", blocking=True):
         wheel = cache / "pip.whl"
         if not wheel.exists():
             if os.environ.get("FLORABASE_RELEASE_OFFLINE") == "1":
