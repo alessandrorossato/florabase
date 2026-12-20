@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { ActivityPage } from "../../components/ActivityPage";
+import { PageFrame } from "../../components/PageFrame";
 import { OverflowMenu } from "../../components/ReferenceUI";
 import { TaskDialog } from "../../components/TaskDialog";
-import { ActivityPageHeader } from "../../events/ActivityPageHeader";
+import {
+  ActivityTools,
+  activityEyebrow,
+  activityPageTitles,
+} from "../../events/ActivityTools";
 import { ActivityChoices } from "../../events/ActivityFilters";
 import { StatusBadge } from "../../components/WorkspaceUI";
 import { ActivityDialog } from "../../schedule/ScheduleScreen";
@@ -488,14 +492,15 @@ export function ScheduleUxPrototype({ fixture }: { fixture: FixtureSchedule }) {
           </p>
         </aside>
         <main className="app-content">
-          <ActivityPage
+          <PageFrame
             titleId="schedule-title"
             className="activity-page"
-            header={
-              <ActivityPageHeader
+            eyebrow={activityEyebrow}
+            title={activityPageTitles.Schedule}
+            description="Plan the next care of your collection."
+            tools={
+              <ActivityTools
                 name="Schedule"
-                titleId="schedule-title"
-                subtitle="Plan the next care of your collection."
                 query={state.q}
                 onSearch={(q) => {
                   update({ ...state, q }, ux, true);
@@ -570,9 +575,10 @@ export function ScheduleUxPrototype({ fixture }: { fixture: FixtureSchedule }) {
                     ))}
                   </select>
                 </label>
-              </ActivityPageHeader>
+              </ActivityTools>
             }
-            feedback={
+          >
+            {
               <>
                 <p className="field-help">
                   Date-only work · projection day {fixtureToday} · search
@@ -593,299 +599,293 @@ export function ScheduleUxPrototype({ fixture }: { fixture: FixtureSchedule }) {
                   )}
               </>
             }
-            chronology={
-              <>
-                {
-                  <>
-                    <div className="schedule-view-heading">
-                      <h3>{monthLabel(selectedDay.slice(0, 7))}</h3>
-                      {viewSwitcher}
-                    </div>
-                    <nav
-                      className="prototype-date-nav"
-                      aria-label="Planning dates"
-                    >
-                      <div className="actions">
-                        <button
-                          className="button--secondary"
-                          disabled={
-                            ux === "month"
-                              ? state.month === "0001-01"
-                              : days[0] <= "0001-01-07"
-                          }
-                          onClick={() => {
-                            if (ux === "month")
-                              update({
-                                ...state,
-                                month: shiftMonth(state.month, -1),
-                                date: "",
-                              });
-                            else selectDay(shiftDay(selectedDay, -7));
-                          }}
-                        >
-                          Previous {ux === "month" ? "month" : "week"}
-                        </button>
-                        <button
-                          className="button--secondary"
-                          onClick={() => {
-                            selectDay(fixtureToday);
-                          }}
-                        >
-                          Today
-                        </button>
-                        <button
-                          className="button--secondary"
-                          disabled={
-                            ux === "month"
-                              ? state.month === "9999-12"
-                              : days[6] >= "9999-12-24"
-                          }
-                          onClick={() => {
-                            if (ux === "month")
-                              update({
-                                ...state,
-                                month: shiftMonth(state.month, 1),
-                                date: "",
-                              });
-                            else selectDay(shiftDay(selectedDay, 7));
-                          }}
-                        >
-                          Next {ux === "month" ? "month" : "week"}
-                        </button>
-                        <label className="prototype-jump">
-                          Jump to date
-                          <input
-                            type="date"
-                            min="0001-01-01"
-                            max="9999-12-31"
-                            value={selectedDay}
-                            onChange={(e) => {
-                              if (e.target.validity.valid && e.target.value)
-                                selectDay(e.target.value);
-                            }}
-                          />
-                        </label>
-                      </div>
-                      <div
-                        className="prototype-week-strip"
-                        hidden={ux === "month"}
-                      >
-                        {days.map((day) => (
-                          <a
-                            href={prototypeHash(
-                              { ...state, date: day, month: day.slice(0, 7) },
-                              ux,
-                              selected,
-                            )}
-                            key={day}
-                            aria-current={
-                              day === selectedDay ? "date" : undefined
-                            }
-                          >
-                            <span>
-                              {dayLabel(day).split(",")[0].slice(0, 3)}
-                            </span>
-                            <strong>{Number(day.slice(-2))}</strong>
-                            <span>
-                              {day === fixtureToday
-                                ? "Today"
-                                : day.slice(5, 7) !== selectedDay.slice(5, 7)
-                                  ? monthLabel(day.slice(0, 7))
-                                      .split(" ")[0]
-                                      .slice(0, 3)
-                                  : "\u00a0"}
-                            </span>
-                          </a>
-                        ))}
-                      </div>
-                    </nav>
-                  </>
-                }
-                <div
-                  className={`prototype-workspace${inspection && !mobile ? " prototype-workspace--inspect" : ""}`}
-                >
-                  <div
-                    className={
-                      ux === "month" ? "prototype-month-content" : undefined
-                    }
+            <>
+              {
+                <>
+                  <div className="schedule-view-heading">
+                    <h3>{monthLabel(selectedDay.slice(0, 7))}</h3>
+                    {viewSwitcher}
+                  </div>
+                  <nav
+                    className="prototype-date-nav"
+                    aria-label="Planning dates"
                   >
-                    {ux === "month" ? (
-                      <ScheduleCalendar
-                        state={state}
-                        viewSwitcher={viewSwitcher}
-                        page={page}
-                        error={current?.error ?? false}
-                        today={fixtureToday}
-                        owner
-                        onChange={(next) => {
-                          update(next);
+                    <div className="actions">
+                      <button
+                        className="button--secondary"
+                        disabled={
+                          ux === "month"
+                            ? state.month === "0001-01"
+                            : days[0] <= "0001-01-07"
+                        }
+                        onClick={() => {
+                          if (ux === "month")
+                            update({
+                              ...state,
+                              month: shiftMonth(state.month, -1),
+                              date: "",
+                            });
+                          else selectDay(shiftDay(selectedDay, -7));
                         }}
-                        onRetry={() => {
+                      >
+                        Previous {ux === "month" ? "month" : "week"}
+                      </button>
+                      <button
+                        className="button--secondary"
+                        onClick={() => {
+                          selectDay(fixtureToday);
+                        }}
+                      >
+                        Today
+                      </button>
+                      <button
+                        className="button--secondary"
+                        disabled={
+                          ux === "month"
+                            ? state.month === "9999-12"
+                            : days[6] >= "9999-12-24"
+                        }
+                        onClick={() => {
+                          if (ux === "month")
+                            update({
+                              ...state,
+                              month: shiftMonth(state.month, 1),
+                              date: "",
+                            });
+                          else selectDay(shiftDay(selectedDay, 7));
+                        }}
+                      >
+                        Next {ux === "month" ? "month" : "week"}
+                      </button>
+                      <label className="prototype-jump">
+                        Jump to date
+                        <input
+                          type="date"
+                          min="0001-01-01"
+                          max="9999-12-31"
+                          value={selectedDay}
+                          onChange={(e) => {
+                            if (e.target.validity.valid && e.target.value)
+                              selectDay(e.target.value);
+                          }}
+                        />
+                      </label>
+                    </div>
+                    <div
+                      className="prototype-week-strip"
+                      hidden={ux === "month"}
+                    >
+                      {days.map((day) => (
+                        <a
+                          href={prototypeHash(
+                            { ...state, date: day, month: day.slice(0, 7) },
+                            ux,
+                            selected,
+                          )}
+                          key={day}
+                          aria-current={
+                            day === selectedDay ? "date" : undefined
+                          }
+                        >
+                          <span>{dayLabel(day).split(",")[0].slice(0, 3)}</span>
+                          <strong>{Number(day.slice(-2))}</strong>
+                          <span>
+                            {day === fixtureToday
+                              ? "Today"
+                              : day.slice(5, 7) !== selectedDay.slice(5, 7)
+                                ? monthLabel(day.slice(0, 7))
+                                    .split(" ")[0]
+                                    .slice(0, 3)
+                                : "\u00a0"}
+                          </span>
+                        </a>
+                      ))}
+                    </div>
+                  </nav>
+                </>
+              }
+              <div
+                className={`prototype-workspace${inspection && !mobile ? " prototype-workspace--inspect" : ""}`}
+              >
+                <div
+                  className={
+                    ux === "month" ? "prototype-month-content" : undefined
+                  }
+                >
+                  {ux === "month" ? (
+                    <ScheduleCalendar
+                      state={state}
+                      viewSwitcher={viewSwitcher}
+                      page={page}
+                      error={current?.error ?? false}
+                      today={fixtureToday}
+                      owner
+                      onChange={(next) => {
+                        update(next);
+                      }}
+                      onRetry={() => {
+                        setAttempt((n) => n + 1);
+                      }}
+                      onAction={open}
+                      onCreate={(due) => {
+                        setDialog({
+                          action: "create",
+                          item: null,
+                          target: null,
+                          due,
+                        });
+                      }}
+                    />
+                  ) : current?.error ? (
+                    <div role="alert">
+                      <p>Could not load synthetic work.</p>
+                      <button
+                        onClick={() => {
                           setAttempt((n) => n + 1);
                         }}
-                        onAction={open}
-                        onCreate={(due) => {
-                          setDialog({
-                            action: "create",
-                            item: null,
-                            target: null,
-                            due,
-                          });
-                        }}
-                      />
-                    ) : current?.error ? (
-                      <div role="alert">
-                        <p>Could not load synthetic work.</p>
-                        <button
-                          onClick={() => {
-                            setAttempt((n) => n + 1);
-                          }}
-                        >
-                          Retry
-                        </button>
-                      </div>
-                    ) : !page ? (
-                      <p role="status">Loading scheduled activities…</p>
-                    ) : (
-                      <>
-                        <p className="field-help" role="status">
-                          {page.total} matching activities
-                          {ux === "agenda"
-                            ? ` · page ${String(offset / 50 + 1)}`
-                            : " in this week"}
-                          . Counts describe activities, not hours.
-                        </p>
-                        {ux === "week" && (
-                          <div className="prototype-week-board">
-                            {days.map((day) => (
-                              <section key={day} aria-label={dayLabel(day)}>
-                                <h4>
-                                  {dayLabel(day).split(",")[0]}{" "}
-                                  {Number(day.slice(-2))}
-                                </h4>
-                                {page.items.some((i) => i.due_on === day) ? (
-                                  rows(
-                                    page.items.filter((i) => i.due_on === day),
-                                  )
+                      >
+                        Retry
+                      </button>
+                    </div>
+                  ) : !page ? (
+                    <p role="status">Loading scheduled activities…</p>
+                  ) : (
+                    <>
+                      <p className="field-help" role="status">
+                        {page.total} matching activities
+                        {ux === "agenda"
+                          ? ` · page ${String(offset / 50 + 1)}`
+                          : " in this week"}
+                        . Counts describe activities, not hours.
+                      </p>
+                      {ux === "week" && (
+                        <div className="prototype-week-board">
+                          {days.map((day) => (
+                            <section key={day} aria-label={dayLabel(day)}>
+                              <h4>
+                                {dayLabel(day).split(",")[0]}{" "}
+                                {Number(day.slice(-2))}
+                              </h4>
+                              {page.items.some((i) => i.due_on === day) ? (
+                                rows(page.items.filter((i) => i.due_on === day))
+                              ) : (
+                                <p className="field-help">No matching work</p>
+                              )}
+                            </section>
+                          ))}
+                        </div>
+                      )}
+                      <div
+                        className={
+                          ux === "week"
+                            ? "prototype-selected-mobile"
+                            : "prototype-agenda"
+                        }
+                      >
+                        {ux === "week" ? (
+                          <section>
+                            <h3>{dayLabel(selectedDay)}</h3>
+                            {rows(
+                              page.items.filter(
+                                (i) => i.due_on === selectedDay,
+                              ),
+                            )}
+                            {!page.items.some(
+                              (i) => i.due_on === selectedDay,
+                            ) && <p>No matching work for this day.</p>}
+                          </section>
+                        ) : (
+                          agendaGroups(page.items, selectedDay).map(
+                            ([label, items]) => (
+                              <section
+                                key={label}
+                                className={`prototype-day-section${/^\d/.test(label) && label !== selectedDay ? " prototype-other-day" : ""}`}
+                              >
+                                <div className="prototype-section-heading">
+                                  <h3>
+                                    {label === fixtureToday
+                                      ? "Today"
+                                      : /^\d/.test(label)
+                                        ? dayLabel(label)
+                                        : label}
+                                  </h3>
+                                  <span>{items.length} on this page</span>
+                                </div>
+                                {label === "Overdue" && (
+                                  <p className="field-help">
+                                    Review individually. A passed due day
+                                    remains planned.
+                                  </p>
+                                )}
+                                {items.length ? (
+                                  rows(items)
                                 ) : (
-                                  <p className="field-help">No matching work</p>
+                                  <p className="field-help">
+                                    No matching work
+                                    {label === "Overdue"
+                                      ? " overdue on this page"
+                                      : " for this day on this page"}
+                                    .
+                                  </p>
                                 )}
                               </section>
-                            ))}
-                          </div>
+                            ),
+                          )
                         )}
-                        <div
-                          className={
-                            ux === "week"
-                              ? "prototype-selected-mobile"
-                              : "prototype-agenda"
-                          }
-                        >
-                          {ux === "week" ? (
-                            <section>
-                              <h3>{dayLabel(selectedDay)}</h3>
-                              {rows(
-                                page.items.filter(
-                                  (i) => i.due_on === selectedDay,
-                                ),
-                              )}
-                              {!page.items.some(
-                                (i) => i.due_on === selectedDay,
-                              ) && <p>No matching work for this day.</p>}
-                            </section>
-                          ) : (
-                            agendaGroups(page.items, selectedDay).map(
-                              ([label, items]) => (
-                                <section
-                                  key={label}
-                                  className={`prototype-day-section${/^\d/.test(label) && label !== selectedDay ? " prototype-other-day" : ""}`}
-                                >
-                                  <div className="prototype-section-heading">
-                                    <h3>
-                                      {label === fixtureToday
-                                        ? "Today"
-                                        : /^\d/.test(label)
-                                          ? dayLabel(label)
-                                          : label}
-                                    </h3>
-                                    <span>{items.length} on this page</span>
-                                  </div>
-                                  {label === "Overdue" && (
-                                    <p className="field-help">
-                                      Review individually. A passed due day
-                                      remains planned.
-                                    </p>
-                                  )}
-                                  {items.length ? (
-                                    rows(items)
-                                  ) : (
-                                    <p className="field-help">
-                                      No matching work
-                                      {label === "Overdue"
-                                        ? " overdue on this page"
-                                        : " for this day on this page"}
-                                      .
-                                    </p>
-                                  )}
-                                </section>
-                              ),
-                            )
-                          )}
-                        </div>
-                        {ux === "agenda" && (
-                          <nav className="actions" aria-label="Schedule pages">
-                            <button
-                              className="button--secondary"
-                              disabled={!offset}
-                              onClick={() => {
-                                setOffset((n) => Math.max(0, n - 50));
-                              }}
-                            >
-                              Previous page
-                            </button>
-                            <button
-                              className="button--secondary"
-                              disabled={offset + 50 >= page.total}
-                              onClick={() => {
-                                setOffset((n) => n + 50);
-                              }}
-                            >
-                              Next page
-                            </button>
-                          </nav>
-                        )}
-                      </>
-                    )}
-                  </div>
-                  {inspection && !mobile && (
-                    <aside
-                      ref={inspector}
-                      tabIndex={-1}
-                      className="prototype-inspector"
-                      aria-label="Activity inspection"
-                      onKeyDown={(e) => {
-                        if (e.key === "Escape") closeInspection();
-                      }}
-                    >
-                      {inspectionContent}
-                    </aside>
+                      </div>
+                      {ux === "agenda" && (
+                        <nav className="actions" aria-label="Schedule pages">
+                          <button
+                            className="button--secondary"
+                            disabled={!offset}
+                            onClick={() => {
+                              setOffset((n) => Math.max(0, n - 50));
+                            }}
+                          >
+                            Previous page
+                          </button>
+                          <button
+                            className="button--secondary"
+                            disabled={offset + 50 >= page.total}
+                            onClick={() => {
+                              setOffset((n) => n + 50);
+                            }}
+                          >
+                            Next page
+                          </button>
+                        </nav>
+                      )}
+                    </>
                   )}
                 </div>
-                {inspection && mobile && (
-                  <TaskDialog
-                    title="Activity inspection"
-                    className="ui-directory-preview-overlay"
-                    onClose={closeInspection}
-                    returnFocusTo={trigger}
-                    fallbackFocusTo={fallback}
-                    dismissOnBackdrop
+                {inspection && !mobile && (
+                  <aside
+                    ref={inspector}
+                    tabIndex={-1}
+                    className="prototype-inspector"
+                    aria-label="Activity inspection"
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") closeInspection();
+                    }}
                   >
                     {inspectionContent}
-                  </TaskDialog>
+                  </aside>
                 )}
-              </>
-            }
-          />
+              </div>
+              {inspection && mobile && (
+                <TaskDialog
+                  title="Activity inspection"
+                  className="ui-directory-preview-overlay"
+                  onClose={closeInspection}
+                  returnFocusTo={trigger}
+                  fallbackFocusTo={fallback}
+                  dismissOnBackdrop
+                >
+                  {inspectionContent}
+                </TaskDialog>
+              )}
+            </>
+          </PageFrame>
           {dialog && (
             <ActivityDialog
               key={`${dialog.action}-${dialog.item?.id ?? "new"}-${String(dialog.item?.version ?? "")}`}

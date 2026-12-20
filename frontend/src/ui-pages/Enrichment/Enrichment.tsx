@@ -1,3 +1,4 @@
+import { PageFrame } from "../../components/PageFrame";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -17,7 +18,7 @@ import {
   type ActiveDirectoryFilter,
 } from "../../components/DirectoryTools";
 import { Icon } from "../../components/Icon";
-import { BotanicalName, PageHeader } from "../../components/ReferenceUI";
+import { BotanicalName } from "../../components/ReferenceUI";
 import { Tooltip } from "../../components/Tooltip";
 import { usePhoneWidth } from "../../components/usePhoneWidth";
 import {
@@ -1145,7 +1146,7 @@ export function Enrichment() {
       titleId="enrichment-title"
       className="enrichment-page"
       header={
-        <PageHeader
+        <PageFrame
           title={t("page.title")}
           titleId="enrichment-title"
           eyebrow={t("page.eyebrow")}

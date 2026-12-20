@@ -1,3 +1,4 @@
+import { PageFrame } from "../components/PageFrame";
 import { RecordNotFound } from "../components/RecordNotFound";
 import {
   useCallback,
@@ -85,7 +86,6 @@ import {
   FormActions,
   FormSection,
   OverflowMenu,
-  PageHeader,
 } from "../components/ReferenceUI";
 import { useCreationDisclosure } from "../components/useCreationDisclosure";
 import { EventFeed } from "../events/EventFeed";
@@ -2589,7 +2589,7 @@ export function BotanicalIdentityScreen({
       aria-labelledby="botanical-identities-title"
       className="workspace identity-reference-page"
     >
-      <PageHeader
+      <PageFrame
         title={t("botanicalIdentityScreen.botanicalIdentities")}
         titleId="botanical-identities-title"
         eyebrow={t("botanicalIdentityScreen.explore")}

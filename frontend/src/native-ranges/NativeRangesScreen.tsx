@@ -1,4 +1,6 @@
-import { GeographyHeader } from "../geography/GeographyHeader";
+import "../geography/geography.css";
+import { PageFrame } from "../components/PageFrame";
+import { geographyPageMeta } from "../geography/routes";
 import { ActionLink, ActionButton } from "../components/Action";
 import {
   DirectoryFilterSelect,
@@ -1027,8 +1029,9 @@ export function NativeRangesScreen() {
       className="workspace native-ranges"
       aria-labelledby="geography-native-ranges-title"
     >
-      <GeographyHeader
-        view="native-ranges"
+      <PageFrame
+        {...geographyPageMeta("native-ranges")}
+        directory
         description={t(
           "nativeRangesScreen.structuredBotanicalRangesDistinctFrom",
         )}

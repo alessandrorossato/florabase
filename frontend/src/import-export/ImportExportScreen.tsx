@@ -1,7 +1,8 @@
+import { PageFrame } from "../components/PageFrame";
 import { ActionButton } from "../components/Action";
 import { useState } from "react";
 import "./import-export.css";
-import { PageHeader } from "../components/ReferenceUI";
+
 import { SheetImportWizard } from "./SheetImportWizard";
 import { FullExportCard } from "./FullExportCard";
 
@@ -242,7 +243,7 @@ export function ImportExportScreen() {
 
   return (
     <div className="import-workspace" aria-labelledby="import-title">
-      <PageHeader
+      <PageFrame
         eyebrow={t("importExportScreen.settings")}
         title={t("importExportScreen.importExport")}
         titleId="import-title"

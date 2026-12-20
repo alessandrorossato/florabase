@@ -1,3 +1,4 @@
+import { PageFrame } from "../components/PageFrame";
 import { RecordNotFound } from "../components/RecordNotFound";
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import {
@@ -10,7 +11,6 @@ import { useAuth } from "../auth/context";
 import { ActionButton } from "../components/Action";
 import {
   Breadcrumbs,
-  WorkspaceIntro,
   DetailLoading,
   DetailPage,
 } from "../components/CollectionUI";
@@ -32,11 +32,7 @@ import {
 } from "../components/DirectoryPage";
 import { DirectoryResults } from "../components/DirectoryResults";
 import { DirectoryTools } from "../components/DirectoryTools";
-import {
-  BotanicalName,
-  DirectorySearch,
-  PageHeader,
-} from "../components/ReferenceUI";
+import { BotanicalName, DirectorySearch } from "../components/ReferenceUI";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import "../components/collection-page.css";
 import {
@@ -467,7 +463,7 @@ export function HarvestScreen({
             { label: t("harvestScreen.newHarvest") },
           ]}
         />
-        <PageHeader
+        <PageFrame
           eyebrow={t("harvestScreen.collection")}
           titleId={headingId}
           title={t("harvestScreen.newHarvest")}
@@ -542,14 +538,19 @@ export function HarvestScreen({
   );
   return (
     <section className="harvest-workspace" aria-labelledby={headingId}>
-      <WorkspaceIntro
-        eyebrow={t("harvestScreen.collection")}
-        title={t("harvestScreen.harvests")}
-        titleId={headingId}
-        description={t("harvestScreen.harvestsFromYourCollection")}
-        contextOnly={Boolean(displayId)}
-        directory
-      />
+      {displayId ? (
+        <span className="sr-only" id={headingId}>
+          {t("harvestScreen.harvests")}
+        </span>
+      ) : (
+        <PageFrame
+          eyebrow={t("harvestScreen.collection")}
+          title={t("harvestScreen.harvests")}
+          titleId={headingId}
+          description={t("harvestScreen.harvestsFromYourCollection")}
+          directory
+        />
+      )}
       {!displayId && !storedMode && (
         <DirectoryTools
           surfaces={surfaces}

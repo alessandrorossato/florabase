@@ -1,3 +1,4 @@
+import { PageFrame } from "../components/PageFrame";
 import { RecordNotFound } from "../components/RecordNotFound";
 import {
   useEffect,
@@ -61,7 +62,6 @@ import {
   DetailHeader,
   DetailPage,
   DetailTabs,
-  WorkspaceIntro,
   DetailLoading,
   SpecimenLabel,
   SpecimenPlate,
@@ -1394,7 +1394,9 @@ export function SupplierScreen({
           inert={isEditModal}
           aria-hidden={isEditModal || undefined}
         >
-          <WorkspaceIntro contextOnly {...supplierPage} />
+          <span className="sr-only" id={supplierPage.titleId}>
+            {supplierPage.title}
+          </span>
           {detail.status === "loading" && (
             <DetailLoading
               eyebrow={t("supplierScreen.supplier")}
@@ -1478,11 +1480,14 @@ export function SupplierScreen({
           titleId="suppliers-title"
           className="sourcing-directory"
           header={
-            <WorkspaceIntro
-              contextOnly={creationExpanded}
-              {...supplierPage}
-              tools={
-                !creationExpanded && (
+            creationExpanded ? (
+              <span className="sr-only" id={supplierPage.titleId}>
+                {supplierPage.title}
+              </span>
+            ) : (
+              <PageFrame
+                {...supplierPage}
+                tools={
                   <DirectoryTools
                     name={t("supplierScreen.suppliers")}
                     presentation={
@@ -1538,9 +1543,9 @@ export function SupplierScreen({
                       </ActionButton>
                     }
                   />
-                )
-              }
-            />
+                }
+              />
+            )
           }
           content={
             <>

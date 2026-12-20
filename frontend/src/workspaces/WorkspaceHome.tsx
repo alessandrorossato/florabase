@@ -1,3 +1,4 @@
+import { PageFrame } from "../components/PageFrame";
 import { useEffect, useId, useState } from "react";
 
 import { ApiError, isExpectedAuthCancellation } from "../auth/api";
@@ -10,8 +11,7 @@ import {
 } from "../collection/api";
 import { cachedWorkspaceExtras, rememberWorkspaceExtras } from "./extrasCache";
 import { Icon } from "../components/Icon";
-import { PageHeader } from "../components/ReferenceUI";
-import { Page } from "../components/WorkspaceUI";
+
 import { localDay } from "../schedule/state";
 import {
   demoHiddenSettingsSections,
@@ -319,8 +319,11 @@ export function WorkspaceHome({ id }: { id: WorkspaceHomeId }) {
     counts.status === "ready" ? glanceKpis(id, counts.value, extras) : [];
   const sections = workspace.destinations.filter((item) => item.section !== id);
   return (
-    <Page titleId={titleId} className="workspace-home">
-      <PageHeader
+    <section
+      aria-labelledby={titleId}
+      className="workspace ui-page workspace-home"
+    >
+      <PageFrame
         title={workspace.label}
         titleId={titleId}
         eyebrow={t("workspaceHome.overview")}
@@ -359,7 +362,7 @@ export function WorkspaceHome({ id }: { id: WorkspaceHomeId }) {
         sections={sections}
         counts={counts}
       />
-    </Page>
+    </section>
   );
 }
 
@@ -450,8 +453,11 @@ export function SettingsOverview() {
       !(demoReadOnly && demoHiddenSettingsSections.has(item.section)),
   );
   return (
-    <Page titleId={titleId} className="workspace-home">
-      <PageHeader
+    <section
+      aria-labelledby={titleId}
+      className="workspace ui-page workspace-home"
+    >
+      <PageFrame
         title={workspace.label}
         titleId={titleId}
         eyebrow={t("workspaceHome.overview")}
@@ -462,6 +468,6 @@ export function SettingsOverview() {
         sections={sections}
         counts={{ status: "loading" }}
       />
-    </Page>
+    </section>
   );
 }

@@ -1,3 +1,4 @@
+import { PageFrame } from "../components/PageFrame";
 import "./media.css";
 import { ActionButton } from "../components/Action";
 import { FieldLabel } from "../components/FieldLabel";
@@ -31,11 +32,7 @@ import { RecordNotFound } from "../components/RecordNotFound";
 import { isPlainLinkClick } from "../components/recordNavigation";
 import { useEditRoute } from "../components/useEditRoute";
 import { componentsCatalog } from "../i18n/catalogs/components";
-import {
-  Breadcrumbs,
-  DetailHeader,
-  WorkspaceIntro,
-} from "../components/CollectionUI";
+import { Breadcrumbs, DetailHeader } from "../components/CollectionUI";
 import { DirectorySearch } from "../components/ReferenceUI";
 import { PhotoDialog } from "../photos/PhotosSection";
 import { clearPrimaryPhoto, setPrimaryPhoto } from "../photos/api";
@@ -572,7 +569,7 @@ export function MediaScreen({
           )}
         </>
       ) : (
-        <WorkspaceIntro
+        <PageFrame
           eyebrow={t("mediaScreen.explore")}
           title={t("mediaScreen.media")}
           titleId={headingId}

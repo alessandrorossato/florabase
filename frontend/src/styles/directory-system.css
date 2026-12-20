@@ -622,18 +622,11 @@
       .ui-directory-page
       .page-header--directory
       .page-tools
-      :is(.ui-view-switcher, .saved-views, .directory-tools > .control-action)
-      .control-action,
-    .app-content
-      .ui-directory-page
-      .page-header--directory
-      .directory-tools
-      > .control-action {
+      :is(.ui-view-switcher, .saved-views)
+      .control-action {
       min-inline-size: var(--control-height);
-      padding-inline: 0;
+      padding-inline: var(--space-2);
       justify-content: center;
-      gap: 0;
-      font-size: 0;
     }
     .app-content
       .ui-directory-page
@@ -715,10 +708,7 @@
     }
     .app-content .harvest-workspace > .directory-tools .control-action {
       min-inline-size: var(--control-height);
-      padding-inline: 0;
       justify-content: center;
-      gap: 0;
-      font-size: 0;
     }
     .app-content .harvest-workspace .ui-directory-workspace {
       display: flex;

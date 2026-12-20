@@ -1,3 +1,4 @@
+import { PageFrame } from "../components/PageFrame";
 import { RecordNotFound } from "../components/RecordNotFound";
 import {
   useEffect,
@@ -30,11 +31,7 @@ import {
 } from "../auth/api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useAuth } from "../auth/context";
-import {
-  DetailPage,
-  WorkspaceIntro,
-  DetailLoading,
-} from "../components/CollectionUI";
+import { DetailPage, DetailLoading } from "../components/CollectionUI";
 import {
   FactsList,
   NotRecordedInline,
@@ -1138,7 +1135,9 @@ export function OrderScreen({
           inert={isEditOpen || formOpen}
           aria-hidden={isEditOpen || formOpen || undefined}
         >
-          <WorkspaceIntro contextOnly {...orderPage} />
+          <span className="sr-only" id={orderPage.titleId}>
+            {orderPage.title}
+          </span>
           {suppliersError && (
             <div className="notice notice--error" role="alert">
               <p>{suppliersError}</p>
@@ -1265,7 +1264,7 @@ export function OrderScreen({
           titleId="orders-title"
           className="sourcing-directory"
           header={
-            <WorkspaceIntro
+            <PageFrame
               {...orderPage}
               tools={
                 <DirectoryTools

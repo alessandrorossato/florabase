@@ -19,7 +19,9 @@ import { DirectoryTools } from "../components/DirectoryTools";
 import { FieldLabel } from "../components/FieldLabel";
 import "../components/hierarchy.css";
 import { Icon } from "../components/Icon";
-import { GeographyHeader } from "../geography/GeographyHeader";
+import "../geography/geography.css";
+import { PageFrame } from "../components/PageFrame";
+import { geographyPageMeta } from "../geography/routes";
 import { SavedViews } from "../saved-views/SavedViews";
 import { useDirectoryView } from "../saved-views/useDirectoryView";
 
@@ -618,8 +620,9 @@ export function GeographyScreen({
           {t("geographyScreen.geographicPlace")}
         </h2>
       ) : (
-        <GeographyHeader
-          view={mode === "places" ? "places" : "sites"}
+        <PageFrame
+          {...geographyPageMeta(mode === "places" ? "places" : "sites")}
+          directory={Boolean(mode === "places" || mode === "sites")}
           description={
             mode === "places"
               ? t("geographyScreen.manageHierarchicalGeographicPlacesCanonical")

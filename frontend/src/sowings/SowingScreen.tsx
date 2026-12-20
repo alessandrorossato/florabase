@@ -1,3 +1,4 @@
+import { PageFrame } from "../components/PageFrame";
 import { ReferencePicker } from "../seed-lots/ReferencePicker";
 import {
   useContext,
@@ -83,8 +84,6 @@ import { useAuth } from "../auth/context";
 import {
   Breadcrumbs,
   DetailContext,
-  DetailHeader,
-  WorkspaceIntro,
   DetailLoading,
   DetailPage,
 } from "../components/CollectionUI";
@@ -1333,7 +1332,13 @@ export function SowingScreen({
         className="workspace ui-directory-page sowings-workspace"
         aria-labelledby="sowings-title"
       >
-        <WorkspaceIntro {...sowingPage} contextOnly={Boolean(initialId)} />
+        {initialId ? (
+          <span className="sr-only" id={sowingPage.titleId}>
+            {sowingPage.title}
+          </span>
+        ) : (
+          <PageFrame {...sowingPage} />
+        )}
         {initialId ? (
           <DetailLoading
             eyebrow={t("sowingScreen.sowing")}
@@ -1356,7 +1361,13 @@ export function SowingScreen({
         className="workspace ui-directory-page sowings-workspace"
         aria-labelledby="sowings-title"
       >
-        <WorkspaceIntro {...sowingPage} />
+        {initialId ? (
+          <span className="sr-only" id={sowingPage.titleId}>
+            {sowingPage.title}
+          </span>
+        ) : (
+          <PageFrame {...sowingPage} />
+        )}
         <div className="notice notice--error" role="alert">
           <p>{t("sowingScreen.florabaseCouldNotLoadThe")}</p>
           <button
@@ -1629,7 +1640,9 @@ export function SowingScreen({
           },
         ]}
       />
-      <DetailHeader
+      <PageFrame
+        headerOnly
+        keepMobileTitle
         eyebrow={t("sowingScreen.sowing")}
         headingLevel={selected ? 2 : 1}
         title={
@@ -1637,7 +1650,7 @@ export function SowingScreen({
             ? t("sowingScreen.editSowing")
             : t("sowingScreen.recordSowing")
         }
-        secondary={
+        description={
           selected && (
             <DetailContext
               items={[
@@ -1909,11 +1922,14 @@ export function SowingScreen({
         inert={isEditModal}
         aria-hidden={isEditModal || undefined}
       >
-        <WorkspaceIntro
-          contextOnly={mobileDetail || isCreatePage}
-          {...sowingPage}
-          tools={
-            !(mobileDetail || isCreatePage) && (
+        {mobileDetail || isCreatePage ? (
+          <span className="sr-only" id={sowingPage.titleId}>
+            {sowingPage.title}
+          </span>
+        ) : (
+          <PageFrame
+            {...sowingPage}
+            tools={
               <DirectoryTools
                 stableFilterSummary
                 context={
@@ -2052,9 +2068,9 @@ export function SowingScreen({
                   </>
                 }
               />
-            )
-          }
-        />
+            }
+          />
+        )}
         {references.seedLots.length === 0 && (
           <div className="notice" role="status">
             <p>{t("sowingScreen.aSeedlotIsRequiredBefore")}</p>

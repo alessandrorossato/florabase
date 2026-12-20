@@ -1,3 +1,4 @@
+import { PageFrame } from "../components/PageFrame";
 import { useEffect, useState } from "react";
 
 import {
@@ -7,14 +8,13 @@ import {
 } from "../auth/api";
 import { useAuth } from "../auth/context";
 import { ConfirmDialog } from "../components/ConfirmDialog";
-import { PageHeader } from "../components/ReferenceUI";
+
 import { usePhoneWidth } from "../components/usePhoneWidth";
 import {
   EmptyState,
   ErrorState,
   LoadingState,
   Metric,
-  Page,
   StatusBadge,
 } from "../components/WorkspaceUI";
 import { OutboxStatusStrip } from "../field-capture/outbox/OutboxStatusStrip";
@@ -606,8 +606,11 @@ export function DashboardOverview() {
 export function DashboardScreen() {
   const search = useDashboardSearch();
   return (
-    <Page titleId="dashboard-title" className="workspace--dashboard">
-      <PageHeader
+    <section
+      aria-labelledby="dashboard-title"
+      className="workspace ui-page workspace--dashboard"
+    >
+      <PageFrame
         title={t("dashboardScreen.today")}
         titleId="dashboard-title"
         eyebrow={dayLabel(localDay())}
@@ -630,6 +633,6 @@ export function DashboardScreen() {
       />
       {search.content}
       {!search.active && <DashboardOverview />}
-    </Page>
+    </section>
   );
 }

@@ -6,11 +6,15 @@ import { useEffect, useMemo, useState } from "react";
 import { ApiError, isExpectedAuthCancellation } from "../auth/api";
 import { useAuth } from "../auth/context";
 import { ActionLink } from "../components/Action";
-import { ActivityPage } from "../components/ActivityPage";
+import { PageFrame } from "../components/PageFrame";
 import { OutboxStatusStrip } from "../field-capture/outbox/OutboxStatusStrip";
 import "./activity.css";
 import { listGlobalEvents, type EventResponse } from "../collection/api";
-import { ActivityPageHeader } from "./ActivityPageHeader";
+import {
+  ActivityTools,
+  activityEyebrow,
+  activityPageTitles,
+} from "./ActivityTools";
 import { ActivityChoices } from "./ActivityFilters";
 import { selectionLabel } from "./filterSelection";
 import { EventFeed } from "./EventFeed";
@@ -101,14 +105,15 @@ export function GlobalEventsScreen() {
   const visibleCount = visible.length + visibleRooting.length;
 
   return (
-    <ActivityPage
+    <PageFrame
       titleId="global-events-title"
       className="activity-page"
-      header={
-        <ActivityPageHeader
+      eyebrow={activityEyebrow}
+      title={activityPageTitles.Journal}
+      description={t("globalEventsScreen.recordCollectionWorkAndKeep")}
+      tools={
+        <ActivityTools
           name="Journal"
-          titleId="global-events-title"
-          subtitle={t("globalEventsScreen.recordCollectionWorkAndKeep")}
           primaryAction={
             <ActionLink variant="primary" href="#/record?flow=journal">
               {t("globalEventsScreen.record")}
@@ -148,58 +153,53 @@ export function GlobalEventsScreen() {
             selected={filter}
             onChange={setFilter}
           />
-        </ActivityPageHeader>
+        </ActivityTools>
       }
-      chronology={
+    >
+      <OutboxStatusStrip compact />
+      {state.status === "loading" && (
+        <p role="status">{t("globalEventsScreen.loadingJournal")}</p>
+      )}
+      {state.status === "error" && (
+        <div className="notice notice--error" role="alert">
+          <p>{t("globalEventsScreen.florabaseCouldNotLoadJournal")}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setAttempt((value) => value + 1);
+            }}
+          >
+            {t("globalEventsScreen.retry")}
+          </button>
+        </div>
+      )}
+      {state.status === "ready" && (
         <>
-          <OutboxStatusStrip compact />
-          {state.status === "loading" && (
-            <p role="status">{t("globalEventsScreen.loadingJournal")}</p>
-          )}
-          {state.status === "error" && (
-            <div className="notice notice--error" role="alert">
-              <p>{t("globalEventsScreen.florabaseCouldNotLoadJournal")}</p>
-              <button
-                type="button"
-                onClick={() => {
-                  setAttempt((value) => value + 1);
-                }}
-              >
-                {t("globalEventsScreen.retry")}
-              </button>
+          <DirectoryResults count={visibleCount} />
+          {notebookEvents(state.events).length === 0 &&
+          state.rooting.length === 0 ? (
+            <div className="empty-state">
+              <p>
+                {t.rich("globalEventsScreen.noJournalEntriesYetChoose", {
+                  a: (chunks) => <a href="#/plants">{chunks}</a>,
+                  a2: (chunks) => <a href="#/plants?type=group">{chunks}</a>,
+                })}
+              </p>
             </div>
-          )}
-          {state.status === "ready" && (
-            <>
-              <DirectoryResults count={visibleCount} />
-              {notebookEvents(state.events).length === 0 &&
-              state.rooting.length === 0 ? (
-                <div className="empty-state">
-                  <p>
-                    {t.rich("globalEventsScreen.noJournalEntriesYetChoose", {
-                      a: (chunks) => <a href="#/plants">{chunks}</a>,
-                      a2: (chunks) => (
-                        <a href="#/plants?type=group">{chunks}</a>
-                      ),
-                    })}
-                  </p>
-                </div>
-              ) : visibleCount === 0 ? (
-                <p className="notice" role="status">
-                  {t("globalEventsScreen.noJournalEntriesMatchThis")}
-                </p>
-              ) : (
-                <EventFeed
-                  journal
-                  periods
-                  events={visible}
-                  rootingObservations={visibleRooting}
-                />
-              )}
-            </>
+          ) : visibleCount === 0 ? (
+            <p className="notice" role="status">
+              {t("globalEventsScreen.noJournalEntriesMatchThis")}
+            </p>
+          ) : (
+            <EventFeed
+              journal
+              periods
+              events={visible}
+              rootingObservations={visibleRooting}
+            />
           )}
         </>
-      }
-    />
+      )}
+    </PageFrame>
   );
 }

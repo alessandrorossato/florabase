@@ -8,7 +8,7 @@ import type {
   RefObject,
 } from "react";
 import { Breadcrumbs } from "./Breadcrumbs";
-import { PageHeader } from "./ReferenceUI";
+
 import { LifecycleStatus } from "./WorkspaceUI";
 import "./detail-page.css";
 import "./specimen.css";
@@ -209,49 +209,6 @@ export interface TabItem<TabId extends string = string> {
   label: string;
   /** Shown as a badge so the count is visible before opening the tab; null while loading. */
   count?: number | null;
-}
-
-export function WorkspaceIntro({
-  eyebrow,
-  title,
-  titleId,
-  description,
-  actions,
-  tools,
-  contextOnly = false,
-  directory = false,
-}: {
-  eyebrow: string;
-  title: string;
-  titleId: string;
-  description: string;
-  actions?: ReactNode;
-  tools?: ReactNode;
-  contextOnly?: boolean;
-  directory?: boolean;
-}) {
-  if (contextOnly)
-    return (
-      <>
-        <span className="sr-only" id={titleId}>
-          {title}
-        </span>
-        {Boolean(actions) && (
-          <div className="workspace-context-actions">{actions}</div>
-        )}
-      </>
-    );
-  return (
-    <PageHeader
-      eyebrow={eyebrow}
-      title={title}
-      titleId={titleId}
-      description={description}
-      tools={tools}
-      actions={actions}
-      directory={directory}
-    />
-  );
 }
 
 export { Breadcrumbs };

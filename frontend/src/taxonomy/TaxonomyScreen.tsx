@@ -1,3 +1,4 @@
+import { PageFrame } from "../components/PageFrame";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, isExpectedAuthCancellation } from "../auth/api";
 import { useAuth } from "../auth/context";
@@ -9,11 +10,7 @@ import { ActionButton, ActionLink } from "../components/Action";
 import { Breadcrumbs } from "../components/CollectionUI";
 import { DirectoryTools } from "../components/DirectoryTools";
 import { Icon } from "../components/Icon";
-import {
-  BotanicalName,
-  DirectorySearch,
-  PageHeader,
-} from "../components/ReferenceUI";
+import { BotanicalName, DirectorySearch } from "../components/ReferenceUI";
 import { getTree, type Tree, type Node, type Identity } from "./api";
 import { IdentityTaxonomyPanel } from "./IdentityTaxonomyPanel";
 import { TreeExplorer } from "./TreeExplorer";
@@ -1011,7 +1008,7 @@ export function TaxonomyScreen() {
             { label: t("taxonomyScreen.taxonomy") },
           ]}
         />
-        <PageHeader
+        <PageFrame
           eyebrow=""
           title={t("taxonomyScreen.taxonomy")}
           titleId="taxonomy-title"

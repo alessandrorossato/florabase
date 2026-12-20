@@ -1,3 +1,4 @@
+import { PageFrame } from "../components/PageFrame";
 import {
   useEffect,
   useMemo,
@@ -104,9 +105,7 @@ import { botanicalIdentityChoice } from "../botanical-identities/names";
 import {
   Breadcrumbs,
   DetailContext,
-  DetailHeader,
   DetailPage,
-  WorkspaceIntro,
   DetailLoading,
 } from "../components/CollectionUI";
 import {
@@ -1596,7 +1595,13 @@ export function SeedLotScreen({
         className="workspace seeds-workspace"
         aria-labelledby="seeds-title"
       >
-        <WorkspaceIntro {...seedPage} contextOnly={Boolean(initialId)} />
+        {initialId ? (
+          <span className="sr-only" id={seedPage.titleId}>
+            {seedPage.title}
+          </span>
+        ) : (
+          <PageFrame {...seedPage} />
+        )}
         {initialId ? (
           <DetailLoading
             eyebrow={t("seedLotScreen.seedLot")}
@@ -1619,7 +1624,13 @@ export function SeedLotScreen({
         className="workspace seeds-workspace"
         aria-labelledby="seeds-title"
       >
-        <WorkspaceIntro {...seedPage} />
+        {initialId ? (
+          <span className="sr-only" id={seedPage.titleId}>
+            {seedPage.title}
+          </span>
+        ) : (
+          <PageFrame {...seedPage} />
+        )}
         <div className="notice notice--error" role="alert">
           <p>{t("seedLotScreen.florabaseCouldNotLoadThe")}</p>
           <button
@@ -1640,7 +1651,9 @@ export function SeedLotScreen({
         className="workspace seeds-workspace"
         aria-labelledby="seeds-title"
       >
-        <WorkspaceIntro {...seedPage} contextOnly />
+        <span className="sr-only" id={seedPage.titleId}>
+          {seedPage.title}
+        </span>
         <RecordNotFound
           kind="seed_lot"
           directoryHref="#/seeds"
@@ -2175,7 +2188,9 @@ export function SeedLotScreen({
           },
         ]}
       />
-      <DetailHeader
+      <PageFrame
+        headerOnly
+        keepMobileTitle
         eyebrow={t("seedLotScreen.seedLot")}
         headingLevel={selected ? 2 : 1}
         title={
@@ -2185,7 +2200,7 @@ export function SeedLotScreen({
               })
             : t("seedLotScreen.addSeedLot")
         }
-        secondary={
+        description={
           selected && (
             <DetailContext
               items={[
@@ -2749,11 +2764,14 @@ export function SeedLotScreen({
             inert={isEditModal}
             aria-hidden={isEditModal || undefined}
           >
-            <WorkspaceIntro
-              contextOnly={detailOpen || isCreatePage}
-              {...seedPage}
-              tools={
-                !(detailOpen || isCreatePage) && (
+            {detailOpen || isCreatePage ? (
+              <span className="sr-only" id={seedPage.titleId}>
+                {seedPage.title}
+              </span>
+            ) : (
+              <PageFrame
+                {...seedPage}
+                tools={
                   <DirectoryTools
                     stableFilterSummary
                     context={
@@ -2891,9 +2909,9 @@ export function SeedLotScreen({
                       </>
                     }
                   />
-                )
-              }
-            />
+                }
+              />
+            )}
             {orderContextError && (
               <div role="alert" className="notice notice--error">
                 <p>{t("seedLotScreen.couldNotLoadTheOrder")}</p>

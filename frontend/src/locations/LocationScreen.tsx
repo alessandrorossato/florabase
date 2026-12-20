@@ -1,3 +1,4 @@
+import { PageFrame } from "../components/PageFrame";
 import { RecordNotFound } from "../components/RecordNotFound";
 import { HierarchyRow } from "../components/HierarchyRow";
 import {
@@ -44,7 +45,7 @@ import {
   replaceTabInHash,
 } from "../components/detail";
 import { RecordAlmanac } from "../timeline/RecordAlmanac";
-import { DirectorySearch, PageHeader } from "../components/ReferenceUI";
+import { DirectorySearch } from "../components/ReferenceUI";
 import { TaskDialog } from "../components/TaskDialog";
 import { useCreationDisclosure } from "../components/useCreationDisclosure";
 import { BulkCareDialog, BulkCareSuccessNotice } from "../bulk/BulkCare";
@@ -835,7 +836,7 @@ export function LocationScreen({
       className="workspace locations-workspace ui-hierarchy-workspace"
     >
       {!initialId && (
-        <PageHeader
+        <PageFrame
           title={t("locationScreen.locations")}
           titleId="locations-title"
           eyebrow={t("locationScreen.collection")}

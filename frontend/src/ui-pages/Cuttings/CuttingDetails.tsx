@@ -37,7 +37,6 @@ import {
   ErrorState,
   LifecycleStatus,
   LoadingState,
-  Page,
 } from "../../components/WorkspaceUI";
 import { IdentificationCard } from "../../identifications/IdentificationCard";
 import { ReidentifyDialog } from "../../identifications/ReidentifyDialog";
@@ -312,7 +311,10 @@ export function LotPage({
     detailHash: `#/cuttings/lots/${id}`,
   });
   return (
-    <Page titleId="cutting-lot-title" className="cuttings-record">
+    <section
+      aria-labelledby="cutting-lot-title"
+      className="workspace ui-page cuttings-record"
+    >
       {data.state === "loading" && (
         <>
           <h1 id="cutting-lot-title" className="sr-only">
@@ -450,7 +452,7 @@ export function LotPage({
           }}
         />
       )}
-    </Page>
+    </section>
   );
 }
 
@@ -2015,7 +2017,10 @@ export function AttemptPage({
     : [];
 
   return (
-    <Page titleId="cutting-attempt-title" className="cuttings-record">
+    <section
+      aria-labelledby="cutting-attempt-title"
+      className="workspace ui-page cuttings-record"
+    >
       {data.state === "loading" && (
         <>
           <h1 id="cutting-attempt-title" className="sr-only">
@@ -2416,6 +2421,6 @@ export function AttemptPage({
           )}
         </>
       )}
-    </Page>
+    </section>
   );
 }

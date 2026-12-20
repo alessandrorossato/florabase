@@ -1,3 +1,4 @@
+import { PageFrame } from "../components/PageFrame";
 import {
   lazy,
   Suspense,
@@ -24,8 +25,7 @@ import { isNativeBearerTransport } from "../auth/transport";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useUnsavedChangesGuard } from "../components/useUnsavedChangesGuard";
 import { FieldLabel } from "../components/FieldLabel";
-import { PageHeader } from "../components/ReferenceUI";
-import { Page } from "../components/WorkspaceUI";
+
 import { isRecordTaskNavigation } from "../components/recordNavigation";
 import { isNativeShell } from "../mobile/runtime";
 import { ApiTokensPanel } from "./ApiTokensPanel";
@@ -404,8 +404,11 @@ export function AccountScreen({
   }
 
   return (
-    <Page className="settings-workspace" titleId="account-heading">
-      <PageHeader
+    <section
+      className="workspace ui-page settings-workspace"
+      aria-labelledby="account-heading"
+    >
+      <PageFrame
         title={t("accountScreen.account")}
         titleId="account-heading"
         eyebrow={t("accountScreen.settings")}
@@ -642,6 +645,6 @@ export function AccountScreen({
         )}
         {unsavedGuard.dialog}
       </div>
-    </Page>
+    </section>
   );
 }

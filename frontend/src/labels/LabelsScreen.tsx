@@ -1,3 +1,4 @@
+import { PageFrame } from "../components/PageFrame";
 import { ActionButton } from "../components/Action";
 import { FieldLabel } from "../components/FieldLabel";
 import { useEffect, useRef, useState } from "react";
@@ -8,12 +9,11 @@ import {
   isExpectedAuthCancellation,
 } from "../auth/api";
 import { useAuth } from "../auth/context";
-import { PageHeader } from "../components/ReferenceUI";
+
 import {
   EmptyState,
   ErrorState,
   LoadingState,
-  Page,
 } from "../components/WorkspaceUI";
 import { isNativeShell } from "../mobile/runtime";
 import { ReferencePicker } from "../seed-lots/ReferencePicker";
@@ -235,8 +235,11 @@ export function LabelsScreen({
     }
   }
   return (
-    <Page className="labels-workspace" titleId="labels-heading">
-      <PageHeader
+    <section
+      className="workspace ui-page labels-workspace"
+      aria-labelledby="labels-heading"
+    >
+      <PageFrame
         title={t("labelsScreen.labels")}
         titleId="labels-heading"
         eyebrow={t("labelsScreen.settings")}
@@ -641,6 +644,6 @@ export function LabelsScreen({
         </div>,
         document.body,
       )}
-    </Page>
+    </section>
   );
 }

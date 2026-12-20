@@ -8,8 +8,8 @@ import {
   DetailSummary,
   DetailTabs,
   SpecimenPlate,
-  WorkspaceIntro,
 } from "./CollectionUI";
+import { PageFrame } from "./PageFrame";
 import { RecordVisual } from "../photos/RecordVisual";
 import { OverflowMenu } from "./ReferenceUI";
 
@@ -17,7 +17,7 @@ afterEach(cleanup);
 
 test("a directory heading is declared by the page before any content loads", () => {
   render(
-    <WorkspaceIntro
+    <PageFrame
       directory
       eyebrow="Collection"
       title="Seeds"
@@ -32,7 +32,7 @@ test("a directory heading is declared by the page before any content loads", () 
 
 test("other page headings keep their own presentation", () => {
   render(
-    <WorkspaceIntro
+    <PageFrame
       eyebrow="Collection"
       title="Journal"
       titleId="journal-title"
