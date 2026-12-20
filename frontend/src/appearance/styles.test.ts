@@ -438,7 +438,7 @@ test("compact-width guardrails keep the named controls at the 44px touch target"
     ],
     ["src/components/detail/detail-redesign.css", [".activity-chip"]],
     [
-      "src/styles/legacy-identities.css",
+      "src/styles/reference-layout.css",
       [
         "#panel-collection > .detail-tabs .detail-tab",
         "#panel-reference > .detail-tabs .detail-tab",
