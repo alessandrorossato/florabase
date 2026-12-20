@@ -735,10 +735,6 @@
     border: 1px solid var(--border);
     border-radius: 0.85rem;
   }
-  .field small {
-    color: var(--text-muted);
-    line-height: 1.45;
-  }
   .identity-panel {
     align-self: start;
   }
@@ -1497,8 +1493,10 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    font-weight: 400;
     cursor: pointer;
+  }
+  .checkbox-field {
+    font-weight: 400;
   }
   .checkbox-label input,
   .checkbox-field input[type="checkbox"] {
@@ -2552,22 +2550,10 @@
     width: min(100%, 37rem);
     min-width: 18rem;
   }
-  .button--quiet {
-    color: var(--color-accent);
-    background: transparent;
-    border-color: transparent;
-  }
-  .button--quiet:hover {
-    text-decoration: underline;
-  }
   .dashboard-search-field {
     flex: 1;
     min-width: 0;
     margin: 0;
-  }
-  .dashboard-search-field label {
-    font-size: 0.8rem;
-    color: var(--color-muted);
   }
   .dashboard-search-controls > button {
     flex: none;
@@ -3102,6 +3088,9 @@
     .screen-heading {
       flex: none;
       margin: 0 0 1rem;
+    }
+    .page-header :is(h1, h2) {
+      margin: 0.15rem 0 0.25rem;
     }
     .workspace-intro h2,
     .screen-heading h2 {
@@ -4577,10 +4566,6 @@
   }
   .identity-editor > h3 {
     margin: 0;
-  }
-  .identity-editor .identity-form {
-    margin: 0;
-    padding: 0;
   }
   .identity-editor .profile-form {
     margin-top: 0;

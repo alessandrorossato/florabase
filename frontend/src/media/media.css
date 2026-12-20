@@ -17,7 +17,6 @@
     overflow: hidden;
     border-radius: var(--radius-small);
     background: var(--surface);
-    color: var(--text);
     text-decoration: none;
     justify-content: start;
   }

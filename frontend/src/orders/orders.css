@@ -248,6 +248,12 @@
     width: 100%;
     max-width: none;
   }
+  .task-dialog #order-currency {
+    max-width: 8rem;
+  }
+  .task-dialog #order-price {
+    max-width: 18rem;
+  }
   .app-content .orders-workspace .order-form .partial-date {
     margin: 0;
   }

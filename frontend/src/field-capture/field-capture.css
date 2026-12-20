@@ -1,6 +1,8 @@
 @layer features {
-  .field-capture-page {
-    max-width: 44rem;
+  @media (max-width: 63.99rem) {
+    .field-capture-page {
+      max-width: 44rem;
+    }
   }
 
   .field-capture-form {
@@ -44,7 +46,6 @@
     position: absolute;
     width: 1px;
     height: 1px;
-    padding: 0;
     margin: -1px;
     overflow: hidden;
     clip: rect(0, 0, 0, 0);
@@ -308,11 +309,13 @@
     gap: 1rem;
   }
 
-  @media (min-width: 44rem) {
+  @media (min-width: 44rem) and (max-width: 63.99rem) {
     .field-capture-page--wide {
       max-width: 64rem;
     }
+  }
 
+  @media (min-width: 44rem) {
     .field-capture-actions {
       flex-direction: row;
       flex-wrap: wrap;

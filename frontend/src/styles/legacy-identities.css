@@ -305,7 +305,6 @@
     min-width: 0;
   }
   .form-section legend {
-    font-weight: 700;
     margin-bottom: var(--space-4);
   }
   .form-grid {
@@ -430,11 +429,6 @@
     }
   }
 
-  .directory-search label {
-    font-size: 0.8rem;
-    font-weight: 700;
-    color: var(--color-muted);
-  }
   .directory-search > .sr-only + .search-control {
     margin-top: 0;
   }
@@ -1187,11 +1181,6 @@
     max-width: 16rem;
     margin-block: var(--space-3) var(--space-4);
   }
-  .location-scope-filter label {
-    font-size: 0.8rem;
-    font-weight: 700;
-    color: var(--color-muted);
-  }
   .location-scope-filter select {
     border-color: var(--color-border);
     border-radius: var(--radius-small);
@@ -1406,6 +1395,10 @@
     .identity-form .form-section {
       margin-block: 0.75rem;
     }
+  }
+  .identity-editor .identity-form {
+    margin: 0;
+    padding: 0;
   }
 
   .record-visual {

@@ -53,7 +53,6 @@
     border: 1px solid var(--border);
     border-radius: var(--radius-normal);
     background: var(--surface);
-    color: var(--text);
     text-decoration: none;
     text-align: left;
     cursor: pointer;
@@ -63,15 +62,14 @@
       background-color 120ms ease;
   }
 
+  button.record-tile {
+    color: var(--text);
+  }
+
   .record-tile:hover:not(:disabled),
   .record-tile:focus-visible:not(:disabled) {
     border-color: var(--primary);
     background: var(--surface-subtle);
-  }
-
-  .record-tile:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
   }
 
   .record-tile__icon {
@@ -378,5 +376,12 @@
     .record-step-footer button {
       flex: 1 1 auto;
     }
+  }
+}
+
+@layer utilities {
+  .record-tile:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
   }
 }

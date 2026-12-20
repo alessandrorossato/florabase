@@ -683,11 +683,6 @@
     text-align: left;
     min-inline-size: 0;
   }
-  .directory-pagination-nav .control-icon-button:disabled {
-    color: var(--text-muted);
-    opacity: 0.45;
-    background: transparent;
-  }
   .directory-pagination-nav .control-icon-button:not(:disabled):hover {
     background: var(--surface-hover);
   }
@@ -698,9 +693,7 @@
     transform: rotate(-90deg);
   }
   .directory-pagination-controls > button {
-    background: transparent;
     color: var(--text);
-    border-color: var(--border);
   }
   @media (max-width: 48rem) {
     .directory-pagination {
@@ -734,6 +727,12 @@
 }
 
 @layer utilities {
+  .directory-pagination-nav .control-icon-button:disabled {
+    color: var(--text-muted);
+    opacity: 0.45;
+    background: transparent;
+  }
+
   @media (forced-colors: active) {
     .app-content .ui-directory-records > [data-selected="true"] {
       outline: 2px solid Highlight;

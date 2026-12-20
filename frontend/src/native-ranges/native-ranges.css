@@ -3,17 +3,6 @@
   .native-ranges {
     --native-land: var(--border);
   }
-  .app-content .native-ranges .page-header {
-    flex-direction: row;
-    align-items: start;
-    margin-bottom: var(--space-3);
-  }
-  .app-content .native-ranges .page-identity {
-    flex: 1 1 20rem;
-  }
-  .app-content .native-ranges .page-tools {
-    flex: 0 1 auto;
-  }
   .native-ranges .directory-tools {
     justify-content: flex-end;
   }
@@ -368,9 +357,6 @@
     .native-ranges .native-coverage-list ul {
       grid-template-columns: minmax(0, 1fr);
     }
-    .app-content .native-ranges .page-tools {
-      flex-basis: 100%;
-    }
     .native-ranges .directory-tools {
       justify-content: start;
     }
@@ -423,12 +409,6 @@
   }
 
   /* Spatial exploration: map extent beside a compact, scrollable inspector. */
-  .app-content .native-ranges .page-identity {
-    flex: 1 1 17rem;
-  }
-  .app-content .native-ranges .page-tools {
-    flex: 2 1 38rem;
-  }
   .native-ranges .directory-tools .directory-search {
     flex: 1 1 18rem;
     min-width: 12rem;

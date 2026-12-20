@@ -4,12 +4,6 @@
     align-items: start;
     margin-bottom: var(--space-3);
   }
-  .collection-origins .page-identity {
-    flex: 1 1 17rem;
-  }
-  .collection-origins .page-tools {
-    flex: 2 1 38rem;
-  }
   .collection-origins .directory-search {
     flex: 1 1 15rem;
     min-width: min(12rem, 100%);

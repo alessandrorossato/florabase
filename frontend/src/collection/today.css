@@ -92,7 +92,6 @@
     gap: 2px;
     min-block-size: var(--control-height);
     padding: var(--space-2) var(--space-3);
-    color: var(--text);
     border: 1px solid var(--border);
     border-radius: var(--radius-small);
     text-decoration: none;

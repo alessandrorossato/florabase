@@ -90,7 +90,6 @@
     min-width: 0;
     min-block-size: 0;
     padding: var(--space-3);
-    color: var(--text);
     text-align: start;
     text-decoration: none;
     white-space: normal;
@@ -98,6 +97,11 @@
     border: 1px solid var(--border);
     border-radius: var(--radius-normal);
     font: var(--type-small);
+  }
+  .app-content
+    :is(.origins-overview, .distribution-overview, .lineage-overview)
+    > :is(button, span) {
+    color: var(--text);
   }
   .app-content
     :is(.origins-overview, .distribution-overview, .lineage-overview)

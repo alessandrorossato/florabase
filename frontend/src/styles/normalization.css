@@ -15,9 +15,6 @@
   .button-link:hover {
     background: var(--primary-hover);
   }
-  button:disabled {
-    cursor: not-allowed;
-  }
   button[aria-busy="true"] {
     cursor: progress;
   }
@@ -451,12 +448,6 @@
   .task-dialog .supplier-form > .field:has(textarea) {
     grid-column: 1 / -1;
   }
-  .task-dialog #order-currency {
-    max-width: 8rem;
-  }
-  .task-dialog #order-price {
-    max-width: 18rem;
-  }
   .task-dialog.directory-filter-drawer {
     width: min(28rem, calc(100vw - 2rem));
     height: 100dvh;
@@ -767,15 +758,6 @@
   }
   .provenance-map-marker span {
     background: var(--marker-halo-light);
-  }
-  /* Keep disabled boundaries/text readable instead of applying opacity to the entire control. */
-  button:disabled,
-  input:disabled,
-  select:disabled,
-  textarea:disabled {
-    opacity: 1;
-    color: var(--text-muted);
-    background: var(--surface-subtle);
   }
 
   /* One preview-record selection grammar; bulk checkboxes and focus remain independent. */

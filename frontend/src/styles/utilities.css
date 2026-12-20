@@ -1,4 +1,17 @@
 @layer utilities {
+  /* Keep disabled controls visibly inactive across all component and feature styles. */
+  button:disabled {
+    cursor: not-allowed;
+  }
+  button:disabled,
+  input:disabled,
+  select:disabled,
+  textarea:disabled {
+    opacity: 1;
+    color: var(--text-muted);
+    background: var(--surface-subtle);
+  }
+
   .plant-row__context:empty {
     display: none;
   }

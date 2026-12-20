@@ -1,10 +1,4 @@
 @layer features {
-  .taxonomy-screen .page-header {
-    margin-bottom: 0;
-    flex-direction: row;
-    align-items: center;
-    text-align: left;
-  }
   .taxonomy-screen {
     gap: var(--space-3);
   }
@@ -20,9 +14,6 @@
   }
   .taxonomy-screen .taxonomy-search-help {
     margin: -0.5rem 0 0;
-  }
-  .taxonomy-screen .breadcrumbs {
-    margin: 0;
   }
   .taxonomy-screen .taxonomy-workspace {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

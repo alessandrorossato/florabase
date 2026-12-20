@@ -183,12 +183,6 @@
     background: var(--surface-hover);
   }
 
-  .record-actions__menu-list .record-actions__item:disabled,
-  .record-actions-sheet__list .record-actions__item:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-  }
-
   .record-actions__separator {
     height: 1px;
     background: var(--border);
@@ -884,5 +878,13 @@
     .activity-chip {
       min-height: var(--control-height-touch);
     }
+  }
+}
+
+@layer utilities {
+  .record-actions__menu-list .record-actions__item:disabled,
+  .record-actions-sheet__list .record-actions__item:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
   }
 }

@@ -4,6 +4,9 @@
     padding-top: 1rem;
     border-top: 1px solid var(--border);
   }
+  :is(.plant-detail, .sowing-detail) section + .move-history {
+    padding-top: 0.25rem;
+  }
 
   .move-history__header {
     display: flex;
