@@ -117,14 +117,15 @@ Node 26 types remain inappropriate for the Node 24 runtime contract.
 
 ### Deferred major versions
 
-These majors cannot be adopted yet, so Dependabot does not open a pull request for them. Each
-ignore covers only the major that was reviewed: the next one (Node 27, TypeScript 8) is
-proposed again and reopens the question. Nothing else is hidden: updates within the current major
-are still proposed.
+These major or mainline lines cannot be adopted yet, so Dependabot does not open a pull request for
+them. Each ignore covers only the line that was reviewed: the next one (Node 27, nginx 1.32 stable,
+TypeScript 8) is proposed again and reopens the question. Nothing else is hidden: updates within the
+current supported line are still proposed.
 
 | Dependency | Now | Ignored | Why | Reopen when |
 | --- | --- | --- | --- | --- |
 | Node (`frontend/Dockerfile`) | 24 | 25 and 26 | Node 26 no longer ships Corepack, so the image build fails (#262) | pnpm is installed and pinned without Corepack, or Node 24 approaches its end of life |
+| nginx (`frontend/Dockerfile`) | 1.30.9 | 1.31.x | Florabase follows the stable nginx branch (even minor); 1.31.x is mainline (#293) | nginx 1.32 stable is published |
 | TypeScript (`/mobile`) | 5.9 | 7.x | TypeScript 7 removes the JavaScript compiler API that `cap config` relies on: it failed under Node 22, while `cap sync` passed under Node 24 through Capacitor's fallback (#270) | The frontend and mobile toolchains move to TypeScript 7 together |
 
 **Review this table, and the deferrals above it, when preparing each release.** An `ignore` with
