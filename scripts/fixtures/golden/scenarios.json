@@ -74,10 +74,10 @@
           "provenance.without_coordinates": 1
         },
         "baseline": {
-          "schema_revision": "20261214_0061",
+          "schema_revision": "20261220_0063",
           "volume": 12,
           "plan_sha256": "5afd6ffe46fce10ac62b1ef1233c9944d8c206bef9d407ce4396b5e6ce64b0d7",
-          "canonical_sha256": "54dacae6e907faa8373bd370ef52abe5a618ebdb298528fe7793dab62f8a07a2",
+          "canonical_sha256": "d5564918090c7d8d7790b285d0783b4ad0e860f5b9827ba240a0c6f86f54da28",
           "media_files": 3,
           "media_sha256": "d3583210516d857e6f7c8c8c78a2c3e051d8fe31d001bb0f420c226bc5b39f6e",
           "scenario_keys_sha256": "e7d0d666d58604b23a8d3a8d8cd661b839265743501ad742225c3998a9ec7ffa",
@@ -92,7 +92,7 @@
             },
             "application_settings": {
               "rows": 1,
-              "sha256": "3f3b349b1c16184d30b4266137546fb21dfa31ae43644da39a45bde712c03d2b"
+              "sha256": "38ead2d6f8fc5b712248c91d26ef5378999c08b5a64b6251730eb2ec5adfc32a"
             },
             "attachments": {
               "rows": 3,
@@ -240,7 +240,7 @@
             },
             "orders": {
               "rows": 4,
-              "sha256": "e97fd512c0ae3997be462b70d71fe071137d26e1920250e98a99f88f3d89e48c"
+              "sha256": "da65eb02fe5ced0c4e3923af4c863dd3ec6d0ef993127b392c36dd063906f344"
             },
             "plant_groups": {
               "rows": 7,

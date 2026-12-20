@@ -732,8 +732,13 @@ def search(
                 func.coalesce(order_supplier.name, "Supplier unknown"),
                 case(
                     (
-                        Order.total_price.is_not(None),
-                        func.concat(Order.currency, " ", Order.total_price),
+                        or_(Order.total_price.is_not(None), Order.shipping_cost.is_not(None)),
+                        func.concat(
+                            Order.currency,
+                            " ",
+                            func.coalesce(Order.total_price, 0)
+                            + func.coalesce(Order.shipping_cost, 0),
+                        ),
                     ),
                     else_=None,
                 ),

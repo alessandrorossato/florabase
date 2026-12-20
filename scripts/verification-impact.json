@@ -772,11 +772,13 @@
       ],
       "backend": [
         "backend/tests/test_orders.py",
-        "backend/tests/test_purchase_context.py"
+        "backend/tests/test_purchase_context.py",
+        "backend/tests/test_sourcing_summary.py"
       ],
       "integration": [
         "backend/tests/integration/test_orders.py",
-        "backend/tests/integration/test_purchase_context.py"
+        "backend/tests/integration/test_purchase_context.py",
+        "backend/tests/integration/test_order_shipping_and_sourcing.py"
       ],
       "frontend": [],
       "affects": [
@@ -1628,6 +1630,11 @@
     },
     {
       "prefix": "backend/src/florabase/orders/",
+      "scope": "orders",
+      "layer": "backend"
+    },
+    {
+      "prefix": "backend/src/florabase/sourcing/",
       "scope": "orders",
       "layer": "backend"
     },

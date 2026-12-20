@@ -23,6 +23,16 @@ class ApplicationSettingsValue(BaseModel):
     media_default_licence_url: str | None = Field(max_length=2048)
     # ACQUISITION-001: e.g. "{year}-{seq:04}". Omitted by older clients: treated as unset.
     accession_template: str | None = Field(default=None, max_length=ACCESSION_MAX)
+    # ORDER-002: server-wide ISO 4217 currency code pre-filled on new Orders.
+    default_currency: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
+
+    @field_validator("default_currency", mode="before")
+    @classmethod
+    def validate_default_currency(cls, value: object) -> object:
+        if not isinstance(value, str):
+            return value
+        normalized = value.strip()
+        return normalized or None
 
     @field_validator("accession_template", mode="before")
     @classmethod

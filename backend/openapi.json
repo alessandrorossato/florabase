@@ -1321,6 +1321,18 @@
             ],
             "title": "Accession Template"
           },
+          "default_currency": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{3}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Currency"
+          },
           "default_label_preset": {
             "enum": [
               "small",
@@ -6901,7 +6913,7 @@
           "total_price": {
             "anyOf": [
               {
-                "description": "Exact transaction total supplied and returned as decimal text.",
+                "description": "Exact monetary amount supplied and returned as decimal text.",
                 "pattern": "^[0-9]{1,24}(\\.[0-9]{1,24})?$",
                 "type": "string"
               },
@@ -15013,6 +15025,19 @@
               }
             ]
           },
+          "shipping_cost": {
+            "anyOf": [
+              {
+                "description": "Exact monetary amount supplied and returned as decimal text.",
+                "pattern": "^[0-9]{1,24}(\\.[0-9]{1,24})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipping Cost"
+          },
           "supplier_id": {
             "anyOf": [
               {
@@ -15028,7 +15053,7 @@
           "total_price": {
             "anyOf": [
               {
-                "description": "Exact transaction total supplied and returned as decimal text.",
+                "description": "Exact monetary amount supplied and returned as decimal text.",
                 "pattern": "^[0-9]{1,24}(\\.[0-9]{1,24})?$",
                 "type": "string"
               },
@@ -15091,6 +15116,19 @@
             ],
             "title": "Order Reference"
           },
+          "order_total": {
+            "anyOf": [
+              {
+                "description": "Exact monetary amount supplied and returned as decimal text.",
+                "pattern": "^[0-9]{1,24}(\\.[0-9]{1,24})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Total"
+          },
           "ordered_on": {
             "anyOf": [
               {
@@ -15124,6 +15162,19 @@
             "title": "Seed Lots Total",
             "type": "integer"
           },
+          "shipping_cost": {
+            "anyOf": [
+              {
+                "description": "Exact monetary amount supplied and returned as decimal text.",
+                "pattern": "^[0-9]{1,24}(\\.[0-9]{1,24})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipping Cost"
+          },
           "supplier": {
             "anyOf": [
               {
@@ -15149,7 +15200,7 @@
           "total_price": {
             "anyOf": [
               {
-                "description": "Exact transaction total supplied and returned as decimal text.",
+                "description": "Exact monetary amount supplied and returned as decimal text.",
                 "pattern": "^[0-9]{1,24}(\\.[0-9]{1,24})?$",
                 "type": "string"
               },
@@ -15163,18 +15214,46 @@
             "format": "date-time",
             "title": "Updated At",
             "type": "string"
+          },
+          "vegetative_lot_count": {
+            "title": "Vegetative Lot Count",
+            "type": "integer"
+          },
+          "vegetative_lots": {
+            "items": {
+              "$ref": "#/components/schemas/OrderVegetativeLotLink"
+            },
+            "title": "Vegetative Lots",
+            "type": "array"
+          },
+          "vegetative_lots_limit": {
+            "title": "Vegetative Lots Limit",
+            "type": "integer"
+          },
+          "vegetative_lots_offset": {
+            "title": "Vegetative Lots Offset",
+            "type": "integer"
+          },
+          "vegetative_lots_total": {
+            "title": "Vegetative Lots Total",
+            "type": "integer"
           }
         },
         "required": [
           "id",
           "supplier",
           "seed_lot_count",
+          "vegetative_lot_count",
           "created_at",
           "updated_at",
           "seed_lots",
           "seed_lots_total",
           "seed_lots_offset",
-          "seed_lots_limit"
+          "seed_lots_limit",
+          "vegetative_lots",
+          "vegetative_lots_total",
+          "vegetative_lots_offset",
+          "vegetative_lots_limit"
         ],
         "title": "OrderDetailResponse",
         "type": "object"
@@ -15259,6 +15338,19 @@
             ],
             "title": "Order Reference"
           },
+          "order_total": {
+            "anyOf": [
+              {
+                "description": "Exact monetary amount supplied and returned as decimal text.",
+                "pattern": "^[0-9]{1,24}(\\.[0-9]{1,24})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Total"
+          },
           "ordered_on": {
             "anyOf": [
               {
@@ -15272,6 +15364,19 @@
           "seed_lot_count": {
             "title": "Seed Lot Count",
             "type": "integer"
+          },
+          "shipping_cost": {
+            "anyOf": [
+              {
+                "description": "Exact monetary amount supplied and returned as decimal text.",
+                "pattern": "^[0-9]{1,24}(\\.[0-9]{1,24})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipping Cost"
           },
           "supplier": {
             "anyOf": [
@@ -15298,7 +15403,7 @@
           "total_price": {
             "anyOf": [
               {
-                "description": "Exact transaction total supplied and returned as decimal text.",
+                "description": "Exact monetary amount supplied and returned as decimal text.",
                 "pattern": "^[0-9]{1,24}(\\.[0-9]{1,24})?$",
                 "type": "string"
               },
@@ -15312,12 +15417,17 @@
             "format": "date-time",
             "title": "Updated At",
             "type": "string"
+          },
+          "vegetative_lot_count": {
+            "title": "Vegetative Lot Count",
+            "type": "integer"
           }
         },
         "required": [
           "id",
           "supplier",
           "seed_lot_count",
+          "vegetative_lot_count",
           "created_at",
           "updated_at"
         ],
@@ -15407,6 +15517,19 @@
               }
             ]
           },
+          "shipping_cost": {
+            "anyOf": [
+              {
+                "description": "Exact monetary amount supplied and returned as decimal text.",
+                "pattern": "^[0-9]{1,24}(\\.[0-9]{1,24})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipping Cost"
+          },
           "supplier_id": {
             "anyOf": [
               {
@@ -15422,7 +15545,7 @@
           "total_price": {
             "anyOf": [
               {
-                "description": "Exact transaction total supplied and returned as decimal text.",
+                "description": "Exact monetary amount supplied and returned as decimal text.",
                 "pattern": "^[0-9]{1,24}(\\.[0-9]{1,24})?$",
                 "type": "string"
               },
@@ -15434,6 +15557,52 @@
           }
         },
         "title": "OrderUpdate",
+        "type": "object"
+      },
+      "OrderVegetativeLotLink": {
+        "properties": {
+          "botanical_identity": {
+            "$ref": "#/components/schemas/SupplierBotanicalIdentitySummary"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "lifecycle": {
+            "title": "Lifecycle",
+            "type": "string"
+          },
+          "taken_on": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartialDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "lifecycle",
+          "botanical_identity",
+          "taken_on"
+        ],
+        "title": "OrderVegetativeLotLink",
         "type": "object"
       },
       "OriginDistributionProposalResponse": {
@@ -25179,6 +25348,290 @@
           "linked"
         ],
         "title": "SourceTaxonomicAssessmentResponse",
+        "type": "object"
+      },
+      "SourcingCurrencySpend": {
+        "properties": {
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "goods": {
+            "description": "Exact monetary amount supplied and returned as decimal text.",
+            "pattern": "^[0-9]{1,24}(\\.[0-9]{1,24})?$",
+            "title": "Goods",
+            "type": "string"
+          },
+          "priced_orders": {
+            "title": "Priced Orders",
+            "type": "integer"
+          },
+          "shipping": {
+            "description": "Exact monetary amount supplied and returned as decimal text.",
+            "pattern": "^[0-9]{1,24}(\\.[0-9]{1,24})?$",
+            "title": "Shipping",
+            "type": "string"
+          },
+          "total": {
+            "description": "Exact monetary amount supplied and returned as decimal text.",
+            "pattern": "^[0-9]{1,24}(\\.[0-9]{1,24})?$",
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "goods",
+          "shipping",
+          "total",
+          "priced_orders"
+        ],
+        "title": "SourcingCurrencySpend",
+        "type": "object"
+      },
+      "SourcingFreeCounts": {
+        "properties": {
+          "gift_exchange_plants": {
+            "title": "Gift Exchange Plants",
+            "type": "integer"
+          },
+          "gift_exchange_seed_lots": {
+            "title": "Gift Exchange Seed Lots",
+            "type": "integer"
+          },
+          "gift_exchange_vegetative_lots": {
+            "title": "Gift Exchange Vegetative Lots",
+            "type": "integer"
+          },
+          "zero_cost_orders": {
+            "title": "Zero Cost Orders",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "zero_cost_orders",
+          "gift_exchange_seed_lots",
+          "gift_exchange_vegetative_lots",
+          "gift_exchange_plants"
+        ],
+        "title": "SourcingFreeCounts",
+        "type": "object"
+      },
+      "SourcingOrderCounts": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "priced": {
+            "title": "Priced",
+            "type": "integer"
+          },
+          "undated": {
+            "title": "Undated",
+            "type": "integer"
+          },
+          "unpriced": {
+            "title": "Unpriced",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "priced",
+          "unpriced",
+          "undated"
+        ],
+        "title": "SourcingOrderCounts",
+        "type": "object"
+      },
+      "SourcingPeriod": {
+        "properties": {
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "year"
+        ],
+        "title": "SourcingPeriod",
+        "type": "object"
+      },
+      "SourcingPurchasedWithoutOrder": {
+        "properties": {
+          "seed_lots": {
+            "title": "Seed Lots",
+            "type": "integer"
+          },
+          "vegetative_lots": {
+            "title": "Vegetative Lots",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seed_lots",
+          "vegetative_lots"
+        ],
+        "title": "SourcingPurchasedWithoutOrder",
+        "type": "object"
+      },
+      "SourcingSummaryResponse": {
+        "properties": {
+          "available_years": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Available Years",
+            "type": "array"
+          },
+          "by_supplier": {
+            "items": {
+              "$ref": "#/components/schemas/SourcingSupplierSpend"
+            },
+            "title": "By Supplier",
+            "type": "array"
+          },
+          "by_supplier_kind": {
+            "items": {
+              "$ref": "#/components/schemas/SourcingSupplierKindSpend"
+            },
+            "title": "By Supplier Kind",
+            "type": "array"
+          },
+          "free": {
+            "$ref": "#/components/schemas/SourcingFreeCounts"
+          },
+          "orders": {
+            "$ref": "#/components/schemas/SourcingOrderCounts"
+          },
+          "period": {
+            "$ref": "#/components/schemas/SourcingPeriod"
+          },
+          "purchased_without_order": {
+            "$ref": "#/components/schemas/SourcingPurchasedWithoutOrder"
+          },
+          "spend": {
+            "items": {
+              "$ref": "#/components/schemas/SourcingCurrencySpend"
+            },
+            "title": "Spend",
+            "type": "array"
+          },
+          "undated_records": {
+            "title": "Undated Records",
+            "type": "integer"
+          },
+          "wild": {
+            "$ref": "#/components/schemas/SourcingWildCounts"
+          }
+        },
+        "required": [
+          "period",
+          "available_years",
+          "spend",
+          "orders",
+          "by_supplier",
+          "by_supplier_kind",
+          "free",
+          "wild",
+          "purchased_without_order",
+          "undated_records"
+        ],
+        "title": "SourcingSummaryResponse",
+        "type": "object"
+      },
+      "SourcingSupplierKindSpend": {
+        "properties": {
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SupplierKind"
+          },
+          "orders": {
+            "title": "Orders",
+            "type": "integer"
+          },
+          "total": {
+            "description": "Exact monetary amount supplied and returned as decimal text.",
+            "pattern": "^[0-9]{1,24}(\\.[0-9]{1,24})?$",
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "currency",
+          "total",
+          "orders"
+        ],
+        "title": "SourcingSupplierKindSpend",
+        "type": "object"
+      },
+      "SourcingSupplierSpend": {
+        "properties": {
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "orders": {
+            "title": "Orders",
+            "type": "integer"
+          },
+          "supplier": {
+            "$ref": "#/components/schemas/SupplierSummary"
+          },
+          "total": {
+            "description": "Exact monetary amount supplied and returned as decimal text.",
+            "pattern": "^[0-9]{1,24}(\\.[0-9]{1,24})?$",
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "supplier",
+          "currency",
+          "total",
+          "orders"
+        ],
+        "title": "SourcingSupplierSpend",
+        "type": "object"
+      },
+      "SourcingWildCounts": {
+        "properties": {
+          "propagated_from_wild_acquisitions": {
+            "title": "Propagated From Wild Acquisitions",
+            "type": "integer"
+          },
+          "self_collected_seed_lots": {
+            "title": "Self Collected Seed Lots",
+            "type": "integer"
+          },
+          "self_collected_vegetative_lots": {
+            "title": "Self Collected Vegetative Lots",
+            "type": "integer"
+          },
+          "wild_acquisitions": {
+            "title": "Wild Acquisitions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "self_collected_seed_lots",
+          "self_collected_vegetative_lots",
+          "wild_acquisitions",
+          "propagated_from_wild_acquisitions"
+        ],
+        "title": "SourcingWildCounts",
         "type": "object"
       },
       "SowingCreate": {
@@ -45934,6 +46387,30 @@
               "title": "Seed Lots Limit",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "vegetative_lots_offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 100000,
+              "minimum": 0,
+              "title": "Vegetative Lots Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "vegetative_lots_limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Vegetative Lots Limit",
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -53662,6 +54139,68 @@
         "tags": [
           "import-export",
           "import-export"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
+    "/api/v1/sourcing/summary": {
+      "get": {
+        "operationId": "getSourcingSummary",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9999,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcingSummaryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Read Summary",
+        "tags": [
+          "sourcing"
         ],
         "x-florabase-stability": "internal"
       }

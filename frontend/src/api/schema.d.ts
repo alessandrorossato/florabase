@@ -3952,6 +3952,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sourcing/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Summary */
+        get: operations["getSourcingSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sowings": {
         parameters: {
             query?: never;
@@ -4848,6 +4865,8 @@ export interface components {
         ApplicationSettingsValue: {
             /** Accession Template */
             accession_template?: string | null;
+            /** Default Currency */
+            default_currency?: string | null;
             /**
              * Default Label Preset
              * @enum {string}
@@ -9327,6 +9346,8 @@ export interface components {
             /** Order Reference */
             order_reference?: string | null;
             ordered_on?: components["schemas"]["PartialDate"] | null;
+            /** Shipping Cost */
+            shipping_cost?: string | null;
             /** Supplier Id */
             supplier_id?: string | null;
             /** Total Price */
@@ -9350,6 +9371,8 @@ export interface components {
             notes?: string | null;
             /** Order Reference */
             order_reference?: string | null;
+            /** Order Total */
+            order_total?: string | null;
             ordered_on?: components["schemas"]["PartialDate"] | null;
             /** Seed Lot Count */
             seed_lot_count: number;
@@ -9361,6 +9384,8 @@ export interface components {
             seed_lots_offset: number;
             /** Seed Lots Total */
             seed_lots_total: number;
+            /** Shipping Cost */
+            shipping_cost?: string | null;
             supplier: components["schemas"]["SupplierSummary"] | null;
             /** Supplier Id */
             supplier_id?: string | null;
@@ -9371,6 +9396,16 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** Vegetative Lot Count */
+            vegetative_lot_count: number;
+            /** Vegetative Lots */
+            vegetative_lots: components["schemas"]["OrderVegetativeLotLink"][];
+            /** Vegetative Lots Limit */
+            vegetative_lots_limit: number;
+            /** Vegetative Lots Offset */
+            vegetative_lots_offset: number;
+            /** Vegetative Lots Total */
+            vegetative_lots_total: number;
         };
         /** OrderPage */
         OrderPage: {
@@ -9401,9 +9436,13 @@ export interface components {
             notes?: string | null;
             /** Order Reference */
             order_reference?: string | null;
+            /** Order Total */
+            order_total?: string | null;
             ordered_on?: components["schemas"]["PartialDate"] | null;
             /** Seed Lot Count */
             seed_lot_count: number;
+            /** Shipping Cost */
+            shipping_cost?: string | null;
             supplier: components["schemas"]["SupplierSummary"] | null;
             /** Supplier Id */
             supplier_id?: string | null;
@@ -9414,6 +9453,8 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** Vegetative Lot Count */
+            vegetative_lot_count: number;
         };
         /** OrderSummary */
         OrderSummary: {
@@ -9435,10 +9476,26 @@ export interface components {
             /** Order Reference */
             order_reference?: string | null;
             ordered_on?: components["schemas"]["PartialDate"] | null;
+            /** Shipping Cost */
+            shipping_cost?: string | null;
             /** Supplier Id */
             supplier_id?: string | null;
             /** Total Price */
             total_price?: string | null;
+        };
+        /** OrderVegetativeLotLink */
+        OrderVegetativeLotLink: {
+            botanical_identity: components["schemas"]["SupplierBotanicalIdentitySummary"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string | null;
+            /** Lifecycle */
+            lifecycle: string;
+            taken_on: components["schemas"]["PartialDate"] | null;
         };
         /** OriginDistributionProposalResponse */
         OriginDistributionProposalResponse: {
@@ -12412,6 +12469,117 @@ export interface components {
             status?: string | null;
             /** Taxon Id */
             taxon_id?: string | null;
+        };
+        /** SourcingCurrencySpend */
+        SourcingCurrencySpend: {
+            /** Currency */
+            currency: string;
+            /**
+             * Goods
+             * @description Exact monetary amount supplied and returned as decimal text.
+             */
+            goods: string;
+            /** Priced Orders */
+            priced_orders: number;
+            /**
+             * Shipping
+             * @description Exact monetary amount supplied and returned as decimal text.
+             */
+            shipping: string;
+            /**
+             * Total
+             * @description Exact monetary amount supplied and returned as decimal text.
+             */
+            total: string;
+        };
+        /** SourcingFreeCounts */
+        SourcingFreeCounts: {
+            /** Gift Exchange Plants */
+            gift_exchange_plants: number;
+            /** Gift Exchange Seed Lots */
+            gift_exchange_seed_lots: number;
+            /** Gift Exchange Vegetative Lots */
+            gift_exchange_vegetative_lots: number;
+            /** Zero Cost Orders */
+            zero_cost_orders: number;
+        };
+        /** SourcingOrderCounts */
+        SourcingOrderCounts: {
+            /** Count */
+            count: number;
+            /** Priced */
+            priced: number;
+            /** Undated */
+            undated: number;
+            /** Unpriced */
+            unpriced: number;
+        };
+        /** SourcingPeriod */
+        SourcingPeriod: {
+            /** Year */
+            year: number | null;
+        };
+        /** SourcingPurchasedWithoutOrder */
+        SourcingPurchasedWithoutOrder: {
+            /** Seed Lots */
+            seed_lots: number;
+            /** Vegetative Lots */
+            vegetative_lots: number;
+        };
+        /** SourcingSummaryResponse */
+        SourcingSummaryResponse: {
+            /** Available Years */
+            available_years: number[];
+            /** By Supplier */
+            by_supplier: components["schemas"]["SourcingSupplierSpend"][];
+            /** By Supplier Kind */
+            by_supplier_kind: components["schemas"]["SourcingSupplierKindSpend"][];
+            free: components["schemas"]["SourcingFreeCounts"];
+            orders: components["schemas"]["SourcingOrderCounts"];
+            period: components["schemas"]["SourcingPeriod"];
+            purchased_without_order: components["schemas"]["SourcingPurchasedWithoutOrder"];
+            /** Spend */
+            spend: components["schemas"]["SourcingCurrencySpend"][];
+            /** Undated Records */
+            undated_records: number;
+            wild: components["schemas"]["SourcingWildCounts"];
+        };
+        /** SourcingSupplierKindSpend */
+        SourcingSupplierKindSpend: {
+            /** Currency */
+            currency: string;
+            kind: components["schemas"]["SupplierKind"];
+            /** Orders */
+            orders: number;
+            /**
+             * Total
+             * @description Exact monetary amount supplied and returned as decimal text.
+             */
+            total: string;
+        };
+        /** SourcingSupplierSpend */
+        SourcingSupplierSpend: {
+            /** Currency */
+            currency: string;
+            /** Orders */
+            orders: number;
+            supplier: components["schemas"]["SupplierSummary"];
+            /**
+             * Total
+             * @description Exact monetary amount supplied and returned as decimal text.
+             */
+            total: string;
+        };
+        /** SourcingWildCounts */
+        SourcingWildCounts: {
+            /** Propagated From Wild Acquisitions */
+            propagated_from_wild_acquisitions: number;
+            /** Self Collected Seed Lots */
+            self_collected_seed_lots: number;
+            /** Self Collected Vegetative Lots */
+            self_collected_vegetative_lots: number;
+            /** Wild Acquisitions */
+            wild_acquisitions: number;
         };
         /** SowingCreate */
         SowingCreate: {
@@ -23566,6 +23734,8 @@ export interface operations {
             query?: {
                 seed_lots_offset?: number;
                 seed_lots_limit?: number;
+                vegetative_lots_offset?: number;
+                vegetative_lots_limit?: number;
             };
             header?: never;
             path: {
@@ -28032,6 +28202,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SheetImportPreviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    getSourcingSummary: {
+        parameters: {
+            query?: {
+                year?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourcingSummaryResponse"];
                 };
             };
             /** @description Validation Error */
