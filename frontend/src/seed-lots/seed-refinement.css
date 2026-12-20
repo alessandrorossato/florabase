@@ -59,12 +59,7 @@
   .seeds-workspace .collection-detail .detail-header {
     align-items: center;
   }
-  .seeds-workspace .collection-detail .detail-status {
-    display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
+
   .app-content .seeds-workspace .seed-overview {
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
     align-items: start;

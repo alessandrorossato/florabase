@@ -22,13 +22,7 @@
     grid-area: identity;
     min-width: 0;
   }
-  .app-content .ui-detail-page .detail-header > .detail-actions {
-    grid-area: actions;
-  }
-  .app-content .ui-detail-page .detail-header > .detail-lineage {
-    grid-area: lineage;
-    min-width: 0;
-  }
+
   .app-content .ui-detail-page .breadcrumbs {
     flex: none;
     margin: 0 0 0.65rem;
@@ -50,27 +44,9 @@
     align-content: start;
     min-width: 0;
   }
-  .app-content .ui-detail-page .detail-header .detail-secondary {
-    margin-block-start: var(--space-2);
-  }
+
   /* Scientific names read as names: the botanical face, as in directory rows. */
-  .app-content .ui-detail-page .detail-secondary a[href^="#/identities/"] {
-    font-family: var(--font-botanical);
-    font-size: 1.0625rem;
-    font-style: italic;
-  }
-  .app-content .ui-detail-page .detail-header .detail-status {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-1) var(--space-3);
-    margin-block-start: var(--space-2);
-  }
-  .app-content .ui-detail-page .detail-header .detail-actions {
-    justify-content: flex-end;
-    margin: 0;
-    max-width: 28rem;
-  }
+
   .app-content .ui-detail-page .detail-identity:has(.detail-visual) {
     display: grid;
     grid-template-columns: var(--detail-plate) minmax(0, 1fr);
@@ -106,11 +82,7 @@
   .app-content .ui-detail-page.cutting-detail .detail-tab-panel h3 {
     font: var(--type-h3);
   }
-  .app-content .ui-detail-page .detail-tabs {
-    margin-block: var(--space-4);
-    max-width: 100%;
-    overflow-x: auto;
-  }
+
   @media (max-width: 64rem) {
     .app-content .ui-detail-page .detail-header {
       grid-template-columns: minmax(0, 1fr);
@@ -118,10 +90,6 @@
         "identity"
         "lineage"
         "actions";
-    }
-    .app-content .ui-detail-page .detail-header .detail-actions {
-      justify-content: flex-start;
-      max-width: none;
     }
   }
 
@@ -248,35 +216,8 @@
 
   /* UI-POLISH-006: one record mask, unified tab state, unified two-column overview grid,
    one-line descendants summary, and uniform child-record cards. */
-  .app-content .ui-detail-page .detail-header--specimen .detail-actions {
-    justify-content: flex-start;
-  }
 
   /* Item 7: one consistent underline active style on DetailTabs; never fill active tab. */
-  .app-content .ui-detail-page .detail-tabs .detail-tab {
-    background: transparent;
-    color: var(--text-muted);
-    border-bottom: 3px solid transparent;
-    border-radius: 0;
-  }
-  .app-content .ui-detail-page .detail-tabs .detail-tab:hover {
-    background: transparent;
-    color: var(--text);
-  }
-  .app-content .ui-detail-page .detail-tabs .detail-tab[aria-selected="true"] {
-    background: transparent;
-    color: var(--text);
-    font-weight: 600;
-    border-bottom-color: var(--primary);
-  }
-  .app-content .ui-detail-page .detail-tabs .detail-tab:focus {
-    outline: none;
-  }
-  .app-content .ui-detail-page .detail-tabs .detail-tab:focus-visible {
-    outline: 2px solid var(--focus-ring, var(--primary));
-    outline-offset: -2px;
-    border-radius: var(--radius-small) var(--radius-small) 0 0;
-  }
 
   /* Item 9: one Overview grid — left = facts sections, right = Almanac. */
   .app-content .ui-detail-page .record-overview {
@@ -516,18 +457,4 @@
   }
 
   /* B2: a tab's count badge, so empty tabs read as empty before they are opened. */
-  .app-content .ui-detail-page .detail-tabs .detail-tab__count {
-    display: inline-block;
-    min-inline-size: 1.5em;
-    margin-inline-start: var(--space-2);
-    padding: 0 0.4em;
-    color: var(--text-muted);
-    background: var(--surface-subtle);
-    border-radius: 999px;
-    font-size: 0.8125em;
-    font-variant-numeric: tabular-nums;
-    font-weight: 400;
-    line-height: 1.6;
-    text-align: center;
-  }
 }

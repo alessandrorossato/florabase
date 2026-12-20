@@ -17,7 +17,6 @@ import {
   NotRecordedInline,
   RecordFrame,
   RecordTable,
-  RecordTabs,
   replaceTabInHash,
   resolveTabAlias,
   type ActivityEntry,
@@ -575,7 +574,6 @@ function LotRecord({
         kindLabel={t("cuttingDetails.vegetativeLot")}
         title={label}
         titleId="cutting-lot-title"
-        showStats={!(tab !== "overview")}
         thumbnail={
           hasPhoto ? (
             <RecordVisual
@@ -668,32 +666,28 @@ function LotRecord({
           },
         ]}
 
-        tabsSlot={
-          <RecordTabs
-            tabs={[
-              { id: "overview", label: t("cuttingDetails.overview") },
-              {
-                id: "attempts",
-                label: t("cuttingDetails.rootingAttempts"),
-                count: lot.attempts.length,
-              },
-              {
-                id: "activity",
-                label: t("cuttingDetails.activity"),
-                count: activityEntries.length,
-              },
-              {
-                id: "photos",
-                label: t("cuttingDetails.photos"),
-                count: photoCount,
-              },
-              { id: "lineage", label: t("cuttingDetails.lineage") },
-            ]}
-            activeTab={tab}
-            onSelect={setTab}
-            syncHash={false}
-          />
-        }
+        tabs={[
+          { id: "overview", label: t("cuttingDetails.overview") },
+          {
+            id: "attempts",
+            label: t("cuttingDetails.rootingAttempts"),
+            count: lot.attempts.length,
+          },
+          {
+            id: "activity",
+            label: t("cuttingDetails.activity"),
+            count: activityEntries.length,
+          },
+          {
+            id: "photos",
+            label: t("cuttingDetails.photos"),
+            count: photoCount,
+          },
+          { id: "lineage", label: t("cuttingDetails.lineage") },
+        ]}
+        activeTab={tab}
+        onSelectTab={setTab}
+        syncHash={false}
       />
       {tab === "overview" && (
         <div
@@ -1747,7 +1741,6 @@ function AttemptRecord({
         kindLabel={t("cuttingDetails.rootingAttempt")}
         title={label}
         titleId="cutting-attempt-title"
-        showStats={!(tab !== "overview")}
         thumbnail={
           hasPhoto ? (
             <RecordVisual
@@ -1824,32 +1817,28 @@ function AttemptRecord({
           },
         ]}
 
-        tabsSlot={
-          <RecordTabs
-            tabs={[
-              { id: "overview", label: t("cuttingDetails.overview") },
-              {
-                id: "observations",
-                label: t("cuttingDetails.observations"),
-                count: attempt.observations.length,
-              },
-              {
-                id: "offspring",
-                label: t("cuttingDetails.offspring"),
-                count: offspringCount,
-              },
-              {
-                id: "photos",
-                label: t("cuttingDetails.photos"),
-                count: photoCount,
-              },
-              { id: "lineage", label: t("cuttingDetails.lineage") },
-            ]}
-            activeTab={tab}
-            onSelect={setTab}
-            syncHash={false}
-          />
-        }
+        tabs={[
+          { id: "overview", label: t("cuttingDetails.overview") },
+          {
+            id: "observations",
+            label: t("cuttingDetails.observations"),
+            count: attempt.observations.length,
+          },
+          {
+            id: "offspring",
+            label: t("cuttingDetails.offspring"),
+            count: offspringCount,
+          },
+          {
+            id: "photos",
+            label: t("cuttingDetails.photos"),
+            count: photoCount,
+          },
+          { id: "lineage", label: t("cuttingDetails.lineage") },
+        ]}
+        activeTab={tab}
+        onSelectTab={setTab}
+        syncHash={false}
       />
       {children}
       {tab === "photos" && (

@@ -275,9 +275,7 @@
     margin: var(--space-1) 0 0;
     overflow-wrap: anywhere;
   }
-  .identity-reference-page .detail-tabs {
-    flex-wrap: wrap;
-  }
+
   .identity-reference-page .identity-form {
     background: var(--color-surface);
     border: 1px solid var(--color-border);
@@ -606,17 +604,7 @@
     background: color-mix(in srgb, var(--color-paper) 94%, transparent);
     backdrop-filter: blur(8px);
   }
-  .identity-detail-tabs .detail-tabs {
-    margin-top: 0;
-    border-bottom: 1px solid var(--color-border);
-  }
-  .identity-reference-page .detail-tab[aria-selected="true"] {
-    font-weight: 700;
-    background: var(--color-sage);
-  }
-  .identity-reference-page .detail-tab:focus-visible {
-    outline-offset: -3px;
-  }
+
   .identity-reference-page .detail-tab-panel,
   .identity-reference-page .content-section {
     scroll-margin-top: 4.5rem;
@@ -665,42 +653,7 @@
     padding-top: var(--space-6);
     border-top: 1px solid var(--color-border);
   }
-  #panel-collection > .detail-tabs {
-    width: fit-content;
-    margin-block: var(--space-4) var(--space-6);
-    padding: var(--space-1);
-    border: 1px solid var(--color-border);
-    border-radius: 999px;
-    background: var(--color-sage);
-  }
-  #panel-collection > .detail-tabs .detail-tab {
-    min-height: 2.4rem;
-    border: 0;
-    border-radius: 999px;
-  }
-  #panel-collection > .detail-tabs .detail-tab[aria-selected="true"] {
-    background: var(--color-surface);
-    box-shadow: 0 1px 4px color-mix(in srgb, var(--text) 12%, transparent);
-  }
-  #panel-reference > .detail-tabs {
-    width: fit-content;
-    max-width: 100%;
-    margin-block: var(--space-3) var(--space-4);
-    padding: var(--space-1);
-    border: 1px solid var(--color-border);
-    border-radius: 999px;
-    background: var(--color-sage);
-  }
-  #panel-reference > .detail-tabs .detail-tab {
-    min-height: 2.35rem;
-    border: 0;
-    border-radius: 999px;
-    font-size: 0.86rem;
-  }
-  #panel-reference > .detail-tabs .detail-tab[aria-selected="true"] {
-    background: var(--color-surface);
-    box-shadow: 0 1px 4px color-mix(in srgb, var(--text) 12%, transparent);
-  }
+
   .reference-module-panel {
     min-width: 0;
     padding-top: var(--space-3);
@@ -835,14 +788,7 @@
       width: fit-content;
       margin-top: var(--space-2);
     }
-    #panel-reference > .detail-tabs {
-      width: 100%;
-      border-radius: var(--radius-small);
-    }
-    #panel-reference > .detail-tabs .detail-tab {
-      flex: 1 1 auto;
-      border-radius: calc(var(--radius-small) - 2px);
-    }
+
     .workflow-choice {
       grid-template-columns: minmax(0, 1fr);
     }
@@ -968,8 +914,7 @@
     display: grid;
     gap: var(--space-4);
   }
-  .geography-place-inspector .detail-header,
-  .geography-place-inspector .detail-actions {
+  .geography-place-inspector .detail-header {
     display: grid;
     gap: var(--space-2);
   }
@@ -1223,17 +1168,7 @@
     align-items: center;
     gap: var(--space-2);
   }
-  .reference-detail .detail-actions,
-  .geography-place-inspector .detail-actions {
-    width: auto;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-  }
-  .reference-detail .detail-actions > :not(.overflow-menu),
-  .geography-place-inspector .detail-actions > :not(.overflow-menu) {
-    flex: 0 0 auto;
-    width: auto;
-  }
+
   .reference-detail > .stat-strip,
   .geography-place-inspector > .stat-strip {
     margin: 0;
@@ -1368,10 +1303,7 @@
       grid-template-columns: minmax(0, 1fr);
       gap: var(--space-1);
     }
-    .reference-detail .detail-actions,
-    .geography-place-inspector .detail-actions {
-      justify-content: flex-start;
-    }
+
     .reference-detail .overflow-menu__panel,
     .geography-place-inspector .overflow-menu__panel {
       position: absolute;
@@ -1380,12 +1312,6 @@
   }
 
   /* F-28: legacy identity sub-tabs keep the 44px house minimum on compact widths. */
-  @media (max-width: 48rem) {
-    #panel-collection > .detail-tabs .detail-tab,
-    #panel-reference > .detail-tabs .detail-tab {
-      min-height: var(--control-height-touch);
-    }
-  }
 
   @media (min-width: 64rem) {
     .identity-reference-page .identity-form {

@@ -61,7 +61,6 @@ import {
   CollectionCard,
   DetailContext,
   DetailLoading,
-  SpecimenLabel,
 } from "../components/CollectionUI";
 import {
   closeCollectionPage,
@@ -403,16 +402,14 @@ function SupplierDetail({
   return (
     <article
       aria-label={t("supplierScreen.supplierDetail")}
-      className="collection-detail ui-detail-page supplier-detail collection-detail"
+      className="collection-detail ui-detail-page supplier-detail record-detail-shell"
     >
-      <Breadcrumbs
-        items={[
+      <RecordFrame
+        breadcrumbs={[
           { label: t("supplierScreen.sourcing"), href: "#/dashboard" },
           { label: t("supplierScreen.suppliers"), href: "#/suppliers" },
           { label: supplier.name },
         ]}
-      />
-      <RecordFrame
         headingRef={headingRef}
         kindLabel={t("supplierScreen.supplier")}
         title={supplier.name}
@@ -464,6 +461,21 @@ function SupplierDetail({
             },
           },
         ]}
+        stats={[
+          {
+            id: "direct-records",
+            label: t("supplierScreen.directRecords"),
+            value: String(counts.direct_records_total),
+            onClick: () => {
+              setTab("material");
+              window.history.replaceState(
+                null,
+                "",
+                `#/suppliers/${supplier.id}?tab=material`,
+              );
+            },
+          },
+        ]}
         tabs={[
           { id: "overview", label: t("supplierScreen.overview") },
           { id: "photos", label: t("supplierScreen.photos") },
@@ -489,34 +501,6 @@ function SupplierDetail({
         <p className="record-empty">
           {t("supplierScreen.thisSupplierIsRetiredExisting")}
         </p>
-      )}
-      {tab === "overview" && (
-        <SpecimenLabel
-          kind={t("supplierScreen.supplier")}
-          name={t("supplierScreen.currentSupplierState")}
-          rows={[
-            {
-              label: t("supplierScreen.state"),
-              value: (
-                <LifecycleStatus
-                  state={supplier.retired_at ? "retired" : "active"}
-                >
-                  {supplier.retired_at
-                    ? t("supplierScreen.retired")
-                    : t("supplierScreen.active")}
-                </LifecycleStatus>
-              ),
-            },
-            {
-              label: t("supplierScreen.kind"),
-              value: kindLabels[supplier.kind],
-            },
-            {
-              label: t("supplierScreen.directRecords"),
-              value: counts.direct_records_total,
-            },
-          ]}
-        />
       )}
       {tab === "overview" && (
         <div

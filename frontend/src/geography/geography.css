@@ -182,16 +182,7 @@
     gap: var(--space-3);
     padding-bottom: var(--space-3);
   }
-  .geography-workspace .geography-place-inspector .detail-actions {
-    display: flex;
-    flex-wrap: wrap;
-  }
-  .geography-workspace
-    .geography-place-inspector
-    .detail-actions
-    > :not(.overflow-menu) {
-    width: auto;
-  }
+
   .geography-workspace .quick-preview .record-preview__actions {
     display: flex;
     flex-direction: row;

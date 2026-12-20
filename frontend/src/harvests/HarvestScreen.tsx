@@ -16,7 +16,6 @@ import {
   NotRecordedInline,
   RecordFrame,
   RecordTable,
-  RecordTabs,
   replaceTabInHash,
   resolveTabAlias,
 } from "../components/detail";
@@ -727,7 +726,6 @@ export function HarvestScreen({
               kindLabel={t("harvestScreen.harvest")}
               title={detail.display_title}
               headingRef={detailHeading}
-              showStats={!(detailTab !== "overview")}
               thumbnail={
                 detail.primary_photo ? <Visual harvest={detail} /> : undefined
               }
@@ -827,26 +825,22 @@ export function HarvestScreen({
                 },
               ]}
 
-              tabsSlot={
-                <RecordTabs
-                  tabs={[
-                    { id: "overview", label: t("harvestScreen.overview") },
-                    {
-                      id: "lots",
-                      label: t("harvestScreen.convertedLots"),
-                      count: conversionsReady ? activeConversions.length : null,
-                    },
-                    {
-                      id: "photos",
-                      label: t("harvestScreen.photos"),
-                      count: harvestPhotoCount,
-                    },
-                    { id: "lineage", label: t("harvestScreen.lineage") },
-                  ]}
-                  activeTab={detailTab}
-                  onSelect={setDetailTab}
-                />
-              }
+              tabs={[
+                { id: "overview", label: t("harvestScreen.overview") },
+                {
+                  id: "lots",
+                  label: t("harvestScreen.convertedLots"),
+                  count: conversionsReady ? activeConversions.length : null,
+                },
+                {
+                  id: "photos",
+                  label: t("harvestScreen.photos"),
+                  count: harvestPhotoCount,
+                },
+                { id: "lineage", label: t("harvestScreen.lineage") },
+              ]}
+              activeTab={detailTab}
+              onSelectTab={setDetailTab}
             />
             {detailTab === "overview" && (
               <div

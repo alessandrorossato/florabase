@@ -9,6 +9,7 @@ import {
 } from "./CollectionUI";
 import { RecordFrame, RecordTabs } from "./detail";
 import { PageFrame } from "./PageFrame";
+import { EmptyState } from "./WorkspaceUI";
 import { RecordVisual } from "../photos/RecordVisual";
 
 afterEach(cleanup);
@@ -255,4 +256,39 @@ test("UI-POLISH-006 B2: an empty plate offers Add photo, which opens the Photos 
   await vi.waitFor(() => {
     expect(screen.getByRole("tab", { name: "Photos" })).toHaveFocus();
   });
+});
+
+test("EmptyState emits button--primary on both link and button primary actions", () => {
+  const onClick = vi.fn();
+  const { rerender } = render(
+    <EmptyState
+      title="No cuttings"
+      action={{
+        label: "Add the first cutting",
+        href: "#/cuttings/new",
+        variant: "primary",
+      }}
+    >
+      Nothing recorded yet.
+    </EmptyState>,
+  );
+  const link = screen.getByRole("link", { name: "Add the first cutting" });
+  expect(link).toHaveClass("button-link", "button--primary");
+  expect(link).not.toHaveClass("button--secondary");
+
+  rerender(
+    <EmptyState
+      title="No sowings"
+      action={{
+        label: "New sowing",
+        onClick,
+        variant: "primary",
+      }}
+    >
+      Nothing recorded yet.
+    </EmptyState>,
+  );
+  const button = screen.getByRole("button", { name: "New sowing" });
+  expect(button).toHaveClass("button--primary");
+  expect(button).not.toHaveClass("button--secondary");
 });

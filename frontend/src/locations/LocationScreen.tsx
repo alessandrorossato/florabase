@@ -38,12 +38,7 @@ import { useAuth } from "../auth/context";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import type { DeleteRefusalBlocker } from "../components/deleteRefusal";
 import { DetailLoading } from "../components/CollectionUI";
-import {
-  FactsList,
-  RecordFrame,
-  RecordTabs,
-  replaceTabInHash,
-} from "../components/detail";
+import { FactsList, RecordFrame, replaceTabInHash } from "../components/detail";
 import { RecordAlmanac } from "../timeline/RecordAlmanac";
 import { DirectorySearch } from "../components/ReferenceUI";
 import { TaskDialog } from "../components/TaskDialog";
@@ -1106,7 +1101,6 @@ export function LocationScreen({
                   ]}
                   kindLabel={t("locationScreen.location")}
                   title={selected.name}
-                  showStats={!(detailTab !== "overview")}
                   subtitle={
                     selected.display_path !== selected.name ? (
                       <span className="record-path">
@@ -1231,24 +1225,20 @@ export function LocationScreen({
                       ),
                     },
                   ]}
-                  tabsSlot={
-                    <RecordTabs
-                      tabs={[
-                        { id: "overview", label: t("locationScreen.overview") },
-                        {
-                          id: "contents",
-                          label: t("locationScreen.contents"),
-                          count: recordKinds.reduce(
-                            (sum, kind) =>
-                              sum + (selected.direct_usage[kind]?.total ?? 0),
-                            0,
-                          ),
-                        },
-                      ]}
-                      activeTab={detailTab}
-                      onSelect={setDetailTab}
-                    />
-                  }
+                  tabs={[
+                    { id: "overview", label: t("locationScreen.overview") },
+                    {
+                      id: "contents",
+                      label: t("locationScreen.contents"),
+                      count: recordKinds.reduce(
+                        (sum, kind) =>
+                          sum + (selected.direct_usage[kind]?.total ?? 0),
+                        0,
+                      ),
+                    },
+                  ]}
+                  activeTab={detailTab}
+                  onSelectTab={setDetailTab}
                 />
                 {selected.retired_at && (
                   <p className="record-empty">

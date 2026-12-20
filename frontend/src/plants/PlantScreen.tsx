@@ -838,7 +838,6 @@ function Detail({
           }
           title={title}
           headingRef={headingRef}
-          showStats={!(tab !== "overview")}
           thumbnail={
             hasThumbnail ? (
               <RecordVisual
@@ -984,6 +983,7 @@ function Detail({
                   },
                 ]
           }
+          activeTab={tab}
           tabsSlot={
             <PlantDetailTabs
               target={record.kind}

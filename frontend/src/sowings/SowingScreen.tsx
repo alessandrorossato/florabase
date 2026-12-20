@@ -91,7 +91,6 @@ import {
   FactsList,
   NotRecordedInline,
   RecordFrame,
-  RecordTabs,
   replaceTabInHash,
   resolveTabAlias,
   type ActivityEntry,
@@ -674,7 +673,6 @@ function Detail({
         kindLabel={t("sowingScreen.sowing")}
         title={sowingTitle}
         headingRef={headingRef}
-        showStats={!(tab !== "overview")}
         onAddPhoto={() => {
           selectTab("photos");
         }}
@@ -708,7 +706,7 @@ function Detail({
               </a>
             ) : (
               <a
-                className="button-link"
+                className="button-link button--primary"
                 href={`#/sowings/${sowing.id}?tab=germination`}
                 onClick={(event) => {
                   event.preventDefault();
@@ -775,31 +773,27 @@ function Detail({
           },
         ]}
 
-        tabsSlot={
-          <RecordTabs
-            tabs={[
-              { id: "overview", label: t("sowingScreen.overview") },
-              {
-                id: "germination",
-                label: t("sowingScreen.germination"),
-                count: germination ? germination.observations.length : null,
-              },
-              {
-                id: "activity",
-                label: t("sowingScreen.activity"),
-                count: activityEntries.length,
-              },
-              {
-                id: "photos",
-                label: t("sowingScreen.photos"),
-                count: photoCount,
-              },
-              { id: "lineage", label: t("sowingScreen.lineage") },
-            ]}
-            activeTab={tab}
-            onSelect={setTab}
-          />
-        }
+        tabs={[
+          { id: "overview", label: t("sowingScreen.overview") },
+          {
+            id: "germination",
+            label: t("sowingScreen.germination"),
+            count: germination ? germination.observations.length : null,
+          },
+          {
+            id: "activity",
+            label: t("sowingScreen.activity"),
+            count: activityEntries.length,
+          },
+          {
+            id: "photos",
+            label: t("sowingScreen.photos"),
+            count: photoCount,
+          },
+          { id: "lineage", label: t("sowingScreen.lineage") },
+        ]}
+        activeTab={tab}
+        onSelectTab={setTab}
       />
       {tab === "overview" && (
         <div

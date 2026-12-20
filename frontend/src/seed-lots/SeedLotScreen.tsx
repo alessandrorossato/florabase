@@ -115,7 +115,6 @@ import {
   NotRecordedInline,
   RecordFrame,
   RecordTable,
-  RecordTabs,
   replaceTabInHash,
   resolveTabAlias,
   type ActivityEntry,
@@ -732,7 +731,6 @@ function Detail({
         kindLabel={t("seedLotScreen.seedLot")}
         title={lotTitle}
         headingRef={headingRef}
-        showStats={!(tab !== "overview")}
         thumbnail={
           hasThumbnail ? (
             <RecordVisual
@@ -834,31 +832,27 @@ function Detail({
             muted: !provenanceValue,
           },
         ]}
-        tabsSlot={
-          <RecordTabs
-            tabs={[
-              { id: "overview", label: t("seedLotScreen.overview") },
-              {
-                id: "sowings",
-                label: t("seedLotScreen.sowings"),
-                count: sowingsForLot?.length ?? null,
-              },
-              {
-                id: "activity",
-                label: t("seedLotScreen.activity"),
-                count: activityEntries.length,
-              },
-              {
-                id: "photos",
-                label: t("seedLotScreen.photos"),
-                count: photoCount,
-              },
-              { id: "lineage", label: t("seedLotScreen.lineage") },
-            ]}
-            activeTab={tab}
-            onSelect={setTab}
-          />
-        }
+        tabs={[
+          { id: "overview", label: t("seedLotScreen.overview") },
+          {
+            id: "sowings",
+            label: t("seedLotScreen.sowings"),
+            count: sowingsForLot?.length ?? null,
+          },
+          {
+            id: "activity",
+            label: t("seedLotScreen.activity"),
+            count: activityEntries.length,
+          },
+          {
+            id: "photos",
+            label: t("seedLotScreen.photos"),
+            count: photoCount,
+          },
+          { id: "lineage", label: t("seedLotScreen.lineage") },
+        ]}
+        activeTab={tab}
+        onSelectTab={setTab}
       />
       {showQr && (
         <LabelQrDialog

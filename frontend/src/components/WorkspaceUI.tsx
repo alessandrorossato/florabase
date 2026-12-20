@@ -154,7 +154,7 @@ export function EmptyState({
             <a
               className={
                 variant === "primary"
-                  ? "button-link"
+                  ? "button-link button--primary"
                   : "button-link button--secondary"
               }
               href={action.href}

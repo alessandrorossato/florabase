@@ -133,15 +133,15 @@
   .record-detail-shell
     .record-header
     .record-header__actions
-    a.button-link:not(.button--secondary):not(.button--quiet),
+    a.button-link.button--primary,
   .record-detail-shell
     .record-header
     .record-header__actions
-    a.button-link:not(.button--secondary):not(.button--quiet):visited,
+    a.button-link.button--primary:visited,
   .record-detail-shell
     .record-header
     .record-header__actions
-    a.button-link:not(.button--secondary):not(.button--quiet):hover {
+    a.button-link.button--primary:hover {
     color: var(--on-primary);
     text-decoration: none;
   }

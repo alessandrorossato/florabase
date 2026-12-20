@@ -307,7 +307,7 @@ test("directory CSS releases 200%-zoom and mobile scroll clamps while wrapping f
 
   // F-05: botanical identity detail tabs reset negative horizontal margins on narrow viewports
   expect(identityCss).toMatch(
-    /@media\s*\(max-width:\s*40rem\)\s*\{[\s\S]*\.identity-reference-page\s+\.identity-detail-tabs\s*\{[\s\S]*margin-inline:\s*0;[\s\S]*\.identity-reference-page\s+\.identity-detail-tabs\s+\.detail-tabs\s*\{[\s\S]*margin-inline:\s*0;[\s\S]*padding-inline:\s*0;/,
+    /@media\s*\(max-width:\s*40rem\)\s*\{[\s\S]*\.identity-reference-page\s+\.identity-detail-tabs\s*\{[\s\S]*margin-inline:\s*0;/,
   );
 });
 
@@ -436,13 +436,9 @@ test("compact-width guardrails keep the named controls at the 44px touch target"
       "src/shell/server-error.css",
       [".error-reference button", ".server-error-notice__dismiss"],
     ],
-    ["src/components/detail/detail-redesign.css", [".activity-chip"]],
     [
-      "src/styles/reference-layout.css",
-      [
-        "#panel-collection > .detail-tabs .detail-tab",
-        "#panel-reference > .detail-tabs .detail-tab",
-      ],
+      "src/components/detail/detail-redesign.css",
+      [".activity-chip", ".record-tabs__tab"],
     ],
     [
       "src/taxonomy/explorer.css",

@@ -10,7 +10,6 @@
   "api.thatParentWouldCreateA": "That parent would create a hierarchy cycle. Choose another place.",
   "api.theSelectedParentNoLonger": "The selected parent no longer exists. Refresh and choose again.",
   "geographyScreen.associatedProvenanceSites": "Associated provenance sites ({provenance_site_count})",
-  "geographyScreen.backToPlaces": "Back to places",
   "geographyScreen.cancel": "Cancel",
   "geographyScreen.canonical": "Canonical",
   "geographyScreen.canonicalCldrPlace": "Canonical CLDR place",

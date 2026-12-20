@@ -40,7 +40,8 @@ Total classified: **199** (64 primary, 135 neutral).
 | `components/FormSections.tsx` | 121 | bare `<button type="button">` | `{label}` | **neutral** | Toggle, tab, radio, or chip styled by its container |
 | `components/FormSections.tsx` | 202 | bare `<button type="button">` | `{t("formSections.next")}` | **primary** | Primary confirmation, creation, or progression action |
 | `components/WorkspaceBoundary.tsx` | 25 | bare `<button type="button">` | `{t("workspaceBoundary.reloadAndTryAgain")}` | **neutral** | Secondary navigation, retry, dismiss, or non-primary action |
-| `components/WorkspaceUI.tsx` | 185 | computed `{                 variant === "primary" ? "button--primary" ` | `{action.label}` | **primary** | Computed class uses explicit `button--primary` when active/primary |
+| `components/WorkspaceUI.tsx` | 157 | `.button-link` | `{action.label}` (`variant === "primary"`) | **primary** | Computed class emits `button-link button--primary` when primary |
+| `components/WorkspaceUI.tsx` | 169 | computed `{ variant === "primary" ? "button--primary" : "button--secondary" }` | `{action.label}` | **primary** | Computed class uses explicit `button--primary` when primary |
 | `components/detail/ActivityTimeline.tsx` | 272 | computed `{`record-actions__item${act.danger ? " record-actions__item-` | `{act.label}` | **neutral** | Computed class styled by component/container |
 | `components/detail/RecordTable.tsx` | 148 | computed `{`record-actions__item${act.danger ? " record-actions__item-` | `{act.label}` | **neutral** | Computed class styled by component/container |
 | `enrichment-sources/IdentitySourcesPanel.tsx` | 296 | bare `<button type="button">` | `{photoBusy === "accept" ? t("panel.photoAdding") : t("panel.photoAdd")` | **primary** | Primary confirmation, creation, or progression action |
@@ -186,7 +187,7 @@ Total classified: **199** (64 primary, 135 neutral).
 | `sowings/SowingScreen.tsx` | 1362 | bare `<button type="button">` | `{t("sowingScreen.retry")}` | **neutral** | Secondary navigation, retry, dismiss, or non-primary action |
 | `sowings/SowingScreen.tsx` | 2363 | bare `<button type="button">` | `{t("sowingScreen.retryDetail")}` | **neutral** | Secondary navigation, retry, dismiss, or non-primary action |
 | `sowings/SowingScreen.tsx` | 705 | `.button-link` | `{t("sowingScreen.createPlant")}` | **primary** | Primary confirmation, creation, or progression action |
-| `sowings/SowingScreen.tsx` | 712 | `.button-link` | `{t("sowingScreen.recordGermination")}` | **neutral** | Secondary navigation, retry, dismiss, or non-primary action |
+| `sowings/SowingScreen.tsx` | 711 | `.button-link` | `{t("sowingScreen.recordGermination")}` | **primary** | Primary record header action when no plant can be created yet |
 | `species-distribution/SpeciesDistributionScreen.tsx` | 135 | bare `<button type="button">` | `{t("speciesDistributionScreen.retrySelectedIdentity")}` | **neutral** | Secondary navigation, retry, dismiss, or non-primary action |
 | `species-distribution/SpeciesDistributionScreen.tsx` | 531 | bare `<button type="button">` | `{t("speciesDistributionScreen.retryIdentities")}` | **neutral** | Secondary navigation, retry, dismiss, or non-primary action |
 | `suppliers/SupplierScreen.tsx` | 1420 | bare `<button type="button">` | `{t("supplierScreen.retrySupplier")}` | **neutral** | Secondary navigation, retry, dismiss, or non-primary action |

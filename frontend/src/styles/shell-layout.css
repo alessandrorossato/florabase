@@ -334,36 +334,7 @@
     margin-left: 0.35rem;
     content: "/";
   }
-  .detail-secondary,
-  .detail-status {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-top: 0.55rem;
-    color: var(--text-muted);
-  }
-  .detail-tabs {
-    display: flex;
-    gap: 0.25rem;
-    margin-top: 1.4rem;
-    overflow-x: auto;
-    border-bottom: 1px solid var(--border);
-    scrollbar-width: thin;
-  }
-  .detail-tab {
-    flex: 0 0 auto;
-    min-height: var(--control-height);
-    padding: 0.65rem 0.8rem;
-    color: var(--text-muted);
-    background: transparent;
-    border: 0;
-    border-bottom: 3px solid transparent;
-    border-radius: 0;
-  }
-  .detail-tab[aria-selected="true"] {
-    color: var(--text);
-    border-bottom-color: var(--primary);
-  }
+
   .detail-tab-panel {
     padding-top: 1.25rem;
   }
@@ -1685,16 +1656,7 @@
     .detail-header {
       flex-direction: column;
     }
-    .detail-actions {
-      width: 100%;
-    }
-    .detail-actions > :not(.overflow-menu) {
-      flex: 1 1 10rem;
-    }
-    .detail-tabs {
-      margin-inline: -1rem;
-      padding-inline: 1rem;
-    }
+
     .breadcrumbs {
       overflow: hidden;
     }
@@ -2503,9 +2465,7 @@
     border-top: 1px solid var(--color-border);
     padding-block: var(--space-4);
   }
-  .operational-layout .detail-tabs {
-    margin-top: var(--space-6);
-  }
+
   .operational-back {
     display: inline-flex;
     margin-bottom: var(--space-4);
@@ -2980,11 +2940,6 @@
     .application-shell {
       min-width: 0;
       max-width: 100%;
-    }
-    .operational-layout .detail-tabs {
-      max-width: 100%;
-      margin-inline: 0;
-      padding-inline: 0;
     }
   }
 
@@ -3465,18 +3420,7 @@
   :is(.collection-detail, .collection-form) .detail-header .eyebrow {
     margin: 0;
   }
-  :is(.collection-detail, .collection-form) .detail-actions {
-    justify-content: end;
-    max-width: 25rem;
-    margin: 0;
-  }
-  .collection-detail .detail-secondary,
-  .collection-detail .detail-status {
-    margin-top: 0.4rem;
-  }
-  .operational-layout .collection-detail .detail-tabs {
-    margin-top: 0.85rem;
-  }
+
   /* Existing field groups become predictable two-column rows, without changing disclosure. */
   .operational-layout .collection-form {
     width: 100%;
@@ -3590,10 +3534,6 @@
     :is(.collection-detail, .collection-form) .detail-header {
       grid-template-columns: minmax(0, 1fr);
     }
-    :is(.collection-detail, .collection-form) .detail-actions {
-      justify-content: start;
-      max-width: none;
-    }
   }
   @media (max-width: 48rem) {
     .operational-layout .collection-form .partial-date-grid {
@@ -3641,28 +3581,10 @@
     }
   }
 
-  .workspace-context-actions {
-    display: flex;
-    flex: none;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-    margin-bottom: 0.65rem;
-  }
-  .workspace-context-actions > button {
-    background: transparent;
-    color: var(--color-accent);
-  }
   .search-control:has(input:focus-visible) {
     outline-offset: -3px;
   }
 
-  .workspace-context-actions
-    > :is(.operational-back, .sowing-back, .plant-back) {
-    display: inline-flex;
-    margin: 0;
-  }
   .detail-identity:has(.detail-visual) {
     display: grid;
     grid-template-columns: 4.5rem minmax(0, 1fr);

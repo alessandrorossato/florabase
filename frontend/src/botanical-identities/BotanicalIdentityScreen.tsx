@@ -65,7 +65,6 @@ import {
   NotRecordedInline,
   RecordFrame,
   RecordTable,
-  RecordTabs,
   type RecordStatItem,
 } from "../components/detail";
 import { BotanicalNativeRangeManager } from "../botanical-profiles/BotanicalNativeRangeManager";
@@ -908,7 +907,6 @@ function IdentityDetails({
           title={<IdentityName identity={identity} />}
           titleId="identity-summary-title"
           headingRef={titleRef}
-          showStats={!(tab !== "overview")}
           thumbnail={
             <a
               className="identity-header-visual"
@@ -998,40 +996,36 @@ function IdentityDetails({
             },
           }}
           stats={headerStats}
-          tabsSlot={
-            <RecordTabs
-              tabs={[
-                {
-                  id: "overview" as const,
-                  label: t("botanicalIdentityScreen.tabOverview"),
-                },
-                {
-                  id: "collection" as const,
-                  label: t("botanicalIdentityScreen.tabCollection"),
-                  count: collectionTotal,
-                },
-                {
-                  id: "reference" as const,
-                  label: t("botanicalIdentityScreen.tabReference"),
-                },
-                {
-                  id: "maps" as const,
-                  label: t("botanicalIdentityScreen.tabMaps"),
-                },
-                {
-                  id: "photos" as const,
-                  label: t("botanicalIdentityScreen.tabPhotos"),
-                },
-                {
-                  id: "activity" as const,
-                  label: t("botanicalIdentityScreen.tabActivity"),
-                  count: counts?.events.length,
-                },
-              ]}
-              activeTab={tab}
-              onSelect={selectTab}
-            />
-          }
+          tabs={[
+            {
+              id: "overview" as const,
+              label: t("botanicalIdentityScreen.tabOverview"),
+            },
+            {
+              id: "collection" as const,
+              label: t("botanicalIdentityScreen.tabCollection"),
+              count: collectionTotal,
+            },
+            {
+              id: "reference" as const,
+              label: t("botanicalIdentityScreen.tabReference"),
+            },
+            {
+              id: "maps" as const,
+              label: t("botanicalIdentityScreen.tabMaps"),
+            },
+            {
+              id: "photos" as const,
+              label: t("botanicalIdentityScreen.tabPhotos"),
+            },
+            {
+              id: "activity" as const,
+              label: t("botanicalIdentityScreen.tabActivity"),
+              count: counts?.events.length,
+            },
+          ]}
+          activeTab={tab}
+          onSelectTab={selectTab}
         />
         <div className="identity-detail-main">
           {identity.merged_into_id && (

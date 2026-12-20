@@ -13,6 +13,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { AuthContext, type AuthContextValue } from "../auth/context";
 import { acquireTestAuth } from "../test/auth";
 import { WorkbenchShell } from "./WorkbenchShell";
+import { PageFrame } from "../components/PageFrame";
+import { TaskDialog } from "../components/TaskDialog";
 import { allDestinations, workspaces } from "./navigation";
 
 let auth: AuthContextValue;
@@ -1232,3 +1234,56 @@ test.each([
     }
   },
 );
+
+test("UI-FOUNDATIONS-001: phone app bar title matches clipped PageFrame h1 including Taxonomy inline TaskDialog", async () => {
+  vi.stubGlobal("fetch", savedViewsFetch([]));
+  const props = {
+    signedInAs: "Test Owner",
+    signingOut: false,
+    onSignOut: vi.fn(),
+    onNavigate: vi.fn(),
+  };
+  const { container, rerender } = render(
+    <AuthContext.Provider value={auth}>
+      <WorkbenchShell section="taxonomy" hash="#/taxonomy" {...props}>
+        <main>
+          <TaskDialog
+            title="Collection taxonomy workspace"
+            modal={false}
+            onClose={vi.fn()}
+          >
+            <PageFrame title="Taxonomy" titleId="taxonomy-title" directory />
+          </TaskDialog>
+        </main>
+      </WorkbenchShell>
+    </AuthContext.Provider>,
+  );
+  const mobileTitle = () =>
+    container.querySelector(".wb-mobile-title")?.textContent.trim();
+  const clippedHeader = () =>
+    container.querySelector(".page-frame__header--clip-mobile-title");
+  await waitFor(() => {
+    expect(mobileTitle()).toBe("Taxonomy");
+  });
+  expect(clippedHeader()).not.toBeNull();
+  expect(mobileTitle()).toBe(
+    screen.getByRole("heading", { level: 1 }).textContent.trim(),
+  );
+
+  rerender(
+    <AuthContext.Provider value={auth}>
+      <WorkbenchShell section="seeds" hash="#/seeds" {...props}>
+        <main>
+          <PageFrame title="Seeds" titleId="seeds-title" directory />
+        </main>
+      </WorkbenchShell>
+    </AuthContext.Provider>,
+  );
+  await waitFor(() => {
+    expect(mobileTitle()).toBe("Seeds");
+  });
+  expect(clippedHeader()).not.toBeNull();
+  expect(mobileTitle()).toBe(
+    screen.getByRole("heading", { level: 1 }).textContent.trim(),
+  );
+});

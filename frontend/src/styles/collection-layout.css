@@ -109,8 +109,12 @@
     color: var(--color-accent);
     text-underline-offset: 0.15em;
   }
-  .seeds-workspace :is(.quick-preview, .seed-detail) .button-link,
-  .seeds-workspace :is(.quick-preview, .seed-detail) .button-link:visited {
+  .seeds-workspace
+    :is(.quick-preview, .seed-detail)
+    .button-link.button--primary,
+  .seeds-workspace
+    :is(.quick-preview, .seed-detail)
+    .button-link.button--primary:visited {
     color: var(--on-primary);
   }
   .seeds-workspace
@@ -383,8 +387,12 @@
     color: var(--color-accent);
     text-underline-offset: 0.15em;
   }
-  .sowings-workspace :is(.quick-preview, .sowing-detail) .button-link,
-  .sowings-workspace :is(.quick-preview, .sowing-detail) .button-link:visited {
+  .sowings-workspace
+    :is(.quick-preview, .sowing-detail)
+    .button-link.button--primary,
+  .sowings-workspace
+    :is(.quick-preview, .sowing-detail)
+    .button-link.button--primary:visited {
     color: var(--on-primary);
   }
   .sowings-workspace

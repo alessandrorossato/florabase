@@ -3274,3 +3274,24 @@ test("UI-POLISH-008: Seed lot header has single primary action, Actions menu wit
   ]);
   expect(screen.getByRole("separator")).toBeInTheDocument();
 });
+
+test("UI-FOUNDATIONS-001: activating a SeedLot summary card with keyboard moves focus to the new tab", async () => {
+  const record = lot();
+  mockApi(directoryHandler([record]));
+  window.history.replaceState(null, "", `#/seeds/${record.id}`);
+  const user = userEvent.setup();
+  render(<App />);
+  const recordTablist = await screen.findByRole("tablist", {
+    name: "Sections",
+  });
+  const summary = await screen.findByRole("region", { name: "Summary" });
+  const statCard = within(summary).getByRole("button", { name: /sowing/i });
+  statCard.focus();
+  expect(statCard).toHaveFocus();
+  await user.keyboard("{Enter}");
+  const sowingsTab = within(recordTablist).getByRole("tab", {
+    name: /Sowings/,
+  });
+  expect(sowingsTab).toHaveAttribute("aria-selected", "true");
+  expect(sowingsTab).toHaveFocus();
+});

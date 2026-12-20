@@ -42,6 +42,14 @@ Every project stylesheet lives inside an explicit `@layer`. The layer order is d
 | `features` | Domain-owned screen styles (Dashboard/Today, Seeds, Plants, Taxonomy, Maps, Settings, etc.) | Feature folders (`collection/`, `taxonomy/`, `geography/`, `workspaces/`, etc.) |
 | `utilities` | High-priority accessibility overrides (`prefers-reduced-motion`, `forced-colors`, disabled state guards) | `styles/utilities.css` |
 
+> **Wave 1 split status and follow-up:** In `UI-FOUNDATIONS-001`, `styles.css` was split into `base.css`,
+> `primitives.css`, `utilities.css`, `shell-layout.css`, `reference-layout.css`, and `collection-layout.css`
+> (the two `legacy-*` files were renamed in place). Cross-domain rules still live in `@layer components` inside
+> those three `*-layout.css` files so their cascade order against `normalization.css` stays stable; moving each
+> block into its owning feature folder is tracked by wave:
+> - **Wave 2 (forms):** form grids, fieldsets, validation/error blocks, picker layout, and create/edit action footers in `shell-layout.css` and `collection-layout.css`.
+> - **Wave 3 (settings, loading, and remaining domain blocks):** Settings/Account/Import-Export layout rules in `shell-layout.css`; botanical-identity/reference workspace blocks in `reference-layout.css`; remaining SeedLot/Sowing/Plant/Harvest/Location/Supplier/Order/Dashboard/History/Map blocks in `shell-layout.css` and `collection-layout.css`.
+
 Lazily loaded feature stylesheets never declare a `@layer` order statement; they only open
 `@layer features { ... }` (or `@layer utilities { ... }`). `frontend/src/appearance/cssTokens.test.ts`
 enforces that:

@@ -8,73 +8,7 @@
    right column however tall either side becomes. Narrower, the page is one column: the plate
    becomes a banner and the label moves after the record's content. */
 
-  .app-content .ui-detail-page:has(> .detail-header--specimen) {
-    --specimen-gap: var(--space-8);
-    --specimen-col: 18rem;
-    container: specimen / inline-size;
-    display: flow-root;
-  }
-  @container specimen (min-width: 72rem) {
-    /* Set on every child: the floated column and the siblings' margin must agree. */
-    .app-content .ui-detail-page:has(> .detail-header--specimen) > * {
-      --specimen-col: 24rem;
-    }
-  }
-
-  .app-content .ui-detail-page .detail-header--specimen {
-    display: block;
-    margin-block: 0 var(--space-4);
-  }
   /* M8: the aside is one herbarium sheet holding the mounted photograph and its label. */
-  .app-content .ui-detail-page .specimen-aside {
-    display: grid;
-    align-content: start;
-    gap: var(--space-6);
-    min-width: 0;
-    padding: var(--space-5);
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-small);
-  }
-  .app-content .ui-detail-page .specimen-aside .specimen-label dl > div {
-    grid-template-columns: minmax(5.5rem, 0.7fr) minmax(0, 1.5fr);
-  }
-  .app-content .ui-detail-page .specimen-main {
-    display: grid;
-    align-content: start;
-    gap: var(--space-4);
-    min-width: 0;
-  }
-  .app-content .ui-detail-page .specimen-main .detail-identity {
-    min-width: 0;
-  }
-  .app-content .ui-detail-page .specimen-main .detail-actions {
-    justify-content: flex-start;
-    max-width: none;
-    margin: 0;
-  }
-  .app-content .ui-detail-page .detail-header--specimen :is(h2, h3) {
-    margin: var(--space-2) 0 0;
-    font: var(--type-record-title, var(--type-h1));
-    font-size: clamp(2.125rem, 1.25rem + 2.4cqi, 3.75rem);
-    font-weight: 450;
-    line-height: 1.02;
-    letter-spacing: var(--tracking-heading);
-    overflow-wrap: anywhere;
-  }
-  .app-content .ui-detail-page .detail-header--specimen .detail-secondary {
-    margin-block-start: var(--space-3);
-  }
-  .app-content
-    .ui-detail-page
-    .detail-header--specimen
-    .detail-secondary
-    a[href^="#/identities/"] {
-    font-size: clamp(1.375rem, 1.1rem + 0.9cqi, 1.875rem);
-    line-height: 1.2;
-    text-decoration-color: var(--border-strong);
-    text-decoration-thickness: 1px;
-  }
 
   /* The plate: a quiet mat on the sheet. */
   .app-content .ui-detail-page .specimen-plate {
@@ -210,42 +144,12 @@
   }
 
   /* Two columns: the plate column floats; everything after the header keeps to the right. */
-  @container specimen (min-width: 50rem) {
-    .app-content .ui-detail-page .specimen-aside {
-      float: inline-start;
-      width: var(--specimen-col);
-      margin-inline-end: var(--specimen-gap);
-      margin-block-end: var(--space-6);
-    }
-    .app-content .ui-detail-page .specimen-main,
-    .app-content .ui-detail-page .detail-header--specimen ~ * {
-      margin-inline-start: calc(var(--specimen-col) + var(--specimen-gap));
-    }
-    .app-content .ui-detail-page .detail-header--specimen ~ dialog {
-      margin-inline-start: auto;
-    }
-  }
 
   /* Medium widths (a tablet with the panel open): plate and label side by side above the record. */
-  @container specimen (max-width: 49.99rem) {
-    .app-content .ui-detail-page .specimen-aside {
-      grid-template-columns: minmax(0, 13rem) minmax(0, 1fr);
-      align-items: start;
-      margin-block-end: var(--space-5);
-    }
-  }
 
   /* Phones: one column. The plate becomes a banner, then the record; the label follows the
    content. (A container cannot query itself, so the page's own flow uses the viewport.) */
   @media (max-width: 40rem) {
-    .app-content .ui-detail-page:has(> .detail-header--specimen) {
-      display: flex;
-      flex-direction: column;
-    }
-    .app-content .ui-detail-page .detail-header--specimen,
-    .app-content .ui-detail-page .specimen-aside {
-      display: contents;
-    }
     .app-content .ui-detail-page .specimen-plate {
       aspect-ratio: 3 / 2;
       margin-block-end: var(--space-4);
@@ -254,9 +158,6 @@
       grid-column: 1 / -1;
       order: 99;
       margin-block-start: var(--space-6);
-    }
-    .app-content .ui-detail-page .detail-header--specimen :is(h2, h3) {
-      font-size: 2rem;
     }
   }
   .app-content .ui-detail-page .specimen-label__note {
@@ -272,28 +173,10 @@
   /* M7 hierarchy refinements.
    Tablet and medium widths: the record's name and actions come first; the plate and label
    follow side by side, so the title is never pushed below a tall plate. */
-  @container specimen (max-width: 49.99rem) {
-    .app-content .ui-detail-page .detail-header--specimen {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-4);
-    }
-    .app-content .ui-detail-page .detail-header--specimen > .specimen-main {
-      order: -1;
-    }
-  }
+
   /* Phones: breadcrumb, then name, identity, actions and lineage, then a shorter image banner,
    then the record's sections; the label still follows the content. */
   @media (max-width: 40rem) {
-    .app-content
-      .ui-detail-page:has(> .detail-header--specimen)
-      > .breadcrumbs {
-      order: -2;
-    }
-    .app-content .ui-detail-page .detail-header--specimen > .specimen-main {
-      order: -1;
-      margin-block-end: var(--space-4);
-    }
     .app-content .ui-detail-page .specimen-plate {
       aspect-ratio: 16 / 9;
       max-block-size: 13rem;
@@ -304,25 +187,6 @@
    name; actions and the folded lineage span below; the label still follows the content. The
    page becomes a two-column grid whose items are the header's parts (display: contents). */
   @media (max-width: 40rem) {
-    .app-content .ui-detail-page:has(> .detail-header--specimen) {
-      display: grid;
-      grid-template-columns: 6rem minmax(0, 1fr);
-      column-gap: var(--space-4);
-      align-items: start;
-    }
-    .app-content .ui-detail-page:has(> .detail-header--specimen) > * {
-      grid-column: 1 / -1;
-    }
-    .app-content .ui-detail-page .detail-header--specimen,
-    .app-content .ui-detail-page .detail-header--specimen > .specimen-main {
-      display: contents;
-    }
-    .app-content .ui-detail-page .specimen-aside {
-      display: contents;
-      padding: 0;
-      background: none;
-      border: 0;
-    }
     .app-content .ui-detail-page .specimen-plate {
       grid-column: 1;
       order: -1;
@@ -357,58 +221,10 @@
       overflow: hidden;
       clip-path: inset(50%);
     }
-    .app-content .ui-detail-page .specimen-main .detail-identity {
-      grid-column: 2;
-      order: -1;
-      margin-block-end: var(--space-4);
-    }
-    .app-content
-      .ui-detail-page
-      .specimen-main
-      :is(.detail-actions, .detail-lineage) {
-      grid-column: 1 / -1;
-      order: -1;
-      margin-block-end: var(--space-4);
-    }
-    .app-content .ui-detail-page .detail-header--specimen :is(h2, h3) {
-      font-size: 1.625rem;
-      line-height: 1.1;
-    }
-    .app-content
-      .ui-detail-page
-      .detail-header--specimen
-      .detail-secondary
-      a[href^="#/identities/"] {
-      font-size: 1.125rem;
-    }
   }
 
   /* M8 phones: actions as a tidy grid (primary full width, the rest side by side) and the
    record sections as one row of equal tabs that scrolls only if it cannot fit. */
-  @media (max-width: 40rem) {
-    .app-content .ui-detail-page .specimen-main .detail-actions {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: var(--space-2);
-    }
-    .app-content .ui-detail-page .specimen-main .detail-actions > :first-child {
-      grid-column: 1 / -1;
-    }
-    .app-content .ui-detail-page .specimen-main .detail-actions > * {
-      inline-size: 100%;
-      justify-content: center;
-    }
-    .app-content .ui-detail-page:has(> .detail-header--specimen) .detail-tabs {
-      display: grid;
-      grid-auto-flow: column;
-      grid-auto-columns: minmax(max-content, 1fr);
-      overflow-x: auto;
-      scrollbar-width: none;
-    }
-    .app-content .ui-detail-page:has(> .detail-header--specimen) .detail-tab {
-      padding-inline: var(--space-2);
-    }
-  }
 
   /* UI-POLISH-006 B2: with no image the plate is a short placeholder that invites a photo. */
   .app-content .ui-detail-page .specimen-plate:has(.record-visual[data-empty]) {
@@ -461,12 +277,7 @@
       text-align: center;
       white-space: normal;
     }
-    .app-content .ui-detail-page .specimen-main .detail-key-facts {
-      grid-column: 1 / -1;
-      order: -1;
-      margin-block-end: var(--space-4);
-      gap: var(--space-3) var(--space-6);
-    }
+
     .app-content .ui-detail-page .detail-key-facts dd {
       font-size: 1.125rem;
     }

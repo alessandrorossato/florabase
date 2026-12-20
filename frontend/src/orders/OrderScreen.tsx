@@ -37,7 +37,6 @@ import {
   NotRecordedInline,
   RecordFrame,
   RecordTable,
-  RecordTabs,
   replaceTabInHash,
   resolveTabAlias,
 } from "../components/detail";
@@ -390,7 +389,7 @@ function OrderDetailView({
   return (
     <article
       aria-label={t("orderScreen.orderDetail")}
-      className="collection-detail ui-detail-page order-detail collection-detail record-detail-shell"
+      className="collection-detail ui-detail-page order-detail record-detail-shell"
     >
       <RecordFrame
         breadcrumbs={[
@@ -401,7 +400,6 @@ function OrderDetailView({
         kindLabel={t("orderScreen.purchaseOrder")}
         title={orderTitle(order)}
         headingRef={headingRef}
-        showStats={!(tab !== "overview")}
         subtitle={
           <span className="record-header__order-meta">
             {order.supplier ? (
@@ -451,20 +449,16 @@ function OrderDetailView({
           onSelect: onDelete,
         }}
 
-        tabsSlot={
-          <RecordTabs
-            tabs={[
-              { id: "overview", label: t("orderScreen.overview") },
-              {
-                id: "seed-lots",
-                label: t("orderScreen.seedLotsPlain"),
-                count: order.seed_lots_total,
-              },
-            ]}
-            activeTab={tab}
-            onSelect={selectTab}
-          />
-        }
+        tabs={[
+          { id: "overview", label: t("orderScreen.overview") },
+          {
+            id: "seed-lots",
+            label: t("orderScreen.seedLotsPlain"),
+            count: order.seed_lots_total,
+          },
+        ]}
+        activeTab={tab}
+        onSelectTab={selectTab}
       />
       {tab === "overview" && (
         <div

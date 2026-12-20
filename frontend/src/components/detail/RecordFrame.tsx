@@ -503,8 +503,7 @@ export function RecordFrame<T extends string = string>({
 
   const shouldShowStats =
     stats.length > 0 &&
-    (showStats ??
-      (!tabs || activeTab === undefined || activeTab === defaultTab));
+    (showStats ?? (activeTab === undefined || activeTab === defaultTab));
 
   const headerAndTabs = (
     <>

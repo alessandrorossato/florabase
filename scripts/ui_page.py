@@ -82,11 +82,12 @@ def scaffold(
             'import { useState } from "react";\n'
             'import { RecordFrame } from "../../components/detail/RecordFrame";'
         )
-        body = f'''const [tab, setTab] = useState("overview");
+        body = f'''const [tab, setTab] = useState<"overview" | "activity">("overview");
   return (
     <RecordFrame
+      className="record-detail-shell"
       titleId="{name}-title"
-      kind="{name}"
+      kindLabel="{name}"
       title="{name}"
       breadcrumbs={{[
         {{ label: "Collection", href: "#/collection" }},
@@ -97,12 +98,20 @@ def scaffold(
         {{ id: "activity", label: "Activity" }},
       ]}}
       activeTab={{tab}}
-      onTabChange={{setTab}}
-      tabsLabel="{name} sections"
-      renderPanel={{(panel) => (
-        <p>TODO: connect {{panel}} content for {name}.</p>
+      onSelectTab={{setTab}}
+      tabsAriaLabel="{name} sections"
+    >
+      {{tab === "overview" && (
+        <div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
+          <p>TODO: connect overview content for {name}.</p>
+        </div>
       )}}
-    />
+      {{tab === "activity" && (
+        <div id="panel-activity" role="tabpanel" aria-labelledby="tab-activity">
+          <p>TODO: connect activity content for {name}.</p>
+        </div>
+      )}}
+    </RecordFrame>
   );'''
     props = (
         "({ feedback }: { feedback?: ReactNode } = {})"

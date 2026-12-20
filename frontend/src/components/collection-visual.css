@@ -118,10 +118,7 @@
     }
   }
   /* Keep every record tab visible on narrow screens and separate Schedule links. */
-  :is(.sowings-workspace, .plants-workspace) .detail-tabs {
-    flex-wrap: wrap;
-    overflow: visible;
-  }
+
   .collection-overview .schedule-upcoming .button-row {
     display: flex;
     flex-wrap: wrap;
@@ -301,40 +298,6 @@
     align-items: baseline;
   }
   /* Daily actions form one toolbar; maintenance actions use the existing overflow. */
-  .app-content
-    :is(.sowings-workspace, .plants-workspace)
-    .collection-detail
-    .detail-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    /* UI-POLISH-005: actions sit under the record name on every collection detail. */
-    justify-content: flex-start;
-    gap: var(--space-2);
-    max-width: 100%;
-  }
-  .app-content
-    :is(.sowings-workspace, .plants-workspace)
-    .collection-detail
-    .detail-actions
-    > :is(button, a) {
-    margin: 0;
-  }
-  @media (max-width: 48rem) {
-    .app-content
-      :is(.sowings-workspace, .plants-workspace)
-      .collection-detail
-      .detail-actions {
-      justify-content: flex-start;
-    }
-  }
-  .app-content
-    :is(.sowings-workspace, .plants-workspace)
-    .collection-detail
-    .detail-actions
-    > a.button-link:not(.button--secondary) {
-    color: var(--on-primary);
-  }
 
   /* Overview sections stack on phones; two columns leave each under 11rem. */
   @media (max-width: 48rem) {

@@ -33,7 +33,6 @@ import { RecordNotFound } from "../components/RecordNotFound";
 import { isPlainLinkClick } from "../components/recordNavigation";
 import { useEditRoute } from "../components/useEditRoute";
 import { componentsCatalog } from "../i18n/catalogs/components";
-import { Breadcrumbs } from "../components/CollectionUI";
 import { DirectorySearch } from "../components/ReferenceUI";
 import { PhotoDialog } from "../photos/PhotosSection";
 import { clearPrimaryPhoto, setPrimaryPhoto } from "../photos/api";
@@ -556,19 +555,12 @@ export function MediaScreen({
       }}
     >
       {initialId ? (
-        <>
-          <Breadcrumbs
-            items={[
-              { label: t("mediaScreen.media"), href: directoryHash },
-              { label: detail ? title(detail) : t("mediaScreen.mediaDetail") },
-            ]}
-          />
-          {!detail && !missing && (
-            <h1 id={headingId} className="sr-only">
-              {t("mediaScreen.mediaDetail")}
-            </h1>
-          )}
-        </>
+        !detail &&
+        !missing && (
+          <h1 id={headingId} className="sr-only">
+            {t("mediaScreen.mediaDetail")}
+          </h1>
+        )
       ) : (
         <PageFrame
           eyebrow={t("mediaScreen.explore")}
@@ -784,8 +776,12 @@ export function MediaScreen({
             !error && <p role="status">{t("mediaScreen.loadingMediaDetail")}</p>
           )
         ) : (
-          <article className="media-detail" key={detail.id}>
+          <article className="media-detail record-detail-shell" key={detail.id}>
             <RecordFrame
+              breadcrumbs={[
+                { label: t("mediaScreen.media"), href: directoryHash },
+                { label: title(detail) },
+              ]}
               headingRef={detailHeading}
               titleId={headingId}
               kindLabel={t("mediaScreen.mediaAsset")}

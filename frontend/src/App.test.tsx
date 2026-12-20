@@ -2071,8 +2071,8 @@ test("supplier hub links direct material, identity context, counts, dates, and h
   expect(
     await screen.findByRole("heading", { name: supplier.name }),
   ).toBeInTheDocument();
-  expect(screen.getByLabelText("Current Supplier state")).toHaveTextContent(
-    "Direct items4",
+  expect(screen.getByRole("region", { name: "Summary" })).toHaveTextContent(
+    "4Direct items",
   );
   expect(
     screen.getByRole("heading", { name: "Recent acquisitions" }),
@@ -2939,7 +2939,7 @@ test("local geography creation supports Thailand to Chiang Mai to Doi Suthep and
     await screen.findByRole("heading", { name: "Doi Suthep" }),
   ).toBeVisible();
   expect(window.location.hash).toContain("place=local-doi-suthep");
-  await user.click(screen.getByRole("link", { name: "Back to places" }));
+  await user.click(screen.getByRole("link", { name: "Places" }));
   await screen.findByRole("region", { name: "Geography directory" });
   await screen.findByLabelText("Search places");
   await user.clear(screen.getByLabelText("Search places"));
@@ -4874,7 +4874,7 @@ test("Geography dedicated record exposes loading, retryable error and missing-re
   expect(
     screen.queryByText("Select a geographic place"),
   ).not.toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Back to places" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Places" })).toHaveAttribute(
     "href",
     "#/geography/places",
   );
