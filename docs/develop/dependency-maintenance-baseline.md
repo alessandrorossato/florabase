@@ -117,15 +117,16 @@ Node 26 types remain inappropriate for the Node 24 runtime contract.
 
 ### Deferred major versions
 
-These majors cannot be adopted yet, so Dependabot does not open a pull request for them. Each
-ignore covers only the major that was reviewed: the next one (Node 27, TypeScript 8) is
-proposed again and reopens the question. Nothing else is hidden: updates within the current major
-are still proposed.
+These major or mainline lines cannot be adopted yet, so Dependabot does not open a pull request for
+them. Each ignore covers only the line that was reviewed: the next one (Node 27, nginx 1.32 stable,
+TypeScript 8) is proposed again and reopens the question. Nothing else is hidden: updates within the
+current supported line are still proposed.
 
 | Dependency | Now | Ignored | Why | Reopen when |
 | --- | --- | --- | --- | --- |
 | Node (`frontend/Dockerfile`) | 24 | 25 and 26 | Node 26 no longer ships Corepack, so the image build fails (#262) | pnpm is installed and pinned without Corepack, or Node 24 approaches its end of life |
-| TypeScript (`/mobile`) | 5.9 | 7.x | TypeScript 7 removes the JavaScript compiler API that `cap config` relies on: it failed under Node 22, while `cap sync` passed under Node 24 through Capacitor's fallback (#270) | The frontend and mobile toolchains move to TypeScript 7 together |
+| nginx (`frontend/Dockerfile`) | 1.30.9 | 1.31.x | Florabase follows the stable nginx branch (even minor); 1.31.x is mainline (#293) | nginx 1.32 stable is published |
+| TypeScript (`/mobile`) | 6.0 | 7.x | TypeScript 7 removes the JavaScript compiler API that `cap config` relies on: it failed under Node 22, while `cap sync` passed under Node 24 through Capacitor's fallback (#270) | The frontend and mobile toolchains move to TypeScript 7 together |
 
 **Review this table, and the deferrals above it, when preparing each release.** An `ignore` with
 `versions` also hides a security update inside the ignored range, so check the advisories of the
@@ -186,7 +187,7 @@ weekly run for compatible updates. Closure alone never substitutes for the sourc
 
 | Component                         | Pin or contract          |
 | --------------------------------- | ------------------------ |
-| Node image / frontend engine      | 24.19.0 / `>=24 <25`     |
+| Node image / frontend engine      | 24.24.0 / `>=24 <25`     |
 | pnpm / TypeScript                 | 11.19.0 / 5.9.3          |
 | React / React DOM                 | 19.2.8 / 19.2.8          |
 | React / DOM declarations          | 19.2.18 / 19.2.5         |
@@ -200,7 +201,8 @@ weekly run for compatible updates. Closure alone never substitutes for the sourc
 | SQLAlchemy / Alembic              | 2.0.57 / 1.20.1          |
 | psycopg / binary                  | 3.3.8 / 3.3.8            |
 | PostgreSQL                        | 18.6-alpine              |
-| mypy / Ruff / pip-tools           | 2.4.1 / 0.17.4 / 7.6.2   |
+| mypy / Ruff / pip-tools           | 2.5.0 / 0.17.4 / 7.6.2   |
+| Gradle / AGP (mobile)             | 9.9.4 / 9.4.1            |
 
 FastAPI, SQLAlchemy/Alembic, psycopg, mypy and Ruff rows were refreshed on 11 November 2026 by
 the backend dependency alignment that recovered Dependabot PR #153; see `docs/progress.md`.

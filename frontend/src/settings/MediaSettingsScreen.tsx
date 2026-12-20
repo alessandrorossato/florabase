@@ -1,7 +1,6 @@
+import { PageFrame } from "../components/PageFrame";
 import { useId, useState } from "react";
 
-import { PageHeader } from "../components/ReferenceUI";
-import { Page } from "../components/WorkspaceUI";
 import "./settings.css";
 import { getT } from "../i18n";
 import { settingsCatalog } from "../i18n/catalogs/settings";
@@ -25,8 +24,11 @@ export function MediaSettingsScreen() {
   const photoSizeId = useId();
   const [photoSize, setPhotoSize] = useState<PhotoSize>(readPhotoSize);
   return (
-    <Page className="settings-workspace" titleId="media-settings-heading">
-      <PageHeader
+    <section
+      className="workspace ui-page settings-workspace"
+      aria-labelledby="media-settings-heading"
+    >
+      <PageFrame
         title={t("mediaSettingsScreen.media")}
         titleId="media-settings-heading"
         eyebrow={t("mediaSettingsScreen.settings")}
@@ -78,6 +80,6 @@ export function MediaSettingsScreen() {
           </div>
         </section>
       </div>
-    </Page>
+    </section>
   );
 }

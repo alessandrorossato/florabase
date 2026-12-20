@@ -1,0 +1,2 @@
+/* Authoritative cascade layer order. Imported first in every entry point before App. */
+@layer vendor, tokens, base, primitives, components, features, utilities;

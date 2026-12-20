@@ -1,6 +1,8 @@
+import { PageFrame } from "../components/PageFrame";
 import { ActionButton } from "../components/Action";
 import { useState } from "react";
-import { PageHeader } from "../components/ReferenceUI";
+import "./import-export.css";
+
 import { SheetImportWizard } from "./SheetImportWizard";
 import { FullExportCard } from "./FullExportCard";
 
@@ -241,7 +243,7 @@ export function ImportExportScreen() {
 
   return (
     <div className="import-workspace" aria-labelledby="import-title">
-      <PageHeader
+      <PageFrame
         eyebrow={t("importExportScreen.settings")}
         title={t("importExportScreen.importExport")}
         titleId="import-title"
@@ -266,6 +268,7 @@ export function ImportExportScreen() {
           <p>{t("importExportScreen.bringInYourOwnCsv")}</p>
           <div className="actions">
             <button
+              className="button--primary"
               type="button"
               disabled={!owner || !authorized}
               onClick={() => {
@@ -408,6 +411,7 @@ export function ImportExportScreen() {
           {!owner && <p>{t("importExportScreen.onlyTheCollectionOwnerCan")}</p>}
           <div className="actions">
             <button
+              className="button--primary"
               type="button"
               disabled={!file || busy !== null || !owner}
               onClick={() => void validate()}
@@ -740,6 +744,7 @@ export function ImportExportScreen() {
           ) : (
             <div className="actions">
               <button
+                className="button--primary"
                 type="button"
                 disabled={busy !== null || !owner}
                 onClick={() => void confirm()}

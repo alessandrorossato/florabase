@@ -1,660 +1,662 @@
-/* Activity pages share Dashboard's document flow, toolbar and modal drawer grammar. */
-.application-shell:has(.activity-page) {
-  width: 100%;
-  height: auto;
-  min-height: 100dvh;
-  overflow: visible;
-  align-items: start;
-}
-.application-shell:has(.activity-page) > .app-content {
-  height: auto;
-  overflow: visible;
-  min-width: 0;
-}
-body:has(.activity-page dialog[open]) {
-  overflow: hidden;
-}
-.app-content > .activity-page.ui-page,
-.app-content > .activity-page.ui-page:has(#global-events-title) {
-  display: block;
-  width: 100%;
-  max-width: none;
-  min-width: 0;
-  overflow: visible;
-  padding: 0;
-  margin-top: 0;
-}
-.workspace.activity-page:has(#global-events-title) .page-header,
-.workspace.activity-page:has(#history-title) .page-header,
-.workspace.activity-page:has(#schedule-title) .page-header {
-  /* Same grammar as the Collection directories: identity, then a full-width toolbar. */
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-3);
-  margin: 0 0 var(--space-6);
-}
-.activity-page .page-header > :is(.page-identity, .page-tools) {
-  flex: none;
-  width: 100%;
-  min-width: 0;
-}
-/* Active filter chips and their Clear filters action share one row under the toolbar. */
-.activity-page .page-header > .page-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-.activity-page .page-tools > .directory-tools {
-  flex: 1 1 100%;
-}
-.activity-page
-  .page-tools
-  > :is(.directory-context, .directory-filter-summary) {
-  margin: 0;
-}
-.activity-page .page-tools > .directory-context {
-  order: 1;
-}
-.activity-page .page-header :is(h1, h2) {
-  font: var(--type-h2);
-}
-.activity-source-filters label {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 2.75rem;
-}
-.activity-source-filters input {
-  width: auto;
-  min-height: auto;
-}
-.activity-page .history-list {
-  display: block;
-  list-style: none;
-  margin: 0;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-normal);
-  background: var(--surface);
-}
-.activity-page .history-list > li:first-child .history-row {
-  border-top: 0;
-}
-.activity-page .history-row {
-  display: grid;
-  grid-template-columns: minmax(6rem, 9rem) minmax(0, 1fr);
-  gap: var(--space-4);
-  padding: var(--space-3) 0;
-  border: 0;
-  border-top: 1px solid var(--border);
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-.activity-page .history-date {
-  padding: 0;
-  color: var(--text-muted);
-  font: var(--type-small);
-  font-variant-numeric: tabular-nums;
-}
-.activity-page .history-content {
-  min-width: 0;
-  border-left: 1px solid var(--border);
-  padding: 0 0 0 var(--space-4);
-  position: relative;
-  overflow-wrap: anywhere;
-}
-.activity-page .history-content::before {
-  content: "";
-  position: absolute;
-  width: var(--space-2);
-  height: var(--space-2);
-  left: calc(var(--space-1) * -1);
-  top: var(--space-1);
-  border: 1px solid var(--primary);
-  border-radius: 50%;
-  background: var(--background);
-}
-.activity-row-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2);
-  margin-bottom: var(--space-1);
-}
-.activity-page .activity-row-heading h3 {
-  font: var(--type-strong);
-  margin: 0;
-}
-.activity-page .history-primary {
-  display: inline;
-  font: var(--type-body);
-  color: var(--primary);
-  margin: 0;
-  text-underline-offset: 3px;
-}
-.activity-page .history-subject {
-  display: inline;
-  margin-left: var(--space-2);
-  font: var(--type-small);
-  color: var(--text-muted);
-}
-.activity-page .history-content p {
-  margin: var(--space-1) 0 0;
-  font: var(--type-small);
-  overflow-wrap: anywhere;
-}
-.activity-page .history-related {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-  margin: var(--space-1) 0 0;
-  padding: 0;
-  list-style: none;
-  font: var(--type-small);
-}
-/* Record launcher menu. These rules used to live only in the lazily loaded Dashboard sheet,
-   so the Journal launcher was unstyled unless the Dashboard had been opened first. */
-.dashboard-quick-add {
-  display: grid;
-}
-.dashboard-quick-add a {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--control-height);
-  padding: var(--space-2) var(--space-3);
-  color: var(--text);
-  font: var(--type-body);
-  text-decoration: none;
-  border-radius: var(--radius-small);
-}
-.dashboard-quick-add a:hover {
-  background: var(--surface-hover);
-}
-.dashboard-quick-add:has(button) :is(a, button) {
-  display: flex;
-  align-items: center;
-  justify-content: start;
-  width: 100%;
-  min-height: 2.75rem;
-  border: 0;
-  background: transparent;
-  padding: var(--space-2) var(--space-3);
-  color: var(--text);
-  font: var(--type-body);
-  text-align: left;
-  border-radius: var(--radius-small);
-}
-.dashboard-quick-add:has(button) :is(a, button):hover {
-  background: var(--surface-hover);
-}
-.journal-entry-dialog {
-  width: min(42rem, calc(100vw - var(--space-8)));
-  max-height: calc(100dvh - var(--space-8));
-  overflow: auto;
-}
-.journal-entry-dialog h3 {
-  font: var(--type-h2);
-}
-.journal-entry-dialog .field-help {
-  font: var(--type-small);
-  color: var(--text-muted);
-}
-.journal-entry-dialog textarea {
-  min-height: 6rem;
-}
-.event-journal .event-card {
-  border: 0;
-  border-bottom: 1px solid var(--border);
-  box-shadow: none;
-  border-radius: 0;
-  padding: var(--space-3) 0;
-}
-@media (max-width: 48rem) {
+@layer features {
+  /* Activity pages share Dashboard's document flow, toolbar and modal drawer grammar. */
+  .application-shell:has(.activity-page) {
+    width: 100%;
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+    align-items: start;
+  }
+  .application-shell:has(.activity-page) > .app-content {
+    height: auto;
+    overflow: visible;
+    min-width: 0;
+  }
+  body:has(.activity-page dialog[open]) {
+    overflow: hidden;
+  }
   .app-content > .activity-page.ui-page,
   .app-content > .activity-page.ui-page:has(#global-events-title) {
-    padding: 0 0 var(--space-16);
+    display: block;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    overflow: visible;
+    padding: 0;
+    margin-top: 0;
+  }
+  .workspace.activity-page:has(#global-events-title) .page-header,
+  .workspace.activity-page:has(#history-title) .page-header,
+  .workspace.activity-page:has(#schedule-title) .page-header {
+    /* Same grammar as the Collection directories: identity, then a full-width toolbar. */
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+    margin: 0 0 var(--space-6);
+  }
+  .activity-page .page-header > :is(.page-identity, .page-tools) {
+    flex: none;
+    width: 100%;
+    min-width: 0;
+  }
+  /* Active filter chips and their Clear filters action share one row under the toolbar. */
+  .activity-page .page-header > .page-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .activity-page .page-tools > .directory-tools {
+    flex: 1 1 100%;
+  }
+  .activity-page
+    .page-tools
+    > :is(.directory-context, .directory-filter-summary) {
+    margin: 0;
+  }
+  .activity-page .page-tools > .directory-context {
+    order: 1;
+  }
+  .activity-page .page-header :is(h1, h2) {
+    font: var(--type-h2);
+  }
+  .activity-source-filters label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 2.75rem;
+  }
+  .activity-source-filters input {
+    width: auto;
+    min-height: auto;
+  }
+  .activity-page .history-list {
+    display: block;
+    list-style: none;
+    margin: 0;
+    padding: 0 var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-normal);
+    background: var(--surface);
+  }
+  .activity-page .history-list > li:first-child .history-row {
+    border-top: 0;
   }
   .activity-page .history-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-1);
-    border-left: 1px solid var(--border);
-    padding-left: var(--space-3);
+    display: grid;
+    grid-template-columns: minmax(6rem, 9rem) minmax(0, 1fr);
+    gap: var(--space-4);
+    padding: var(--space-3) 0;
+    border: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .activity-page .history-date {
+    padding: 0;
+    color: var(--text-muted);
+    font: var(--type-small);
+    font-variant-numeric: tabular-nums;
   }
   .activity-page .history-content {
-    padding: 0;
-    border-left: 0;
+    min-width: 0;
+    border-left: 1px solid var(--border);
+    padding: 0 0 0 var(--space-4);
+    position: relative;
+    overflow-wrap: anywhere;
   }
   .activity-page .history-content::before {
-    left: calc(var(--space-4) * -1);
+    content: "";
+    position: absolute;
+    width: var(--space-2);
+    height: var(--space-2);
+    left: calc(var(--space-1) * -1);
+    top: var(--space-1);
+    border: 1px solid var(--primary);
+    border-radius: 50%;
+    background: var(--background);
   }
-}
+  .activity-row-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+    margin-bottom: var(--space-1);
+  }
+  .activity-page .activity-row-heading h3 {
+    font: var(--type-strong);
+    margin: 0;
+  }
+  .activity-page .history-primary {
+    display: inline;
+    font: var(--type-body);
+    color: var(--primary);
+    margin: 0;
+    text-underline-offset: 3px;
+  }
+  .activity-page .history-subject {
+    display: inline;
+    margin-left: var(--space-2);
+    font: var(--type-small);
+    color: var(--text-muted);
+  }
+  .activity-page .history-content p {
+    margin: var(--space-1) 0 0;
+    font: var(--type-small);
+    overflow-wrap: anywhere;
+  }
+  .activity-page .history-related {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    margin: var(--space-1) 0 0;
+    padding: 0;
+    list-style: none;
+    font: var(--type-small);
+  }
+  /* Record launcher menu. These rules used to live only in the lazily loaded Dashboard sheet,
+   so the Journal launcher was unstyled unless the Dashboard had been opened first. */
+  .dashboard-quick-add {
+    display: grid;
+  }
+  .dashboard-quick-add a {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--control-height);
+    padding: var(--space-2) var(--space-3);
+    color: var(--text);
+    font: var(--type-body);
+    text-decoration: none;
+    border-radius: var(--radius-small);
+  }
+  .dashboard-quick-add a:hover {
+    background: var(--surface-hover);
+  }
+  .dashboard-quick-add:has(button) :is(a, button) {
+    display: flex;
+    align-items: center;
+    justify-content: start;
+    width: 100%;
+    min-height: 2.75rem;
+    border: 0;
+    background: transparent;
+    padding: var(--space-2) var(--space-3);
+    color: var(--text);
+    font: var(--type-body);
+    text-align: left;
+    border-radius: var(--radius-small);
+  }
+  .dashboard-quick-add:has(button) :is(a, button):hover {
+    background: var(--surface-hover);
+  }
+  .journal-entry-dialog {
+    width: min(42rem, calc(100vw - var(--space-8)));
+    max-height: calc(100dvh - var(--space-8));
+    overflow: auto;
+  }
+  .journal-entry-dialog h3 {
+    font: var(--type-h2);
+  }
+  .journal-entry-dialog .field-help {
+    font: var(--type-small);
+    color: var(--text-muted);
+  }
+  .journal-entry-dialog textarea {
+    min-height: 6rem;
+  }
+  .event-journal .event-card {
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    box-shadow: none;
+    border-radius: 0;
+    padding: var(--space-3) 0;
+  }
+  @media (max-width: 48rem) {
+    .app-content > .activity-page.ui-page,
+    .app-content > .activity-page.ui-page:has(#global-events-title) {
+      padding: 0 0 var(--space-16);
+    }
+    .activity-page .history-row {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-1);
+      border-left: 1px solid var(--border);
+      padding-left: var(--space-3);
+    }
+    .activity-page .history-content {
+      padding: 0;
+      border-left: 0;
+    }
+    .activity-page .history-content::before {
+      left: calc(var(--space-4) * -1);
+    }
+  }
 
-.activity-choice-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-1) var(--space-4);
-}
-.activity-choice-grid label {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  min-height: 44px;
-  font: var(--type-body);
-  cursor: pointer;
-}
-.activity-choice-grid input {
-  width: auto;
-  flex-shrink: 0;
-  margin: 0;
-}
-.activity-year-field,
-.activity-window-field {
-  max-width: 16rem;
-  margin: 0;
-}
-.activity-year-field > span {
-  color: var(--text-muted);
-  font: var(--type-small);
-}
-.activity-filter-fields {
-  display: grid;
-  gap: var(--space-4);
-}
-@media (max-width: 36rem) {
   .activity-choice-grid {
-    grid-template-columns: 1fr;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-1) var(--space-4);
   }
-}
+  .activity-choice-grid label {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    min-height: 44px;
+    font: var(--type-body);
+    cursor: pointer;
+  }
+  .activity-choice-grid input {
+    width: auto;
+    flex-shrink: 0;
+    margin: 0;
+  }
+  .activity-year-field,
+  .activity-window-field {
+    max-width: 16rem;
+    margin: 0;
+  }
+  .activity-year-field > span {
+    color: var(--text-muted);
+    font: var(--type-small);
+  }
+  .activity-filter-fields {
+    display: grid;
+    gap: var(--space-4);
+  }
+  @media (max-width: 36rem) {
+    .activity-choice-grid {
+      grid-template-columns: 1fr;
+    }
+  }
 
-/* Journal periods (M6): the first entry of each recorded period carries the period, in the
+  /* Journal periods (M6): the first entry of each recorded period carries the period, in the
    data face, with which part of the date was not recorded. */
-.event-timeline .event-item--period {
-  flex-wrap: wrap;
-}
-.event-timeline .event-period {
-  flex: 1 1 100%;
-  margin: var(--space-4) 0 var(--space-2);
-  padding-block-end: var(--space-1);
-  color: var(--text);
-  border-block-end: 1px solid var(--border-strong);
-  font: 500 0.75rem/1.3 var(--font-data);
-  letter-spacing: 0.02em;
-}
-.event-timeline .event-item--period:first-child .event-period {
-  margin-block-start: 0;
-}
+  .event-timeline .event-item--period {
+    flex-wrap: wrap;
+  }
+  .event-timeline .event-period {
+    flex: 1 1 100%;
+    margin: var(--space-4) 0 var(--space-2);
+    padding-block-end: var(--space-1);
+    color: var(--text);
+    border-block-end: 1px solid var(--border-strong);
+    font: 500 0.75rem/1.3 var(--font-data);
+    letter-spacing: 0.02em;
+  }
+  .event-timeline .event-item--period:first-child .event-period {
+    margin-block-start: 0;
+  }
 
-/* M8 final: History as a collection audit trail. A dense, ruled table at desktop: each
+  /* M8 final: History as a collection audit trail. A dense, ruled table at desktop: each
    fact is one row of When · Fact type · What happened · Record · Related · State. The
    row's existing elements are placed into columns (display: contents), so the markup,
    headings and links are unchanged. Phones fall back to two-line rows without overflow. */
-.activity-page .history-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-block-end: var(--space-3);
-}
-.activity-page .history-chips > button {
-  /* Same target as every control: 40px with a pointer, 44px for touch (M8 probe). */
-  min-block-size: var(--control-height);
-  padding: 0 var(--space-3);
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-small);
-  font: var(--type-small);
-  font-weight: 500;
-  cursor: pointer;
-}
-.activity-page .history-chips > button:hover {
-  background: var(--surface-hover);
-}
-.activity-page .history-chips > button[aria-pressed="true"] {
-  color: var(--primary);
-  background: var(--primary-subtle);
-  border-color: var(--primary);
-}
-/* Phones (QA F4): one scrolling row instead of three wrapped rows, so the first fact
-   stays near the top. Every chip remains in the row and in the tab order; a fade marks
-   each side that has more chips, and the thin scrollbar stays for pointer users. */
-@media (max-width: 48rem) {
   .activity-page .history-chips {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    overscroll-behavior-inline: contain;
-    scroll-padding-inline: var(--space-6);
-    scrollbar-width: thin;
-    /* Room for the 3px focus ring and its 3px offset, which overflow would clip. */
-    padding: 0.375rem;
-    margin-inline: -0.375rem;
-    --chip-fade: 2.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-block-end: var(--space-3);
   }
   .activity-page .history-chips > button {
-    flex: none;
-    min-block-size: var(--control-height-touch);
-    white-space: nowrap;
-  }
-  .activity-page .history-chips[data-overflow-end] {
-    mask-image: linear-gradient(
-      to right,
-      var(--mask-opaque) calc(100% - var(--chip-fade)),
-      transparent
-    );
-  }
-  .activity-page .history-chips[data-overflow-start] {
-    mask-image: linear-gradient(
-      to left,
-      var(--mask-opaque) calc(100% - var(--chip-fade)),
-      transparent
-    );
-  }
-  .activity-page .history-chips[data-overflow-start][data-overflow-end] {
-    mask-image: linear-gradient(
-      to right,
-      transparent,
-      var(--mask-opaque) var(--chip-fade),
-      var(--mask-opaque) calc(100% - var(--chip-fade)),
-      transparent
-    );
-  }
-}
-.activity-page .history-basis {
-  display: block;
-  color: var(--text-muted);
-  font: var(--type-label);
-  font-weight: 400;
-  letter-spacing: 0.02em;
-}
-.activity-page .history-columns {
-  display: none;
-}
-@media (min-width: 64.01rem) {
-  .activity-page .history-list {
-    padding: 0;
-    background: transparent;
-    border: 0;
-    border-radius: 0;
-  }
-  .activity-page .history-columns,
-  .activity-page .history-row {
-    display: grid;
-    grid-template-columns:
-      9.5rem 9.5rem minmax(0, 1.4fr) minmax(0, 1.1fr) minmax(0, 1.1fr)
-      5.5rem;
-    column-gap: var(--space-4);
-    align-items: start;
-  }
-  .activity-page .history-columns {
-    padding: var(--space-2) var(--space-2);
-    color: var(--text-muted);
-    border-block-end: 1px solid var(--text);
-    font: var(--type-label);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-  .activity-page .history-list > li:first-child .history-row,
-  .activity-page .history-row {
-    padding: var(--space-2);
-    border: 0;
-    border-block-end: 1px solid var(--border);
-    border-radius: 0;
-    background: transparent;
-    font: var(--type-small);
-  }
-  .activity-page .history-row:hover {
-    background: var(--surface-hover);
-  }
-  .activity-page .history-content,
-  .activity-page .history-row .activity-row-heading {
-    display: contents;
-  }
-  .activity-page .history-content::before {
-    display: none;
-  }
-  .activity-page .history-date {
-    grid-column: 1;
-    grid-row: 1 / span 3;
-    padding: 0;
-    font-family: var(--font-data);
-    font-size: 0.8125rem;
-  }
-  .activity-page .history-row .activity-row-heading > .ui-badge:first-child {
-    grid-column: 2;
-    grid-row: 1;
-    justify-self: start;
-    padding: 0;
-    color: var(--text-muted);
-    background: none;
-    border: 0;
+    /* Same target as every control: 40px with a pointer, 44px for touch (M8 probe). */
+    min-block-size: var(--control-height);
+    padding: 0 var(--space-3);
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-small);
     font: var(--type-small);
     font-weight: 500;
+    cursor: pointer;
   }
-  .activity-page .history-row .activity-row-heading > h3 {
-    grid-column: 3;
-    grid-row: 1;
+  .activity-page .history-chips > button:hover {
+    background: var(--surface-hover);
+  }
+  .activity-page .history-chips > button[aria-pressed="true"] {
+    color: var(--primary);
+    background: var(--primary-subtle);
+    border-color: var(--primary);
+  }
+  /* Phones (QA F4): one scrolling row instead of three wrapped rows, so the first fact
+   stays near the top. Every chip remains in the row and in the tab order; a fade marks
+   each side that has more chips, and the thin scrollbar stays for pointer users. */
+  @media (max-width: 48rem) {
+    .activity-page .history-chips {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      overscroll-behavior-inline: contain;
+      scroll-padding-inline: var(--space-6);
+      scrollbar-width: thin;
+      /* Room for the 3px focus ring and its 3px offset, which overflow would clip. */
+      padding: 0.375rem;
+      margin-inline: -0.375rem;
+      --chip-fade: 2.5rem;
+    }
+    .activity-page .history-chips > button {
+      flex: none;
+      min-block-size: var(--control-height-touch);
+      white-space: nowrap;
+    }
+    .activity-page .history-chips[data-overflow-end] {
+      mask-image: linear-gradient(
+        to right,
+        var(--mask-opaque) calc(100% - var(--chip-fade)),
+        transparent
+      );
+    }
+    .activity-page .history-chips[data-overflow-start] {
+      mask-image: linear-gradient(
+        to left,
+        var(--mask-opaque) calc(100% - var(--chip-fade)),
+        transparent
+      );
+    }
+    .activity-page .history-chips[data-overflow-start][data-overflow-end] {
+      mask-image: linear-gradient(
+        to right,
+        transparent,
+        var(--mask-opaque) var(--chip-fade),
+        var(--mask-opaque) calc(100% - var(--chip-fade)),
+        transparent
+      );
+    }
+  }
+  .activity-page .history-basis {
+    display: block;
+    color: var(--text-muted);
+    font: var(--type-label);
+    font-weight: 400;
+    letter-spacing: 0.02em;
+  }
+  .activity-page .history-columns {
+    display: none;
+  }
+  @media (min-width: 64.01rem) {
+    .activity-page .history-list {
+      padding: 0;
+      background: transparent;
+      border: 0;
+      border-radius: 0;
+    }
+    .activity-page .history-columns,
+    .activity-page .history-row {
+      display: grid;
+      grid-template-columns:
+        9.5rem 9.5rem minmax(0, 1.4fr) minmax(0, 1.1fr) minmax(0, 1.1fr)
+        5.5rem;
+      column-gap: var(--space-4);
+      align-items: start;
+    }
+    .activity-page .history-columns {
+      padding: var(--space-2) var(--space-2);
+      color: var(--text-muted);
+      border-block-end: 1px solid var(--text);
+      font: var(--type-label);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .activity-page .history-list > li:first-child .history-row,
+    .activity-page .history-row {
+      padding: var(--space-2);
+      border: 0;
+      border-block-end: 1px solid var(--border);
+      border-radius: 0;
+      background: transparent;
+      font: var(--type-small);
+    }
+    .activity-page .history-row:hover {
+      background: var(--surface-hover);
+    }
+    .activity-page .history-content,
+    .activity-page .history-row .activity-row-heading {
+      display: contents;
+    }
+    .activity-page .history-content::before {
+      display: none;
+    }
+    .activity-page .history-date {
+      grid-column: 1;
+      grid-row: 1 / span 3;
+      padding: 0;
+      font-family: var(--font-data);
+      font-size: 0.8125rem;
+    }
+    .activity-page .history-row .activity-row-heading > .ui-badge:first-child {
+      grid-column: 2;
+      grid-row: 1;
+      justify-self: start;
+      padding: 0;
+      color: var(--text-muted);
+      background: none;
+      border: 0;
+      font: var(--type-small);
+      font-weight: 500;
+    }
+    .activity-page .history-row .activity-row-heading > h3 {
+      grid-column: 3;
+      grid-row: 1;
+      margin: 0;
+      font: var(--type-strong);
+      font-size: 0.875rem;
+    }
+    .activity-page
+      .history-row
+      .activity-row-heading
+      > .ui-badge
+      + h3
+      + .ui-badge {
+      grid-column: 6;
+      grid-row: 1;
+      justify-self: start;
+    }
+    .activity-page .history-content > p {
+      grid-column: 3;
+      grid-row: 2;
+      margin: 0;
+      color: var(--text-muted);
+    }
+    .activity-page .history-primary {
+      grid-column: 4;
+      grid-row: 1;
+      overflow-wrap: anywhere;
+    }
+    .activity-page .history-subject {
+      grid-column: 4;
+      grid-row: 2;
+      margin: 0;
+    }
+    .activity-page .history-related {
+      grid-column: 5;
+      grid-row: 1 / span 3;
+      display: grid;
+      gap: 2px;
+      margin: 0;
+    }
+  }
+  @media (min-width: 64.01rem) {
+    .activity-page .history-row .history-subject {
+      display: block;
+      margin: 2px 0 0;
+      padding: 0;
+      line-height: 1.3;
+    }
+  }
+
+  .height-history {
+    display: grid;
+    gap: var(--space-2);
+    margin-block: var(--space-4);
+  }
+  .height-history figure {
+    margin: 0;
+    max-width: 30rem;
+  }
+  .height-history svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .height-history text {
+    fill: var(--text-muted);
+    font-size: 10px;
+  }
+  .height-axis {
+    stroke: var(--border);
+  }
+  .height-mark {
+    fill: var(--primary);
+    stroke: var(--primary);
+    stroke-width: 2;
+  }
+  .height-span {
+    stroke: var(--primary);
+    stroke-width: 4;
+    stroke-linecap: round;
+  }
+  .height-mark--approximate {
+    fill: var(--surface);
+    stroke-dasharray: 3 2;
+  }
+  .event-corrections {
+    color: var(--text-muted);
+    font-size: var(--type-small);
+  }
+  .event-corrections ol {
+    margin: var(--space-1) 0 0;
+    padding-left: var(--space-4);
+  }
+  /* PHENOLOGY-001: year-by-year seasonal strip; the stage list is the accessible record. */
+  .phenology {
+    display: grid;
+    gap: var(--space-2);
+    margin-block: var(--space-4);
+  }
+  .phenology-year {
+    display: grid;
+    gap: var(--space-2);
+    padding-block: var(--space-3);
+    border-top: 1px solid var(--border);
+  }
+  .phenology-year h6 {
     margin: 0;
     font: var(--type-strong);
-    font-size: 0.875rem;
   }
-  .activity-page
-    .history-row
-    .activity-row-heading
-    > .ui-badge
-    + h3
-    + .ui-badge {
-    grid-column: 6;
-    grid-row: 1;
-    justify-self: start;
-  }
-  .activity-page .history-content > p {
-    grid-column: 3;
-    grid-row: 2;
-    margin: 0;
-    color: var(--text-muted);
-  }
-  .activity-page .history-primary {
-    grid-column: 4;
-    grid-row: 1;
-    overflow-wrap: anywhere;
-  }
-  .activity-page .history-subject {
-    grid-column: 4;
-    grid-row: 2;
-    margin: 0;
-  }
-  .activity-page .history-related {
-    grid-column: 5;
-    grid-row: 1 / span 3;
+  .phenology-months {
     display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
     gap: 2px;
     margin: 0;
-  }
-}
-@media (min-width: 64.01rem) {
-  .activity-page .history-row .history-subject {
-    display: block;
-    margin: 2px 0 0;
     padding: 0;
-    line-height: 1.3;
+    list-style: none;
   }
-}
-
-.height-history {
-  display: grid;
-  gap: var(--space-2);
-  margin-block: var(--space-4);
-}
-.height-history figure {
-  margin: 0;
-  max-width: 30rem;
-}
-.height-history svg {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-.height-history text {
-  fill: var(--text-muted);
-  font-size: 10px;
-}
-.height-axis {
-  stroke: var(--border);
-}
-.height-mark {
-  fill: var(--primary);
-  stroke: var(--primary);
-  stroke-width: 2;
-}
-.height-span {
-  stroke: var(--primary);
-  stroke-width: 4;
-  stroke-linecap: round;
-}
-.height-mark--approximate {
-  fill: var(--surface);
-  stroke-dasharray: 3 2;
-}
-.event-corrections {
-  color: var(--text-muted);
-  font-size: var(--type-small);
-}
-.event-corrections ol {
-  margin: var(--space-1) 0 0;
-  padding-left: var(--space-4);
-}
-/* PHENOLOGY-001: year-by-year seasonal strip; the stage list is the accessible record. */
-.phenology {
-  display: grid;
-  gap: var(--space-2);
-  margin-block: var(--space-4);
-}
-.phenology-year {
-  display: grid;
-  gap: var(--space-2);
-  padding-block: var(--space-3);
-  border-top: 1px solid var(--border);
-}
-.phenology-year h6 {
-  margin: 0;
-  font: var(--type-strong);
-}
-.phenology-months {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.phenology-months li {
-  display: flex;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  justify-content: center;
-  gap: 2px;
-  min-height: 2.75rem;
-  padding: 2px;
-  border-radius: var(--radius-small);
-  background: var(--surface-subtle);
-}
-.phenology-month {
-  flex-basis: 100%;
-  color: var(--text-muted);
-  font: var(--type-label);
-  text-align: center;
-}
-.phenology-legend {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-2);
-  color: var(--text-muted);
-  font: var(--type-small);
-}
-.phenology-mark {
-  display: inline-block;
-  width: 0.625rem;
-  height: 0.625rem;
-  border: 2px solid var(--primary);
-  background: var(--primary);
-}
-/* Shape as well as colour distinguishes the family. */
-.phenology-mark--growth {
-  transform: rotate(45deg) scale(0.85);
-}
-.phenology-mark--flowering {
-  border-color: var(--warning);
-  background: var(--warning);
-  border-radius: 50%;
-}
-.phenology-mark--fruiting {
-  border-color: var(--danger);
-  background: var(--danger);
-}
-/* A month-only date is a bar across its month cell, never a dot on an invented day. */
-.phenology-months .phenology-mark--month {
-  width: 100%;
-  height: 0.375rem;
-  border-radius: 2px;
-  transform: none;
-}
-.phenology-mark--approximate {
-  background: var(--surface);
-  border-style: dashed;
-}
-.phenology-legend .phenology-mark--approximate {
-  border-color: var(--text-muted);
-}
-.phenology-stages {
-  display: grid;
-  gap: var(--space-1);
-  margin: 0;
-  padding-left: var(--space-4);
-}
-.phenology-stages button {
-  min-height: auto;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--primary);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
-.phenology-missing {
-  color: var(--text-muted);
-}
-.event-card:focus {
-  outline: var(--focus-ring-width) solid var(--focus-ring);
-  outline-offset: var(--focus-ring-offset);
-}
-@media (max-width: 30rem) {
-  /* Twelve month cells on a phone: keep labels inside their cell. */
+  .phenology-months li {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    justify-content: center;
+    gap: 2px;
+    min-height: 2.75rem;
+    padding: 2px;
+    border-radius: var(--radius-small);
+    background: var(--surface-subtle);
+  }
   .phenology-month {
-    font-size: 0.625rem;
-    letter-spacing: -0.02em;
+    flex-basis: 100%;
+    color: var(--text-muted);
+    font: var(--type-label);
+    text-align: center;
   }
-  /* WCAG 2.5.8: at least 24px touch height for the date links on phones. */
+  .phenology-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    color: var(--text-muted);
+    font: var(--type-small);
+  }
+  .phenology-mark {
+    display: inline-block;
+    width: 0.625rem;
+    height: 0.625rem;
+    border: 2px solid var(--primary);
+    background: var(--primary);
+  }
+  /* Shape as well as colour distinguishes the family. */
+  .phenology-mark--growth {
+    transform: rotate(45deg) scale(0.85);
+  }
+  .phenology-mark--flowering {
+    border-color: var(--warning);
+    background: var(--warning);
+    border-radius: 50%;
+  }
+  .phenology-mark--fruiting {
+    border-color: var(--danger);
+    background: var(--danger);
+  }
+  /* A month-only date is a bar across its month cell, never a dot on an invented day. */
+  .phenology-months .phenology-mark--month {
+    width: 100%;
+    height: 0.375rem;
+    border-radius: 2px;
+    transform: none;
+  }
+  .phenology-mark--approximate {
+    background: var(--surface);
+    border-style: dashed;
+  }
+  .phenology-legend .phenology-mark--approximate {
+    border-color: var(--text-muted);
+  }
+  .phenology-stages {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding-left: var(--space-4);
+  }
   .phenology-stages button {
-    min-height: 1.5rem;
-    padding-block: 0.125rem;
+    min-height: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--primary);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
   }
-}
+  .phenology-missing {
+    color: var(--text-muted);
+  }
+  .event-card:focus {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: var(--focus-ring-offset);
+  }
+  @media (max-width: 30rem) {
+    /* Twelve month cells on a phone: keep labels inside their cell. */
+    .phenology-month {
+      font-size: 0.625rem;
+      letter-spacing: -0.02em;
+    }
+    /* WCAG 2.5.8: at least 24px touch height for the date links on phones. */
+    .phenology-stages button {
+      min-height: 1.5rem;
+      padding-block: 0.125rem;
+    }
+  }
 
-/* Occurrence date choice: three radios that wrap, each a full-height target. */
-.occurrence-date-choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-4);
-}
-.occurrence-date-choices .checkbox-label {
-  min-height: var(--control-height);
-}
-/* The date parts sit under "Another date": a field label, not a second dialog heading. */
-.occurrence-date-choice .partial-date legend {
-  font: var(--type-strong);
+  /* Occurrence date choice: three radios that wrap, each a full-height target. */
+  .occurrence-date-choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-4);
+  }
+  .occurrence-date-choices .checkbox-label {
+    min-height: var(--control-height);
+  }
+  /* The date parts sit under "Another date": a field label, not a second dialog heading. */
+  .occurrence-date-choice .partial-date legend {
+    font: var(--type-strong);
+  }
 }

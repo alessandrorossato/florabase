@@ -4432,9 +4432,11 @@ test("UI-POLISH-008: Plant Actions menu puts Delete last after separator and ?ta
     await screen.findByRole("heading", { name: "Avocado #1" }),
   ).toBeVisible();
   expect(activityTab()).toHaveAttribute("aria-selected", "true");
+  expect(document.querySelector(".record-header")).toBeInTheDocument();
   expect(
     document.querySelector(".record-header--collapsed"),
-  ).toBeInTheDocument();
+  ).not.toBeInTheDocument();
+  expect(document.querySelector(".record-stats")).not.toBeInTheDocument();
 
   const pushSpy = vi.spyOn(window.history, "pushState");
   const replaceSpy = vi.spyOn(window.history, "replaceState");

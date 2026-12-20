@@ -1,5 +1,5 @@
-import { PageHeader } from "../components/ReferenceUI";
-import { Page } from "../components/WorkspaceUI";
+import { PageFrame } from "../components/PageFrame";
+
 import "./settings.css";
 import { AppearanceSettings } from "../appearance/AppearanceSettings";
 import { getT } from "../i18n";
@@ -13,8 +13,11 @@ const t = getT(settingsCatalog);
  */
 export function SettingsScreen() {
   return (
-    <Page className="settings-workspace" titleId="settings-heading">
-      <PageHeader
+    <section
+      className="workspace ui-page settings-workspace"
+      aria-labelledby="settings-heading"
+    >
+      <PageFrame
         title={t("settingsScreen.theme")}
         titleId="settings-heading"
         eyebrow={t("settingsScreen.settings")}
@@ -23,6 +26,6 @@ export function SettingsScreen() {
       <div className="settings-content">
         <AppearanceSettings />
       </div>
-    </Page>
+    </section>
   );
 }

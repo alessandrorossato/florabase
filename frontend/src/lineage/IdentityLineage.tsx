@@ -1,3 +1,4 @@
+import { PageFrame } from "../components/PageFrame";
 import { FullscreenStage } from "../components/FullscreenStage";
 import { useCallback, useEffect, useId, useState } from "react";
 
@@ -6,7 +7,7 @@ import { useAuth } from "../auth/context";
 import { InfoDisclosure } from "../components/ContextualHelp";
 import { DetailEmptyState } from "../components/DetailEmptyState";
 import { Breadcrumbs } from "../components/Breadcrumbs";
-import { PageHeader } from "../components/ReferenceUI";
+
 import { LifecycleStatus } from "../components/WorkspaceUI";
 import { OriginNote } from "./AncestryExplorer";
 import {
@@ -163,7 +164,7 @@ export function IdentityLineage({ identityId }: { identityId: string }) {
   if (state.status !== "ready")
     return (
       <section className="ancestry-explorer" aria-labelledby={titleId}>
-        <PageHeader
+        <PageFrame
           eyebrow={t("identityLineage.explore")}
           title={t("identityLineage.identityLineage")}
           titleId={titleId}
@@ -201,7 +202,7 @@ export function IdentityLineage({ identityId }: { identityId: string }) {
           { label: identity.display_label },
         ]}
       />
-      <PageHeader
+      <PageFrame
         eyebrow=""
         title={identity.display_label}
         titleId={titleId}

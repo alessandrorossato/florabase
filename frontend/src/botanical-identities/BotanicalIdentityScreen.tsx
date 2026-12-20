@@ -1,3 +1,4 @@
+import { PageFrame } from "../components/PageFrame";
 import { RecordNotFound } from "../components/RecordNotFound";
 import {
   useCallback,
@@ -62,9 +63,8 @@ import {
 import {
   FactsList,
   NotRecordedInline,
-  RecordHeader,
+  RecordFrame,
   RecordTable,
-  RecordTabs,
   type RecordStatItem,
 } from "../components/detail";
 import { BotanicalNativeRangeManager } from "../botanical-profiles/BotanicalNativeRangeManager";
@@ -77,7 +77,7 @@ import {
   getIdentityCollection,
   type BotanicalIdentityCollectionResponse,
 } from "../collection/api";
-import { DetailLoading, DetailPage } from "../components/CollectionUI";
+import { DetailLoading } from "../components/CollectionUI";
 import { LifecycleStatus } from "../components/WorkspaceUI";
 import { FieldHelp } from "../components/ContextualHelp";
 import {
@@ -85,7 +85,6 @@ import {
   FormActions,
   FormSection,
   OverflowMenu,
-  PageHeader,
 } from "../components/ReferenceUI";
 import { useCreationDisclosure } from "../components/useCreationDisclosure";
 import { EventFeed } from "../events/EventFeed";
@@ -685,6 +684,7 @@ function IdentityDetails({
 
   const headerPrimaryAction = hasActiveSeed ? (
     <button
+      className="button--primary"
       type="button"
       onClick={() => {
         setSourceAction("sowing");
@@ -805,10 +805,9 @@ function IdentityDetails({
     : [];
 
   return (
-    <DetailPage
-      as="section"
+    <section
       aria-labelledby="identity-summary-title"
-      className={`identity-detail-stack record-detail-shell${editing ? " identity-detail-stack--editing" : ""}`}
+      className={`collection-detail ui-detail-page identity-detail-stack record-detail-shell${editing ? " identity-detail-stack--editing" : ""}`}
     >
       {sourceAction && (
         <IdentitySourceAction
@@ -841,7 +840,7 @@ function IdentityDetails({
         inert={editing}
         aria-hidden={editing || undefined}
       >
-        <RecordHeader
+        <RecordFrame
           breadcrumbs={[
             {
               label: t("botanicalIdentityScreen.explore"),
@@ -908,7 +907,6 @@ function IdentityDetails({
           title={<IdentityName identity={identity} />}
           titleId="identity-summary-title"
           headingRef={titleRef}
-          collapsed={tab !== "overview"}
           thumbnail={
             <a
               className="identity-header-visual"
@@ -998,6 +996,36 @@ function IdentityDetails({
             },
           }}
           stats={headerStats}
+          tabs={[
+            {
+              id: "overview" as const,
+              label: t("botanicalIdentityScreen.tabOverview"),
+            },
+            {
+              id: "collection" as const,
+              label: t("botanicalIdentityScreen.tabCollection"),
+              count: collectionTotal,
+            },
+            {
+              id: "reference" as const,
+              label: t("botanicalIdentityScreen.tabReference"),
+            },
+            {
+              id: "maps" as const,
+              label: t("botanicalIdentityScreen.tabMaps"),
+            },
+            {
+              id: "photos" as const,
+              label: t("botanicalIdentityScreen.tabPhotos"),
+            },
+            {
+              id: "activity" as const,
+              label: t("botanicalIdentityScreen.tabActivity"),
+              count: counts?.events.length,
+            },
+          ]}
+          activeTab={tab}
+          onSelectTab={selectTab}
         />
         <div className="identity-detail-main">
           {identity.merged_into_id && (
@@ -1021,38 +1049,6 @@ function IdentityDetails({
               {mutationError}
             </div>
           )}
-          <RecordTabs
-            tabs={[
-              {
-                id: "overview" as const,
-                label: t("botanicalIdentityScreen.tabOverview"),
-              },
-              {
-                id: "collection" as const,
-                label: t("botanicalIdentityScreen.tabCollection"),
-                count: collectionTotal,
-              },
-              {
-                id: "reference" as const,
-                label: t("botanicalIdentityScreen.tabReference"),
-              },
-              {
-                id: "maps" as const,
-                label: t("botanicalIdentityScreen.tabMaps"),
-              },
-              {
-                id: "photos" as const,
-                label: t("botanicalIdentityScreen.tabPhotos"),
-              },
-              {
-                id: "activity" as const,
-                label: t("botanicalIdentityScreen.tabActivity"),
-                count: counts?.events.length,
-              },
-            ]}
-            activeTab={tab}
-            onSelect={selectTab}
-          />
           <>
             {["overview", "collection", "photos", "activity"].includes(tab) &&
               collection.status === "loading" && (
@@ -2103,7 +2099,7 @@ function IdentityDetails({
         />
       )}
       {unsavedGuard.dialog}
-    </DetailPage>
+    </section>
   );
 }
 
@@ -2535,6 +2531,7 @@ export function BotanicalIdentityScreen({
               {t("botanicalIdentityScreen.florabaseCouldNotLoadThisBotanical")}
             </p>
             <button
+              type="button"
               onClick={() => {
                 setDirectory({ status: "loading" });
                 setFallbackDetail(null);
@@ -2587,7 +2584,7 @@ export function BotanicalIdentityScreen({
       aria-labelledby="botanical-identities-title"
       className="workspace identity-reference-page"
     >
-      <PageHeader
+      <PageFrame
         title={t("botanicalIdentityScreen.botanicalIdentities")}
         titleId="botanical-identities-title"
         eyebrow={t("botanicalIdentityScreen.explore")}
@@ -3063,6 +3060,7 @@ export function BotanicalIdentityScreen({
                       </p>
                       {createState.existingId && (
                         <button
+                          className="button--primary"
                           type="button"
                           onClick={() => {
                             const existingId = createState.existingId;

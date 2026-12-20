@@ -5,25 +5,6 @@ import { componentsCatalog } from "../i18n/catalogs/components";
 import { ErrorReference } from "../shell/ServerErrorNotice";
 const t = getT(componentsCatalog);
 
-/** UI Foundation v0.1. PageHeader remains in ReferenceUI for existing consumers. */
-export function Page({
-  titleId,
-  children,
-  className = "",
-}: {
-  titleId: string;
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <section
-      aria-labelledby={titleId}
-      className={`workspace ui-page ${className}`}
-    >
-      {children}
-    </section>
-  );
-}
 export function SectionHeader({
   id,
   title,
@@ -173,7 +154,7 @@ export function EmptyState({
             <a
               className={
                 variant === "primary"
-                  ? "button-link"
+                  ? "button-link button--primary"
                   : "button-link button--secondary"
               }
               href={action.href}
@@ -185,7 +166,7 @@ export function EmptyState({
             <button
               type="button"
               className={
-                variant === "primary" ? undefined : "button--secondary"
+                variant === "primary" ? "button--primary" : "button--secondary"
               }
               disabled={action.disabled}
               onClick={action.onClick}

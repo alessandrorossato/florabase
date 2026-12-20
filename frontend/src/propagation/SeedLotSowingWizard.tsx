@@ -461,6 +461,7 @@ export function SeedLotSowingWizard({ seedLotId }: { seedLotId: string }) {
               })}
               submit={
                 <button
+                  className="button--primary"
                   type="button"
                   onClick={(event) => {
                     continueToUsage(event.currentTarget.form);

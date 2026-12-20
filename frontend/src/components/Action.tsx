@@ -15,11 +15,15 @@ export function ActionButton({
   className = "",
   ...props
 }: ComponentPropsWithRef<"button"> & ActionStyle) {
+  const variantClass =
+    !variant || variant === "primary"
+      ? "button--primary"
+      : `button--${variant}`;
   return (
     <button
       type="button"
       {...props}
-      className={`control-action${variant && variant !== "primary" ? ` button--${variant}` : ""} ${className}`.trim()}
+      className={`control-action ${variantClass} ${className}`.trim()}
     >
       {icon && <Icon name={icon} />}
       <span>{children}</span>
@@ -38,9 +42,9 @@ export function ActionLink({
   variant?: "primary" | "secondary" | "quiet" | "danger";
 }) {
   const needsButtonLink =
-    Boolean(variant) || /\bbutton--(secondary|quiet|danger)\b/.test(className);
-  const variantClass =
-    variant && variant !== "primary" ? `button--${variant}` : "";
+    Boolean(variant) ||
+    /\bbutton--(primary|secondary|quiet|danger)\b/.test(className);
+  const variantClass = variant ? `button--${variant}` : "";
   const classes = [
     "control-action",
     needsButtonLink && !/\bbutton-link\b/.test(className) ? "button-link" : "",

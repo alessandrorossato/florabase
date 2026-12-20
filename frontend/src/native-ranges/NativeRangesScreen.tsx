@@ -1,4 +1,6 @@
-import { GeographyHeader } from "../geography/GeographyHeader";
+import "../geography/geography.css";
+import { PageFrame } from "../components/PageFrame";
+import { geographyPageMeta } from "../geography/routes";
 import { ActionLink, ActionButton } from "../components/Action";
 import {
   DirectoryFilterSelect,
@@ -1027,8 +1029,9 @@ export function NativeRangesScreen() {
       className="workspace native-ranges"
       aria-labelledby="geography-native-ranges-title"
     >
-      <GeographyHeader
-        view="native-ranges"
+      <PageFrame
+        {...geographyPageMeta("native-ranges")}
+        directory
         description={t(
           "nativeRangesScreen.structuredBotanicalRangesDistinctFrom",
         )}
@@ -1189,7 +1192,9 @@ export function NativeRangesScreen() {
           <button
             type="button"
             aria-pressed={mode === "overview"}
-            className={mode === "overview" ? "" : "button--secondary"}
+            className={
+              mode === "overview" ? "button--primary" : "button--secondary"
+            }
             onClick={() => {
               view.update("mode", "overview");
             }}
@@ -1200,7 +1205,9 @@ export function NativeRangesScreen() {
             ref={speciesMode}
             type="button"
             aria-pressed={mode === "species"}
-            className={mode === "species" ? "" : "button--secondary"}
+            className={
+              mode === "species" ? "button--primary" : "button--secondary"
+            }
             onClick={() => {
               view.update("mode", "species");
             }}
@@ -1279,6 +1286,7 @@ export function NativeRangesScreen() {
                 {t("nativeRangesScreen.chooseARepresentedBotanicalIdentity")}
               </p>
               <button
+                className="button--primary"
                 type="button"
                 onClick={() => {
                   choose();

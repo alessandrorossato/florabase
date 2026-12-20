@@ -18,6 +18,16 @@ to know.
 
 ### Changed
 
+- **Consistent pages and record headers (`UI-FOUNDATIONS-001`):** every directory and every record
+  page now uses one shared page header and one record frame, so titles, breadcrumbs, tabs and the
+  Actions menu sit in the same place everywhere and the record header keeps its height when you
+  switch tabs. Main actions are explicitly highlighted, other buttons are neutral, botanical names
+  look the same on every page, and the styles follow a fixed cascade order. No migration.
+- **Dependency refresh (Dependabot #293-#296 and #298):** the frontend build image moves to Node
+  24.24.0 (a Node security release), mypy to 2.5.0, `actions/attest-build-provenance` to v4.2.2,
+  the Android Gradle wrapper to 9.9.4 and the mobile TypeScript to 6.0.3. The frontend runtime
+  stays on stable nginx 1.30.9; the mainline 1.31 line is ignored until nginx 1.32 stable. No
+  migration and no operator-visible behaviour change is expected.
 - **Taxonomy links stay valid (`TAXONOMY-005`):** a confirmed World Flora Online link asks for a new
   review only when the scientific or cultivar name changes, no longer after editing common names or
   other details. Links that were outdated for a harmless reason are repaired automatically, and
@@ -40,6 +50,9 @@ to know.
   cookie writes/media capture on Android, and is not a claim that Florabase was exploitable. Node
   stays 24.19.0; no migration is required and no operator-visible behavior change is expected.
   Evaluated Node 26 and mobile TypeScript 7 proposals were not applied.
+- **PostgreSQL image `18.6-alpine-florabase.9`:** Alpine withdrew the `krb5-libs` package version
+  pinned in `.8`, so the image is rebuilt with `krb5-libs` `1.22.5-r0`. Same PostgreSQL 18.6 and
+  data layout; it is pulled with the release, without dump or restore.
 
 ## v0.1.0-beta.14 — 2026-12-19
 

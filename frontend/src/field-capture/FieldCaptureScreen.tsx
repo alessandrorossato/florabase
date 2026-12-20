@@ -1,3 +1,4 @@
+import { PageFrame } from "../components/PageFrame";
 import {
   useCallback,
   useEffect,
@@ -19,8 +20,8 @@ import {
   type BotanicalIdentityResponse,
 } from "../botanical-identities/api";
 import { FieldLabel } from "../components/FieldLabel";
-import { PageHeader } from "../components/ReferenceUI";
-import { ErrorState, LoadingState, Page } from "../components/WorkspaceUI";
+
+import { ErrorState, LoadingState } from "../components/WorkspaceUI";
 import { getT } from "../i18n";
 import { fieldCaptureCatalog } from "../i18n/catalogs/fieldCapture";
 import {
@@ -1505,8 +1506,11 @@ export function FieldCaptureScreen({
 
   if (!hasFieldCapture) {
     return (
-      <Page titleId={ids.title} className="field-capture-page">
-        <PageHeader
+      <section
+        aria-labelledby={ids.title}
+        className="workspace ui-page field-capture-page"
+      >
+        <PageFrame
           titleId={ids.title}
           eyebrow={t("fieldCaptureScreen.collection")}
           title={t("fieldCaptureScreen.fieldCapture")}
@@ -1523,14 +1527,17 @@ export function FieldCaptureScreen({
             </a>
           </div>
         </section>
-      </Page>
+      </section>
     );
   }
 
   if (draftId && !hasFieldCaptureDrafts) {
     return (
-      <Page titleId={ids.title} className="field-capture-page">
-        <PageHeader
+      <section
+        aria-labelledby={ids.title}
+        className="workspace ui-page field-capture-page"
+      >
+        <PageFrame
           titleId={ids.title}
           eyebrow={t("fieldCaptureScreen.collection")}
           title={t("fieldCaptureDrafts.title")}
@@ -1550,13 +1557,16 @@ export function FieldCaptureScreen({
             </a>
           </div>
         </section>
-      </Page>
+      </section>
     );
   }
 
   return (
-    <Page titleId={ids.title} className="field-capture-page">
-      <PageHeader
+    <section
+      aria-labelledby={ids.title}
+      className="workspace ui-page field-capture-page"
+    >
+      <PageFrame
         titleId={ids.title}
         eyebrow={t("fieldCaptureScreen.collection")}
         title={t("fieldCaptureScreen.fieldCapture")}
@@ -2361,6 +2371,6 @@ export function FieldCaptureScreen({
           </div>
         </form>
       )}
-    </Page>
+    </section>
   );
 }

@@ -946,7 +946,7 @@ export function PotOnDialog({
             </p>
           )}
           <div className="actions">
-            <button type="button" onClick={onClose}>
+            <button className="button--primary" type="button" onClick={onClose}>
               {t("potOnDialog.done")}
             </button>
           </div>
@@ -1043,6 +1043,7 @@ export function PotOnDialog({
               </button>
             ) : (
               <button
+                className="button--primary"
                 type="button"
                 disabled={pending}
                 onClick={() => {

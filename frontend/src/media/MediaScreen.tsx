@@ -1,3 +1,5 @@
+import { RecordFrame } from "../components/detail";
+import { PageFrame } from "../components/PageFrame";
 import "./media.css";
 import { ActionButton } from "../components/Action";
 import { FieldLabel } from "../components/FieldLabel";
@@ -31,11 +33,6 @@ import { RecordNotFound } from "../components/RecordNotFound";
 import { isPlainLinkClick } from "../components/recordNavigation";
 import { useEditRoute } from "../components/useEditRoute";
 import { componentsCatalog } from "../i18n/catalogs/components";
-import {
-  Breadcrumbs,
-  DetailHeader,
-  WorkspaceIntro,
-} from "../components/CollectionUI";
 import { DirectorySearch } from "../components/ReferenceUI";
 import { PhotoDialog } from "../photos/PhotosSection";
 import { clearPrimaryPhoto, setPrimaryPhoto } from "../photos/api";
@@ -558,21 +555,14 @@ export function MediaScreen({
       }}
     >
       {initialId ? (
-        <>
-          <Breadcrumbs
-            items={[
-              { label: t("mediaScreen.media"), href: directoryHash },
-              { label: detail ? title(detail) : t("mediaScreen.mediaDetail") },
-            ]}
-          />
-          {!detail && !missing && (
-            <h1 id={headingId} className="sr-only">
-              {t("mediaScreen.mediaDetail")}
-            </h1>
-          )}
-        </>
+        !detail &&
+        !missing && (
+          <h1 id={headingId} className="sr-only">
+            {t("mediaScreen.mediaDetail")}
+          </h1>
+        )
       ) : (
-        <WorkspaceIntro
+        <PageFrame
           eyebrow={t("mediaScreen.explore")}
           title={t("mediaScreen.media")}
           titleId={headingId}
@@ -622,6 +612,7 @@ export function MediaScreen({
               }
               actions={
                 <button
+                  className="button--primary"
                   type="button"
                   onClick={() => {
                     setEditor("new");
@@ -785,13 +776,17 @@ export function MediaScreen({
             !error && <p role="status">{t("mediaScreen.loadingMediaDetail")}</p>
           )
         ) : (
-          <article className="media-detail" key={detail.id}>
-            <DetailHeader
+          <article className="media-detail record-detail-shell" key={detail.id}>
+            <RecordFrame
+              breadcrumbs={[
+                { label: t("mediaScreen.media"), href: directoryHash },
+                { label: title(detail) },
+              ]}
               headingRef={detailHeading}
               titleId={headingId}
-              eyebrow={t("mediaScreen.mediaAsset")}
+              kindLabel={t("mediaScreen.mediaAsset")}
               title={title(detail)}
-              secondary={
+              subtitle={
                 <span className="media-status-badge">
                   {detail.kind === "local"
                     ? t("mediaScreen.localImage")
@@ -805,13 +800,13 @@ export function MediaScreen({
                 edit.open(`${mediaDetailHash(detail.id)}?tab=edit`);
               }}
               editLabel={t("mediaScreen.editMediaDetails")}
-              primaryActions={
+              primaryAction={
                 <button
                   type="button"
                   className={
                     detail.kind === "external" && !detail.content_url
                       ? "button--secondary"
-                      : undefined
+                      : "button--primary"
                   }
                   disabled={detail.deletion_pending}
                   onClick={() => {
@@ -1246,7 +1241,7 @@ export function MediaScreen({
               </p>
             )}
             <div className="actions">
-              <button disabled={pending}>
+              <button type="submit" disabled={pending}>
                 {t("mediaScreen.saveLinkDetails")}
               </button>
               <button

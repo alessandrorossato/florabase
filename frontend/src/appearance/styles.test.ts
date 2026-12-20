@@ -3,7 +3,10 @@ import path from "node:path";
 import { expect, test } from "vitest";
 
 const tokens = readFileSync("src/styles/tokens.css", "utf8");
-const css = readFileSync("src/styles.css", "utf8");
+const allCss = walkCssFiles("src")
+  .filter((file) => file.split(path.sep).join("/") !== "src/styles/tokens.css")
+  .map((file) => readFileSync(file, "utf8"))
+  .join("\n");
 const index = readFileSync("index.html", "utf8");
 
 test("every palette has two complete semantic sets without changing geometry or type", () => {
@@ -74,8 +77,8 @@ test("screen palettes cannot change paper, QR geometry, original images or provi
     /:root\[data-palette="[^"]+"\][^{]*\{[^}]*\}/g,
   ) ?? [])
     expect(block).not.toContain("--occurrence-density");
-  expect(css).not.toMatch(/occurrence-density[^{]*\{[^}]*#[0-9a-f]{3,6}/i);
-  expect(css).not.toMatch(/filter:\s*(?:invert|hue-rotate)/);
+  expect(allCss).not.toMatch(/occurrence-density[^{]*\{[^}]*#[0-9a-f]{3,6}/i);
+  expect(allCss).not.toMatch(/filter:\s*(?:invert|hue-rotate)/);
 });
 
 function contrast(first: string, second: string) {
@@ -256,7 +259,7 @@ test("Field Ledger fonts are bundled same-origin with shipped OFL licences", () 
       "SIL OPEN FONT LICENSE Version 1.1",
     );
   }
-  expect(tokens + css + index).not.toMatch(
+  expect(tokens + allCss + index).not.toMatch(
     /fonts\.(?:googleapis|gstatic)\.com|@import\s+url\(\s*["']?https?:/,
   );
 });
@@ -274,7 +277,7 @@ test("directory CSS releases 200%-zoom and mobile scroll clamps while wrapping f
 
   // F-01 & F-03: mobile and short zoomed viewports release directory container clamps cleanly
   const responsiveReleaseMatch = workspaceCss.match(
-    /@media\s*\(max-width:\s*48rem\),\s*\(max-height:\s*30rem\)\s*\{[\s\S]*?\n\}/g,
+    /@media\s*\(max-width:\s*48rem\),\s*\(max-height:\s*30rem\)\s*\{[\s\S]*?\n\s{0,2}\}/g,
   );
   expect(responsiveReleaseMatch).not.toBeNull();
   const responsiveRule = (responsiveReleaseMatch ?? []).join("\n");
@@ -304,7 +307,7 @@ test("directory CSS releases 200%-zoom and mobile scroll clamps while wrapping f
 
   // F-05: botanical identity detail tabs reset negative horizontal margins on narrow viewports
   expect(identityCss).toMatch(
-    /@media\s*\(max-width:\s*40rem\)\s*\{[\s\S]*\.identity-reference-page\s+\.identity-detail-tabs\s*\{[\s\S]*margin-inline:\s*0;[\s\S]*\.identity-reference-page\s+\.identity-detail-tabs\s+\.detail-tabs\s*\{[\s\S]*margin-inline:\s*0;[\s\S]*padding-inline:\s*0;/,
+    /@media\s*\(max-width:\s*40rem\)\s*\{[\s\S]*\.identity-reference-page\s+\.identity-detail-tabs\s*\{[\s\S]*margin-inline:\s*0;/,
   );
 });
 
@@ -433,13 +436,9 @@ test("compact-width guardrails keep the named controls at the 44px touch target"
       "src/shell/server-error.css",
       [".error-reference button", ".server-error-notice__dismiss"],
     ],
-    ["src/components/detail/detail-redesign.css", [".activity-chip"]],
     [
-      "src/styles.css",
-      [
-        "#panel-collection > .detail-tabs .detail-tab",
-        "#panel-reference > .detail-tabs .detail-tab",
-      ],
+      "src/components/detail/detail-redesign.css",
+      [".activity-chip", ".record-tabs__tab"],
     ],
     [
       "src/taxonomy/explorer.css",
@@ -469,4 +468,13 @@ test("compact-width guardrails keep the named controls at the 44px touch target"
     for (const selector of selectors)
       expect(phone, `${file} must raise ${selector}`).toContain(selector);
   }
+});
+
+test("every disabled form control keeps an inactive background", () => {
+  const utilities = readFileSync("src/styles/utilities.css", "utf8");
+  const rule =
+    /:is\(\s*button:not\([^)]*\),\s*input,\s*select,\s*textarea\s*\):disabled\s*\{([^}]*)\}/.exec(
+      utilities,
+    );
+  expect(rule?.[1]).toContain("background: var(--surface-subtle)");
 });
