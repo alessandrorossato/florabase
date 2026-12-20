@@ -468,8 +468,21 @@ def test_retry_identity_source_and_dataset_rerun_unit(
         yield bg_db
 
     ran.clear()
+    submitted_online: list[tuple[Any, Any, tuple[str, ...]]] = []
+    monkeypatch.setattr(
+        enrichment_service, "runnable_online_source_keys", lambda _db, _id: ["gbif", "wikidata"]
+    )
+    monkeypatch.setattr(enrichment_service, "mark_sources_scheduled", lambda *_a, **_k: None)
+    monkeypatch.setattr(
+        enrichment_service,
+        "submit_online_sources_background",
+        lambda iid, act, *_a, scheduled_keys=(), **_k: submitted_online.append(
+            (iid, act, scheduled_keys)
+        ),
+    )
     processed = enrichment_service.rerun_unavailable_for_dataset(
         "wfo", fake_session_factory, wfo, wcvp
     )
     assert processed == 1
     assert ran == [(("local",), ("wfo",)), (("local",), ("wcvp",))]
+    assert submitted_online == [(ident_id, None, ("gbif", "wikidata"))]

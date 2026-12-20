@@ -1,4 +1,11 @@
-import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 
 import {
@@ -68,6 +75,11 @@ export function SourceReasonPopover({
     onClose: close,
     priority: 2,
   });
+
+  useEffect(() => {
+    if (!open || !host) return;
+    surfaceRef.current?.focus();
+  }, [open, host]);
 
   useLayoutEffect(() => {
     const trigger = triggerRef.current;
@@ -218,6 +230,7 @@ export function SourceReasonPopover({
             ref={surfaceRef}
             id={popoverId}
             role="dialog"
+            tabIndex={-1}
             aria-label={`${sourceName(sourceKey)}: ${meta.label}`}
             className="enrichment-popover"
             style={

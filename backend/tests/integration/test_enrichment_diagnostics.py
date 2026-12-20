@@ -157,7 +157,9 @@ def _mock_gbif_transport() -> httpx.MockTransport:
 @pytest.fixture
 def enrichment_env(
     tmp_path: Path, database_connection: Connection
-) -> Iterator[tuple[WfoSource, WcvpSource, enrichment_service.SessionFactory]]:
+) -> Iterator[
+    tuple[WfoSource, WcvpSource, enrichment_service.SessionFactory, httpx.AsyncBaseTransport]
+]:
     wfo, wcvp = _build_sources(tmp_path)
     transport = _mock_gbif_transport()
 
@@ -183,7 +185,7 @@ def enrichment_env(
     previous = {k: app.dependency_overrides.get(k) for k in overrides}
     app.dependency_overrides.update(overrides)
     try:
-        yield wfo, wcvp, bg_session
+        yield wfo, wcvp, bg_session, transport
     finally:
         enrichment_service.wait_for_online_worker_idle()
         for k, prev in previous.items():
@@ -202,12 +204,14 @@ def _auth_headers(authenticated_browser: tuple[str, str]) -> tuple[dict[str, str
 
 def test_abelmoschus_end_to_end_diagnose_split_save_and_link_without_recreation(
     authenticated_browser: tuple[str, str],
-    enrichment_env: tuple[WfoSource, WcvpSource, enrichment_service.SessionFactory],
+    enrichment_env: tuple[
+        WfoSource, WcvpSource, enrichment_service.SessionFactory, httpx.AsyncBaseTransport
+    ],
     database_connection: Connection,
 ) -> None:
     """User case: 'Abelmoschus esculentus L. \\'Okra Burgundy\\'' links after in-place split."""
     read, write = _auth_headers(authenticated_browser)
-    _wfo, _wcvp, _bg = enrichment_env
+    _wfo, _wcvp, _bg, _transport = enrichment_env
 
     status, _, _ = request(
         "PUT", "/api/v1/enrichment-sources/online", body={"enabled": True}, headers=write
@@ -299,12 +303,14 @@ def test_abelmoschus_end_to_end_diagnose_split_save_and_link_without_recreation(
 
 def test_retry_endpoint_and_manual_wfo_confirm_cascade(
     authenticated_browser: tuple[str, str],
-    enrichment_env: tuple[WfoSource, WcvpSource, enrichment_service.SessionFactory],
+    enrichment_env: tuple[
+        WfoSource, WcvpSource, enrichment_service.SessionFactory, httpx.AsyncBaseTransport
+    ],
     database_connection: Connection,
 ) -> None:
     """Q1: WFO retry and manual WFO confirm cascade WCVP + online; disabled/excluded -> 409."""
     read, write = _auth_headers(authenticated_browser)
-    wfo, _wcvp, _bg = enrichment_env
+    wfo, _wcvp, _bg, _transport = enrichment_env
 
     request("PUT", "/api/v1/enrichment-sources/online", body={"enabled": True}, headers=write)
 
@@ -402,12 +408,14 @@ def test_retry_endpoint_and_manual_wfo_confirm_cascade(
 
 def test_dataset_ready_auto_rerun_uses_system_actor_with_null_audit_user(
     authenticated_browser: tuple[str, str],
-    enrichment_env: tuple[WfoSource, WcvpSource, enrichment_service.SessionFactory],
+    enrichment_env: tuple[
+        WfoSource, WcvpSource, enrichment_service.SessionFactory, httpx.AsyncBaseTransport
+    ],
     database_connection: Connection,
 ) -> None:
-    """Q2: dataset-ready re-run uses actor=None (user_id=None) and skips excluded rows."""
+    """Q2: dataset-ready re-run uses actor=None (user_id=None), cascades online, skips excluded."""
     _read, write = _auth_headers(authenticated_browser)
-    wfo, wcvp, bg_session = enrichment_env
+    wfo, wcvp, bg_session, transport = enrichment_env
 
     # Disable wfo and wcvp during create so no profile application is written yet
     request("PUT", "/api/v1/enrichment-sources/wfo", body={"enabled": False}, headers=write)
@@ -428,9 +436,10 @@ def test_dataset_ready_auto_rerun_uses_system_actor_with_null_audit_user(
     id1 = UUID(str(c1["id"]))
     id2 = UUID(str(c2["id"]))
 
-    # Re-enable wfo and wcvp, then seed unavailable rows; exclude id2
+    # Re-enable wfo, wcvp, and online enrichment, then seed unavailable rows; exclude id2
     request("PUT", "/api/v1/enrichment-sources/wfo", body={"enabled": True}, headers=write)
     request("PUT", "/api/v1/enrichment-sources/wcvp", body={"enabled": True}, headers=write)
+    request("PUT", "/api/v1/enrichment-sources/online", body={"enabled": True}, headers=write)
 
     with Session(bind=database_connection, join_transaction_mode="create_savepoint") as session:
         for ident_id in (id1, id2):
@@ -441,17 +450,28 @@ def test_dataset_ready_auto_rerun_uses_system_actor_with_null_audit_user(
         state2.excluded = True
         session.commit()
 
-    processed = enrichment_service.rerun_unavailable_for_dataset("wfo", bg_session, wfo, wcvp)
+    processed = enrichment_service.rerun_unavailable_for_dataset(
+        "wfo",
+        bg_session,
+        wfo,
+        wcvp,
+        online_transport=transport,
+        request_delay_seconds=0.0,
+    )
     assert processed == 1
+    enrichment_service.wait_for_online_worker_idle()
 
     with Session(bind=database_connection, join_transaction_mode="create_savepoint") as session:
         s1_wfo = session.get(EnrichmentSourceState, (id1, "wfo"))
         s1_wcvp = session.get(EnrichmentSourceState, (id1, "wcvp"))
+        s1_gbif = session.get(EnrichmentSourceState, (id1, "gbif"))
         s2_wfo = session.get(EnrichmentSourceState, (id2, "wfo"))
         assert s1_wfo is not None
         assert s1_wfo.status == "linked"
         assert s1_wcvp is not None
         assert s1_wcvp.status == "linked"
+        assert s1_gbif is not None
+        assert s1_gbif.status == "linked"
         assert s2_wfo is not None
         assert s2_wfo.status == "unavailable"
         # Verify BotanicalProfileFieldApplication was written with NULL applied_by_user_id (Q2)

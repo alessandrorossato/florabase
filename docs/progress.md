@@ -15,7 +15,10 @@
   `ReferenceSetupCoordinator` using a system actor (`user_id=None`), automatic enrichment re-run on
   `PUT /botanical-identities/{id}` when `scientific_name`, `authorship`, or `cultivar_name` changes,
   name-only `WcvpLink` staleness (ignoring `updated_at` and `common_name`), `auto_refresh_safe_links`
-  before the source loop in `run_sources`, and cultivar species-anchor relaxation for WCVP. No
+  before the source loop in `run_sources`, and cultivar species-anchor relaxation for WCVP
+  (`_relaxed_wcvp_candidate`, matching WFO's guards). Dataset-ready auto re-run schedules online
+  sources when the online switch is on, and runs only when `references_setup` is `AUTO` (manual
+  offline reference installs clear stale rows on the next restart or via Refresh/Retry). No
   migration; proposed release class `best-effort`.
 - Checks: `make api-check`, `make doc-links`, `make format-check`, `make lint`, `make typecheck`,
   backend unit tests (113 passed including reason-code completeness and name diagnosis), PostgreSQL

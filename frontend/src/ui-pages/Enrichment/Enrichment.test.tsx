@@ -897,4 +897,104 @@ describe("Enrichment page", () => {
       );
     });
   });
+
+  it("moves keyboard focus into the popover on Enter, reaches action via Tab, and restores focus on Escape", async () => {
+    const user = userEvent.setup();
+    const row = makeRow(
+      "01960000-0000-7000-8000-000000000101",
+      "Abelmoschus esculentus",
+      {
+        wfo: {
+          status: "linked",
+          excluded: false,
+          pending: false,
+          reason_code: null,
+          reason: null,
+          checked_at: "2026-12-20T09:00:00Z",
+        },
+        wcvp: {
+          status: "unavailable",
+          excluded: false,
+          pending: false,
+          reason_code: "preparing",
+          reason: null,
+          checked_at: "2026-12-20T09:00:00Z",
+        },
+        gbif: {
+          status: "never_checked",
+          excluded: false,
+          pending: false,
+          reason_code: null,
+          reason: null,
+          checked_at: null,
+        },
+        wikidata: {
+          status: "never_checked",
+          excluded: false,
+          pending: false,
+          reason_code: null,
+          reason: null,
+          checked_at: null,
+        },
+        wikipedia: {
+          status: "never_checked",
+          excluded: false,
+          pending: false,
+          reason_code: null,
+          reason: null,
+          checked_at: null,
+        },
+        commons: {
+          status: "never_checked",
+          excluded: false,
+          pending: false,
+          reason_code: null,
+          reason: null,
+          checked_at: null,
+        },
+      },
+    );
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = urlOf(input);
+      if (url.includes("/api/v1/enrichment-sources")) {
+        return Promise.resolve(jsonResponse(DEFAULT_SOURCES));
+      }
+      if (url.includes("/api/v1/enrichment/review")) {
+        return Promise.resolve(jsonResponse([], 200, { "X-Total-Count": "0" }));
+      }
+      return Promise.resolve(
+        jsonResponse([row], 200, { "X-Total-Count": "1" }),
+      );
+    });
+
+    await renderEnrichment();
+    const table = await screen.findByRole("table");
+    const chip = within(table).getByRole("button", {
+      name: /Kew WCVP: Not available/,
+    });
+    chip.focus();
+    await user.keyboard("{Enter}");
+
+    const dialog = await screen.findByRole("dialog", {
+      name: "Kew WCVP: Not available",
+    });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    // Tab moves through close button to the Retry now action button inside the dialog
+    const retryBtn = within(dialog).getByRole("button", { name: "Retry now" });
+    await user.tab();
+    if (document.activeElement !== retryBtn) {
+      await user.tab();
+    }
+    expect(document.activeElement).toBe(retryBtn);
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("dialog", { name: "Kew WCVP: Not available" }),
+      ).not.toBeInTheDocument();
+    });
+    expect(document.activeElement).toBe(chip);
+  });
 });

@@ -676,6 +676,21 @@ def rerun_unavailable_for_dataset(
                         and outcomes["wfo"].status == "linked"
                     ):
                         run_sources(bg_context, identity_id, kinds=("local",), only_keys=("wcvp",))
+                        runnable_online = runnable_online_source_keys(database, identity_id)
+                        if runnable_online:
+                            mark_sources_scheduled(database, identity_id, runnable_online)
+                            database.commit()
+                            submit_online_sources_background(
+                                identity_id,
+                                None,
+                                wfo,
+                                wcvp,
+                                settings=settings,
+                                online_transport=online_transport,
+                                request_delay_seconds=request_delay_seconds,
+                                session_factory=session_factory,
+                                scheduled_keys=tuple(runnable_online),
+                            )
                     processed += 1
                 except Exception:
                     database.rollback()
