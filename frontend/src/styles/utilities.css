@@ -10,7 +10,21 @@
     opacity: 1;
     color: var(--text-muted);
   }
-
+  :is(
+    button:not(
+      .record-tabs__tab,
+      .link-button,
+      .schedule-title,
+      .harvest-materials-link,
+      .wb-rail__record,
+      .wb-rail__link
+    ),
+    input,
+    select,
+    textarea
+  ):disabled {
+    background: var(--surface-subtle);
+  }
   .taxonomy-browser-tabs button:disabled,
   .wb-rail button:disabled {
     background: transparent;
