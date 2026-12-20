@@ -40,7 +40,20 @@ LIFECYCLE_LABEL = "io.florabase.workflow.lifecycle"
 DIGEST_LIFECYCLE = "stage-evidence-digest"
 DISPOSABLE_INTEGRATION = re.compile(r"florabase-integration-[0-9a-f]{12}")
 # Launch controls and shell bookkeeping never reach a stage command's behaviour.
-IGNORED_ENVIRONMENT = frozenset({"REUSE", "FRESH", "_", "OLDPWD", "PWD", "SHLVL"})
+# Scheduling knobs (VERIFY-PARALLEL-001) decide when a gate runs, never what it checks.
+IGNORED_ENVIRONMENT = frozenset(
+    {
+        "REUSE",
+        "FRESH",
+        "FULL_WAIT",
+        "FLORABASE_FULL_SLOTS",
+        "FLORABASE_LOCK_DIR",
+        "_",
+        "OLDPWD",
+        "PWD",
+        "SHLVL",
+    }
+)
 # Named volumes are mutable state, so each one is an input by content digest (before and after the
 # stage, and again at reuse). The one exception is the dependency install target, which also holds
 # tool caches: it is reinstalled from the bound lockfile, tied to the entrypoints that make it so.
@@ -320,7 +333,13 @@ def environment_digests(salt: str) -> dict[str, str]:
         if name in IGNORED_ENVIRONMENT:
             continue
         if name in {"MAKEFLAGS", "MFLAGS"}:
-            words = [w for w in value.split() if not re.match(r"(REUSE|FRESH)=", w)]
+            words = [
+                w
+                for w in value.split()
+                if not re.match(
+                    r"(REUSE|FRESH|FULL_WAIT|FLORABASE_FULL_SLOTS|FLORABASE_LOCK_DIR)=", w
+                )
+            ]
             value = " ".join(words[:-1] if words[-1:] == ["--"] else words)
         values[name] = hmac.new(
             bytes.fromhex(salt), f"{name}={value}".encode(), "sha256"

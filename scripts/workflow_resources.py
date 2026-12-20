@@ -13,6 +13,7 @@ import re
 import signal
 import subprocess
 import sys
+import time
 import uuid
 from collections.abc import Callable
 from contextlib import AbstractContextManager
@@ -51,9 +52,10 @@ class FileLock(AbstractContextManager["FileLock"]):
     The file's holder text is diagnostics only and is never used to decide ownership.
     """
 
-    def __init__(self, path: Path, purpose: str) -> None:
+    def __init__(self, path: Path, purpose: str, *, blocking: bool = False) -> None:
         self.path = path
         self.purpose = purpose
+        self.blocking = blocking
         self.handle: IO[str] | None = None
 
     def __enter__(self) -> FileLock:
@@ -67,10 +69,14 @@ class FileLock(AbstractContextManager["FileLock"]):
         except OSError as error:
             handle.seek(0)
             holder = handle.read().strip() or "another process"
-            handle.close()
-            raise ResourceError(
-                f"{self.purpose} is already running ({holder}); wait for it and retry"
-            ) from error
+            if not self.blocking:
+                handle.close()
+                raise ResourceError(
+                    f"{self.purpose} is already running ({holder}); wait for it and retry"
+                ) from error
+            # Short idempotent work (for example release tooling preparation) queues instead.
+            print(f"waiting: {self.purpose} is already running ({holder})", file=sys.stderr)
+            fcntl.flock(handle, fcntl.LOCK_EX)
         handle.truncate(0)
         identity = {
             "pid": os.getpid(),
@@ -100,6 +106,189 @@ def lock_root() -> Path:
 def machine_lock(name: str, purpose: str) -> FileLock:
     """Coordinate every checkout and clone of this user; Git metadata would miss separate clones."""
     return FileLock(lock_root() / f"{name}.lock", purpose)
+
+
+FULL_CAPACITY = "verification-full"
+FULL_SLOTS_ENV = "FLORABASE_FULL_SLOTS"
+FULL_WAIT_ENV = "FULL_WAIT"
+DEFAULT_FULL_SLOTS = 2
+MAX_FULL_SLOTS = 4
+
+
+def full_slots() -> int:
+    raw = os.environ.get(FULL_SLOTS_ENV, "").strip()
+    if not raw:
+        return DEFAULT_FULL_SLOTS
+    if not raw.isdigit() or not 1 <= int(raw) <= MAX_FULL_SLOTS:
+        raise ResourceError(f"{FULL_SLOTS_ENV} must be an integer from 1 to {MAX_FULL_SLOTS}")
+    return int(raw)
+
+
+def full_wait() -> bool:
+    return os.environ.get(FULL_WAIT_ENV, "").strip().lower() in {"1", "true", "yes"}
+
+
+def holder_alive(text: str) -> bool:
+    """Diagnostics only: a slot file left by a SIGKILLed holder keeps its text but not its lock."""
+    try:
+        pid = int(json.loads(text)["pid"])
+    except Exception:  # Unparseable diagnostics count as live.
+        return True
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:
+        return True
+    return True
+
+
+class CapacitySlot(AbstractContextManager["CapacitySlot"]):
+    """Counted machine capacity for heavy work (canonical FULL, UAT instance builds, DEV Golden).
+
+    ``<name>.lock`` is the gate: every slot holder takes it shared, and exclusive users (smokes,
+    and checkouts older than VERIFY-PARALLEL-001 that still call ``machine_lock(name)``) take it
+    exclusive. A slot holder then takes one of ``<name>.slot-<i>.lock`` exclusive, so at most
+    ``FLORABASE_FULL_SLOTS`` holders run together and an old-style holder still excludes everyone.
+    All are kernel flocks: released on any exit, including SIGKILL, and never inherited.
+    """
+
+    def __init__(
+        self,
+        name: str,
+        purpose: str,
+        *,
+        slots: int | None = None,
+        wait: bool | None = None,
+        poll_seconds: float = 10.0,
+        report_seconds: float = 60.0,
+        sleep: Callable[[float], None] | None = None,
+    ) -> None:
+        self.name = name
+        self.purpose = purpose
+        self.slots = full_slots() if slots is None else slots
+        self.wait = full_wait() if wait is None else wait
+        self.poll_seconds = poll_seconds
+        self.report_seconds = report_seconds
+        self.sleep = sleep
+        self.gate: IO[str] | None = None
+        self.slot: IO[str] | None = None
+        self.index: int | None = None
+        self.others = 0
+        self.exclusive = False
+
+    def slot_path(self, index: int) -> Path:
+        return lock_root() / f"{self.name}.slot-{index}.lock"
+
+    def holders(self) -> list[str]:
+        found: list[str] = []
+        paths = [lock_root() / f"{self.name}.lock"]
+        paths += [self.slot_path(i) for i in range(MAX_FULL_SLOTS)]
+        for path in paths:
+            try:
+                text = path.read_text(encoding="utf-8").strip()
+            except OSError:
+                continue
+            if text and holder_alive(text):
+                found.append(text)
+        return found
+
+    def try_acquire(self) -> bool:
+        root = lock_root()
+        try:
+            root.mkdir(parents=True, exist_ok=True)
+            gate = (root / f"{self.name}.lock").open("a+", encoding="utf-8")
+        except OSError as error:
+            raise ResourceError(f"cannot open lock {root / self.name}.lock: {error}") from error
+        try:
+            fcntl.flock(gate, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except OSError:
+            gate.close()
+            self.exclusive = True
+            return False
+        self.exclusive = False
+        busy = 0
+        for index in range(self.slots):
+            try:
+                handle = self.slot_path(index).open("a+", encoding="utf-8")
+            except OSError as error:
+                gate.close()
+                raise ResourceError(f"cannot open lock {self.slot_path(index)}: {error}") from error
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                handle.close()
+                busy += 1
+                continue
+            try:
+                handle.truncate(0)
+                identity = {
+                    "pid": os.getpid(),
+                    "purpose": self.purpose,
+                    "slot": f"{index + 1}/{self.slots}",
+                    "source": str(Path.cwd()),
+                    "started_at": datetime.now(UTC).isoformat(),
+                }
+                handle.write(json.dumps(identity, sort_keys=True))
+                handle.flush()
+            except BaseException:
+                handle.close()
+                gate.close()
+                raise
+            self.gate, self.slot, self.index = gate, handle, index
+            self.others = busy  # Busy lower slots: diagnostics only.
+            return True
+        gate.close()
+        return False
+
+    def refusal(self) -> str:
+        holders = "; ".join(self.holders()) or "another process"
+        busy = (
+            "heavy capacity is held exclusively"
+            if self.exclusive
+            else f"all {self.slots} heavy capacity slot(s) are busy"
+        )
+        return (
+            f"{self.purpose}: {busy} ({holders}); "
+            f"wait for one and retry, or rerun with {FULL_WAIT_ENV}=1 to queue"
+        )
+
+    def __enter__(self) -> CapacitySlot:
+        if self.try_acquire():
+            return self
+        if not self.wait:
+            raise ResourceError(self.refusal())
+        sleep = self.sleep or time.sleep
+        waited = 0.0
+        next_report = 0.0
+        while True:
+            if waited >= next_report:
+                print(f"waiting for a free slot: {self.refusal()}", file=sys.stderr, flush=True)
+                next_report += self.report_seconds
+            sleep(self.poll_seconds)
+            waited += self.poll_seconds
+            if self.try_acquire():
+                print(f"{self.purpose}: capacity slot acquired", file=sys.stderr, flush=True)
+                return self
+
+    def __exit__(self, *exception: object) -> None:
+        if self.slot:
+            self.slot.truncate(0)
+            self.slot.close()
+            self.slot = None
+        if self.gate:
+            self.gate.close()
+            self.gate = None
+
+
+def full_capacity(purpose: str, **options: Any) -> CapacitySlot:
+    """One counted slot of the machine-wide heavy capacity shared with canonical FULL."""
+    return CapacitySlot(FULL_CAPACITY, purpose, **options)
+
+
+def full_capacity_exclusive(purpose: str) -> FileLock:
+    """Every slot at once: for smokes that snapshot machine-wide state."""
+    return machine_lock(FULL_CAPACITY, purpose)
 
 
 def verification_lock(metadata: Path) -> FileLock:

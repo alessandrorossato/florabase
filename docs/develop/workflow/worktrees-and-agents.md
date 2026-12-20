@@ -133,14 +133,23 @@ production `exec` and `run` stay available because backup and restore depend on 
 | Quality project, integration, migration, build | Parallel; project is unique per worktree/run | Existing exact ownership labels |
 | Feature Review, Sourcing Preview | One owner per project; others refused | Owner labels plus machine lock on lifecycle commands |
 | UAT Preview | One owner; shares port 15174 with Review | Owner labels plus machine and per-owner locks |
-| UAT instances | One per worktree, at most four; ports 15180-15183 | Volume-label allocation, per-instance locks, FULL capacity lock for up/seed/reset |
-| CPU, shared BuildKit, Docker address pools | Exhausted by concurrent FULL | Machine FULL lock |
+| UAT instances | One per worktree, at most four; ports 15180-15183 | Volume-label allocation, per-instance locks, one heavy capacity slot for up/seed/reset |
+| CPU, shared BuildKit, Docker address pools | Two heavy jobs at once by default (`FLORABASE_FULL_SLOTS`, 1-4) | Counted machine capacity slots |
 | Same worktree's gate and receipt | One at a time | Per-worktree verification lock |
 | Same worktree's retirement | One at a time | Per-target retirement lock in Git common metadata plus target verification lock |
 
 Owner labels exist only after creation, so two sources starting Review together could both pass that
-check; the lock closes the window. FULL runs share no fixed name or port, so its lock protects capacity
-rather than identity, and affected gates stay parallel. All locks are kernel `flock`s in
+check; the lock closes the window. FULL runs share no fixed name or port, so their lock protects capacity
+rather than identity (the release tooling cache below is the one shared host path), and affected gates stay parallel. Heavy capacity is counted (`VERIFY-PARALLEL-001`):
+canonical FULL, UAT instance `up`/`seed`/`reset` and DEV Golden each take one of
+`FLORABASE_FULL_SLOTS` slots (default 2, range 1-4; 1 restores one heavy job at a time). Each FULL
+uses at most one disposable Docker network at a time, so two slots need one extra address pool. On a
+small host set `FLORABASE_FULL_SLOTS=1`, or `VITEST_MAX_WORKERS=2` to trim Quality's jsdom workers.
+Release tooling preparation, which every FULL reaches through `workflow-check`, shares one cache per
+user and lockfile: a second gate waits for it instead of failing. A refused job lists every live holder; `FULL_WAIT=1` (for example `make verify-full FULL_WAIT=1`)
+waits for a free slot instead. The UAT instance and DEV Golden smokes take all slots, because they
+compare machine-wide state. A holder from a checkout that predates the counted slots also takes all
+slots, so mixed checkouts never run more heavy jobs than before. All locks are kernel `flock`s in
 `$FLORABASE_LOCK_DIR` (default `.local/state/florabase/locks` in the account's home), so they cover separate clones,
 never block, and release on any exit including SIGKILL. Children do not inherit them. After SIGKILL,
 stages may briefly outlive the released lock; use the failed run's recovery command as described below.

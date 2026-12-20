@@ -28,7 +28,7 @@ from workflow_environment import (
     require_upgradeable,
     run,
 )
-from workflow_resources import ResourceError, machine_lock
+from workflow_resources import ResourceError, full_capacity, machine_lock
 
 PREFIX = "florabase-uat-branch-"
 NAME = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?")
@@ -597,10 +597,7 @@ def main() -> int:
                 stack.enter_context(machine_lock(instance.project, f"{instance.project} lifecycle"))
             if args.action in HEAVY:
                 stack.enter_context(
-                    machine_lock(
-                        "verification-full",
-                        "heavy build capacity (canonical FULL or a UAT instance build/seed)",
-                    )
+                    full_capacity(f"UAT instance {args.action} ({instance.project})")
                 )
             return dispatch(instance, args.action)
     except BlockingIOError:
