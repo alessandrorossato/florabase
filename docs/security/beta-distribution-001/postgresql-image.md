@@ -1,5 +1,19 @@
 # Florabase PostgreSQL image (`florabase-postgres`)
 
+## `18.6-alpine-florabase.9` (2026-12-20, batch beta.15 C)
+
+`18.6-alpine-florabase.9` moves `krb5-libs` from `1.22.4-r0` to `1.22.5-r0` because Alpine 3.24
+withdrew `1.22.4-r0`: the `.8` Dockerfile no longer builds (`apk add` refuses the pin). The Trivy
+scan of the published `.8` image (scanner pinned in `release/inputs.json`) found no HIGH or
+CRITICAL finding on 2026-12-20, so this is an availability change, not a security fix. Upstream
+base digest, every other Alpine pin, `gosu` removal, `USER 70:70`, `ENV`, `HEALTHCHECK`, `CMD`,
+entrypoint guards, the `/etc/shadow` day normalisation and `source_date_epoch` are unchanged.
+
+- Reproducible identity (`beta_release.py postgres-identity`, then `--check` twice):
+  - index digest: `sha256:9887fad72def98cd92c50826e17d3735f9401a1b3006442fd23990ce6d28ed03`
+  - platform digest: `sha256:230c878eda2f4d32f757cd1d517073b500b9e761f8b2bec94f72323e6a7da840`
+- Cluster data compatibility: identical PostgreSQL 18.6 binary and `postgres/18/docker` layout.
+
 ## `18.6-alpine-florabase.8` (2026-12-17, batch 17g)
 
 `18.6-alpine-florabase.8` moves BusyBox (`busybox`, `busybox-binsh`, `ssl_client`) from
