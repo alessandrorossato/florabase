@@ -769,8 +769,8 @@ test("collapsing the panel removes it from layout and focus, and the rail reopen
   // ignores media conditions, so only the unconditional (desktop) rules are loaded; the phone
   // strip is covered by browser captures.
   const style = document.createElement("style");
-  style.textContent = withoutMediaBlocks(
-    readFileSync("src/shell/workbench.css", "utf8"),
+  style.textContent = unwrapLayerBlocks(
+    withoutMediaBlocks(readFileSync("src/shell/workbench.css", "utf8")),
   );
   document.head.append(style);
   try {
@@ -821,6 +821,29 @@ function withoutMediaBlocks(css: string) {
       if (css[cursor] === "}") depth -= 1;
       if (depth === 0) break;
     }
+    index = cursor + 1;
+  }
+  return out;
+}
+
+/** jsdom's CSSOM parser ignores `@layer` blocks; unwrap them while keeping exact source order. */
+function unwrapLayerBlocks(css: string) {
+  let out = "";
+  let index = 0;
+  while (index < css.length) {
+    const start = css.indexOf("@layer", index);
+    if (start === -1) return out + css.slice(index);
+    out += css.slice(index, start);
+    const open = css.indexOf("{", start);
+    if (open === -1) return out + css.slice(start);
+    let depth = 0;
+    let cursor = open;
+    for (; cursor < css.length; cursor += 1) {
+      if (css[cursor] === "{") depth += 1;
+      if (css[cursor] === "}") depth -= 1;
+      if (depth === 0) break;
+    }
+    out += css.slice(open + 1, cursor);
     index = cursor + 1;
   }
   return out;
