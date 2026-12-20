@@ -19,6 +19,8 @@ import { DirectoryTools } from "../components/DirectoryTools";
 import { FieldLabel } from "../components/FieldLabel";
 import "../components/hierarchy.css";
 import { Icon } from "../components/Icon";
+import "../components/collection-directory.css";
+import "../components/collection-visual.css";
 import "../harvests/collection-visual.css";
 import { SavedViews } from "../saved-views/SavedViews";
 import { useDirectoryView } from "../saved-views/useDirectoryView";

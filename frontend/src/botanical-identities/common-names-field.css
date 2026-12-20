@@ -1,57 +1,59 @@
-/* UX-23: CommonNamesField — one clean row per name, help text under label, secondary + Add name. */
-.common-names-field {
-  display: grid;
-  gap: var(--space-2);
-}
-.common-names-field__header {
-  display: grid;
-  gap: var(--space-1);
-}
-.common-names-field__label {
-  font-weight: 500;
-}
-.common-names-field__help {
-  margin: 0;
-}
-.common-names-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.common-names-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
-  gap: var(--space-2);
-  align-items: center;
-}
-.common-names-row__preferred {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  white-space: nowrap;
-}
-.common-names-row__preferred.is-preferred {
-  border-color: var(--primary);
-  color: var(--primary);
-  background: var(--primary-subtle);
-}
-.common-names-field__actions {
-  display: flex;
-  justify-content: flex-start;
-}
-@media (max-width: 48rem) {
+@layer features {
+  /* UX-23: CommonNamesField — one clean row per name, help text under label, secondary + Add name. */
+  .common-names-field {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .common-names-field__header {
+    display: grid;
+    gap: var(--space-1);
+  }
+  .common-names-field__label {
+    font-weight: 500;
+  }
+  .common-names-field__help {
+    margin: 0;
+  }
+  .common-names-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
   .common-names-row {
-    grid-template-columns: minmax(0, 1fr) auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    gap: var(--space-2);
+    align-items: center;
   }
-  .common-names-row input {
-    grid-column: 1 / -1;
+  .common-names-row__preferred {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    white-space: nowrap;
   }
-  .common-names-row__preferred,
-  .common-names-row__remove,
-  .common-names-field__add {
-    min-block-size: 44px;
+  .common-names-row__preferred.is-preferred {
+    border-color: var(--primary);
+    color: var(--primary);
+    background: var(--primary-subtle);
+  }
+  .common-names-field__actions {
+    display: flex;
+    justify-content: flex-start;
+  }
+  @media (max-width: 48rem) {
+    .common-names-row {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .common-names-row input {
+      grid-column: 1 / -1;
+    }
+    .common-names-row__preferred,
+    .common-names-row__remove,
+    .common-names-field__add {
+      min-block-size: 44px;
+    }
   }
 }

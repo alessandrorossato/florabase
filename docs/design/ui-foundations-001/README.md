@@ -28,7 +28,10 @@ Phase 2 follows these confirmed rulings:
 Declared **once**, as the very first statement in `frontend/src/styles/layers.css`, imported on the **very first import line** (before `App` and all other imports) of every entry point (`src/main.tsx`, `src/ui-lab/mount.tsx`, `src/ui-pages/ScheduleUxPrototype/mount.tsx`):
 
 ```css
+/* src/styles/layers.css — imported first in every entry point before App */
 @layer vendor, tokens, base, primitives, components, features, utilities;
+
+/* src/styles/vendor.css — imported second in main.tsx (CSS @import cannot follow @layer order) */
 @import "leaflet/dist/leaflet.css" layer(vendor);
 ```
 

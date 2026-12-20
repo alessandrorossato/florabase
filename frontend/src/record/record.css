@@ -1,380 +1,382 @@
-/* ENTRY-FLOW-001 & MOBILE-UX-001 slice d: unified + Record hub and step flows */
+@layer features {
+  /* ENTRY-FLOW-001 & MOBILE-UX-001 slice d: unified + Record hub and step flows */
 
-.record-hub {
-  display: grid;
-  gap: var(--space-5);
-  min-inline-size: 0;
-}
+  .record-hub {
+    display: grid;
+    gap: var(--space-5);
+    min-inline-size: 0;
+  }
 
-.record-search {
-  max-width: 34rem;
-  min-inline-size: 0;
-}
+  .record-search {
+    max-width: 34rem;
+    min-inline-size: 0;
+  }
 
-.record-section {
-  display: grid;
-  gap: var(--space-3);
-  min-inline-size: 0;
-}
+  .record-section {
+    display: grid;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
 
-.record-section__title {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--text-muted);
-}
+  .record-section__title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
 
-.record-grid {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-  gap: var(--space-3);
-}
-
-.record-grid--compact {
-  grid-template-columns: 1fr;
-  gap: var(--space-2);
-}
-
-.record-grid__item {
-  min-width: 0;
-}
-
-.record-tile {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-  width: 100%;
-  min-block-size: 44px;
-  padding: var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-normal);
-  background: var(--surface);
-  color: var(--text);
-  text-decoration: none;
-  text-align: left;
-  cursor: pointer;
-  box-sizing: border-box;
-  transition:
-    border-color 120ms ease,
-    background-color 120ms ease;
-}
-
-.record-tile:hover:not(:disabled),
-.record-tile:focus-visible:not(:disabled) {
-  border-color: var(--primary);
-  background: var(--surface-subtle);
-}
-
-.record-tile:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.record-tile__icon {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: var(--radius-small);
-  background: var(--primary-subtle);
-  color: var(--primary);
-}
-
-.record-tile__body {
-  display: grid;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.record-tile__label {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-weight: 600;
-  color: var(--text);
-  overflow-wrap: anywhere;
-}
-
-.record-tile__desc {
-  font-size: 0.875rem;
-  color: var(--text-muted);
-  overflow-wrap: anywhere;
-}
-
-.record-acquire {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 18rem;
-  gap: var(--space-5);
-  align-items: start;
-}
-
-.record-acquire__main {
-  display: grid;
-  gap: var(--space-3);
-  min-width: 0;
-}
-
-.record-step-progress {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: 0.9rem;
-}
-
-.record-step-form,
-.record-flow-card {
-  display: grid;
-  gap: var(--space-4);
-  min-width: 0;
-}
-
-.record-step-fields {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.record-species-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.record-species-header h2,
-.record-step-fields h2,
-.record-flow-card h2 {
-  margin: 0;
-}
-
-.record-species-whats-this summary,
-.record-species-help summary {
-  cursor: pointer;
-  color: var(--primary);
-  font-size: 0.875rem;
-}
-
-.record-fieldset {
-  display: grid;
-  gap: var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-normal);
-  padding: var(--space-3);
-  margin: 0;
-  min-width: 0;
-}
-
-.record-fieldset legend {
-  font-weight: 600;
-  padding: 0 var(--space-1);
-}
-
-.record-radio-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
-
-.record-inline-subform {
-  display: grid;
-  gap: var(--space-2);
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--border);
-}
-
-.record-inline-pair {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-  gap: var(--space-2);
-  align-items: end;
-}
-
-.record-more-details {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-normal);
-  padding: var(--space-2) var(--space-3);
-  background: var(--surface-subtle);
-}
-
-.record-more-details summary {
-  cursor: pointer;
-  font-weight: 500;
-  min-block-size: 44px;
-  display: flex;
-  align-items: center;
-}
-
-.record-more-details__body {
-  display: grid;
-  gap: var(--space-3);
-  padding-top: var(--space-2);
-}
-
-.record-summary-aside {
-  position: sticky;
-  top: var(--space-4);
-  display: grid;
-  gap: var(--space-2);
-}
-
-.record-summary-aside h3 {
-  margin: 0;
-  font-size: 0.95rem;
-}
-
-.record-summary-phone {
-  display: none;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-normal);
-  padding: var(--space-2) var(--space-3);
-  background: var(--surface-subtle);
-}
-
-.record-summary-list {
-  margin: 0;
-  padding-left: var(--space-4);
-  display: grid;
-  gap: var(--space-1);
-}
-
-.record-step-footer {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  align-items: center;
-  justify-content: flex-end;
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--border);
-}
-
-.record-picker-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--space-2);
-  max-height: 24rem;
-  overflow-y: auto;
-}
-
-.record-picker-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  min-block-size: 44px;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-normal);
-  background: var(--surface);
-  color: var(--text);
-  text-align: left;
-  box-sizing: border-box;
-  cursor: pointer;
-}
-
-.record-picker-row:hover,
-.record-picker-row:focus-visible {
-  border-color: var(--primary);
-  background: var(--surface-subtle);
-}
-
-.record-picker-row__text {
-  display: grid;
-  gap: 0.125rem;
-  min-width: 0;
-}
-
-.record-picker-row__sub {
-  font-size: 0.85rem;
-  color: var(--text-muted);
-}
-
-.record-picker-count {
-  margin-right: auto;
-  font-size: 0.9rem;
-  color: var(--text-muted);
-}
-
-.record-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.record-scan__form {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  align-items: flex-end;
-}
-
-.record-scan__form .field {
-  flex: 1 1 14rem;
-  min-width: 0;
-}
-
-.record-scan__camera {
-  display: grid;
-  gap: var(--space-2);
-  justify-items: start;
-}
-
-.record-scan__video {
-  width: 100%;
-  max-width: 24rem;
-  border-radius: var(--radius-normal);
-  border: 1px solid var(--border);
-}
-
-/* MOBILE-UX-001 slice d: phone step-flow choreography & sticky keyboard-safe footer */
-@media (max-width: 48rem) {
   .record-grid {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    gap: var(--space-3);
+  }
+
+  .record-grid--compact {
     grid-template-columns: 1fr;
+    gap: var(--space-2);
+  }
+
+  .record-grid__item {
+    min-width: 0;
+  }
+
+  .record-tile {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    width: 100%;
+    min-block-size: 44px;
+    padding: var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-normal);
+    background: var(--surface);
+    color: var(--text);
+    text-decoration: none;
+    text-align: left;
+    cursor: pointer;
+    box-sizing: border-box;
+    transition:
+      border-color 120ms ease,
+      background-color 120ms ease;
+  }
+
+  .record-tile:hover:not(:disabled),
+  .record-tile:focus-visible:not(:disabled) {
+    border-color: var(--primary);
+    background: var(--surface-subtle);
+  }
+
+  .record-tile:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .record-tile__icon {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: var(--radius-small);
+    background: var(--primary-subtle);
+    color: var(--primary);
+  }
+
+  .record-tile__body {
+    display: grid;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+
+  .record-tile__label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-weight: 600;
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+
+  .record-tile__desc {
+    font-size: 0.875rem;
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
   }
 
   .record-acquire {
-    grid-template-columns: 1fr;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 18rem;
+    gap: var(--space-5);
+    align-items: start;
+  }
+
+  .record-acquire__main {
+    display: grid;
+    gap: var(--space-3);
+    min-width: 0;
+  }
+
+  .record-step-progress {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+  }
+
+  .record-step-form,
+  .record-flow-card {
+    display: grid;
+    gap: var(--space-4);
+    min-width: 0;
+  }
+
+  .record-step-fields {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .record-species-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .record-species-header h2,
+  .record-step-fields h2,
+  .record-flow-card h2 {
+    margin: 0;
+  }
+
+  .record-species-whats-this summary,
+  .record-species-help summary {
+    cursor: pointer;
+    color: var(--primary);
+    font-size: 0.875rem;
+  }
+
+  .record-fieldset {
+    display: grid;
+    gap: var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-normal);
+    padding: var(--space-3);
+    margin: 0;
+    min-width: 0;
+  }
+
+  .record-fieldset legend {
+    font-weight: 600;
+    padding: 0 var(--space-1);
+  }
+
+  .record-radio-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+
+  .record-inline-subform {
+    display: grid;
+    gap: var(--space-2);
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--border);
+  }
+
+  .record-inline-pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    gap: var(--space-2);
+    align-items: end;
+  }
+
+  .record-more-details {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-normal);
+    padding: var(--space-2) var(--space-3);
+    background: var(--surface-subtle);
+  }
+
+  .record-more-details summary {
+    cursor: pointer;
+    font-weight: 500;
+    min-block-size: 44px;
+    display: flex;
+    align-items: center;
+  }
+
+  .record-more-details__body {
+    display: grid;
+    gap: var(--space-3);
+    padding-top: var(--space-2);
   }
 
   .record-summary-aside {
-    display: none;
+    position: sticky;
+    top: var(--space-4);
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .record-summary-aside h3 {
+    margin: 0;
+    font-size: 0.95rem;
   }
 
   .record-summary-phone {
-    display: block;
+    display: none;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-normal);
+    padding: var(--space-2) var(--space-3);
+    background: var(--surface-subtle);
   }
 
-  .record-step-form {
-    padding-bottom: 5.5rem;
+  .record-summary-list {
+    margin: 0;
+    padding-left: var(--space-4);
+    display: grid;
+    gap: var(--space-1);
   }
 
   .record-step-footer {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: var(--z-sheet);
-    background: var(--surface);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: center;
+    justify-content: flex-end;
+    padding-top: var(--space-2);
     border-top: 1px solid var(--border);
-    padding: var(--space-2) var(--space-3)
-      calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
-    justify-content: stretch;
   }
 
-  .record-step-footer button,
-  .record-step-footer a,
-  .record-back-link,
-  .record-tabs button {
+  .record-picker-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--space-2);
+    max-height: 24rem;
+    overflow-y: auto;
+  }
+
+  .record-picker-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    width: 100%;
     min-block-size: 44px;
-    min-inline-size: 44px;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-normal);
+    background: var(--surface);
+    color: var(--text);
+    text-align: left;
+    box-sizing: border-box;
+    cursor: pointer;
   }
 
-  .record-step-footer button {
-    flex: 1 1 auto;
+  .record-picker-row:hover,
+  .record-picker-row:focus-visible {
+    border-color: var(--primary);
+    background: var(--surface-subtle);
+  }
+
+  .record-picker-row__text {
+    display: grid;
+    gap: 0.125rem;
+    min-width: 0;
+  }
+
+  .record-picker-row__sub {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+  }
+
+  .record-picker-count {
+    margin-right: auto;
+    font-size: 0.9rem;
+    color: var(--text-muted);
+  }
+
+  .record-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .record-scan__form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: flex-end;
+  }
+
+  .record-scan__form .field {
+    flex: 1 1 14rem;
+    min-width: 0;
+  }
+
+  .record-scan__camera {
+    display: grid;
+    gap: var(--space-2);
+    justify-items: start;
+  }
+
+  .record-scan__video {
+    width: 100%;
+    max-width: 24rem;
+    border-radius: var(--radius-normal);
+    border: 1px solid var(--border);
+  }
+
+  /* MOBILE-UX-001 slice d: phone step-flow choreography & sticky keyboard-safe footer */
+  @media (max-width: 48rem) {
+    .record-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .record-acquire {
+      grid-template-columns: 1fr;
+    }
+
+    .record-summary-aside {
+      display: none;
+    }
+
+    .record-summary-phone {
+      display: block;
+    }
+
+    .record-step-form {
+      padding-bottom: 5.5rem;
+    }
+
+    .record-step-footer {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: var(--z-sheet);
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: var(--space-2) var(--space-3)
+        calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
+      justify-content: stretch;
+    }
+
+    .record-step-footer button,
+    .record-step-footer a,
+    .record-back-link,
+    .record-tabs button {
+      min-block-size: 44px;
+      min-inline-size: 44px;
+    }
+
+    .record-step-footer button {
+      flex: 1 1 auto;
+    }
   }
 }

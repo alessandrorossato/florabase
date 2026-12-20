@@ -1,110 +1,112 @@
-.maps-workspace {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(15rem, 18rem);
-  gap: var(--space-6);
-  align-items: start;
-}
-.maps-workspace__main,
-.maps-workspace__browser {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.maps-workspace__browser {
-  border-inline-start: 1px solid var(--border);
-  padding-inline-start: var(--space-4);
-}
-.maps-pane-switch {
-  display: none;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-.maps-pane-switch [aria-pressed="true"] {
-  background: var(--primary-subtle);
-  border-color: var(--primary);
-  color: var(--primary);
-}
-.maps-legend {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-4);
-  font: var(--type-small);
-  padding-block: var(--space-3);
-}
-.maps-legend ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-.maps-legend li {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.maps-legend li > span {
-  width: var(--space-4);
-  height: var(--space-4);
-  border: 1px solid var(--border-strong);
-}
-@media (max-width: 64rem) {
+@layer features {
   .maps-workspace {
-    grid-template-columns: minmax(0, 1fr);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(15rem, 18rem);
+    gap: var(--space-6);
+    align-items: start;
   }
-  .maps-pane-switch {
-    display: flex;
+  .maps-workspace__main,
+  .maps-workspace__browser {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .maps-workspace__browser {
-    border: 0;
-    padding: 0;
+    border-inline-start: 1px solid var(--border);
+    padding-inline-start: var(--space-4);
   }
-  .maps-workspace[data-pane="map"] > .maps-workspace__browser,
-  .maps-workspace[data-pane="browser"] > .maps-workspace__main {
+  .maps-pane-switch {
     display: none;
+    gap: var(--space-2);
+    flex-wrap: wrap;
   }
-}
+  .maps-pane-switch [aria-pressed="true"] {
+    background: var(--primary-subtle);
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+  .maps-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    font: var(--type-small);
+    padding-block: var(--space-3);
+  }
+  .maps-legend ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .maps-legend li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .maps-legend li > span {
+    width: var(--space-4);
+    height: var(--space-4);
+    border: 1px solid var(--border-strong);
+  }
+  @media (max-width: 64rem) {
+    .maps-workspace {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .maps-pane-switch {
+      display: flex;
+    }
+    .maps-workspace__browser {
+      border: 0;
+      padding: 0;
+    }
+    .maps-workspace[data-pane="map"] > .maps-workspace__browser,
+    .maps-workspace[data-pane="browser"] > .maps-workspace__main {
+      display: none;
+    }
+  }
 
-.maps-workspace.maps-workspace--canvas {
-  grid-template-columns: minmax(0, 1fr);
-}
+  .maps-workspace.maps-workspace--canvas {
+    grid-template-columns: minmax(0, 1fr);
+  }
 
-/* Map overviews (Collection origins, Species distribution) use the Native ranges metric cards:
+  /* Map overviews (Collection origins, Species distribution) use the Native ranges metric cards:
    label and context above, the count below, each card a target. */
-:is(.origins-overview, .distribution-overview, .lineage-overview) {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
-}
-.app-content
-  :is(.origins-overview, .distribution-overview, .lineage-overview)
-  > :is(button, a, span) {
-  display: flex;
-  flex-direction: column-reverse;
-  justify-content: flex-end;
-  align-items: flex-start;
-  gap: var(--space-1);
-  min-width: 0;
-  min-block-size: 0;
-  padding: var(--space-3);
-  color: var(--text);
-  text-align: start;
-  text-decoration: none;
-  white-space: normal;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-normal);
-  font: var(--type-small);
-}
-.app-content
-  :is(.origins-overview, .distribution-overview, .lineage-overview)
-  > :is(button, a):hover {
-  border-color: var(--primary);
-  background: var(--primary-subtle);
-}
-:is(.origins-overview, .distribution-overview, .lineage-overview) strong {
-  font: var(--type-metric);
-  font-variant-numeric: tabular-nums;
+  :is(.origins-overview, .distribution-overview, .lineage-overview) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+  }
+  .app-content
+    :is(.origins-overview, .distribution-overview, .lineage-overview)
+    > :is(button, a, span) {
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+    align-items: flex-start;
+    gap: var(--space-1);
+    min-width: 0;
+    min-block-size: 0;
+    padding: var(--space-3);
+    color: var(--text);
+    text-align: start;
+    text-decoration: none;
+    white-space: normal;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-normal);
+    font: var(--type-small);
+  }
+  .app-content
+    :is(.origins-overview, .distribution-overview, .lineage-overview)
+    > :is(button, a):hover {
+    border-color: var(--primary);
+    background: var(--primary-subtle);
+  }
+  :is(.origins-overview, .distribution-overview, .lineage-overview) strong {
+    font: var(--type-metric);
+    font-variant-numeric: tabular-nums;
+  }
 }

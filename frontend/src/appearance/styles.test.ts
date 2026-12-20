@@ -274,7 +274,7 @@ test("directory CSS releases 200%-zoom and mobile scroll clamps while wrapping f
 
   // F-01 & F-03: mobile and short zoomed viewports release directory container clamps cleanly
   const responsiveReleaseMatch = workspaceCss.match(
-    /@media\s*\(max-width:\s*48rem\),\s*\(max-height:\s*30rem\)\s*\{[\s\S]*?\n\}/g,
+    /@media\s*\(max-width:\s*48rem\),\s*\(max-height:\s*30rem\)\s*\{[\s\S]*?\n\s{0,2}\}/g,
   );
   expect(responsiveReleaseMatch).not.toBeNull();
   const responsiveRule = (responsiveReleaseMatch ?? []).join("\n");

@@ -87,6 +87,8 @@ import {
 } from "./api";
 import { listConversions, type Conversion } from "./conversionApi";
 import { countedConversions, uniqueConversions } from "./harvestConversions";
+import "../components/collection-directory.css";
+import "../components/collection-visual.css";
 import "./collection-visual.css";
 import "./directory.css";
 import {
