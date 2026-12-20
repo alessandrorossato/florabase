@@ -440,7 +440,7 @@ def history(database: Session, kind: MoveKind, record_id: UUID) -> MoveHistoryRe
                 )
             )
     else:
-        column = MATERIAL_COLUMNS[cast(MaterialKind, kind)]
+        column = MATERIAL_COLUMNS[kind]
         rows = database.execute(
             select(MaterialMovement, User.display_name, User.login_name)
             .outerjoin(User, User.id == MaterialMovement.created_by_user_id)
