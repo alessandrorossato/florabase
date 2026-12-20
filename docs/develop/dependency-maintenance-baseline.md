@@ -186,7 +186,7 @@ weekly run for compatible updates. Closure alone never substitutes for the sourc
 
 | Component                         | Pin or contract          |
 | --------------------------------- | ------------------------ |
-| Node image / frontend engine      | 24.19.0 / `>=24 <25`     |
+| Node image / frontend engine      | 24.24.0 / `>=24 <25`     |
 | pnpm / TypeScript                 | 11.19.0 / 5.9.3          |
 | React / React DOM                 | 19.2.8 / 19.2.8          |
 | React / DOM declarations          | 19.2.18 / 19.2.5         |
