@@ -15,14 +15,10 @@
   .import-preview {
     width: 100%;
     min-width: 0;
-    padding: clamp(1.25rem, 2.5vw, 2rem);
   }
   .import-workspace__secondary {
     min-width: 0;
-    padding: 1.25rem;
     border: 1px solid var(--border);
-    border-radius: 0.7rem;
-    background: var(--surface-subtle);
   }
   .import-workspace__secondary h3 {
     margin: 0 0 0.6rem;
@@ -127,10 +123,6 @@
   }
   .import-field-guide {
     min-width: 0;
-    padding: clamp(1.25rem, 2.5vw, 2rem);
-    border: 1px solid var(--border);
-    border-radius: 0.7rem;
-    background: var(--surface);
   }
   .import-field-guide[hidden] {
     display: none;
@@ -372,11 +364,6 @@
     }
   }
   @media (max-width: 700px) {
-    .import-workspace__primary,
-    .import-preview,
-    .import-field-guide {
-      padding: 1rem;
-    }
     .import-progress--sheet {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }

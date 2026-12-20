@@ -316,10 +316,21 @@ const ALLOWED_PROJECT_LAYERS = new Set([
   "features",
   "utilities",
 ]);
+const SHARED_CSS_ROOTS = new Set([
+  "styles",
+  "components",
+  "shell",
+  "pwa",
+  "timeline",
+  "whats-new",
+]);
+const FEATURE_ALLOWED_LAYERS = new Set(["features", "utilities"]);
 
 function checkCssLayerViolations(filePath: string, source: string): string[] {
   const cleaned = stripCssComments(source);
   const violations: string[] = [];
+  const topDir = filePath.replace(/^src\//, "").split("/")[0] ?? "";
+  const isShared = SHARED_CSS_ROOTS.has(topDir);
   let i = 0;
   const n = cleaned.length;
 
@@ -347,6 +358,14 @@ function checkCssLayerViolations(filePath: string, source: string): string[] {
       if (!ALLOWED_PROJECT_LAYERS.has(layerName)) {
         violations.push(
           `${filePath}:${String(lineNumberAt(cleaned, i))}: unknown or disallowed layer "${layerName}"`,
+        );
+      } else if (isShared && layerName === "features") {
+        violations.push(
+          `${filePath}:${String(lineNumberAt(cleaned, i))}: shared stylesheet may not use @layer features`,
+        );
+      } else if (!isShared && !FEATURE_ALLOWED_LAYERS.has(layerName)) {
+        violations.push(
+          `${filePath}:${String(lineNumberAt(cleaned, i))}: feature stylesheet may only use @layer features or utilities (found "${layerName}")`,
         );
       }
       // Advance to matching closing brace
@@ -449,22 +468,43 @@ test("every project stylesheet is wrapped in a declared cascade layer and layers
   expect(violations).toEqual([]);
 });
 
-test("CSS layer guard catches unlayered rules, re-declared layer order, and unknown layers", () => {
+test("CSS layer guard catches unlayered rules, re-declared layer order, unknown layers, and ownership violations", () => {
   expect(
     checkCssLayerViolations(
-      "sample.css",
+      "src/components/sample.css",
       "@layer components { .ok { color: inherit; } }",
     ),
   ).toEqual([]);
   expect(
-    checkCssLayerViolations("bad.css", "body { margin: 0; }"),
-  ).toHaveLength(1);
+    checkCssLayerViolations(
+      "src/plants/sample.css",
+      "@layer features { .ok { color: inherit; } } @layer utilities { .u { display: none; } }",
+    ),
+  ).toEqual([]);
   expect(
-    checkCssLayerViolations("order.css", "@layer base, components;"),
+    checkCssLayerViolations(
+      "src/components/bad.css",
+      "@layer features { .x { margin: 0; } }",
+    ),
   ).toHaveLength(1);
   expect(
     checkCssLayerViolations(
-      "unknown.css",
+      "src/plants/bad.css",
+      "@layer components { .x { margin: 0; } }",
+    ),
+  ).toHaveLength(1);
+  expect(
+    checkCssLayerViolations("src/components/bad.css", "body { margin: 0; }"),
+  ).toHaveLength(1);
+  expect(
+    checkCssLayerViolations(
+      "src/components/order.css",
+      "@layer base, components;",
+    ),
+  ).toHaveLength(1);
+  expect(
+    checkCssLayerViolations(
+      "src/components/unknown.css",
       "@layer bogus { .x { margin: 0; } }",
     ),
   ).toHaveLength(1);

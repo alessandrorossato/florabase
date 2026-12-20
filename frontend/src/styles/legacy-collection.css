@@ -508,10 +508,6 @@
     text-align: left;
     font-size: 0.76rem;
   }
-  .plants-workspace .plant-row > .plant-row__context:empty,
-  .plant-row__context:empty {
-    display: none;
-  }
   .plants-workspace .plant-row > .lifecycle-badge {
     grid-column: 2;
     grid-row: 1;

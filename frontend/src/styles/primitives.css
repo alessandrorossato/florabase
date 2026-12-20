@@ -176,13 +176,26 @@
     border: 0;
   }
 
+  .page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: start;
+    gap: var(--space-6);
+    margin-block: var(--space-8);
+  }
   .page-header :is(h1, h2) {
     font: var(--type-h1);
     letter-spacing: var(--tracking-heading);
+    margin: var(--space-2) 0 var(--space-4);
+    overflow-wrap: anywhere;
   }
   .page-header p:last-child {
     font: var(--type-body);
     color: var(--text-muted);
+    max-width: 38rem;
+  }
+  .page-header > button {
+    flex-shrink: 0;
   }
   .eyebrow {
     font: var(--type-eyebrow);

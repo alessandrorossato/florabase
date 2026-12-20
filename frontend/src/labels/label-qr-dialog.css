@@ -1,4 +1,4 @@
-@layer components {
+@layer features {
   .label-qr-dialog .label-qr {
     inline-size: min(100%, 18rem);
     margin-inline: auto;

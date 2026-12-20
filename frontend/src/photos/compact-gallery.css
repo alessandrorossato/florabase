@@ -1,4 +1,4 @@
-@layer components {
+@layer features {
   /* Shared compact presentation; media behavior remains in PhotosSection. */
 
   .photos-section--compact .photos-heading {

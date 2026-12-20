@@ -1,4 +1,4 @@
-@layer components {
+@layer features {
   /* Precision owns a stable column; calendar parts always appear beneath it. */
   .app-content .partial-date.partial-date--stacked {
     display: block;
