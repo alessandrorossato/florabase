@@ -10,11 +10,8 @@ import { PageFrame } from "../components/PageFrame";
 import { OutboxStatusStrip } from "../field-capture/outbox/OutboxStatusStrip";
 import "./activity.css";
 import { listGlobalEvents, type EventResponse } from "../collection/api";
-import {
-  ActivityTools,
-  activityEyebrow,
-  activityPageTitles,
-} from "./ActivityTools";
+import { ActivityTools } from "./ActivityTools";
+import { activityEyebrow, activityPageTitles } from "./activityPageMeta";
 import { ActivityChoices } from "./ActivityFilters";
 import { selectionLabel } from "./filterSelection";
 import { EventFeed } from "./EventFeed";

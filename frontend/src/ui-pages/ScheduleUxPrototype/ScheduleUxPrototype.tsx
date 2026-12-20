@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { PageFrame } from "../../components/PageFrame";
 import { OverflowMenu } from "../../components/ReferenceUI";
 import { TaskDialog } from "../../components/TaskDialog";
+import { ActivityTools } from "../../events/ActivityTools";
 import {
-  ActivityTools,
   activityEyebrow,
   activityPageTitles,
-} from "../../events/ActivityTools";
+} from "../../events/activityPageMeta";
 import { ActivityChoices } from "../../events/ActivityFilters";
 import { StatusBadge } from "../../components/WorkspaceUI";
 import { ActivityDialog } from "../../schedule/ScheduleScreen";

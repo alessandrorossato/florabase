@@ -5,11 +5,11 @@ import { StatusBadge } from "../components/WorkspaceUI";
 import { PageFrame } from "../components/PageFrame";
 import { ActivityChoices } from "../events/ActivityFilters";
 import { selectionLabel, toggleSelection } from "../events/filterSelection";
+import { ActivityTools } from "../events/ActivityTools";
 import {
-  ActivityTools,
   activityEyebrow,
   activityPageTitles,
-} from "../events/ActivityTools";
+} from "../events/activityPageMeta";
 import { DirectoryResults } from "../components/DirectoryResults";
 import { SavedViews } from "../saved-views/SavedViews";
 import { historyDateLabel, historyOrigin } from "./presentation";

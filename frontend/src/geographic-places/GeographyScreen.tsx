@@ -621,7 +621,7 @@ export function GeographyScreen({
       ) : (
         <PageFrame
           {...geographyPageMeta(mode === "places" ? "places" : "sites")}
-          directory={Boolean(mode === "places" || mode === "sites")}
+          directory={mode === "places" || mode === "sites"}
           description={
             mode === "places"
               ? t("geographyScreen.manageHierarchicalGeographicPlacesCanonical")

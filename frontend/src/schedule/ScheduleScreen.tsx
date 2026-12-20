@@ -12,11 +12,11 @@ import { FormActions } from "../components/ReferenceUI";
 import { PageFrame } from "../components/PageFrame";
 import { ActivityChoices } from "../events/ActivityFilters";
 import { selectionLabel } from "../events/filterSelection";
+import { ActivityTools } from "../events/ActivityTools";
 import {
-  ActivityTools,
   activityEyebrow,
   activityPageTitles,
-} from "../events/ActivityTools";
+} from "../events/activityPageMeta";
 import "../events/activity.css";
 import { ScheduleNavigation } from "./ScheduleNavigation";
 import { ScheduleCalendar } from "./ScheduleCalendar";

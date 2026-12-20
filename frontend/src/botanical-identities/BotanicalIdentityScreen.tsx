@@ -808,7 +808,7 @@ function IdentityDetails({
   return (
     <section
       aria-labelledby="identity-summary-title"
-      className={`collection-detail ui-detail-page ${`identity-detail-stack record-detail-shell${editing ? " identity-detail-stack--editing" : ""}`}`}
+      className={`collection-detail ui-detail-page identity-detail-stack record-detail-shell${editing ? " identity-detail-stack--editing" : ""}`}
     >
       {sourceAction && (
         <IdentitySourceAction
