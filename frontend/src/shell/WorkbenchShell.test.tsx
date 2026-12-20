@@ -13,6 +13,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { AuthContext, type AuthContextValue } from "../auth/context";
 import { acquireTestAuth } from "../test/auth";
 import { WorkbenchShell } from "./WorkbenchShell";
+import { PageFrame } from "../components/PageFrame";
+import { TaskDialog } from "../components/TaskDialog";
 import { allDestinations, workspaces } from "./navigation";
 
 let auth: AuthContextValue;
@@ -769,8 +771,8 @@ test("collapsing the panel removes it from layout and focus, and the rail reopen
   // ignores media conditions, so only the unconditional (desktop) rules are loaded; the phone
   // strip is covered by browser captures.
   const style = document.createElement("style");
-  style.textContent = withoutMediaBlocks(
-    readFileSync("src/shell/workbench.css", "utf8"),
+  style.textContent = unwrapLayerBlocks(
+    withoutMediaBlocks(readFileSync("src/shell/workbench.css", "utf8")),
   );
   document.head.append(style);
   try {
@@ -821,6 +823,29 @@ function withoutMediaBlocks(css: string) {
       if (css[cursor] === "}") depth -= 1;
       if (depth === 0) break;
     }
+    index = cursor + 1;
+  }
+  return out;
+}
+
+/** jsdom's CSSOM parser ignores `@layer` blocks; unwrap them while keeping exact source order. */
+function unwrapLayerBlocks(css: string) {
+  let out = "";
+  let index = 0;
+  while (index < css.length) {
+    const start = css.indexOf("@layer", index);
+    if (start === -1) return out + css.slice(index);
+    out += css.slice(index, start);
+    const open = css.indexOf("{", start);
+    if (open === -1) return out + css.slice(start);
+    let depth = 0;
+    let cursor = open;
+    for (; cursor < css.length; cursor += 1) {
+      if (css[cursor] === "{") depth += 1;
+      if (css[cursor] === "}") depth -= 1;
+      if (depth === 0) break;
+    }
+    out += css.slice(open + 1, cursor);
     index = cursor + 1;
   }
   return out;
@@ -1209,3 +1234,56 @@ test.each([
     }
   },
 );
+
+test("UI-FOUNDATIONS-001: phone app bar title matches clipped PageFrame h1 including Taxonomy inline TaskDialog", async () => {
+  vi.stubGlobal("fetch", savedViewsFetch([]));
+  const props = {
+    signedInAs: "Test Owner",
+    signingOut: false,
+    onSignOut: vi.fn(),
+    onNavigate: vi.fn(),
+  };
+  const { container, rerender } = render(
+    <AuthContext.Provider value={auth}>
+      <WorkbenchShell section="taxonomy" hash="#/taxonomy" {...props}>
+        <main>
+          <TaskDialog
+            title="Collection taxonomy workspace"
+            modal={false}
+            onClose={vi.fn()}
+          >
+            <PageFrame title="Taxonomy" titleId="taxonomy-title" directory />
+          </TaskDialog>
+        </main>
+      </WorkbenchShell>
+    </AuthContext.Provider>,
+  );
+  const mobileTitle = () =>
+    container.querySelector(".wb-mobile-title")?.textContent.trim();
+  const clippedHeader = () =>
+    container.querySelector(".page-frame__header--clip-mobile-title");
+  await waitFor(() => {
+    expect(mobileTitle()).toBe("Taxonomy");
+  });
+  expect(clippedHeader()).not.toBeNull();
+  expect(mobileTitle()).toBe(
+    screen.getByRole("heading", { level: 1 }).textContent.trim(),
+  );
+
+  rerender(
+    <AuthContext.Provider value={auth}>
+      <WorkbenchShell section="seeds" hash="#/seeds" {...props}>
+        <main>
+          <PageFrame title="Seeds" titleId="seeds-title" directory />
+        </main>
+      </WorkbenchShell>
+    </AuthContext.Provider>,
+  );
+  await waitFor(() => {
+    expect(mobileTitle()).toBe("Seeds");
+  });
+  expect(clippedHeader()).not.toBeNull();
+  expect(mobileTitle()).toBe(
+    screen.getByRole("heading", { level: 1 }).textContent.trim(),
+  );
+});

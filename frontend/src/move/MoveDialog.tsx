@@ -188,6 +188,7 @@ export function MoveDialog({
         </section>
         <div className="form-actions">
           <button
+            className="button--primary"
             type="button"
             onClick={() => {
               onDone(result);
@@ -341,7 +342,7 @@ export function MoveDialog({
         </button>
         <button
           type="button"
-          className={preview ? "button--secondary" : undefined}
+          className={preview ? "button--secondary" : "button--primary"}
           disabled={!target || Boolean(busy)}
           aria-describedby={error ? errorId : undefined}
           onClick={() => {
@@ -370,6 +371,7 @@ export function MoveDialog({
               : t("moveDialog.previewMove")}
         </button>
         <button
+          className="button--primary"
           type="button"
           disabled={!preview?.can_apply || Boolean(busy)}
           onClick={() => {

@@ -386,6 +386,7 @@ export function BotanicalProfilePanel({
               <p>{t("botanicalProfilePanel.noBotanicalProfileYet")}</p>
               {!editing && (
                 <button
+                  className="button--primary"
                   type="button"
                   ref={editTriggerRef}
                   onClick={() => {

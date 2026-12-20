@@ -10,7 +10,9 @@ import { getNativeOverview, listNativeIdentities } from "../native-ranges/api";
 import { getCollectionProvenanceMap } from "../provenance-map/api";
 import { recordHref, uniqueRecords } from "../provenance-map/model";
 import { listRepresentedIdentities } from "../species-distribution/api";
-import { GeographyHeader } from "./GeographyHeader";
+import "./geography.css";
+import { PageFrame } from "../components/PageFrame";
+import { geographyPageMeta } from "./routes";
 import { getT } from "../i18n";
 import { geographyCatalog } from "../i18n/catalogs/geography";
 const t = getT(geographyCatalog);
@@ -249,12 +251,15 @@ export function GeographyOverview() {
       className="workspace geography-overview"
       aria-labelledby="geography-overview-title"
     >
-      <GeographyHeader
-        view="overview"
+      <PageFrame
+        {...geographyPageMeta("overview")}
         description={t(
           "geographyOverview.geographicEvidenceBotanicalDistributionAnd",
         )}
       />
+      <h3 className="sr-only" id="geography-overview-title">
+        {geographyPageMeta("overview").label}
+      </h3>
       <div className="geography-overview-intro">
         <h3>{t("geographyOverview.geographicOverview")}</h3>
         <p>{t("geographyOverview.threeDistinctEvidenceTypesExplore")}</p>

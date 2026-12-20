@@ -1,262 +1,264 @@
-/* Recorded lineage strip (record header). Tokens only; the path reads oldest to newest,
+@layer features {
+  /* Recorded lineage strip (record header). Tokens only; the path reads oldest to newest,
    each step is one explicitly recorded source, and "Full lineage" stays pinned at the right
    end on every tab so the strip never shifts height. */
-.lineage-strip {
-  display: grid;
-  gap: var(--space-2);
-  min-inline-size: 0;
-  padding: var(--space-3) 0 var(--space-4);
-  background: transparent;
-  border-block: 1px solid var(--border);
-}
-.lineage-strip__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  min-block-size: 1.5rem;
-}
-.lineage-strip__label {
-  margin: 0;
-  color: var(--lineage);
-  font: var(--type-eyebrow);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.lineage-strip__full {
-  margin-inline-start: auto;
-  color: var(--lineage);
-  font: var(--type-small);
-  font-weight: 600;
-  white-space: nowrap;
-}
-.lineage-strip__full[aria-current="page"] {
-  color: var(--text-muted);
-  text-decoration: none;
-}
-
-/* Wrapping horizontal stem line: long chains wrap cleanly onto additional rows without
-   clipping; each connector sits inside its own step's inline-start padding so wrapped rows
-   never overflow left. */
-.lineage-strip__path {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  row-gap: var(--space-6);
-  column-gap: 0;
-  min-inline-size: 0;
-  margin: 0;
-  padding: var(--space-2) 0 var(--space-1);
-  list-style: none;
-}
-.lineage-strip__path > li {
-  position: relative;
-  display: inline-flex;
-  flex: 0 1 auto;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  max-inline-size: 14rem;
-  min-inline-size: 0;
-  padding: 0;
-}
-.lineage-strip__path > li + li {
-  padding-inline-start: 5.75rem;
-  max-inline-size: 19.75rem;
-}
-/* Connector: a hairline with an arrowhead inside the inline-start padding of each step. */
-.lineage-strip__path > li + li::before {
-  content: "" / "";
-  position: absolute;
-  inset-inline-start: 0.5rem;
-  inset-block-end: 0.7em;
-  inline-size: 4.5rem;
-  margin: 0;
-  border-block-start: 1px solid var(--lineage);
-}
-.lineage-strip__path > li + li::after {
-  content: "" / "";
-  position: absolute;
-  inset-inline-start: 4.85rem;
-  inset-block-end: calc(0.7em - 4px);
-  border-block: 4px solid transparent;
-  border-inline-start: 6px solid var(--lineage);
-}
-.lineage-strip__verb {
-  position: absolute;
-  inset-inline-start: 0.25rem;
-  inset-block-end: calc(0.7em + 4px);
-  inline-size: 5rem;
-  color: var(--lineage);
-  font: var(--type-label);
-  font-weight: 500;
-  text-align: center;
-  line-height: 1.15;
-}
-.lineage-strip__kind {
-  color: var(--text-muted);
-  font: var(--type-label);
-  font-weight: 500;
-}
-.lineage-strip__path a {
-  color: var(--text);
-  font: var(--type-strong);
-  overflow-wrap: anywhere;
-  text-decoration-color: var(--lineage);
-  text-underline-offset: 0.2em;
-}
-.lineage-strip__path a:hover {
-  color: var(--lineage);
-}
-.lineage-strip__state {
-  color: var(--text-muted);
-  font: var(--type-small);
-}
-.lineage-strip__current .lineage-strip__kind {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--lineage);
-  font: var(--type-strong);
-}
-.lineage-strip__current .lineage-strip__kind::before {
-  content: "" / "";
-  inline-size: 0.5rem;
-  block-size: 0.5rem;
-  background: var(--lineage);
-  border-radius: 50%;
-}
-/* Compact descendants summary at the end of the path (shorter connector, no verb). */
-.lineage-strip__path > li.lineage-strip__descendants {
-  padding-inline-start: 2.5rem;
-}
-.lineage-strip__path > li.lineage-strip__descendants::before {
-  inline-size: 1.35rem;
-}
-.lineage-strip__path > li.lineage-strip__descendants::after {
-  inset-inline-start: 1.7rem;
-}
-.lineage-strip__path > li.lineage-strip__descendants a,
-.lineage-strip__path > li.lineage-strip__descendants span {
-  font: var(--type-small);
-  font-weight: 600;
-  color: var(--lineage);
-}
-.lineage-strip__note {
-  margin: 0;
-  color: var(--text-muted);
-  font: var(--type-small);
-}
-.lineage-strip__note button {
-  min-block-size: var(--control-height-compact);
-  margin-inline-start: var(--space-2);
-}
-.lineage-strip__descendants-inline {
-  color: var(--lineage);
-  font-weight: 600;
-}
-.lineage-strip__descendants-inline a {
-  color: var(--lineage);
-  text-decoration-color: var(--lineage);
-  text-underline-offset: 0.2em;
-}
-
-/* The phone toggle exists only at phone width. */
-.lineage-strip__toggle {
-  display: none;
-}
-
-/* Phones: one disclosure row; expanded, a vertical sequence read top to bottom. */
-@media (max-width: 40rem) {
-  .lineage-strip:has(.lineage-strip__toggle) > .lineage-strip__header {
-    display: none;
-  }
-  .lineage-strip__toggle {
+  .lineage-strip {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-2);
+    min-inline-size: 0;
+    padding: var(--space-3) 0 var(--space-4);
+    background: transparent;
+    border-block: 1px solid var(--border);
+  }
+  .lineage-strip__header {
+    display: flex;
     align-items: center;
-    gap: 2px var(--space-2);
-    inline-size: 100%;
-    min-block-size: var(--control-height-touch, 2.75rem);
-    padding: var(--space-1) 0;
-    color: var(--text);
-    text-align: start;
-    background: none;
-    border: 0;
-    cursor: pointer;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-block-size: 1.5rem;
   }
-  .lineage-strip__toggle::after {
-    content: "" / "";
-    grid-column: 2;
-    grid-row: 1 / span 2;
-    inline-size: 0.5rem;
-    block-size: 0.5rem;
-    border-block-end: 2px solid var(--lineage);
-    border-inline-end: 2px solid var(--lineage);
-    transform: rotate(45deg);
-  }
-  .lineage-strip[data-expanded] .lineage-strip__toggle::after {
-    transform: rotate(225deg);
-  }
-  .lineage-strip__toggle-label {
+  .lineage-strip__label {
+    margin: 0;
     color: var(--lineage);
     font: var(--type-eyebrow);
     letter-spacing: 0.08em;
     text-transform: uppercase;
   }
-  .lineage-strip__toggle-summary {
-    overflow: hidden;
-    color: var(--text);
-    font: var(--type-small);
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-  .lineage-strip:not([data-expanded]):has(.lineage-strip__toggle)
-    > .lineage-strip__path {
-    display: none;
-  }
-  .lineage-strip[data-expanded]:has(.lineage-strip__toggle)
-    > .lineage-strip__header {
-    display: flex;
-    order: 2;
-  }
-  .lineage-strip[data-expanded]:has(.lineage-strip__toggle)
-    > .lineage-strip__header
-    > .lineage-strip__label {
-    display: none;
-  }
   .lineage-strip__full {
-    margin-inline-start: 0;
-    min-block-size: var(--control-height-touch, 2.75rem);
-    display: inline-flex;
-    align-items: center;
+    margin-inline-start: auto;
+    color: var(--lineage);
+    font: var(--type-small);
+    font-weight: 600;
+    white-space: nowrap;
   }
+  .lineage-strip__full[aria-current="page"] {
+    color: var(--text-muted);
+    text-decoration: none;
+  }
+
+  /* Wrapping horizontal stem line: long chains wrap cleanly onto additional rows without
+   clipping; each connector sits inside its own step's inline-start padding so wrapped rows
+   never overflow left. */
   .lineage-strip__path {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    row-gap: var(--space-6);
+    column-gap: 0;
+    min-inline-size: 0;
+    margin: 0;
+    padding: var(--space-2) 0 var(--space-1);
+    list-style: none;
+  }
+  .lineage-strip__path > li {
+    position: relative;
+    display: inline-flex;
+    flex: 0 1 auto;
     flex-direction: column;
-    align-items: stretch;
-    gap: var(--space-4);
-    padding-inline-start: var(--space-3);
-    border-inline-start: 1px solid var(--lineage);
+    align-items: flex-start;
+    gap: 2px;
+    max-inline-size: 14rem;
+    min-inline-size: 0;
+    padding: 0;
   }
-  .lineage-strip__path > li,
-  .lineage-strip__path > li + li,
-  .lineage-strip__path > li.lineage-strip__descendants {
-    max-inline-size: none;
-    padding-inline-start: 0;
+  .lineage-strip__path > li + li {
+    padding-inline-start: 5.75rem;
+    max-inline-size: 19.75rem;
   }
-  .lineage-strip__path > li + li::before,
+  /* Connector: a hairline with an arrowhead inside the inline-start padding of each step. */
+  .lineage-strip__path > li + li::before {
+    content: "" / "";
+    position: absolute;
+    inset-inline-start: 0.5rem;
+    inset-block-end: 0.7em;
+    inline-size: 4.5rem;
+    margin: 0;
+    border-block-start: 1px solid var(--lineage);
+  }
   .lineage-strip__path > li + li::after {
-    display: none;
+    content: "" / "";
+    position: absolute;
+    inset-inline-start: 4.85rem;
+    inset-block-end: calc(0.7em - 4px);
+    border-block: 4px solid transparent;
+    border-inline-start: 6px solid var(--lineage);
   }
   .lineage-strip__verb {
-    position: static;
-    inline-size: auto;
-    text-align: start;
+    position: absolute;
+    inset-inline-start: 0.25rem;
+    inset-block-end: calc(0.7em + 4px);
+    inline-size: 5rem;
+    color: var(--lineage);
+    font: var(--type-label);
+    font-weight: 500;
+    text-align: center;
+    line-height: 1.15;
   }
-}
+  .lineage-strip__kind {
+    color: var(--text-muted);
+    font: var(--type-label);
+    font-weight: 500;
+  }
+  .lineage-strip__path a {
+    color: var(--text);
+    font: var(--type-strong);
+    overflow-wrap: anywhere;
+    text-decoration-color: var(--lineage);
+    text-underline-offset: 0.2em;
+  }
+  .lineage-strip__path a:hover {
+    color: var(--lineage);
+  }
+  .lineage-strip__state {
+    color: var(--text-muted);
+    font: var(--type-small);
+  }
+  .lineage-strip__current .lineage-strip__kind {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--lineage);
+    font: var(--type-strong);
+  }
+  .lineage-strip__current .lineage-strip__kind::before {
+    content: "" / "";
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    background: var(--lineage);
+    border-radius: 50%;
+  }
+  /* Compact descendants summary at the end of the path (shorter connector, no verb). */
+  .lineage-strip__path > li.lineage-strip__descendants {
+    padding-inline-start: 2.5rem;
+  }
+  .lineage-strip__path > li.lineage-strip__descendants::before {
+    inline-size: 1.35rem;
+  }
+  .lineage-strip__path > li.lineage-strip__descendants::after {
+    inset-inline-start: 1.7rem;
+  }
+  .lineage-strip__path > li.lineage-strip__descendants a,
+  .lineage-strip__path > li.lineage-strip__descendants span {
+    font: var(--type-small);
+    font-weight: 600;
+    color: var(--lineage);
+  }
+  .lineage-strip__note {
+    margin: 0;
+    color: var(--text-muted);
+    font: var(--type-small);
+  }
+  .lineage-strip__note button {
+    min-block-size: var(--control-height-compact);
+    margin-inline-start: var(--space-2);
+  }
+  .lineage-strip__descendants-inline {
+    color: var(--lineage);
+    font-weight: 600;
+  }
+  .lineage-strip__descendants-inline a {
+    color: var(--lineage);
+    text-decoration-color: var(--lineage);
+    text-underline-offset: 0.2em;
+  }
 
-/* Lineage tab entry to the Material ancestry explorer. */
-.lineage-explore {
-  margin: 0 0 var(--space-3);
-  font-weight: 600;
+  /* The phone toggle exists only at phone width. */
+  .lineage-strip__toggle {
+    display: none;
+  }
+
+  /* Phones: one disclosure row; expanded, a vertical sequence read top to bottom. */
+  @media (max-width: 40rem) {
+    .lineage-strip:has(.lineage-strip__toggle) > .lineage-strip__header {
+      display: none;
+    }
+    .lineage-strip__toggle {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 2px var(--space-2);
+      inline-size: 100%;
+      min-block-size: var(--control-height-touch);
+      padding: var(--space-1) 0;
+      color: var(--text);
+      text-align: start;
+      background: none;
+      border: 0;
+      cursor: pointer;
+    }
+    .lineage-strip__toggle::after {
+      content: "" / "";
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      inline-size: 0.5rem;
+      block-size: 0.5rem;
+      border-block-end: 2px solid var(--lineage);
+      border-inline-end: 2px solid var(--lineage);
+      transform: rotate(45deg);
+    }
+    .lineage-strip[data-expanded] .lineage-strip__toggle::after {
+      transform: rotate(225deg);
+    }
+    .lineage-strip__toggle-label {
+      color: var(--lineage);
+      font: var(--type-eyebrow);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .lineage-strip__toggle-summary {
+      overflow: hidden;
+      color: var(--text);
+      font: var(--type-small);
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    .lineage-strip:not([data-expanded]):has(.lineage-strip__toggle)
+      > .lineage-strip__path {
+      display: none;
+    }
+    .lineage-strip[data-expanded]:has(.lineage-strip__toggle)
+      > .lineage-strip__header {
+      display: flex;
+      order: 2;
+    }
+    .lineage-strip[data-expanded]:has(.lineage-strip__toggle)
+      > .lineage-strip__header
+      > .lineage-strip__label {
+      display: none;
+    }
+    .lineage-strip__full {
+      margin-inline-start: 0;
+      min-block-size: var(--control-height-touch);
+      display: inline-flex;
+      align-items: center;
+    }
+    .lineage-strip__path {
+      flex-direction: column;
+      align-items: stretch;
+      gap: var(--space-4);
+      padding-inline-start: var(--space-3);
+      border-inline-start: 1px solid var(--lineage);
+    }
+    .lineage-strip__path > li,
+    .lineage-strip__path > li + li,
+    .lineage-strip__path > li.lineage-strip__descendants {
+      max-inline-size: none;
+      padding-inline-start: 0;
+    }
+    .lineage-strip__path > li + li::before,
+    .lineage-strip__path > li + li::after {
+      display: none;
+    }
+    .lineage-strip__verb {
+      position: static;
+      inline-size: auto;
+      text-align: start;
+    }
+  }
+
+  /* Lineage tab entry to the Material ancestry explorer. */
+  .lineage-explore {
+    margin: 0 0 var(--space-3);
+    font-weight: 600;
+  }
 }

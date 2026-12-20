@@ -131,6 +131,7 @@ export function ScheduleCalendar({
       <>
         {owner && (
           <button
+            className="button--primary"
             type="button"
             onClick={() => {
               onCreate(selected);

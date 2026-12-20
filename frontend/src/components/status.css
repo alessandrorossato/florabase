@@ -1,38 +1,44 @@
-/* Florabase Next: a status is a dot plus its word on a faint tint of its own colour.
+@layer primitives {
+  /* Florabase Next: a status is a dot plus its word on a faint tint of its own colour.
    The word always carries the meaning; colour only reinforces it. */
-.ui-status-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3125rem;
-  padding: 0.0625rem 0.5rem 0.0625rem 0.375rem;
-  border: 0;
-  border-radius: var(--radius-small);
-  font: var(--type-label);
-  background: color-mix(in srgb, currentColor 10%, var(--surface));
-  white-space: nowrap;
-}
-.ui-status-chip::before {
-  inline-size: 0.375rem;
-  block-size: 0.375rem;
-  flex: none;
-  border-radius: 50%;
-  background: currentColor;
-  content: "";
-}
-@media (forced-colors: active) {
   .ui-status-chip {
-    border: 1px solid CanvasText;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3125rem;
+    padding: 0.0625rem 0.5rem 0.0625rem 0.375rem;
+    border: 0;
+    border-radius: var(--radius-small);
+    font: var(--type-label);
+    background: color-mix(in srgb, currentColor 10%, var(--surface));
+    white-space: nowrap;
+  }
+  .ui-status-chip::before {
+    inline-size: 0.375rem;
+    block-size: 0.375rem;
+    flex: none;
+    border-radius: 50%;
+    background: currentColor;
+    content: "";
+  }
+
+  .ui-status-chip--success {
+    color: var(--success);
+  }
+  .ui-status-chip--danger {
+    color: var(--danger);
+  }
+  .ui-status-chip--warning {
+    color: var(--warning-text);
+  }
+  .ui-status-chip--muted {
+    color: var(--text-muted);
   }
 }
-.ui-status-chip--success {
-  color: var(--success);
-}
-.ui-status-chip--danger {
-  color: var(--danger);
-}
-.ui-status-chip--warning {
-  color: var(--warning-text);
-}
-.ui-status-chip--muted {
-  color: var(--text-muted);
+
+@layer utilities {
+  @media (forced-colors: active) {
+    .ui-status-chip {
+      border: 1px solid CanvasText;
+    }
+  }
 }

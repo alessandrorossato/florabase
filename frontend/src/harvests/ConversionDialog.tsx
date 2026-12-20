@@ -499,7 +499,10 @@ export function ConversionDialog({
               },
             ]}
             submit={
-              <button disabled={pending || !choices || !harvest || !identity}>
+              <button
+                type="submit"
+                disabled={pending || !choices || !harvest || !identity}
+              >
                 {pending
                   ? t("conversionDialog.creating")
                   : t("conversionDialog.createSeedLot")}

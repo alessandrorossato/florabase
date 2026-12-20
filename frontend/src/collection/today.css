@@ -1,366 +1,363 @@
-/* Today (Florabase home). Owned by collection/DashboardScreen; tokens only, so every palette
+@layer features {
+  /* Today (Florabase home). Owned by collection/DashboardScreen; tokens only, so every palette
    renders it. Planned, recorded and derived information each carry a provenance line.
    UX-TODAY-001: work first. DOM order is the visual order at every width; no `order`. */
 
-.today {
-  display: grid;
-  gap: var(--space-6);
-  padding-block-end: var(--space-8);
-}
-.today-main,
-.today-side {
-  display: grid;
-  align-content: start;
-  gap: var(--space-6);
-  min-inline-size: 0;
-}
-.today time {
-  color: var(--text-muted);
-  font-family: var(--font-data);
-  font-size: 0.8125rem;
-  font-variant-numeric: tabular-nums;
-}
-.today-lede {
-  max-inline-size: 44rem;
-  margin: 0;
-  color: var(--text-muted);
-  font-family: var(--font-botanical);
-  font-size: 1.0625rem;
-  line-height: 1.45;
-  letter-spacing: -0.005em;
-}
-
-.today-panel {
-  min-inline-size: 0;
-  padding: var(--space-4) var(--space-6) var(--space-6);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-normal);
-}
-.today-panel__header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
-}
-.today-panel__header h2 {
-  margin: 0;
-  color: var(--text);
-  font-family: var(--font-botanical);
-  font-size: 1.375rem;
-  font-weight: 500;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-}
-.today-main .today-panel__header h2 {
-  font: var(--type-h2);
-  font-size: 1.625rem;
-}
-.today-panel__header a,
-.today-links a,
-.today-footnote a,
-.today-work-group > header a {
-  font: var(--type-small);
-}
-.today-links {
-  display: flex;
-  gap: var(--space-3);
-}
-.today-provenance {
-  margin: var(--space-1) 0 var(--space-4);
-  color: var(--text-muted);
-  font: var(--type-label);
-  font-weight: 400;
-  letter-spacing: 0.02em;
-}
-.today-footnote {
-  margin: var(--space-4) 0 0;
-  color: var(--text-muted);
-  font: var(--type-small);
-}
-
-/* Planned work: three window counters, then one bounded list per window. */
-.today-windows {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-.today-windows a {
-  display: grid;
-  gap: 2px;
-  min-block-size: var(--control-height);
-  padding: var(--space-2) var(--space-3);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-small);
-  text-decoration: none;
-}
-.today-windows a:hover {
-  background: var(--surface-hover);
-  border-color: var(--border-strong);
-}
-.today-windows strong {
-  font: var(--type-metric);
-}
-.today-windows span {
-  color: var(--text-muted);
-  font: var(--type-small);
-}
-.today-windows a.has-attention {
-  background: var(--warning-subtle);
-  border-color: var(--warning);
-}
-.today-windows a.has-attention strong {
-  color: var(--warning-text);
-}
-.today-work-group {
-  margin-block-start: var(--space-4);
-}
-.today-work-group > header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-3);
-  padding-block-end: var(--space-2);
-}
-.today-work-group h3 {
-  margin: 0;
-  color: var(--text);
-  font: var(--type-strong);
-}
-.today-work-group h3 span {
-  margin-inline-start: var(--space-1);
-  color: var(--text-muted);
-  font: var(--type-small);
-}
-.today-work-list,
-.today-activity {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.today-work-list li {
-  display: grid;
-  grid-template-columns: 6.25rem minmax(0, 1fr) auto;
-  gap: var(--space-1) var(--space-3);
-  align-items: baseline;
-  padding-block: var(--space-2);
-  border-block-start: 1px solid var(--border);
-}
-.today-work-list div > a,
-.today-activity a {
-  color: var(--text);
-  font: var(--type-strong);
-  text-decoration: none;
-}
-.today-work-list div > a:hover,
-.today-activity a:hover {
-  color: var(--primary);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-.today-work-list p,
-.today-activity p {
-  margin: 2px 0 0;
-  color: var(--text-muted);
-  font: var(--type-small);
-  overflow-wrap: anywhere;
-}
-.today-work-row__end {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--space-2);
-}
-.today-work__complete {
-  min-block-size: 2.75rem;
-  min-inline-size: 2.75rem;
-  padding-inline: var(--space-3);
-}
-
-/* Recorded activity. */
-.today-activity li {
-  padding-block: var(--space-3);
-  border-block-start: 1px solid var(--border);
-}
-.today-activity article {
-  display: grid;
-  grid-template-columns: 8.5rem minmax(0, 1fr);
-  gap: var(--space-3);
-}
-/* History date labels are phrases ("Completion recorded …"), not data. */
-.today-activity time {
-  font-family: var(--font-ui);
-}
-.today-activity__origin {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  margin-block-end: var(--space-1);
-}
-
-/* Record: existing workflows as plain links. */
-.today-record__links {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-.today-record__links a {
-  display: flex;
-  align-items: center;
-  text-decoration: none;
-}
-.today-record__links a:first-child {
-  grid-column: 1 / -1;
-}
-
-/* Collection snapshot: the shared Metric links as compact ledger rows. */
-.today-metrics {
-  display: grid;
-}
-.today-metrics .ui-metric {
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0 var(--space-3);
-  align-items: baseline;
-  padding: var(--space-2) 0;
-  background: transparent;
-  border: 0;
-  border-block-start: 1px solid var(--border);
-  border-radius: 0;
-}
-.today-metrics .ui-metric:hover {
-  background: var(--surface-hover);
-}
-.today-metrics .ui-metric__value {
-  font: 500 0.9375rem/1.3 var(--font-data);
-  text-align: end;
-}
-.today-metrics .ui-metric__context {
-  grid-column: 1 / -1;
-}
-
-/* Derived record-keeping ledger: neutral, no warning colour or badges. */
-.today-ledger {
-  display: grid;
-  margin: 0;
-}
-.today-ledger > div {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-3);
-  align-items: baseline;
-  padding-block: var(--space-2);
-  border-block-start: 1px solid var(--border);
-}
-.today-ledger dt {
-  color: var(--text);
-  font: var(--type-small);
-}
-.today-ledger dd {
-  margin: 0;
-  color: var(--text);
-  font: 500 0.9375rem/1.3 var(--font-data);
-  font-variant-numeric: tabular-nums;
-  text-align: end;
-}
-
-/* Wide: work and activity beside a fixed supporting column, both in DOM order. */
-@media (min-width: 75rem) {
   .today {
-    grid-template-columns: minmax(0, 1fr) 21rem;
-    align-items: stretch;
-  }
-  /* The supporting column runs as long as the work column; "To review" takes the rest. */
-  .today-side {
-    grid-template-rows: auto auto minmax(0, 1fr);
-    align-content: stretch;
-  }
-  .today-lede {
-    grid-column: 1 / -1;
-  }
-}
-@media (max-width: 48rem) {
-  .today {
-    gap: var(--space-4);
+    display: grid;
+    gap: var(--space-6);
+    padding-block-end: var(--space-8);
   }
   .today-main,
   .today-side {
-    gap: var(--space-4);
-  }
-  /* The window counters say the same thing; the first work row stays above the fold. */
-  .today-lede,
-  .workspace--dashboard:has(.today) .page-identity > p:not(.eyebrow) {
-    display: none;
-  }
-  .today-panel {
-    padding: var(--space-3) var(--space-4) var(--space-4);
-  }
-  .today-work-list li {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .today-work-list time {
-    grid-column: 1 / -1;
-  }
-  .today-activity article {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-1);
-  }
-  /* One toolbar row: search plus icon-only Filters and Saved views; full labels return
-     while search results replace Today. */
-  .workspace--dashboard:has(.today) .dashboard-toolbar {
-    flex-wrap: nowrap;
-  }
-  .workspace--dashboard:has(.today) .dashboard-toolbar .dashboard-search-field {
-    flex: 1 1 0;
+    display: grid;
+    align-content: start;
+    gap: var(--space-6);
     min-inline-size: 0;
   }
-  .workspace--dashboard:has(.today)
-    .dashboard-toolbar
-    :is(.saved-views, .dashboard-search-controls > button) {
-    flex: none;
+  .today time {
+    color: var(--text-muted);
+    font: var(--type-data-small);
+    font-variant-numeric: tabular-nums;
   }
-  /* Icon-only like directory tools. */
-  .workspace--dashboard:has(.today)
-    .dashboard-toolbar
-    :is(.dashboard-search-controls, .saved-views > .saved-views__controls)
-    > .control-action:has(> svg) {
-    min-inline-size: var(--control-height);
-    padding-inline: 0;
-    justify-content: center;
-    gap: 0;
+  .today-lede {
+    max-inline-size: 44rem;
+    margin: 0;
+    color: var(--text-muted);
+    font: var(--type-h3);
+    font-family: var(--font-botanical);
+    font-weight: 400;
+    letter-spacing: -0.005em;
   }
-  /* Visually hidden, not zero-sized, so the label remains the button's accessible name. */
-  .workspace--dashboard:has(.today)
-    .dashboard-toolbar
-    :is(.dashboard-search-controls, .saved-views > .saved-views__controls)
-    > .control-action
-    > span {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-  .workspace--dashboard:has(.today)
-    .dashboard-toolbar
-    :is(.dashboard-search-controls, .saved-views > .saved-views__controls)
-    > .control-action
-    > svg {
-    inline-size: 1.25rem;
-    block-size: 1.25rem;
-  }
-}
 
-/* One search on Today: the page's collection search. The shell's own entry is hidden while
+  .today-panel {
+    min-inline-size: 0;
+    padding: var(--space-4) var(--space-6) var(--space-6);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-normal);
+  }
+  .today-panel__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+  }
+  .today-panel__header h2 {
+    margin: 0;
+    color: var(--text);
+    font: var(--type-h2);
+    letter-spacing: var(--tracking-heading);
+  }
+  .today-main .today-panel__header h2 {
+    font: var(--type-h2);
+  }
+  .today-panel__header a,
+  .today-links a,
+  .today-footnote a,
+  .today-work-group > header a {
+    font: var(--type-small);
+  }
+  .today-links {
+    display: flex;
+    gap: var(--space-3);
+  }
+  .today-provenance {
+    margin: var(--space-1) 0 var(--space-4);
+    color: var(--text-muted);
+    font: var(--type-label);
+    font-weight: 400;
+    letter-spacing: 0.02em;
+  }
+  .today-footnote {
+    margin: var(--space-4) 0 0;
+    color: var(--text-muted);
+    font: var(--type-small);
+  }
+
+  /* Planned work: three window counters, then one bounded list per window. */
+  .today-windows {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+  .today-windows a {
+    display: grid;
+    gap: 2px;
+    min-block-size: var(--control-height);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-small);
+    text-decoration: none;
+  }
+  .today-windows a:hover {
+    background: var(--surface-hover);
+    border-color: var(--border-strong);
+  }
+  .today-windows strong {
+    font: var(--type-metric);
+  }
+  .today-windows span {
+    color: var(--text-muted);
+    font: var(--type-small);
+  }
+  .today-windows a.has-attention {
+    background: var(--warning-subtle);
+    border-color: var(--warning);
+  }
+  .today-windows a.has-attention strong {
+    color: var(--warning-text);
+  }
+  .today-work-group {
+    margin-block-start: var(--space-4);
+  }
+  .today-work-group > header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-3);
+    padding-block-end: var(--space-2);
+  }
+  .today-work-group h3 {
+    margin: 0;
+    color: var(--text);
+    font: var(--type-strong);
+  }
+  .today-work-group h3 span {
+    margin-inline-start: var(--space-1);
+    color: var(--text-muted);
+    font: var(--type-small);
+  }
+  .today-work-list,
+  .today-activity {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .today-work-list li {
+    display: grid;
+    grid-template-columns: 6.25rem minmax(0, 1fr) auto;
+    gap: var(--space-1) var(--space-3);
+    align-items: baseline;
+    padding-block: var(--space-2);
+    border-block-start: 1px solid var(--border);
+  }
+  .today-work-list div > a,
+  .today-activity a {
+    font: var(--type-strong);
+    text-decoration: none;
+  }
+  .today-work-list div > a:hover,
+  .today-activity a:hover {
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .today-work-list p,
+  .today-activity p {
+    margin: 2px 0 0;
+    color: var(--text-muted);
+    font: var(--type-small);
+    overflow-wrap: anywhere;
+  }
+  .today-work-row__end {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--space-2);
+  }
+  .today-work__complete {
+    min-block-size: 2.75rem;
+    min-inline-size: 2.75rem;
+    padding-inline: var(--space-3);
+  }
+
+  /* Recorded activity. */
+  .today-activity li {
+    padding-block: var(--space-3);
+    border-block-start: 1px solid var(--border);
+  }
+  .today-activity article {
+    display: grid;
+    grid-template-columns: 8.5rem minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+  /* History date labels are phrases ("Completion recorded …"), not data. */
+  .today-activity time {
+    font-family: var(--font-ui);
+  }
+  .today-activity__origin {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    margin-block-end: var(--space-1);
+  }
+
+  /* Record: existing workflows as plain links. */
+  .today-record__links {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+  .today-record__links a {
+    display: flex;
+    align-items: center;
+    text-decoration: none;
+  }
+  .today-record__links a:first-child {
+    grid-column: 1 / -1;
+  }
+
+  /* Collection snapshot: the shared Metric links as compact ledger rows. */
+  .today-metrics {
+    display: grid;
+  }
+  .today-metrics .ui-metric {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 var(--space-3);
+    align-items: baseline;
+    padding: var(--space-2) 0;
+    background: transparent;
+    border: 0;
+    border-block-start: 1px solid var(--border);
+    border-radius: 0;
+  }
+  .today-metrics .ui-metric:hover {
+    background: var(--surface-hover);
+  }
+  .today-metrics .ui-metric__value {
+    font: var(--type-data);
+    text-align: end;
+  }
+  .today-metrics .ui-metric__context {
+    grid-column: 1 / -1;
+  }
+
+  /* Derived record-keeping ledger: neutral, no warning colour or badges. */
+  .today-ledger {
+    display: grid;
+    margin: 0;
+  }
+  .today-ledger > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-3);
+    align-items: baseline;
+    padding-block: var(--space-2);
+    border-block-start: 1px solid var(--border);
+  }
+  .today-ledger dt {
+    color: var(--text);
+    font: var(--type-small);
+  }
+  .today-ledger dd {
+    margin: 0;
+    color: var(--text);
+    font: var(--type-data);
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+  }
+
+  /* Wide: work and activity beside a fixed supporting column, both in DOM order. */
+  @media (min-width: 75rem) {
+    .today {
+      grid-template-columns: minmax(0, 1fr) 21rem;
+      align-items: stretch;
+    }
+    /* The supporting column runs as long as the work column; "To review" takes the rest. */
+    .today-side {
+      grid-template-rows: auto auto minmax(0, 1fr);
+      align-content: stretch;
+    }
+    .today-lede {
+      grid-column: 1 / -1;
+    }
+  }
+  @media (max-width: 48rem) {
+    .today {
+      gap: var(--space-4);
+    }
+    .today-main,
+    .today-side {
+      gap: var(--space-4);
+    }
+    /* The window counters say the same thing; the first work row stays above the fold. */
+    .today-lede,
+    .workspace--dashboard:has(.today) .page-identity > p:not(.eyebrow) {
+      display: none;
+    }
+    .today-panel {
+      padding: var(--space-3) var(--space-4) var(--space-4);
+    }
+    .today-work-list li {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .today-work-list time {
+      grid-column: 1 / -1;
+    }
+    .today-activity article {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-1);
+    }
+    /* One toolbar row: search plus icon-only Filters and Saved views; full labels return
+     while search results replace Today. */
+    .workspace--dashboard:has(.today) .dashboard-toolbar {
+      flex-wrap: nowrap;
+    }
+    .workspace--dashboard:has(.today)
+      .dashboard-toolbar
+      .dashboard-search-field {
+      flex: 1 1 0;
+      min-inline-size: 0;
+    }
+    .workspace--dashboard:has(.today)
+      .dashboard-toolbar
+      :is(.saved-views, .dashboard-search-controls > button) {
+      flex: none;
+    }
+    /* Icon-only like directory tools. */
+    .workspace--dashboard:has(.today)
+      .dashboard-toolbar
+      :is(.dashboard-search-controls, .saved-views > .saved-views__controls)
+      > .control-action:has(> svg) {
+      min-inline-size: var(--control-height);
+      padding-inline: 0;
+      justify-content: center;
+      gap: 0;
+    }
+    /* Visually hidden, not zero-sized, so the label remains the button's accessible name. */
+    .workspace--dashboard:has(.today)
+      .dashboard-toolbar
+      :is(.dashboard-search-controls, .saved-views > .saved-views__controls)
+      > .control-action
+      > span {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .workspace--dashboard:has(.today)
+      .dashboard-toolbar
+      :is(.dashboard-search-controls, .saved-views > .saved-views__controls)
+      > .control-action
+      > svg {
+      inline-size: 1.25rem;
+      block-size: 1.25rem;
+    }
+  }
+
+  /* One search on Today: the page's collection search. The shell's own entry is hidden while
    it is on screen (Ctrl/⌘K still opens the palette). */
-.wb-shell:has(.app-content .today)
-  :is(
-    .wb-search-trigger,
-    .wb-rail__search,
-    .wb-mobilebar [aria-label="Search and commands"]
-  ) {
-  display: none;
+  .wb-shell:has(.app-content .today)
+    :is(
+      .wb-search-trigger,
+      .wb-rail__search,
+      .wb-mobilebar [aria-label="Search and commands"]
+    ) {
+    display: none;
+  }
 }

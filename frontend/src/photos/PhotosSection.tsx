@@ -630,6 +630,7 @@ export function PhotosSection({
           </div>
           <div className="actions">
             <button
+              className="button--primary"
               type="button"
               onClick={() => {
                 setEditor("local");

@@ -1,3 +1,4 @@
+import { PageFrame } from "../components/PageFrame";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ApiError, isExpectedAuthCancellation } from "../auth/api";
@@ -5,11 +6,7 @@ import { useAuth } from "../auth/context";
 import { ActionButton, ActionLink } from "../components/Action";
 import { Breadcrumbs } from "../components/CollectionUI";
 import { DirectoryTools } from "../components/DirectoryTools";
-import {
-  BotanicalName,
-  DirectorySearch,
-  PageHeader,
-} from "../components/ReferenceUI";
+import { BotanicalName, DirectorySearch } from "../components/ReferenceUI";
 import { TaskDialog } from "../components/TaskDialog";
 import { getT } from "../i18n";
 import { referenceCatalogCatalog } from "../i18n/catalogs/referenceCatalog";
@@ -495,7 +492,7 @@ export function ReferenceCatalogScreen() {
           { label: t("catalogScreen.botanicalCatalogue") },
         ]}
       />
-      <PageHeader
+      <PageFrame
         eyebrow={t("catalogScreen.explore")}
         title={t("catalogScreen.botanicalCatalogue")}
         titleId="reference-catalog-title"

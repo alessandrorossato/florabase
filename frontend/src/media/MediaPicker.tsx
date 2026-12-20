@@ -228,7 +228,7 @@ export function MediaPicker({
           </div>
         )}
         <div className="actions">
-          <button disabled={!selected || pending}>
+          <button type="submit" disabled={!selected || pending}>
             {pending
               ? t("mediaPicker.linking")
               : t("mediaPicker.linkToThisRecord")}

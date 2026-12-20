@@ -228,6 +228,7 @@ export function WcvpOriginProposalDialog({
           </button>
           {proposal?.status === "available" && proposal.action_required && (
             <button
+              className="button--primary"
               type="button"
               disabled={!canApply}
               onClick={() => {

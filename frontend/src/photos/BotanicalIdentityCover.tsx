@@ -543,7 +543,7 @@ export function BotanicalIdentityCover({
                 </button>
               )}
               <button
-                className={unsaved ? "button--secondary" : undefined}
+                className={unsaved ? "button--secondary" : "button--primary"}
                 disabled={pending}
                 type="button"
                 onClick={() => {

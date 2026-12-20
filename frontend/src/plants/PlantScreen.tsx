@@ -1,3 +1,4 @@
+import { PageFrame } from "../components/PageFrame";
 import {
   useCallback,
   useEffect,
@@ -76,7 +77,7 @@ import {
   FactsList,
   IdentificationFact,
   NotRecordedInline,
-  RecordHeader,
+  RecordFrame,
   RecordTable,
   RecordTabs,
   replaceTabInHash,
@@ -134,10 +135,7 @@ import { PedigreePanel } from "../crosses/PedigreePanel";
 import {
   Breadcrumbs,
   DetailContext,
-  DetailHeader,
-  WorkspaceIntro,
   DetailLoading,
-  DetailPage,
 } from "../components/CollectionUI";
 import {
   closeCollectionPage,
@@ -808,8 +806,8 @@ function Detail({
 
   return (
     <JournalScope version={value.updated_at}>
-      <DetailPage className="plant-detail record-detail-shell">
-        <RecordHeader
+      <article className="collection-detail ui-detail-page plant-detail record-detail-shell">
+        <RecordFrame
           resetKey={currentRecordKey}
           breadcrumbs={[
             { label: t("plantScreen.collection"), href: "#/dashboard" },
@@ -840,7 +838,6 @@ function Detail({
           }
           title={title}
           headingRef={headingRef}
-          collapsed={tab !== "overview"}
           thumbnail={
             hasThumbnail ? (
               <RecordVisual
@@ -887,6 +884,7 @@ function Detail({
           }
           primaryAction={
             <button
+              className="button--primary"
               type="button"
               onClick={() => {
                 selectTab("activity");
@@ -985,6 +983,17 @@ function Detail({
                   },
                 ]
           }
+          activeTab={tab}
+          tabsSlot={
+            <PlantDetailTabs
+              target={record.kind}
+              id={value.id}
+              harvestCount={harvests ? harvests.length : null}
+              photoCount={photoCount}
+              selected={tab}
+              onSelect={setTab}
+            />
+          }
         />
         {showQr && (
           <LabelQrDialog
@@ -1033,14 +1042,6 @@ function Detail({
             }}
           />
         )}
-        <PlantDetailTabs
-          target={record.kind}
-          id={value.id}
-          harvestCount={harvests ? harvests.length : null}
-          photoCount={photoCount}
-          selected={tab}
-          onSelect={setTab}
-        />
         {tab === "overview" && (
           <div
             id="panel-overview"
@@ -1380,7 +1381,7 @@ function Detail({
             />
           </div>
         )}
-      </DetailPage>
+      </article>
     </JournalScope>
   );
 }
@@ -2195,7 +2196,13 @@ export function PlantScreen({
         className="workspace plants-workspace"
         aria-labelledby="plants-title"
       >
-        <WorkspaceIntro {...plantPage} contextOnly={Boolean(initialId)} />
+        {initialId ? (
+          <span className="sr-only" id={plantPage.titleId}>
+            {plantPage.title}
+          </span>
+        ) : (
+          <PageFrame {...plantPage} />
+        )}
         {initialId ? (
           <DetailLoading
             eyebrow={t("plantScreen.plants")}
@@ -2217,7 +2224,13 @@ export function PlantScreen({
         className="workspace plants-workspace"
         aria-labelledby="plants-title"
       >
-        <WorkspaceIntro {...plantPage} />
+        {initialId ? (
+          <span className="sr-only" id={plantPage.titleId}>
+            {plantPage.title}
+          </span>
+        ) : (
+          <PageFrame {...plantPage} />
+        )}
         <div className="notice notice--error" role="alert">
           <p>{t("plantScreen.florabaseCouldNotLoadThe")}</p>
           <button
@@ -3046,7 +3059,9 @@ export function PlantScreen({
             },
           ]}
         />
-        <DetailHeader
+        <PageFrame
+          headerOnly
+          keepMobileTitle
           eyebrow={
             formKind === "plant"
               ? t("plantScreen.plantCapitalized")
@@ -3065,7 +3080,7 @@ export function PlantScreen({
                   : t("plantScreen.recordPlantGroup")
           }
           headingRef={editorHeading}
-          secondary={
+          description={
             selected && (
               <DetailContext
                 items={[
@@ -3650,11 +3665,14 @@ export function PlantScreen({
             inert={isEditModal}
             aria-hidden={isEditModal || undefined}
           >
-            <WorkspaceIntro
-              contextOnly={mobileDetail || isCreateOrExtractPage}
-              {...plantPage}
-              tools={
-                !(mobileDetail || isCreateOrExtractPage) && (
+            {mobileDetail || isCreateOrExtractPage ? (
+              <span className="sr-only" id={plantPage.titleId}>
+                {plantPage.title}
+              </span>
+            ) : (
+              <PageFrame
+                {...plantPage}
+                tools={
                   <DirectoryTools
                     stableFilterSummary
                     context={
@@ -3817,9 +3835,9 @@ export function PlantScreen({
                       </>
                     }
                   />
-                )
-              }
-            />
+                }
+              />
+            )}
             {extractionRouteError && !extractionSource && (
               <div role="alert">
                 <p>{extractionRouteError}</p>
@@ -4566,6 +4584,7 @@ export function PlantScreen({
                     )}
                     <div className="actions">
                       <button
+                        className="button--primary"
                         type="button"
                         autoFocus
                         disabled={reintegrationMutation.status === "saving"}

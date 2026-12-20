@@ -1,0 +1,30 @@
+@layer utilities {
+  /* Keep disabled controls visibly inactive across all component and feature styles. */
+  button:disabled {
+    cursor: not-allowed;
+  }
+  button:disabled,
+  input:disabled,
+  select:disabled,
+  textarea:disabled {
+    opacity: 1;
+    color: var(--text-muted);
+  }
+
+  .taxonomy-browser-tabs button:disabled,
+  .wb-rail button:disabled {
+    background: transparent;
+  }
+
+  .plant-row__context:empty {
+    display: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ui-page * {
+      scroll-behavior: auto;
+      transition: none;
+      animation: none;
+    }
+  }
+}

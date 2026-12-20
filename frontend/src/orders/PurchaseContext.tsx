@@ -305,6 +305,7 @@ export function PurchaseContextDialog({
       </div>
       <div className="actions order-review-dialog__footer">
         <button
+          className="button--primary"
           type="button"
           disabled={
             pending ||
