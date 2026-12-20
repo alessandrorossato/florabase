@@ -2,6 +2,28 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), and milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-20 — Enrichment diagnostics and fix in place (`ENRICHMENT-008`)
+
+- Every non-linked enrichment source on the Enrichment page (accessible keyboard/touch popover) and
+  identity Sources panel now shows a translated reason derived from `reason_code` plus any distinct
+  free-text reason and one next action in place (Retry now, Open Data sources, Review WFO link,
+  Review GBIF match, Edit name with suggestion, Review native range, or Review photo).
+- Added single-source retry (`POST /api/v1/botanical-identities/{id}/enrichment-sources/{key}/retry`,
+  cascading WCVP and online sources when WFO links; manual WFO confirmation also cascades),
+  owner-only diagnostics (`GET .../enrichment-sources/diagnostics`) with deterministic name-split
+  suggestions surfaced in a collapsible "Why not linked?" panel, dataset-ready automatic re-run in
+  `ReferenceSetupCoordinator` using a system actor (`user_id=None`), automatic enrichment re-run on
+  `PUT /botanical-identities/{id}` when `scientific_name`, `authorship`, or `cultivar_name` changes,
+  name-only `WcvpLink` staleness (ignoring `updated_at` and `common_name`), `auto_refresh_safe_links`
+  before the source loop in `run_sources`, and cultivar species-anchor relaxation for WCVP. No
+  migration; proposed release class `best-effort`.
+- Checks: `make api-check`, `make doc-links`, `make format-check`, `make lint`, `make typecheck`,
+  backend unit tests (113 passed including reason-code completeness and name diagnosis), PostgreSQL
+  integration tests (including end-to-end `"Abelmoschus esculentus L. 'Okra Burgundy'"` diagnosis,
+  split, save, and linking without re-creation, plus system-actor `applied_by_user_id=None`),
+  frontend tests (including `catalogs.test.ts` and `cssTokens.test.ts`), `make release-preflight-local`,
+  and `make feature-verify`.
+
 ## 2026-12-19 — Batch beta.15 B (`ci/batch-beta15-b`)
 
 - Integrated three sources on `origin/main` `ac337cf4`, in merge order: the app and server

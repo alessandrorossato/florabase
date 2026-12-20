@@ -649,15 +649,27 @@ function IdentityDetails({
   const openIdentityEditor = (
     section = "identity",
     trigger?: HTMLButtonElement | null,
+    nameOverride?: {
+      scientific_name?: string;
+      authorship?: string | null;
+      cultivar_name?: string | null;
+    } | null,
   ) => {
     if (trigger) editTrigger.current = trigger;
     setEditorSection(section);
     setEditForm({
-      scientific_name: identity.scientific_name,
-      cultivar_name: identity.cultivar_name ?? "",
+      scientific_name:
+        nameOverride?.scientific_name ?? identity.scientific_name,
+      cultivar_name:
+        nameOverride?.cultivar_name !== undefined
+          ? (nameOverride.cultivar_name ?? "")
+          : (identity.cultivar_name ?? ""),
       cultivar_group: identity.cultivar_group ?? "",
       trade_name: identity.trade_name ?? "",
-      authorship: identity.authorship ?? "",
+      authorship:
+        nameOverride?.authorship !== undefined
+          ? (nameOverride.authorship ?? "")
+          : (identity.authorship ?? ""),
     });
     setEditCommonNames(commonNamesFromIdentity(identity));
     setMutationError(null);
@@ -1656,6 +1668,12 @@ function IdentityDetails({
                   csrfToken={csrfToken}
                   onChanged={() => {
                     setTaxonomyAttempt((n) => n + 1);
+                  }}
+                  onOpenWfoReview={() => {
+                    setRecheckOpen(true);
+                  }}
+                  onEditName={(suggestion) => {
+                    openIdentityEditor("identity", undefined, suggestion);
                   }}
                 />
                 <IdentityTaxonomyPanel

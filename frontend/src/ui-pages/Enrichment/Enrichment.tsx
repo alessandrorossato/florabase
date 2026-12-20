@@ -5,6 +5,7 @@ import {
   activeCsrfToken,
   isExpectedAuthCancellation,
   isPresentationRetainedState,
+  type ProtectedRequestCapability,
 } from "../../auth/api";
 import { useAuth } from "../../auth/context";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
@@ -41,6 +42,7 @@ import {
   type SourceSetting,
 } from "../../enrichment-sources/api";
 import { cellChipMeta, sourceName } from "../../enrichment-sources/labels";
+import { SourceReasonPopover } from "../../enrichment-sources/SourceReasonPopover";
 import "../../enrichment-sources/enrichment-sources.css";
 import { getT } from "../../i18n";
 import { enrichmentSourcesCatalog } from "../../i18n/catalogs/enrichmentSources";
@@ -136,11 +138,23 @@ function statusFilterLabel(value: EnrichmentFilterStatus): string {
 }
 
 function SourceStatusChip({
+  identityId,
   sourceKey,
   cell,
+  availability,
+  readOnly,
+  csrfToken,
+  capability,
+  onRetried,
 }: {
+  identityId: string;
   sourceKey: string;
   cell: EnrichmentSourceCell | undefined;
+  availability?: SourceSetting["availability"];
+  readOnly: boolean;
+  csrfToken: string;
+  capability: ProtectedRequestCapability;
+  onRetried: () => void;
 }) {
   const effective: EnrichmentSourceCell = cell ?? {
     status: "never_checked",
@@ -152,12 +166,30 @@ function SourceStatusChip({
   };
   const meta = cellChipMeta(effective);
   const checkedText = formatCheckedAt(effective.checked_at);
-  const tooltipContent =
-    effective.reason && !effective.excluded
-      ? `${checkedText} — ${effective.reason}`
-      : checkedText;
+  const isInteractive =
+    !effective.excluded &&
+    !effective.pending &&
+    effective.status !== "linked" &&
+    effective.status !== "dismissed";
+
+  if (isInteractive) {
+    return (
+      <SourceReasonPopover
+        identityId={identityId}
+        sourceKey={sourceKey}
+        cell={effective}
+        availability={availability}
+        checkedText={checkedText}
+        readOnly={readOnly}
+        csrfToken={csrfToken}
+        capability={capability}
+        onRetried={onRetried}
+      />
+    );
+  }
+
   return (
-    <Tooltip content={tooltipContent}>
+    <Tooltip content={checkedText}>
       <span
         tabIndex={0}
         className={`enrichment-chip enrichment-chip--${meta.tone}`}
@@ -790,8 +822,16 @@ export function Enrichment() {
                     <dt>{sourceName(src.key)}</dt>
                     <dd>
                       <SourceStatusChip
+                        identityId={row.id}
                         sourceKey={src.key}
                         cell={row.sources[src.key]}
+                        availability={src.availability}
+                        readOnly={readOnly}
+                        csrfToken={csrfToken}
+                        capability={capability}
+                        onRetried={() => {
+                          setReloadToken((n) => n + 1);
+                        }}
                       />
                     </dd>
                   </div>
@@ -863,8 +903,16 @@ export function Enrichment() {
                 {sources.map((src) => (
                   <td key={src.key}>
                     <SourceStatusChip
+                      identityId={row.id}
                       sourceKey={src.key}
                       cell={row.sources[src.key]}
+                      availability={src.availability}
+                      readOnly={readOnly}
+                      csrfToken={csrfToken}
+                      capability={capability}
+                      onRetried={() => {
+                        setReloadToken((n) => n + 1);
+                      }}
                     />
                   </td>
                 ))}

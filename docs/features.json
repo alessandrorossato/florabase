@@ -1993,6 +1993,26 @@
       "status": "implemented"
     },
     {
+      "id": "ENRICHMENT-008",
+      "category": "enrichment",
+      "description": "Explain why enrichment sources are not linked and let the owner fix them in place: translated reason_code copy with one next action on Enrichment page and Sources panel, single-source retry, dataset-ready automatic re-run, owner-only diagnostics with name-split suggestions, name-edit re-run, and name-only WCVP link staleness",
+      "acceptance_criteria": [
+        "Every non-linked source on the Enrichment page and identity Sources panel renders a translated reason derived from reason_code plus free-text reason when distinct, using a keyboard- and touch-accessible popover on Enrichment cells and inline text on the Sources panel, with one next action in place (Retry now, Open Data sources, Review WFO link, Review GBIF match, Edit name with suggestion, Review native range, or Review photo)",
+        "POST /api/v1/botanical-identities/{identity_id}/enrichment-sources/{key}/retry (owner only, CSRF) retries one source (cascading WCVP and online sources when WFO links; manual WFO confirmation also cascades WCVP and online sources) and rejects disabled or excluded sources with 409",
+        "GET /api/v1/botanical-identities/{identity_id}/enrichment-sources/diagnostics (owner only) returns per-source last run, status, reason_code, matcher input, top local candidates and deterministic name-diagnosis suggestions (inline authorship, inline cultivar, extra whitespace, hybrid sign, rank notation, close WFO candidate), surfaced in an owner-only collapsible 'Why not linked?' detail on the Sources panel",
+        "When WFO or WCVP moves from preparing/missing to ready, ReferenceSetupCoordinator triggers a batched background re-run on the shared enrichment worker with a system actor (user_id=None) for active identities whose stored state is unavailable for preparing/dataset_missing; PUT /botanical-identities/{id} re-runs local sources and schedules online sources when scientific_name, authorship or cultivar_name changes",
+        "WcvpLink staleness compares only normalized scientific_name and cultivar_name (not updated_at or common_name) while keeping legacy snapshots readable, run_sources runs auto_refresh_safe_links before the source loop, a completeness test verifies every emitted reason_code has an i18n key, and an end-to-end test covers diagnosing, splitting, saving and linking 'Abelmoschus esculentus L. \\'Okra Burgundy\\'' without re-creation; no migration is added"
+      ],
+      "dependencies": [
+        "ENRICHMENT-005",
+        "ENRICHMENT-006",
+        "ENRICHMENT-007",
+        "TAXONOMY-005"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "TAXONOMY-001",
       "category": "taxonomy",
       "description": "Add assisted accepted-name reconciliation / correction for BotanicalIdentity",

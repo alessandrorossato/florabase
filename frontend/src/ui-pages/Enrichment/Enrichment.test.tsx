@@ -790,4 +790,111 @@ describe("Enrichment page", () => {
     expect(overviewTab).toHaveAttribute("tabindex", "-1");
     expect(window.location.hash).toBe("#/enrichment?tab=review");
   });
+
+  it("opens an accessible popover on non-linked cells with translated reason and Retry now action", async () => {
+    const user = userEvent.setup();
+    const calls: string[] = [];
+    const row = makeRow(
+      "01960000-0000-7000-8000-000000000099",
+      "Abelmoschus esculentus",
+      {
+        wfo: {
+          status: "linked",
+          excluded: false,
+          pending: false,
+          reason_code: null,
+          reason: null,
+          checked_at: "2026-12-20T09:00:00Z",
+        },
+        wcvp: {
+          status: "unavailable",
+          excluded: false,
+          pending: false,
+          reason_code: "preparing",
+          reason: null,
+          checked_at: "2026-12-20T09:00:00Z",
+        },
+        gbif: {
+          status: "not_found",
+          excluded: false,
+          pending: false,
+          reason_code: "no_match_found",
+          reason: null,
+          checked_at: "2026-12-20T09:00:00Z",
+        },
+        wikidata: {
+          status: "never_checked",
+          excluded: false,
+          pending: false,
+          reason_code: null,
+          reason: null,
+          checked_at: null,
+        },
+        wikipedia: {
+          status: "never_checked",
+          excluded: false,
+          pending: false,
+          reason_code: null,
+          reason: null,
+          checked_at: null,
+        },
+        commons: {
+          status: "never_checked",
+          excluded: false,
+          pending: false,
+          reason_code: null,
+          reason: null,
+          checked_at: null,
+        },
+      },
+    );
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = urlOf(input);
+      const method = (init?.method ?? "GET").toUpperCase();
+      calls.push(`${method} ${url}`);
+      if (url.includes("/enrichment-sources/wcvp/retry")) {
+        return Promise.resolve(
+          jsonResponse({
+            identity_id: row.id,
+            species_level: false,
+            online_pending: false,
+            sources: [],
+          }),
+        );
+      }
+      if (url.includes("/api/v1/enrichment-sources")) {
+        return Promise.resolve(jsonResponse(DEFAULT_SOURCES));
+      }
+      if (url.includes("/api/v1/enrichment/review")) {
+        return Promise.resolve(jsonResponse([], 200, { "X-Total-Count": "0" }));
+      }
+      return Promise.resolve(
+        jsonResponse([row], 200, { "X-Total-Count": "1" }),
+      );
+    });
+
+    await renderEnrichment();
+    const table = await screen.findByRole("table");
+    const unavailableBtn = within(table).getByRole("button", {
+      name: /Kew WCVP: Not available/,
+    });
+    await user.click(unavailableBtn);
+
+    const dialog = await screen.findByRole("dialog", {
+      name: "Kew WCVP: Not available",
+    });
+    expect(
+      within(dialog).getByText(
+        "The local reference dataset is still being prepared.",
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: "Retry now" }));
+    await waitFor(() => {
+      expect(calls).toContain(
+        `POST /api/v1/botanical-identities/${row.id}/enrichment-sources/wcvp/retry`,
+      );
+    });
+  });
 });

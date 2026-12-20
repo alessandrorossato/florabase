@@ -11,10 +11,15 @@ import {
   dismissCommonsPhotoSuggestion,
   getIdentitySources,
   refreshIdentitySources,
+  retryIdentitySource,
   setIdentitySourceExcluded,
+  type IdentitySource,
   type IdentitySources,
+  type NameSuggestion,
 } from "./api";
+import { IdentityDiagnosticsDetails } from "./IdentityDiagnosticsDetails";
 import { sourceFills, sourceName, statusLabel, statusTone } from "./labels";
+import { reasonAction, reasonExplanation } from "./reasons";
 import "./enrichment-sources.css";
 const t = getT(enrichmentSourcesCatalog);
 
@@ -51,10 +56,14 @@ export function IdentitySourcesPanel({
   identityId,
   csrfToken,
   onChanged,
+  onOpenWfoReview,
+  onEditName,
 }: {
   identityId: string;
   csrfToken: string;
   onChanged: () => void;
+  onOpenWfoReview?: () => void;
+  onEditName?: (suggestion?: NameSuggestion | null) => void;
 }) {
   const auth = useAuth();
   const { capability } = auth;
@@ -66,6 +75,8 @@ export function IdentitySourcesPanel({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [retryingKey, setRetryingKey] = useState<string | null>(null);
+  const [diagnosticsRefreshKey, setDiagnosticsRefreshKey] = useState(0);
   const [photoBusy, setPhotoBusy] = useState<"accept" | "dismiss" | null>(null);
   const [pollingOnline, setPollingOnline] = useState(false);
   const onChangedRef = useRef(onChanged);
@@ -135,6 +146,7 @@ export function IdentitySourcesPanel({
       const next = await action();
       setData(next);
       setPollingOnline(next.online_pending);
+      setDiagnosticsRefreshKey((n) => n + 1);
       onChanged();
     } catch (caught: unknown) {
       if (!isExpectedAuthCancellation(caught))
@@ -142,6 +154,106 @@ export function IdentitySourcesPanel({
     } finally {
       setBusy(false);
     }
+  }
+
+  async function handleRetrySource(targetKey: string) {
+    setRetryingKey(targetKey);
+    setError(null);
+    setNotice(null);
+    try {
+      const next = await retryIdentitySource(
+        identityId,
+        targetKey,
+        csrfToken,
+        capability,
+      );
+      setData(next);
+      setPollingOnline(next.online_pending);
+      setDiagnosticsRefreshKey((n) => n + 1);
+      onChanged();
+    } catch (caught: unknown) {
+      if (!isExpectedAuthCancellation(caught)) {
+        setError(conflictMessage(caught) ?? t("panel.retryFailed"));
+      }
+    } finally {
+      setRetryingKey(null);
+    }
+  }
+
+  function renderNextAction(source: IdentitySource) {
+    if (source.excluded || !source.enabled) return null;
+    const action = reasonAction({
+      sourceKey: source.key,
+      status: source.status,
+      reasonCode: source.reason_code,
+      availability: source.availability,
+    });
+    if (!action || action.kind === "review_photo") return null;
+
+    if (action.kind === "retry") {
+      if (readOnly) return null;
+      const targetKey = action.retrySourceKey ?? source.key;
+      const isRetrying = retryingKey === targetKey;
+      return (
+        <button
+          type="button"
+          className="button--secondary identity-sources__reason-action"
+          disabled={busy || retryingKey !== null || photoBusy !== null}
+          onClick={() => {
+            void handleRetrySource(targetKey);
+          }}
+        >
+          {isRetrying ? t("action.retrying") : action.label}
+        </button>
+      );
+    }
+    if (action.kind === "open_data_sources") {
+      return <a href="#/data-sources">{action.label}</a>;
+    }
+    if (action.kind === "open_wfo_review") {
+      if (!readOnly && onOpenWfoReview) {
+        return (
+          <button
+            type="button"
+            className="button--secondary identity-sources__reason-action"
+            onClick={onOpenWfoReview}
+          >
+            {action.label}
+          </button>
+        );
+      }
+      return (
+        <a
+          href={`#/taxonomy?panel=unresolved&identity=${encodeURIComponent(identityId)}`}
+        >
+          {action.label}
+        </a>
+      );
+    }
+    if (action.kind === "open_gbif_review") {
+      return <a href="#identity-source">{action.label}</a>;
+    }
+    if (action.kind === "edit_name") {
+      if (!readOnly && onEditName) {
+        return (
+          <button
+            type="button"
+            className="button--secondary identity-sources__reason-action"
+            onClick={() => {
+              onEditName(null);
+            }}
+          >
+            {action.label}
+          </button>
+        );
+      }
+      return null;
+    }
+    return (
+      <a href={`#/identities/${encodeURIComponent(identityId)}?tab=reference`}>
+        {action.label}
+      </a>
+    );
   }
 
   async function handleAcceptPhoto() {
@@ -319,19 +431,35 @@ export function IdentitySourcesPanel({
                     </div>
                   </div>
                 )}
-                {source.reason && !source.excluded && !suggestion && (
-                  <p className="identity-sources__reason">
-                    {source.reason}{" "}
-                    {source.status === "needs_review" &&
-                      (source.key === "wfo" || source.key === "wcvp") && (
-                        <a href="#/taxonomy">{t("panel.review")}</a>
-                      )}
-                    {source.status === "needs_review" &&
-                      source.key === "gbif" && (
-                        <a href="#identity-source">{t("panel.reviewGbif")}</a>
-                      )}
-                  </p>
-                )}
+                {!source.excluded &&
+                  !suggestion &&
+                  source.status !== "linked" &&
+                  (() => {
+                    const explanation = reasonExplanation(
+                      source.reason_code ??
+                        (source.availability !== "ready"
+                          ? source.availability
+                          : null),
+                      source.reason,
+                    );
+                    const nextAction = renderNextAction(source);
+                    if (!explanation.headline && !nextAction) return null;
+                    return (
+                      <div className="identity-sources__reason-block">
+                        {explanation.headline && (
+                          <p className="identity-sources__reason">
+                            {explanation.headline}
+                          </p>
+                        )}
+                        {explanation.detail && (
+                          <p className="field-help identity-sources__reason">
+                            {explanation.detail}
+                          </p>
+                        )}
+                        {nextAction}
+                      </div>
+                    );
+                  })()}
                 {source.checked_at && (
                   <p className="field-help">
                     {t("panel.checked", {
@@ -372,6 +500,14 @@ export function IdentitySourcesPanel({
             );
           })}
         </ul>
+      )}
+      {!readOnly && data && (
+        <IdentityDiagnosticsDetails
+          identityId={identityId}
+          capability={capability}
+          refreshKey={diagnosticsRefreshKey}
+          onEditName={onEditName}
+        />
       )}
     </section>
   );

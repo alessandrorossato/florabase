@@ -847,6 +847,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/botanical-identities/{identity_id}/enrichment-sources/diagnostics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Identity Diagnostics */
+        get: operations["getIdentityEnrichmentDiagnostics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/botanical-identities/{identity_id}/enrichment-sources/refresh": {
         parameters: {
             query?: never;
@@ -875,6 +892,23 @@ export interface paths {
         /** Set Excluded */
         put: operations["setIdentityEnrichmentSourceExcluded"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/botanical-identities/{identity_id}/enrichment-sources/{key}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry Source */
+        post: operations["retryIdentityEnrichmentSource"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6493,6 +6527,21 @@ export interface components {
             /** Revoked Count */
             revoked_count: number;
         };
+        /** DiagnosticCandidate */
+        DiagnosticCandidate: {
+            /** Authorship */
+            authorship?: string | null;
+            /** External Id */
+            external_id: string;
+            /** Match Basis */
+            match_basis?: string | null;
+            /** Scientific Name */
+            scientific_name: string;
+            /** Similarity Score */
+            similarity_score?: number | null;
+            /** Taxonomic Status */
+            taxonomic_status?: string | null;
+        };
         /**
          * DirectOriginKind
          * @enum {string}
@@ -8115,6 +8164,23 @@ export interface components {
              */
             vegetative_lots: number;
         };
+        /** IdentityEnrichmentDiagnosticsResponse */
+        IdentityEnrichmentDiagnosticsResponse: {
+            /** Authorship */
+            authorship?: string | null;
+            /** Cultivar Name */
+            cultivar_name?: string | null;
+            /**
+             * Identity Id
+             * Format: uuid
+             */
+            identity_id: string;
+            name_diagnosis: components["schemas"]["NameDiagnosis"];
+            /** Scientific Name */
+            scientific_name: string;
+            /** Sources */
+            sources: components["schemas"]["SourceDiagnosticItem"][];
+        };
         /** IdentityHistoricalNameResponse */
         IdentityHistoricalNameResponse: {
             /** Accepted Source Taxon Id */
@@ -9108,6 +9174,36 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** NameDiagnosis */
+        NameDiagnosis: {
+            /** Canonical Stem */
+            canonical_stem: string;
+            /**
+             * Cultivar Stripped
+             * @default false
+             */
+            cultivar_stripped: boolean;
+            /** Extracted Authorship */
+            extracted_authorship?: string | null;
+            /** Extracted Cultivar */
+            extracted_cultivar?: string | null;
+            /** Issues */
+            issues?: ("inline_authorship" | "inline_cultivar" | "extra_whitespace" | "hybrid_notation" | "rank_notation" | "close_match_suggestion")[];
+            /** Normalized Scientific Name */
+            normalized_scientific_name: string;
+            /** Raw Scientific Name */
+            raw_scientific_name: string;
+            suggestion?: components["schemas"]["NameSuggestion"] | null;
+        };
+        /** NameSuggestion */
+        NameSuggestion: {
+            /** Authorship */
+            authorship?: string | null;
+            /** Cultivar Name */
+            cultivar_name?: string | null;
+            /** Scientific Name */
+            scientific_name: string;
         };
         /** NativeRangeIdentity */
         NativeRangeIdentity: {
@@ -12292,6 +12388,37 @@ export interface components {
              * @enum {string}
              */
             status: "native" | "introduced" | "qualified";
+        };
+        /** SourceDiagnosticItem */
+        SourceDiagnosticItem: {
+            /**
+             * Availability
+             * @enum {string}
+             */
+            availability: "ready" | "preparing" | "dataset_missing" | "online_disabled";
+            /** Checked At */
+            checked_at?: string | null;
+            /** Enabled */
+            enabled: boolean;
+            /** Excluded */
+            excluded: boolean;
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "local" | "online";
+            /** Matcher Input */
+            matcher_input?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /** Reason Code */
+            reason_code?: string | null;
+            /** Status */
+            status?: ("linked" | "not_found" | "needs_review" | "unavailable" | "failed") | null;
+            /** Top Candidates */
+            top_candidates?: components["schemas"]["DiagnosticCandidate"][];
         };
         /**
          * SourceMetadata
@@ -17331,6 +17458,67 @@ export interface operations {
             };
         };
     };
+    getIdentityEnrichmentDiagnostics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentityEnrichmentDiagnosticsResponse"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Source or botanical identity not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
     refreshIdentityEnrichmentSources: {
         parameters: {
             query?: never;
@@ -17437,6 +17625,77 @@ export interface operations {
             };
             /** @description Source or botanical identity not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    retryIdentityEnrichmentSource: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: string | null;
+            };
+            path: {
+                identity_id: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentitySourcesResponse"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Source or botanical identity not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Source is disabled or excluded */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

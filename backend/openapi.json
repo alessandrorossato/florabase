@@ -6203,6 +6203,69 @@
         "title": "DeviceSessionRevokeAllResponse",
         "type": "object"
       },
+      "DiagnosticCandidate": {
+        "additionalProperties": false,
+        "properties": {
+          "authorship": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Authorship"
+          },
+          "external_id": {
+            "title": "External Id",
+            "type": "string"
+          },
+          "match_basis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Match Basis"
+          },
+          "scientific_name": {
+            "title": "Scientific Name",
+            "type": "string"
+          },
+          "similarity_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Similarity Score"
+          },
+          "taxonomic_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taxonomic Status"
+          }
+        },
+        "required": [
+          "external_id",
+          "scientific_name"
+        ],
+        "title": "DiagnosticCandidate",
+        "type": "object"
+      },
       "DirectOriginKind": {
         "enum": [
           "purchased",
@@ -11489,6 +11552,60 @@
         "title": "IdentityCollectionCounts",
         "type": "object"
       },
+      "IdentityEnrichmentDiagnosticsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "authorship": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Authorship"
+          },
+          "cultivar_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cultivar Name"
+          },
+          "identity_id": {
+            "format": "uuid",
+            "title": "Identity Id",
+            "type": "string"
+          },
+          "name_diagnosis": {
+            "$ref": "#/components/schemas/NameDiagnosis"
+          },
+          "scientific_name": {
+            "title": "Scientific Name",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceDiagnosticItem"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "identity_id",
+          "scientific_name",
+          "name_diagnosis",
+          "sources"
+        ],
+        "title": "IdentityEnrichmentDiagnosticsResponse",
+        "type": "object"
+      },
       "IdentityHistoricalNameResponse": {
         "additionalProperties": false,
         "properties": {
@@ -14285,6 +14402,118 @@
           "updated_at"
         ],
         "title": "MoveTargetResult",
+        "type": "object"
+      },
+      "NameDiagnosis": {
+        "additionalProperties": false,
+        "properties": {
+          "canonical_stem": {
+            "title": "Canonical Stem",
+            "type": "string"
+          },
+          "cultivar_stripped": {
+            "default": false,
+            "title": "Cultivar Stripped",
+            "type": "boolean"
+          },
+          "extracted_authorship": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extracted Authorship"
+          },
+          "extracted_cultivar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extracted Cultivar"
+          },
+          "issues": {
+            "items": {
+              "enum": [
+                "inline_authorship",
+                "inline_cultivar",
+                "extra_whitespace",
+                "hybrid_notation",
+                "rank_notation",
+                "close_match_suggestion"
+              ],
+              "type": "string"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "normalized_scientific_name": {
+            "title": "Normalized Scientific Name",
+            "type": "string"
+          },
+          "raw_scientific_name": {
+            "title": "Raw Scientific Name",
+            "type": "string"
+          },
+          "suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NameSuggestion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "raw_scientific_name",
+          "normalized_scientific_name",
+          "canonical_stem"
+        ],
+        "title": "NameDiagnosis",
+        "type": "object"
+      },
+      "NameSuggestion": {
+        "additionalProperties": false,
+        "properties": {
+          "authorship": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Authorship"
+          },
+          "cultivar_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cultivar Name"
+          },
+          "scientific_name": {
+            "title": "Scientific Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scientific_name"
+        ],
+        "title": "NameSuggestion",
         "type": "object"
       },
       "NativeRangeIdentity": {
@@ -24857,6 +25086,120 @@
         "title": "SourceAssertion",
         "type": "object"
       },
+      "SourceDiagnosticItem": {
+        "additionalProperties": false,
+        "properties": {
+          "availability": {
+            "enum": [
+              "ready",
+              "preparing",
+              "dataset_missing",
+              "online_disabled"
+            ],
+            "title": "Availability",
+            "type": "string"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "excluded": {
+            "title": "Excluded",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "local",
+              "online"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "matcher_input": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matcher Input"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "linked",
+                  "not_found",
+                  "needs_review",
+                  "unavailable",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "top_candidates": {
+            "items": {
+              "$ref": "#/components/schemas/DiagnosticCandidate"
+            },
+            "title": "Top Candidates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "enabled",
+          "excluded",
+          "availability"
+        ],
+        "title": "SourceDiagnosticItem",
+        "type": "object"
+      },
       "SourceMetadata": {
         "additionalProperties": false,
         "description": "Frozen release evidence; retains v15 field defaults for historical records.",
@@ -35046,6 +35389,69 @@
         "x-florabase-stability": "internal"
       }
     },
+    "/api/v1/botanical-identities/{identity_id}/enrichment-sources/diagnostics": {
+      "get": {
+        "operationId": "getIdentityEnrichmentDiagnostics",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identity Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityEnrichmentDiagnosticsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
+          },
+          "404": {
+            "description": "Source or botanical identity not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Identity Diagnostics",
+        "tags": [
+          "enrichment sources"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
     "/api/v1/botanical-identities/{identity_id}/enrichment-sources/refresh": {
       "post": {
         "operationId": "refreshIdentityEnrichmentSources",
@@ -35217,6 +35623,97 @@
           }
         },
         "summary": "Set Excluded",
+        "tags": [
+          "enrichment sources"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
+    "/api/v1/botanical-identities/{identity_id}/enrichment-sources/{key}/retry": {
+      "post": {
+        "operationId": "retryIdentityEnrichmentSource",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identity Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentitySourcesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
+          },
+          "404": {
+            "description": "Source or botanical identity not found"
+          },
+          "409": {
+            "description": "Source is disabled or excluded"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Retry Source",
         "tags": [
           "enrichment sources"
         ],
