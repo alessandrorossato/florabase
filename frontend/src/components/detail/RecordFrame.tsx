@@ -1,6 +1,9 @@
 import {
+  useEffect,
   useRef,
   useState,
+  type CSSProperties,
+  type HTMLAttributes,
   type MouseEventHandler,
   type ReactNode,
   type RefObject,
@@ -13,6 +16,7 @@ import { OverflowMenu } from "../ReferenceUI";
 import { usePhoneWidth } from "../usePhoneWidth";
 import { getT } from "../../i18n";
 import { componentsCatalog } from "../../i18n/catalogs/components";
+import { RecordTabs, type RecordTabItem } from "./RecordTabs";
 import "./detail-redesign.css";
 
 const t = getT(componentsCatalog);
@@ -41,7 +45,7 @@ export interface RecordStatItem {
 }
 
 /**
- * Actions menu for RecordHeader: regular actions first, optional danger action
+ * Actions menu for RecordFrame: regular actions first, optional danger action
  * (Delete…) always last after a separator.
  */
 export function RecordActions({
@@ -179,11 +183,6 @@ export function RecordActions({
   );
 }
 
-/**
- * MOBILE-UX-001 (c): on a phone the primary action and the Actions menu move to a sticky
- * thumb-reach bar that replaces the bottom tab bar (`data-phone-action-bar`); the menu opens
- * as a BottomSheet with Delete last after a divider.
- */
 function PhoneRecordActions({
   primaryAction,
   onEdit,
@@ -311,10 +310,6 @@ function PhoneRecordActions({
   );
 }
 
-/**
- * Phone detail bar: one "← Parent" link replaces the breadcrumb trail (MOBILE-UX-001 c). The
- * system Back (Android Back, browser Back) still walks history and restores scroll.
- */
 function PhoneBackBar({
   breadcrumbs,
   navControls,
@@ -346,40 +341,79 @@ function PhoneBackBar({
 }
 
 /**
- * Unified record detail header (UI-POLISH-008):
- * - Breadcrumb + inline square/4:3 thumbnail (or Add photo button)
- * - Kind eyebrow, single <h1> title, scientific name + status chip + location
- * - One primary action + Actions ▾ OverflowMenu (Delete… last after separator)
- * - 3–4 clickable stat cards (hidden when collapsed on non-Overview tabs)
- * - No header lineage strip (R2: lineage lives in LineageChain)
+ * Summary KPI cards rendered at the top of the Overview tab (UX-55 Option A).
+ * Kept outside `<header className="record-header">` so the header height stays identical on every tab.
  */
-export function RecordHeader({
-  breadcrumbs,
-  kindLabel,
-  title,
-  titleId,
-  headingRef,
-  scientificName,
-  status,
-  location,
-  subtitle,
-  thumbnail,
-  onAddPhoto,
-  primaryAction,
-  onEdit,
-  editLabel,
-  actions = [],
-  deleteAction,
-  stats = [],
-  collapsed = false,
-  navControls,
-  resetKey,
-}: {
+export function RecordStats({ stats }: { stats: readonly RecordStatItem[] }) {
+  if (stats.length === 0) return null;
+  return (
+    <section
+      className="record-stats"
+      aria-label={t("detail.summary")}
+      style={
+        {
+          "--record-stat-cols": Math.min(Math.max(stats.length, 2), 5),
+        } as CSSProperties
+      }
+    >
+      {stats.map((stat) => {
+        const inner = (
+          <>
+            <span
+              className={`record-stat__value${stat.muted ? " record-stat__value--muted" : ""}`}
+            >
+              {stat.value}
+            </span>
+            <span className="record-stat__label">{stat.label}</span>
+            {stat.sublabel && (
+              <span className="record-stat__sub">{stat.sublabel}</span>
+            )}
+          </>
+        );
+        if (stat.href) {
+          return (
+            <a
+              key={stat.id}
+              href={stat.href}
+              className="record-stat record-stat--clickable"
+              onClick={stat.onClick}
+            >
+              {inner}
+            </a>
+          );
+        }
+        if (stat.onClick) {
+          return (
+            <button
+              key={stat.id}
+              type="button"
+              className="record-stat record-stat--clickable"
+              onClick={stat.onClick}
+            >
+              {inner}
+            </button>
+          );
+        }
+        return (
+          <div key={stat.id} className="record-stat">
+            {inner}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+export interface RecordFrameProps<T extends string = string> extends Omit<
+  HTMLAttributes<HTMLElement>,
+  "title"
+> {
   breadcrumbs?: BreadcrumbItem[];
   kindLabel: string;
   title: ReactNode;
   titleId?: string;
   headingRef?: RefObject<HTMLHeadingElement | null>;
+  headingLevel?: 1 | 2;
   scientificName?: ReactNode;
   status?: ReactNode;
   location?: ReactNode;
@@ -392,37 +426,101 @@ export function RecordHeader({
   actions?: RecordActionItem[];
   deleteAction?: RecordActionItem | null;
   stats?: RecordStatItem[];
-  collapsed?: boolean;
+  /** Optional shared tabs owned by the frame. */
+  tabs?: readonly RecordTabItem<T>[];
+  activeTab?: T;
+  onSelectTab?: (id: T) => void;
+  defaultTab?: string;
+  syncHash?: boolean;
+  tabsAriaLabel?: string;
+  /** Optional pre-built RecordTabs element when the caller builds its own tab strip. */
+  tabsSlot?: ReactNode;
+  /** When tabs are rendered separately by the caller, controls whether Overview stats show. */
+  showStats?: boolean;
   navControls?: ReactNode;
   resetKey?: string;
-}) {
+  /** Outer landmark tag when wrapping record content (`children`). */
+  as?: "article" | "section" | "div";
+  children?: ReactNode;
+}
+
+/**
+ * Single record detail frame (UI-FOUNDATIONS-001, UX-55 Option A).
+ * Header keeps identical height on every tab; summary stats render below the tab bar on Overview.
+ * Replaces RecordHeader, DetailHeader, DetailTabs, and DetailPage.
+ */
+export function RecordFrame<T extends string = string>({
+  breadcrumbs,
+  kindLabel,
+  title,
+  titleId,
+  headingRef,
+  headingLevel = 1,
+  scientificName,
+  status,
+  location,
+  subtitle,
+  thumbnail,
+  onAddPhoto,
+  primaryAction,
+  onEdit,
+  editLabel,
+  actions = [],
+  deleteAction,
+  stats = [],
+  tabs,
+  activeTab,
+  onSelectTab,
+  defaultTab = "overview",
+  syncHash = true,
+  tabsAriaLabel,
+  tabsSlot,
+  showStats,
+  navControls,
+  resetKey,
+  as: Element = "article",
+  className = "",
+  children,
+  ...rest
+}: RecordFrameProps<T>) {
   const titleText = typeof title === "string" ? title : kindLabel;
   const phone = usePhoneWidth();
-  return (
-    <header
-      className={`record-header${collapsed ? " record-header--collapsed" : ""}`}
-    >
-      {phone && breadcrumbs && breadcrumbs.length > 0 && (
-        <PhoneBackBar breadcrumbs={breadcrumbs} navControls={navControls} />
-      )}
-      {!phone && breadcrumbs && breadcrumbs.length > 0 && (
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: "var(--space-3)",
-            flexWrap: "wrap",
-          }}
-        >
-          <Breadcrumbs items={breadcrumbs} />
-          {navControls}
-        </div>
-      )}
+  const Heading = headingLevel === 2 ? "h2" : "h1";
+  const prevTabRef = useRef<T | undefined>(activeTab);
 
-      <div className="record-header__main">
-        {!collapsed &&
-          (thumbnail ? (
+  // If a stat card on Overview navigated to another tab and unmounted, move focus to the new tab.
+  useEffect(() => {
+    if (
+      activeTab !== undefined &&
+      prevTabRef.current !== undefined &&
+      prevTabRef.current !== activeTab &&
+      document.activeElement === document.body
+    ) {
+      document.getElementById(`tab-${activeTab}`)?.focus();
+    }
+    prevTabRef.current = activeTab;
+  }, [activeTab]);
+
+  const shouldShowStats =
+    stats.length > 0 &&
+    (showStats ??
+      (!tabs || activeTab === undefined || activeTab === defaultTab));
+
+  const headerAndTabs = (
+    <>
+      <header className="record-header">
+        {phone && breadcrumbs && breadcrumbs.length > 0 && (
+          <PhoneBackBar breadcrumbs={breadcrumbs} navControls={navControls} />
+        )}
+        {!phone && breadcrumbs && breadcrumbs.length > 0 && (
+          <div className="record-header__breadcrumbs">
+            <Breadcrumbs items={breadcrumbs} />
+            {navControls}
+          </div>
+        )}
+
+        <div className="record-header__main">
+          {thumbnail ? (
             <div className="record-header__thumb">{thumbnail}</div>
           ) : onAddPhoto ? (
             <button
@@ -434,98 +532,71 @@ export function RecordHeader({
               <Icon name="camera" />
               <span>{t("detail.addPhoto")}</span>
             </button>
-          ) : null)}
+          ) : null}
 
-        <div className="record-header__identity">
-          {!collapsed && <p className="record-header__kind">{kindLabel}</p>}
-          <h1
-            id={titleId}
-            ref={headingRef}
-            tabIndex={headingRef ? -1 : undefined}
-            className="record-header__title"
-          >
-            {title}
-          </h1>
-          <div className="record-header__meta">
-            {scientificName && (
-              <span className="record-header__scientific">
-                {scientificName}
-              </span>
-            )}
-            {status}
-            {!collapsed && location && (
-              <span className="record-header__location">{location}</span>
-            )}
-            {!collapsed && subtitle}
-          </div>
-        </div>
-
-        <RecordActions
-          primaryAction={primaryAction}
-          onEdit={onEdit}
-          editLabel={editLabel}
-          actions={actions}
-          deleteAction={deleteAction}
-          resetKey={resetKey}
-        />
-      </div>
-
-      {!collapsed && stats.length > 0 && (
-        <section
-          className="record-stats"
-          aria-label={t("detail.summary")}
-          style={
-            {
-              "--record-stat-cols": Math.min(Math.max(stats.length, 2), 5),
-            } as React.CSSProperties
-          }
-        >
-          {stats.map((stat) => {
-            const inner = (
-              <>
-                <span
-                  className={`record-stat__value${stat.muted ? " record-stat__value--muted" : ""}`}
-                >
-                  {stat.value}
+          <div className="record-header__identity">
+            <p className="record-header__kind">{kindLabel}</p>
+            <Heading
+              id={titleId}
+              ref={headingRef}
+              tabIndex={headingRef ? -1 : undefined}
+              className="record-header__title"
+            >
+              {title}
+            </Heading>
+            <div className="record-header__meta">
+              {scientificName && (
+                <span className="record-header__scientific">
+                  {scientificName}
                 </span>
-                <span className="record-stat__label">{stat.label}</span>
-                {stat.sublabel && (
-                  <span className="record-stat__sub">{stat.sublabel}</span>
-                )}
-              </>
-            );
-            if (stat.href) {
-              return (
-                <a
-                  key={stat.id}
-                  href={stat.href}
-                  className="record-stat record-stat--clickable"
-                  onClick={stat.onClick}
-                >
-                  {inner}
-                </a>
-              );
-            }
-            if (stat.onClick) {
-              return (
-                <button
-                  key={stat.id}
-                  type="button"
-                  className="record-stat record-stat--clickable"
-                  onClick={stat.onClick}
-                >
-                  {inner}
-                </button>
-              );
-            }
-            return (
-              <div key={stat.id} className="record-stat">
-                {inner}
-              </div>
-            );
-          })}
-        </section>
+              )}
+              {status}
+              {location && (
+                <span className="record-header__location">{location}</span>
+              )}
+              {subtitle}
+            </div>
+          </div>
+
+          <RecordActions
+            primaryAction={primaryAction}
+            onEdit={onEdit}
+            editLabel={editLabel}
+            actions={actions}
+            deleteAction={deleteAction}
+            resetKey={resetKey}
+          />
+        </div>
+      </header>
+
+      {tabs && tabs.length > 0 && activeTab !== undefined && onSelectTab ? (
+        <RecordTabs
+          tabs={tabs}
+          activeTab={activeTab}
+          onSelect={onSelectTab}
+          defaultTab={defaultTab}
+          syncHash={syncHash}
+          ariaLabel={tabsAriaLabel}
+        />
+      ) : (
+        tabsSlot
       )}
-    </header>
+
+      {shouldShowStats && <RecordStats stats={stats} />}
+    </>
+  );
+
+  if (children === undefined) {
+    return headerAndTabs;
+  }
+
+  return (
+    <Element
+      {...rest}
+      className={`collection-detail ui-detail-page ${className}`.trim()}
+    >
+      {headerAndTabs}
+      {children}
+    </Element>
   );
 }

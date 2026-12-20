@@ -37,10 +37,10 @@ import {
 import { useAuth } from "../auth/context";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import type { DeleteRefusalBlocker } from "../components/deleteRefusal";
-import { DetailPage, DetailLoading } from "../components/CollectionUI";
+import { DetailLoading } from "../components/CollectionUI";
 import {
   FactsList,
-  RecordHeader,
+  RecordFrame,
   RecordTabs,
   replaceTabInHash,
 } from "../components/detail";
@@ -1092,11 +1092,11 @@ export function LocationScreen({
         {initialId && (
           <div className="record-detail-container" aria-live="polite">
             {selected ? (
-              <DetailPage
+              <article
                 aria-label={t("locationScreen.locationDetail")}
-                className="location-detail record-detail-shell"
+                className="collection-detail ui-detail-page location-detail record-detail-shell"
               >
-                <RecordHeader
+                <RecordFrame
                   breadcrumbs={[
                     {
                       label: t("locationScreen.locations"),
@@ -1106,7 +1106,7 @@ export function LocationScreen({
                   ]}
                   kindLabel={t("locationScreen.location")}
                   title={selected.name}
-                  collapsed={detailTab !== "overview"}
+                  showStats={!(detailTab !== "overview")}
                   subtitle={
                     selected.display_path !== selected.name ? (
                       <span className="record-path">
@@ -1409,7 +1409,7 @@ export function LocationScreen({
                     <CollectionUsage location={selected} />
                   </div>
                 )}
-              </DetailPage>
+              </article>
             ) : directory.status === "loading" ? (
               <DetailLoading
                 eyebrow={t("locationScreen.location")}

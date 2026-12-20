@@ -85,13 +85,12 @@ import {
   Breadcrumbs,
   DetailContext,
   DetailLoading,
-  DetailPage,
 } from "../components/CollectionUI";
 import {
   ActivityTimeline,
   FactsList,
   NotRecordedInline,
-  RecordHeader,
+  RecordFrame,
   RecordTabs,
   replaceTabInHash,
   resolveTabAlias,
@@ -647,8 +646,8 @@ function Detail({
   };
 
   return (
-    <DetailPage className="sowing-detail record-detail-shell">
-      <RecordHeader
+    <article className="collection-detail ui-detail-page sowing-detail record-detail-shell">
+      <RecordFrame
         resetKey={sowing.id}
         breadcrumbs={[
           { label: t("sowingScreen.collection"), href: "#/dashboard" },
@@ -675,7 +674,7 @@ function Detail({
         kindLabel={t("sowingScreen.sowing")}
         title={sowingTitle}
         headingRef={headingRef}
-        collapsed={tab !== "overview"}
+        showStats={!(tab !== "overview")}
         onAddPhoto={() => {
           selectTab("photos");
         }}
@@ -775,25 +774,32 @@ function Detail({
             href: `#/seeds/${sowing.seed_lot.id}`,
           },
         ]}
-      />
-      <RecordTabs
-        tabs={[
-          { id: "overview", label: t("sowingScreen.overview") },
-          {
-            id: "germination",
-            label: t("sowingScreen.germination"),
-            count: germination ? germination.observations.length : null,
-          },
-          {
-            id: "activity",
-            label: t("sowingScreen.activity"),
-            count: activityEntries.length,
-          },
-          { id: "photos", label: t("sowingScreen.photos"), count: photoCount },
-          { id: "lineage", label: t("sowingScreen.lineage") },
-        ]}
-        activeTab={tab}
-        onSelect={setTab}
+
+        tabsSlot={
+          <RecordTabs
+            tabs={[
+              { id: "overview", label: t("sowingScreen.overview") },
+              {
+                id: "germination",
+                label: t("sowingScreen.germination"),
+                count: germination ? germination.observations.length : null,
+              },
+              {
+                id: "activity",
+                label: t("sowingScreen.activity"),
+                count: activityEntries.length,
+              },
+              {
+                id: "photos",
+                label: t("sowingScreen.photos"),
+                count: photoCount,
+              },
+              { id: "lineage", label: t("sowingScreen.lineage") },
+            ]}
+            activeTab={tab}
+            onSelect={setTab}
+          />
+        }
       />
       {tab === "overview" && (
         <div
@@ -1004,7 +1010,7 @@ function Detail({
           />
         </div>
       )}
-    </DetailPage>
+    </article>
   );
 }
 

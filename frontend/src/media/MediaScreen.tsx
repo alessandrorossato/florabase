@@ -1,3 +1,4 @@
+import { RecordFrame } from "../components/detail";
 import { PageFrame } from "../components/PageFrame";
 import "./media.css";
 import { ActionButton } from "../components/Action";
@@ -32,7 +33,7 @@ import { RecordNotFound } from "../components/RecordNotFound";
 import { isPlainLinkClick } from "../components/recordNavigation";
 import { useEditRoute } from "../components/useEditRoute";
 import { componentsCatalog } from "../i18n/catalogs/components";
-import { Breadcrumbs, DetailHeader } from "../components/CollectionUI";
+import { Breadcrumbs } from "../components/CollectionUI";
 import { DirectorySearch } from "../components/ReferenceUI";
 import { PhotoDialog } from "../photos/PhotosSection";
 import { clearPrimaryPhoto, setPrimaryPhoto } from "../photos/api";
@@ -784,12 +785,12 @@ export function MediaScreen({
           )
         ) : (
           <article className="media-detail" key={detail.id}>
-            <DetailHeader
+            <RecordFrame
               headingRef={detailHeading}
               titleId={headingId}
-              eyebrow={t("mediaScreen.mediaAsset")}
+              kindLabel={t("mediaScreen.mediaAsset")}
               title={title(detail)}
-              secondary={
+              subtitle={
                 <span className="media-status-badge">
                   {detail.kind === "local"
                     ? t("mediaScreen.localImage")
@@ -803,7 +804,7 @@ export function MediaScreen({
                 edit.open(`${mediaDetailHash(detail.id)}?tab=edit`);
               }}
               editLabel={t("mediaScreen.editMediaDetails")}
-              primaryActions={
+              primaryAction={
                 <button
                   type="button"
                   className={

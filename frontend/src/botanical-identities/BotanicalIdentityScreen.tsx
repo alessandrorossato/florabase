@@ -63,7 +63,7 @@ import {
 import {
   FactsList,
   NotRecordedInline,
-  RecordHeader,
+  RecordFrame,
   RecordTable,
   RecordTabs,
   type RecordStatItem,
@@ -78,7 +78,7 @@ import {
   getIdentityCollection,
   type BotanicalIdentityCollectionResponse,
 } from "../collection/api";
-import { DetailLoading, DetailPage } from "../components/CollectionUI";
+import { DetailLoading } from "../components/CollectionUI";
 import { LifecycleStatus } from "../components/WorkspaceUI";
 import { FieldHelp } from "../components/ContextualHelp";
 import {
@@ -806,10 +806,9 @@ function IdentityDetails({
     : [];
 
   return (
-    <DetailPage
-      as="section"
+    <section
       aria-labelledby="identity-summary-title"
-      className={`identity-detail-stack record-detail-shell${editing ? " identity-detail-stack--editing" : ""}`}
+      className={`collection-detail ui-detail-page ${`identity-detail-stack record-detail-shell${editing ? " identity-detail-stack--editing" : ""}`}`}
     >
       {sourceAction && (
         <IdentitySourceAction
@@ -842,7 +841,7 @@ function IdentityDetails({
         inert={editing}
         aria-hidden={editing || undefined}
       >
-        <RecordHeader
+        <RecordFrame
           breadcrumbs={[
             {
               label: t("botanicalIdentityScreen.explore"),
@@ -909,7 +908,7 @@ function IdentityDetails({
           title={<IdentityName identity={identity} />}
           titleId="identity-summary-title"
           headingRef={titleRef}
-          collapsed={tab !== "overview"}
+          showStats={!(tab !== "overview")}
           thumbnail={
             <a
               className="identity-header-visual"
@@ -2104,7 +2103,7 @@ function IdentityDetails({
         />
       )}
       {unsavedGuard.dialog}
-    </DetailPage>
+    </section>
   );
 }
 

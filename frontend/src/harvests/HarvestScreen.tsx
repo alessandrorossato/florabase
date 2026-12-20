@@ -9,16 +9,12 @@ import {
 } from "../auth/api";
 import { useAuth } from "../auth/context";
 import { ActionButton } from "../components/Action";
-import {
-  Breadcrumbs,
-  DetailLoading,
-  DetailPage,
-} from "../components/CollectionUI";
+import { Breadcrumbs, DetailLoading } from "../components/CollectionUI";
 import {
   CountSlot,
   FactsList,
   NotRecordedInline,
-  RecordHeader,
+  RecordFrame,
   RecordTable,
   RecordTabs,
   replaceTabInHash,
@@ -721,8 +717,8 @@ export function HarvestScreen({
       )}
       {displayId ? (
         detail?.id === displayId ? (
-          <DetailPage className="harvest-detail record-detail-shell">
-            <RecordHeader
+          <article className="collection-detail ui-detail-page harvest-detail record-detail-shell">
+            <RecordFrame
               breadcrumbs={[
                 { label: t("harvestScreen.collection"), href: "#/dashboard" },
                 { label: t("harvestScreen.harvests"), href: "#/harvests" },
@@ -731,7 +727,7 @@ export function HarvestScreen({
               kindLabel={t("harvestScreen.harvest")}
               title={detail.display_title}
               headingRef={detailHeading}
-              collapsed={detailTab !== "overview"}
+              showStats={!(detailTab !== "overview")}
               thumbnail={
                 detail.primary_photo ? <Visual harvest={detail} /> : undefined
               }
@@ -830,24 +826,27 @@ export function HarvestScreen({
                   },
                 },
               ]}
-            />
-            <RecordTabs
-              tabs={[
-                { id: "overview", label: t("harvestScreen.overview") },
-                {
-                  id: "lots",
-                  label: t("harvestScreen.convertedLots"),
-                  count: conversionsReady ? activeConversions.length : null,
-                },
-                {
-                  id: "photos",
-                  label: t("harvestScreen.photos"),
-                  count: harvestPhotoCount,
-                },
-                { id: "lineage", label: t("harvestScreen.lineage") },
-              ]}
-              activeTab={detailTab}
-              onSelect={setDetailTab}
+
+              tabsSlot={
+                <RecordTabs
+                  tabs={[
+                    { id: "overview", label: t("harvestScreen.overview") },
+                    {
+                      id: "lots",
+                      label: t("harvestScreen.convertedLots"),
+                      count: conversionsReady ? activeConversions.length : null,
+                    },
+                    {
+                      id: "photos",
+                      label: t("harvestScreen.photos"),
+                      count: harvestPhotoCount,
+                    },
+                    { id: "lineage", label: t("harvestScreen.lineage") },
+                  ]}
+                  activeTab={detailTab}
+                  onSelect={setDetailTab}
+                />
+              }
             />
             {detailTab === "overview" && (
               <div
@@ -1013,7 +1012,7 @@ export function HarvestScreen({
                 />
               </div>
             )}
-          </DetailPage>
+          </article>
         ) : missingId === displayId ? (
           <RecordNotFound
             kind="harvest"

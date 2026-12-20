@@ -77,7 +77,7 @@ import {
   FactsList,
   IdentificationFact,
   NotRecordedInline,
-  RecordHeader,
+  RecordFrame,
   RecordTable,
   RecordTabs,
   replaceTabInHash,
@@ -136,7 +136,6 @@ import {
   Breadcrumbs,
   DetailContext,
   DetailLoading,
-  DetailPage,
 } from "../components/CollectionUI";
 import {
   closeCollectionPage,
@@ -807,8 +806,8 @@ function Detail({
 
   return (
     <JournalScope version={value.updated_at}>
-      <DetailPage className="plant-detail record-detail-shell">
-        <RecordHeader
+      <article className="collection-detail ui-detail-page plant-detail record-detail-shell">
+        <RecordFrame
           resetKey={currentRecordKey}
           breadcrumbs={[
             { label: t("plantScreen.collection"), href: "#/dashboard" },
@@ -839,7 +838,7 @@ function Detail({
           }
           title={title}
           headingRef={headingRef}
-          collapsed={tab !== "overview"}
+          showStats={!(tab !== "overview")}
           thumbnail={
             hasThumbnail ? (
               <RecordVisual
@@ -1380,7 +1379,7 @@ function Detail({
             />
           </div>
         )}
-      </DetailPage>
+      </article>
     </JournalScope>
   );
 }

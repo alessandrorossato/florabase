@@ -20,6 +20,7 @@ import { FieldLabel } from "../components/FieldLabel";
 import "../components/hierarchy.css";
 import { Icon } from "../components/Icon";
 import "../geography/geography.css";
+import { RecordFrame } from "../components/detail";
 import { PageFrame } from "../components/PageFrame";
 import { geographyPageMeta } from "../geography/routes";
 import { SavedViews } from "../saved-views/SavedViews";
@@ -34,12 +35,10 @@ import {
 import { useAuth } from "../auth/context";
 import {
   Breadcrumbs,
-  DetailHeader,
   DetailLoading,
-  DetailPage,
   DetailSummary,
 } from "../components/CollectionUI";
-import { DirectorySearch, OverflowMenu } from "../components/ReferenceUI";
+import { DirectorySearch } from "../components/ReferenceUI";
 import { TaskDialog } from "../components/TaskDialog";
 import { useCreationDisclosure } from "../components/useCreationDisclosure";
 import { ProvenanceSiteManager } from "../provenance-sites/ProvenanceSiteManager";
@@ -869,9 +868,9 @@ export function GeographyScreen({
               </div>
             )}
             {initialPlaceId && (
-              <DetailPage
-                as="section"
+              <section
                 aria-label={t("geographyScreen.geographicPlaceDetail")}
+                className="collection-detail ui-detail-page"
               >
                 <ActionLink
                   icon="back"
@@ -898,10 +897,10 @@ export function GeographyScreen({
                       aria-label={t("geographyScreen.geographicPlaceRecord")}
                       className="geography-place-inspector"
                     >
-                      <DetailHeader
-                        eyebrow={t("geographyScreen.geographicPlace")}
+                      <RecordFrame
+                        kindLabel={t("geographyScreen.geographicPlace")}
                         title={selected.name}
-                        secondary={
+                        subtitle={
                           <span className="record-path">
                             {selected.display_path}
                           </span>
@@ -918,19 +917,7 @@ export function GeographyScreen({
                             </span>
                           </span>
                         }
-                        secondaryActions={
-                          <ActionButton
-                            icon="add"
-                            ref={creationTriggerRef}
-                            aria-haspopup="dialog"
-                            onClick={() => {
-                              beginCreate();
-                            }}
-                          >
-                            {t("geographyScreen.newLocalPlace")}
-                          </ActionButton>
-                        }
-                        primaryActions={
+                        primaryAction={
                           !selected.retired_at ? (
                             <button
                               className="button--primary"
@@ -954,46 +941,58 @@ export function GeographyScreen({
                               }
                             : undefined
                         }
-                        overflow={
-                          selected.place_kind === "custom" ? (
-                            <OverflowMenu
-                              ariaLabel={t(
-                                "geographyScreen.moreGeographicPlaceActions",
-                              )}
-                            >
-                              <button
-                                className="button--secondary"
-                                type="button"
-                                disabled={pending}
-                                onClick={() =>
-                                  void apply(
-                                    () =>
-                                      setGeographicPlaceRetired(
-                                        selected.id,
-                                        !selected.retired_at,
-                                        csrfToken,
-                                        capability,
-                                      ),
-                                    (place) =>
-                                      place.retired_at
-                                        ? t("geographyScreen.wasRetired", {
-                                            display_path: place.display_path,
-                                          })
-                                        : t("geographyScreen.wasReactivated", {
-                                            display_path: place.display_path,
-                                          }),
-                                  )
-                                }
-                              >
-                                {selected.retired_at
-                                  ? t("geographyScreen.reactivateLocalPlace")
-                                  : t("geographyScreen.retireLocalPlace")}
-                              </button>
-                              <button
-                                className="button--danger"
-                                type="button"
-                                disabled={pending}
-                                onClick={() => {
+                        actions={[
+                          {
+                            id: "new-local-place",
+                            icon: "add",
+                            label: t("geographyScreen.newLocalPlace"),
+                            onSelect: () => {
+                              beginCreate();
+                            },
+                          },
+                          ...(selected.place_kind === "custom"
+                            ? [
+                                {
+                                  id: "retire-toggle",
+                                  label: selected.retired_at
+                                    ? t("geographyScreen.reactivateLocalPlace")
+                                    : t("geographyScreen.retireLocalPlace"),
+                                  disabled: pending,
+                                  onSelect: () => {
+                                    void apply(
+                                      () =>
+                                        setGeographicPlaceRetired(
+                                          selected.id,
+                                          !selected.retired_at,
+                                          csrfToken,
+                                          capability,
+                                        ),
+                                      (place) =>
+                                        place.retired_at
+                                          ? t("geographyScreen.wasRetired", {
+                                              display_path: place.display_path,
+                                            })
+                                          : t(
+                                              "geographyScreen.wasReactivated",
+                                              {
+                                                display_path:
+                                                  place.display_path,
+                                              },
+                                            ),
+                                    );
+                                  },
+                                },
+                              ]
+                            : []),
+                        ]}
+                        deleteAction={
+                          selected.place_kind === "custom"
+                            ? {
+                                id: "delete-local-place",
+                                label: t("geographyScreen.deleteLocalPlace"),
+                                danger: true,
+                                disabled: pending,
+                                onSelect: () => {
                                   if (!csrfToken) return;
                                   setSave({ status: "saving" });
                                   void deleteGeographicPlace(
@@ -1041,12 +1040,9 @@ export function GeographyScreen({
                                               ),
                                       });
                                     });
-                                }}
-                              >
-                                {t("geographyScreen.deleteLocalPlace")}
-                              </button>
-                            </OverflowMenu>
-                          ) : undefined
+                                },
+                              }
+                            : null
                         }
                       />
                       <div className="actions record-preview__actions">
@@ -1277,7 +1273,7 @@ export function GeographyScreen({
                     )}
                   </div>
                 )}
-              </DetailPage>
+              </section>
             )}
           </div>
           {creationExpanded && (

@@ -105,7 +105,6 @@ import { botanicalIdentityChoice } from "../botanical-identities/names";
 import {
   Breadcrumbs,
   DetailContext,
-  DetailPage,
   DetailLoading,
 } from "../components/CollectionUI";
 import {
@@ -114,7 +113,7 @@ import {
   FactsList,
   IdentificationFact,
   NotRecordedInline,
-  RecordHeader,
+  RecordFrame,
   RecordTable,
   RecordTabs,
   replaceTabInHash,
@@ -719,12 +718,11 @@ function Detail({
   );
   const hasOrigin = Boolean(lot.provenance_site ?? lot.material_provenance);
   return (
-    <DetailPage
-      as="section"
-      className="seed-detail record-detail-shell"
+    <section
+      className="collection-detail ui-detail-page seed-detail record-detail-shell"
       aria-label={t("seedLotScreen.seedLotDetail")}
     >
-      <RecordHeader
+      <RecordFrame
         resetKey={lot.id}
         breadcrumbs={[
           { label: t("seedLotScreen.collection"), href: "#/dashboard" },
@@ -734,7 +732,7 @@ function Detail({
         kindLabel={t("seedLotScreen.seedLot")}
         title={lotTitle}
         headingRef={headingRef}
-        collapsed={tab !== "overview"}
+        showStats={!(tab !== "overview")}
         thumbnail={
           hasThumbnail ? (
             <RecordVisual
@@ -1184,7 +1182,7 @@ function Detail({
           />
         </div>
       )}
-    </DetailPage>
+    </section>
   );
 }
 

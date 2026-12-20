@@ -31,11 +31,11 @@ import {
 } from "../auth/api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useAuth } from "../auth/context";
-import { DetailPage, DetailLoading } from "../components/CollectionUI";
+import { DetailLoading } from "../components/CollectionUI";
 import {
   FactsList,
   NotRecordedInline,
-  RecordHeader,
+  RecordFrame,
   RecordTable,
   RecordTabs,
   replaceTabInHash,
@@ -388,11 +388,11 @@ function OrderDetailView({
   }
 
   return (
-    <DetailPage
+    <article
       aria-label={t("orderScreen.orderDetail")}
-      className="order-detail collection-detail record-detail-shell"
+      className="collection-detail ui-detail-page order-detail collection-detail record-detail-shell"
     >
-      <RecordHeader
+      <RecordFrame
         breadcrumbs={[
           { label: t("orderScreen.sourcing"), href: "#/dashboard" },
           { label: t("orderScreen.orders"), href: "#/orders" },
@@ -401,7 +401,7 @@ function OrderDetailView({
         kindLabel={t("orderScreen.purchaseOrder")}
         title={orderTitle(order)}
         headingRef={headingRef}
-        collapsed={tab !== "overview"}
+        showStats={!(tab !== "overview")}
         subtitle={
           <span className="record-header__order-meta">
             {order.supplier ? (
@@ -450,18 +450,21 @@ function OrderDetailView({
             : t("orderScreen.onlyOrdersWithoutLinkedSeed"),
           onSelect: onDelete,
         }}
-      />
-      <RecordTabs
-        tabs={[
-          { id: "overview", label: t("orderScreen.overview") },
-          {
-            id: "seed-lots",
-            label: t("orderScreen.seedLotsPlain"),
-            count: order.seed_lots_total,
-          },
-        ]}
-        activeTab={tab}
-        onSelect={selectTab}
+
+        tabsSlot={
+          <RecordTabs
+            tabs={[
+              { id: "overview", label: t("orderScreen.overview") },
+              {
+                id: "seed-lots",
+                label: t("orderScreen.seedLotsPlain"),
+                count: order.seed_lots_total,
+              },
+            ]}
+            activeTab={tab}
+            onSelect={selectTab}
+          />
+        }
       />
       {tab === "overview" && (
         <div
@@ -615,7 +618,7 @@ function OrderDetailView({
           </section>
         </div>
       )}
-    </DetailPage>
+    </article>
   );
 }
 

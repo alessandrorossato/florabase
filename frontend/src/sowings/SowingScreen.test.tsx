@@ -480,7 +480,7 @@ test("compact summaries, search fields, lifecycle views, selection, detail, and 
   expect(
     screen.queryByRole("button", { name: "New sowing" }),
   ).not.toBeInTheDocument();
-  // RecordHeader action contract: 1 primary (Create Plant) + Actions menu
+  // RecordFrame action contract: 1 primary (Create Plant) + Actions menu
   expect(screen.getByRole("link", { name: "Create Plant" })).toBeVisible();
   const actionsBtn = screen.getByRole("button", { name: "Actions" });
   expect(actionsBtn).toBeVisible();

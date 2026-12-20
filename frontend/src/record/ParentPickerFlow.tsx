@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useState } from "react";
+import { RecordTabs } from "../components/detail";
 
 import { ApiError, isExpectedAuthCancellation, requestJson } from "../auth/api";
 import { useAuth } from "../auth/context";
@@ -454,38 +455,16 @@ export function ParentPickerFlow({
       )}
 
       {flow === "took-cuttings" && (
-        <div className="record-tabs" role="tablist" aria-label={title}>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={cuttingsSourceTab === "plants"}
-            className={
-              cuttingsSourceTab === "plants"
-                ? "button--primary"
-                : "button--secondary"
-            }
-            onClick={() => {
-              setCuttingsSourceTab("plants");
-            }}
-          >
-            {t("picker.cuttingsPlantsTab")}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={cuttingsSourceTab === "lots"}
-            className={
-              cuttingsSourceTab === "lots"
-                ? "button--primary"
-                : "button--secondary"
-            }
-            onClick={() => {
-              setCuttingsSourceTab("lots");
-            }}
-          >
-            {t("picker.cuttingsLotsTab")}
-          </button>
-        </div>
+        <RecordTabs
+          tabs={[
+            { id: "plants", label: t("picker.cuttingsPlantsTab") },
+            { id: "lots", label: t("picker.cuttingsLotsTab") },
+          ]}
+          activeTab={cuttingsSourceTab}
+          onSelect={setCuttingsSourceTab}
+          syncHash={false}
+          ariaLabel={title}
+        />
       )}
 
       <div className="field">

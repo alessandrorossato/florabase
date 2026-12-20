@@ -200,21 +200,12 @@
     background: var(--danger-subtle);
   }
 
-  /* Collapsed one-line header on non-Overview tabs */
-  .record-header--collapsed .record-header__main {
+  .record-header__breadcrumbs {
+    display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: var(--space-3);
-  }
-
-  .record-header--collapsed .record-header__title {
-    font: var(--type-h2);
-  }
-
-  .record-header--collapsed .record-header__identity {
-    flex-direction: row;
     flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-1) var(--space-3);
   }
 
   /* Stat row (3-4 key numbers per type) */

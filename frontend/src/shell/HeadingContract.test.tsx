@@ -2,7 +2,7 @@ import { PageFrame } from "../components/PageFrame";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { RecordHeader } from "../components/detail";
+import { RecordFrame } from "../components/detail";
 import { WorkbenchShell } from "./WorkbenchShell";
 
 vi.mock("./useSavedViewLinks", () => ({
@@ -67,7 +67,7 @@ describe("Heading contract (R1): exactly one h1 per routed page, shell brand is 
     renderInShell(
       "seeds",
       "#/seeds/s1",
-      <RecordHeader kindLabel="Seed lot" title="Golden mix packet j0024" />,
+      <RecordFrame kindLabel="Seed lot" title="Golden mix packet j0024" />,
     );
     const h1s = screen.getAllByRole("heading", { level: 1 });
     expect(h1s).toHaveLength(1);

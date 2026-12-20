@@ -1,15 +1,13 @@
 import { Fragment } from "react";
-import { ActionButton } from "./Action";
 import type {
   CSSProperties,
-  HTMLAttributes,
   MouseEventHandler,
   ReactNode,
   RefObject,
 } from "react";
 import { Breadcrumbs } from "./Breadcrumbs";
-
 import { LifecycleStatus } from "./WorkspaceUI";
+
 import "./detail-page.css";
 import "./specimen.css";
 import { getT } from "../i18n";
@@ -190,20 +188,6 @@ export function KeyFacts({ facts }: { facts: KeyFact[] }) {
   );
 }
 
-/** Shared record presentation; routes, tabs, permissions and content remain domain-owned. */
-export function DetailPage({
-  as: Element = "article",
-  className = "",
-  ...props
-}: HTMLAttributes<HTMLElement> & { as?: "article" | "section" | "div" }) {
-  return (
-    <Element
-      {...props}
-      className={`collection-detail ui-detail-page ${className}`}
-    />
-  );
-}
-
 export interface TabItem<TabId extends string = string> {
   id: TabId;
   label: string;
@@ -212,110 +196,6 @@ export interface TabItem<TabId extends string = string> {
 }
 
 export { Breadcrumbs };
-
-/**
- * Shared record header. Action bar contract (UI-POLISH-006):
- *   - `primaryActions`: at most one primary action (rendered first)
- *   - `secondaryActions`: at most two secondary actions
- *   - `onEdit`: Edit button
- *   - `overflow`: `⋯` OverflowMenu holding any additional actions
- */
-export function DetailHeader({
-  eyebrow,
-  title,
-  secondary,
-  status,
-  primaryActions,
-  secondaryActions,
-  onEdit,
-  editLabel = t("collectionUI.edit"),
-  overflow,
-  keyFacts,
-  headingRef,
-  visual,
-  headingLevel = 1,
-  titleId,
-  lineage,
-  plate,
-  label,
-}: {
-  eyebrow: string;
-  title: ReactNode;
-  secondary?: ReactNode;
-  status?: ReactNode;
-  primaryActions?: ReactNode;
-  secondaryActions?: ReactNode;
-  onEdit?: MouseEventHandler<HTMLButtonElement>;
-  editLabel?: string;
-  overflow?: ReactNode;
-  /** Key facts strip under the action bar (UI-POLISH-006 B2). */
-  keyFacts?: KeyFact[];
-  headingRef?: RefObject<HTMLHeadingElement | null>;
-  visual?: ReactNode;
-  headingLevel?: 1 | 2 | 3;
-  titleId?: string;
-  /** A recorded-lineage strip spanning the header (records with recorded sources). */
-  lineage?: ReactNode;
-  /** Specimen Sheet: a large plate (SpecimenPlate) beside the record. */
-  plate?: ReactNode;
-  /** Specimen Sheet: the ruled fact block under the plate (SpecimenLabel). */
-  label?: ReactNode;
-}) {
-  const Heading = headingLevel === 1 ? "h1" : headingLevel === 2 ? "h2" : "h3";
-  const specimen = Boolean(plate) || Boolean(label);
-  const main = (
-    <>
-      <div className="detail-identity">
-        {!specimen && visual && <div className="detail-visual">{visual}</div>}
-        <div className="detail-identity__text">
-          <p className="eyebrow">{eyebrow}</p>
-          <Heading
-            id={titleId}
-            ref={headingRef}
-            tabIndex={headingRef ? -1 : undefined}
-          >
-            {title}
-          </Heading>
-          {secondary && <div className="detail-secondary">{secondary}</div>}
-          {status && <div className="detail-status">{status}</div>}
-        </div>
-      </div>
-      {(primaryActions ?? secondaryActions ?? onEdit ?? overflow) && (
-        <div
-          className="actions detail-actions"
-          role="group"
-          aria-label={t("collectionUI.recordActions")}
-        >
-          {primaryActions}
-          {secondaryActions}
-          {onEdit && (
-            <ActionButton
-              icon="edit"
-              className="button--secondary"
-              type="button"
-              onClick={onEdit}
-            >
-              {editLabel}
-            </ActionButton>
-          )}
-          {overflow}
-        </div>
-      )}
-      {keyFacts && <KeyFacts facts={keyFacts} />}
-      {lineage && <div className="detail-lineage">{lineage}</div>}
-    </>
-  );
-  if (!specimen) return <header className="detail-header">{main}</header>;
-  return (
-    <header className="detail-header detail-header--specimen">
-      <div className="specimen-aside">
-        {plate}
-        {label}
-      </div>
-      <div className="specimen-main">{main}</div>
-    </header>
-  );
-}
 
 /** Holds a record page's structure while it loads; it never shows record data. */
 export function DetailLoading({
@@ -332,7 +212,9 @@ export function DetailLoading({
   visual?: boolean;
 }) {
   return (
-    <DetailPage as="div" className={`detail-loading ${className}`}>
+    <div
+      className={`collection-detail ui-detail-page detail-loading ${className}`}
+    >
       <Breadcrumbs items={[...parents, { label: t("collectionUI.loading") }]} />
       <div aria-hidden="true" className="detail-header">
         <div className="detail-identity">
@@ -348,7 +230,7 @@ export function DetailLoading({
         </div>
       </div>
       <p role="status">{label}</p>
-    </DetailPage>
+    </div>
   );
 }
 
@@ -426,67 +308,6 @@ export function DetailContext({
         </div>
       ))}
     </dl>
-  );
-}
-
-export function DetailTabs<TabId extends string>({
-  tabs,
-  selected,
-  onSelect,
-  label = t("collectionUI.recordSections"),
-}: {
-  label?: string;
-  tabs: TabItem<TabId>[];
-  selected: TabId;
-  onSelect: (id: TabId) => void;
-}) {
-  return (
-    <div aria-label={label} className="detail-tabs" role="tablist">
-      {tabs.map((tab) => (
-        <button
-          aria-selected={selected === tab.id}
-          aria-controls={`panel-${tab.id}`}
-          className="detail-tab"
-          id={`tab-${tab.id}`}
-          key={tab.id}
-          role="tab"
-          tabIndex={selected === tab.id ? 0 : -1}
-          type="button"
-          onClick={() => {
-            onSelect(tab.id);
-          }}
-          onKeyDown={(event) => {
-            if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key))
-              return;
-            event.preventDefault();
-            const index = tabs.findIndex(({ id }) => id === selected);
-            const next =
-              event.key === "Home"
-                ? 0
-                : event.key === "End"
-                  ? tabs.length - 1
-                  : (index +
-                      (event.key === "ArrowRight" ? 1 : -1) +
-                      tabs.length) %
-                    tabs.length;
-            onSelect(tabs[next].id);
-            const target = event.currentTarget.parentElement?.children[next];
-            if (target instanceof HTMLElement)
-              window.setTimeout(() => {
-                target.focus();
-              });
-          }}
-        >
-          {tab.label}
-          {typeof tab.count === "number" && (
-            // The tab keeps its plain name for assistive technology; the panel states the count.
-            <span className="detail-tab__count" aria-hidden="true">
-              {tab.count}
-            </span>
-          )}
-        </button>
-      ))}
-    </div>
   );
 }
 
