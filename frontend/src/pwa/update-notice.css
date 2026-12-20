@@ -12,7 +12,7 @@
     position: fixed;
     inset-block-end: max(
       env(safe-area-inset-bottom),
-      calc(var(--wb-obscured-bottom, 0px) + var(--space-4))
+      calc(var(--wb-obscured-bottom) + var(--space-4))
     );
     inset-inline-start: max(var(--space-4), env(safe-area-inset-left));
     inset-inline-end: max(var(--space-4), env(safe-area-inset-right));

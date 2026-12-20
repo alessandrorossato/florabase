@@ -100,7 +100,7 @@
   .record-header__title {
     margin: 0;
     font: var(--type-h1);
-    letter-spacing: var(--tracking-heading, normal);
+    letter-spacing: var(--tracking-heading);
     overflow-wrap: anywhere;
   }
 
@@ -225,8 +225,9 @@
 
   /* Stat row (3-4 key numbers per type) */
   .record-stats {
+    --record-stat-cols: 4;
     display: grid;
-    grid-template-columns: repeat(var(--record-stat-cols, 4), minmax(0, 1fr));
+    grid-template-columns: repeat(var(--record-stat-cols), minmax(0, 1fr));
     border: 1px solid var(--border);
     border-radius: var(--radius-normal);
     background: var(--surface);

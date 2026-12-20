@@ -1,0 +1,9 @@
+@layer utilities {
+  @media (prefers-reduced-motion: reduce) {
+    .ui-page * {
+      scroll-behavior: auto;
+      transition: none;
+      animation: none;
+    }
+  }
+}

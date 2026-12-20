@@ -89,7 +89,7 @@
     .workspace-home__tile h2 a {
       display: inline-flex;
       align-items: center;
-      min-block-size: var(--control-height-touch, 2.75rem);
+      min-block-size: var(--control-height-touch);
     }
   }
 

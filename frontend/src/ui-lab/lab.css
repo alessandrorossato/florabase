@@ -47,8 +47,8 @@
     display: flex;
     flex-direction: column;
     padding: 14px 12px;
-    background: #16231b;
-    color: #ecf1ec;
+    background: var(--rail-background);
+    color: var(--rail-text);
   }
   .lab-brand {
     display: flex;
@@ -76,7 +76,7 @@
     color: var(--text-muted);
   }
   .lab-sidebar .lab-nav-group > p {
-    color: #b7c8bd;
+    color: var(--rail-text-muted);
   }
   .lab-nav-group a {
     display: flex;
@@ -94,9 +94,9 @@
     color: var(--primary);
   }
   .lab-sidebar .lab-nav-group [aria-current="page"] {
-    background: #254333;
-    color: #ecf1ec;
-    box-shadow: inset 3px 0 #a8cbb4;
+    background: var(--rail-active-subtle);
+    color: var(--rail-text);
+    box-shadow: inset 3px 0 var(--rail-active);
   }
   .lab-nav-group .control-icon {
     width: 18px;
@@ -118,7 +118,7 @@
     min-height: 32px;
   }
   .lab-sidebar .lab-utilities {
-    border-color: #52695a;
+    border-color: var(--border-strong);
   }
   .lab-sidebar .lab-utilities button {
     font: var(--type-small);

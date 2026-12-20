@@ -42,8 +42,7 @@
   /* Scrolling to or focusing content stops clear of the pinned phone header and bottom bar
    (measured by WorkbenchShell; both are 0 where nothing is pinned). */
   html:has(.wb-shell) {
-    scroll-padding-block: var(--wb-obscured-top, 0px)
-      var(--wb-obscured-bottom, 0px);
+    scroll-padding-block: var(--wb-obscured-top) var(--wb-obscured-bottom);
   }
 
   /* Sidebar: rail + panel ---------------------------------------------------- */
@@ -1126,7 +1125,7 @@
   .wb-exit-hint {
     position: fixed;
     inset-inline: var(--space-4);
-    inset-block-end: calc(var(--wb-obscured-bottom, 0px) + var(--space-3));
+    inset-block-end: calc(var(--wb-obscured-bottom) + var(--space-3));
     z-index: var(--z-floating);
     margin: 0 auto;
     max-inline-size: 24rem;

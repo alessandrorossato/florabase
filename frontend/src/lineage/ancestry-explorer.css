@@ -183,7 +183,7 @@
     .ancestry-toggle,
     .ancestry-more > button,
     .ancestry-node__focus {
-      min-block-size: var(--control-height-touch, 2.75rem);
+      min-block-size: var(--control-height-touch);
     }
     .ancestry-node__focus {
       display: inline-flex;

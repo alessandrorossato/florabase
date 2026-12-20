@@ -42,7 +42,7 @@
   .app-content .ui-detail-page .detail-header :is(h1, h2, h3) {
     margin: var(--space-1) 0 0;
     font: var(--type-record-title, var(--type-h1));
-    letter-spacing: var(--tracking-heading, normal);
+    letter-spacing: var(--tracking-heading);
     overflow-wrap: anywhere;
   }
   .app-content .ui-detail-page .detail-identity__text {
@@ -73,7 +73,7 @@
   }
   .app-content .ui-detail-page .detail-identity:has(.detail-visual) {
     display: grid;
-    grid-template-columns: var(--detail-plate, 4.5rem) minmax(0, 1fr);
+    grid-template-columns: var(--detail-plate) minmax(0, 1fr);
     align-items: start;
     gap: var(--space-4);
   }
@@ -81,8 +81,8 @@
     .ui-detail-page
     .detail-visual
     :is(.identity-image, .record-visual, img) {
-    width: var(--detail-plate, 4.5rem);
-    height: var(--detail-plate, 4.5rem);
+    width: var(--detail-plate);
+    height: var(--detail-plate);
     object-fit: contain;
   }
   .app-content .ui-detail-page .detail-visual .record-visual {

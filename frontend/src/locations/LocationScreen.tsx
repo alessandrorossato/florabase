@@ -25,7 +25,6 @@ import "../harvests/collection-visual.css";
 import { SavedViews } from "../saved-views/SavedViews";
 import { useDirectoryView } from "../saved-views/useDirectoryView";
 import { ReferencePicker } from "../seed-lots/ReferencePicker";
-import "./hierarchy.css";
 
 import {
   ApiError,

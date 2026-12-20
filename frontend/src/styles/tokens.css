@@ -103,6 +103,10 @@
     --rail-active-subtle: var(--primary-subtle);
     --lineage: var(--info);
     --lineage-subtle: var(--surface-subtle);
+    /* Runtime layout properties updated by WorkbenchShell; defaults prevent literal fallbacks. */
+    --wb-obscured-top: 0px;
+    --wb-obscured-bottom: 0px;
+    --sidebar-width: 248px;
 
     /* Compatibility aliases for existing pages; new UI uses semantic names above. */
     --color-ink: var(--text);

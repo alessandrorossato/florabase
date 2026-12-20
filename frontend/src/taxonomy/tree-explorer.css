@@ -263,10 +263,10 @@
       max-height: 22rem;
       overflow: auto;
     }
-    .tree-node-expand {
-      min-height: 44px !important;
-      min-width: 44px !important;
-      right: -22px !important;
+    .taxonomy-screen button.tree-node-expand {
+      min-height: var(--control-height-touch);
+      min-width: var(--control-height-touch);
+      right: -22px;
     }
     .taxonomy-view-switch .control-action {
       flex: 1;

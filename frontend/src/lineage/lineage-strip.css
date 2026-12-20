@@ -178,7 +178,7 @@
       align-items: center;
       gap: 2px var(--space-2);
       inline-size: 100%;
-      min-block-size: var(--control-height-touch, 2.75rem);
+      min-block-size: var(--control-height-touch);
       padding: var(--space-1) 0;
       color: var(--text);
       text-align: start;
@@ -228,7 +228,7 @@
     }
     .lineage-strip__full {
       margin-inline-start: 0;
-      min-block-size: var(--control-height-touch, 2.75rem);
+      min-block-size: var(--control-height-touch);
       display: inline-flex;
       align-items: center;
     }

@@ -1297,7 +1297,7 @@
     }
     .identity-reference-page .identity-detail-tabs .detail-tabs > [role="tab"] {
       justify-content: center;
-      min-block-size: var(--control-height-touch, 2.75rem);
+      min-block-size: var(--control-height-touch);
       margin: 0;
       padding-inline: var(--space-2);
       border: 0;
@@ -1415,7 +1415,7 @@
       align-items: stretch;
     }
     .identity-reconciliation-panel .synonym-item-actions :is(button, a) {
-      min-block-size: var(--control-height-touch, 2.75rem);
+      min-block-size: var(--control-height-touch);
     }
   }
 

@@ -20,10 +20,14 @@ import "@fontsource-variable/newsreader/opsz-italic.css";
 import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/500.css";
 import "./styles/tokens.css";
-import "./styles.css";
-import "./styles/foundation.css";
+import "./styles/base.css";
+import "./styles/primitives.css";
+import "./styles/shell-layout.css";
+import "./styles/legacy-identities.css";
+import "./styles/legacy-collection.css";
 import "./styles/normalization.css";
 import "./styles/controls.css";
+import "./styles/utilities.css";
 // Workbench shell after global sheets, before lazily loaded page CSS.
 import "./shell/workbench.css";
 import { getT } from "./i18n";

@@ -21,9 +21,9 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
-    padding: var(--space-3, 0.75rem);
-    margin-block-end: var(--space-3, 0.75rem);
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-3);
+    margin-block-end: var(--space-3);
     border: 1px solid var(--border);
     border-radius: var(--radius-normal);
     background: var(--surface-subtle);
@@ -33,7 +33,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2, 0.5rem);
+    gap: var(--space-2);
   }
 
   .enrichment-bulk-bar__note {
@@ -44,9 +44,9 @@
 
   .enrichment-progress {
     display: grid;
-    gap: var(--space-2, 0.5rem);
-    padding: var(--space-3, 0.75rem);
-    margin-block-end: var(--space-3, 0.75rem);
+    gap: var(--space-2);
+    padding: var(--space-3);
+    margin-block-end: var(--space-3);
     border: 1px solid var(--border);
     border-radius: var(--radius-normal);
     background: var(--surface-subtle);
@@ -57,7 +57,7 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-2, 0.5rem);
+    gap: var(--space-2);
   }
 
   .enrichment-progress progress {
@@ -67,8 +67,8 @@
 
   .enrichment-summary {
     display: grid;
-    gap: var(--space-2, 0.5rem);
-    margin-block-end: var(--space-3, 0.75rem);
+    gap: var(--space-2);
+    margin-block-end: var(--space-3);
   }
 
   .enrichment-summary__header {
@@ -76,13 +76,13 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-2, 0.5rem);
+    gap: var(--space-2);
   }
 
   .enrichment-summary__counts {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-2, 0.5rem) var(--space-4, 1rem);
+    gap: var(--space-2) var(--space-4);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -105,7 +105,7 @@
 
   .enrichment-table th,
   .enrichment-table td {
-    padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
+    padding: var(--space-2) var(--space-3);
     border-bottom: 1px solid var(--border);
     vertical-align: middle;
   }
@@ -147,7 +147,7 @@
     align-items: center;
     gap: 0.35rem;
     padding: 0.2rem 0.55rem;
-    border-radius: var(--radius-small, 0.25rem);
+    border-radius: var(--radius-small);
     font: var(--type-small);
     white-space: nowrap;
   }
@@ -180,7 +180,7 @@
 
   .enrichment-cards {
     display: grid;
-    gap: var(--space-3, 0.75rem);
+    gap: var(--space-3);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -188,8 +188,8 @@
 
   .enrichment-card {
     display: grid;
-    gap: var(--space-2, 0.5rem);
-    padding: var(--space-3, 0.75rem);
+    gap: var(--space-2);
+    padding: var(--space-3);
     border: 1px solid var(--border);
     border-radius: var(--radius-normal);
     background: var(--surface);
@@ -198,7 +198,7 @@
   .enrichment-card__header {
     display: flex;
     align-items: center;
-    gap: var(--space-2, 0.5rem);
+    gap: var(--space-2);
   }
 
   .enrichment-card__title {
@@ -210,7 +210,7 @@
 
   .enrichment-card__sources {
     display: grid;
-    gap: var(--space-2, 0.5rem);
+    gap: var(--space-2);
     margin: 0;
   }
 
@@ -219,7 +219,7 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-2, 0.5rem);
+    gap: var(--space-2);
   }
 
   .enrichment-card__source-row dt {
@@ -236,8 +236,8 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-2, 0.5rem);
-    margin-block-start: var(--space-3, 0.75rem);
+    gap: var(--space-2);
+    margin-block-start: var(--space-3);
   }
 
   .enrichment-pagination__range {
@@ -248,14 +248,14 @@
 
   .enrichment-pagination__controls {
     display: flex;
-    gap: var(--space-2, 0.5rem);
+    gap: var(--space-2);
   }
 
   .enrichment-empty {
     display: grid;
-    gap: var(--space-2, 0.5rem);
+    gap: var(--space-2);
     justify-items: start;
-    padding: var(--space-4, 1rem);
+    padding: var(--space-4);
     border: 1px solid var(--border);
     border-radius: var(--radius-normal);
     background: var(--surface-subtle);
@@ -267,7 +267,7 @@
 
   .enrichment-review-list {
     display: grid;
-    gap: var(--space-3, 0.75rem);
+    gap: var(--space-3);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -275,8 +275,8 @@
 
   .enrichment-review-card {
     display: grid;
-    gap: var(--space-2, 0.5rem);
-    padding: var(--space-3, 0.75rem);
+    gap: var(--space-2);
+    padding: var(--space-3);
     border: 1px solid var(--border);
     border-radius: var(--radius-normal);
     background: var(--surface);
@@ -287,7 +287,7 @@
     flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
-    gap: var(--space-2, 0.5rem);
+    gap: var(--space-2);
   }
 
   .enrichment-review-card__title {
@@ -299,7 +299,7 @@
   .enrichment-review-card__links {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-3, 0.75rem);
+    gap: var(--space-3);
     font: var(--type-small);
   }
 }

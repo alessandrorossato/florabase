@@ -106,7 +106,7 @@
   }
   .schedule-upcoming {
     padding: 1rem;
-    border: 1px solid var(--border, #d4d9cd);
+    border: 1px solid var(--border);
     border-radius: 0.6rem;
     margin-block: 1rem;
   }
