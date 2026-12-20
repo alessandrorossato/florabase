@@ -130,6 +130,18 @@ function mockHistoryFetch(events: EventResponse[]) {
       return Promise.resolve(json([]));
     if (path === "/api/v1/botanical-identities")
       return Promise.resolve(json([activeIdentity]));
+    if (path === `/api/v1/botanical-identities/${activeIdentity.id}/usage`)
+      return Promise.resolve(
+        json({
+          identity_id: activeIdentity.id,
+          can_delete: true,
+          can_delete_if_cover_removed: false,
+          can_merge: true,
+          merged_into: null,
+          groups: [],
+          merge_candidates: [],
+        }),
+      );
     if (path === `/api/v1/botanical-identities/${activeIdentity.id}/collection`)
       return Promise.resolve(
         json({

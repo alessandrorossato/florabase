@@ -231,6 +231,16 @@ test("Botanical identity detail is a cross-collection hub without implied lineag
   };
   mockAuthenticated((path) => {
     if (path === "/api/v1/botanical-identities") return json([identity]);
+    if (path === `/api/v1/botanical-identities/${identity.id}/usage`)
+      return json({
+        identity_id: identity.id,
+        can_delete: true,
+        can_delete_if_cover_removed: false,
+        can_merge: true,
+        merged_into: null,
+        groups: [],
+        merge_candidates: [],
+      });
     if (path === `/api/v1/botanical-identities/${identity.id}/collection`)
       return json({
         identity,
@@ -458,6 +468,16 @@ test("A Botanical identity tab deep link restores the selected collection view",
   );
   mockAuthenticated((path) => {
     if (path === "/api/v1/botanical-identities") return json([identity]);
+    if (path === `/api/v1/botanical-identities/${identity.id}/usage`)
+      return json({
+        identity_id: identity.id,
+        can_delete: true,
+        can_delete_if_cover_removed: false,
+        can_merge: true,
+        merged_into: null,
+        groups: [],
+        merge_candidates: [],
+      });
     if (path === `/api/v1/botanical-identities/${identity.id}/collection`)
       return json({
         identity,
@@ -537,6 +557,16 @@ test("Botanical identity empty states require a SeedLot before Sowing and preser
   );
   mockAuthenticated((path) => {
     if (path === "/api/v1/botanical-identities") return json([identity]);
+    if (path === `/api/v1/botanical-identities/${identity.id}/usage`)
+      return json({
+        identity_id: identity.id,
+        can_delete: true,
+        can_delete_if_cover_removed: false,
+        can_merge: true,
+        merged_into: null,
+        groups: [],
+        merge_candidates: [],
+      });
     if (path === `/api/v1/botanical-identities/${identity.id}/collection`)
       return json({
         identity,
@@ -582,6 +612,16 @@ test("Botanical identity edit and guarded deletion stay explicit", async () => {
   mockAuthenticated((path, init) => {
     if (path === "/api/v1/botanical-identities")
       return json(current ? [current] : []);
+    if (path === `/api/v1/botanical-identities/${identity.id}/usage`)
+      return json({
+        identity_id: identity.id,
+        can_delete: true,
+        can_delete_if_cover_removed: false,
+        can_merge: true,
+        merged_into: null,
+        groups: [],
+        merge_candidates: [],
+      });
     if (path === `/api/v1/botanical-identities/${identity.id}/collection`)
       return json({
         identity: current ?? identity,
@@ -614,7 +654,17 @@ test("Botanical identity edit and guarded deletion stay explicit", async () => {
       init?.method === "DELETE"
     ) {
       if (referenced)
-        return json({ detail: { code: "botanical_identity_referenced" } }, 409);
+        return json(
+          {
+            detail: {
+              code: "botanical_identity_referenced",
+              blockers: [
+                { kind: "seed_lots", category: "collection", count: 1 },
+              ],
+            },
+          },
+          409,
+        );
       current = null;
       return new Response(null, { status: 204 });
     }
@@ -647,25 +697,26 @@ test("Botanical identity edit and guarded deletion stay explicit", async () => {
   await user.click(
     screen.getByRole("menuitem", { name: "Delete botanical identity" }),
   );
-  expect(screen.getByRole("dialog")).toHaveTextContent(
-    "Collection items are never cascaded",
+  const dialog = screen.getByRole("dialog");
+  const deleteButton = await within(dialog).findByRole("button", {
+    name: "Delete botanical identity",
+  });
+  await waitFor(() => {
+    expect(deleteButton).toBeEnabled();
+  });
+  await user.click(deleteButton);
+  expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+    "Seed lots (1)",
   );
-  await user.click(
-    within(screen.getByRole("dialog")).getByRole("button", {
-      name: "Delete botanical identity",
-    }),
-  );
-  expect(
-    await screen.findByText(
-      "This botanical identity has collection items, a cover image, or retained native-range source evidence and cannot be deleted.",
-    ),
-  ).toHaveAttribute("role", "alert");
 
   referenced = false;
+  await waitFor(() => {
+    expect(
+      within(dialog).getByRole("button", { name: "Delete botanical identity" }),
+    ).toBeEnabled();
+  });
   await user.click(
-    within(screen.getByRole("dialog")).getByRole("button", {
-      name: "Delete botanical identity",
-    }),
+    within(dialog).getByRole("button", { name: "Delete botanical identity" }),
   );
   expect(
     await screen.findByRole("region", { name: "Identity directory" }),

@@ -186,12 +186,14 @@
         "backend/tests/test_botanical_identity_model.py",
         "backend/tests/test_botanical_identity_schemas.py",
         "backend/tests/test_botanical_identity_service.py",
-        "backend/tests/test_identity_covers.py"
+        "backend/tests/test_identity_covers.py",
+        "backend/tests/test_identity_usage_001.py"
       ],
       "integration": [
         "backend/tests/integration/test_botanical_identities.py",
         "backend/tests/integration/test_botanical_identity_api.py",
         "backend/tests/integration/test_botanical_identity_migration.py",
+        "backend/tests/integration/test_identity_usage_001.py",
         "backend/tests/integration/test_names_migration.py",
         "backend/tests/integration/test_names_service.py",
         "backend/tests/integration/test_taxonomy_concurrency.py"

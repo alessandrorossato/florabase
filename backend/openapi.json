@@ -3073,6 +3073,60 @@
         "title": "BotanicalIdentityUpdate",
         "type": "object"
       },
+      "BotanicalIdentityUsageResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "can_delete": {
+            "title": "Can Delete",
+            "type": "boolean"
+          },
+          "can_delete_if_cover_removed": {
+            "title": "Can Delete If Cover Removed",
+            "type": "boolean"
+          },
+          "can_merge": {
+            "title": "Can Merge",
+            "type": "boolean"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/IdentityUsageGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "identity_id": {
+            "format": "uuid",
+            "title": "Identity Id",
+            "type": "string"
+          },
+          "merge_candidates": {
+            "items": {
+              "$ref": "#/components/schemas/IdentityMergeCandidate"
+            },
+            "title": "Merge Candidates",
+            "type": "array"
+          },
+          "merged_into": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IdentityUsageItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "identity_id",
+          "can_delete",
+          "can_delete_if_cover_removed",
+          "can_merge"
+        ],
+        "title": "BotanicalIdentityUsageResponse",
+        "type": "object"
+      },
       "BotanicalNativeRangeCreate": {
         "additionalProperties": false,
         "properties": {
@@ -11792,6 +11846,69 @@
         "title": "IdentityLineageNode",
         "type": "object"
       },
+      "IdentityMergeCandidate": {
+        "additionalProperties": false,
+        "properties": {
+          "common_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Common Name"
+          },
+          "cultivar_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cultivar Name"
+          },
+          "display_label": {
+            "title": "Display Label",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "match_rank": {
+            "enum": [
+              "exact_name_and_cultivar",
+              "same_scientific_name",
+              "other"
+            ],
+            "title": "Match Rank",
+            "type": "string"
+          },
+          "scientific_name": {
+            "title": "Scientific Name",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "scientific_name",
+          "display_label",
+          "updated_at",
+          "match_rank"
+        ],
+        "title": "IdentityMergeCandidate",
+        "type": "object"
+      },
       "IdentityReconciliationEventResponse": {
         "additionalProperties": false,
         "properties": {
@@ -12239,6 +12356,125 @@
           "source_available"
         ],
         "title": "IdentityTaxonomy",
+        "type": "object"
+      },
+      "IdentityUsageGroup": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "enum": [
+              "collection",
+              "media",
+              "history",
+              "enrichment"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "count": {
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "disposition": {
+            "enum": [
+              "blocks",
+              "remove_on_confirm",
+              "auto_purge"
+            ],
+            "title": "Disposition",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/IdentityUsageItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "seed_lots",
+              "plants",
+              "plant_groups",
+              "vegetative_lots",
+              "identifications",
+              "scheduled_activities",
+              "external_parents",
+              "cover_image",
+              "merged_into",
+              "merged_identities",
+              "reconciliation_history",
+              "historical_names_origin",
+              "enrichment_evidence"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "truncated": {
+            "default": false,
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "category",
+          "disposition",
+          "count"
+        ],
+        "title": "IdentityUsageGroup",
+        "type": "object"
+      },
+      "IdentityUsageItem": {
+        "additionalProperties": false,
+        "properties": {
+          "display_label": {
+            "title": "Display Label",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "seed_lots",
+              "plants",
+              "plant_groups",
+              "vegetative_lots",
+              "identifications",
+              "scheduled_activities",
+              "external_parents",
+              "cover_image",
+              "merged_into",
+              "merged_identities",
+              "reconciliation_history",
+              "historical_names_origin",
+              "enrichment_evidence"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "link_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link Path"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "display_label"
+        ],
+        "title": "IdentityUsageItem",
         "type": "object"
       },
       "ImportDecisionOption": {
@@ -32570,6 +32806,16 @@
             }
           },
           {
+            "in": "query",
+            "name": "remove_cover",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Remove Cover",
+              "type": "boolean"
+            }
+          },
+          {
             "in": "header",
             "name": "X-CSRF-Token",
             "required": false,
@@ -32589,6 +32835,18 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Request forbidden"
+          },
+          "404": {
+            "description": "Botanical identity not found"
+          },
+          "409": {
+            "description": "Botanical identity is still referenced"
           },
           "422": {
             "content": {
@@ -34819,6 +35077,66 @@
           }
         },
         "summary": "Update Synonym",
+        "tags": [
+          "botanical identities"
+        ],
+        "x-florabase-stability": "internal"
+      }
+    },
+    "/api/v1/botanical-identities/{botanical_identity_id}/usage": {
+      "get": {
+        "operationId": "getBotanicalIdentityUsage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "botanical_identity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Botanical Identity Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotanicalIdentityUsageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "404": {
+            "description": "Botanical identity not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Read Usage",
         "tags": [
           "botanical identities"
         ],

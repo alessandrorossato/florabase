@@ -147,3 +147,7 @@ The operator approved the following four decisions prior to schema mutation:
 4. **Decision 4 (Option 4A — Multi-source advisory suggestions + history-preserving `PUT`)**:
    - `GET /api/v1/botanical-identities/{id}/reconciliation` inspects confirmed `WfoLink`, confirmed `WcvpLink` and local WCVP `v15`/`v16` synonym/version-conflict evidence, and confirmed `ExternalTaxonLink` (GBIF), surfacing all advisory suggestions and any cross-source or cross-version conflict flags without auto-applying changes.
    - Ordinary `PUT /api/v1/botanical-identities/{id}` appends superseded `scientific_name` / `cultivar_name` states to `botanical_identity_names` (`source_provider = "operator"`), ensuring no code path can destructively overwrite a recorded botanical name.
+
+## Addendum (`IDENTITY-USAGE-001`, 2026-12-20)
+
+- See [ADR 0026](0026-botanical-identity-usage-and-delete.md): permanent deletion of an **unused** `BotanicalIdentity` (zero collection records, zero reconciliation/merge history, and not a merged tombstone) may purge its source-derived `native_range_applications` and `botanical_profile_field_applications` via a transaction-local, UUID-scoped `DELETE`-only trigger guard (`20261220_0062`), while `UPDATE` immutability and all reconciliation/merge history retention remain unchanged. Duplicate-identity merge also repoints `external_parents.botanical_identity_id`.
