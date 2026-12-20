@@ -2,17 +2,22 @@
 
 > Summary: Phase 1 design for UI-FOUNDATIONS-001 (beta.15 wave 1): authoritative CSS cascade layer order and full 85-file mapping, `styles.css` split, `PageFrame` and `RecordFrame` APIs with complete caller migration tables, small consistency fixes, commit plan, intended visual changes, and items left out.
 
-## Rulings requested before Phase 2
+## Approved rulings (Phase 2 contract)
 
-Implementation waits on confirmation (or adjustment) of these decisions:
+Phase 2 follows these confirmed rulings:
 
-1. **Layer order & third-party CSS:** `@layer vendor, tokens, base, primitives, components, features, utilities;` declared once in `src/styles/layers.css`, with Leaflet imported into `vendor` via `@import "leaflet/dist/leaflet.css" layer(vendor);` and Fontsource kept as `@font-face`-only imports in entry files.
-2. **UX-55 (`RecordFrame` invariant header & `stats` placement):** Remove `collapsed` so the header never changes height across tabs. **Recommendation (Option A):** render `RecordStats` inside the Overview tab panel above facts/almanac so the header + tab bar stay identical in height across every tab without repeating Overview KPIs on Photos, Lineage, or Activity. *Alternative (Option B):* keep `stats` inside the header on every tab.
-3. **UX-56 (Phone header title & lone `+` action):** Visually hide `PageFrame`'s `<h1>` inside `.wb-shell` at `<= 48rem` via `sr-only` clipping (keeping one `<h1>` in `<main>` and `SHELL-A11Y-001` focus) because `.wb-mobile-title` already renders it. Remove the `font-size: 0` rule in `directory-system.css` that turns primary creation buttons into a lone `+` square on phone. **Recommendation (Option A):** keep primary creation as icon + readable label per UX-51 (row 1: Search + Filter & sort; row 2: full-label primary action when present, never a lone `+` square). *Alternative (Option B):* fit compact icon-only `+` inline on row 1 beside Search + Filter & sort so no second row exists at 360 px.
-4. **Shell wrappers (`Page`, `ActivityPage`, `DirectoryPage`, `DetailPage`):** Retire `Page` (absorbed into `PageFrame`), `ActivityPage` (5 callers move directly to `PageFrame`), and `DetailPage` (12 callers move directly to `RecordFrame`; `DetailLoading` stays for Wave 3). Keep `DirectoryPage` as a thin composition of `PageFrame` owning the `.ui-directory-frame` / `.ui-directory-main` / `inspector` layout slots.
-5. **F-24 (`button--primary` & bare `<button>`):** Bare `button` in `@layer primitives` becomes neutral/secondary; `.button--primary` and `button[type="submit"]:not(.button--secondary):not(.button--quiet):not(.button--danger)` carry the solid primary fill; `ActionButton` emits `.button--primary` by default when no other `button--*` variant is passed. Migrate touched callers to `ActionButton` and explicitly tag intentional primary `<button type="button">` CTAs elsewhere with `.button--primary` so no existing primary button silently turns grey.
-6. **UX-57 (Today type tokens):** Add `--type-data` (`500 0.875rem/1.4286 var(--font-data)`) and `--type-data-small` (`400 0.8125rem/1.3846 var(--font-data)`) to `tokens.css` so Today uses pure `--type-*` shorthand tokens with zero raw `font-size` declarations.
-7. **Create/Edit form callers of `DetailHeader` (4 sites):** Migrate `SeedLotScreen`, `SowingScreen`, `PlantScreen`, and `SupplierScreen` form headers to `PageFrame` (`as="div"`, `headingLevel={2}` inside `EditWorkspace` modals) rather than `RecordFrame`, deleting `DetailHeader` completely while leaving form body structure for Wave 2.
+1. **Layer order & third-party CSS:** `@layer vendor, tokens, base, primitives, components, features, utilities;` declared once in `src/styles/layers.css`, with Leaflet imported via `@import "leaflet/dist/leaflet.css" layer(vendor);` and Fontsource kept as `@font-face`-only imports in entry files.
+   - `import "./styles/layers.css";` must be the **very first import line** of `main.tsx`, `ui-lab/mount.tsx`, and `ScheduleUxPrototype/mount.tsx` — before `App` (which statically pulls in 6 CSS files). The guard test asserts first import of all, and `pnpm build` entry CSS is inspected to confirm the order statement precedes every `@layer` block.
+   - **Commit 1 makes no file moves:** `styles.css` stays one file in its current order, divided into `@layer` blocks by ownership. Splitting and moving rules out of `styles.css` happens in Commit 2.
+   - **Computed-style diffing:** After Commit 1 and again after Commit 2, a local uncommitted headless-Chromium CDP script compares computed styles (`color`, `background`, `border`, `font`, `padding`, `margin`, `size`, `display`, `position`, `z-index`, `outline`) of every visible element at 360 and 1440 px, light and dark, plus keyboard focus on main controls.
+   - **Accessibility layer placement:** `prefers-reduced-motion` and `forced-colors` focus/selection rules live in `@layer utilities`. Every `outline: none` in layers above `base` is verified to have a visible focus replacement. No `[hidden]` rule may hide any element intentionally shown today.
+2. **UX-55 (`RecordFrame` invariant header & `stats` placement — Option A):** Remove `collapsed` so the header has the same height on every tab. `RecordStats` moves to the top of the Overview tab panel. At 360×800 the tab bar must be visible without scrolling on every record type and every tab with a two-line title (measured heights reported). `KPI-NO-REMOUNT-001` tests stay unmodified. Summary cards that link to a tab preserve focus when the Overview panel unmounts.
+3. **UX-56 (Phone header title & lone `+` action — Option A):** Clip only `PageFrame`'s `<h1>` inside `.wb-shell` at `<= 48rem` via `sr-only` (never on `RecordFrame`, never on `headingLevel={2}` inside dialogs). Check long titles at 360 px so critical parts are not lost to ellipsis. Remove **both** `font-size: 0` phone rules in `directory-system.css` (directory block ~line 624 and harvest block ~line 706). Use one row when Search and full label fit.
+4. **Shell wrappers:** Retire `Page`, `ActivityPage`, and `DetailPage`; keep a thin `DirectoryPage` composing `PageFrame`. On a record route while loading (`DetailLoading` alone), missing (`RecordNotFound` alone), or failed (error + Retry without directory heading), do **not** render `PageFrame` with the directory title. Keep exactly one `<h1>` where the directory stays mounted behind a record or dialog. Add a test for a record route while loading.
+5. **F-24 (`button--primary` & bare `<button>`):** Bare `button` and bare `.button-link` in `@layer primitives` become neutral/secondary. Solid primary fill applies to `.button--primary` and `button:where([type="submit"]):where(:not(.button--secondary, .button--quiet, .button--danger, .secondary))`. Every `<button>` without `type` (~31) gets an explicit `type`. Every classless `type="button"` (~166) and computed-class button (~18) is classified in `docs/design/ui-foundations-001/button-classification.md` and primary ones tagged. `button.secondary` migrates to `button--secondary`. Form submits and dialog confirms do not count against UX-51's one primary page action.
+6. **UX-57 (Today type tokens):** Add `--type-data` and `--type-data-small` resolving via `--font-data` across all three palettes; move all raw sizes in `today.css` (lines 20, 28, 51, 58, 237, 264) to tokens.
+7. **Form headers on `PageFrame`:** Migrate the 4 create/edit `DetailHeader` form headers to `PageFrame` (headers only; keep heading levels, `aria-labelledby` ids, and initial dialog focus).
+8. **Runtime properties & guardrails:** Put `--wb-obscured-top`, `--wb-obscured-bottom`, and `--sidebar-width` defaults on `:root`; put `--record-stat-cols` and `--visual-natural-w` defaults on the element receiving the inline style (never a descendant); keep `--detail-plate`'s three distinct values where used. Keep `workspaceBreadcrumbs` and test eyebrow updates after same-section navigation. Check class prefixes before deleting any CSS rule. Stop and report after Commit 2 for review before starting Commit 3.
 
 ---
 
@@ -20,7 +25,7 @@ Implementation waits on confirmation (or adjustment) of these decisions:
 
 ### 1.1 Layer order
 
-Declared **once**, as the very first statement in `frontend/src/styles/layers.css`, imported first by every entry point (`src/main.tsx`, `src/ui-lab/mount.tsx`, `src/ui-pages/ScheduleUxPrototype/mount.tsx`):
+Declared **once**, as the very first statement in `frontend/src/styles/layers.css`, imported on the **very first import line** (before `App` and all other imports) of every entry point (`src/main.tsx`, `src/ui-lab/mount.tsx`, `src/ui-pages/ScheduleUxPrototype/mount.tsx`):
 
 ```css
 @layer vendor, tokens, base, primitives, components, features, utilities;
@@ -37,7 +42,7 @@ No other stylesheet in `frontend/src/` may declare a layer order statement (`@la
 | `primitives` | 4 | Stateless design-system building blocks: buttons (`.button--primary`, `.button--secondary`, `.button--quiet`, `.button--danger`, `.button-link`, `.control-action`, `.control-icon-button`, `.control-icon`), inputs/selects/textareas, `.field`, `.field-label`, `.notice`, `.card`, `.eyebrow`, `.botanical-name`, `.ui-badge`, `.ui-status-chip`, `.ui-metric`, `.ui-state`, `.ui-section-header`, `.stat-strip`, `.actions`. |
 | `components` | 5 | Reusable multi-part UI components and shell chrome: `WorkbenchShell`, `PageFrame`, `RecordFrame`, `RecordTabs`, `Breadcrumbs`, `DirectoryPage` / `DirectoryTools` / `DirectoryWorkspace`, `TaskDialog`, `BottomSheet`, `EditWorkspace`, `OverflowMenu`, `Tooltip`, `ReferencePicker`, `FormSections`, `PartialDateField`, `Hierarchy`, `Fullscreen`, `SpecimenLabel`/`SpecimenPlate`, `DetailEmptyState`, `MaterialDeleteDialog`, `ServerErrorNotice`, `DemoExperience`, `UpdateNotice`, `LabelQrDialog`. |
 | `features` | 6 | Domain-specific screens, workspaces, analytical maps, trees, calendars, print sheets, and prototypes. Can customize component layout slots cleanly without `!important` or deep `.app-content` specificity chains. |
-| `utilities` | 7 (highest) | Single-purpose accessibility and visibility helpers (`.sr-only`, `[hidden]` safety, phone-title clip). |
+| `utilities` | 7 (highest) | Single-purpose accessibility and visibility helpers: `.sr-only`, `prefers-reduced-motion`, `forced-colors` focus/selection rules, phone-title clip. |
 
 ### 1.2 Leaflet, Fontsource, and lazily loaded CSS
 
@@ -67,7 +72,7 @@ No other stylesheet in `frontend/src/` may declare a layer order statement (`@la
 | Feature slices extracted from `styles.css` | `features` | Domain rules moved into existing or dedicated feature stylesheets: `botanical-identities/botanical-identities.css`, `seed-lots/seed-refinement.css`, `sowings/sowings.css`, `plants/plants.css`, `harvests/collection-visual.css`, `locations/locations.css`, `events/activity.css`, `history/history.css`, `collection/dashboard.css`, `import-export/import-export.css`, `media/media.css`, `maps/maps.css`, `provenance-map/origins.css`, `geographic-places/geography-places.css`, `propagation/material-lineage.css`, `suppliers/supplier-refinement.css`, `labels/labels.css`, `bulk/bulk.css`, `saved-views/saved-views.css`. |
 | `styles/utilities.css` | `utilities` | `.sr-only` and narrow visibility utilities. |
 
-In Commit A (layer introduction), `src/styles.css` is split first into its base/primitives/components/features slices (imported via `main.tsx` or a thin `@import` barrel in `src/styles.css`), with every legacy selector preserved in its proper layer so screenshots match base 1:1. Dead rules in `styles.css` (e.g., unused legacy `.seed-preview__actions` or retired `.quick-preview` fragments verified with zero references) are removed in a dedicated, reviewable cleanup commit.
+In Commit 1 (layer introduction), `src/styles.css` stays **one file in its current order**, divided into `@layer` blocks by ownership — no rules are moved between files yet so any computed-style difference has a single cause. Splitting `styles.css` into separate files and removing verified dead rules (after checking both full names and dynamic prefixes) happens in Commit 2.
 
 ### 1.4 Complete mapping of all 85 existing CSS files to layers
 
@@ -100,7 +105,8 @@ Every CSS file currently under `frontend/src/` (85 files verified on `f7f722df`)
 Extend `frontend/src/appearance/cssTokens.test.ts` (and keep it registered in `scripts/verification-impact.json`) with a static CSS-layer guard that parses every `frontend/src/**/*.css` file:
 1. Exactly one file (`src/styles/layers.css`) declares the layer order `@layer vendor, tokens, base, primitives, components, features, utilities;` and `@import "leaflet/dist/leaflet.css" layer(vendor);`.
 2. Every other `.css` file under `frontend/src/` contains **zero** unlayered style rules, **zero** layer-order re-declarations, and only uses layer names from the declared allowlist (`tokens`, `base`, `primitives`, `components`, `features`, `utilities`). (`@page` and `@keyframes` inside `@layer` or at top-level as allowed by CSS spec are handled accurately; a unit test case verifies the guard catches an unlayered selector and an unknown layer name.)
-3. `src/main.tsx` imports `./styles/layers.css` before any other stylesheet and does not directly import `leaflet/dist/leaflet.css`.
+3. `src/main.tsx`, `src/ui-lab/mount.tsx`, and `src/ui-pages/ScheduleUxPrototype/mount.tsx` import `layers.css` as their **very first import statement** (before `App` and before any component or stylesheet) and do not directly import `leaflet/dist/leaflet.css`.
+4. After `pnpm build`, the built entry stylesheet starts with the layer-order statement before any `@layer` block.
 
 ---
 
@@ -258,11 +264,11 @@ Key behavioral guarantees:
 | --- | --- | --- | --- |
 | `harvests/HarvestScreen.tsx:543` | Directory header (`WorkspaceIntro`) | `PageFrame` (`density="directory"`, `tools`) | Drops `WorkspaceIntro`; uses `PageFrame` directly. |
 | `media/MediaScreen.tsx:575` | Directory header (`WorkspaceIntro`) | `PageFrame` (`density="directory"`, `tools`) | Drops `WorkspaceIntro` and redundant `sr-only` `<h1>` when detail is active. |
-| `orders/OrderScreen.tsx:1141,1268` | Loading/error `contextOnly` + `DirectoryPage` header | `PageFrame` (loading/error) / `DirectoryPage` (directory) / `RecordFrame` (detail) | Eliminates `contextOnly` completely. |
-| `plants/PlantScreen.tsx:2198,2220,3653` | Loading, error, directory (`contextOnly` when detail/create) | `PageFrame` (directory/loading/error) / `RecordFrame` (detail) | Eliminates `contextOnly`; keeps `inert` directory background for `EditWorkspace` modal. |
-| `seed-lots/SeedLotScreen.tsx:1599,1622,1643,2752` | Loading, error, not-found `contextOnly`, directory | `PageFrame` (directory/loading/error) / `RecordNotFound` (not-found) / `RecordFrame` (detail) | Eliminates `contextOnly`; keeps `inert` directory background for `EditWorkspace` modal. |
-| `sowings/SowingScreen.tsx:1336,1359,1912` | Loading, error, directory (`contextOnly` when detail/create) | `PageFrame` (directory/loading/error) / `RecordFrame` (detail) | Eliminates `contextOnly`. |
-| `suppliers/SupplierScreen.tsx:1397,1481` | Loading `contextOnly` + `DirectoryPage` header | `PageFrame` (loading) / `DirectoryPage` (directory) / `RecordFrame` (detail) | Eliminates `contextOnly`. |
+| `orders/OrderScreen.tsx:1141,1268` | Loading/error `contextOnly` + `DirectoryPage` header | Record route: `DetailLoading` / `RecordNotFound` / error + Retry (no directory `PageFrame`); directory route: `DirectoryPage` | Eliminates `contextOnly` without emitting a directory `<h1>` on record routes. |
+| `plants/PlantScreen.tsx:2198,2220,3653` | Loading, error, directory (`contextOnly` when detail/create) | Record route: `DetailLoading` / `RecordNotFound` / error + Retry (no directory `PageFrame`); directory route: `PageFrame` | Eliminates `contextOnly`; keeps single `<h1>` when directory stays mounted `inert` behind `EditWorkspace` modal. |
+| `seed-lots/SeedLotScreen.tsx:1599,1622,1643,2752` | Loading, error, not-found `contextOnly`, directory | Record route: `DetailLoading` / `RecordNotFound` / error + Retry (no directory `PageFrame`); directory route: `PageFrame` | Eliminates `contextOnly`; keeps single `<h1>` when directory stays mounted `inert` behind `EditWorkspace` modal. |
+| `sowings/SowingScreen.tsx:1336,1359,1912` | Loading, error, directory (`contextOnly` when detail/create) | Record route: `DetailLoading` / `RecordNotFound` / error + Retry (no directory `PageFrame`); directory route: `PageFrame` | Eliminates `contextOnly` without emitting a directory `<h1>` on record routes. |
+| `suppliers/SupplierScreen.tsx:1397,1481` | Loading `contextOnly` + `DirectoryPage` header | Record route: `DetailLoading` / `RecordNotFound` / error + Retry (no directory `PageFrame`); directory route: `DirectoryPage` | Eliminates `contextOnly` without emitting a directory `<h1>` on record routes. |
 
 #### C. `GeographyHeader` callers (5 non-test sites — component deleted)
 
@@ -324,17 +330,17 @@ Key behavioral guarantees:
 
 ### 3.1 Commit sequence (Phase 2)
 
-1. **`feat(ui): declare CSS cascade layers and wrap all stylesheets`** *(Scope A, part 1)*
+1. **`feat(ui): declare CSS cascade layers and wrap all stylesheets`** *(Scope A, part 1 — no file moves)*
    - Add `src/styles/layers.css` (`@layer vendor, tokens, base, primitives, components, features, utilities;` + `@import "leaflet/dist/leaflet.css" layer(vendor);`).
-   - Update entry points (`main.tsx`, `ui-lab/mount.tsx`, `ScheduleUxPrototype/mount.tsx`) and remove `harvests/collection-visual.css` `@import`s.
-   - Wrap all existing CSS files into their assigned `@layer` blocks.
-   - Add the CSS-layer guard test to `appearance/cssTokens.test.ts`.
-   - *Checkpoint:* Base vs tip screenshots must be visually identical.
-2. **`refactor(ui): split styles.css by ownership and tighten stylelint baseline`** *(Scope A, part 2)*
+   - Put `layers.css` as the **very first import line** of `main.tsx`, `ui-lab/mount.tsx`, and `ScheduleUxPrototype/mount.tsx`; remove `harvests/collection-visual.css` `@import`s.
+   - Keep `styles.css` as one file in its current order, divided into `@layer` blocks by ownership, and wrap all other CSS files into their assigned `@layer` blocks (`prefers-reduced-motion` and `forced-colors` focus/selection rules in `utilities`).
+   - Add the CSS-layer guard test to `appearance/cssTokens.test.ts` and verify `pnpm build` output order.
+   - *Checkpoint:* Run computed-style comparison + base vs tip screenshots (360 & 1440 px, light & dark, keyboard focus).
+2. **`refactor(ui): split styles.css by ownership and tighten stylelint baseline`** *(Scope A, part 2 — stop and report for review)*
    - Split `src/styles.css` into `styles/base.css`, `styles/primitives.css`, `styles/shell-layout.css`, `styles/overlays.css`, `styles/forms.css`, `styles/utilities.css`, and domain feature files.
-   - Remove verified dead rules, remove the 11 non-print `!important` declarations, remove all 113 literal `var()` fallbacks, and replace the non-print hex/named/`rgb()` colour literals.
+   - Remove verified dead rules (prefix-checked), remove the 11 non-print `!important` declarations, remove all 113 literal `var()` fallbacks (with runtime defaults on `:root` or owning elements), and replace non-print hex/named/`rgb()` colour literals.
    - Run `pnpm lint:css --update` (baseline drops 154 -> 11 print-only rules).
-   - *Checkpoint:* Base vs tip screenshots stay identical except for any justified fix listed below (e.g., `ui-lab` sidebar dark colour harmonized to `--rail-background`, native image viewer harmonized to `--rail-*` tokens).
+   - *Checkpoint:* Re-run computed-style comparison + screenshots, verify `pnpm build`, and **stop and report for Claude's review before Commit 3**.
 3. **`feat(ui): introduce button--primary, neutral bare buttons, and unified BotanicalName`** *(Scope D, part 1 — F-24 & F-44)*
    - Make bare `button` neutral/secondary in `primitives.css`; add real `.button--primary` and `button[type="submit"]` primary rules; update `ActionButton`/`ActionLink` to emit `.button--primary`.
    - Unify `BotanicalName` (`inline`, `title`, `label`) and migrate `.scientific-name`, `.identity-scientific-name`, `.record-header__scientific`, and `LabelSheet` `.label-scientific-name`.
