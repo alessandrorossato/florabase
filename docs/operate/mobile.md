@@ -15,7 +15,7 @@ Install the following host tools before building the APK:
 | **Docker** | Current Docker Engine + Compose | Used by `make mobile-sync` to build `frontend/dist` with the repo's pinned Node 24 / pnpm 11 toolchain. |
 | **Node.js** | `24.x` (`>=24 <25`, repo pins `24.24.0`) | Matches `frontend/package.json` and `frontend/Dockerfile`. |
 | **pnpm** | `11.19.0` | Matches `packageManager` in `frontend/package.json` and `mobile/package.json`. |
-| **JDK** | **JDK 21 LTS** (e.g. Eclipse Temurin 21) | Required by Android Gradle Plugin `9.4.1` and Gradle `9.8.2`. Set `JAVA_HOME`. |
+| **JDK** | **JDK 21 LTS** (e.g. Eclipse Temurin 21) | Required by Android Gradle Plugin `9.4.1` and Gradle `9.9.4`. Set `JAVA_HOME`. |
 | **Android SDK** | Platform API **37** (`platforms;android-37.0`), Build-Tools **36.0.0**, `platform-tools` | Set `ANDROID_HOME` (default `$HOME/Android/Sdk`). `minSdkVersion` is 26 (Android 8.0) since Capacitor 9; `targetSdkVersion` stays 36 (see [Android 17 and a server on the home network](#android-17-and-a-server-on-the-home-network)). |
 | **Android Emulator** *(optional, for local testing)* | `emulator` + `system-images;android-36;default;x86_64` | Pure AOSP image (no Google Play Services required). Hardware acceleration (`/dev/kvm` on Linux) strongly recommended. |
 

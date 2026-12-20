@@ -202,6 +202,7 @@ weekly run for compatible updates. Closure alone never substitutes for the sourc
 | psycopg / binary                  | 3.3.8 / 3.3.8            |
 | PostgreSQL                        | 18.6-alpine              |
 | mypy / Ruff / pip-tools           | 2.5.0 / 0.17.4 / 7.6.2   |
+| Gradle / AGP (mobile)             | 9.9.4 / 9.4.1            |
 
 FastAPI, SQLAlchemy/Alembic, psycopg, mypy and Ruff rows were refreshed on 11 November 2026 by
 the backend dependency alignment that recovered Dependabot PR #153; see `docs/progress.md`.
