@@ -780,7 +780,7 @@ function Detail({
         primaryAction={
           lot.lifecycle === "active" ? (
             <a
-              className="button-link"
+              className="button-link button--primary"
               href={`#/sowings?action=start&seedLot=${lot.id}`}
             >
               {t("seedLotScreen.startSowing")}

@@ -267,6 +267,7 @@ export function ImportExportScreen() {
           <p>{t("importExportScreen.bringInYourOwnCsv")}</p>
           <div className="actions">
             <button
+              className="button--primary"
               type="button"
               disabled={!owner || !authorized}
               onClick={() => {
@@ -409,6 +410,7 @@ export function ImportExportScreen() {
           {!owner && <p>{t("importExportScreen.onlyTheCollectionOwnerCan")}</p>}
           <div className="actions">
             <button
+              className="button--primary"
               type="button"
               disabled={!file || busy !== null || !owner}
               onClick={() => void validate()}
@@ -741,6 +743,7 @@ export function ImportExportScreen() {
           ) : (
             <div className="actions">
               <button
+                className="button--primary"
                 type="button"
                 disabled={busy !== null || !owner}
                 onClick={() => void confirm()}

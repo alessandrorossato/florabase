@@ -887,6 +887,7 @@ function Detail({
           }
           primaryAction={
             <button
+              className="button--primary"
               type="button"
               onClick={() => {
                 selectTab("activity");
@@ -4566,6 +4567,7 @@ export function PlantScreen({
                     )}
                     <div className="actions">
                       <button
+                        className="button--primary"
                         type="button"
                         autoFocus
                         disabled={reintegrationMutation.status === "saving"}

@@ -185,7 +185,7 @@ export function EmptyState({
             <button
               type="button"
               className={
-                variant === "primary" ? undefined : "button--secondary"
+                variant === "primary" ? "button--primary" : "button--secondary"
               }
               disabled={action.disabled}
               onClick={action.onClick}

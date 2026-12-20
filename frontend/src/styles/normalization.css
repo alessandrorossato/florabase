@@ -6,26 +6,38 @@
     padding: var(--space-2) var(--space-3);
     font: var(--type-strong);
     border-radius: var(--radius-small);
-    color: var(--on-primary);
-    background: var(--primary);
-    border-color: var(--primary);
+    color: var(--text);
+    background: var(--surface);
+    border-color: var(--border-strong);
     overflow-wrap: anywhere;
   }
   button:not(:disabled):hover,
   .button-link:hover {
+    background: var(--surface-hover);
+  }
+  :is(button, .button-link).button--primary,
+  button:where([type="submit"]):where(
+      :not(.button--secondary, .button--quiet, .button--danger)
+    ) {
+    color: var(--on-primary);
+    background: var(--primary);
+    border-color: var(--primary);
+  }
+  :is(button, .button-link).button--primary:not(:disabled):hover,
+  button:where([type="submit"]):where(
+      :not(.button--secondary, .button--quiet, .button--danger)
+    ):not(:disabled):hover {
     background: var(--primary-hover);
   }
   button[aria-busy="true"] {
     cursor: progress;
   }
-  :is(button, .button-link).button--secondary,
-  button.secondary {
+  :is(button, .button-link).button--secondary {
     color: var(--text);
     background: var(--surface);
     border-color: var(--border-strong);
   }
-  :is(button, .button-link).button--secondary:not(:disabled):hover,
-  button.secondary:not(:disabled):hover {
+  :is(button, .button-link).button--secondary:not(:disabled):hover {
     background: var(--surface-hover);
   }
   :is(button, .button-link).button--quiet {

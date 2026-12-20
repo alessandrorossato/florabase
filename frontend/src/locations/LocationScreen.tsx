@@ -1125,6 +1125,7 @@ export function LocationScreen({
                   primaryAction={
                     !selected.retired_at ? (
                       <button
+                        className="button--primary"
                         type="button"
                         disabled={pending}
                         onClick={() => {

@@ -930,6 +930,7 @@ export function GeographyScreen({
                         primaryActions={
                           !selected.retired_at ? (
                             <button
+                              className="button--primary"
                               type="button"
                               onClick={() => {
                                 beginCreate(selected.id);

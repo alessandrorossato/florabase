@@ -703,7 +703,7 @@ function Detail({
           sowing.lifecycle !== "reversed" ? (
             canCreatePlant ? (
               <a
-                className="button-link"
+                className="button-link button--primary"
                 href={`#/plants?action=from-sowing&sowing=${sowing.id}&kind=plant`}
               >
                 {t("sowingScreen.createPlant")}

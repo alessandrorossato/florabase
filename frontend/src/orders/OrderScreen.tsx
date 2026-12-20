@@ -426,7 +426,7 @@ function OrderDetailView({
         }
         primaryAction={
           <a
-            className="button-link"
+            className="button-link button--primary"
             href={`#/seeds?action=create&order=${order.id}`}
           >
             {t("orderScreen.addSeedLot")}

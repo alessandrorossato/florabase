@@ -581,6 +581,7 @@ export function ParentPickerFlow({
           </span>
           {flow === "journal" ? (
             <button
+              className="button--primary"
               type="button"
               disabled={selectedItems.length === 0}
               onClick={handleJournalContinue}
@@ -591,6 +592,7 @@ export function ParentPickerFlow({
             </button>
           ) : (
             <button
+              className="button--primary"
               type="button"
               disabled={selectedItems.length === 0}
               onClick={() => {

@@ -1189,7 +1189,9 @@ export function NativeRangesScreen() {
           <button
             type="button"
             aria-pressed={mode === "overview"}
-            className={mode === "overview" ? "" : "button--secondary"}
+            className={
+              mode === "overview" ? "button--primary" : "button--secondary"
+            }
             onClick={() => {
               view.update("mode", "overview");
             }}
@@ -1200,7 +1202,9 @@ export function NativeRangesScreen() {
             ref={speciesMode}
             type="button"
             aria-pressed={mode === "species"}
-            className={mode === "species" ? "" : "button--secondary"}
+            className={
+              mode === "species" ? "button--primary" : "button--secondary"
+            }
             onClick={() => {
               view.update("mode", "species");
             }}
@@ -1279,6 +1283,7 @@ export function NativeRangesScreen() {
                 {t("nativeRangesScreen.chooseARepresentedBotanicalIdentity")}
               </p>
               <button
+                className="button--primary"
                 type="button"
                 onClick={() => {
                   choose();

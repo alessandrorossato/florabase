@@ -317,6 +317,7 @@ export function GerminationSection({
         </div>
         {canEdit && (
           <button
+            className="button--primary"
             ref={addTrigger}
             type="button"
             onClick={(event) => {

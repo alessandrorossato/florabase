@@ -4,11 +4,11 @@
     min-height: 2.75rem;
     align-items: center;
     justify-content: center;
-    border: 1px solid var(--accent-strong);
+    border: 1px solid var(--border-strong);
     border-radius: 0.55rem;
     padding: 0.55rem 0.85rem;
-    background: var(--accent-strong);
-    color: var(--on-primary);
+    background: var(--surface);
+    color: var(--text);
     font-weight: 700;
     text-decoration: none;
   }
@@ -206,10 +206,18 @@
     letter-spacing: 0.08em;
     color: var(--text-muted);
   }
+  .botanical-name,
   .scientific-name,
   .identity-scientific-name {
     font-family: var(--font-botanical);
     font-style: italic;
+  }
+  .botanical-name--title {
+    font-weight: 400;
+    overflow-wrap: anywhere;
+  }
+  .botanical-name--label {
+    font-weight: 500;
   }
   .ui-page {
     min-width: 0;

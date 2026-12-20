@@ -1033,6 +1033,7 @@ export function ScheduleScreen() {
             <div role="alert">
               <p>{t("scheduleScreen.florabaseCouldNotLoadSchedule")}</p>
               <button
+                type="button"
                 onClick={() => {
                   setAttempt((a) => a + 1);
                 }}
@@ -1093,6 +1094,7 @@ export function ScheduleScreen() {
                   aria-label={t("scheduleScreen.schedulePages")}
                 >
                   <button
+                    type="button"
                     disabled={!offset}
                     onClick={() => {
                       setOffset((o) => Math.max(0, o - 50));
@@ -1106,6 +1108,7 @@ export function ScheduleScreen() {
                     })}
                   </span>
                   <button
+                    type="button"
                     disabled={offset + 50 >= page.total}
                     onClick={() => {
                       setOffset((o) => o + 50);

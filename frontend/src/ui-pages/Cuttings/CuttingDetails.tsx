@@ -614,7 +614,7 @@ function LotRecord({
         }
         primaryAction={
           lot.lifecycle === "active" ? (
-            <button type="button" onClick={onStart}>
+            <button className="button--primary" type="button" onClick={onStart}>
               {t("cuttingDetails.newAttempt")}
             </button>
           ) : undefined
@@ -2055,6 +2055,7 @@ export function AttemptPage({
           primaryAction={
             canEstablish ? (
               <button
+                className="button--primary"
                 type="button"
                 onClick={() => {
                   setDialog({ type: "establish" });

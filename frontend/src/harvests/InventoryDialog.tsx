@@ -549,7 +549,10 @@ export function InventoryDialog({
             </p>
           )}
           <div className="actions">
-            <button disabled={pending || (!disposition && !locations)}>
+            <button
+              type="submit"
+              disabled={pending || (!disposition && !locations)}
+            >
               {pending ? t("inventoryDialog.saving") : title}
             </button>
             <button

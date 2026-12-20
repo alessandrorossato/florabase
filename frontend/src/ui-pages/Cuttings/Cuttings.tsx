@@ -334,7 +334,7 @@ function CuttingsDirectory({
               }
               actions={
                 <a
-                  className="button-link"
+                  className="button-link button--primary"
                   ref={fallback}
                   data-collection-return="create"
                   href={

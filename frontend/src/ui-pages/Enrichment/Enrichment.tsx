@@ -1038,6 +1038,7 @@ export function Enrichment() {
                     {!readOnly && (
                       <div className="identity-sources__photo-actions">
                         <button
+                          className="button--primary"
                           type="button"
                           disabled={photoBusyId !== null}
                           onClick={() => {
@@ -1234,6 +1235,7 @@ export function Enrichment() {
           <div className="enrichment-bulk-bar">
             <div className="enrichment-bulk-bar__actions">
               <button
+                className="button--primary"
                 type="button"
                 disabled={
                   !hasActiveSource || selectedIds.size === 0 || bulkRunning

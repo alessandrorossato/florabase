@@ -224,6 +224,7 @@ export function BulkToolbar({
               {t("bulkLocation.moveShort")}
             </button>
             <button
+              className="button--primary"
               type="button"
               onClick={() => {
                 setMessage("");

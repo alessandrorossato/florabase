@@ -181,6 +181,7 @@ export function TreeExplorer({
             t("treeExplorer.noLongerEligible")}
           .{" "}
           <button
+            type="button"
             className="button--quiet"
             onClick={() => {
               focus("");
@@ -196,6 +197,7 @@ export function TreeExplorer({
           <p role="status" className="tree-focus-note">
             {t("treeExplorer.selectionIsOutsideDisplayedBranches")}{" "}
             <button
+              type="button"
               className="button--quiet"
               onClick={() => {
                 focus(state.taxon);

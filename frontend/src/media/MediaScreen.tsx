@@ -622,6 +622,7 @@ export function MediaScreen({
               }
               actions={
                 <button
+                  className="button--primary"
                   type="button"
                   onClick={() => {
                     setEditor("new");
@@ -811,7 +812,7 @@ export function MediaScreen({
                   className={
                     detail.kind === "external" && !detail.content_url
                       ? "button--secondary"
-                      : undefined
+                      : "button--primary"
                   }
                   disabled={detail.deletion_pending}
                   onClick={() => {
@@ -1246,7 +1247,7 @@ export function MediaScreen({
               </p>
             )}
             <div className="actions">
-              <button disabled={pending}>
+              <button type="submit" disabled={pending}>
                 {t("mediaScreen.saveLinkDetails")}
               </button>
               <button

@@ -531,6 +531,7 @@ function CollectionTree({
                 })}
               </span>
               <button
+                className="button--primary"
                 type="button"
                 onClick={() => {
                   update({ ...state, panel: "unresolved" });

@@ -685,6 +685,7 @@ function IdentityDetails({
 
   const headerPrimaryAction = hasActiveSeed ? (
     <button
+      className="button--primary"
       type="button"
       onClick={() => {
         setSourceAction("sowing");
@@ -2535,6 +2536,7 @@ export function BotanicalIdentityScreen({
               {t("botanicalIdentityScreen.florabaseCouldNotLoadThisBotanical")}
             </p>
             <button
+              type="button"
               onClick={() => {
                 setDirectory({ status: "loading" });
                 setFallbackDetail(null);
@@ -3063,6 +3065,7 @@ export function BotanicalIdentityScreen({
                       </p>
                       {createState.existingId && (
                         <button
+                          className="button--primary"
                           type="button"
                           onClick={() => {
                             const existingId = createState.existingId;

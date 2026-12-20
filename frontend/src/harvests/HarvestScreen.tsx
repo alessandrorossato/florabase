@@ -598,6 +598,7 @@ export function HarvestScreen({
           actions={
             !displayId && (
               <button
+                className="button--primary"
                 type="button"
                 data-collection-return="create"
                 onClick={() => {
@@ -761,6 +762,7 @@ export function HarvestScreen({
               primaryAction={
                 firstActiveInventory ? (
                   <button
+                    className="button--primary"
                     type="button"
                     onClick={() => {
                       selectDetailTab("overview");

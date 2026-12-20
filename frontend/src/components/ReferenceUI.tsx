@@ -23,14 +23,20 @@ const t = getT(componentsCatalog);
 export function BotanicalName({
   label,
   scientificName,
+  variant = "inline",
 }: {
   label: string;
   scientificName?: string;
+  variant?: "inline" | "title" | "label";
 }) {
   if (!scientificName || !label.startsWith(scientificName)) return <>{label}</>;
   return (
     <>
-      <i className="scientific-name">{scientificName}</i>
+      <i
+        className={`botanical-name botanical-name--${variant} scientific-name`}
+      >
+        {scientificName}
+      </i>
       {label.slice(scientificName.length)}
     </>
   );
