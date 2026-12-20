@@ -469,3 +469,12 @@ test("compact-width guardrails keep the named controls at the 44px touch target"
       expect(phone, `${file} must raise ${selector}`).toContain(selector);
   }
 });
+
+test("every disabled form control keeps an inactive background", () => {
+  const utilities = readFileSync("src/styles/utilities.css", "utf8");
+  const rule =
+    /:is\(\s*button:not\([^)]*\),\s*input,\s*select,\s*textarea\s*\):disabled\s*\{([^}]*)\}/.exec(
+      utilities,
+    );
+  expect(rule?.[1]).toContain("background: var(--surface-subtle)");
+});

@@ -279,7 +279,9 @@
     flex-wrap: wrap;
     gap: var(--space-3) var(--space-4);
   }
-
+  .app-content .detail-context dt {
+    color: var(--text-muted);
+  }
   .app-content :is(.detail-context, .order-facts, .record-preview__facts) {
     font-variant-numeric: tabular-nums;
   }
