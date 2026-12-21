@@ -11,15 +11,6 @@
     max-width: 60rem;
     padding: var(--space-4) var(--space-6);
   }
-  .seeds-workspace .form-section-tabs {
-    margin-block: var(--space-3);
-  }
-  .app-content .seeds-workspace .form-section-panel:not([hidden]) {
-    gap: var(--space-3) var(--space-6);
-  }
-  .seeds-workspace [data-form-panel="essentials"] > .reference-picker {
-    grid-column: 1 / -1;
-  }
   .app-content .seed-overview-main .schedule-upcoming h3 {
     font: var(--type-h3);
     margin: 0 0 var(--space-2);
@@ -37,24 +28,6 @@
   }
   .seeds-workspace .collection-form .field > textarea {
     max-width: none;
-  }
-  .seeds-workspace .collection-form .form-section-footer {
-    padding: var(--space-3) 0;
-    background: var(--surface);
-    z-index: var(--z-base);
-  }
-  @media (min-height: 40rem) and (min-width: 48.01rem) {
-    html:has(.seed-form .form-sections--edit),
-    .app-content:has(.seed-form .form-sections--edit) {
-      scroll-padding-block-end: 6rem;
-    }
-    .seed-form .form-sections--edit :is(input, select, textarea) {
-      scroll-margin-block-end: 6rem;
-    }
-    .seeds-workspace .form-sections--edit > .form-section-footer {
-      position: sticky;
-      bottom: 0;
-    }
   }
   .seeds-workspace .collection-detail .detail-header {
     align-items: center;
@@ -75,9 +48,6 @@
   }
   .seed-overview-facts dd .field-help {
     display: block;
-  }
-  .app-content .seeds-workspace .edit-workspace-modal .form-section-footer {
-    position: static;
   }
   .app-content .seeds-workspace .edit-workspace-modal .collection-form {
     max-width: none;
@@ -152,13 +122,6 @@
   }
   .seeds-workspace .detail-tab-panel .lineage-list {
     max-width: 65ch;
-  }
-
-  .seeds-workspace [data-form-panel="acquisition"] {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .seeds-workspace [data-form-panel="acquisition"] > .field {
-    max-width: 24rem;
   }
   .seeds-workspace .acquisition-order {
     display: grid;
@@ -278,40 +241,6 @@
     color: var(--text-muted);
     margin: 0 0 var(--space-6);
   }
-  .app-content .seeds-workspace .form-sections--page {
-    display: block;
-  }
-  .app-content .seeds-workspace .form-sections--page > .form-section-panel {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-    padding: var(--space-6) 0;
-    margin: 0;
-    border-top: 1px solid var(--border);
-  }
-  .form-sections--page .form-section-panel > h3 {
-    grid-column: 1 / -1;
-    margin: 0;
-    font: var(--type-h3);
-  }
-  .seeds-workspace
-    .form-sections--page
-    [data-form-panel="essentials"]
-    > .reference-picker {
-    grid-column: auto;
-  }
-  .form-sections--page :is(.acquisition-order, .partial-date-grid) {
-    grid-column: 1 / -1;
-  }
-  .seeds-workspace .form-sections--page .partial-date-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .form-sections--page [data-form-panel="details"] > .field {
-    grid-column: 1 / -1;
-  }
-  .app-content .seeds-workspace .form-sections--page .form-section-footer {
-    margin-top: 0;
-  }
   .acquisition-date-slot {
     min-width: 0;
   }
@@ -325,12 +254,6 @@
   .seeds-workspace .operational-layout .seed-row .seed-quantity strong {
     font: var(--type-strong);
     color: var(--text);
-  }
-  @media (max-width: 48rem) {
-    .app-content .seeds-workspace .form-sections--page > .form-section-panel,
-    .seeds-workspace .form-sections--page .partial-date-grid {
-      grid-template-columns: minmax(0, 1fr);
-    }
   }
 
   /* SeedLot reference grammar: one current-state band, then semantic sections. */
@@ -413,19 +336,6 @@
     .seed-summary-sections {
       grid-template-columns: minmax(0, 1fr);
     }
-  }
-  .app-content
-    .seeds-workspace
-    .form-sections--page
-    > .form-section-panel
-    > .quantity-field {
-    grid-column: 1 / -1;
-  }
-  .app-content .seeds-workspace .form-sections--page .quantity-controls {
-    max-width: none;
-  }
-  .form-sections--page .form-section-panel > .notice {
-    grid-column: 1 / -1;
   }
   /* Put the quantity directly after identity, before secondary storage context. */
   .seeds-workspace .seed-row {

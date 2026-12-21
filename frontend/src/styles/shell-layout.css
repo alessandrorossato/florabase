@@ -87,17 +87,6 @@
     gap: 1rem;
   }
 
-  .guided-form-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1rem;
-  }
-
-  .guided-form-grid .quantity-field,
-  .guided-form-grid .field--full {
-    grid-column: 1 / -1;
-  }
-
   .choice-cards {
     display: grid;
     gap: 0.65rem;
@@ -170,7 +159,6 @@
 
   @media (max-width: 540px) {
     .contextual-workflow,
-    .guided-form-grid,
     .propagation-path-stage,
     .completion-outcome dl {
       display: grid;
@@ -921,11 +909,6 @@
     font-weight: 400;
   }
 
-  .plant-advanced-fields > .field--full,
-  .plant-advanced-fields > .origin-mode-field {
-    grid-column: 1 / -1;
-  }
-
   .origin-mode-field {
     display: grid;
     gap: 0.5rem;
@@ -1264,10 +1247,6 @@
     grid-template-columns: minmax(8rem, 1fr) minmax(5rem, 0.35fr) auto;
     align-items: end;
   }
-  .sowing-advanced-fields > .temperature-field,
-  .sowing-advanced-fields > .field--full {
-    grid-column: 1 / -1;
-  }
   .temperature-field {
     margin: 0;
     padding: 0;
@@ -1439,7 +1418,6 @@
   .seed-detail dd {
     margin: 0.2rem 0 0;
   }
-  .seed-primary-fields,
   .advanced-fields {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1698,7 +1676,6 @@
     .directory-detail-grid {
       grid-template-columns: 1fr;
     }
-    .seed-primary-fields,
     .sowing-fast-fields,
     .advanced-fields,
     .coordinate-fields,
@@ -2920,21 +2897,6 @@
     overflow-wrap: anywhere;
     background: var(--color-sage);
   }
-  .operational-layout .form-group-heading {
-    margin: var(--space-6) 0 var(--space-3);
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--color-border);
-    color: var(--color-ink);
-    font: 400 1.3rem/1.2 var(--font-editorial);
-  }
-  .operational-layout .form-group-heading:first-child {
-    margin-top: 0;
-    border-top: 0;
-  }
-  .operational-layout .seed-primary-fields > .form-group-heading,
-  .operational-layout .advanced-fields > .form-group-heading {
-    grid-column: 1 / -1;
-  }
 
   @media (max-width: 48rem) {
     .application-shell {
@@ -3426,13 +3388,7 @@
     width: 100%;
     max-width: none;
   }
-  .collection-form
-    :is(
-      .seed-primary-fields,
-      .advanced-fields,
-      .sowing-fast-fields,
-      .plant-fast-fields
-    ) {
+  .collection-form :is(.advanced-fields, .sowing-fast-fields) {
     gap: 0.85rem 1.25rem;
     align-items: start;
   }
@@ -3459,11 +3415,6 @@
     padding-top: 0;
     border-top: 0;
   }
-  .operational-layout .collection-form .form-group-heading {
-    grid-column: 1 / -1;
-    margin: 0.8rem 0 0;
-    padding-top: 0.65rem;
-  }
   .operational-layout .collection-form .partial-date-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -3479,9 +3430,6 @@
   }
   .collection-form .field-help {
     margin-block: 0.35rem 0;
-  }
-  .collection-form .plant-form-section {
-    margin-block: 0.85rem;
   }
   /* Consistent fact alignment; desktop columns remove stacking without hiding content. */
   .collection-detail
@@ -3647,45 +3595,6 @@
     min-width: 0;
     overflow-wrap: anywhere;
   }
-  .collection-form-sections {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-    gap: 0.85rem 1.5rem;
-  }
-  .seed-form-additional {
-    display: contents;
-  }
-  .collection-form-section {
-    display: grid;
-    align-content: start;
-    min-width: 0;
-    gap: 0.65rem;
-  }
-  .operational-layout
-    .collection-form
-    .collection-form-section
-    .form-group-heading {
-    margin: 0;
-    padding-top: 0.5rem;
-  }
-  .collection-form-section .partial-date {
-    display: block;
-  }
-  .operational-layout .collection-form-section .partial-date-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.65rem;
-  }
-  .collection-form-sections > .disclosure-button {
-    grid-column: 1 / -1;
-    justify-self: start;
-  }
-  .collection-form-section--notes {
-    grid-column: 1 / -1;
-  }
-  .collection-form-section textarea {
-    min-height: 5rem;
-  }
   .collection-detail .detail-context :is(dt, dd) {
     margin: 0;
   }
@@ -3741,51 +3650,8 @@
       > [aria-labelledby="group-extracted-title"] {
       grid-column: auto;
     }
-    .collection-form-sections {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    .sowing-form > .collection-form-sections:first-of-type > :nth-child(2) {
-      grid-column: 2;
-      grid-row: 1 / 3;
-    }
-    .sowing-form > .collection-form-sections:first-of-type > :nth-child(3) {
-      grid-column: 3;
-      grid-row: 1 / 3;
-    }
-    .sowing-form > .collection-form-sections:first-of-type > :nth-child(4) {
-      grid-column: 1;
-      grid-row: 2;
-    }
-    .plants-workspace .collection-form .plant-fast-fields,
-    .plants-workspace .collection-form .plant-advanced-fields {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    .plants-workspace .collection-form .plant-fast-fields > .reference-picker {
-      grid-column: auto;
-    }
-    .plants-workspace
-      .collection-form
-      .plant-advanced-fields
-      > .origin-mode-field,
-    .plants-workspace
-      .collection-form
-      .plant-advanced-fields
-      > div.field--full:has(.reference-picker) {
-      grid-column: auto;
-    }
-    .plants-workspace
-      .collection-form
-      .plant-advanced-fields
-      > .field--full:has(textarea) {
-      grid-column: span 2;
-    }
     .plants-workspace .collection-form .partial-date {
       display: block;
-    }
-  }
-  @media (max-width: 48rem) {
-    .collection-form-sections {
-      grid-template-columns: minmax(0, 1fr);
     }
   }
   .sowings-workspace .record-preview__actions > :is(a, button) {
@@ -3868,14 +3734,6 @@
   @media (min-width: 75rem) {
     .collection-detail .germination-metrics {
       grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-    }
-    .sowing-advanced-fields > .collection-form-section:nth-child(2) {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .sowing-advanced-fields
-      > .collection-form-section:nth-child(2)
-      > :is(h4, fieldset, .field--full) {
-      grid-column: 1 / -1;
     }
     .sowings-workspace
       .collection-detail
@@ -4105,27 +3963,6 @@
     }
   }
   @media (min-width: 75rem) {
-    .seeds-workspace .seed-form > .collection-form-sections {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    .seed-form > .collection-form-sections > :nth-child(2),
-    .seed-form > .collection-form-sections > :nth-child(3) {
-      grid-row: 1 / 3;
-    }
-    .seed-form > .collection-form-sections > :nth-child(2) {
-      grid-column: 2;
-    }
-    .seed-form > .collection-form-sections > :nth-child(3) {
-      grid-column: 3;
-    }
-    .seed-form > .collection-form-sections > :nth-child(4) {
-      grid-column: 1;
-      grid-row: 2;
-    }
-    .seeds-workspace .collection-form-section .partial-date-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0.5rem;
-    }
     .identity-form .form-grid {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }

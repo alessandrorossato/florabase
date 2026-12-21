@@ -267,7 +267,6 @@
   .app-content
     :is(
       .overview-grid h4,
-      .form-group-heading,
       .quick-preview h3,
       .native-panel h3,
       .taxonomy-panel h2
