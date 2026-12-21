@@ -16,6 +16,8 @@ import { FieldLabel } from "../components/FieldLabel";
 import type { ReferenceChoice } from "../components/referenceChoice";
 import { FormResetContext } from "../components/formResetContext";
 import { FieldHelp } from "../components/ContextualHelp";
+import { FieldError } from "../components/form/Field";
+import { useFieldError } from "../components/form/formContext";
 import { describedBy } from "../components/aria";
 import { BotanicalName } from "../components/ReferenceUI";
 import { useDismissable } from "../components/useDismissable";
@@ -39,6 +41,7 @@ export function ReferencePicker({
   openOnFocus = false,
   id,
   name,
+  fieldName = name,
   describedBy: externalDescription,
 }: {
   label: string;
@@ -57,9 +60,12 @@ export function ReferencePicker({
   id?: string;
   /** Submits the chosen id in uncontrolled forms. */
   name?: string;
+  /** Form key for errors in a FormLayout; `name` when omitted. */
+  fieldName?: string;
   /** Help rendered outside the picker. */
   describedBy?: string;
 }) {
+  const error = useFieldError(fieldName, label);
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const listId = useId();
@@ -267,6 +273,7 @@ export function ReferencePicker({
 
   function choose(choice: ReferenceChoice) {
     onChange(choice.id);
+    error.clear();
     setQuery(choice.label);
     closeMenu(true);
   }
@@ -303,6 +310,7 @@ export function ReferencePicker({
     <div
       ref={root}
       className="field reference-picker"
+      data-field={fieldName}
       onBlur={(event) => {
         const next = event.relatedTarget;
         if (
@@ -337,7 +345,9 @@ export function ReferencePicker({
               : undefined,
             selected?.retired && retiredId,
             externalDescription,
+            error.describedBy,
           )}
+          aria-invalid={error.describedBy !== undefined || undefined}
           aria-expanded={open}
           aria-activedescendant={
             open && matches[activeIndex]
@@ -470,6 +480,7 @@ export function ReferencePicker({
           })}
         </small>
       )}
+      <FieldError id={error.errorId} messages={error.messages} />
     </div>
   );
 }

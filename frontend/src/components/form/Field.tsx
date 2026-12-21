@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react";
+import { useContext, useId, type ReactNode } from "react";
 import { FieldHelp } from "../ContextualHelp";
 import { FieldLabel } from "../FieldLabel";
 import { Icon } from "../Icon";
@@ -106,11 +106,26 @@ export function FieldGroup({
       <FieldLabel as="legend" required={required}>
         {label}
       </FieldLabel>
-      {help && <FieldHelp id={helpId}>{help}</FieldHelp>}
       <GroupErrorContext.Provider value={error.describedBy}>
         {children}
       </GroupErrorContext.Provider>
+      {help && <FieldHelp id={helpId}>{help}</FieldHelp>}
       <FieldError id={error.errorId} messages={error.messages} />
     </fieldset>
   );
+}
+
+/** A control of a FieldGroup that shows no error of its own: the group explains for all. */
+export function GroupControl({
+  children,
+}: {
+  children: (
+    control: Pick<FieldControl, "aria-invalid" | "aria-describedby">,
+  ) => ReactNode;
+}) {
+  const errorId = useContext(GroupErrorContext);
+  return children({
+    "aria-invalid": errorId !== undefined || undefined,
+    "aria-describedby": errorId,
+  });
 }

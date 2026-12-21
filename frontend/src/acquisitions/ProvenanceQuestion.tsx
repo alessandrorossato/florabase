@@ -6,8 +6,7 @@
  */
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { useAuth } from "../auth/context";
-import { FieldHelp } from "../components/ContextualHelp";
-import { FieldLabel } from "../components/FieldLabel";
+import { Field } from "../components/form/Field";
 import { previewAccession, provenanceTypeLabels, provenanceTypes } from "./api";
 import {
   provenanceAnswers,
@@ -84,31 +83,33 @@ export function ProvenanceQuestion({
     onAccession({ ...accession, [key]: value });
   };
   const numberField = (
-    <div className="field">
-      <label htmlFor={`${id}-accession`}>
-        {t("provenanceQuestion.accessionNumber")}
-      </label>
-      <input
-        id={`${id}-accession`}
-        maxLength={64}
-        value={accession.accessionNumber}
-        disabled={disabled}
-        placeholder={
-          next
-            ? t("provenanceQuestion.next", { next })
-            : t("provenanceQuestion.notRecorded")
-        }
-        aria-describedby={`${id}-accession-help`}
-        onChange={(event) => {
-          set("accessionNumber", event.currentTarget.value);
-        }}
-      />
-      <FieldHelp id={`${id}-accession-help`}>
-        {next
+    <Field
+      name="acquisition.accession_number"
+      id={`${id}-accession`}
+      label={t("provenanceQuestion.accessionNumber")}
+      help={
+        next
           ? t("provenanceQuestion.leaveEmptyToUseThe")
-          : t("provenanceQuestion.optionalGroupsEverythingReceivedTogether")}
-      </FieldHelp>
-    </div>
+          : t("provenanceQuestion.optionalGroupsEverythingReceivedTogether")
+      }
+    >
+      {(control) => (
+        <input
+          {...control}
+          maxLength={64}
+          value={accession.accessionNumber}
+          disabled={disabled}
+          placeholder={
+            next
+              ? t("provenanceQuestion.next", { next })
+              : t("provenanceQuestion.notRecorded")
+          }
+          onChange={(event) => {
+            set("accessionNumber", event.currentTarget.value);
+          }}
+        />
+      )}
+    </Field>
   );
 
   return (
@@ -175,83 +176,89 @@ export function ProvenanceQuestion({
             {t("provenanceQuestion.wildCollectionItf2ProvenanceW")}
           </legend>
           {numberField}
-          <div className="field">
-            <label htmlFor={`${id}-collector`}>
-              {t("provenanceQuestion.collector")}
-            </label>
-            <input
-              id={`${id}-collector`}
-              maxLength={200}
-              value={accession.collector}
-              disabled={disabled}
-              onChange={(event) => {
-                set("collector", event.currentTarget.value);
-              }}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor={`${id}-collector-number`}>
-              {t("provenanceQuestion.collectorNumber")}
-            </label>
-            <input
-              id={`${id}-collector-number`}
-              maxLength={64}
-              value={accession.collectorNumber}
-              disabled={disabled}
-              onChange={(event) => {
-                set("collectorNumber", event.currentTarget.value);
-              }}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor={`${id}-permit`}>
-              {t("provenanceQuestion.permitReference")}
-            </label>
-            <input
-              id={`${id}-permit`}
-              maxLength={255}
-              value={accession.permitReference}
-              disabled={disabled}
-              aria-describedby={`${id}-permit-help`}
-              onChange={(event) => {
-                set("permitReference", event.currentTarget.value);
-              }}
-            />
-            <FieldHelp id={`${id}-permit-help`}>
-              {t("provenanceQuestion.theCollectingOrExportPermit")}
-            </FieldHelp>
-          </div>
+          <Field
+            name="acquisition.collector"
+            id={`${id}-collector`}
+            label={t("provenanceQuestion.collector")}
+          >
+            {(control) => (
+              <input
+                {...control}
+                maxLength={200}
+                value={accession.collector}
+                disabled={disabled}
+                onChange={(event) => {
+                  set("collector", event.currentTarget.value);
+                }}
+              />
+            )}
+          </Field>
+          <Field
+            name="acquisition.collector_number"
+            id={`${id}-collector-number`}
+            label={t("provenanceQuestion.collectorNumber")}
+          >
+            {(control) => (
+              <input
+                {...control}
+                maxLength={64}
+                value={accession.collectorNumber}
+                disabled={disabled}
+                onChange={(event) => {
+                  set("collectorNumber", event.currentTarget.value);
+                }}
+              />
+            )}
+          </Field>
+          <Field
+            name="acquisition.permit_reference"
+            id={`${id}-permit`}
+            label={t("provenanceQuestion.permitReference")}
+            help={t("provenanceQuestion.theCollectingOrExportPermit")}
+          >
+            {(control) => (
+              <input
+                {...control}
+                maxLength={255}
+                value={accession.permitReference}
+                disabled={disabled}
+                onChange={(event) => {
+                  set("permitReference", event.currentTarget.value);
+                }}
+              />
+            )}
+          </Field>
         </fieldset>
       ) : (
         <details className="provenance-question__accession">
           <summary>{t("provenanceQuestion.accessionDetails")}</summary>
           {numberField}
-          <div className="field">
-            <FieldLabel htmlFor={`${id}-itf2`}>
-              {t("provenanceQuestion.itf2ProvenanceType")}
-            </FieldLabel>
-            <select
-              id={`${id}-itf2`}
-              value={accession.provenanceType}
-              disabled={disabled}
-              aria-describedby={`${id}-itf2-help`}
-              onChange={(event) => {
-                set("provenanceType", event.currentTarget.value);
-              }}
-            >
-              <option value="">{t("provenanceQuestion.notSet")}</option>
-              {provenanceTypes.map((type) => (
-                <option key={type} value={type}>
-                  {provenanceTypeLabels[type]}
-                </option>
-              ))}
-            </select>
-            <FieldHelp id={`${id}-itf2-help`}>
-              {t("provenanceQuestion.anAcquisitionIsRecordedOnly", {
-                suggestedProvenanceType: suggestedProvenanceType(answer),
-              })}
-            </FieldHelp>
-          </div>
+          <Field
+            name="acquisition.provenance_type"
+            id={`${id}-itf2`}
+            label={t("provenanceQuestion.itf2ProvenanceType")}
+            help={t("provenanceQuestion.anAcquisitionIsRecordedOnly", {
+              suggestedProvenanceType: suggestedProvenanceType(answer),
+            })}
+          >
+            {(control) => (
+              <select
+                {...control}
+                value={accession.provenanceType}
+                disabled={disabled}
+                onChange={(event) => {
+                  set("provenanceType", event.currentTarget.value);
+                }}
+              >
+                <option value="">{t("provenanceQuestion.notSet")}</option>
+                {provenanceTypes.map((type) => (
+                  <option key={type} value={type}>
+                    {provenanceTypeLabels[type]}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
         </details>
       )}
     </div>

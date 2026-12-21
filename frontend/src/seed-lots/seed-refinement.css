@@ -300,9 +300,6 @@
     > .reference-picker {
     grid-column: auto;
   }
-  .form-sections--page .seed-task-hint {
-    display: none;
-  }
   .form-sections--page :is(.acquisition-order, .partial-date-grid) {
     grid-column: 1 / -1;
   }

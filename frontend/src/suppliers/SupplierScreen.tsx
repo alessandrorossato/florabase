@@ -30,8 +30,13 @@ import { useDirectoryPresentation } from "../components/directoryPresentation";
 import { DirectoryResults } from "../components/DirectoryResults";
 import { DirectoryTools } from "../components/DirectoryTools";
 import { EditWorkspace } from "../components/EditWorkspace";
-import { FieldLabel } from "../components/FieldLabel";
-import { FormSections } from "../components/FormSections";
+import { Field } from "../components/form/Field";
+import { FormLayout, FormSection } from "../components/form/FormLayout";
+import {
+  collectErrors,
+  formErrorsFrom,
+  type FormError,
+} from "../components/form/formErrors";
 import { useRecordDetailFocus } from "../components/useRecordDetailFocus";
 import { useCollectionPageReturnFocus } from "../components/useCollectionPageReturnFocus";
 import { useDirectoryPagination } from "../components/useDirectoryPagination";
@@ -82,7 +87,7 @@ import {
   getSupplier,
   listSuppliers,
   setSupplierRetired,
-  supplierValidationMessages,
+  supplierErrorSpec,
   updateSupplier,
   type SupplierCreate,
   type SupplierDetailResponse,
@@ -108,7 +113,7 @@ type SaveState =
   | { status: "idle" }
   | { status: "saving" }
   | { status: "success"; message: string }
-  | { status: "error"; messages: string[] };
+  | { status: "error"; errors: FormError[] };
 
 interface SupplierFormState {
   name: string;
@@ -228,45 +233,49 @@ function SupplierEssentialsFields({
 }) {
   return (
     <>
-      <div className="field">
-        <FieldLabel required htmlFor="supplier-name">
-          {t("supplierScreen.name")}
-        </FieldLabel>
-        <input
-          id="supplier-name"
-          name="name"
-          required
-          maxLength={255}
-          disabled={disabled}
-          value={form.name}
-          onChange={(event) => {
-            onChange({ name: event.currentTarget.value });
-          }}
-        />
-      </div>
-      <div className="field">
-        <FieldLabel required htmlFor="supplier-kind">
-          {t("supplierScreen.kind")}
-        </FieldLabel>
-        <select
-          id="supplier-kind"
-          name="kind"
-          required
-          disabled={disabled}
-          value={form.kind}
-          onChange={(event) => {
-            onChange({
-              kind: event.currentTarget.value as SupplierFormState["kind"],
-            });
-          }}
-        >
-          {Object.entries(kindLabels).map(([value, label]) => (
-            <option value={value} key={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </div>
+      <Field
+        name="name"
+        id="supplier-name"
+        label={t("supplierScreen.name")}
+        required
+      >
+        {(control) => (
+          <input
+            {...control}
+            maxLength={255}
+            disabled={disabled}
+            value={form.name}
+            onChange={(event) => {
+              onChange({ name: event.currentTarget.value });
+            }}
+          />
+        )}
+      </Field>
+      <Field
+        name="kind"
+        id="supplier-kind"
+        label={t("supplierScreen.kind")}
+        required
+      >
+        {(control) => (
+          <select
+            {...control}
+            disabled={disabled}
+            value={form.kind}
+            onChange={(event) => {
+              onChange({
+                kind: event.currentTarget.value as SupplierFormState["kind"],
+              });
+            }}
+          >
+            {Object.entries(kindLabels).map(([value, label]) => (
+              <option value={value} key={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
     </>
   );
 }
@@ -284,79 +293,82 @@ function SupplierContactFields({
 }) {
   return (
     <>
-      <div className="field">
-        <ReferencePicker
-          id="supplier-geographic-place"
-          label={t("supplierScreen.geographicPlace")}
-          placeholder={t("supplierScreen.geographicPlacePlaceholder")}
-          value={form.geographic_place_id}
-          disabled={disabled}
-          choices={places.map((place) => ({
-            id: place.id,
-            label: place.display_path,
-            retired: Boolean(place.retired_at),
-          }))}
-          onChange={(id) => {
-            onChange({ geographic_place_id: id });
-          }}
-        />
-      </div>
-      <div className="field">
-        <label htmlFor="supplier-website">{t("supplierScreen.website")}</label>
-        <input
-          id="supplier-website"
-          name="website"
-          type="url"
-          maxLength={2048}
-          disabled={disabled}
-          value={form.website}
-          onChange={(event) => {
-            onChange({ website: event.currentTarget.value });
-          }}
-        />
-      </div>
-      <div className="field">
-        <label htmlFor="supplier-email">{t("supplierScreen.email")}</label>
-        <input
-          id="supplier-email"
-          name="email"
-          type="email"
-          maxLength={320}
-          disabled={disabled}
-          value={form.email}
-          onChange={(event) => {
-            onChange({ email: event.currentTarget.value });
-          }}
-        />
-      </div>
-      <div className="field">
-        <label htmlFor="supplier-phone">{t("supplierScreen.phone")}</label>
-        <input
-          id="supplier-phone"
-          name="phone"
-          type="tel"
-          maxLength={120}
-          disabled={disabled}
-          value={form.phone}
-          onChange={(event) => {
-            onChange({ phone: event.currentTarget.value });
-          }}
-        />
-      </div>
-      <div className="field">
-        <label htmlFor="supplier-notes">{t("supplierScreen.notes")}</label>
-        <textarea
-          id="supplier-notes"
-          name="notes"
-          maxLength={20000}
-          rows={4}
-          disabled={disabled}
-          value={form.notes}
-          onChange={(event) => {
-            onChange({ notes: event.currentTarget.value });
-          }}
-        />
-      </div>
+      <ReferencePicker
+        fieldName="geographic_place_id"
+        id="supplier-geographic-place"
+        label={t("supplierScreen.geographicPlace")}
+        placeholder={t("supplierScreen.geographicPlacePlaceholder")}
+        value={form.geographic_place_id}
+        disabled={disabled}
+        choices={places.map((place) => ({
+          id: place.id,
+          label: place.display_path,
+          retired: Boolean(place.retired_at),
+        }))}
+        onChange={(id) => {
+          onChange({ geographic_place_id: id });
+        }}
+      />
+      <Field
+        name="website"
+        id="supplier-website"
+        label={t("supplierScreen.website")}
+      >
+        {(control) => (
+          <input
+            {...control}
+            type="url"
+            maxLength={2048}
+            disabled={disabled}
+            value={form.website}
+            onChange={(event) => {
+              onChange({ website: event.currentTarget.value });
+            }}
+          />
+        )}
+      </Field>
+      <Field name="email" id="supplier-email" label={t("supplierScreen.email")}>
+        {(control) => (
+          <input
+            {...control}
+            type="email"
+            maxLength={320}
+            disabled={disabled}
+            value={form.email}
+            onChange={(event) => {
+              onChange({ email: event.currentTarget.value });
+            }}
+          />
+        )}
+      </Field>
+      <Field name="phone" id="supplier-phone" label={t("supplierScreen.phone")}>
+        {(control) => (
+          <input
+            {...control}
+            type="tel"
+            maxLength={120}
+            disabled={disabled}
+            value={form.phone}
+            onChange={(event) => {
+              onChange({ phone: event.currentTarget.value });
+            }}
+          />
+        )}
+      </Field>
+      <Field name="notes" id="supplier-notes" label={t("supplierScreen.notes")}>
+        {(control) => (
+          <textarea
+            {...control}
+            maxLength={20000}
+            rows={4}
+            disabled={disabled}
+            value={form.notes}
+            onChange={(event) => {
+              onChange({ notes: event.currentTarget.value });
+            }}
+          />
+        )}
+      </Field>
     </>
   );
 }
@@ -824,6 +836,7 @@ export function SupplierScreen({
     close: closeCreation,
   } = useCreationDisclosure();
   const pending = save.status === "saving";
+  const errors = save.status === "error" ? save.errors : undefined;
   useEffect(() => {
     if (!authorized || (!editing && !creationExpanded)) return;
     const controller = new AbortController();
@@ -1119,20 +1132,10 @@ export function SupplierScreen({
       } else if (error instanceof ApiError && error.status === 401) {
         setSave({ status: "idle" });
         sessionExpired();
-      } else if (error instanceof ApiError && error.status === 422)
+      } else
         setSave({
           status: "error",
-          messages: supplierValidationMessages(error),
-        });
-      else if (error instanceof ApiError && error.status === 403)
-        setSave({
-          status: "error",
-          messages: [t("supplierScreen.florabaseCouldNotAuthorizeThis")],
-        });
-      else
-        setSave({
-          status: "error",
-          messages: [t("supplierScreen.florabaseCouldNotSaveOr")],
+          errors: formErrorsFrom(error, supplierErrorSpec),
         });
     }
   }
@@ -1169,11 +1172,9 @@ export function SupplierScreen({
   function submit(event: SyntheticEvent<HTMLFormElement, SubmitEvent>) {
     event.preventDefault();
     if (pending || !csrfToken) return;
-    if (!form.name.trim()) {
-      setSave({
-        status: "error",
-        messages: [t("supplierScreen.nameCannotBeBlank")],
-      });
+    const found = collectErrors(event.currentTarget);
+    if (found.length) {
+      setSave({ status: "error", errors: found });
       return;
     }
     const wasCreating = !target;
@@ -1224,130 +1225,105 @@ export function SupplierScreen({
         } else if (error instanceof ApiError && error.status === 401) {
           setSave({ status: "idle" });
           auth.sessionExpired();
-        } else if (error instanceof ApiError && error.status === 422)
+        } else
           setSave({
             status: "error",
-            messages: supplierValidationMessages(error),
-          });
-        else if (error instanceof ApiError && error.status === 403)
-          setSave({
-            status: "error",
-            messages: [t("supplierScreen.florabaseCouldNotAuthorizeThis")],
-          });
-        else
-          setSave({
-            status: "error",
-            messages: [t("supplierScreen.florabaseCouldNotSaveOr")],
+            errors: formErrorsFrom(error, supplierErrorSpec),
           });
       }
     })();
   }
 
   const formNode = editing ? (
-    <form className="supplier-form collection-form" onSubmit={submit}>
-      <Breadcrumbs
-        items={[
-          { label: t("supplierScreen.suppliers"), href: "#/suppliers" },
-          {
-            label: target
-              ? t("supplierScreen.editSupplier")
-              : t("supplierScreen.newSupplier"),
-          },
-        ]}
-      />
-      <PageFrame
-        headerOnly
-        keepMobileTitle
-        eyebrow={t("supplierScreen.supplier")}
-        headingLevel={2}
-        title={
-          target
-            ? t("supplierScreen.edit", { name: target.name })
-            : t("supplierScreen.addSupplier")
-        }
-        description={
-          target && (
-            <DetailContext
-              items={[
-                {
-                  label: t("supplierScreen.kind"),
-                  value: kindLabels[target.kind],
-                },
-              ]}
-            />
-          )
-        }
-      />
-      {save.status === "error" && (
-        <div className="notice notice--error" role="alert" tabIndex={-1}>
-          <h4>{t("supplierScreen.checkTheSupplier")}</h4>
-          <ul>
-            {save.messages.map((message) => (
-              <li key={message}>{message}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-      <FormSections
-        mode={target ? "edit" : "page"}
-        disabled={pending}
-        panels={[
-          {
-            id: "essentials",
-            label: t("supplierScreen.essentials"),
-            content: (
-              <SupplierEssentialsFields
-                form={form}
-                disabled={pending}
-                onChange={patchForm}
-              />
-            ),
-          },
-          {
-            id: "contact",
-            label: t("supplierScreen.contactAndNotes"),
-            content: (
-              <SupplierContactFields
-                form={form}
-                places={places}
-                disabled={pending}
-                onChange={patchForm}
-              />
-            ),
-          },
-        ]}
-        submit={
-          <button type="submit" disabled={pending}>
-            {pending
-              ? t("supplierScreen.savingSupplier")
-              : target
-                ? t("supplierScreen.saveSupplier")
-                : t("supplierScreen.addSupplier")}
-          </button>
-        }
-        cancel={
-          <button
-            type="button"
-            className="button--secondary"
-            disabled={pending}
-            onClick={() => {
-              if (target) {
-                edit.close();
-                return;
-              }
-              setEditing(false);
-              setTarget(null);
-              setSave({ status: "idle" });
-              setForm(blankSupplierForm());
-              closeCreation();
-              closeCollectionPage("#/suppliers");
-            }}
-          >
-            {t("supplierScreen.cancel")}
-          </button>
-        }
-      />
-    </form>
+    <FormLayout
+      className="supplier-form collection-form"
+      onSubmit={submit}
+      errors={errors}
+      pending={pending}
+      submit={
+        <button type="submit" disabled={pending}>
+          {pending
+            ? t("supplierScreen.savingSupplier")
+            : target
+              ? t("supplierScreen.saveSupplier")
+              : t("supplierScreen.addSupplier")}
+        </button>
+      }
+      cancel={
+        <button
+          type="button"
+          className="button--secondary"
+          disabled={pending}
+          onClick={() => {
+            if (target) {
+              edit.close();
+              return;
+            }
+            setEditing(false);
+            setTarget(null);
+            setSave({ status: "idle" });
+            setForm(blankSupplierForm());
+            closeCreation();
+            closeCollectionPage("#/suppliers");
+          }}
+        >
+          {t("supplierScreen.cancel")}
+        </button>
+      }
+      header={
+        <>
+          <Breadcrumbs
+            items={[
+              { label: t("supplierScreen.suppliers"), href: "#/suppliers" },
+              {
+                label: target
+                  ? t("supplierScreen.editSupplier")
+                  : t("supplierScreen.newSupplier"),
+              },
+            ]}
+          />
+          <PageFrame
+            headerOnly
+            keepMobileTitle
+            eyebrow={t("supplierScreen.supplier")}
+            headingLevel={2}
+            title={
+              target
+                ? t("supplierScreen.edit", { name: target.name })
+                : t("supplierScreen.addSupplier")
+            }
+            description={
+              target && (
+                <DetailContext
+                  items={[
+                    {
+                      label: t("supplierScreen.kind"),
+                      value: kindLabels[target.kind],
+                    },
+                  ]}
+                />
+              )
+            }
+          />
+        </>
+      }
+    >
+      <FormSection id="essentials" title={t("supplierScreen.essentials")}>
+        <SupplierEssentialsFields
+          form={form}
+          disabled={pending}
+          onChange={patchForm}
+        />
+      </FormSection>
+      <FormSection id="contact" title={t("supplierScreen.contactAndNotes")}>
+        <SupplierContactFields
+          form={form}
+          places={places}
+          disabled={pending}
+          onChange={patchForm}
+        />
+      </FormSection>
+    </FormLayout>
   ) : null;
 
   const editor =
@@ -1439,7 +1415,7 @@ export function SupplierScreen({
                 ref={feedback}
                 tabIndex={-1}
               >
-                {save.messages.join(" ")}
+                {save.errors.map(({ message }) => message).join(" ")}
               </p>
             )}
           </div>
@@ -1709,7 +1685,7 @@ export function SupplierScreen({
                     ref={feedback}
                     tabIndex={-1}
                   >
-                    {save.messages.join(" ")}
+                    {save.errors.map(({ message }) => message).join(" ")}
                   </p>
                 )}
               </div>

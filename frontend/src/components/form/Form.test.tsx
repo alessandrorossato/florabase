@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { afterEach, describe, expect, test } from "vitest";
 import { ApiError } from "../../auth/AuthProvider";
 import { Field, FieldGroup } from "./Field";
@@ -90,6 +90,12 @@ describe("formErrorsFrom", () => {
     expect(formErrorsFrom(failure(422, []), spec)).toEqual([
       { field: null, message: "Could not save." },
     ]);
+    expect(formErrorsFrom(failure(500, "traceback"), spec)).toEqual([
+      { field: null, message: "Could not save." },
+    ]);
+    expect(
+      formErrorsFrom(failure(403, "x"), { ...spec, forbidden: "Not allowed." }),
+    ).toEqual([{ field: null, message: "Not allowed." }]);
   });
 });
 
@@ -136,6 +142,22 @@ function Example({ serverErrors }: { serverErrors?: FormError[] }) {
   );
 }
 
+function FormLayoutWithNative({ children }: { children: ReactNode }) {
+  const [errors, setErrors] = useState<FormError[]>([]);
+  return (
+    <FormLayout
+      errors={errors}
+      submit={<button type="submit">Save</button>}
+      onSubmit={(event) => {
+        event.preventDefault();
+        setErrors(collectErrors(event.currentTarget));
+      }}
+    >
+      {children}
+    </FormLayout>
+  );
+}
+
 test("an empty required field is marked, described, focused and explained once", async () => {
   render(<Example />);
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -146,6 +168,28 @@ test("an empty required field is marked, described, focused and explained once",
   );
   // One error on a field needs no summary.
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("spaces do not satisfy a required field", async () => {
+  render(<Example />);
+  await userEvent.type(screen.getByLabelText("Name"), "   ");
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  await expectInvalidField(screen.getByLabelText("Name"), "Enter a value.");
+});
+
+test("a malformed email or address is explained in plain words", async () => {
+  render(
+    <FormLayoutWithNative>
+      <Field name="email" label="Email">
+        {(control) => <input {...control} type="email" defaultValue="nope" />}
+      </Field>
+    </FormLayoutWithNative>,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  await expectInvalidField(
+    screen.getByLabelText("Email"),
+    "Enter a complete email address.",
+  );
 });
 
 test("several server errors: summary of field names, focus on the first in page order", async () => {

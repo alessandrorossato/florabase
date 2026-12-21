@@ -22,6 +22,7 @@ import type { GeographicPlaceResponse } from "./geographic-places/api";
 import type { LocationResponse } from "./locations/api";
 import { openSection } from "./test/navigation";
 import { answerDiscard } from "./test/discard";
+import { expectInvalidField } from "./components/form/formTestHelpers";
 
 const session = {
   user_id: "01900000-0000-7000-8000-000000000001",
@@ -2115,7 +2116,7 @@ test("supplier validation, forbidden saves, and session expiry are explicit", as
             detail: [
               {
                 loc: ["body", "website"],
-                msg: "Value error",
+                msg: "Value error, Website must be an HTTP or HTTPS URL",
                 type: "value_error",
                 input: "bad",
               },
@@ -2134,7 +2135,10 @@ test("supplier validation, forbidden saves, and session expiry are explicit", as
   await user.click(await screen.findByRole("button", { name: "New supplier" }));
   await user.type(await screen.findByLabelText("Name"), "Source");
   await user.click(screen.getByRole("button", { name: "Add supplier" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent(/check website/i);
+  await expectInvalidField(
+    screen.getByLabelText("Website"),
+    "Website must be an HTTP or HTTPS URL",
+  );
   expect(screen.getByLabelText("Name")).toHaveValue("Source");
   expect(
     screen.getByRole("heading", { name: "Add supplier", level: 2 }),
@@ -2724,7 +2728,8 @@ test("location loading failures hierarchy conflicts authorization and expiry are
   await user.click(await screen.findByRole("button", { name: "New location" }));
   await user.type(await screen.findByLabelText("Name"), "Shelf");
   await user.click(screen.getByRole("button", { name: "Create location" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent(
+  await expectInvalidField(
+    screen.getByRole("combobox", { name: "Parent location" }),
     /hierarchy cycle/i,
   );
   expect(screen.getByLabelText("Name")).toHaveValue("Shelf");
@@ -3041,9 +3046,7 @@ test("geography loading, failure, validation, authorization, and session expiry 
     worldPlace.display_path,
   );
   await user.type(screen.getByLabelText("Name"), " {Enter}");
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    /cannot be blank/i,
-  );
+  await expectInvalidField(screen.getByLabelText("Name"), "Enter a value.");
   expect(
     screen.getByRole("button", { name: "New local place" }),
   ).toHaveAttribute("aria-haspopup", "dialog");
@@ -4155,9 +4158,7 @@ test("Location parent search cannot silently reparent to root and explicit root 
   await user.clear(picker);
   await user.type(picker, "Missing location");
   await user.click(screen.getByRole("button", { name: "Save location" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Choose a Parent location",
-  );
+  await expectInvalidField(picker, /^Choose a Parent location/);
   expect(updates).toBe(0);
   await user.clear(picker);
   await user.click(

@@ -258,11 +258,6 @@
     }
   }
 
-  /* Final shell and propagation task refinements. */
-  .seeds-workspace .seed-task-hint {
-    max-width: 42rem;
-    margin: 0.15rem 0 1.2rem;
-  }
   .seeds-workspace .seed-form,
   .sowings-workspace .sowing-form {
     max-width: 62rem;

@@ -16,7 +16,13 @@ import { useUnsavedChangesGuard } from "../components/useUnsavedChangesGuard";
 import { componentsCatalog } from "../i18n/catalogs/components";
 import { DirectoryResults } from "../components/DirectoryResults";
 import { DirectoryTools } from "../components/DirectoryTools";
-import { FieldLabel } from "../components/FieldLabel";
+import { Field } from "../components/form/Field";
+import { FormLayout } from "../components/form/FormLayout";
+import {
+  collectErrors,
+  formErrorsFrom,
+  type FormError,
+} from "../components/form/formErrors";
 import "../components/hierarchy.css";
 import { Icon } from "../components/Icon";
 import "../geography/geography.css";
@@ -41,8 +47,7 @@ import { ProvenanceSiteManager } from "../provenance-sites/ProvenanceSiteManager
 import {
   createGeographicPlace,
   deleteGeographicPlace,
-  geographyConflictMessage,
-  geographyValidationMessages,
+  geographyErrorSpec,
   listGeographicPlaces,
   setGeographicPlaceRetired,
   updateGeographicPlace,
@@ -61,7 +66,7 @@ type SaveState =
   | { status: "idle" }
   | { status: "saving" }
   | { status: "success"; message: string }
-  | { status: "error"; message: string };
+  | { status: "error"; errors: FormError[] };
 
 function ParentPlacePicker({
   initial,
@@ -362,6 +367,7 @@ export function GeographyScreen({
     openCreation();
   }, [directory.status, openCreation, setMode, startCreating]);
   const pending = save.status === "saving";
+  const errors = save.status === "error" ? save.errors : undefined;
 
   useEffect(() => {
     if (!authorized) return;
@@ -482,27 +488,10 @@ export function GeographyScreen({
       if (error instanceof ApiError && error.status === 401) {
         setSave({ status: "idle" });
         sessionExpired();
-      } else if (error instanceof ApiError && error.status === 422)
+      } else
         setSave({
           status: "error",
-          message: geographyValidationMessages(error).join(" "),
-        });
-      else if (error instanceof ApiError && error.status === 409)
-        setSave({
-          status: "error",
-          message:
-            geographyConflictMessage(error) ??
-            t("geographyScreen.florabaseCouldNotApplyThat"),
-        });
-      else if (error instanceof ApiError && error.status === 403)
-        setSave({
-          status: "error",
-          message: t("geographyScreen.florabaseCouldNotAuthorizeThis"),
-        });
-      else
-        setSave({
-          status: "error",
-          message: t("geographyScreen.florabaseCouldNotSaveOr"),
+          errors: formErrorsFrom(error, geographyErrorSpec),
         });
     }
   }
@@ -550,7 +539,12 @@ export function GeographyScreen({
 
   function submitCreate(event: SyntheticEvent<HTMLFormElement, SubmitEvent>) {
     event.preventDefault();
-    if (pending || !createParentId) return;
+    if (pending) return;
+    const found = collectErrors(event.currentTarget);
+    if (found.length) {
+      setSave({ status: "error", errors: found });
+      return;
+    }
     void apply(
       () =>
         createGeographicPlace(
@@ -577,6 +571,11 @@ export function GeographyScreen({
   function submitUpdate(event: SyntheticEvent<HTMLFormElement, SubmitEvent>) {
     event.preventDefault();
     if (selected?.place_kind !== "custom" || pending) return;
+    const found = collectErrors(event.currentTarget);
+    if (found.length) {
+      setSave({ status: "error", errors: found });
+      return;
+    }
     const data = new FormData(event.currentTarget);
     void apply(
       () =>
@@ -1009,16 +1008,12 @@ export function GeographyScreen({
                                     }
                                     setSave({
                                       status: "error",
-                                      message:
-                                        error instanceof ApiError &&
-                                        error.status === 409
-                                          ? (geographyConflictMessage(error) ??
-                                            t(
-                                              "geographyScreen.thisPlaceIsStillIn",
-                                            ))
-                                          : t(
-                                              "geographyScreen.florabaseCouldNotDeleteThis",
-                                            ),
+                                      errors: formErrorsFrom(error, {
+                                        ...geographyErrorSpec,
+                                        fallback: t(
+                                          "geographyScreen.florabaseCouldNotDeleteThis",
+                                        ),
+                                      }),
                                     });
                                   });
                               },
@@ -1132,71 +1127,18 @@ export function GeographyScreen({
                           edit.close();
                         }}
                       >
-                        <form
-                          ref={editForm}
+                        <FormLayout
+                          formRef={editForm}
                           key={`${selected.id}-${selected.updated_at}`}
                           onSubmit={submitUpdate}
-                        >
-                          <h4>{t("geographyScreen.editLocalPlace")}</h4>
-                          <div className="field">
-                            <FieldLabel
-                              required
-                              htmlFor="edit-geographic-place-name"
-                            >
-                              {t("geographyScreen.name")}
-                            </FieldLabel>
-                            <input
-                              id="edit-geographic-place-name"
-                              name="name"
-                              required
-                              maxLength={255}
-                              defaultValue={selected.name}
-                              disabled={pending}
-                            />
-                          </div>
-                          <div className="field">
-                            <label htmlFor="edit-geographic-place-type">
-                              {t("geographyScreen.localPlaceType")}
-                            </label>
-                            <select
-                              id="edit-geographic-place-type"
-                              name="place_type"
-                              defaultValue={
-                                selected.place_type ?? "other_named_area"
-                              }
-                              disabled={pending}
-                            >
-                              <option value="city_town">
-                                {t("geographyScreen.cityOrTown")}
-                              </option>
-                              <option value="locality">
-                                {t("geographyScreen.locality")}
-                              </option>
-                              <option value="other_named_area">
-                                {t("geographyScreen.otherNamedArea")}
-                              </option>
-                            </select>
-                          </div>
-                          <ParentPlacePicker
-                            key={selected.id}
-                            initial={selected.parent_id ?? ""}
-                            options={parentOptions}
-                            disabled={pending}
-                          />
-                          {save.status === "error" && (
-                            <div
-                              className="notice notice--error"
-                              role="alert"
-                              ref={feedback}
-                              tabIndex={-1}
-                            >
-                              {save.message}
-                            </div>
-                          )}
-                          <div className="actions">
+                          errors={errors}
+                          pending={pending}
+                          submit={
                             <button type="submit" disabled={pending}>
                               {t("geographyScreen.saveLocalPlace")}
                             </button>
+                          }
+                          cancel={
                             <button
                               className="button--secondary"
                               type="button"
@@ -1207,8 +1149,58 @@ export function GeographyScreen({
                             >
                               {t("geographyScreen.cancel")}
                             </button>
-                          </div>
-                        </form>
+                          }
+                          header={
+                            <h4>{t("geographyScreen.editLocalPlace")}</h4>
+                          }
+                        >
+                          <Field
+                            name="name"
+                            id="edit-geographic-place-name"
+                            label={t("geographyScreen.name")}
+                            required
+                          >
+                            {(control) => (
+                              <input
+                                {...control}
+                                maxLength={255}
+                                defaultValue={selected.name}
+                                disabled={pending}
+                              />
+                            )}
+                          </Field>
+                          <Field
+                            name="place_type"
+                            id="edit-geographic-place-type"
+                            label={t("geographyScreen.localPlaceType")}
+                          >
+                            {(control) => (
+                              <select
+                                {...control}
+                                defaultValue={
+                                  selected.place_type ?? "other_named_area"
+                                }
+                                disabled={pending}
+                              >
+                                <option value="city_town">
+                                  {t("geographyScreen.cityOrTown")}
+                                </option>
+                                <option value="locality">
+                                  {t("geographyScreen.locality")}
+                                </option>
+                                <option value="other_named_area">
+                                  {t("geographyScreen.otherNamedArea")}
+                                </option>
+                              </select>
+                            )}
+                          </Field>
+                          <ParentPlacePicker
+                            key={selected.id}
+                            initial={selected.parent_id ?? ""}
+                            options={parentOptions}
+                            disabled={pending}
+                          />
+                        </FormLayout>
                       </TaskDialog>
                     )}
                   </article>
@@ -1267,56 +1259,87 @@ export function GeographyScreen({
               onClose={dismissCreate}
             >
               <div ref={creationPanelRef}>
-                <form
+                <FormLayout
                   className="identity-form"
-                  aria-busy={pending}
                   onSubmit={submitCreate}
-                >
-                  <h3>{t("geographyScreen.createALocalPlace")}</h3>
-                  <p>{t("geographyScreen.localPlacesExtendCldrReference")}</p>
-                  <div className="field">
-                    <FieldLabel required htmlFor="new-geographic-place-name">
-                      {t("geographyScreen.name")}
-                    </FieldLabel>
-                    <input
-                      id="new-geographic-place-name"
-                      required
-                      maxLength={255}
+                  errors={errors}
+                  pending={pending}
+                  submit={
+                    <button type="submit" disabled={pending}>
+                      {pending
+                        ? t("geographyScreen.savingLocalPlace")
+                        : t("geographyScreen.createLocalPlace")}
+                    </button>
+                  }
+                  cancel={
+                    <button
+                      type="button"
+                      className="button--secondary"
                       disabled={pending}
-                      ref={createNameInput}
-                      value={createName}
-                      onChange={(event) => {
-                        setCreateName(event.currentTarget.value);
-                      }}
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="new-geographic-place-type">
-                      {t("geographyScreen.localPlaceType")}
-                    </label>
-                    <select
-                      id="new-geographic-place-type"
-                      value={createType}
-                      disabled={pending}
-                      onChange={(event) => {
-                        setCreateType(
-                          event.currentTarget.value as typeof createType,
-                        );
-                      }}
+                      onClick={dismissCreate}
                     >
-                      <option value="city_town">
-                        {t("geographyScreen.cityOrTown")}
-                      </option>
-                      <option value="locality">
-                        {t("geographyScreen.locality")}
-                      </option>
-                      <option value="other_named_area">
-                        {t("geographyScreen.otherNamedArea")}
-                      </option>
-                    </select>
-                  </div>
+                      {t("geographyScreen.cancel")}
+                    </button>
+                  }
+                  header={
+                    <>
+                      <h3>{t("geographyScreen.createALocalPlace")}</h3>
+                      <p>
+                        {t("geographyScreen.localPlacesExtendCldrReference")}
+                      </p>
+                    </>
+                  }
+                >
+                  <Field
+                    name="name"
+                    id="new-geographic-place-name"
+                    label={t("geographyScreen.name")}
+                    required
+                  >
+                    {(control) => (
+                      <input
+                        {...control}
+                        maxLength={255}
+                        disabled={pending}
+                        ref={createNameInput}
+                        value={createName}
+                        onChange={(event) => {
+                          setCreateName(event.currentTarget.value);
+                        }}
+                      />
+                    )}
+                  </Field>
+                  <Field
+                    name="place_type"
+                    id="new-geographic-place-type"
+                    label={t("geographyScreen.localPlaceType")}
+                  >
+                    {(control) => (
+                      <select
+                        {...control}
+                        value={createType}
+                        disabled={pending}
+                        onChange={(event) => {
+                          setCreateType(
+                            event.currentTarget.value as typeof createType,
+                          );
+                        }}
+                      >
+                        <option value="city_town">
+                          {t("geographyScreen.cityOrTown")}
+                        </option>
+                        <option value="locality">
+                          {t("geographyScreen.locality")}
+                        </option>
+                        <option value="other_named_area">
+                          {t("geographyScreen.otherNamedArea")}
+                        </option>
+                      </select>
+                    )}
+                  </Field>
                   <ReferencePicker
                     id="new-geographic-place-parent"
+                    fieldName="parent_id"
                     label={t("geographyScreen.parentGeographicPlace")}
                     required
                     openOnFocus={false}
@@ -1331,32 +1354,7 @@ export function GeographyScreen({
                     value={createParentId}
                     onChange={setCreateParentId}
                   />
-                  {save.status === "error" && (
-                    <div
-                      className="notice notice--error"
-                      role="alert"
-                      ref={feedback}
-                      tabIndex={-1}
-                    >
-                      {save.message}
-                    </div>
-                  )}
-                  <div className="actions">
-                    <button type="submit" disabled={pending || !createParentId}>
-                      {pending
-                        ? t("geographyScreen.savingLocalPlace")
-                        : t("geographyScreen.createLocalPlace")}
-                    </button>
-                    <button
-                      type="button"
-                      className="button--secondary"
-                      disabled={pending}
-                      onClick={dismissCreate}
-                    >
-                      {t("geographyScreen.cancel")}
-                    </button>
-                  </div>
-                </form>
+                </FormLayout>
               </div>
             </TaskDialog>
           )}
@@ -1376,7 +1374,7 @@ export function GeographyScreen({
                 ref={feedback}
                 tabIndex={-1}
               >
-                {save.message}
+                {save.errors.map(({ message }) => message).join(" ")}
               </div>
             )}
           </div>

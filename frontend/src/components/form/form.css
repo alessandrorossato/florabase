@@ -1,23 +1,22 @@
 @layer components {
   .form-layout {
-    display: grid;
-    gap: var(--space-4);
     min-width: 0;
   }
-  .form-layout__body {
+  /* Short dialog forms have no sections. */
+  .form-layout__body:not(:has(> .form-layout__section)) {
     display: grid;
-    gap: var(--space-5);
-    min-width: 0;
+    gap: var(--space-4);
+  }
+  .form-layout__body:not(:has(> .form-layout__section)) > * {
+    margin-block: 0;
   }
   .form-layout__section {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-4) var(--space-5);
+    gap: var(--space-4) var(--space-6);
     align-items: start;
     min-width: 0;
-  }
-  .form-layout__section + .form-layout__section {
-    padding-block-start: var(--space-5);
+    padding-block: var(--space-5);
     border-block-start: 1px solid var(--border);
   }
   .form-layout__section > h3 {
@@ -36,6 +35,12 @@
     ),
   .form-layout__section > .field:has(> textarea) {
     grid-column: 1 / -1;
+  }
+  .form-layout
+    .field
+    > :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+    width: 100%;
+    max-width: none;
   }
   .field-group {
     display: grid;
@@ -67,6 +72,7 @@
   }
   .form-layout__summary {
     display: grid;
+    margin-block: var(--space-4);
     gap: var(--space-2);
   }
   .form-layout__summary :is(p, ul) {
@@ -98,7 +104,7 @@
     gap: var(--space-2) var(--space-3);
     padding-block: var(--space-3);
     border-block-start: 1px solid var(--border);
-    background: var(--surface);
+    background: var(--background);
   }
   .form-layout__cancel,
   .form-layout__submit {
@@ -106,13 +112,30 @@
     flex-wrap: wrap;
     gap: var(--space-2);
   }
-  /* The bar must never cover the field that has focus. */
-  .form-layout__body :is(input, select, textarea, button) {
-    scroll-margin-block: var(--space-8) calc(var(--space-16) + var(--space-8));
+  /* The bar must never cover the focused field or the message below it. */
+  .form-layout__body :is([data-field], input, select, textarea, button) {
+    scroll-margin-block: var(--space-8)
+      calc(var(--wb-obscured-bottom) + var(--space-16) + var(--space-8));
   }
+  /* Cover the dialog's own padding, so nothing scrolls into view under the bar. */
   .task-dialog .form-layout__actions {
     inset-block-end: 0;
     padding-block-end: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+    background: var(--surface);
+    box-shadow: 0 var(--space-6) 0 var(--surface);
+  }
+  /* The edit workspace has a fixed height: only the fields scroll. */
+  .task-dialog.edit-workspace-modal .form-layout__body {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    /* Room for focus rings at the edge of the scroll area. */
+    margin-inline: calc(-1 * var(--space-2));
+    padding-inline: var(--space-2);
+  }
+  .task-dialog.edit-workspace-modal .form-layout__actions {
+    position: static;
+    box-shadow: none;
   }
   @media (max-width: 48rem) {
     .form-layout__section {
@@ -120,6 +143,23 @@
     }
     .form-layout .form-layout__summary-link {
       min-height: var(--control-height-touch);
+    }
+    /* Three actions fit one line on a phone. */
+    .form-layout__actions,
+    .form-layout__submit {
+      flex-wrap: nowrap;
+    }
+    .form-layout .form-layout__actions button {
+      min-width: 0;
+      padding-inline: var(--space-2);
+      line-height: 1.2;
+      white-space: normal;
+    }
+    .form-layout .form-layout__cancel button {
+      white-space: nowrap;
+    }
+    .form-layout__cancel {
+      flex: none;
     }
   }
 }

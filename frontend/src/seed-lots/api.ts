@@ -1,9 +1,6 @@
+import type { FormErrorSpec } from "../components/form/formErrors";
 import type { components } from "../api/schema";
-import {
-  ApiError,
-  requestJson,
-  type ProtectedRequestCapability,
-} from "../auth/api";
+import { requestJson, type ProtectedRequestCapability } from "../auth/api";
 import { getT } from "../i18n";
 import { seedLotsCatalog } from "../i18n/catalogs/seedLots";
 const t = getT(seedLotsCatalog);
@@ -86,83 +83,28 @@ export function deleteSeedLot(
   });
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-const fieldLabels: Record<string, string> = {
-  botanical_identity_id: t("api.botanicalIdentity"),
-  label: t("api.lotLabel"),
-  acquisition_date: t("api.acquisitionDate"),
-  harvest_date: t("api.harvestDate"),
-  expected_viability_until: t("api.expectedViability"),
-  source_detail: t("api.sourceDetail"),
-  supplier_id: t("api.supplier"),
-  order_id: t("api.purchaseOrder"),
-  material_provenance_place_id: t("api.materialProvenance"),
-  provenance_site_id: t("api.provenancesite"),
-  location_id: t("api.storageLocation"),
-  notes: t("api.notes"),
-  quantity: t("api.quantity"),
-  lifecycle: t("api.lifecycle"),
+/** Which field a refusal belongs to. Codes without a field are shown above the form. */
+export const seedLotErrorSpec: FormErrorSpec = {
+  codes: {
+    botanical_identity_not_found: "botanical_identity_id",
+    supplier_not_found: "supplier_id",
+    location_not_found: "location_id",
+    location_scope_not_supported: "location_id",
+    geographic_place_not_found: "material_provenance_place_id",
+    provenance_site_not_found: "provenance_site_id",
+    order_not_found: "order_id",
+    order_source_conflict: "order_id",
+    order_supplier_conflict: "order_id",
+    accession_number_taken: "acquisition.accession_number",
+    accession_allocation_failed: "acquisition.accession_number",
+  },
+  codeMessages: {
+    stale_purchase_context: t("api.theOrderOrReviewedAcquisition"),
+    purchase_context_changed: t("api.theOrderOrReviewedAcquisition"),
+    order_not_found: t("api.theSelectedOrderNoLonger"),
+    order_source_conflict: t("api.onlyPurchasedOrPurchasedFruit"),
+    order_supplier_conflict: t("api.theSeedLotSupplierMust"),
+  },
+  forbidden: t("seedLotScreen.florabaseCouldNotAuthorizeThis"),
+  fallback: t("seedLotScreen.florabaseCouldNotSaveOr"),
 };
-
-export function seedLotOrderError(error: ApiError): string | undefined {
-  if (
-    ![404, 409].includes(error.status) ||
-    !isRecord(error.body) ||
-    !isRecord(error.body.detail)
-  )
-    return undefined;
-  switch (error.body.detail.code) {
-    case "stale_purchase_context":
-    case "purchase_context_changed":
-      return t("api.theOrderOrReviewedAcquisition");
-    case "order_not_found":
-      return t("api.theSelectedOrderNoLonger");
-    case "order_source_conflict":
-      return t("api.onlyPurchasedOrPurchasedFruit");
-    case "order_supplier_conflict":
-      return t("api.theSeedLotSupplierMust");
-    default:
-      return undefined;
-  }
-}
-
-export function seedLotValidationMessages(error: ApiError): string[] {
-  if (!isRecord(error.body) || !Array.isArray(error.body.detail))
-    return [t("api.checkTheSeedLotDetails")];
-  const detail: unknown[] = error.body.detail;
-  return Array.from(
-    new Set(
-      detail.map((item: unknown) => {
-        if (!isRecord(item)) return t("api.checkTheSeedLotDetails");
-        const location: unknown[] = Array.isArray(item.loc) ? item.loc : [];
-        const field = [...location]
-          .reverse()
-          .find(
-            (part): part is string =>
-              typeof part === "string" && part in fieldLabels,
-          );
-        const label = field ? fieldLabels[field] : undefined;
-        const message = typeof item.msg === "string" ? item.msg : "";
-        const lower = message.toLocaleLowerCase();
-        if (lower.includes("zero") || lower.includes("greater than zero"))
-          return t("api.aKnownZeroQuantityIs");
-        if (lower.includes("source detail"))
-          return t("api.sourceDetailIsOnlyAvailable");
-        if (lower.includes("not found"))
-          return t("api.noLongerExistsRefreshThe", {
-            value: label ?? t("api.aSelectedReference"),
-          });
-        if (lower.includes("blank"))
-          return t("api.cannotBeBlank", { value: label ?? t("api.thisField") });
-        return label
-          ? t("api.checkAndTryAgain", {
-              localeLowerCase: label.toLocaleLowerCase(),
-            })
-          : t("api.checkTheSeedLotDetails");
-      }),
-    ),
-  );
-}

@@ -16,6 +16,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { expectInvalidField } from "../components/form/formTestHelpers";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { App } from "../App";
@@ -226,19 +227,16 @@ async function openSeeds() {
   return user;
 }
 
+/** Sections are always visible; wait for the form instead of opening one. */
 async function openSection(
-  user: ReturnType<typeof userEvent.setup>,
+  _user: ReturnType<typeof userEvent.setup>,
   name: string,
 ) {
-  // A TaskDialog commits its form before showModal() makes it accessible, so wait
-  // for either the tab or the untabbed form's action instead of reading the DOM once.
-  const control = await waitFor(
-    () =>
-      screen.queryByRole("tab", { name }) ??
-      screen.getByRole("button", { name: "Add seed lot" }),
-  );
-  if (control.getAttribute("role") === "tab") await user.click(control);
-  else expect(control).toBeVisible();
+  expect(
+    await screen.findByRole("region", {
+      name: name === "Essentials" ? /^(Essentials|Identity)$/ : name,
+    }),
+  ).toBeVisible();
 }
 
 async function chooseReference(
@@ -620,9 +618,8 @@ test("selection shows complete details without internal identifiers and opens co
     screen.getByRole("heading", { name: "Edit Blue packet" }).closest("header"),
   ).toHaveTextContent("Clitoria ternatea");
   expect(screen.getByLabelText("Lifecycle")).toHaveValue("active");
-  expect(
-    screen.getByRole("textbox", { name: "Notes", hidden: true }),
-  ).not.toBeVisible();
+  expect(screen.getByRole("textbox", { name: "Notes" })).toBeVisible();
+  expect(screen.queryByRole("tab")).not.toBeInTheDocument();
   for (const label of [
     "Essentials",
     "Inventory",
@@ -630,7 +627,7 @@ test("selection shows complete details without internal identifiers and opens co
     "Origin",
     "Seed details",
   ]) {
-    await user.click(screen.getByRole("tab", { name: label }));
+    await openSection(user, label);
     expect(screen.getByRole("button", { name: "Save changes" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeVisible();
   }
@@ -809,10 +806,6 @@ test("layered help explains ambiguous SeedLot fields without adding chrome to No
   expect(
     screen.getByRole("combobox", { name: "Storage location" }),
   ).toHaveAccessibleDescription(/currently kept.*not where it originated/i);
-
-  expect(
-    screen.getByText(/one seed lot represents one physical packet or bag/i),
-  ).toBeInTheDocument();
 
   await openSection(user, "Seed details");
   await openSection(user, "Origin");
@@ -1339,8 +1332,9 @@ test("historical exhausted zero is valid while active zero is explained before s
   await user.type(screen.getByLabelText("Quantity value"), "0");
   await openSection(user, "Seed details");
   await user.click(screen.getByRole("button", { name: "Add seed lot" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "only valid for an exhausted lot",
+  await expectInvalidField(
+    screen.getByLabelText("Quantity value"),
+    /only valid for an exhausted lot/,
   );
   expect(
     screen.queryByRole("button", { name: "New seed lot" }),
@@ -1549,7 +1543,9 @@ test("contextual creators auto-select references, preserve unsaved lot data, and
   expect(dialogInput).toHaveFocus();
   await user.keyboard("{Shift>}{Tab}{/Shift}");
   expect(
-    within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }),
+    within(screen.getByRole("dialog")).getByRole("button", {
+      name: "Create and select",
+    }),
   ).toHaveFocus();
   await user.keyboard("{Tab}");
   expect(dialogInput).toHaveFocus();
@@ -1667,7 +1663,7 @@ test("load, validation, forbidden, update, network, and session-expiry failures 
               detail: [
                 {
                   loc: ["body", "quantity"],
-                  msg: "zero invalid",
+                  msg: "Value error, Zero quantity must be exact",
                   type: "value_error",
                 },
               ],
@@ -1686,10 +1682,10 @@ test("load, validation, forbidden, update, network, and session-expiry failures 
   await chooseReference(user, "Botanical identity", "Clitoria ternatea");
   await openSection(user, "Seed details");
   await user.click(screen.getByRole("button", { name: "Add seed lot" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("zero quantity");
-  await waitFor(() => {
-    expect(screen.getByLabelText("Quantity value")).toHaveFocus();
-  });
+  await expectInvalidField(
+    screen.getByLabelText("Quantity value"),
+    "Zero quantity must be exact",
+  );
   mode = "forbidden";
   await openSection(user, "Seed details");
   await user.click(screen.getByRole("button", { name: "Add seed lot" }));
@@ -1721,15 +1717,12 @@ test("update and stale-reference failures retain the editable lot", async () => 
         if (responseKind === "stale")
           return json(
             {
-              detail: [
-                {
-                  loc: ["body", "location_id"],
-                  msg: "reference not found",
-                  type: "value_error",
-                },
-              ],
+              detail: {
+                code: "supplier_not_found",
+                message: "Supplier not found",
+              },
             },
-            422,
+            404,
           );
         return json({ detail: "server failure" }, 500);
       }
@@ -1746,8 +1739,9 @@ test("update and stale-reference failures retain the editable lot", async () => 
   await user.type(screen.getByLabelText("Lot label"), "Unsaved correction");
   await openSection(user, "Seed details");
   await user.click(screen.getByRole("button", { name: "Save changes" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Storage location no longer exists",
+  await expectInvalidField(
+    screen.getByRole("combobox", { name: "Supplier" }),
+    "Supplier not found",
   );
   expect(screen.getByLabelText("Lot label")).toHaveValue("Unsaved correction");
   responseKind = "server";
@@ -1993,7 +1987,7 @@ test.each([
   [409, "order_source_conflict", "Only purchased or purchased-fruit"],
   [404, "order_not_found", "selected Order no longer exists"],
 ])(
-  "Order refusal %s %s reveals Acquisition and preserves the SeedLot draft",
+  "Order refusal %s %s marks the Order field and preserves the SeedLot draft",
   async (status, code, message) => {
     const linked = lot({ order_id: purchaseOrder.id });
     mockApi(
@@ -2019,16 +2013,10 @@ test.each([
     await user.type(screen.getByLabelText("Lot label"), "Retained draft");
     await openSection(user, "Seed details");
     await user.click(screen.getByRole("button", { name: "Save changes" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(message);
-    await waitFor(() => {
-      expect(screen.getByRole("tab", { name: "Acquisition" })).toHaveAttribute(
-        "aria-selected",
-        "true",
-      );
-    });
-    expect(
+    await expectInvalidField(
       screen.getByLabelText("Order", { selector: "select" }),
-    ).toHaveFocus();
+      new RegExp(message),
+    );
     expect(screen.getByLabelText("Order", { selector: "select" })).toHaveValue(
       purchaseOrder.id,
     );
@@ -2245,7 +2233,7 @@ test("SeedLot selection previews without mutating; Apply updates acquisition onl
   );
 });
 
-test("contextual edit retains Photos underneath, saves from any section and restores its trigger", async () => {
+test("contextual edit retains Photos underneath, shows every section and restores its trigger", async () => {
   let current = lot();
   let body: unknown;
   mockApi(
@@ -2284,7 +2272,7 @@ test("contextual edit retains Photos underneath, saves from any section and rest
     "Origin",
     "Seed details",
   ]) {
-    await user.click(within(dialog).getByRole("tab", { name: section }));
+    expect(within(dialog).getByRole("region", { name: section })).toBeVisible();
     expect(
       within(dialog).getByRole("button", { name: "Save changes" }),
     ).toBeVisible();
@@ -2292,7 +2280,6 @@ test("contextual edit retains Photos underneath, saves from any section and rest
       within(dialog).queryByRole("button", { name: "Next" }),
     ).not.toBeInTheDocument();
   }
-  await user.click(within(dialog).getByRole("tab", { name: "Acquisition" }));
   await user.click(
     within(dialog).getByRole("button", { name: "Save changes" }),
   );
@@ -3294,4 +3281,132 @@ test("UI-FOUNDATIONS-001: activating a SeedLot summary card with keyboard moves 
   });
   expect(sowingsTab).toHaveAttribute("aria-selected", "true");
   expect(sowingsTab).toHaveFocus();
+});
+
+test("adding without an identity marks and focuses that field and explains it once", async () => {
+  mockApi(directoryHandler([]));
+  const user = await openSeeds();
+  await user.click(await screen.findByRole("button", { name: "New seed lot" }));
+  await user.type(screen.getByLabelText("Quantity value"), "1.5");
+  await user.click(screen.getByRole("button", { name: "Add seed lot" }));
+  await expectInvalidField(
+    screen.getByRole("combobox", { name: "Botanical identity" }),
+    "Choose a botanical identity.",
+  );
+  await expectInvalidField(
+    screen.getByLabelText("Quantity value"),
+    /whole number/i,
+    { focused: false },
+  );
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "2 fields need attention",
+  );
+});
+
+test("every server error lands on its own field in the create form", async () => {
+  mockApi(
+    directoryHandler([], (path, init) =>
+      path === "/api/v1/seed-lots" && init?.method === "POST"
+        ? json(
+            {
+              detail: [
+                {
+                  loc: ["body", "quantity", "value"],
+                  type: "less_than_equal",
+                  msg: "too large",
+                  ctx: { le: 1000 },
+                },
+                {
+                  loc: ["body", "acquisition", "accession_number"],
+                  type: "string_too_long",
+                  msg: "too long",
+                  ctx: { max_length: 64 },
+                },
+              ],
+            },
+            422,
+          )
+        : undefined,
+    ),
+  );
+  const user = await openSeeds();
+  await user.click(await screen.findByRole("button", { name: "New seed lot" }));
+  await chooseReference(user, "Botanical identity", "Clitoria ternatea");
+  await user.type(screen.getByLabelText("Quantity value"), "5000");
+  await user.click(screen.getByRole("radio", { name: "Bought" }));
+  await user.click(screen.getByRole("button", { name: "Add seed lot" }));
+  await expectInvalidField(
+    screen.getByLabelText("Quantity value"),
+    "Enter a value of at most 1000.",
+  );
+  await expectInvalidField(
+    screen.getByLabelText("Accession number"),
+    "Use at most 64 characters.",
+    { focused: false },
+  );
+  expect(screen.getByLabelText("Quantity value")).toHaveValue("5000");
+});
+
+test("a stale location answered with a code is shown on the location field", async () => {
+  mockApi(
+    directoryHandler([], (path, init) =>
+      path === "/api/v1/seed-lots" && init?.method === "POST"
+        ? json(
+            {
+              detail: {
+                code: "location_not_found",
+                message: "Location not found",
+              },
+            },
+            404,
+          )
+        : undefined,
+    ),
+  );
+  const user = await openSeeds();
+  await user.click(await screen.findByRole("button", { name: "New seed lot" }));
+  await chooseReference(user, "Botanical identity", "Clitoria ternatea");
+  await user.click(screen.getByRole("button", { name: "Add seed lot" }));
+  await expectInvalidField(
+    screen.getByRole("combobox", { name: "Storage location" }),
+    "Location not found",
+  );
+});
+
+test("a small create inside the seed lot form explains its own fields", async () => {
+  mockApi(
+    directoryHandler([], (path, init) =>
+      path === "/api/v1/geographic-places" && init?.method === "POST"
+        ? json(
+            {
+              detail: {
+                code: "geographic_place_retired_ancestor",
+                message: "Retired ancestor",
+              },
+            },
+            409,
+          )
+        : undefined,
+    ),
+  );
+  const user = await openSeeds();
+  await user.click(await screen.findByRole("button", { name: "New seed lot" }));
+  await user.type(
+    screen.getByRole("combobox", { name: "Material provenance" }),
+    "Valley",
+  );
+  await user.click(screen.getByRole("button", { name: /Create local place/ }));
+  const dialog = await screen.findByRole("dialog", {
+    name: "Create local geographic place",
+  });
+  const create = within(dialog).getByRole("button", {
+    name: "Create and select",
+  });
+  await user.click(create);
+  const parent = within(dialog).getByRole("combobox", { name: "Parent" });
+  await expectInvalidField(parent, "Enter a value.");
+  await chooseReference(user, "Parent", place.display_path);
+  expect(parent).not.toHaveAttribute("aria-invalid");
+  await user.click(create);
+  await expectInvalidField(parent, /[Rr]eactivate/);
 });

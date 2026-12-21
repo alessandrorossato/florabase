@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentPropsWithoutRef,
   type ReactNode,
   type RefObject,
   type SyntheticEvent,
@@ -50,6 +51,9 @@ function focusField(root: HTMLElement, keys: ReadonlySet<string>): boolean {
     )
       details.open = true;
     target.focus();
+    // Bring the message below the control into view too.
+    if (typeof field.scrollIntoView === "function")
+      field.scrollIntoView({ block: "nearest" });
     return true;
   }
   return false;
@@ -97,8 +101,11 @@ export function FormLayout({
   className,
   resetKey,
   formRef,
-  ...labelling
-}: {
+  ...rest
+}: Omit<
+  ComponentPropsWithoutRef<"form">,
+  "onSubmit" | "onChange" | "noValidate"
+> & {
   errors?: FormError[];
   onSubmit: (event: SyntheticEvent<HTMLFormElement, SubmitEvent>) => void;
   pending?: boolean;
@@ -106,13 +113,9 @@ export function FormLayout({
   cancel?: ReactNode;
   /** Breadcrumbs, title and notices above the error summary. */
   header?: ReactNode;
-  children: ReactNode;
-  className?: string;
   /** Changes when the form switches record or starts a new draft, without a remount. */
   resetKey?: string;
   formRef?: RefObject<HTMLFormElement | null>;
-  "aria-label"?: string;
-  "aria-labelledby"?: string;
 }) {
   const ownRef = useRef<HTMLFormElement>(null);
   const root = formRef ?? ownRef;
@@ -143,16 +146,30 @@ export function FormLayout({
     return { byField: owned, unowned: rest };
   }, [errors, fields, cleared]);
 
-  const register = useCallback((key: string, label: string) => {
-    setFields((current) => new Map(current).set(key, label));
-    return () => {
+  const register = useCallback(
+    (key: string, label: string) => {
+      // A field revealed later joins at its place on the page, which is the summary's order.
+      const page = [
+        ...(root.current?.querySelectorAll<HTMLElement>("[data-field]") ?? []),
+      ].map((element) => element.dataset.field ?? "");
       setFields((current) => {
-        const next = new Map(current);
-        next.delete(key);
-        return next;
+        const next = new Map(current).set(key, label);
+        return page.length
+          ? new Map(
+              [...next].sort(([a], [b]) => page.indexOf(a) - page.indexOf(b)),
+            )
+          : next;
       });
-    };
-  }, []);
+      return () => {
+        setFields((current) => {
+          const next = new Map(current);
+          next.delete(key);
+          return next;
+        });
+      };
+    },
+    [root],
+  );
   const clear = useCallback((key: string) => {
     setCleared((current) => {
       const next = new Set(current);
@@ -186,7 +203,7 @@ export function FormLayout({
     <FormContext.Provider value={state}>
       <FormResetContext.Provider value={resetKey}>
         <form
-          {...labelling}
+          {...rest}
           ref={root}
           className={["form-layout", className].filter(Boolean).join(" ")}
           noValidate

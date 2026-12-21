@@ -20,7 +20,9 @@ export interface FormErrorSpec {
   codeMessages?: Record<string, string>;
   /** Wording for "<form key>:<error type>", where the shared sentence is not enough. */
   messages?: Record<string, string>;
-  /** Shown when the failure carries no usable text. */
+  /** Shown for 403, where the server's text would not help. */
+  forbidden?: string;
+  /** Shown when the failure carries no usable text, and for server failures. */
   fallback: string;
 }
 
@@ -93,8 +95,10 @@ export function formErrorsFrom(
   spec: FormErrorSpec,
 ): FormError[] {
   const fallback = [{ field: null, message: spec.fallback }];
-  if (!(failure instanceof ApiError) || !isRecord(failure.body))
-    return fallback;
+  if (!(failure instanceof ApiError) || failure.status >= 500) return fallback;
+  if (failure.status === 403 && spec.forbidden)
+    return [{ field: null, message: spec.forbidden }];
+  if (!isRecord(failure.body)) return fallback;
   const detail = failure.body.detail;
   if (typeof detail === "string" && detail)
     return [{ field: null, message: detail }];
@@ -152,6 +156,10 @@ function nativeMessage(control: Control): string {
     if (validity.badInput) return t("form.enterNumber");
     if (validity.stepMismatch && Number(control.step || "1") === 1)
       return t("form.wholeNumber");
+    if (validity.typeMismatch && control.type === "email")
+      return t("form.enterEmail");
+    if (validity.typeMismatch && control.type === "url")
+      return t("form.enterUrl");
     if (validity.patternMismatch && control.title) return control.title;
   }
   return t("form.checkValue");
@@ -164,15 +172,25 @@ function nativeMessage(control: Control): string {
 export function nativeErrors(form: HTMLFormElement): FormError[] {
   const seen = new Set<string>();
   return [...form.elements].flatMap((element) => {
-    if (!isControl(element) || !element.willValidate || element.validity.valid)
-      return [];
+    if (!isControl(element) || !element.willValidate) return [];
+    // The API refuses blank text in a required field; the browser accepts spaces.
+    const blank =
+      element.required &&
+      !(element instanceof HTMLSelectElement) &&
+      element.value.trim() === "";
+    if (element.validity.valid && !blank) return [];
     const field =
       element.closest<HTMLElement>("[data-field]")?.dataset.field ?? null;
     if (field !== null) {
       if (seen.has(field)) return [];
       seen.add(field);
     }
-    return [{ field, message: nativeMessage(element) }];
+    return [
+      {
+        field,
+        message: blank ? t("form.required") : nativeMessage(element),
+      },
+    ];
   });
 }
 
