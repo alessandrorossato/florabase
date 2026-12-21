@@ -347,7 +347,7 @@ export function ConversionDialog({
             {choices ? (
               <>
                 <ReferencePicker
-                  name="botanical_identity_id"
+                  fieldName="botanical_identity_id"
                   label={t("conversionDialog.botanicalIdentity")}
                   choices={choices.identities.map((i) =>
                     botanicalIdentityChoice(i),
@@ -358,7 +358,7 @@ export function ConversionDialog({
                   required
                 />
                 <ReferencePicker
-                  name="location_id"
+                  fieldName="location_id"
                   label={t("conversionDialog.seedLotLocation")}
                   choices={choices.locations.map((l) => ({
                     id: l.id,

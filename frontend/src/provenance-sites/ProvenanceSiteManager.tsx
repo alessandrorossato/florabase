@@ -717,7 +717,7 @@ export function ProvenanceSiteManager({
               </Field>
               <ReferencePicker
                 id="site-place"
-                name="geographic_place_id"
+                fieldName="geographic_place_id"
                 label={t("provenanceSiteManager.geographicPlace")}
                 placeholder={t("provenanceSiteManager.notRecorded")}
                 disabled={pending}

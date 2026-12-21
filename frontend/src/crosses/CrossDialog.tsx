@@ -274,7 +274,7 @@ export function CrossDialog({
         {(kind === "plant" || kind === "plant_group") &&
           (choices ? (
             <ReferencePicker
-              name="pollen.id"
+              fieldName="pollen.id"
               label={
                 kind === "plant"
                   ? t("crossDialog.pollenPlant")

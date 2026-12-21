@@ -295,7 +295,7 @@ export function ChooseAcquisitionDialog({
       >
         {choices ? (
           <ReferencePicker
-            name="acquisition_id"
+            fieldName="acquisition_id"
             label={t("linkedAcquisition.acquisition")}
             required
             disabled={busy}

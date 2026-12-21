@@ -547,7 +547,7 @@ export function InventoryDialog({
                   <>
                     {locations ? (
                       <ReferencePicker
-                        name="location_id"
+                        fieldName="location_id"
                         label={t("inventoryDialog.storageLocation")}
                         choices={locations.map((l) => ({
                           id: l.id,

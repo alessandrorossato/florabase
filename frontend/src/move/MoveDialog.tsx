@@ -307,7 +307,7 @@ export function MoveDialog({
         }
       >
         <ReferencePicker
-          name="target_location_id"
+          fieldName="target_location_id"
           label={t("moveDialog.targetLocation")}
           value={target}
           choices={choices}

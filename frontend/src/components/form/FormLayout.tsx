@@ -192,8 +192,10 @@ export function FormLayout({
   const focused = useRef<FormError[]>(noErrors);
   useEffect(() => {
     if (pending || focused.current === errors) return;
-    // Mounted together with its errors: wait until the fields have registered.
-    if (!fields.size && root.current?.querySelector("[data-field]")) return;
+    // Fields shown together with their errors: wait until they have registered.
+    const shown = root.current?.querySelectorAll<HTMLElement>("[data-field]");
+    if ([...(shown ?? [])].some((el) => !fields.has(el.dataset.field ?? "")))
+      return;
     focused.current = errors;
     if (!errors.length || !root.current) return;
     if (!focusField(root.current, new Set(byField.keys())))

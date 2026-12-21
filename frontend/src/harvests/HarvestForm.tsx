@@ -286,7 +286,7 @@ export function HarvestForm({
           {choices ? (
             <ReferencePicker
               key={type}
-              name={type === "plant" ? "plant_id" : "plant_group_id"}
+              fieldName={type === "plant" ? "plant_id" : "plant_group_id"}
               label={t("harvestForm.harvestSource")}
               choices={choices}
               required

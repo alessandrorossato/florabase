@@ -1041,7 +1041,7 @@ function LinkMaterialDialog({
         </FieldGroup>
         {choices ? (
           <ReferencePicker
-            name="record_id"
+            fieldName="record_id"
             label={linkKindNames[kind]}
             required
             disabled={busy}
