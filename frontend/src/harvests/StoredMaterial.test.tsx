@@ -1,3 +1,4 @@
+import { expectInvalidField } from "../components/form/formTestHelpers";
 import { pickReference } from "../test/referencePicker";
 import {
   cleanup,
@@ -405,7 +406,7 @@ it("directory defaults to active and retained depleted state remains reachable",
   expect(screen.getByText(/Depleted · no material held/)).toBeVisible();
   expect(api.dispositionHistory).not.toHaveBeenCalled();
 });
-it("shows domain conflict, preserves entered data, and focuses the validation message", async () => {
+it("shows domain conflict, preserves entered data, and focuses the amount", async () => {
   vi.mocked(api.recordDisposition).mockRejectedValue(
     new ApiError(409, null, {
       detail: {
@@ -427,13 +428,32 @@ it("shows domain conflict, preserves entered data, and focuses the validation me
   await userEvent.click(
     screen.getByRole("button", { name: "Record disposition" }),
   );
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Partial usage must be smaller",
+  await expectInvalidField(
+    screen.getByLabelText("Amount used amount"),
+    /^Partial usage must be smaller/,
   );
   expect(screen.getByLabelText("Amount used amount")).toHaveValue("11");
-  await waitFor(() => {
-    expect(screen.getByRole("alert")).toHaveFocus();
-  });
+});
+
+it("asks for a whole number of items before sending", async () => {
+  wrap(
+    <InventoryDialog
+      item={item}
+      inventory={inventory}
+      disposition
+      onClose={vi.fn()}
+      onSaved={vi.fn()}
+    />,
+  );
+  await userEvent.type(screen.getByLabelText("Amount used amount"), "1.5");
+  await userEvent.click(
+    screen.getByRole("button", { name: "Record disposition" }),
+  );
+  await expectInvalidField(
+    screen.getByLabelText("Amount used amount"),
+    "Enter a whole number.",
+  );
+  expect(api.recordDisposition).not.toHaveBeenCalled();
 });
 
 it("filters stored material by exact source identity with state, material, Location and text", async () => {

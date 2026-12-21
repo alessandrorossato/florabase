@@ -1,3 +1,4 @@
+import { expectInvalidField } from "../components/form/formTestHelpers";
 import { selectDirectoryFilter } from "../test/directoryFilters";
 import {
   act,
@@ -383,7 +384,14 @@ describe("Atomic Harvest form", () => {
         detail: [
           {
             loc: ["body", "items", 0, "quantity"],
-            msg: "Quantity must be positive",
+            msg: "Value error, Quantity must be positive",
+            type: "value_error",
+          },
+          {
+            loc: ["body", "label"],
+            msg: "String should have at most 255 characters",
+            type: "string_too_long",
+            ctx: { max_length: 255 },
           },
         ],
       }),
@@ -405,15 +413,17 @@ describe("Atomic Harvest form", () => {
     await user.click(
       screen.getByRole("button", { name: /Record Harvest|Save harvest/ }),
     );
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Material line 1: Quantity must be positive",
+    await expectInvalidField(
+      screen.getByLabelText("Label"),
+      "Use at most 255 characters.",
     );
-    await waitFor(() => {
-      expect(screen.getByLabelText("Material 1")).toHaveFocus();
-    });
-    expect(screen.getByRole("tab", { name: "Materials" })).toHaveAttribute(
-      "aria-selected",
-      "true",
+    await expectInvalidField(
+      screen.getByLabelText("Quantity type 1"),
+      "Quantity must be positive",
+      { focused: false },
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "2 fields need attention",
     );
     expect(api.saveHarvest).toHaveBeenCalledWith(
       "harvest-1",
@@ -433,7 +443,10 @@ describe("Atomic Harvest form", () => {
         .getByRole("button", { name: /Record Harvest|Save harvest/ })
         .closest("form") ?? document.createElement("form"),
     );
-    expect(screen.getByRole("alert")).toHaveTextContent("Choose a source");
+    await expectInvalidField(
+      screen.getByRole("combobox", { name: "Harvest source" }),
+      /^Choose a source/,
+    );
     expect(api.saveHarvest).not.toHaveBeenCalled();
   });
 });

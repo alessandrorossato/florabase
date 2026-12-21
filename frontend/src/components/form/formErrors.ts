@@ -161,7 +161,11 @@ function nativeMessage(control: Control): string {
       return t("form.enterEmail");
     if (validity.typeMismatch && control.type === "url")
       return t("form.enterUrl");
-    if (validity.patternMismatch && control.title) return control.title;
+    // `inputMode` says which number a text input with a pattern expects.
+    if (validity.patternMismatch && control.inputMode === "numeric")
+      return t("form.wholeNumber");
+    if (validity.patternMismatch && control.inputMode === "decimal")
+      return t("form.enterNumber");
   }
   return t("form.checkValue");
 }

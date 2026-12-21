@@ -1,4 +1,9 @@
-import { useContext, useId, type ReactNode } from "react";
+import {
+  useContext,
+  useId,
+  type ComponentPropsWithoutRef,
+  type ReactNode,
+} from "react";
 import { FieldHelp } from "../ContextualHelp";
 import { FieldLabel } from "../FieldLabel";
 import { Icon } from "../Icon";
@@ -35,6 +40,7 @@ export function FieldError({
 export function Field({
   name,
   label,
+  context,
   hideLabel = false,
   help,
   required = false,
@@ -45,6 +51,8 @@ export function Field({
   /** Form key: the path of the value in the request, such as "quantity.value". */
   name: string;
   label: string;
+  /** Told only to assistive technology and the summary, such as the line number. */
+  context?: string;
   /** Keeps the label for assistive technology only, where the section title says the same. */
   hideLabel?: boolean;
   help?: ReactNode;
@@ -56,7 +64,7 @@ export function Field({
   const ownId = useId();
   const id = givenId ?? ownId;
   const helpId = `${id}-help`;
-  const error = useFieldError(name, label);
+  const error = useFieldError(name, context ? `${label} ${context}` : label);
   const invalid = error.describedBy !== undefined;
   return (
     <div
@@ -69,6 +77,7 @@ export function Field({
         className={hideLabel ? "sr-only" : undefined}
       >
         {label}
+        {context && <span className="sr-only"> {context}</span>}
       </FieldLabel>
       {children({
         id,
@@ -95,19 +104,19 @@ export function FieldGroup({
   required = false,
   className,
   children,
-}: {
+  ...rest
+}: Omit<ComponentPropsWithoutRef<"fieldset">, "name"> & {
   name: string;
   label: string;
   hideLabel?: boolean;
   help?: ReactNode;
   required?: boolean;
-  className?: string;
-  children: ReactNode;
 }) {
   const helpId = `${useId()}-help`;
   const error = useFieldError(name, label);
   return (
     <fieldset
+      {...rest}
       className={["field-group", className].filter(Boolean).join(" ")}
       data-field={name}
       aria-describedby={describedBy(help ? helpId : null, error.describedBy)}

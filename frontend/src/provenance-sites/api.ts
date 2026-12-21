@@ -1,5 +1,10 @@
+import { getT } from "../i18n";
+import { provenanceSitesCatalog } from "../i18n/catalogs/provenanceSites";
+import type { FormErrorSpec } from "../components/form/formErrors";
 import type { components } from "../api/schema";
 import { requestJson, type ProtectedRequestCapability } from "../auth/api";
+
+const t = getT(provenanceSitesCatalog);
 
 export type ProvenanceSiteCreate =
   components["schemas"]["ProvenanceSiteCreate"];
@@ -53,3 +58,8 @@ export function deleteProvenanceSite(
     headers: { "X-CSRF-Token": csrfToken },
   });
 }
+
+export const provenanceSiteErrorSpec: FormErrorSpec = {
+  codes: { geographic_place_not_found: "geographic_place_id" },
+  fallback: t("provenanceSiteManager.florabaseCouldNotSaveThis"),
+};

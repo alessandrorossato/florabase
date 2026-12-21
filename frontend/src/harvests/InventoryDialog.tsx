@@ -1,4 +1,10 @@
-import { FieldLabel } from "../components/FieldLabel";
+import { Field, FieldGroup } from "../components/form/Field";
+import { FormLayout } from "../components/form/FormLayout";
+import {
+  collectErrors,
+  formErrorsFrom,
+  type FormError,
+} from "../components/form/formErrors";
 import {
   useEffect,
   useId,
@@ -27,7 +33,7 @@ import { PartialDateField } from "../seed-lots/PartialDateField";
 import { materials, quantityLabel, type HarvestItem } from "./api";
 import {
   dispositionKinds,
-  inventoryError,
+  inventoryErrorSpec,
   recordDisposition,
   remainingLabel,
   saveInventory,
@@ -40,6 +46,7 @@ import { harvestsCatalog } from "../i18n/catalogs/harvests";
 const t = getT(harvestsCatalog);
 
 export function QuantityFields({
+  name,
   label,
   value,
   onChange,
@@ -48,6 +55,8 @@ export function QuantityFields({
   hidePrecisionLabel = false,
   weightUnits = ["mg", "g", "kg"],
 }: {
+  /** Form key of the amount, such as "quantity". */
+  name: string;
   label: string;
   value: Quantity | null;
   onChange: (value: Quantity | null) => void;
@@ -63,106 +72,125 @@ export function QuantityFields({
       : "exact"
     : "unknown";
   return (
-    <fieldset disabled={disabled} className="inventory-quantity">
-      <legend>{label}</legend>
-      <div className="field">
-        <label
-          className={hidePrecisionLabel ? "sr-only" : undefined}
-          htmlFor={`${id}-precision`}
-        >
-          {t("inventoryDialog.precision", { label })}
-        </label>
-        <select
-          id={`${id}-precision`}
-          value={precision}
-          onChange={(event) => {
-            const p = event.currentTarget.value;
-            onChange(
-              p === "unknown"
-                ? null
-                : {
-                    ...(value ?? { kind: "item_count", value: "", unit: null }),
-                    is_approximate: p === "approximate",
-                  },
-            );
-          }}
-        >
-          {!approximateOnly && (
-            <option value="unknown">{t("inventoryDialog.unknown")}</option>
-          )}
-          {!approximateOnly && (
-            <option value="exact">{t("inventoryDialog.exact")}</option>
-          )}
-          <option value="approximate">
-            {t("inventoryDialog.approximate")}
-          </option>
-        </select>
-      </div>
+    <FieldGroup
+      name={name}
+      label={label}
+      disabled={disabled}
+      className="inventory-quantity"
+    >
+      <Field
+        name={`${name}.is_approximate`}
+        id={`${id}-precision`}
+        label={t("inventoryDialog.precision", { label })}
+        hideLabel={hidePrecisionLabel}
+      >
+        {(control) => (
+          <select
+            {...control}
+            value={precision}
+            onChange={(event) => {
+              const p = event.currentTarget.value;
+              onChange(
+                p === "unknown"
+                  ? null
+                  : {
+                      ...(value ?? {
+                        kind: "item_count",
+                        value: "",
+                        unit: null,
+                      }),
+                      is_approximate: p === "approximate",
+                    },
+              );
+            }}
+          >
+            {!approximateOnly && (
+              <option value="unknown">{t("inventoryDialog.unknown")}</option>
+            )}
+            {!approximateOnly && (
+              <option value="exact">{t("inventoryDialog.exact")}</option>
+            )}
+            <option value="approximate">
+              {t("inventoryDialog.approximate")}
+            </option>
+          </select>
+        )}
+      </Field>
       {value && (
         <div className="harvest-quantity-fields">
-          <div className="field">
-            <label htmlFor={`${id}-kind`}>
-              {t("inventoryDialog.dimension", { label })}
-            </label>
-            <select
-              id={`${id}-kind`}
-              value={value.kind}
-              onChange={(event) => {
-                const kind = event.currentTarget.value as Quantity["kind"];
-                onChange({
-                  ...value,
-                  kind,
-                  unit: kind === "weight" ? "g" : null,
-                });
-              }}
-            >
-              <option value="item_count">
-                {t("inventoryDialog.itemCount")}
-              </option>
-              <option value="weight">{t("inventoryDialog.weight")}</option>
-            </select>
-          </div>
-          <div className="field">
-            <FieldLabel required htmlFor={`${id}-amount`}>
-              {t("inventoryDialog.amount", { label })}
-            </FieldLabel>
-            <input
-              id={`${id}-amount`}
-              inputMode="decimal"
-              required
-              pattern={
-                value.kind === "item_count" ? "[0-9]+" : "[0-9]+(\\.[0-9]+)?"
-              }
-              value={value.value}
-              onChange={(event) => {
-                onChange({ ...value, value: event.currentTarget.value });
-              }}
-            />
-          </div>
-          {value.kind === "weight" && (
-            <div className="field">
-              <label htmlFor={`${id}-unit`}>
-                {t("inventoryDialog.unit", { label })}
-              </label>
+          <Field
+            name={`${name}.kind`}
+            id={`${id}-kind`}
+            label={t("inventoryDialog.dimension", { label })}
+          >
+            {(control) => (
               <select
-                id={`${id}-unit`}
-                value={value.unit ?? "g"}
+                {...control}
+                value={value.kind}
                 onChange={(event) => {
+                  const kind = event.currentTarget.value as Quantity["kind"];
                   onChange({
                     ...value,
-                    unit: event.currentTarget.value as Quantity["unit"],
+                    kind,
+                    unit: kind === "weight" ? "g" : null,
                   });
                 }}
               >
-                {weightUnits.map((unit) => (
-                  <option key={unit}>{unit}</option>
-                ))}
+                <option value="item_count">
+                  {t("inventoryDialog.itemCount")}
+                </option>
+                <option value="weight">{t("inventoryDialog.weight")}</option>
               </select>
-            </div>
+            )}
+          </Field>
+          <Field
+            name={`${name}.value`}
+            id={`${id}-amount`}
+            label={t("inventoryDialog.amount", { label })}
+            required
+          >
+            {(control) => (
+              <input
+                {...control}
+                inputMode={value.kind === "item_count" ? "numeric" : "decimal"}
+
+                pattern={
+                  value.kind === "item_count" ? "[0-9]+" : "[0-9]+(\\.[0-9]+)?"
+                }
+                value={value.value}
+                onChange={(event) => {
+                  onChange({ ...value, value: event.currentTarget.value });
+                }}
+              />
+            )}
+          </Field>
+          {value.kind === "weight" && (
+            <Field
+              name={`${name}.unit`}
+              id={`${id}-unit`}
+              label={t("inventoryDialog.unit", { label })}
+            >
+              {(control) => (
+                <select
+                  {...control}
+                  value={value.unit ?? "g"}
+                  onChange={(event) => {
+                    onChange({
+                      ...value,
+                      unit: event.currentTarget.value as Quantity["unit"],
+                    });
+                  }}
+                >
+                  {weightUnits.map((unit) => (
+                    <option key={unit}>{unit}</option>
+                  ))}
+                </select>
+              )}
+            </Field>
           )}
         </div>
       )}
-    </fieldset>
+    </FieldGroup>
   );
 }
 
@@ -189,7 +217,6 @@ export function InventoryDialog({
   const authorized =
     auth.state.status === "authenticated" && capability.isAuthorized();
   const id = useId();
-  const alert = useRef<HTMLParagraphElement>(null);
   const [quantity, setQuantity] = useState<Quantity | null>(
     inventory ? inventory.quantity : (item.quantity ?? null),
   );
@@ -214,7 +241,7 @@ export function InventoryDialog({
   const [date, setDate] = useState<DispositionCreate["occurred_on"]>(null);
   const [notes, setNotes] = useState("");
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<FormError[]>([]);
   const draft = JSON.stringify({
     quantity,
     state,
@@ -263,8 +290,10 @@ export function InventoryDialog({
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
+    const found = collectErrors(event.currentTarget);
+    setErrors(found);
+    if (found.length) return;
     setPending(true);
-    setError(null);
     const token = activeCsrfToken(auth.state);
     try {
       if (disposition && inventory)
@@ -307,10 +336,7 @@ export function InventoryDialog({
       if (isExpectedAuthCancellation(failure)) return;
       if (failure instanceof ApiError && failure.status === 401)
         sessionExpired();
-      else {
-        setError(inventoryError(failure));
-        requestAnimationFrame(() => alert.current?.focus());
-      }
+      else setErrors(formErrorsFrom(failure, inventoryErrorSpec));
     } finally {
       setPending(false);
     }
@@ -318,75 +344,104 @@ export function InventoryDialog({
   return (
     <>
       <TaskDialog returnFocusTo={returnFocusTo} title={title} onClose={dismiss}>
-        <form
-          onSubmit={(event) => {
-            void submit(event);
-          }}
+        <FormLayout
           className="record-form inventory-form"
+          errors={errors}
+          pending={pending}
+          onSubmit={(event) => void submit(event)}
+          submit={
+            <button
+              type="submit"
+              disabled={pending || (!disposition && !locations)}
+            >
+              {pending ? t("inventoryDialog.saving") : title}
+            </button>
+          }
+          cancel={
+            <button
+              type="button"
+              className="button--secondary"
+              disabled={pending}
+              onClick={dismiss}
+            >
+              {t("inventoryDialog.cancel")}
+            </button>
+          }
+          header={
+            <>
+              <h3>{title}</h3>
+              <p>
+                {materials.find((m) => m.id === item.material_kind)?.label}
+                {item.description ? ` · ${item.description}` : ""}
+              </p>
+              <p>
+                <strong>{t("inventoryDialog.collected")}</strong>{" "}
+                {quantityLabel(item)}
+              </p>
+              {inventory && (
+                <p>
+                  <strong>{t("inventoryDialog.remainingNow")}</strong>{" "}
+                  {remainingLabel(inventory)}
+                </p>
+              )}
+            </>
+          }
         >
-          <h3>{title}</h3>
-          <p>
-            {materials.find((m) => m.id === item.material_kind)?.label}
-            {item.description ? ` · ${item.description}` : ""}
-          </p>
-          <p>
-            <strong>{t("inventoryDialog.collected")}</strong>{" "}
-            {quantityLabel(item)}
-          </p>
-          {inventory && (
-            <p>
-              <strong>{t("inventoryDialog.remainingNow")}</strong>{" "}
-              {remainingLabel(inventory)}
-            </p>
-          )}
           {disposition ? (
             <>
-              <div className="field">
-                <label htmlFor={`${id}-kind`}>
-                  {t("inventoryDialog.disposition")}
-                </label>
-                <select
-                  id={`${id}-kind`}
-                  disabled={pending}
-                  value={kind}
-                  onChange={(event) => {
-                    setKind(
-                      event.currentTarget.value as DispositionCreate["kind"],
-                    );
-                  }}
-                >
-                  {dispositionKinds.map((k) => (
-                    <option key={k.id} value={k.id}>
-                      {k.label}
+              <Field
+                name="kind"
+                id={`${id}-kind`}
+                label={t("inventoryDialog.disposition")}
+              >
+                {(control) => (
+                  <select
+                    {...control}
+                    disabled={pending}
+                    value={kind}
+                    onChange={(event) => {
+                      setKind(
+                        event.currentTarget.value as DispositionCreate["kind"],
+                      );
+                    }}
+                  >
+                    {dispositionKinds.map((k) => (
+                      <option key={k.id} value={k.id}>
+                        {k.label}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Field>
+              <Field
+                name="mode"
+                id={`${id}-mode`}
+                label={t("inventoryDialog.materialLeavingStock")}
+              >
+                {(control) => (
+                  <select
+                    {...control}
+                    disabled={pending}
+                    value={mode}
+                    onChange={(event) => {
+                      setMode(
+                        event.currentTarget.value as DispositionCreate["mode"],
+                      );
+                    }}
+                  >
+                    <option value="partial">
+                      {t("inventoryDialog.partialAmount")}
                     </option>
-                  ))}
-                </select>
-              </div>
-              <div className="field">
-                <label htmlFor={`${id}-mode`}>
-                  {t("inventoryDialog.materialLeavingStock")}
-                </label>
-                <select
-                  id={`${id}-mode`}
-                  disabled={pending}
-                  value={mode}
-                  onChange={(event) => {
-                    setMode(
-                      event.currentTarget.value as DispositionCreate["mode"],
-                    );
-                  }}
-                >
-                  <option value="partial">
-                    {t("inventoryDialog.partialAmount")}
-                  </option>
-                  <option value="use_all">
-                    {t("inventoryDialog.useAllRemaining")}
-                  </option>
-                </select>
-              </div>
+                    <option value="use_all">
+                      {t("inventoryDialog.useAllRemaining")}
+                    </option>
+                  </select>
+                )}
+              </Field>
               {mode === "partial" && (
                 <>
                   <QuantityFields
+                    name="quantity"
                     label={t("inventoryDialog.amountUsed")}
                     value={used}
                     onChange={setUsed}
@@ -394,6 +449,7 @@ export function InventoryDialog({
                   />
                   {inventory?.quantity?.is_approximate && (
                     <QuantityFields
+                      name="resulting_quantity"
                       label={t("inventoryDialog.confirmedRemainingNow")}
                       value={result}
                       onChange={setResult}
@@ -414,25 +470,29 @@ export function InventoryDialog({
               </p>
               <PartialDateField
                 id={`${id}-date`}
+                fieldName="occurred_on"
                 label={t("inventoryDialog.dispositionDate")}
                 value={date ?? null}
                 onChange={setDate}
                 disabled={pending}
               />
-              <div className="field">
-                <label htmlFor={`${id}-notes`}>
-                  {t("inventoryDialog.notes")}
-                </label>
-                <textarea
-                  id={`${id}-notes`}
-                  maxLength={20000}
-                  disabled={pending}
-                  value={notes}
-                  onChange={(event) => {
-                    setNotes(event.currentTarget.value);
-                  }}
-                />
-              </div>
+              <Field
+                name="notes"
+                id={`${id}-notes`}
+                label={t("inventoryDialog.notes")}
+              >
+                {(control) => (
+                  <textarea
+                    {...control}
+                    maxLength={20000}
+                    disabled={pending}
+                    value={notes}
+                    onChange={(event) => {
+                      setNotes(event.currentTarget.value);
+                    }}
+                  />
+                )}
+              </Field>
               {kind === "used_for_propagation" && (
                 <p className="field-help">
                   {t("inventoryDialog.recordsMaterialLeavingThisStock")}
@@ -447,29 +507,35 @@ export function InventoryDialog({
                   : t("inventoryDialog.confirmWhatRemainsNowSome")}
               </p>
               {inventory && (
-                <div className="field">
-                  <label htmlFor={`${id}-state`}>
-                    {t("inventoryDialog.inventoryState")}
-                  </label>
-                  <select
-                    id={`${id}-state`}
-                    value={state}
-                    disabled={pending}
-                    onChange={(event) => {
-                      setState(event.currentTarget.value as Inventory["state"]);
-                    }}
-                  >
-                    <option value="active">
-                      {t("inventoryDialog.activeMaterialHeld")}
-                    </option>
-                    <option value="depleted">
-                      {t("inventoryDialog.depletedNoMaterialHeld")}
-                    </option>
-                  </select>
-                </div>
+                <Field
+                  name="state"
+                  id={`${id}-state`}
+                  label={t("inventoryDialog.inventoryState")}
+                >
+                  {(control) => (
+                    <select
+                      {...control}
+                      value={state}
+                      disabled={pending}
+                      onChange={(event) => {
+                        setState(
+                          event.currentTarget.value as Inventory["state"],
+                        );
+                      }}
+                    >
+                      <option value="active">
+                        {t("inventoryDialog.activeMaterialHeld")}
+                      </option>
+                      <option value="depleted">
+                        {t("inventoryDialog.depletedNoMaterialHeld")}
+                      </option>
+                    </select>
+                  )}
+                </Field>
               )}
               {state === "active" && (
                 <QuantityFields
+                  name="quantity"
                   label={t("inventoryDialog.remainingNowPlain")}
                   value={quantity}
                   onChange={setQuantity}
@@ -481,6 +547,7 @@ export function InventoryDialog({
                   <>
                     {locations ? (
                       <ReferencePicker
+                        name="location_id"
                         label={t("inventoryDialog.storageLocation")}
                         choices={locations.map((l) => ({
                           id: l.id,
@@ -543,28 +610,7 @@ export function InventoryDialog({
               })()}
             </>
           )}
-          {error && (
-            <p role="alert" tabIndex={-1} ref={alert}>
-              {error}
-            </p>
-          )}
-          <div className="actions">
-            <button
-              type="submit"
-              disabled={pending || (!disposition && !locations)}
-            >
-              {pending ? t("inventoryDialog.saving") : title}
-            </button>
-            <button
-              type="button"
-              className="button--secondary"
-              disabled={pending}
-              onClick={dismiss}
-            >
-              {t("inventoryDialog.cancel")}
-            </button>
-          </div>
-        </form>
+        </FormLayout>
       </TaskDialog>
       {unsavedGuard.dialog}
     </>
