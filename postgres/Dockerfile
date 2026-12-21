@@ -22,7 +22,7 @@ COPY LICENSE /usr/share/licenses/florabase/LICENSE
 # comparing with a copy taken before apk runs, so no clock is involved, and the file is rewritten
 # in place so its owner and mode stay unchanged.
 RUN cp /etc/shadow /tmp/shadow.before \
-    && apk add --no-cache zlib=1.4-r0 krb5-libs=1.22.4-r0 libxslt=1.1.43-r4 libxml2=2.13.9-r5 libssl3=3.5.10-r0 libcrypto3=3.5.10-r0 busybox=1.37.0-r35 busybox-binsh=1.37.0-r35 ssl_client=1.37.0-r35 \
+    && apk add --no-cache zlib=1.4-r0 krb5-libs=1.22.5-r0 libxslt=1.1.43-r4 libxml2=2.13.9-r5 libssl3=3.5.10-r0 libcrypto3=3.5.10-r0 busybox=1.37.0-r35 busybox-binsh=1.37.0-r35 ssl_client=1.37.0-r35 \
     && rm -f /var/log/apk.log \
     && awk -F: -v OFS=: -v fixed=20398 'NR == FNR { before[$1] = 1; next } !($1 in before) && $3 != "" { $3 = fixed } { print }' /tmp/shadow.before /etc/shadow > /tmp/shadow \
     && cat /tmp/shadow > /etc/shadow \
@@ -33,7 +33,7 @@ RUN cp /etc/shadow /tmp/shadow.before \
     && grep -q '^source /usr/local/bin/docker-entrypoint.sh$' /usr/local/bin/docker-ensure-initdb.sh
 LABEL org.opencontainers.image.title="Florabase PostgreSQL" \
     org.opencontainers.image.description="Official postgres:18.6-alpine without gosu; runs only as 70:70" \
-    org.opencontainers.image.version="18.6-alpine-florabase.8" \
+    org.opencontainers.image.version="18.6-alpine-florabase.9" \
     org.opencontainers.image.source="https://github.com/alessandrorossato/florabase" \
     org.opencontainers.image.licenses="PostgreSQL AND AGPL-3.0-or-later" \
     org.opencontainers.image.base.name="docker.io/library/postgres:18.6-alpine" \

@@ -20,6 +20,80 @@
   opt-in cover removal, and inline duplicate merge. Status `implemented`; proposed release class
   `best-effort`.
 
+## 2026-12-20 — Batch beta.15 C (`ci/batch-beta15-c`)
+
+- Integrated four sources on `origin/main` `e56c7e28`, in merge order: `UI-FOUNDATIONS-001`
+  (`feat/ui-foundations-001` `f65609a1`), its correction (`fix/ui-foundations-disabled` `66d935f7`,
+  batch label `UI-DISABLED-1`, stacked on the first), the dependency refresh (`fix/deps-2026-12c`
+  `3b1a7b6e`, batch label `DEPS-REFRESH-2`, Dependabot #293-#296 and #298) and the PostgreSQL image
+  `.9` (`fix/postgres-florabase-9` `6273712c`, batch label `POSTGRES-IMAGE-9`). The batch labels
+  are not backlog identifiers. No migration.
+- Checks before FULL on the merged tree: `make test-integration` (1,050 passed, 64 skipped),
+  `make golden-dataset-check` (35 passed), Trivy (scanner pinned in `release/inputs.json`) on the
+  built backend and frontend images and on PostgreSQL `.8` and `.9`: no HIGH or CRITICAL finding.
+- Manifest: [batch-beta15-c.json](release/evidence/batches/batch-beta15-c.json).
+
+## 2026-12-20 — PostgreSQL image `18.6-alpine-florabase.9` (`fix/postgres-florabase-9`)
+
+- Alpine 3.24 withdrew `krb5-libs` `1.22.4-r0`, so the `.8` Dockerfile no longer built. Pinned
+  `1.22.5-r0`, bumped the image to `.9` and pinned the reproduced digests
+  ([image notes](security/beta-distribution-001/postgresql-image.md)). An availability change, not
+  a security fix: Trivy finds nothing HIGH or CRITICAL in `.8`.
+- Checks: `beta_release.py postgres-identity`, then `--check` twice (`POSTGRES_IDENTITY_REPRODUCED`),
+  `make test-beta-runtime` (23 tests), `make doc-links`.
+- Open: `.9` reaches GHCR only with the beta.15 publication.
+
+## 2026-12-20 — Disabled controls after the UI foundations cleanup (`fix/ui-foundations-disabled`)
+
+- The dead CSS cleanup in `f65609a1` removed the whole disabled background rule in `utilities.css`
+  because one selector in its list was retired: disabled primary and danger buttons showed a solid
+  fill with muted text. Restored the live part, restored the muted `.detail-context dt` colour, and
+  added a guard in `appearance/styles.test.ts`. An audit of every rule deleted by that commit found
+  no other live selector removed.
+- Checks: `make check` (229 Vitest files, 2,068 tests); computed colours of disabled controls on
+  Enrichment, a blocked media deletion, Labels and a plant edit form match `1e0b7bd2` in light and
+  dark; 110 routes compared with disabled states forced, no background difference left.
+
+## 2026-12-20 — UI foundations (`UI-FOUNDATIONS-001`)
+
+- CSS cascade layers with an ownership guard (stylelint baseline 154 to 11, only print label rules
+  left), `PageFrame` for directory pages and `RecordFrame`/`RecordTabs` for record pages with an
+  invariant header height across tabs, explicit primary buttons with neutral bare buttons, unified
+  `BotanicalName` variants, Today data type tokens, rewritten [UI contract](develop/ui-contract.md)
+  and `ui_page.py` scaffolder. Design: [ui-foundations-001](design/ui-foundations-001/README.md).
+- Checks by the writer: `make check`, paired 360 and 1440 screenshots. Independent review: three
+  rounds; the last found every point resolved except the disabled-controls regression above. 100
+  routes compared at two widths, keyboard focus after summary cards, phone app bar titles,
+  contrast of every enabled button on 101 seeded records in light and dark.
+- Open: cross-domain rules still in `shell-layout.css`, `reference-layout.css` and
+  `collection-layout.css`, moved wave by wave (contract follow-up); release class `best-effort`
+  proposed, owner to confirm.
+
+## 2026-12-20 — Dependency refresh (`fix/deps-2026-12c`)
+
+- Node build image 24.24.0, mypy 2.5.0 (six strict typing fixes, no behaviour change),
+  `actions/attest-build-provenance` v4.2.2, Gradle wrapper 9.9.4 (checksum matches the published
+  one), mobile TypeScript 6.0.3; nginx stays on stable 1.30.9 with mainline 1.31.x ignored. After
+  merge Dependabot #293-#296 and #298 are superseded; #263 stays open.
+- Checks by the writer: `make check`, `make test-dependabot-policy`, `make mobile-sync`, mobile
+  `tsc`; mypy version confirmed inside the rebuilt quality image. Independent review: PASS.
+
+## 2026-12-20 — Two canonical FULL gates at once (`VERIFY-PARALLEL-001`)
+
+- The machine-wide FULL lock only protected capacity (CPU, shared BuildKit, Docker address pools):
+  FULL runs share no fixed name, port or volume. It is now a counted pool, `FLORABASE_FULL_SLOTS`
+  (default 2, range 1-4), shared by canonical FULL, UAT instance `up`/`seed`/`reset` and DEV Golden.
+  The UAT instance and DEV Golden smokes, and checkouts older than this change, take every slot.
+  `FULL_WAIT=1` queues instead of refusing. The release tooling cache lock, the one host path two
+  FULLs share, now waits instead of failing; the new scheduling variables never change stage evidence.
+  Independent review: PASS WITH FIXES, all fixed (blocking release tooling lock, evidence digests,
+  no lock probing, live holders only, handles closed on error).
+- Checks: `scripts/test-workflow-resources.py` (10 new tests), `scripts/test-stage-evidence.py`, the FULL lock tests in
+  `scripts/test-feature-workflow.py` (one new), `scripts/test-agent-workflow.py -k machine_lock`,
+  Ruff and strict mypy on `workflow_resources.py`, `check-features.py`.
+- Open: a real two-FULL run on the workstation; no address-pool preflight (each FULL holds at most one
+  disposable network at a time, and the existing Docker error already points to `make workflow-resources`).
+
 ## 2026-12-19 — Batch beta.15 B (`ci/batch-beta15-b`)
 
 - Integrated three sources on `origin/main` `ac337cf4`, in merge order: the app and server

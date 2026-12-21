@@ -50,6 +50,7 @@ export function ScheduleNavigation({
           <h2>{monthLabel(state.month)}</h2>
           <div className="actions">
             <button
+              type="button"
               className="button--secondary"
               disabled={
                 month ? state.month === "0001-01" : selected <= "0001-01-07"
@@ -63,6 +64,7 @@ export function ScheduleNavigation({
               })}
             </button>
             <button
+              type="button"
               className="button--secondary"
               onClick={() => {
                 choose(today);
@@ -71,6 +73,7 @@ export function ScheduleNavigation({
               {t("scheduleNavigation.today")}
             </button>
             <button
+              type="button"
               className="button--secondary"
               disabled={
                 month ? state.month === "9999-12" : selected >= "9999-12-24"
@@ -98,6 +101,7 @@ export function ScheduleNavigation({
             </label>
             {!month && state.date && (
               <button
+                type="button"
                 className="button--quiet"
                 onClick={() => {
                   onChange({ ...state, date: "" });
@@ -113,6 +117,7 @@ export function ScheduleNavigation({
           <div className="schedule-date-strip">
             {days.map((date) => (
               <button
+                type="button"
                 className="button--secondary"
                 key={date}
                 aria-label={dayLabel(date)}

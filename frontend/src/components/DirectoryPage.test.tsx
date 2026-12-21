@@ -1,3 +1,4 @@
+import { PageFrame } from "./PageFrame";
 import { AuthContext } from "../auth/context";
 import { acquireTestAuth } from "../test/auth";
 import { useDirectoryPagination } from "./useDirectoryPagination";
@@ -31,7 +32,7 @@ import {
 } from "./directoryPresentation";
 import { useDirectoryView } from "../saved-views/useDirectoryView";
 import { readDirectoryState, savedViewHash } from "../saved-views/state";
-import { BotanicalName, PageHeader } from "./ReferenceUI";
+import { BotanicalName } from "./ReferenceUI";
 import { PrimaryPhotoVisual } from "../photos/PrimaryPhotoVisual";
 import { navigationIcons } from "./navigationIcons";
 import { Icon } from "./Icon";
@@ -55,7 +56,7 @@ function Example() {
   return (
     <DirectoryPage
       titleId="title"
-      header={<PageHeader title="Plants" titleId="title" />}
+      header={<PageFrame title="Plants" titleId="title" />}
       toolbar={
         <>
           <DirectoryViewSwitcher

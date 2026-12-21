@@ -1,3 +1,4 @@
+import { PageFrame } from "../components/PageFrame";
 import { useEffect, useId, useState } from "react";
 
 import { ApiError, isExpectedAuthCancellation, requestJson } from "../auth/api";
@@ -6,11 +7,7 @@ import type { SearchResponse } from "../collection/searchApi";
 import { searchKindLabels } from "../collection/searchApi";
 import { InfoDisclosure } from "../components/ContextualHelp";
 import { DetailEmptyState } from "../components/DetailEmptyState";
-import {
-  BotanicalName,
-  DirectorySearch,
-  PageHeader,
-} from "../components/ReferenceUI";
+import { BotanicalName, DirectorySearch } from "../components/ReferenceUI";
 import type { BotanicalIdentityResponse } from "../botanical-identities/api";
 import { ancestryHref, identityLineageHref } from "./useRecordedLineage";
 import "../maps/maps.css";
@@ -176,7 +173,7 @@ export function LineageHome() {
       className="ancestry-explorer lineage-home"
       aria-labelledby={titleId}
     >
-      <PageHeader
+      <PageFrame
         eyebrow={t("lineageHome.explore")}
         title={t("lineageHome.lineage")}
         titleId={titleId}

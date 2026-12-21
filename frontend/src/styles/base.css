@@ -1,0 +1,110 @@
+@layer base {
+  :root {
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+    /* The 320px floor is the window width; a classic vertical scrollbar takes its width
+     from the layout viewport (100vw - 100%), so the floor subtracts it instead of
+     forcing a page-wide horizontal scroll at exactly 320px (QA P2). */
+    min-width: calc(320px - (100vw - 100%));
+    min-height: 100vh;
+  }
+  /* The page frame: the app root, or a standalone page's own main (onboarding, labs). */
+  :where(.app-root, main:not(.app-root main)) {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 2rem;
+  }
+
+  h1 {
+    margin: 0;
+    font: var(--type-h1);
+    letter-spacing: var(--tracking-heading);
+  }
+  h2,
+  h3 {
+    margin-top: 0;
+  }
+  h2 {
+    font: var(--type-h2);
+    letter-spacing: var(--tracking-heading);
+  }
+
+  label {
+    font-weight: 700;
+  }
+  input,
+  select,
+  textarea {
+    width: 100%;
+    padding: 0.8rem 0.9rem;
+    color: inherit;
+    font: inherit;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-small);
+  }
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  button:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+  button {
+    padding: 0.75rem 1rem;
+    color: var(--text);
+    font: inherit;
+    font-weight: 700;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-small);
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: wait;
+    opacity: 0.65;
+  }
+
+  /* Safe base and shell vocabulary; legacy page layouts are intentionally retained. */
+  :root {
+    font: var(--type-body);
+    font-size: 16px;
+    color: var(--text);
+    background: var(--background);
+  }
+  body {
+    font: var(--type-body);
+  }
+  button,
+  input,
+  select,
+  textarea {
+    font-family: var(--font-ui);
+  }
+  :where(
+    a,
+    button,
+    input,
+    select,
+    textarea,
+    summary,
+    [tabindex]
+  ):focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  /* Headings focused by navigation (tabindex="-1") show the ring only after keyboard use; see
+   focusModality.ts. Without that signal they keep focus for screen readers but draw nothing. */
+  :root:not([data-input="keyboard"]) :is(h1, h2, h3, h4)[tabindex="-1"]:focus {
+    outline: none;
+  }
+}

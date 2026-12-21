@@ -9,10 +9,14 @@ import {
 import { useAuth } from "../auth/context";
 import { ActionLink } from "../components/Action";
 import { FormActions } from "../components/ReferenceUI";
-import { ActivityPage } from "../components/ActivityPage";
+import { PageFrame } from "../components/PageFrame";
 import { ActivityChoices } from "../events/ActivityFilters";
 import { selectionLabel } from "../events/filterSelection";
-import { ActivityPageHeader } from "../events/ActivityPageHeader";
+import { ActivityTools } from "../events/ActivityTools";
+import {
+  activityEyebrow,
+  activityPageTitles,
+} from "../events/activityPageMeta";
 import "../events/activity.css";
 import { ScheduleNavigation } from "./ScheduleNavigation";
 import { ScheduleCalendar } from "./ScheduleCalendar";
@@ -827,14 +831,15 @@ export function ScheduleScreen() {
       : t("scheduleScreen.later");
   }
   return (
-    <ActivityPage
+    <PageFrame
       className="schedule-workspace activity-page"
       titleId="schedule-title"
-      header={
-        <ActivityPageHeader
+      eyebrow={activityEyebrow}
+      title={activityPageTitles.Schedule}
+      description={t("scheduleScreen.futureWorkPlannedForYour")}
+      tools={
+        <ActivityTools
           name="Schedule"
-          titleId="schedule-title"
-          subtitle={t("scheduleScreen.futureWorkPlannedForYour")}
           query={state.q}
           onSearch={(q) => {
             update({ ...state, q }, true);
@@ -853,7 +858,7 @@ export function ScheduleScreen() {
             owner && (
               <button
                 type="button"
-                className="schedule-create"
+                className="schedule-create button--primary"
                 aria-label={t("scheduleScreen.scheduleActivity")}
                 onClick={() => {
                   setDialog({
@@ -968,194 +973,185 @@ export function ScheduleScreen() {
               update({ ...state, target_kind, target_id: "" });
             }}
           />
-        </ActivityPageHeader>
+        </ActivityTools>
       }
-      chronology={
+    >
+      <ScheduleNavigation
+        state={state}
+        today={projectionDay}
+        switcher={viewSwitcher}
+        onChange={update}
+      />
+      {page && page.overdue_count > 0 && (
+        <p className="schedule-attention">
+          <a
+            href={scheduleHash({
+              ...state,
+              view: "list",
+              date: "",
+              status: ["planned"],
+              window: "overdue",
+            })}
+          >
+            {t("scheduleScreen.plannedOverdueActivitiesInThe", {
+              count: page.overdue_count,
+            })}
+          </a>
+        </p>
+      )}
+      {state.view === "list" && page && (
+        <p role="status" className="sr-only">
+          {t("scheduleScreen.matchingActivities", {
+            count: page.total,
+          })}
+          {state.date
+            ? ` ${t("scheduleScreen.onDate", { date: state.date })}`
+            : ""}{" "}
+          {t("scheduleScreen.countsBelowReferToThis")}
+        </p>
+      )}
+      {state.view === "list" && page && (
+        <h2>{t("scheduleScreen.activities", { count: page.total })}</h2>
+      )}
+      {notice && <p role="status">{notice}</p>}
+      {state.view === "calendar" ? (
+        <ScheduleCalendar
+          key={state.month}
+          state={state}
+          navigation={<></>}
+          page={page ?? null}
+          error={loadError}
+          today={projectionDay}
+          owner={owner}
+          onChange={update}
+          onRetry={() => {
+            setAttempt((a) => a + 1);
+          }}
+          onAction={open}
+          onCreate={(due) => {
+            setError("");
+            setDialog({ action: "create", item: null, target: null, due });
+          }}
+        />
+      ) : loadError ? (
+        <div role="alert">
+          <p>{t("scheduleScreen.florabaseCouldNotLoadSchedule")}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setAttempt((a) => a + 1);
+            }}
+          >
+            {t("scheduleScreen.retrySchedule")}
+          </button>
+        </div>
+      ) : !page ? (
+        <p role="status">{t("scheduleScreen.loadingScheduledActivities")}</p>
+      ) : (
         <>
-          <ScheduleNavigation
-            state={state}
-            today={projectionDay}
-            switcher={viewSwitcher}
-            onChange={update}
-          />
-          {page && page.overdue_count > 0 && (
-            <p className="schedule-attention">
-              <a
-                href={scheduleHash({
-                  ...state,
-                  view: "list",
-                  date: "",
-                  status: ["planned"],
-                  window: "overdue",
-                })}
+          {!page.items.length && (
+            <EmptyScheduleList state={state} onExpire={expire} />
+          )}
+          {groups.map((heading) => {
+            const items = page.items.filter((item) => group(item) === heading);
+            return items.length ? (
+              <section
+                className={`schedule-group schedule-group--${heading.toLowerCase().replace(/\s+/g, "-")}`}
+                key={heading}
+                aria-label={heading}
               >
-                {t("scheduleScreen.plannedOverdueActivitiesInThe", {
-                  count: page.overdue_count,
-                })}
-              </a>
-            </p>
-          )}
-          {state.view === "list" && page && (
-            <p role="status" className="sr-only">
-              {t("scheduleScreen.matchingActivities", {
-                count: page.total,
-              })}
-              {state.date
-                ? ` ${t("scheduleScreen.onDate", { date: state.date })}`
-                : ""}{" "}
-              {t("scheduleScreen.countsBelowReferToThis")}
-            </p>
-          )}
-          {state.view === "list" && page && (
-            <h2>{t("scheduleScreen.activities", { count: page.total })}</h2>
-          )}
-          {notice && <p role="status">{notice}</p>}
-          {state.view === "calendar" ? (
-            <ScheduleCalendar
-              key={state.month}
-              state={state}
-              navigation={<></>}
-              page={page ?? null}
-              error={loadError}
-              today={projectionDay}
-              owner={owner}
-              onChange={update}
-              onRetry={() => {
-                setAttempt((a) => a + 1);
-              }}
-              onAction={open}
-              onCreate={(due) => {
-                setError("");
-                setDialog({ action: "create", item: null, target: null, due });
-              }}
-            />
-          ) : loadError ? (
-            <div role="alert">
-              <p>{t("scheduleScreen.florabaseCouldNotLoadSchedule")}</p>
-              <button
-                onClick={() => {
-                  setAttempt((a) => a + 1);
-                }}
-              >
-                {t("scheduleScreen.retrySchedule")}
-              </button>
-            </div>
-          ) : !page ? (
-            <p role="status">
-              {t("scheduleScreen.loadingScheduledActivities")}
-            </p>
-          ) : (
-            <>
-              {!page.items.length && (
-                <EmptyScheduleList state={state} onExpire={expire} />
-              )}
-              {groups.map((heading) => {
-                const items = page.items.filter(
-                  (item) => group(item) === heading,
-                );
-                return items.length ? (
-                  <section
-                    className={`schedule-group schedule-group--${heading.toLowerCase().replace(/\s+/g, "-")}`}
-                    key={heading}
-                    aria-label={heading}
-                  >
-                    <div className="schedule-group__header">
-                      <h2>{heading}</h2>
-                      <span className="schedule-group__count">
-                        {t("scheduleScreen.countActivitiesCount", {
-                          count: items.length,
-                        })}
-                      </span>
-                      {heading === "Overdue" && (
-                        <span className="schedule-group__note">
-                          {t("scheduleScreen.plannedNotRecordedAsDone")}
-                        </span>
-                      )}
-                    </div>
-                    <ol className="schedule-list">
-                      {items.map((item) => (
-                        <li key={item.id}>
-                          <ScheduleActivityRow
-                            item={item}
-                            owner={owner}
-                            onAction={open}
-                            today={projectionDay}
-                          />
-                        </li>
-                      ))}
-                    </ol>
-                  </section>
-                ) : null;
-              })}
-              {page.items.length > 0 && page.total > 50 && (
-                <nav
-                  className="button-row"
-                  aria-label={t("scheduleScreen.schedulePages")}
-                >
-                  <button
-                    disabled={!offset}
-                    onClick={() => {
-                      setOffset((o) => Math.max(0, o - 50));
-                    }}
-                  >
-                    {t("scheduleScreen.previous")}
-                  </button>
-                  <span>
-                    {t("scheduleScreen.page", {
-                      value: String(Math.floor(offset / 50) + 1),
+                <div className="schedule-group__header">
+                  <h2>{heading}</h2>
+                  <span className="schedule-group__count">
+                    {t("scheduleScreen.countActivitiesCount", {
+                      count: items.length,
                     })}
                   </span>
-                  <button
-                    disabled={offset + 50 >= page.total}
-                    onClick={() => {
-                      setOffset((o) => o + 50);
-                    }}
-                  >
-                    {t("scheduleScreen.next")}
-                  </button>
-                </nav>
-              )}
-            </>
-          )}
-          {dialog && (
-            <ActivityDialog
-              key={`${dialog.action}:${dialog.item?.id ?? "new"}:${String(dialog.item?.version ?? 0)}`}
-              dialog={dialog}
-              busy={busy}
-              error={error}
-              onClose={close}
-              onReload={() => {
-                void reload();
-              }}
-              onSave={(payload) => {
-                if (!csrf) return;
-                void save(() =>
-                  writeActivity(
-                    dialog.item?.id ?? null,
-                    payload,
-                    csrf,
-                    capability,
-                  ),
-                );
-              }}
-              onTransition={(event) => {
-                if (dialog.item && csrf) {
-                  const item = dialog.item;
-                  void save(() =>
-                    transitionActivity(
-                      item,
-                      dialog.action === "cancel" ? "cancel" : "complete",
-                      csrf,
-                      capability,
-                      event,
-                    ),
-                  );
-                }
-              }}
-            />
+                  {heading === "Overdue" && (
+                    <span className="schedule-group__note">
+                      {t("scheduleScreen.plannedNotRecordedAsDone")}
+                    </span>
+                  )}
+                </div>
+                <ol className="schedule-list">
+                  {items.map((item) => (
+                    <li key={item.id}>
+                      <ScheduleActivityRow
+                        item={item}
+                        owner={owner}
+                        onAction={open}
+                        today={projectionDay}
+                      />
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            ) : null;
+          })}
+          {page.items.length > 0 && page.total > 50 && (
+            <nav
+              className="button-row"
+              aria-label={t("scheduleScreen.schedulePages")}
+            >
+              <button
+                type="button"
+                disabled={!offset}
+                onClick={() => {
+                  setOffset((o) => Math.max(0, o - 50));
+                }}
+              >
+                {t("scheduleScreen.previous")}
+              </button>
+              <span>
+                {t("scheduleScreen.page", {
+                  value: String(Math.floor(offset / 50) + 1),
+                })}
+              </span>
+              <button
+                type="button"
+                disabled={offset + 50 >= page.total}
+                onClick={() => {
+                  setOffset((o) => o + 50);
+                }}
+              >
+                {t("scheduleScreen.next")}
+              </button>
+            </nav>
           )}
         </>
-      }
-    />
+      )}
+      {dialog && (
+        <ActivityDialog
+          key={`${dialog.action}:${dialog.item?.id ?? "new"}:${String(dialog.item?.version ?? 0)}`}
+          dialog={dialog}
+          busy={busy}
+          error={error}
+          onClose={close}
+          onReload={() => {
+            void reload();
+          }}
+          onSave={(payload) => {
+            if (!csrf) return;
+            void save(() =>
+              writeActivity(dialog.item?.id ?? null, payload, csrf, capability),
+            );
+          }}
+          onTransition={(event) => {
+            if (dialog.item && csrf) {
+              const item = dialog.item;
+              void save(() =>
+                transitionActivity(
+                  item,
+                  dialog.action === "cancel" ? "cancel" : "complete",
+                  csrf,
+                  capability,
+                  event,
+                ),
+              );
+            }
+          }}
+        />
+      )}
+    </PageFrame>
   );
 }

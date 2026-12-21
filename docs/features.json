@@ -3799,6 +3799,24 @@
       "status": "implemented"
     },
     {
+      "id": "UI-FOUNDATIONS-001",
+      "category": "ui",
+      "description": "UI foundations wave 1 (beta.15): explicit CSS cascade layers with ownership guard and lowered stylelint baseline, one PageFrame for all non-record pages, one RecordFrame + RecordTabs with invariant header height across tabs, explicit button--primary and neutral bare buttons, unified BotanicalName variants, consistent WorkspaceHome card anatomy, Today type tokens, rewritten UI contract, and updated ui-page scaffolder; no migration or API change",
+      "acceptance_criteria": [
+        "Every project stylesheet lives inside an explicit `@layer` declared once in `frontend/src/styles/layers.css` as the first import of every entry point, enforced by `cssTokens.test.ts` including folder-level layer ownership; `styles.css` is split into `base.css`, `primitives.css`, `utilities.css`, `shell-layout.css`, `reference-layout.css`, and `collection-layout.css` (the two `legacy-*` files were renamed without moving cross-domain rules, which remain in those three `@layer components` files for Wave 2/3 follow-up); stylelint baseline is tightened to print-only rules (154 to 11)",
+        "`PageFrame` replaces `PageHeader`, `WorkspaceIntro`, `ActivityPageHeader`, `GeographyHeader`, `Page`, and `ActivityPage`; workspace eyebrows come from route context (no hardcoded Collection reference default); mobile clips only PageFrame `<h1>` without a lone '+' row and never mounts a directory `<h1>` during record loading/missing/error states",
+        "`RecordFrame` replaces `RecordHeader`, `DetailHeader`, `DetailPage`, and `DetailTabs` across all record types plus `ParentPickerFlow`; the header keeps an invariant height across tabs with `RecordStats` on Overview only, tabs stay above the fold at 360x800, quick QR and Actions menu with Delete last remain, and KPI-NO-REMOUNT-001 tests stay green unmodified",
+        "Bare `<button>` and `.button-link` are neutral; `.button--primary` and `:where([type=submit])` own primary fill; all typeless buttons have explicit `type`; `BotanicalName` unifies inline, title, and label variants; WorkspaceHome cards share one anatomy with grounded counts where already fetched; Today uses only `--type-*` tokens including `--type-data` and `--type-data-small`",
+        "`docs/develop/ui-contract.md` reflects the shipped tokens, layers, frames, tabs, and 'use this, not that' table; `scripts/ui_page.py` and its tests generate `PageFrame` and `RecordFrame`",
+        "`make check`, `git diff --check origin/main HEAD`, touched tests, and paired 360x800 and 1440x900 light/dark screenshots pass; canonical FULL verification and operator delivery remain pending"
+      ],
+      "dependencies": [
+        "UI-GUARDRAILS-001"
+      ],
+      "priority": "P2",
+      "status": "implemented"
+    },
+    {
       "id": "PROD-FIX-001",
       "category": "ux",
       "description": "Quick fixes from production use on beta.13 (2026-12-12 feedback P1-P6): provenance sites entered in degrees/minutes/seconds save, the taxonomy review and Confirm stay in view, the Species distribution map survives closed GBIF connections and stays inside one world, New supplier shows only its form, an unknown seed lot date takes the Order date by default, and the identity cover dialog is clearer; no migration",
@@ -4202,6 +4220,23 @@
         "WF-SCOPE-001"
       ],
       "priority": "P1",
+      "status": "implemented"
+    },
+    {
+      "id": "VERIFY-PARALLEL-001",
+      "category": "infrastructure",
+      "description": "Replace the single machine-wide canonical FULL lock with counted heavy capacity slots so two FULL gates (or a FULL and a UAT instance build) can run at once, with optional queueing",
+      "acceptance_criteria": [
+        "scripts/workflow_resources.py provides full_capacity: holders take verification-full.lock shared and one verification-full.slot-<i>.lock exclusive, FLORABASE_FULL_SLOTS sets 1-4 slots (default 2, invalid values refused) and FLORABASE_FULL_SLOTS=1 keeps one heavy job at a time",
+        "Canonical FULL, UAT instance up/seed/reset and DEV Golden take one slot; the UAT instance and DEV Golden smokes and any older checkout holding machine_lock('verification-full') exclude every slot",
+        "A refusal lists every holder and names FULL_WAIT=1, which makes the caller poll for a free slot; the kernel releases slots on any exit including SIGKILL",
+        "Two gates reaching release tooling preparation together queue on its per-user cache lock instead of failing, and FULL_WAIT, FLORABASE_FULL_SLOTS and FLORABASE_LOCK_DIR never change stage evidence digests",
+        "scripts/test-workflow-resources.py and scripts/test-feature-workflow.py cover two admitted holders, a refused third, legacy exclusion, waiting, SIGKILL release and invalid slot counts; docs/develop/workflow/worktrees-and-agents.md, review-and-uat.md and dev-golden.md describe the slots"
+      ],
+      "dependencies": [
+        "VERIFY-SPEED-001"
+      ],
+      "priority": "P2",
       "status": "implemented"
     },
     {

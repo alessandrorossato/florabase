@@ -1,5 +1,5 @@
-import { PageHeader } from "../components/ReferenceUI";
-import { Page } from "../components/WorkspaceUI";
+import { PageFrame } from "../components/PageFrame";
+
 import { workspaces } from "../shell/navigation";
 import { sectionDescriptions } from "../shell/sectionDescriptions";
 import { useReleaseDocs } from "./releaseDocs";
@@ -12,8 +12,11 @@ const t = getT(settingsCatalog);
 export function HelpScreen() {
   const { blobBase, tag } = useReleaseDocs();
   return (
-    <Page className="settings-workspace" titleId="help-heading">
-      <PageHeader
+    <section
+      className="workspace ui-page settings-workspace"
+      aria-labelledby="help-heading"
+    >
+      <PageFrame
         title={t("helpScreen.help")}
         titleId="help-heading"
         eyebrow={t("helpScreen.settings")}
@@ -77,6 +80,6 @@ export function HelpScreen() {
           </section>
         ))}
       </div>
-    </Page>
+    </section>
   );
 }

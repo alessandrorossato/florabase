@@ -1,8 +1,8 @@
+import { PageFrame } from "../components/PageFrame";
 import { useEffect, useMemo, useState } from "react";
 
 import { ActionButton } from "../components/Action";
-import { PageHeader } from "../components/ReferenceUI";
-import { Page } from "../components/WorkspaceUI";
+
 import { PROJECT_URL, useReleaseDocs } from "./releaseDocs";
 import { WHATS_NEW_RELEASES } from "../whats-new/releases";
 import {
@@ -62,8 +62,11 @@ export function AboutScreen() {
   );
 
   return (
-    <Page className="settings-workspace" titleId="about-heading">
-      <PageHeader
+    <section
+      className="workspace ui-page settings-workspace"
+      aria-labelledby="about-heading"
+    >
+      <PageFrame
         title={t("aboutScreen.about")}
         titleId="about-heading"
         eyebrow={t("aboutScreen.settings")}
@@ -175,6 +178,6 @@ export function AboutScreen() {
           }}
         />
       )}
-    </Page>
+    </section>
   );
 }

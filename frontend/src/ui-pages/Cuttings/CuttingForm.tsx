@@ -1,13 +1,10 @@
+import { PageFrame } from "../../components/PageFrame";
 import { useId, useState, type ReactNode, type SyntheticEvent } from "react";
 import type { components } from "../../api/schema";
 import type { BotanicalIdentityResponse } from "../../botanical-identities/api";
 import { botanicalIdentityChoice } from "../../botanical-identities/names";
-import {
-  FormActions,
-  FormSection,
-  PageHeader,
-} from "../../components/ReferenceUI";
-import { ErrorState, LoadingState, Page } from "../../components/WorkspaceUI";
+import { FormActions, FormSection } from "../../components/ReferenceUI";
+import { ErrorState, LoadingState } from "../../components/WorkspaceUI";
 import { useUnsavedChangesGuard } from "../../components/useUnsavedChangesGuard";
 import {
   closeCollectionPage,
@@ -904,8 +901,11 @@ export function CuttingForm({
     }
   }
   return (
-    <Page titleId="cuttings-create-title">
-      <PageHeader
+    <section
+      aria-labelledby="cuttings-create-title"
+      className="workspace ui-page"
+    >
+      <PageFrame
         titleId="cuttings-create-title"
         title={
           sourceId
@@ -1014,6 +1014,6 @@ export function CuttingForm({
         </FormActions>
       </form>
       {unsavedGuard.dialog}
-    </Page>
+    </section>
   );
 }

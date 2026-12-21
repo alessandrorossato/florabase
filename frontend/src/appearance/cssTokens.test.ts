@@ -305,3 +305,207 @@ test("field capture secondary text and derived status tokens meet WCAG 4.5:1 con
     ).toBeGreaterThanOrEqual(4.5);
   }
 });
+
+const AUTHORIZED_LAYER_ORDER =
+  "@layer vendor, tokens, base, primitives, components, features, utilities;";
+const ALLOWED_PROJECT_LAYERS = new Set([
+  "tokens",
+  "base",
+  "primitives",
+  "components",
+  "features",
+  "utilities",
+]);
+const SHARED_CSS_ROOTS = new Set([
+  "styles",
+  "components",
+  "shell",
+  "pwa",
+  "timeline",
+  "whats-new",
+]);
+const FEATURE_ALLOWED_LAYERS = new Set(["features", "utilities"]);
+
+function checkCssLayerViolations(filePath: string, source: string): string[] {
+  const cleaned = stripCssComments(source);
+  const violations: string[] = [];
+  const topDir = filePath.replace(/^src\//, "").split("/")[0] ?? "";
+  const isShared = SHARED_CSS_ROOTS.has(topDir);
+  let i = 0;
+  const n = cleaned.length;
+
+  while (i < n) {
+    while (i < n && /\s/.test(cleaned[i])) i += 1;
+    if (i >= n) break;
+
+    if (cleaned.startsWith("@layer", i)) {
+      const semi = cleaned.indexOf(";", i);
+      const brace = cleaned.indexOf("{", i);
+      if (semi !== -1 && (brace === -1 || semi < brace)) {
+        violations.push(
+          `${filePath}:${String(lineNumberAt(cleaned, i))}: re-declares @layer order`,
+        );
+        i = semi + 1;
+        continue;
+      }
+      if (brace === -1) {
+        violations.push(
+          `${filePath}:${String(lineNumberAt(cleaned, i))}: malformed @layer block`,
+        );
+        break;
+      }
+      const layerName = cleaned.slice(i + "@layer".length, brace).trim();
+      if (!ALLOWED_PROJECT_LAYERS.has(layerName)) {
+        violations.push(
+          `${filePath}:${String(lineNumberAt(cleaned, i))}: unknown or disallowed layer "${layerName}"`,
+        );
+      } else if (isShared && layerName === "features") {
+        violations.push(
+          `${filePath}:${String(lineNumberAt(cleaned, i))}: shared stylesheet may not use @layer features`,
+        );
+      } else if (!isShared && !FEATURE_ALLOWED_LAYERS.has(layerName)) {
+        violations.push(
+          `${filePath}:${String(lineNumberAt(cleaned, i))}: feature stylesheet may only use @layer features or utilities (found "${layerName}")`,
+        );
+      }
+      // Advance to matching closing brace
+      let depth = 1;
+      i = brace + 1;
+      while (i < n && depth > 0) {
+        if (cleaned[i] === "{") depth += 1;
+        else if (cleaned[i] === "}") depth -= 1;
+        i += 1;
+      }
+      continue;
+    }
+
+    // Named @page rules do not participate in selector cascade and may stay top-level.
+    if (cleaned.startsWith("@page", i)) {
+      const brace = cleaned.indexOf("{", i);
+      if (brace === -1) break;
+      let depth = 1;
+      i = brace + 1;
+      while (i < n && depth > 0) {
+        if (cleaned[i] === "{") depth += 1;
+        else if (cleaned[i] === "}") depth -= 1;
+        i += 1;
+      }
+      continue;
+    }
+
+    // Anything else at top-level is an unlayered rule or statement.
+    const snippet = cleaned
+      .slice(i, i + 40)
+      .replace(/\s+/g, " ")
+      .trim();
+    violations.push(
+      `${filePath}:${String(lineNumberAt(cleaned, i))}: unlayered CSS "${snippet}"`,
+    );
+    const nextBrace = cleaned.indexOf("{", i);
+    const nextSemi = cleaned.indexOf(";", i);
+    if (nextSemi !== -1 && (nextBrace === -1 || nextSemi < nextBrace)) {
+      i = nextSemi + 1;
+    } else if (nextBrace !== -1) {
+      let depth = 1;
+      i = nextBrace + 1;
+      while (i < n && depth > 0) {
+        if (cleaned[i] === "{") depth += 1;
+        else if (cleaned[i] === "}") depth -= 1;
+        i += 1;
+      }
+    } else {
+      break;
+    }
+  }
+
+  return violations;
+}
+
+test("every project stylesheet is wrapped in a declared cascade layer and layers.css is imported first", () => {
+  const layersCss = stripCssComments(
+    readFileSync("src/styles/layers.css", "utf8"),
+  ).trim();
+  expect(layersCss).toBe(AUTHORIZED_LAYER_ORDER);
+  const vendorCss = stripCssComments(
+    readFileSync("src/styles/vendor.css", "utf8"),
+  ).trim();
+  expect(vendorCss).toBe('@import "leaflet/dist/leaflet.css" layer(vendor);');
+
+  const entryMounts: [string, string][] = [
+    ["src/main.tsx", "./styles/layers.css"],
+    ["src/ui-lab/mount.tsx", "../styles/layers.css"],
+    ["src/ui-pages/ScheduleUxPrototype/mount.tsx", "../../styles/layers.css"],
+  ];
+  for (const [mountPath, expectedImport] of entryMounts) {
+    const source = readFileSync(mountPath, "utf8");
+    const firstImport = /^\s*import\s+["']([^"']+)["'];/m.exec(source);
+    const firstAnyImport = /^\s*import\b[^\n]+/m.exec(source);
+    expect(firstImport?.[1], `${mountPath} must import layers.css first`).toBe(
+      expectedImport,
+    );
+    expect(
+      firstAnyImport?.[0]?.trim(),
+      `${mountPath} must import layers.css before App and every other module`,
+    ).toBe(`import "${expectedImport}";`);
+    expect(source).not.toContain("leaflet/dist/leaflet.css");
+  }
+
+  const cssFiles = walkSourceFiles(SRC_ROOT).filter((filePath) => {
+    const normalized = filePath.split(path.sep).join("/");
+    return (
+      filePath.endsWith(".css") &&
+      normalized !== "src/styles/layers.css" &&
+      normalized !== "src/styles/vendor.css"
+    );
+  });
+  expect(cssFiles.length).toBeGreaterThan(80);
+  const violations: string[] = [];
+  for (const filePath of cssFiles) {
+    violations.push(
+      ...checkCssLayerViolations(filePath, readFileSync(filePath, "utf8")),
+    );
+  }
+  expect(violations).toEqual([]);
+});
+
+test("CSS layer guard catches unlayered rules, re-declared layer order, unknown layers, and ownership violations", () => {
+  expect(
+    checkCssLayerViolations(
+      "src/components/sample.css",
+      "@layer components { .ok { color: inherit; } }",
+    ),
+  ).toEqual([]);
+  expect(
+    checkCssLayerViolations(
+      "src/plants/sample.css",
+      "@layer features { .ok { color: inherit; } } @layer utilities { .u { display: none; } }",
+    ),
+  ).toEqual([]);
+  expect(
+    checkCssLayerViolations(
+      "src/components/bad.css",
+      "@layer features { .x { margin: 0; } }",
+    ),
+  ).toHaveLength(1);
+  expect(
+    checkCssLayerViolations(
+      "src/plants/bad.css",
+      "@layer components { .x { margin: 0; } }",
+    ),
+  ).toHaveLength(1);
+  expect(
+    checkCssLayerViolations("src/components/bad.css", "body { margin: 0; }"),
+  ).toHaveLength(1);
+  expect(
+    checkCssLayerViolations(
+      "src/components/order.css",
+      "@layer base, components;",
+    ),
+  ).toHaveLength(1);
+  expect(
+    checkCssLayerViolations(
+      "src/components/unknown.css",
+      "@layer bogus { .x { margin: 0; } }",
+    ),
+  ).toHaveLength(1);
+});

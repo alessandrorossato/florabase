@@ -63,7 +63,10 @@
   "workspaceHome.unitActiveSowings": "{count, plural, one {active sowing} other {active sowings}}",
   "workspaceHome.unitDueToday": "due today",
   "workspaceHome.unitInCurrentMaterial": "in current material",
+  "workspaceHome.unitOrders": "{count, plural, one {recorded order} other {recorded orders}}",
+  "workspaceHome.unitOriginSites": "{count, plural, one {recorded site} other {recorded sites}}",
   "workspaceHome.unitRecordedEntries": "{count, plural, one {recorded Journal entry} other {recorded Journal entries}}",
+  "workspaceHome.unitSuppliers": "{count, plural, one {supplier} other {suppliers}}",
   "workspaceHome.withAConfirmedWfoLink": "{identities_with_wfo} with a confirmed WFO link",
   "workspaceHome.withoutAGerminationCount": "{plural} without a germination count",
   "workspaceHome.withoutAnOrderLink": "{t} without an Order link"

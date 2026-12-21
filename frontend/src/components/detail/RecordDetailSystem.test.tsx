@@ -21,7 +21,7 @@ import {
   LineageChain,
   NotRecordedInline,
   PhotosDropZone,
-  RecordHeader,
+  RecordFrame,
   RecordTable,
   RecordTabs,
   replaceTabInHash,
@@ -33,14 +33,14 @@ describe("UI-POLISH-008 shared record detail components", () => {
   afterEach(() => {
     cleanup();
   });
-  it("renders RecordHeader with single h1, primary action, Actions menu with Delete last after separator, and collapsed mode", async () => {
+  it("renders RecordFrame with single h1, primary action, Actions menu with Delete last after separator, and showStats={false} mode", async () => {
     const user = userEvent.setup();
     const onPrimary = vi.fn();
     const onMove = vi.fn();
     const onDelete = vi.fn();
 
     const { rerender } = render(
-      <RecordHeader
+      <RecordFrame
         breadcrumbs={[
           { label: "Collection", href: "#/collection" },
           { label: "Seeds", href: "#/seeds" },
@@ -94,14 +94,14 @@ describe("UI-POLISH-008 shared record detail components", () => {
 
     // Collapsed mode hides stats & Add photo while keeping h1 + primary action
     rerender(
-      <RecordHeader
+      <RecordFrame
         kindLabel="Seed lot"
         title="Lot #24"
         scientificName="Achillea millefolium"
         onAddPhoto={vi.fn()}
         primaryAction={<button type="button">Start sowing</button>}
         stats={[{ id: "qty", label: "seeds left", value: "261" }]}
-        collapsed
+        showStats={false}
       />,
     );
     expect(screen.queryByText("261")).not.toBeInTheDocument();

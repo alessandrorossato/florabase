@@ -2,10 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, isExpectedAuthCancellation } from "../auth/api";
 import { useAuth } from "../auth/context";
 import { StatusBadge } from "../components/WorkspaceUI";
-import { ActivityPage } from "../components/ActivityPage";
+import { PageFrame } from "../components/PageFrame";
 import { ActivityChoices } from "../events/ActivityFilters";
 import { selectionLabel, toggleSelection } from "../events/filterSelection";
-import { ActivityPageHeader } from "../events/ActivityPageHeader";
+import { ActivityTools } from "../events/ActivityTools";
+import {
+  activityEyebrow,
+  activityPageTitles,
+} from "../events/activityPageMeta";
 import { DirectoryResults } from "../components/DirectoryResults";
 import { SavedViews } from "../saved-views/SavedViews";
 import { historyDateLabel, historyOrigin } from "./presentation";
@@ -103,14 +107,15 @@ export function HistoryScreen() {
     reset(next);
   }
   return (
-    <ActivityPage
+    <PageFrame
       className="activity-page"
       titleId="history-title"
-      header={
-        <ActivityPageHeader
+      eyebrow={activityEyebrow}
+      title={activityPageTitles.History}
+      description={t("historyScreen.pastCollectionActivityWithLinks")}
+      tools={
+        <ActivityTools
           name="History"
-          titleId="history-title"
-          subtitle={t("historyScreen.pastCollectionActivityWithLinks")}
           query={filters.q}
           onSearch={(q) => {
             update({ ...filters, q }, true);
@@ -211,89 +216,86 @@ export function HistoryScreen() {
                 : t("historyScreen.leaveEmptyForEveryYear")}
             </span>
           </div>
-        </ActivityPageHeader>
+        </ActivityTools>
       }
-      chronology={
-        <>
-          <HistoryCategoryChips
-            selected={filters.category}
-            onChange={(category) => {
-              update({ ...filters, category });
+    >
+      <HistoryCategoryChips
+        selected={filters.category}
+        onChange={(category) => {
+          update({ ...filters, category });
+        }}
+      />
+      {loading && <p role="status">{t("historyScreen.loadingHistory")}</p>}
+      {error && (
+        <div className="notice notice--error" role="alert">
+          <p>{t("historyScreen.florabaseCouldNotLoadHistory")}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setAttempt((n) => n + 1);
             }}
-          />
-          {loading && <p role="status">{t("historyScreen.loadingHistory")}</p>}
-          {error && (
-            <div className="notice notice--error" role="alert">
-              <p>{t("historyScreen.florabaseCouldNotLoadHistory")}</p>
+          >
+            {t("historyScreen.retry")}
+          </button>
+        </div>
+      )}
+      {!loading && !error && data && (
+        <>
+          <DirectoryResults count={data.items.length} total={data.total} />
+          {!data.items.length ? (
+            <p className="empty-state">
+              {data.total
+                ? t("historyScreen.noEntriesOnThisPage")
+                : t("historyScreen.noRecordedActivityMatchesThese")}
+            </p>
+          ) : (
+            <ol className="history-list">
+              <li className="history-columns" aria-hidden="true">
+                <span>{t("historyScreen.when")}</span>
+                <span>{t("historyScreen.factType")}</span>
+                <span>{t("historyScreen.whatHappened")}</span>
+                <span>{t("historyScreen.record")}</span>
+                <span>{t("historyScreen.related")}</span>
+                <span>{t("historyScreen.state")}</span>
+              </li>
+              {data.items.map((entry) => (
+                <HistoryRow key={entry.key} entry={entry} />
+              ))}
+            </ol>
+          )}
+          {(offset > 0 || offset + data.items.length < data.total) && (
+            <nav
+              className="actions history-pagination"
+              aria-label={t("historyScreen.historyPages")}
+            >
               <button
                 type="button"
+                disabled={offset === 0}
                 onClick={() => {
-                  setAttempt((n) => n + 1);
+                  setOffset(Math.max(0, offset - data.limit));
                 }}
               >
-                {t("historyScreen.retry")}
+                {t("historyScreen.previousPage")}
               </button>
-            </div>
-          )}
-          {!loading && !error && data && (
-            <>
-              <DirectoryResults count={data.items.length} total={data.total} />
-              {!data.items.length ? (
-                <p className="empty-state">
-                  {data.total
-                    ? t("historyScreen.noEntriesOnThisPage")
-                    : t("historyScreen.noRecordedActivityMatchesThese")}
-                </p>
-              ) : (
-                <ol className="history-list">
-                  <li className="history-columns" aria-hidden="true">
-                    <span>{t("historyScreen.when")}</span>
-                    <span>{t("historyScreen.factType")}</span>
-                    <span>{t("historyScreen.whatHappened")}</span>
-                    <span>{t("historyScreen.record")}</span>
-                    <span>{t("historyScreen.related")}</span>
-                    <span>{t("historyScreen.state")}</span>
-                  </li>
-                  {data.items.map((entry) => (
-                    <HistoryRow key={entry.key} entry={entry} />
-                  ))}
-                </ol>
-              )}
-              {(offset > 0 || offset + data.items.length < data.total) && (
-                <nav
-                  className="actions history-pagination"
-                  aria-label={t("historyScreen.historyPages")}
-                >
-                  <button
-                    type="button"
-                    disabled={offset === 0}
-                    onClick={() => {
-                      setOffset(Math.max(0, offset - data.limit));
-                    }}
-                  >
-                    {t("historyScreen.previousPage")}
-                  </button>
-                  <span>
-                    {t("historyScreen.page", {
-                      value: String(Math.floor(offset / data.limit) + 1),
-                    })}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={offset + data.items.length >= data.total}
-                    onClick={() => {
-                      setOffset(offset + data.limit);
-                    }}
-                  >
-                    {t("historyScreen.nextPage")}
-                  </button>
-                </nav>
-              )}
-            </>
+              <span>
+                {t("historyScreen.page", {
+                  value: String(Math.floor(offset / data.limit) + 1),
+                })}
+              </span>
+              <button
+                type="button"
+                disabled={offset + data.items.length >= data.total}
+                onClick={() => {
+                  setOffset(offset + data.limit);
+                }}
+              >
+                {t("historyScreen.nextPage")}
+              </button>
+            </nav>
           )}
         </>
-      }
-    />
+      )}
+    </PageFrame>
   );
 }
 /**

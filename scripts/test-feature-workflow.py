@@ -551,7 +551,7 @@ class VerifyHelperTests(unittest.TestCase):
         program = (
             f"import sys; sys.path.insert(0, {str(self.work / 'scripts')!r})\n"
             "from pathlib import Path\n"
-            "from workflow_resources import FileLock, machine_lock\n"
+            "from workflow_resources import FileLock, full_capacity, machine_lock\n"
             f"lock = {code[0]}\n"
             "with lock:\n    print('held', flush=True)\n    sys.stdin.read()\n"
         )
@@ -572,7 +572,9 @@ class VerifyHelperTests(unittest.TestCase):
         holder = self.hold_lock("machine_lock('verification-full', 'canonical FULL verification')")
         refused = self.verify(full=True)
         self.assertNotEqual(refused.returncode, 0)
-        self.assertIn("canonical FULL verification is already running", refused.stderr)
+        # A checkout older than VERIFY-PARALLEL-001 holds the whole capacity exclusively.
+        self.assertIn("heavy capacity is held exclusively", refused.stderr)
+        self.assertIn('"purpose": "canonical FULL verification"', refused.stderr)
         self.assertIn("FEATURE_VERIFICATION_FAILED", refused.stderr)
         self.assertFalse(self.log.exists(), "no stage may start while FULL is locked")
         self.assertFalse((self.work / ".git/info/florabase-feature-verification.json").exists())
@@ -588,6 +590,22 @@ class VerifyHelperTests(unittest.TestCase):
         recovered = self.verify(full=True)
         self.assertEqual(recovered.returncode, 0, recovered.stderr)
         self.assertEqual(self.receipt()["verification"]["mode"], "full")
+
+    def test_second_full_runs_beside_one_slot_holder_and_third_is_refused(self) -> None:
+        # VERIFY-PARALLEL-001: default capacity is two heavy slots.
+        first = self.hold_lock("full_capacity('canonical FULL verification')")
+        second = self.verify(full=True)
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertEqual(self.receipt()["verification"]["mode"], "full")
+
+        self.hold_lock("full_capacity('UAT instance up (florabase-uat-x)')")
+        refused = self.verify(full=True)
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("all 2 heavy capacity slot(s) are busy", refused.stderr)
+        self.assertIn("UAT instance up", refused.stderr)
+        self.assertIn("FULL_WAIT=1", refused.stderr)
+        first.kill()
+        first.wait()
 
     def test_same_worktree_gate_collision_is_refused(self) -> None:
         self.hold_lock(

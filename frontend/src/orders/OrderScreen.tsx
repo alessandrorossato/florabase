@@ -1,3 +1,4 @@
+import { PageFrame } from "../components/PageFrame";
 import { RecordNotFound } from "../components/RecordNotFound";
 import {
   useEffect,
@@ -30,17 +31,12 @@ import {
 } from "../auth/api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useAuth } from "../auth/context";
-import {
-  DetailPage,
-  WorkspaceIntro,
-  DetailLoading,
-} from "../components/CollectionUI";
+import { DetailLoading } from "../components/CollectionUI";
 import {
   FactsList,
   NotRecordedInline,
-  RecordHeader,
+  RecordFrame,
   RecordTable,
-  RecordTabs,
   replaceTabInHash,
   resolveTabAlias,
 } from "../components/detail";
@@ -391,11 +387,11 @@ function OrderDetailView({
   }
 
   return (
-    <DetailPage
+    <article
       aria-label={t("orderScreen.orderDetail")}
-      className="order-detail collection-detail record-detail-shell"
+      className="collection-detail ui-detail-page order-detail record-detail-shell"
     >
-      <RecordHeader
+      <RecordFrame
         breadcrumbs={[
           { label: t("orderScreen.sourcing"), href: "#/dashboard" },
           { label: t("orderScreen.orders"), href: "#/orders" },
@@ -404,7 +400,6 @@ function OrderDetailView({
         kindLabel={t("orderScreen.purchaseOrder")}
         title={orderTitle(order)}
         headingRef={headingRef}
-        collapsed={tab !== "overview"}
         subtitle={
           <span className="record-header__order-meta">
             {order.supplier ? (
@@ -426,7 +421,7 @@ function OrderDetailView({
         }
         primaryAction={
           <a
-            className="button-link"
+            className="button-link button--primary"
             href={`#/seeds?action=create&order=${order.id}`}
           >
             {t("orderScreen.addSeedLot")}
@@ -453,8 +448,7 @@ function OrderDetailView({
             : t("orderScreen.onlyOrdersWithoutLinkedSeed"),
           onSelect: onDelete,
         }}
-      />
-      <RecordTabs
+
         tabs={[
           { id: "overview", label: t("orderScreen.overview") },
           {
@@ -464,7 +458,7 @@ function OrderDetailView({
           },
         ]}
         activeTab={tab}
-        onSelect={selectTab}
+        onSelectTab={selectTab}
       />
       {tab === "overview" && (
         <div
@@ -618,7 +612,7 @@ function OrderDetailView({
           </section>
         </div>
       )}
-    </DetailPage>
+    </article>
   );
 }
 
@@ -1138,7 +1132,9 @@ export function OrderScreen({
           inert={isEditOpen || formOpen}
           aria-hidden={isEditOpen || formOpen || undefined}
         >
-          <WorkspaceIntro contextOnly {...orderPage} />
+          <span className="sr-only" id={orderPage.titleId}>
+            {orderPage.title}
+          </span>
           {suppliersError && (
             <div className="notice notice--error" role="alert">
               <p>{suppliersError}</p>
@@ -1265,7 +1261,7 @@ export function OrderScreen({
           titleId="orders-title"
           className="sourcing-directory"
           header={
-            <WorkspaceIntro
+            <PageFrame
               {...orderPage}
               tools={
                 <DirectoryTools

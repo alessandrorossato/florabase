@@ -1,3 +1,4 @@
+import { PageFrame } from "../components/PageFrame";
 import { RecordNotFound } from "../components/RecordNotFound";
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import {
@@ -8,19 +9,13 @@ import {
 } from "../auth/api";
 import { useAuth } from "../auth/context";
 import { ActionButton } from "../components/Action";
-import {
-  Breadcrumbs,
-  WorkspaceIntro,
-  DetailLoading,
-  DetailPage,
-} from "../components/CollectionUI";
+import { Breadcrumbs, DetailLoading } from "../components/CollectionUI";
 import {
   CountSlot,
   FactsList,
   NotRecordedInline,
-  RecordHeader,
+  RecordFrame,
   RecordTable,
-  RecordTabs,
   replaceTabInHash,
   resolveTabAlias,
 } from "../components/detail";
@@ -32,11 +27,7 @@ import {
 } from "../components/DirectoryPage";
 import { DirectoryResults } from "../components/DirectoryResults";
 import { DirectoryTools } from "../components/DirectoryTools";
-import {
-  BotanicalName,
-  DirectorySearch,
-  PageHeader,
-} from "../components/ReferenceUI";
+import { BotanicalName, DirectorySearch } from "../components/ReferenceUI";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import "../components/collection-page.css";
 import {
@@ -87,6 +78,8 @@ import {
 } from "./api";
 import { listConversions, type Conversion } from "./conversionApi";
 import { countedConversions, uniqueConversions } from "./harvestConversions";
+import "../components/collection-directory.css";
+import "../components/collection-visual.css";
 import "./collection-visual.css";
 import "./directory.css";
 import {
@@ -465,7 +458,7 @@ export function HarvestScreen({
             { label: t("harvestScreen.newHarvest") },
           ]}
         />
-        <PageHeader
+        <PageFrame
           eyebrow={t("harvestScreen.collection")}
           titleId={headingId}
           title={t("harvestScreen.newHarvest")}
@@ -540,14 +533,19 @@ export function HarvestScreen({
   );
   return (
     <section className="harvest-workspace" aria-labelledby={headingId}>
-      <WorkspaceIntro
-        eyebrow={t("harvestScreen.collection")}
-        title={t("harvestScreen.harvests")}
-        titleId={headingId}
-        description={t("harvestScreen.harvestsFromYourCollection")}
-        contextOnly={Boolean(displayId)}
-        directory
-      />
+      {displayId ? (
+        <span className="sr-only" id={headingId}>
+          {t("harvestScreen.harvests")}
+        </span>
+      ) : (
+        <PageFrame
+          eyebrow={t("harvestScreen.collection")}
+          title={t("harvestScreen.harvests")}
+          titleId={headingId}
+          description={t("harvestScreen.harvestsFromYourCollection")}
+          directory
+        />
+      )}
       {!displayId && !storedMode && (
         <DirectoryTools
           surfaces={surfaces}
@@ -596,6 +594,7 @@ export function HarvestScreen({
           actions={
             !displayId && (
               <button
+                className="button--primary"
                 type="button"
                 data-collection-return="create"
                 onClick={() => {
@@ -717,8 +716,8 @@ export function HarvestScreen({
       )}
       {displayId ? (
         detail?.id === displayId ? (
-          <DetailPage className="harvest-detail record-detail-shell">
-            <RecordHeader
+          <article className="collection-detail ui-detail-page harvest-detail record-detail-shell">
+            <RecordFrame
               breadcrumbs={[
                 { label: t("harvestScreen.collection"), href: "#/dashboard" },
                 { label: t("harvestScreen.harvests"), href: "#/harvests" },
@@ -727,7 +726,6 @@ export function HarvestScreen({
               kindLabel={t("harvestScreen.harvest")}
               title={detail.display_title}
               headingRef={detailHeading}
-              collapsed={detailTab !== "overview"}
               thumbnail={
                 detail.primary_photo ? <Visual harvest={detail} /> : undefined
               }
@@ -759,6 +757,7 @@ export function HarvestScreen({
               primaryAction={
                 firstActiveInventory ? (
                   <button
+                    className="button--primary"
                     type="button"
                     onClick={() => {
                       selectDetailTab("overview");
@@ -825,8 +824,7 @@ export function HarvestScreen({
                   },
                 },
               ]}
-            />
-            <RecordTabs
+
               tabs={[
                 { id: "overview", label: t("harvestScreen.overview") },
                 {
@@ -842,7 +840,7 @@ export function HarvestScreen({
                 { id: "lineage", label: t("harvestScreen.lineage") },
               ]}
               activeTab={detailTab}
-              onSelect={setDetailTab}
+              onSelectTab={setDetailTab}
             />
             {detailTab === "overview" && (
               <div
@@ -1008,7 +1006,7 @@ export function HarvestScreen({
                 />
               </div>
             )}
-          </DetailPage>
+          </article>
         ) : missingId === displayId ? (
           <RecordNotFound
             kind="harvest"
