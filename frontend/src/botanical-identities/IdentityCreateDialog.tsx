@@ -6,13 +6,19 @@ import {
   isExpectedAuthCancellation,
 } from "../auth/api";
 import { useAuth } from "../auth/context";
-import { FieldLabel } from "../components/FieldLabel";
+import { Field } from "../components/form/Field";
+import { FormLayout } from "../components/form/FormLayout";
+import {
+  collectErrors,
+  formErrorsFrom,
+  type FormError,
+} from "../components/form/formErrors";
 import { TaskDialog } from "../components/TaskDialog";
 import {
   conflictExistingId,
   createBotanicalIdentity,
   getBotanicalIdentity,
-  validationMessages,
+  identityErrorSpec,
   type BotanicalIdentityResponse,
 } from "./api";
 import { CommonNamesField } from "./CommonNamesField";
@@ -45,31 +51,32 @@ export function IdentityCreateDialog({
     tradeName: useId(),
     authorship: useId(),
     common: useId(),
-    error: useId(),
   };
   // The picker's Create button unmounts when the menu closes; return focus to its input.
   const picker = useRef<HTMLElement | null>(
     document.activeElement instanceof HTMLElement
       ? (document.activeElement
           .closest(".reference-picker")
-          ?.querySelector<HTMLElement>("input") ?? null)
+          ?.querySelector<HTMLElement>("input:not([type='hidden'])") ?? null)
       : null,
   );
   const [commonNames, setCommonNames] = useState<CommonNameDraft[]>([]);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<FormError[]>([]);
 
-  async function submit(event: SyntheticEvent<HTMLFormElement>) {
+  async function submit(event: SyntheticEvent<HTMLFormElement, SubmitEvent>) {
     event.preventDefault();
     event.stopPropagation();
     if (saving || !token) return;
+    const found = collectErrors(event.currentTarget);
+    setErrors(found);
+    if (found.length) return;
     const data = new FormData(event.currentTarget);
     const value = (name: string) => {
       const item = data.get(name);
       return typeof item === "string" ? item : "";
     };
     setSaving(true);
-    setError(null);
     try {
       const structuredCommonNames = commonNamesToPayload(commonNames);
       const identity = await createBotanicalIdentity(
@@ -104,18 +111,31 @@ export function IdentityCreateDialog({
           onCreated(await getBotanicalIdentity(existing, capability), true);
           return;
         } catch {
-          setError(
-            t("identityCreateDialog.thatBotanicalIdentityAlreadyExists"),
-          );
+          setErrors([
+            {
+              field: "scientific_name",
+              message: t(
+                "identityCreateDialog.thatBotanicalIdentityAlreadyExists",
+              ),
+            },
+          ]);
         }
       } else if (failure instanceof ApiError && failure.status === 409) {
-        setError(
-          t("identityCreateDialog.thatBotanicalIdentityAlreadyExistsSearch"),
-        );
-      } else if (failure instanceof ApiError && failure.status === 422) {
-        setError(validationMessages(failure).join(" "));
+        setErrors([
+          {
+            field: "scientific_name",
+            message: t(
+              "identityCreateDialog.thatBotanicalIdentityAlreadyExistsSearch",
+            ),
+          },
+        ]);
       } else {
-        setError(t("identityCreateDialog.florabaseCouldNotCreateThis"));
+        setErrors(
+          formErrorsFrom(failure, {
+            ...identityErrorSpec,
+            fallback: t("identityCreateDialog.florabaseCouldNotCreateThis"),
+          }),
+        );
       }
     } finally {
       setSaving(false);
@@ -132,77 +152,12 @@ export function IdentityCreateDialog({
         if (!saving) onClose();
       }}
     >
-      <h3>{t("identityCreateDialog.createBotanicalIdentity")}</h3>
-      <form
-        aria-describedby={error ? ids.error : undefined}
+      <FormLayout
+        errors={errors}
+        pending={saving}
         onSubmit={(event) => void submit(event)}
-      >
-        <div className="field">
-          <FieldLabel required htmlFor={ids.name}>
-            {t("identityCreateDialog.scientificName")}
-          </FieldLabel>
-          <WfoNameInput
-            id={ids.name}
-            name="scientific_name"
-            required
-            disabled={saving}
-            defaultValue={initialName}
-            capability={capability}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor={ids.cultivar}>
-            {t("identityCreateDialog.cultivar")}
-          </label>
-          <input id={ids.cultivar} name="cultivar_name" disabled={saving} />
-        </div>
-        <div className="field">
-          <label htmlFor={ids.cultivarGroup}>{t("names.cultivarGroup")}</label>
-          <input
-            id={ids.cultivarGroup}
-            name="cultivar_group"
-            maxLength={120}
-            placeholder={t("names.cultivarGroupPlaceholder")}
-            disabled={saving}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor={ids.tradeName}>{t("names.tradeName")}</label>
-          <input
-            id={ids.tradeName}
-            name="trade_name"
-            maxLength={120}
-            placeholder={t("names.tradeNamePlaceholder")}
-            disabled={saving}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor={ids.authorship}>{t("names.authorship")}</label>
-          <input
-            id={ids.authorship}
-            name="authorship"
-            maxLength={255}
-            placeholder={t("names.authorshipPlaceholder")}
-            disabled={saving}
-          />
-        </div>
-        <CommonNamesField
-          idPrefix={ids.common}
-          value={commonNames}
-          onChange={setCommonNames}
-          disabled={saving}
-        />
-        {error && (
-          <p role="alert" id={ids.error}>
-            {error}
-          </p>
-        )}
-        <div className="form-actions">
-          <button type="submit" disabled={saving}>
-            {saving
-              ? t("identityCreateDialog.creating")
-              : t("identityCreateDialog.createIdentity")}
-          </button>
+        header={<h2>{t("identityCreateDialog.createBotanicalIdentity")}</h2>}
+        cancel={
           <button
             type="button"
             className="button--secondary"
@@ -211,8 +166,87 @@ export function IdentityCreateDialog({
           >
             {t("identityCreateDialog.cancel")}
           </button>
-        </div>
-      </form>
+        }
+        submit={
+          <button type="submit" className="button--primary" disabled={saving}>
+            {saving
+              ? t("identityCreateDialog.creating")
+              : t("identityCreateDialog.createIdentity")}
+          </button>
+        }
+      >
+        <Field
+          name="scientific_name"
+          id={ids.name}
+          label={t("identityCreateDialog.scientificName")}
+          required
+        >
+          {(control) => (
+            <WfoNameInput
+              {...control}
+              disabled={saving}
+              defaultValue={initialName}
+              capability={capability}
+            />
+          )}
+        </Field>
+        <Field
+          name="cultivar_name"
+          id={ids.cultivar}
+          label={t("identityCreateDialog.cultivar")}
+        >
+          {(control) => <input {...control} disabled={saving} />}
+        </Field>
+        <Field
+          name="cultivar_group"
+          id={ids.cultivarGroup}
+          label={t("names.cultivarGroup")}
+        >
+          {(control) => (
+            <input
+              {...control}
+              maxLength={120}
+              placeholder={t("names.cultivarGroupPlaceholder")}
+              disabled={saving}
+            />
+          )}
+        </Field>
+        <Field
+          name="trade_name"
+          id={ids.tradeName}
+          label={t("names.tradeName")}
+        >
+          {(control) => (
+            <input
+              {...control}
+              maxLength={120}
+              placeholder={t("names.tradeNamePlaceholder")}
+              disabled={saving}
+            />
+          )}
+        </Field>
+        <Field
+          name="authorship"
+          id={ids.authorship}
+          label={t("names.authorship")}
+        >
+          {(control) => (
+            <input
+              {...control}
+              maxLength={255}
+              placeholder={t("names.authorshipPlaceholder")}
+              disabled={saving}
+            />
+          )}
+        </Field>
+        <CommonNamesField
+          idPrefix={ids.common}
+          fieldName="common_names"
+          value={commonNames}
+          onChange={setCommonNames}
+          disabled={saving}
+        />
+      </FormLayout>
     </TaskDialog>,
     document.body,
   );

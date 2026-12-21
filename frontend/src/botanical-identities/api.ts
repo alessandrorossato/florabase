@@ -73,7 +73,7 @@ function fieldLabel(location: (string | number)[]): string | null {
 }
 
 export const identityErrorSpec: FormErrorSpec = {
-  codes: { botanical_identity_exists: "scientific_name" },
+  codes: { botanical_identity_conflict: "scientific_name" },
   fallback: t("api.checkTheBotanicalIdentityDetails"),
 };
 

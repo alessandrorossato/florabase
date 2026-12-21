@@ -1,4 +1,5 @@
 import { cleanup, screen, waitFor } from "@testing-library/react";
+import { expectInvalidField } from "../components/form/formTestHelpers";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -383,6 +384,47 @@ describe("BotanicalProfilePanel WCVP enrichment & field attribution", () => {
     expect(
       screen.queryByRole("button", { name: "Propose origin from WCVP" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("edits every text on one page and names the refused one (FORM-VALIDATION-001)", async () => {
+    const user = userEvent.setup();
+    await renderWithTestAuth(
+      <BotanicalProfilePanel
+        identityId={IDENTITY_ID}
+        includeNativeRange={false}
+        startEditing
+      />,
+      {
+        fetchHandler: (input, init) => {
+          const url = urlOf(input);
+          if (url.endsWith("/profile") && init?.method === "PUT")
+            return Promise.resolve(
+              jsonResponse(
+                {
+                  detail: {
+                    code: "profile_attribution_verbatim_clear",
+                    field: "uses",
+                    message: "The text is unchanged",
+                  },
+                },
+                422,
+              ),
+            );
+          if (url.endsWith("/profile"))
+            return Promise.resolve(jsonResponse(makeProfile()));
+          return Promise.resolve(jsonResponse({}, 404));
+        },
+      },
+    );
+    await screen.findByLabelText("Description");
+    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+    for (const label of ["Origin & distribution", "Cultivation", "Warnings"])
+      expect(screen.getByLabelText(label)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Save profile" }));
+    await expectInvalidField(
+      screen.getByLabelText("Uses"),
+      "Edit or rewrite the text before removing its source attribution.",
+    );
   });
 
   it("supports Replace with my own text in the profile editor", async () => {

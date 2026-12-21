@@ -1406,7 +1406,6 @@ test("profile creation uses PUT with CSRF and announces a multiline save", async
     description,
     "First paragraph.{Enter}{Enter}Second paragraph.",
   );
-  await user.click(screen.getByRole("tab", { name: "Uses & warnings" }));
   await user.click(screen.getByRole("button", { name: "Save profile" }));
 
   expect(await screen.findByRole("status")).toHaveTextContent(
@@ -1449,11 +1448,9 @@ test("clearing one section updates the profile and clearing the final section re
   await user.click(await screen.findByRole("button", { name: "Edit profile" }));
   const description = await screen.findByLabelText("Description");
   await user.clear(description);
-  await user.click(screen.getByRole("tab", { name: "Uses & warnings" }));
   await user.click(screen.getByRole("button", { name: "Save profile" }));
   expect(await screen.findByRole("status")).toHaveTextContent(/profile saved/i);
   await user.click(screen.getByRole("button", { name: "Edit profile" }));
-  await user.click(screen.getByRole("tab", { name: "Uses & warnings" }));
   expect(screen.getByLabelText("Uses")).toHaveValue("Ornamental");
 
   await user.clear(screen.getByLabelText("Uses"));
@@ -1480,7 +1477,6 @@ test("profile validation and network failures are announced without duplicate sa
   const user = await createSelectedIdentity();
 
   await user.click(await screen.findByRole("button", { name: "Add profile" }));
-  await user.click(screen.getByRole("tab", { name: "Uses & warnings" }));
   await user.click(await screen.findByRole("button", { name: "Save profile" }));
   const validation = await within(
     screen.getByRole("region", { name: "Botanical profile" }),
@@ -1489,11 +1485,9 @@ test("profile validation and network failures are announced without duplicate sa
     /add profile text or a structured native range/i,
   );
   await waitFor(() => {
-    expect(screen.getByLabelText("Description")).toHaveFocus();
+    expect(validation).toHaveFocus();
   });
-  await user.click(screen.getByRole("tab", { name: "Uses & warnings" }));
   await user.type(screen.getByLabelText("Warnings"), "Handle carefully.");
-  await user.click(screen.getByRole("tab", { name: "Uses & warnings" }));
   await user.click(screen.getByRole("button", { name: "Save profile" }));
   expect(
     await within(
@@ -1523,7 +1517,6 @@ test("profile session expiry returns to the shared login boundary", async () => 
     await screen.findByLabelText("Description"),
     "Reference text",
   );
-  await user.click(screen.getByRole("tab", { name: "Uses & warnings" }));
   await user.click(screen.getByRole("button", { name: "Save profile" }));
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
