@@ -74,7 +74,7 @@
           "provenance.without_coordinates": 1
         },
         "baseline": {
-          "schema_revision": "20261214_0061",
+          "schema_revision": "20261220_0062",
           "volume": 12,
           "plan_sha256": "5afd6ffe46fce10ac62b1ef1233c9944d8c206bef9d407ce4396b5e6ce64b0d7",
           "canonical_sha256": "54dacae6e907faa8373bd370ef52abe5a618ebdb298528fe7793dab62f8a07a2",
@@ -442,7 +442,7 @@
           "taxonomy.unresolved": 84
         },
         "baseline": {
-          "schema_revision": "20261214_0061",
+          "schema_revision": "20261220_0062",
           "volume": 420,
           "plan_sha256": "8a1da67623c1f9c77071cf39e9bd0346a72483fa2a71cf5f1438877eb81c8c3f",
           "canonical_sha256": "ecaaa978a3c587502d2c33e96d6e185b7361d63531908246a8586ece5879dd5b",

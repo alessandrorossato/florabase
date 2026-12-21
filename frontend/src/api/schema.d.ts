@@ -796,6 +796,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/botanical-identities/{botanical_identity_id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Usage */
+        get: operations["getBotanicalIdentityUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/botanical-identities/{identity_id}/enrichment-sources": {
         parameters: {
             query?: never;
@@ -5360,6 +5377,25 @@ export interface components {
             /** Trade Name */
             trade_name?: string | null;
         };
+        /** BotanicalIdentityUsageResponse */
+        BotanicalIdentityUsageResponse: {
+            /** Can Delete */
+            can_delete: boolean;
+            /** Can Delete If Cover Removed */
+            can_delete_if_cover_removed: boolean;
+            /** Can Merge */
+            can_merge: boolean;
+            /** Groups */
+            groups?: components["schemas"]["IdentityUsageGroup"][];
+            /**
+             * Identity Id
+             * Format: uuid
+             */
+            identity_id: string;
+            /** Merge Candidates */
+            merge_candidates?: components["schemas"]["IdentityMergeCandidate"][];
+            merged_into?: components["schemas"]["IdentityUsageItem"] | null;
+        };
         /** BotanicalNativeRangeCreate */
         BotanicalNativeRangeCreate: {
             /**
@@ -8192,6 +8228,32 @@ export interface components {
             /** Record */
             record: components["schemas"]["SeedLotLineageNode"] | components["schemas"]["SowingLineageNode"] | components["schemas"]["PlantLineageNode"] | components["schemas"]["PlantGroupLineageNode"] | components["schemas"]["VegetativeLotLineageNode"] | components["schemas"]["PropagationAttemptLineageNode"];
         };
+        /** IdentityMergeCandidate */
+        IdentityMergeCandidate: {
+            /** Common Name */
+            common_name?: string | null;
+            /** Cultivar Name */
+            cultivar_name?: string | null;
+            /** Display Label */
+            display_label: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Match Rank
+             * @enum {string}
+             */
+            match_rank: "exact_name_and_cultivar" | "same_scientific_name" | "other";
+            /** Scientific Name */
+            scientific_name: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** IdentityReconciliationEventResponse */
         IdentityReconciliationEventResponse: {
             /** Applied Common Name */
@@ -8331,6 +8393,50 @@ export interface components {
              * @default false
              */
             source_preparing: boolean;
+        };
+        /** IdentityUsageGroup */
+        IdentityUsageGroup: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "collection" | "media" | "history" | "enrichment";
+            /** Count */
+            count: number;
+            /**
+             * Disposition
+             * @enum {string}
+             */
+            disposition: "blocks" | "remove_on_confirm" | "auto_purge";
+            /** Items */
+            items?: components["schemas"]["IdentityUsageItem"][];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "seed_lots" | "plants" | "plant_groups" | "vegetative_lots" | "identifications" | "scheduled_activities" | "external_parents" | "cover_image" | "merged_into" | "merged_identities" | "reconciliation_history" | "historical_names_origin" | "enrichment_evidence";
+            /**
+             * Truncated
+             * @default false
+             */
+            truncated: boolean;
+        };
+        /** IdentityUsageItem */
+        IdentityUsageItem: {
+            /** Display Label */
+            display_label: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "seed_lots" | "plants" | "plant_groups" | "vegetative_lots" | "identifications" | "scheduled_activities" | "external_parents" | "cover_image" | "merged_into" | "merged_identities" | "reconciliation_history" | "historical_names_origin" | "enrichment_evidence";
+            /** Link Path */
+            link_path?: string | null;
         };
         /** ImportDecisionOption */
         ImportDecisionOption: {
@@ -15645,7 +15751,9 @@ export interface operations {
     };
     deleteBotanicalIdentity: {
         parameters: {
-            query?: never;
+            query?: {
+                remove_cover?: boolean;
+            };
             header?: {
                 "X-CSRF-Token"?: string | null;
             };
@@ -15658,6 +15766,34 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Botanical identity not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Botanical identity is still referenced */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -17119,6 +17255,60 @@ export interface operations {
             };
             /** @description Immutable historical name or merged identity */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalErrorResponse"];
+                };
+            };
+        };
+    };
+    getBotanicalIdentityUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                botanical_identity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotanicalIdentityUsageResponse"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Botanical identity not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

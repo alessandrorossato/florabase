@@ -46,6 +46,7 @@ from florabase.botanical_profiles.model import (
 )
 from florabase.botanical_profiles.service import copy_profile_field_attributions_for_merge
 from florabase.collection_photos.model import BotanicalIdentityCoverImage
+from florabase.crosses.model import ExternalParent
 from florabase.cuttings.model import PropagationAttempt, VegetativeLot
 from florabase.external_botany.model import ExternalTaxonLink
 from florabase.identifications.model import Identification
@@ -1508,6 +1509,21 @@ def merge_duplicate_identity(
             .values(botanical_identity_id=survivor.id)
         )
 
+    external_parent_ids = [
+        str(item_id)
+        for item_id in database.scalars(
+            select(ExternalParent.id)
+            .where(ExternalParent.botanical_identity_id == duplicate.id)
+            .order_by(ExternalParent.id)
+        )
+    ]
+    if external_parent_ids:
+        database.execute(
+            update(ExternalParent)
+            .where(ExternalParent.botanical_identity_id == duplicate.id)
+            .values(botanical_identity_id=survivor.id)
+        )
+
     surv_cover = database.scalar(
         select(BotanicalIdentityCoverImage).where(
             BotanicalIdentityCoverImage.botanical_identity_id == survivor.id
@@ -1685,6 +1701,7 @@ def merge_duplicate_identity(
                 "scheduled_activity_ids": scheduled_activity_ids,
                 "vegetative_lot_ids": vegetative_lot_ids,
                 "identification_ids": identification_ids,
+                "external_parent_ids": external_parent_ids,
             },
             "profile_resolution": payload.profile_resolution,
             "conflicting_profile_fields": conflicting_fields,

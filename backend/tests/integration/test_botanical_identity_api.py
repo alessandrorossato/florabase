@@ -1071,6 +1071,7 @@ def test_reconciliation_refuses_silent_merge_and_merges_duplicate_into_explicit_
         "scheduled_activity_ids": [activity_id],
         "vegetative_lot_ids": [],
         "identification_ids": expected_ident_ids,
+        "external_parent_ids": [],
     }
     assert event_rec["evidence"]["copied_profile_fields"] == ["uses"]
 
