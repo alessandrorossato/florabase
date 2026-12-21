@@ -374,6 +374,7 @@ export function BotanicalIdentityDeleteDialog({
             {!loading && usage && hasCollectionBlockers && usage.can_merge && (
               <button
                 type="button"
+                className="button--primary"
                 disabled={deleting}
                 onClick={() => {
                   setMergeMode(true);
@@ -470,6 +471,7 @@ export function BotanicalIdentityDeleteDialog({
             </button>
             <button
               type="button"
+              className="button--primary"
               disabled={
                 merging || !selectedSurvivorId || mergeCandidates.length === 0
               }
