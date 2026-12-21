@@ -1118,6 +1118,25 @@
       "status": "verified"
     },
     {
+      "id": "ORDER-002",
+      "category": "order",
+      "description": "Record order-level shipping cost and summarize sourcing spend and free or wild acquisitions",
+      "acceptance_criteria": [
+        "An Order can record an optional shipping cost in the Order currency, separate from the goods amount",
+        "Order totals show goods, shipping and their sum without currency conversion",
+        "The Sourcing overview summarizes spend per currency, by supplier and supplier kind, free acquisitions and wild-collected material for a selectable year or all time",
+        "The owner can set a server-wide default currency in Settings (Recording defaults) that pre-fills new Orders",
+        "Every indicator is derived from recorded fields; nothing is inferred from names or notes"
+      ],
+      "dependencies": [
+        "ORDER-001",
+        "SUPPLIER-002",
+        "ACQUISITION-001"
+      ],
+      "priority": "P2",
+      "status": "in_progress"
+    },
+    {
       "id": "EVENT-003",
       "category": "event",
       "description": "Deepen PlantEvent workflows from observed usage",

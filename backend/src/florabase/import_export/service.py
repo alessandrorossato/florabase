@@ -142,6 +142,7 @@ COLUMNS: dict[str, tuple[str, ...]] = {
         "ordered_on",
         "order_reference",
         "total_price",
+        "shipping_cost",
         "currency",
         "notes",
     ),
@@ -308,6 +309,7 @@ EXAMPLE_ROWS: dict[str, list[dict[str, str]]] = {
             "ordered_on": "2024-03-10",
             "order_reference": "ORD-2024-01",
             "total_price": "18.50",
+            "shipping_cost": "4.50",
             "currency": "EUR",
             "notes": "Spring seed order",
         },
@@ -607,14 +609,19 @@ FIELD_INFO: dict[str, tuple[str, str, str]] = {
         "Used by seed-lots order_ref within the same Supplier.",
     ),
     "total_price": (
-        "Total order price",
+        "Goods total (excluding shipping)",
+        "Non-negative decimal number",
+        "Requires currency when set.",
+    ),
+    "shipping_cost": (
+        "Order-level shipping cost",
         "Non-negative decimal number",
         "Requires currency when set.",
     ),
     "currency": (
         "Three-letter ISO 4217 currency code",
         "3 uppercase letters (e.g. EUR, USD)",
-        "Requires total_price when set.",
+        "Requires total_price or shipping_cost when set.",
     ),
     "order_ref": (
         "Purchase order for this Seed lot",
@@ -943,6 +950,7 @@ def normalize_source(kind: str, source: dict[str, str], row: PreviewRow) -> dict
             "longitude",
             "coordinate_accuracy_m",
             "total_price",
+            "shipping_cost",
             "currency",
         }:
             cleaned = value.strip()
@@ -1704,6 +1712,7 @@ def _build_row(kind: str, source: dict[str, str], row: PreviewRow, refs: Referen
                 "ordered_on": partial_date(source["ordered_on"]),
                 "order_reference": optional(source["order_reference"]),
                 "total_price": _parse_decimal(source["total_price"], "total_price"),
+                "shipping_cost": _parse_decimal(source.get("shipping_cost", ""), "shipping_cost"),
                 "currency": optional(source["currency"]),
                 "notes": optional(source["notes"]),
             }
@@ -2405,6 +2414,7 @@ def export_csv(database: Session, kind: str) -> str:
                 ordered_on=date_cell(item, "ordered_on"),
                 order_reference=item.order_reference,
                 total_price=item.total_price,
+                shipping_cost=item.shipping_cost,
                 currency=item.currency,
                 notes=item.notes,
             )

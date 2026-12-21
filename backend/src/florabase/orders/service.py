@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from decimal import Decimal
 from uuid import UUID
 
 from pydantic import ValidationError
@@ -17,6 +18,7 @@ from florabase.orders.schemas import (
     OrderPage,
     OrderResponse,
     OrderUpdate,
+    OrderVegetativeLotLink,
     OrderWrite,
 )
 from florabase.seed_lots.model import SeedLot
@@ -61,13 +63,21 @@ def write_state(order: Order) -> OrderWrite:
         ordered_on=ordered_on(order),
         order_reference=order.order_reference,
         total_price=order.total_price,
+        shipping_cost=order.shipping_cost,
         currency=order.currency,
         notes=order.notes,
     )
 
 
 def _assign(order: Order, payload: OrderWrite) -> None:
-    for field in ("supplier_id", "order_reference", "total_price", "currency", "notes"):
+    for field in (
+        "supplier_id",
+        "order_reference",
+        "total_price",
+        "shipping_cost",
+        "currency",
+        "notes",
+    ):
         setattr(order, field, getattr(payload, field))
     date = payload.ordered_on
     order.ordered_on_precision = date.precision.value if date else None
@@ -153,22 +163,42 @@ def delete_order(database: Session, order_id: UUID) -> None:
     database.flush()
 
 
-def _statement() -> Select[tuple[Order, Supplier, int]]:
-    count = (
+def compute_order_total(
+    total_price: Decimal | None, shipping_cost: Decimal | None
+) -> Decimal | None:
+    if total_price is None and shipping_cost is None:
+        return None
+    return (total_price or Decimal(0)) + (shipping_cost or Decimal(0))
+
+
+def _statement() -> Select[tuple[Order, Supplier, int, int]]:
+    seed_count = (
         select(func.count())
         .select_from(SeedLot)
         .where(SeedLot.order_id == Order.id)
         .scalar_subquery()
     )
-    return select(Order, Supplier, count).outerjoin(Supplier, Supplier.id == Order.supplier_id)
+    vegetative_count = (
+        select(func.count())
+        .select_from(VegetativeLot)
+        .where(VegetativeLot.order_id == Order.id)
+        .scalar_subquery()
+    )
+    return select(Order, Supplier, seed_count, vegetative_count).outerjoin(
+        Supplier, Supplier.id == Order.supplier_id
+    )
 
 
-def response(order: Order, supplier: Supplier | None, count: int) -> OrderResponse:
+def response(
+    order: Order, supplier: Supplier | None, seed_lot_count: int, vegetative_lot_count: int = 0
+) -> OrderResponse:
     return OrderResponse(
         **write_state(order).model_dump(),
         id=order.id,
+        order_total=compute_order_total(order.total_price, order.shipping_cost),
         supplier=SupplierSummary(id=supplier.id, name=supplier.name) if supplier else None,
-        seed_lot_count=count,
+        seed_lot_count=seed_lot_count,
+        vegetative_lot_count=vegetative_lot_count,
         created_at=order.created_at,
         updated_at=order.updated_at,
     )
@@ -209,7 +239,13 @@ def list_orders(
 
 
 def get_detail(
-    database: Session, order_id: UUID, *, offset: int = 0, limit: int = 50
+    database: Session,
+    order_id: UUID,
+    *,
+    offset: int = 0,
+    limit: int = 50,
+    vegetative_lots_offset: int = 0,
+    vegetative_lots_limit: int = 50,
 ) -> OrderDetailResponse:
     get_order(database, order_id)
     row = database.execute(_statement().where(Order.id == order_id)).one()
@@ -221,6 +257,14 @@ def get_detail(
         .order_by(SeedLot.id)
         .offset(offset)
         .limit(limit)
+    )
+    vegetative_lots = database.execute(
+        select(VegetativeLot, BotanicalIdentity)
+        .join(BotanicalIdentity, BotanicalIdentity.id == VegetativeLot.botanical_identity_id)
+        .where(VegetativeLot.order_id == order_id)
+        .order_by(VegetativeLot.id)
+        .offset(vegetative_lots_offset)
+        .limit(vegetative_lots_limit)
     )
     return OrderDetailResponse(
         **summary.model_dump(),
@@ -249,4 +293,29 @@ def get_detail(
         seed_lots_total=summary.seed_lot_count,
         seed_lots_offset=offset,
         seed_lots_limit=limit,
+        vegetative_lots=[
+            OrderVegetativeLotLink(
+                id=lot.id,
+                label=lot.label,
+                lifecycle=lot.lifecycle,
+                botanical_identity=SupplierBotanicalIdentitySummary(
+                    id=identity.id,
+                    display_label=BotanicalIdentityResponse.from_model(identity).display_label,
+                ),
+                taken_on=PartialDate.model_validate(
+                    {
+                        "precision": lot.taken_on_precision,
+                        "year": lot.taken_on_year,
+                        "month": lot.taken_on_month,
+                        "day": lot.taken_on_day,
+                    }
+                )
+                if lot.taken_on_precision
+                else None,
+            )
+            for lot, identity in vegetative_lots
+        ],
+        vegetative_lots_total=summary.vegetative_lot_count,
+        vegetative_lots_offset=vegetative_lots_offset,
+        vegetative_lots_limit=vegetative_lots_limit,
     )

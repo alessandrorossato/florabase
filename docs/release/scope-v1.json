@@ -69,6 +69,7 @@
     "GERMINATION-001": "certify",
     "PWA-001": "certify",
     "ORDER-001": "baseline",
+    "ORDER-002": "best-effort",
     "EVENT-003": "post-1.0",
     "PLANT-004": "baseline",
     "TUBER-001": "post-1.0",
