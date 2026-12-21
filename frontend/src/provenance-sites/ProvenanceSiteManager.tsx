@@ -686,7 +686,6 @@ export function ProvenanceSiteManager({
               </button>
             }
           >
-            [
             <FormSection
               id="essentials"
               title={t("provenanceSiteManager.essentials")}

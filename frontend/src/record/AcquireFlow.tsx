@@ -461,20 +461,20 @@ export function AcquireFlow({
             ) : (
               <>
                 <button
-                  type="submit"
-                  value="another"
-                  className="button--secondary"
-                  disabled={saving || !token}
-                >
-                  {t("steps.saveAndAnother")}
-                </button>
-                <button
                   className="button--primary"
                   type="submit"
                   value="open"
                   disabled={saving || !token}
                 >
                   {saving ? t("steps.saving") : t("steps.saveAndOpen")}
+                </button>
+                <button
+                  type="submit"
+                  value="another"
+                  className="button--secondary"
+                  disabled={saving || !token}
+                >
+                  {t("steps.saveAndAnother")}
                 </button>
               </>
             )

@@ -401,7 +401,6 @@ export function SowingDescendantWizard({
           </a>
         }
       >
-        [
         <FormSection
           id="essentials"
           title={t("sowingDescendantWizard.essentials")}

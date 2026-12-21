@@ -97,4 +97,7 @@
       min-block-size: 100dvh;
     }
   }
+  .cutting-quantity {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  }
 }

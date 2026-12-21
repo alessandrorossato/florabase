@@ -23,6 +23,10 @@
     padding-block: var(--space-5);
     border-block-start: 1px solid var(--border);
   }
+  .task-dialog .form-layout__body > h2 {
+    margin: 0;
+    font: var(--type-h2);
+  }
   .form-layout__section > h3 {
     margin: 0;
     font: var(--type-h3);

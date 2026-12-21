@@ -260,7 +260,6 @@ export function ConversionDialog({
             </button>
           }
         >
-          [
           <FormSection
             id="source"
             title={t("conversionDialog.sourceStoredMaterial")}

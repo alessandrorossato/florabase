@@ -3197,7 +3197,6 @@ export function PlantScreen({
           </button>
         }
       >
-        [
         <FormSection id="essentials" title={t("plantScreen.essentials")}>
           {selected && !extractionSource ? (
             <ReadOnlyIdentityField
