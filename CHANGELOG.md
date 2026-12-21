@@ -15,6 +15,18 @@ to know.
   within one release series (betas, 1.x, 2.x) with the basic functions of the older one. The app now
   also says when the server is the older side, or when the two belong to different series
   ([policy](docs/operate/versioning.md#android-app-and-server)).
+- **Where a botanical identity is used (`IDENTITY-USAGE-001`):** the identity Overview lists every
+  record, photo and history entry that uses it. Delete now says exactly what blocks it, can remove the
+  cover in the same step and offers to merge a duplicate instead. Data imported from enrichment
+  sources no longer blocks deleting an unused identity and is removed with it. Migration
+  `20261220_0062`.
+- **Why a source is not linked (`ENRICHMENT-008`):** the Enrichment page and the identity Sources
+  panel explain why each source has no link and offer the next step in place, such as retrying one
+  source, opening Data sources or editing a name that cannot match. Sources run again on their own
+  when a reference dataset becomes ready or the name changes. No migration.
+- **Order shipping cost, server side (`ORDER-002`, first part):** orders can record a shipping cost,
+  Settings keeps a default currency, and the API offers a sourcing spend summary. The screens follow
+  in a later release. Migration `20261220_0063`.
 
 ### Changed
 
