@@ -11,7 +11,6 @@
   "moveDialog.applyMove": "Apply move{value}",
   "moveDialog.cancel": "Cancel",
   "moveDialog.changedSincePreview": " — changed since preview",
-  "moveDialog.chooseWhenTheMoveHappened": "Choose when the move happened before moving.",
   "moveDialog.couldNotCompleteTheMove": "Could not complete the move. Refresh the preview and retry.",
   "moveDialog.couldNotLoadLocationsRetry": "Could not load Locations. Retry.",
   "moveDialog.cuttingsLot": "cuttings lot",

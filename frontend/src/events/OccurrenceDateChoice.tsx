@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { FieldLabel } from "../components/FieldLabel";
+import { FieldGroup } from "../components/form/Field";
 import { localDay } from "../schedule/calendar";
 import { PartialDateField } from "../seed-lots/PartialDateField";
 import type { PartialDate } from "../seed-lots/api";
@@ -95,10 +95,12 @@ export function OccurrenceDateChoice({
     </label>
   );
   return (
-    <fieldset className="partial-date partial-date--stacked occurrence-date-choice">
-      <FieldLabel as="legend" required>
-        {t("occurrenceDateChoice.whenDidItHappen")}
-      </FieldLabel>
+    <FieldGroup
+      name="occurred_on"
+      label={t("occurrenceDateChoice.whenDidItHappen")}
+      required
+      className="partial-date partial-date--stacked occurrence-date-choice"
+    >
       <div className="occurrence-date-choices">
         {option("today", t("occurrenceDateChoice.today", { today }), {
           ref: first,
@@ -138,6 +140,6 @@ export function OccurrenceDateChoice({
           {t("occurrenceDateChoice.savedWithoutAnOccurrenceDate")}
         </p>
       )}
-    </fieldset>
+    </FieldGroup>
   );
 }

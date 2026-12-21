@@ -317,9 +317,7 @@ test("an unfinished Another date blocks apply without calling the server", async
     await within(dialog).findByRole("button", { name: "Apply move (1)" }),
   );
   expect(
-    await within(dialog).findByText(
-      "Choose when the move happened before moving.",
-    ),
+    await within(dialog).findByText(/Occurrence date is incomplete/),
   ).toBeVisible();
   expect(applyLocation).not.toHaveBeenCalled();
 });

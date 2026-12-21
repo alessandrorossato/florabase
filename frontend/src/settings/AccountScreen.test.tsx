@@ -1,3 +1,4 @@
+import { expectInvalidField } from "../components/form/formTestHelpers";
 import { expectHeadingOrder } from "../test/headings";
 import {
   cleanup,
@@ -78,8 +79,7 @@ test("Account validates, clears submitted fields, updates CSRF, and releases the
   await user.click(screen.getByRole("button", { name: "Continue editing" }));
   expect(window.location.hash).toBe("#/account");
   await user.click(screen.getByRole("button", { name: "Change password" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("do not match");
-  expect(repeat).toHaveFocus();
+  await expectInvalidField(repeat, /do not match/);
   await user.type(repeat, "synthetic replacement");
   await user.click(screen.getByRole("button", { name: "Change password" }));
   expect(screen.getByRole("button", { name: "Sign out" })).toBeDisabled();

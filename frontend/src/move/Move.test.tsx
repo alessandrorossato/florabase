@@ -1,3 +1,4 @@
+import { expectInvalidField } from "../components/form/formTestHelpers";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
@@ -261,4 +262,35 @@ test("the edit-form location is read-only until a warned correction is opened", 
   );
   expect(screen.getByLabelText("Picker")).toBeVisible();
   expect(screen.getByLabelText("Correcting")).toHaveTextContent("true");
+});
+
+test("a move without a complete date marks the date and sends nothing", async () => {
+  vi.mocked(previewMove).mockResolvedValue(preview);
+  const user = userEvent.setup();
+  render(
+    <AuthContext.Provider value={auth}>
+      <MoveDialog
+        targets={[{ kind: "vegetative_lot", id: "lot" }]}
+        onDone={vi.fn()}
+      />
+    </AuthContext.Provider>,
+  );
+  const target = await screen.findByRole("combobox", {
+    name: "Target Location",
+  });
+  await user.click(screen.getByRole("button", { name: "Preview move" }));
+  await expectInvalidField(target, "Enter a value.");
+  expect(previewMove).not.toHaveBeenCalled();
+  await user.click(target);
+  await user.click(screen.getByRole("option", { name: "Greenhouse → Bench" }));
+  await user.click(screen.getByRole("button", { name: "Preview move" }));
+  await user.click(screen.getByRole("radio", { name: "Another date" }));
+  await user.click(
+    await screen.findByRole("button", { name: "Apply move (1)" }),
+  );
+  const date = screen.getByRole("group", { name: /When did it happen/ });
+  expect(date).toHaveAttribute("data-field", "occurred_on");
+  expect(date).toHaveAccessibleDescription(/date/i);
+  expect(date).toContainElement(document.activeElement as HTMLElement);
+  expect(createMove).not.toHaveBeenCalled();
 });
