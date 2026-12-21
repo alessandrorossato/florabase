@@ -1,8 +1,8 @@
 # FORM-VALIDATION-001: one form contract
 
-> Summary: Phase 1 design for FORM-VALIDATION-001 (beta.15 wave 2): the `Field`, `FieldGroup` and `FormLayout` API, an error model that uses the API's `loc` paths instead of matching English text, the inventory of every form, the backend errors that carry no field path, and the edit structure. No product code yet.
+> Summary: Phase 1 design for FORM-VALIDATION-001 (beta.15 wave 2): the `Field`, `FieldGroup` and `FormLayout` API, an error model that uses the API's `loc` paths instead of matching English text, the inventory of every form, the backend errors that carry no field path, and the edit structure, with the approved rulings.
 
-Status: **proposal, waiting for rulings** (section 7). Counts and paths were re-checked on `30b2c265`.
+Status: **approved** by Alessandro on 2026-12-21, all four recommendations (section 7). Counts and paths were re-checked on `30b2c265`.
 
 ## 1. What happens today
 
@@ -306,9 +306,11 @@ belong to the whole record. The alternative is to give the cross-field rules a s
 50 validators in 14 domains for errors the forms would no longer produce. It is worth doing when another client, such as the public
 API, needs it.
 
-## 7. Open choices
+## 7. Rulings
 
-| # | Choice | Recommendation |
+The recommended option was approved for all four choices.
+
+| # | Choice | Approved |
 | --- | --- | --- |
 | 1 | Edit structure: one page with sections, or collapsible sections | One page |
 | 2 | Identity editor: section list with one part at a time, or all four parts on one page with four save buttons | Section list |
