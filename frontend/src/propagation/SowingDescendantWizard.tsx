@@ -6,9 +6,13 @@ import {
   setRecordRoute,
 } from "../components/recordNavigation";
 import "../components/collection-visual.css";
-import { firstValidationField } from "../components/formValidation";
-import { useMemo } from "react";
-import { FormSections } from "../components/FormSections";
+import { FormLayout, FormSection } from "../components/form/FormLayout";
+import {
+  collectErrors,
+  formErrorsFrom,
+  type FormError,
+} from "../components/form/formErrors";
+import { sowingDescendantErrorSpec } from "./api";
 import {
   PlantEssentialsFields,
   PlantEntryDateField,
@@ -19,7 +23,7 @@ import {
   useRecordName,
   usePublishRecordIdentities,
 } from "../components/recordPresentation";
-import { useEffect, useRef, useState, type SyntheticEvent } from "react";
+import { useEffect, useState, type SyntheticEvent } from "react";
 
 import {
   activeCsrfToken,
@@ -28,10 +32,6 @@ import {
 } from "../auth/api";
 import { useAuth } from "../auth/context";
 import { Breadcrumbs } from "../components/CollectionUI";
-import {
-  invalidDateControls,
-  invalidDateErrorField,
-} from "../seed-lots/dateControls";
 import {
   listBotanicalIdentities,
   type BotanicalIdentityResponse,
@@ -110,15 +110,9 @@ export function SowingDescendantWizard({
   const [resultingLifecycle, setResultingLifecycle] =
     useState<SowingLifecycle>("active");
   const [pending, setPending] = useState(false);
-  const [messages, setMessages] = useState<string[]>([]);
-  const [validationField, setValidationField] = useState<string | undefined>();
-  const feedback = useRef<HTMLDivElement>(null);
+  const [errors, setErrors] = useState<FormError[]>([]);
   usePublishRecordIdentities(
     data.status === "ready" ? data.identities : undefined,
-  );
-  const sectionError = useMemo(
-    () => (messages.length ? { messages, field: validationField } : undefined),
-    [messages, validationField],
   );
 
   useEffect(() => {
@@ -228,22 +222,23 @@ export function SowingDescendantWizard({
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
-    setValidationField(undefined);
-    const errors: string[] = [];
+    const own: FormError[] = [];
     if (!identityId)
-      errors.push(t("sowingDescendantWizard.chooseABotanicalIdentity"));
+      own.push({
+        field: "botanical_identity_id",
+        message: t("sowingDescendantWizard.chooseABotanicalIdentity"),
+      });
     if (kind === "group" && quantityKind !== "unknown") {
       const value = Number(quantityValue);
       if (!quantityValue || !Number.isInteger(value) || value <= 0)
-        errors.push(t("sowingDescendantWizard.plantGroupQuantityMustBe"));
+        own.push({
+          field: "quantity.value",
+          message: t("sowingDescendantWizard.plantGroupQuantityMustBe"),
+        });
     }
-    errors.push(
-      ...invalidDateControls(event.currentTarget).map(
-        (control) => control.validationMessage,
-      ),
-    );
-    if (errors.length) {
-      setMessages(errors);
+    const found = collectErrors(event.currentTarget, own);
+    if (found.length) {
+      setErrors(found);
       return;
     }
     const common = {
@@ -257,8 +252,7 @@ export function SowingDescendantWizard({
     const csrfToken = activeCsrfToken(auth.state);
     if (!csrfToken) return;
     setPending(true);
-    setMessages([]);
-    setValidationField(undefined);
+    setErrors([]);
     try {
       if (kind === "plant") {
         const result = await createPlantFromSowing(
@@ -294,25 +288,9 @@ export function SowingDescendantWizard({
         setPending(false);
         return;
       }
-      if (error instanceof ApiError && error.status === 422) {
-        setValidationField(firstValidationField(error));
-      }
-
-      if (error instanceof ApiError && error.status === 401)
-        auth.sessionExpired();
-      else if (error instanceof ApiError && error.status === 409)
-        setMessages([t("sowingDescendantWizard.theSourceSowingChangedBefore")]);
-      else
-        setMessages([
-          t("sowingDescendantWizard.florabaseCouldNotCreateThe", {
-            value:
-              kind === "plant"
-                ? t("sowingDescendantWizard.plant")
-                : t("sowingDescendantWizard.plantGroup"),
-          }),
-        ]);
       setPending(false);
-      window.setTimeout(() => feedback.current?.focus(), 0);
+      if (error instanceof ApiError && error.status === 401) sessionExpired();
+      else setErrors(formErrorsFrom(error, sowingDescendantErrorSpec));
     }
   }
 
@@ -388,211 +366,163 @@ export function SowingDescendantWizard({
           </dd>
         </div>
       </dl>
-      <form
+      <FormLayout
         className="propagation-form collection-form plant-form descendant-form"
+        errors={errors}
+        pending={pending}
         onSubmit={(event) => void submit(event)}
-        noValidate
-      >
-        <FormSections
-          mode="page"
-          disabled={pending}
-          error={sectionError}
-          errorFields={[
-            invalidDateErrorField,
-            { match: /identity/i, selector: "#descendant-identity" },
-            {
-              match: /quantity|whole number/i,
-              selector: "#plant-quantity-value",
-            },
-            {
-              match: /collection entry/i,
-              selector: "#plant-entry-date-precision",
-            },
-            { match: /notes/i, selector: "#plant-notes" },
-          ]}
-          panels={[
-            {
-              id: "essentials",
-              label: t("sowingDescendantWizard.essentials"),
-              content: (
-                <>
-                  <ReferencePicker
-                    id="descendant-identity"
-                    label={t("sowingDescendantWizard.botanicalIdentity")}
-                    required
-                    help={t(
-                      "sowingDescendantWizard.preselectedFromTheSowingAnother",
-                    )}
-                    choices={identities.map((identity) =>
-                      botanicalIdentityChoice(identity),
-                    )}
-                    value={identityId}
-                    onChange={setIdentityId}
-                    onCreate={(query) => {
-                      setIdentityDraft(query);
-                    }}
-                    createLabel={t("sowingDescendantWizard.createIdentity")}
-                  />
-                  {identityDraft !== null && (
-                    <IdentityCreateDialog
-                      initialName={identityDraft}
-                      onClose={() => {
-                        setIdentityDraft(null);
-                      }}
-                      onCreated={(identity) => {
-                        setData((current) =>
-                          current.status === "ready"
-                            ? {
-                                ...current,
-                                identities: [
-                                  ...current.identities.filter(
-                                    (item) => item.id !== identity.id,
-                                  ),
-                                  identity,
-                                ],
-                              }
-                            : current,
-                        );
-                        setIdentityId(identity.id);
-                        setIdentityDraft(null);
-                      }}
-                    />
-                  )}
-                  <PlantEssentialsFields
-                    form={form}
-                    updateForm={updateForm}
-                    pending={pending}
-                    kind={kind}
-                    locations={locations}
-                  />
-                </>
-              ),
-            },
-            {
-              id: "origin",
-              label: t("sowingDescendantWizard.origin"),
-              content: (
-                <>
-                  <p className="field--full recorded-origin">
-                    <a href={`#/sowings/${sowing.id}`}>
-                      {recordName(sowing, t("sowingDescendantWizard.sowing"))}
-                    </a>
-                  </p>
-                  <PlantEntryDateField
-                    form={form}
-                    updateForm={updateForm}
-                    pending={pending}
-                  />
-                </>
-              ),
-            },
-            {
-              id: "lifecycle",
-              label: t("sowingDescendantWizard.lifecycleNotes"),
-              content: (
-                <>
-                  <PlantNotesField
-                    form={form}
-                    updateForm={updateForm}
-                    pending={pending}
-                  />
-                </>
-              ),
-            },
-            {
-              id: "outcome",
-              label: t("sowingDescendantWizard.sowingAfterCreation"),
-              content: (
-                <div className="field--full">
-                  <fieldset
-                    className="sowing-state-options"
-                    aria-describedby="descendant-state-help"
-                  >
-                    <legend className="sr-only">
-                      {t("sowingDescendantWizard.resultingSowingLifecycle")}
-                    </legend>
-                    {(
-                      Object.keys(sowingLifecycleLabels) as Exclude<
-                        SowingLifecycle,
-                        "reversed"
-                      >[]
-                    ).map((value) => (
-                      <label key={value}>
-                        <input
-                          type="radio"
-                          name="resulting-lifecycle"
-                          checked={resultingLifecycle === value}
-                          onChange={() => {
-                            setResultingLifecycle(value);
-                          }}
-                        />
-                        {sowingLifecycleLabels[value]}
-                      </label>
-                    ))}
-                  </fieldset>
-                  <p
-                    className="field-help"
-                    id="descendant-state-help"
-                    aria-live="polite"
-                  >
-                    {resultingLifecycle === "active"
-                      ? t(
-                          "sowingDescendantWizard.theSowingStaysActiveDescendant",
-                        )
-                      : t("sowingDescendantWizard.theSowingWillBeMarked", {
-                          resultingLifecycle,
-                        })}
-                  </p>
-                  {completionOutcome}
-                </div>
-              ),
-            },
-          ]}
-          submit={
-            <button type="submit" disabled={pending}>
-              {pending
-                ? t("sowingDescendantWizard.creating")
-                : kind === "plant"
-                  ? t("sowingDescendantWizard.createPlant")
-                  : t("sowingDescendantWizard.createPlantGroup")}
-            </button>
-          }
-          cancel={
-            <a
-              className="button-link button--secondary"
-              href={`#/sowings/${sowing.id}`}
-              onClick={(event) => {
-                if (
-                  event.button !== 0 ||
-                  event.ctrlKey ||
-                  event.metaKey ||
-                  event.shiftKey ||
-                  event.altKey
-                )
-                  return;
-                event.preventDefault();
-                closeCollectionPage(`#/sowings/${sowing.id}`);
-              }}
-            >
-              {t("sowingDescendantWizard.cancel")}
-            </a>
-          }
-        />
-        {messages.length > 0 && (
-          <div
-            className="notice notice--error"
-            role="alert"
-            tabIndex={-1}
-            ref={feedback}
+        submit={
+          <button type="submit" disabled={pending}>
+            {pending
+              ? t("sowingDescendantWizard.creating")
+              : kind === "plant"
+                ? t("sowingDescendantWizard.createPlant")
+                : t("sowingDescendantWizard.createPlantGroup")}
+          </button>
+        }
+        cancel={
+          <a
+            className="button-link button--secondary"
+            href={`#/sowings/${sowing.id}`}
+            onClick={(event) => {
+              if (
+                event.button !== 0 ||
+                event.ctrlKey ||
+                event.metaKey ||
+                event.shiftKey ||
+                event.altKey
+              )
+                return;
+              event.preventDefault();
+              closeCollectionPage(`#/sowings/${sowing.id}`);
+            }}
           >
-            <ul>
-              {messages.map((message) => (
-                <li key={message}>{message}</li>
+            {t("sowingDescendantWizard.cancel")}
+          </a>
+        }
+      >
+        [
+        <FormSection
+          id="essentials"
+          title={t("sowingDescendantWizard.essentials")}
+        >
+          <ReferencePicker
+            id="descendant-identity"
+            name="botanical_identity_id"
+            label={t("sowingDescendantWizard.botanicalIdentity")}
+            required
+            help={t("sowingDescendantWizard.preselectedFromTheSowingAnother")}
+            choices={identities.map((identity) =>
+              botanicalIdentityChoice(identity),
+            )}
+            value={identityId}
+            onChange={setIdentityId}
+            onCreate={(query) => {
+              setIdentityDraft(query);
+            }}
+            createLabel={t("sowingDescendantWizard.createIdentity")}
+          />
+          {identityDraft !== null && (
+            <IdentityCreateDialog
+              initialName={identityDraft}
+              onClose={() => {
+                setIdentityDraft(null);
+              }}
+              onCreated={(identity) => {
+                setData((current) =>
+                  current.status === "ready"
+                    ? {
+                        ...current,
+                        identities: [
+                          ...current.identities.filter(
+                            (item) => item.id !== identity.id,
+                          ),
+                          identity,
+                        ],
+                      }
+                    : current,
+                );
+                setIdentityId(identity.id);
+                setIdentityDraft(null);
+              }}
+            />
+          )}
+          <PlantEssentialsFields
+            form={form}
+            updateForm={updateForm}
+            pending={pending}
+            kind={kind}
+            locations={locations}
+          />
+        </FormSection>
+        <FormSection id="origin" title={t("sowingDescendantWizard.origin")}>
+          <p className="field--full recorded-origin">
+            <a href={`#/sowings/${sowing.id}`}>
+              {recordName(sowing, t("sowingDescendantWizard.sowing"))}
+            </a>
+          </p>
+          <PlantEntryDateField
+            form={form}
+            updateForm={updateForm}
+            pending={pending}
+          />
+        </FormSection>
+        <FormSection
+          id="lifecycle"
+          title={t("sowingDescendantWizard.lifecycleNotes")}
+        >
+          <PlantNotesField
+            form={form}
+            updateForm={updateForm}
+            pending={pending}
+          />
+        </FormSection>
+        <FormSection
+          id="outcome"
+          title={t("sowingDescendantWizard.sowingAfterCreation")}
+        >
+          <div className="field--full">
+            <fieldset
+              className="sowing-state-options"
+              aria-describedby="descendant-state-help"
+            >
+              <legend className="sr-only">
+                {t("sowingDescendantWizard.resultingSowingLifecycle")}
+              </legend>
+              {(
+                Object.keys(sowingLifecycleLabels) as Exclude<
+                  SowingLifecycle,
+                  "reversed"
+                >[]
+              ).map((value) => (
+                <label key={value}>
+                  <input
+                    type="radio"
+                    name="resulting-lifecycle"
+                    checked={resultingLifecycle === value}
+                    onChange={() => {
+                      setResultingLifecycle(value);
+                    }}
+                  />
+                  {sowingLifecycleLabels[value]}
+                </label>
               ))}
-            </ul>
+            </fieldset>
+            <p
+              className="field-help"
+              id="descendant-state-help"
+              aria-live="polite"
+            >
+              {resultingLifecycle === "active"
+                ? t("sowingDescendantWizard.theSowingStaysActiveDescendant")
+                : t("sowingDescendantWizard.theSowingWillBeMarked", {
+                    resultingLifecycle,
+                  })}
+            </p>
+            {completionOutcome}
           </div>
-        )}
-      </form>
+        </FormSection>
+      </FormLayout>
     </section>
   );
 }

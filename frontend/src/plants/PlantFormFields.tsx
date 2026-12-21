@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
-import { FieldLabel } from "../components/FieldLabel";
+import { Field, FieldGroup } from "../components/form/Field";
 import { ReferencePicker } from "../seed-lots/ReferencePicker";
-import { FieldHelp } from "../components/ContextualHelp";
 import { locationsForScope, type LocationResponse } from "../locations/api";
 import { PartialDateField } from "../seed-lots/PartialDateField";
 import type { PartialDate } from "./api";
@@ -42,6 +41,7 @@ export function PlantEssentialsFields({
   const picker = (
     <ReferencePicker
       id="plant-location"
+      name="location_id"
       label={t("plantFormFields.currentLocation")}
       help={t("plantFormFields.currentCollectionPositionRecordMovements")}
       placeholder={t("plantFormFields.notRecorded")}
@@ -59,65 +59,73 @@ export function PlantEssentialsFields({
   );
   return (
     <>
-      <div className="field">
-        <label htmlFor="plant-label">{t("plantFormFields.label")}</label>
-        <input
-          id="plant-label"
-          value={form.label}
-          disabled={pending}
-          onChange={(event) => {
-            updateForm("label", event.currentTarget.value);
-          }}
-        />
-      </div>
+      <Field name="label" id="plant-label" label={t("plantFormFields.label")}>
+        {(control) => (
+          <input
+            {...control}
+            value={form.label}
+            disabled={pending}
+            onChange={(event) => {
+              updateForm("label", event.currentTarget.value);
+            }}
+          />
+        )}
+      </Field>
       {kind === "group" && (
-        <fieldset
-          aria-describedby="plant-group-quantity-help"
+        <FieldGroup
+          name="quantity"
+          label={t("plantFormFields.quantity")}
+          help={t("plantFormFields.chooseExactOnlyForA")}
           className="quantity-field"
         >
-          <legend>{t("plantFormFields.quantity")}</legend>
-          <div className="field">
-            <label className="sr-only" htmlFor="plant-quantity-kind">
-              {t("plantFormFields.quantityKind")}
-            </label>
-            <select
-              id="plant-quantity-kind"
-              value={form.quantityKind}
-              disabled={pending}
-              onChange={(event) => {
-                const quantityKind = event.currentTarget.value as QuantityKind;
-                updateForm("quantityKind", quantityKind);
-                if (quantityKind === "unknown") updateForm("quantityValue", "");
-              }}
-            >
-              <option value="unknown">{t("plantFormFields.unknown")}</option>
-              <option value="exact">{t("plantFormFields.exactCount")}</option>
-              <option value="approximate">
-                {t("plantFormFields.approximateCount")}
-              </option>
-            </select>
-          </div>
-          {form.quantityKind !== "unknown" && (
-            <div className="field">
-              <FieldLabel htmlFor="plant-quantity-value" required>
-                {t("plantFormFields.count")}
-              </FieldLabel>
-              <input
-                id="plant-quantity-value"
-                aria-required="true"
-                inputMode="numeric"
-                value={form.quantityValue}
+          <Field
+            name="quantity.kind"
+            id="plant-quantity-kind"
+            label={t("plantFormFields.quantityKind")}
+            hideLabel
+          >
+            {(control) => (
+              <select
+                {...control}
+                value={form.quantityKind}
                 disabled={pending}
                 onChange={(event) => {
-                  updateForm("quantityValue", event.currentTarget.value);
+                  const quantityKind = event.currentTarget
+                    .value as QuantityKind;
+                  updateForm("quantityKind", quantityKind);
+                  if (quantityKind === "unknown")
+                    updateForm("quantityValue", "");
                 }}
-              />
-            </div>
+              >
+                <option value="unknown">{t("plantFormFields.unknown")}</option>
+                <option value="exact">{t("plantFormFields.exactCount")}</option>
+                <option value="approximate">
+                  {t("plantFormFields.approximateCount")}
+                </option>
+              </select>
+            )}
+          </Field>
+          {form.quantityKind !== "unknown" && (
+            <Field
+              name="quantity.value"
+              id="plant-quantity-value"
+              label={t("plantFormFields.count")}
+              required
+            >
+              {(control) => (
+                <input
+                  {...control}
+                  inputMode="numeric"
+                  value={form.quantityValue}
+                  disabled={pending}
+                  onChange={(event) => {
+                    updateForm("quantityValue", event.currentTarget.value);
+                  }}
+                />
+              )}
+            </Field>
           )}
-          <FieldHelp id="plant-group-quantity-help">
-            {t("plantFormFields.chooseExactOnlyForA")}
-          </FieldHelp>
-        </fieldset>
+        </FieldGroup>
       )}
       {locationField ? locationField(picker) : picker}
     </>
@@ -127,6 +135,7 @@ export function PlantEntryDateField({ form, pending, updateForm }: FieldProps) {
   return (
     <PartialDateField
       id="plant-entry-date"
+      fieldName="collection_entry_date"
       label={t("plantFormFields.collectionEntryDate")}
       hidePrecisionLabel
       value={form.collectionEntryDate}
@@ -139,16 +148,22 @@ export function PlantEntryDateField({ form, pending, updateForm }: FieldProps) {
 }
 export function PlantNotesField({ form, pending, updateForm }: FieldProps) {
   return (
-    <div className="field field--full">
-      <label htmlFor="plant-notes">{t("plantFormFields.notes")}</label>
-      <textarea
-        id="plant-notes"
-        value={form.notes}
-        disabled={pending}
-        onChange={(event) => {
-          updateForm("notes", event.currentTarget.value);
-        }}
-      />
-    </div>
+    <Field
+      name="notes"
+      id="plant-notes"
+      label={t("plantFormFields.notes")}
+      className="field--full"
+    >
+      {(control) => (
+        <textarea
+          {...control}
+          value={form.notes}
+          disabled={pending}
+          onChange={(event) => {
+            updateForm("notes", event.currentTarget.value);
+          }}
+        />
+      )}
+    </Field>
   );
 }

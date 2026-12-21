@@ -1,11 +1,9 @@
-import { FieldLabel } from "../components/FieldLabel";
 import { ReferencePicker } from "../seed-lots/ReferencePicker";
 import type { ReactNode } from "react";
-import type { FormPanel } from "../components/FormSections";
-import { FieldHelp } from "../components/ContextualHelp";
+import { Field, FieldGroup } from "../components/form/Field";
+import { FormSection } from "../components/form/FormLayout";
 import { locationsForScope, type LocationResponse } from "../locations/api";
 import { PartialDateField } from "../seed-lots/PartialDateField";
-import { invalidDateErrorField } from "../seed-lots/dateControls";
 import type { PartialDate } from "./api";
 import { getT } from "../i18n";
 import { sowingsCatalog } from "../i18n/catalogs/sowings";
@@ -28,21 +26,8 @@ export interface SowingFieldsState {
   environment: string;
   notes: string;
 }
-export const sowingErrorFields = [
-  invalidDateErrorField,
-  { match: /quantity|seed count/i, selector: "#sowing-quantity-value" },
-  { match: /maximum|temperature max/i, selector: "#temperature-max" },
-  { match: /minimum|temperature/i, selector: "#temperature-min" },
-  { match: /notes/i, selector: "#sowing-notes" },
-  { match: /substrate/i, selector: "#sowing-substrate" },
-  { match: /environment/i, selector: "#sowing-environment" },
-  { match: /location/i, selector: "#sowing-location" },
-  { match: /label/i, selector: "#sowing-label" },
-  { match: /method/i, selector: "#sowing-method" },
-  { match: /pretreatment/i, selector: "#sowing-pretreatment" },
-  { match: /sowing date/i, selector: "#sowing-date-precision" },
-];
-export function sowingFormPanels({
+/** The sections every Sowing form shares, inside its FormLayout. */
+export function SowingFormSections({
   form,
   updateForm,
   locations,
@@ -62,10 +47,11 @@ export function sowingFormPanels({
   outcome?: ReactNode;
   /** Edit mode (MOVE-001): wraps the picker in the read-only Move… field. */
   locationField?: (picker: ReactNode) => ReactNode;
-}): FormPanel[] {
+}) {
   const picker = (
     <ReferencePicker
       id="sowing-location"
+      name="location_id"
       label={t("sowingFormFields.currentLocation")}
       help={t("sowingFormFields.whereThisSowingIsCurrently")}
       placeholder={t("sowingFormFields.notRecorded")}
@@ -81,56 +67,55 @@ export function sowingFormPanels({
       }}
     />
   );
-  return [
-    {
-      id: "essentials",
-      label: t("sowingFormFields.essentials"),
-      content: (
-        <>
-          {source}
-          <div className="field">
-            <label htmlFor="sowing-label">
-              {t("sowingFormFields.sowingLabel")}
-            </label>
+  return (
+    <>
+      <FormSection id="essentials" title={t("sowingFormFields.essentials")}>
+        {source}
+        <Field
+          name="label"
+          id="sowing-label"
+          label={t("sowingFormFields.sowingLabel")}
+        >
+          {(control) => (
             <input
-              id="sowing-label"
+              {...control}
               value={form.label}
               disabled={pending}
               onChange={(event) => {
                 updateForm("label", event.currentTarget.value);
               }}
             />
-          </div>
-          <PartialDateField
-            id="sowing-date"
-            label={t("sowingFormFields.sowingDate")}
-            hidePrecisionLabel
-            helpText={t("sowingFormFields.recordOnlyTheDateParts")}
-            value={form.sowingDate}
-            disabled={pending}
-            onChange={(value) => {
-              updateForm("sowingDate", value);
-            }}
-          />
-        </>
-      ),
-    },
-    {
-      id: "material",
-      label: t("sowingFormFields.materialLocation"),
-      content: (
-        <>
-          <fieldset
-            aria-describedby="sowing-quantity-help"
-            className="quantity-field"
+          )}
+        </Field>
+        <PartialDateField
+          id="sowing-date"
+          fieldName="sowing_date"
+          label={t("sowingFormFields.sowingDate")}
+          hidePrecisionLabel
+          helpText={t("sowingFormFields.recordOnlyTheDateParts")}
+          value={form.sowingDate}
+          disabled={pending}
+          onChange={(value) => {
+            updateForm("sowingDate", value);
+          }}
+        />
+      </FormSection>
+      <FormSection id="material" title={t("sowingFormFields.materialLocation")}>
+        <FieldGroup
+          name="quantity"
+          label={t("sowingFormFields.quantitySown")}
+          help={t("sowingFormFields.keepCountAndWeightAs")}
+          className="quantity-field"
+        >
+          <Field
+            name="quantity.kind"
+            id="sowing-quantity-kind"
+            label={t("sowingFormFields.quantitySownKind")}
+            hideLabel
           >
-            <legend>{t("sowingFormFields.quantitySown")}</legend>
-            <div className="field">
-              <label className="sr-only" htmlFor="sowing-quantity-kind">
-                {t("sowingFormFields.quantitySownKind")}
-              </label>
+            {(control) => (
               <select
-                id="sowing-quantity-kind"
+                {...control}
                 value={form.quantityKind}
                 disabled={pending}
                 onChange={(event) => {
@@ -147,16 +132,19 @@ export function sowingFormPanels({
                 </option>
                 <option value="weight">{t("sowingFormFields.weight")}</option>
               </select>
-            </div>
-            {form.quantityKind !== "unknown" && (
-              <div className="quantity-controls sowing-quantity-controls">
-                <div className="field">
-                  <FieldLabel htmlFor="sowing-quantity-value" required>
-                    {t("sowingFormFields.amount")}
-                  </FieldLabel>
+            )}
+          </Field>
+          {form.quantityKind !== "unknown" && (
+            <div className="quantity-controls sowing-quantity-controls">
+              <Field
+                name="quantity.value"
+                id="sowing-quantity-value"
+                label={t("sowingFormFields.amount")}
+                required
+              >
+                {(control) => (
                   <input
-                    id="sowing-quantity-value"
-                    aria-required="true"
+                    {...control}
                     inputMode="decimal"
                     value={form.quantityValue}
                     disabled={pending}
@@ -164,15 +152,18 @@ export function sowingFormPanels({
                       updateForm("quantityValue", event.currentTarget.value);
                     }}
                   />
-                </div>
-                {form.quantityKind === "weight" && (
-                  <div className="field">
-                    <FieldLabel htmlFor="sowing-quantity-unit" required>
-                      {t("sowingFormFields.unit")}
-                    </FieldLabel>
+                )}
+              </Field>
+              {form.quantityKind === "weight" && (
+                <Field
+                  name="quantity.unit"
+                  id="sowing-quantity-unit"
+                  label={t("sowingFormFields.unit")}
+                  required
+                >
+                  {(control) => (
                     <select
-                      id="sowing-quantity-unit"
-                      aria-required="true"
+                      {...control}
                       value={form.quantityUnit}
                       disabled={pending}
                       onChange={(event) => {
@@ -185,97 +176,98 @@ export function sowingFormPanels({
                       <option value="g">g</option>
                       <option value="mg">mg</option>
                     </select>
-                  </div>
-                )}
-                <label className="checkbox-label">
-                  <input
-                    type="checkbox"
-                    checked={form.quantityApproximate}
-                    disabled={pending}
-                    onChange={(event) => {
-                      updateForm(
-                        "quantityApproximate",
-                        event.currentTarget.checked,
-                      );
-                    }}
-                  />
-                  {t("sowingFormFields.approximate")}
-                </label>
-              </div>
-            )}
-            <FieldHelp id="sowing-quantity-help">
-              {t("sowingFormFields.keepCountAndWeightAs")}
-            </FieldHelp>
-          </fieldset>
+                  )}
+                </Field>
+              )}
+              <label className="checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={form.quantityApproximate}
+                  disabled={pending}
+                  onChange={(event) => {
+                    updateForm(
+                      "quantityApproximate",
+                      event.currentTarget.checked,
+                    );
+                  }}
+                />
+                {t("sowingFormFields.approximate")}
+              </label>
+            </div>
+          )}
+        </FieldGroup>
 
-          {locationField ? locationField(picker) : picker}
-        </>
-      ),
-    },
-    ...(outcome
-      ? [
-          {
-            id: "outcome",
-            label: t("sowingFormFields.outcomeStatus"),
-            content: outcome,
-          },
-        ]
-      : []),
-    {
-      id: "cultivation",
-      label: t("sowingFormFields.cultivation"),
-      content: (
-        <>
-          <div className="field">
-            <label htmlFor="sowing-substrate">
-              {t("sowingFormFields.substrate")}
-            </label>
+        {locationField ? locationField(picker) : picker}
+      </FormSection>
+      {outcome && (
+        <FormSection id="outcome" title={t("sowingFormFields.outcomeStatus")}>
+          {outcome}
+        </FormSection>
+      )}
+      <FormSection id="cultivation" title={t("sowingFormFields.cultivation")}>
+        <Field
+          name="substrate"
+          id="sowing-substrate"
+          label={t("sowingFormFields.substrate")}
+        >
+          {(control) => (
             <input
-              id="sowing-substrate"
+              {...control}
               value={form.substrate}
               disabled={pending}
               onChange={(event) => {
                 updateForm("substrate", event.currentTarget.value);
               }}
             />
-          </div>
-          <div className="field">
-            <label htmlFor="sowing-method">
-              {t("sowingFormFields.methodContainer")}
-            </label>
+          )}
+        </Field>
+        <Field
+          name="method_container"
+          id="sowing-method"
+          label={t("sowingFormFields.methodContainer")}
+        >
+          {(control) => (
             <input
-              id="sowing-method"
+              {...control}
               value={form.methodContainer}
               disabled={pending}
               onChange={(event) => {
                 updateForm("methodContainer", event.currentTarget.value);
               }}
             />
-          </div>
-          <div className="field">
-            <label htmlFor="sowing-pretreatment">
-              {t("sowingFormFields.pretreatment")}
-            </label>
+          )}
+        </Field>
+        <Field
+          name="pretreatment"
+          id="sowing-pretreatment"
+          label={t("sowingFormFields.pretreatment")}
+        >
+          {(control) => (
             <input
-              id="sowing-pretreatment"
+              {...control}
               value={form.pretreatment}
               disabled={pending}
               onChange={(event) => {
                 updateForm("pretreatment", event.currentTarget.value);
               }}
             />
-          </div>
-          <fieldset className="temperature-field">
-            <legend className="sr-only">
-              {t("sowingFormFields.temperatureC")}
-            </legend>
-            <div className="temperature-controls">
-              <div className="field">
-                <label htmlFor="temperature-min">
-                  {t("sowingFormFields.minimumC")}
-                </label>
+          )}
+        </Field>
+        <FieldGroup
+          name="temperature"
+          label={t("sowingFormFields.temperatureC")}
+          hideLabel
+          className="temperature-field"
+        >
+          <div className="temperature-controls">
+            <Field
+              name="temperature_min_c"
+              id="temperature-min"
+              label={t("sowingFormFields.minimumC")}
+            >
+              {(control) => (
                 <input
-                  id="temperature-min"
+                  {...control}
                   inputMode="decimal"
                   value={form.temperatureMinC}
                   disabled={pending}
@@ -283,13 +275,16 @@ export function sowingFormPanels({
                     updateForm("temperatureMinC", event.currentTarget.value);
                   }}
                 />
-              </div>
-              <div className="field">
-                <label htmlFor="temperature-max">
-                  {t("sowingFormFields.maximumC")}
-                </label>
+              )}
+            </Field>
+            <Field
+              name="temperature_max_c"
+              id="temperature-max"
+              label={t("sowingFormFields.maximumC")}
+            >
+              {(control) => (
                 <input
-                  id="temperature-max"
+                  {...control}
                   inputMode="decimal"
                   value={form.temperatureMaxC}
                   disabled={pending}
@@ -297,45 +292,48 @@ export function sowingFormPanels({
                     updateForm("temperatureMaxC", event.currentTarget.value);
                   }}
                 />
-              </div>
-            </div>
-          </fieldset>
-          <div className="field field--full">
-            <label htmlFor="sowing-environment">
-              {t("sowingFormFields.environmentConditions")}{" "}
-            </label>
+              )}
+            </Field>
+          </div>
+        </FieldGroup>
+        <Field
+          name="environment"
+          id="sowing-environment"
+          label={t("sowingFormFields.environmentConditions")}
+          className="field--full"
+        >
+          {(control) => (
             <textarea
-              id="sowing-environment"
+              {...control}
               value={form.environment}
               disabled={pending}
               onChange={(event) => {
                 updateForm("environment", event.currentTarget.value);
               }}
             />
-          </div>
-        </>
-      ),
-    },
-    {
-      id: "notes",
-      label: t("sowingFormFields.notes"),
-      content: (
-        <>
-          <div className="field field--full">
-            <label className="sr-only" htmlFor="sowing-notes">
-              {t("sowingFormFields.notes")}
-            </label>
+          )}
+        </Field>
+      </FormSection>
+      <FormSection id="notes" title={t("sowingFormFields.notes")}>
+        <Field
+          name="notes"
+          id="sowing-notes"
+          label={t("sowingFormFields.notes")}
+          hideLabel
+          className="field--full"
+        >
+          {(control) => (
             <textarea
-              id="sowing-notes"
+              {...control}
               value={form.notes}
               disabled={pending}
               onChange={(event) => {
                 updateForm("notes", event.currentTarget.value);
               }}
             />
-          </div>
-        </>
-      ),
-    },
-  ];
+          )}
+        </Field>
+      </FormSection>
+    </>
+  );
 }

@@ -21,6 +21,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { App } from "../App";
 import { openSection } from "../test/navigation";
+import { expectInvalidField } from "../components/form/formTestHelpers";
 import { answerDiscard } from "../test/discard";
 
 function activityTab() {
@@ -965,10 +966,7 @@ test("direct origin, references, partial date, Location, lifecycle, notes, and s
   await openFormSection(user, "Origin");
   await user.click(screen.getByRole("button", { name: "Something else…" }));
   await openFormSection(user, "Origin");
-  expect(screen.getByLabelText("Other origin detail")).toHaveAttribute(
-    "aria-required",
-    "true",
-  );
+  expect(screen.getByLabelText("Other origin detail")).toBeRequired();
   expect(
     document.querySelector('label[for="plant-origin-detail"]'),
   ).toHaveAttribute("data-required", "true");
@@ -1286,8 +1284,9 @@ test("group count validation covers exact and approximate zero before valid atom
   await user.type(screen.getByLabelText("Count"), "0");
   await openFormSection(user, "Lifecycle & notes");
   await user.click(screen.getByRole("button", { name: "Record Plant group" }));
-  expect(screen.getByRole("alert")).toHaveTextContent(
-    "Exact zero is only valid",
+  await expectInvalidField(
+    screen.getByLabelText("Count"),
+    /Exact zero is only valid/,
   );
   await openFormSection(user, "Essentials");
   await user.selectOptions(
@@ -1296,8 +1295,9 @@ test("group count validation covers exact and approximate zero before valid atom
   );
   await openFormSection(user, "Lifecycle & notes");
   await user.click(screen.getByRole("button", { name: "Record Plant group" }));
-  expect(screen.getByRole("alert")).toHaveTextContent(
-    "Approximate group count",
+  await expectInvalidField(
+    screen.getByLabelText("Count"),
+    /Approximate group count/,
   );
   await waitFor(() => {
     expect(screen.getByLabelText("Count")).toHaveFocus();
@@ -1309,8 +1309,9 @@ test("group count validation covers exact and approximate zero before valid atom
   await user.selectOptions(screen.getByLabelText("Quantity kind"), "exact");
   await openFormSection(user, "Lifecycle & notes");
   await user.click(screen.getByRole("button", { name: "Record Plant group" }));
-  expect(screen.getByRole("alert")).toHaveTextContent(
-    "Exact zero is only valid",
+  await expectInvalidField(
+    screen.getByLabelText("Count"),
+    /Exact zero is only valid/,
   );
   await openFormSection(user, "Lifecycle & notes");
   await user.selectOptions(screen.getByLabelText("Lifecycle"), "completed");
@@ -2953,8 +2954,13 @@ test("server validation focuses the visible error and preserves field values", a
     plantHandler([], [], (path, init) => {
       if (path === "/api/v1/plants" && init?.method === "POST")
         return json(
-          { detail: [{ loc: ["body", "supplier_id"], msg: "not found" }] },
-          422,
+          {
+            detail: {
+              code: "supplier_not_found",
+              message: "Supplier not found",
+            },
+          },
+          404,
         );
       return undefined;
     }),
@@ -2972,11 +2978,10 @@ test("server validation focuses the visible error and preserves field values", a
   await openFormSection(user, "Essentials");
   await openFormSection(user, "Lifecycle & notes");
   await user.click(screen.getByRole("button", { name: "Record Plant" }));
-  const error = await screen.findByRole("alert");
-  expect(error).toHaveTextContent("no longer exists");
-  await waitFor(() => {
-    expect(screen.getByLabelText("Supplier")).toHaveFocus();
-  });
+  await expectInvalidField(
+    screen.getByLabelText("Supplier"),
+    "Supplier not found",
+  );
   expect(screen.getByRole("region", { name: "Origin" })).toBeVisible();
   expect(screen.getByRole("combobox", { name: "Supplier" })).toHaveValue(
     supplier.name,
@@ -4138,7 +4143,17 @@ test("switching between New plant and New plant group via + menu updates form ki
           return json(
             {
               detail: [
-                { loc: ["body", "label"], msg: "Backend validation error" },
+                {
+                  loc: ["body", "label"],
+                  msg: "String should have at most 200 characters",
+                  type: "string_too_long",
+                  ctx: { max_length: 200 },
+                },
+                {
+                  loc: ["body", "collection_entry_date"],
+                  msg: "Value error, Day is out of range for month",
+                  type: "value_error",
+                },
               ],
             },
             422,
@@ -4188,8 +4203,14 @@ test("switching between New plant and New plant group via + menu updates form ki
   );
   await user.type(screen.getByLabelText("Label"), "Bench group");
   await user.click(screen.getByRole("button", { name: "Record Plant group" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Check label and try again.",
+  await expectInvalidField(
+    screen.getByLabelText("Label"),
+    "Use at most 200 characters.",
+  );
+  await expectInvalidField(
+    screen.getByLabelText("Collection-entry date precision"),
+    "Day is out of range for month",
+    { focused: false },
   );
   expect(createdPlants).toHaveLength(0);
 

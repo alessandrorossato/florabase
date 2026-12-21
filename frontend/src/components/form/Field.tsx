@@ -35,6 +35,7 @@ export function FieldError({
 export function Field({
   name,
   label,
+  hideLabel = false,
   help,
   required = false,
   id: givenId,
@@ -44,6 +45,8 @@ export function Field({
   /** Form key: the path of the value in the request, such as "quantity.value". */
   name: string;
   label: string;
+  /** Keeps the label for assistive technology only, where the section title says the same. */
+  hideLabel?: boolean;
   help?: ReactNode;
   required?: boolean;
   id?: string;
@@ -60,7 +63,11 @@ export function Field({
       className={["field", className].filter(Boolean).join(" ")}
       data-field={name}
     >
-      <FieldLabel htmlFor={id} required={required}>
+      <FieldLabel
+        htmlFor={id}
+        required={required}
+        className={hideLabel ? "sr-only" : undefined}
+      >
         {label}
       </FieldLabel>
       {children({
@@ -83,6 +90,7 @@ export function Field({
 export function FieldGroup({
   name,
   label,
+  hideLabel = false,
   help,
   required = false,
   className,
@@ -90,6 +98,7 @@ export function FieldGroup({
 }: {
   name: string;
   label: string;
+  hideLabel?: boolean;
   help?: ReactNode;
   required?: boolean;
   className?: string;
@@ -103,7 +112,11 @@ export function FieldGroup({
       data-field={name}
       aria-describedby={describedBy(help ? helpId : null, error.describedBy)}
     >
-      <FieldLabel as="legend" required={required}>
+      <FieldLabel
+        as="legend"
+        required={required}
+        className={hideLabel ? "sr-only" : undefined}
+      >
         {label}
       </FieldLabel>
       <GroupErrorContext.Provider value={error.describedBy}>

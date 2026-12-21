@@ -40,9 +40,10 @@ function formKey(path: string, aliases: Record<string, string> = {}): string {
     .filter((candidate) => isWithin(path, candidate))
     .sort((a, b) => b.length - a.length)
     .at(0);
+  // An empty alias drops the prefix: "sowing.label" becomes "label".
   return prefix === undefined
     ? path
-    : `${aliases[prefix]}${path.slice(prefix.length)}`;
+    : `${aliases[prefix]}${path.slice(prefix.length)}`.replace(/^\./, "");
 }
 
 /** The sentence for an error type. Types are part of the API; the English text is not. */

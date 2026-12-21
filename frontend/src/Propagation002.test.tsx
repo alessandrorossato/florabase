@@ -408,7 +408,15 @@ test("incompatible units suppress arithmetic and a conflict preserves entered de
       path === `/api/v1/seed-lots/${lotId}/create-sowing` &&
       init?.method === "POST"
     )
-      return json({ detail: { code: "seed_lot_changed" } }, 409);
+      return json(
+        {
+          detail: {
+            code: "propagation_concurrency_conflict",
+            message: "Conflict",
+          },
+        },
+        409,
+      );
     return undefined;
   });
   window.location.hash = `/sowings?action=start&seedLot=${lotId}`;

@@ -1,9 +1,6 @@
+import type { FormErrorSpec } from "../components/form/formErrors";
 import type { components } from "../api/schema";
-import {
-  ApiError,
-  requestJson,
-  type ProtectedRequestCapability,
-} from "../auth/api";
+import { requestJson, type ProtectedRequestCapability } from "../auth/api";
 import { getT } from "../i18n";
 import { plantsCatalog } from "../i18n/catalogs/plants";
 const t = getT(plantsCatalog);
@@ -216,56 +213,18 @@ function mutation(
   };
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-const fieldLabels: Record<string, string> = {
-  botanical_identity_id: t("api.botanicalIdentity"),
-  originating_sowing_id: t("api.originatingSowing"),
-  direct_origin_kind: t("api.directOrigin"),
-  direct_origin_detail: t("api.otherOriginDetail"),
-  supplier_id: t("api.supplier"),
-  material_provenance_place_id: t("api.materialProvenance"),
-  provenance_site_id: t("api.provenancesite"),
-  location_id: t("api.currentLocation"),
-  collection_entry_date: t("api.collectionEntryDate"),
-  lifecycle: t("api.lifecycle"),
-  quantity: t("api.quantity"),
-  label: t("api.label"),
-  notes: t("api.notes"),
+export const plantErrorSpec: FormErrorSpec = {
+  codes: {
+    botanical_identity_not_found: "botanical_identity_id",
+    sowing_not_found: "originating_sowing_id",
+    supplier_not_found: "supplier_id",
+    location_not_found: "location_id",
+    location_scope_not_supported: "location_id",
+    geographic_place_not_found: "material_provenance_place_id",
+    provenance_site_not_found: "provenance_site_id",
+    accession_number_taken: "acquisition.accession_number",
+    accession_allocation_failed: "acquisition.accession_number",
+  },
+  forbidden: t("plantScreen.florabaseCouldNotAuthorizeThis"),
+  fallback: t("plantScreen.florabaseCouldNotSaveOr"),
 };
-
-export function plantValidationMessages(error: ApiError): string[] {
-  if (!isRecord(error.body) || !Array.isArray(error.body.detail))
-    return [t("api.checkThePlantDetailsAnd")];
-  return Array.from(
-    new Set(
-      error.body.detail.map((item: unknown) => {
-        if (!isRecord(item)) return t("api.checkThePlantDetailsAnd");
-        const location: unknown[] = Array.isArray(item.loc) ? item.loc : [];
-        const field = [...location]
-          .reverse()
-          .find(
-            (part): part is string =>
-              typeof part === "string" && part in fieldLabels,
-          );
-        const label = field ? fieldLabels[field] : undefined;
-        const message = typeof item.msg === "string" ? item.msg : "";
-        const lower = message.toLocaleLowerCase();
-        if (lower.includes("zero") || lower.includes("greater than"))
-          return t("api.checkQuantityAndLifecycleExact");
-        if (lower.includes("origin")) return t("api.chooseEitherAKnownSowing");
-        if (lower.includes("not found"))
-          return t("api.noLongerExistsRefreshThe", {
-            value: label ?? t("api.aSelectedReference"),
-          });
-        return label
-          ? t("api.checkAndTryAgain", {
-              localeLowerCase: label.toLocaleLowerCase(),
-            })
-          : t("api.checkThePlantDetailsAnd");
-      }),
-    ),
-  );
-}

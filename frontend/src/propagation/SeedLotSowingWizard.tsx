@@ -5,20 +5,20 @@ import {
   setRecordRoute,
 } from "../components/recordNavigation";
 import "../components/collection-visual.css";
-import { firstValidationField } from "../components/formValidation";
-import { FormSections } from "../components/FormSections";
+import { Field, FieldGroup } from "../components/form/Field";
+import { FormLayout } from "../components/form/FormLayout";
+import { FormSteps } from "../components/form/FormSteps";
 import {
-  sowingFormPanels,
-  sowingErrorFields,
-} from "../sowings/SowingFormFields";
+  collectErrors,
+  formErrorsFrom,
+  isWithin,
+  type FormError,
+} from "../components/form/formErrors";
+import { seedLotSowingErrorSpec } from "./api";
+import { sowingFieldErrors } from "../sowings/sowingForm";
+import { SowingFormSections } from "../sowings/SowingFormFields";
 import { useRecordName } from "../components/recordPresentation";
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type SyntheticEvent,
-} from "react";
+import { useEffect, useMemo, useState, type SyntheticEvent } from "react";
 
 import {
   activeCsrfToken,
@@ -26,7 +26,6 @@ import {
   isExpectedAuthCancellation,
 } from "../auth/api";
 import { useAuth } from "../auth/context";
-import { invalidDateControls } from "../seed-lots/dateControls";
 import { Breadcrumbs } from "../components/CollectionUI";
 import { listLocations, type LocationResponse } from "../locations/api";
 import {
@@ -122,14 +121,8 @@ export function SeedLotSowingWizard({ seedLotId }: { seedLotId: string }) {
   const [stage, setStage] = useState<1 | 2>(1);
   const [usage, setUsage] = useState<UsageMode>("none");
   const [remainder, setRemainder] = useState("");
-  const [messages, setMessages] = useState<string[]>([]);
-  const [validationField, setValidationField] = useState<string | undefined>();
-  const sectionError = useMemo(
-    () => (messages.length ? { messages, field: validationField } : undefined),
-    [messages, validationField],
-  );
+  const [errors, setErrors] = useState<FormError[]>([]);
   const [pending, setPending] = useState(false);
-  const feedback = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!authorized) return;
@@ -210,45 +203,13 @@ export function SeedLotSowingWizard({ seedLotId }: { seedLotId: string }) {
         form.quantityApproximate ||
         preview?.matchesSource));
 
-  function validateDetails(): string[] {
-    const errors: string[] = [];
-    const amount = Number(form.quantityValue);
-    if (form.quantityKind !== "unknown") {
-      if (!form.quantityValue || !Number.isFinite(amount) || amount <= 0)
-        errors.push(t("seedLotSowingWizard.quantitySownMustBeGreater"));
-      if (form.quantityKind === "seed_count" && !Number.isInteger(amount))
-        errors.push(t("seedLotSowingWizard.seedCountMustBeA"));
-    }
-    const minimum = Number(form.temperatureMinC);
-    const maximum = Number(form.temperatureMaxC);
-    if (form.temperatureMinC && !Number.isFinite(minimum))
-      errors.push(t("seedLotSowingWizard.enterAValidMinimumTemperature"));
-    if (form.temperatureMaxC && !Number.isFinite(maximum))
-      errors.push(t("seedLotSowingWizard.enterAValidMaximumTemperature"));
-    if (form.temperatureMinC && form.temperatureMaxC && minimum > maximum)
-      errors.push(
-        t("seedLotSowingWizard.minimumTemperatureCannotExceedMaximum"),
-      );
-    return errors;
-  }
-
-  function continueToUsage(details: HTMLFormElement | null) {
-    setValidationField(undefined);
+  function continueToUsage(details: HTMLFormElement) {
     // Checked here: step 2 unmounts the date field, and its incomplete draft reads as unknown.
-    const errors = [
-      ...validateDetails(),
-      ...(details ? invalidDateControls(details) : []).map(
-        (control) => control.validationMessage,
-      ),
-    ];
-    if (errors.length) {
-      setValidationField(errors[0]);
-      setMessages(errors);
-      return;
-    }
+    const found = collectErrors(details, sowingFieldErrors(form));
+    setErrors(found);
+    if (found.length) return;
     setUsage("none");
     setRemainder(lot.quantity?.value ?? "");
-    setMessages([]);
     setStage(2);
   }
 
@@ -259,21 +220,28 @@ export function SeedLotSowingWizard({ seedLotId }: { seedLotId: string }) {
       continueToUsage(event.currentTarget);
       return;
     }
-    const errors: string[] = [];
+    const own: FormError[] = [];
     if (usage === "partial" && preview?.oversubscribed)
-      errors.push(t("seedLotSowingWizard.theSowingQuantityExceedsThe"));
+      own.push({
+        field: "source_adjustment",
+        message: t("seedLotSowingWizard.theSowingQuantityExceedsThe"),
+      });
     if (usage === "partial" && !canPartial)
-      errors.push(
-        t("seedLotSowingWizard.partialAdjustmentIsUnavailableBecause"),
-      );
+      own.push({
+        field: "source_adjustment",
+        message: t("seedLotSowingWizard.partialAdjustmentIsUnavailableBecause"),
+      });
     if (usage === "partial" && sourceApproximate) {
       const value = Number(remainder);
       if (!remainder || !Number.isFinite(value) || value < 0)
-        errors.push(t("seedLotSowingWizard.enterANonNegativeResulting"));
+        own.push({
+          field: "source_adjustment.resulting_quantity",
+          message: t("seedLotSowingWizard.enterANonNegativeResulting"),
+        });
     }
-    if (errors.length) {
-      setMessages(errors);
-      feedback.current?.focus();
+    const found = collectErrors(event.currentTarget, own);
+    if (found.length) {
+      setErrors(found);
       return;
     }
     const quantity =
@@ -305,8 +273,7 @@ export function SeedLotSowingWizard({ seedLotId }: { seedLotId: string }) {
     const csrfToken = activeCsrfToken(auth.state);
     if (!csrfToken) return;
     setPending(true);
-    setMessages([]);
-    setValidationField(undefined);
+    setErrors([]);
     try {
       const result = await createSowingFromSeedLot(
         lot.id,
@@ -337,19 +304,21 @@ export function SeedLotSowingWizard({ seedLotId }: { seedLotId: string }) {
         setPending(false);
         return;
       }
-      if (error instanceof ApiError && error.status === 422) {
-        setValidationField(firstValidationField(error));
-        const field = firstValidationField(error);
-        if (field?.startsWith("sowing_")) setStage(1);
-      }
-
-      if (error instanceof ApiError && error.status === 401)
-        auth.sessionExpired();
-      else if (error instanceof ApiError && error.status === 409)
-        setMessages([t("seedLotSowingWizard.theSourceSeedlotChangedOr")]);
-      else setMessages([t("seedLotSowingWizard.florabaseCouldNotCreateThe")]);
       setPending(false);
-      window.setTimeout(() => feedback.current?.focus(), 0);
+      if (error instanceof ApiError && error.status === 401) {
+        sessionExpired();
+        return;
+      }
+      const found = formErrorsFrom(error, seedLotSowingErrorSpec);
+      setErrors(found);
+      // Everything outside the seed usage choice belongs to the first step.
+      if (
+        found.some(
+          ({ field }) =>
+            field !== null && !isWithin(field, "source_adjustment"),
+        )
+      )
+        setStage(1);
     }
   }
 
@@ -377,11 +346,6 @@ export function SeedLotSowingWizard({ seedLotId }: { seedLotId: string }) {
       />
       <div className="workspace-intro">
         <div>
-          <p className="eyebrow">
-            {t("seedLotSowingWizard.guidedPropagationStepOf2", {
-              stage: String(stage),
-            })}
-          </p>
           <h1 id="guided-sowing-title">
             {t("seedLotSowingWizard.startSowing")}
           </h1>
@@ -427,207 +391,241 @@ export function SeedLotSowingWizard({ seedLotId }: { seedLotId: string }) {
           </div>
         </dl>
       </section>
-      <form
-        className="propagation-form collection-form sowing-form"
-        onSubmit={(event) => void submit(event)}
-        noValidate
-      >
-        {stage === 1 ? (
-          <>
-            <h3>{t("seedLotSowingWizard.sowingDetails")}</h3>
-            <FormSections
-              mode="page"
-              disabled={pending}
-              error={sectionError}
-              errorFields={sowingErrorFields}
-              panels={sowingFormPanels({
-                form,
-                updateForm: update,
-                locations,
-                pending,
-                source: (
-                  <div className="field">
-                    <span className="field-label">
-                      {t("seedLotSowingWizard.sourceSeedlot")}
-                    </span>
-                    <strong>
-                      {recordName(lot, t("seedLotSowingWizard.seedlot"))}
-                    </strong>
-                    <small>
-                      {t("seedLotSowingWizard.lockedToTheSourceAbove")}
-                    </small>
-                  </div>
-                ),
-              })}
-              submit={
-                <button
-                  className="button--primary"
-                  type="button"
-                  onClick={(event) => {
-                    continueToUsage(event.currentTarget.form);
-                  }}
-                >
-                  {t("seedLotSowingWizard.reviewSeedUsage")}
-                </button>
-              }
-              cancel={
-                <a
-                  className="button-link button--secondary"
-                  href={`#/seeds/${lot.id}`}
-                  onClick={(event) => {
-                    if (
-                      event.button !== 0 ||
-                      event.ctrlKey ||
-                      event.metaKey ||
-                      event.shiftKey ||
-                      event.altKey
-                    )
-                      return;
-                    event.preventDefault();
-                    closeCollectionPage(`#/seeds/${lot.id}`);
-                  }}
-                >
-                  {t("seedLotSowingWizard.cancel")}
-                </a>
-              }
-            />
-            {messages.length > 0 && (
-              <div className="notice notice--error" role="alert">
-                <ul>
-                  {messages.map((message) => (
-                    <li key={message}>{message}</li>
-                  ))}
-                </ul>
+      <FormSteps
+        current={stage - 1}
+        steps={[
+          t("seedLotSowingWizard.sowingDetails"),
+          t("seedLotSowingWizard.seedUsage"),
+        ]}
+      />
+      {stage === 1 ? (
+        <FormLayout
+          key="details"
+          className="propagation-form collection-form sowing-form"
+          errors={errors}
+          pending={pending}
+          onSubmit={(event) => void submit(event)}
+          submit={
+            <button type="submit">
+              {t("seedLotSowingWizard.reviewSeedUsage")}
+            </button>
+          }
+          cancel={
+            <a
+              className="button-link button--secondary"
+              href={`#/seeds/${lot.id}`}
+              onClick={(event) => {
+                if (
+                  event.button !== 0 ||
+                  event.ctrlKey ||
+                  event.metaKey ||
+                  event.shiftKey ||
+                  event.altKey
+                )
+                  return;
+                event.preventDefault();
+                closeCollectionPage(`#/seeds/${lot.id}`);
+              }}
+            >
+              {t("seedLotSowingWizard.cancel")}
+            </a>
+          }
+        >
+          <SowingFormSections
+            form={form}
+            updateForm={update}
+            locations={locations}
+            pending={pending}
+            source={
+              <div className="field">
+                <span className="field-label">
+                  {t("seedLotSowingWizard.sourceSeedlot")}
+                </span>
+                <strong>
+                  {recordName(lot, t("seedLotSowingWizard.seedlot"))}
+                </strong>
+                <small>{t("seedLotSowingWizard.lockedToTheSourceAbove")}</small>
               </div>
-            )}
-          </>
-        ) : (
-          <>
-            <h3>{t("seedLotSowingWizard.seedUsage")}</h3>
-            <p>{t("seedLotSowingWizard.chooseTheEffectOnThe")}</p>
-            <div className="quantity-effect" aria-live="polite">
-              <p>
-                <strong>{t("seedLotSowingWizard.currentSource")}</strong>{" "}
-                {quantityText(lot)}
-              </p>
-              <p>
-                <strong>{t("seedLotSowingWizard.sowing")}</strong>{" "}
-                {form.quantityKind === "unknown"
-                  ? t("seedLotSowingWizard.quantityUnknown")
-                  : t(
-                      form.quantityApproximate
-                        ? "seedLotSowingWizard.aboutQuantity"
-                        : "seedLotSowingWizard.quantity",
-                      {
-                        value: form.quantityValue,
-                        unit:
-                          form.quantityKind === "seed_count"
-                            ? t("seedLotSowingWizard.seeds")
-                            : form.quantityUnit,
-                      },
-                    )}
-              </p>
-            </div>
-            <fieldset className="choice-cards">
-              <legend>{t("seedLotSowingWizard.whatHappensToTheSource")}</legend>
+            }
+          />
+        </FormLayout>
+      ) : (
+        <FormLayout
+          key="usage"
+          className="propagation-form collection-form sowing-form"
+          errors={errors}
+          pending={pending}
+          onSubmit={(event) => void submit(event)}
+          submit={
+            <>
+              <ActionButton
+                icon="back"
+                type="button"
+                className="button--secondary"
+                disabled={pending}
+                onClick={() => {
+                  setStage(1);
+                  setErrors([]);
+                }}
+              >
+                {t("seedLotSowingWizard.backToDetails")}
+              </ActionButton>
+              <button type="submit" disabled={pending}>
+                {pending
+                  ? t("seedLotSowingWizard.startingSowing")
+                  : t("seedLotSowingWizard.startSowing")}
+              </button>
+            </>
+          }
+          cancel={
+            <a
+              className="button-link button--secondary"
+              href={`#/seeds/${lot.id}`}
+              onClick={(event) => {
+                if (
+                  event.button !== 0 ||
+                  event.ctrlKey ||
+                  event.metaKey ||
+                  event.shiftKey ||
+                  event.altKey
+                )
+                  return;
+                event.preventDefault();
+                closeCollectionPage(`#/seeds/${lot.id}`);
+              }}
+            >
+              {t("seedLotSowingWizard.cancel")}
+            </a>
+          }
+        >
+          <p>{t("seedLotSowingWizard.chooseTheEffectOnThe")}</p>
+          <div className="quantity-effect" aria-live="polite">
+            <p>
+              <strong>{t("seedLotSowingWizard.currentSource")}</strong>{" "}
+              {quantityText(lot)}
+            </p>
+            <p>
+              <strong>{t("seedLotSowingWizard.sowing")}</strong>{" "}
+              {form.quantityKind === "unknown"
+                ? t("seedLotSowingWizard.quantityUnknown")
+                : t(
+                    form.quantityApproximate
+                      ? "seedLotSowingWizard.aboutQuantity"
+                      : "seedLotSowingWizard.quantity",
+                    {
+                      value: form.quantityValue,
+                      unit:
+                        form.quantityKind === "seed_count"
+                          ? t("seedLotSowingWizard.seeds")
+                          : form.quantityUnit,
+                    },
+                  )}
+            </p>
+          </div>
+          <FieldGroup
+            name="source_adjustment"
+            label={t("seedLotSowingWizard.whatHappensToTheSource")}
+            className="choice-cards"
+          >
+            <label>
+              <input
+                type="radio"
+                name="usage"
+                checked={usage === "none"}
+                onChange={() => {
+                  setUsage("none");
+                }}
+              />{" "}
+              <span>
+                <strong>
+                  {t("seedLotSowingWizard.keepInventoryUnchanged")}
+                </strong>
+                <small>
+                  {t("seedLotSowingWizard.createsTheSowingWithoutAdjusting")}
+                </small>
+              </span>
+            </label>
+            {canPartial && (
               <label>
                 <input
                   type="radio"
                   name="usage"
-                  checked={usage === "none"}
+                  checked={usage === "partial"}
                   onChange={() => {
-                    setUsage("none");
+                    setUsage("partial");
                   }}
                 />{" "}
                 <span>
                   <strong>
-                    {t("seedLotSowingWizard.keepInventoryUnchanged")}
+                    {sourceUnknown
+                      ? t("seedLotSowingWizard.recordPartialUseQuantityStays")
+                      : t("seedLotSowingWizard.usePartOfTheLot")}
                   </strong>
                   <small>
-                    {t("seedLotSowingWizard.createsTheSowingWithoutAdjusting")}
-                  </small>
-                </span>
-              </label>
-              {canPartial && (
-                <label>
-                  <input
-                    type="radio"
-                    name="usage"
-                    checked={usage === "partial"}
-                    onChange={() => {
-                      setUsage("partial");
-                    }}
-                  />{" "}
-                  <span>
-                    <strong>
-                      {sourceUnknown
-                        ? t("seedLotSowingWizard.recordPartialUseQuantityStays")
-                        : t("seedLotSowingWizard.usePartOfTheLot")}
-                    </strong>
-                    <small>
-                      {sourceApproximate
-                        ? t(
-                            "seedLotSowingWizard.confirmAnEditableResultingEstimate",
-                          )
-                        : sourceUnknown
-                          ? t("seedLotSowingWizard.noNumericAmountWillBe")
-                          : t(
-                              "seedLotSowingWizard.willRemainAfterExactSubtraction",
-                              {
-                                value: String(preview?.suggested ?? ""),
-                                value2:
-                                  lot.quantity?.kind === "seed_count"
-                                    ? t("seedLotSowingWizard.seeds")
-                                    : (lot.quantity?.unit ?? ""),
-                              },
-                            )}
-                    </small>
-                  </span>
-                </label>
-              )}
-              <label aria-disabled={!canUseAll}>
-                <input
-                  type="radio"
-                  name="usage"
-                  disabled={!canUseAll}
-                  checked={usage === "use_all"}
-                  onChange={() => {
-                    setUsage("use_all");
-                  }}
-                />{" "}
-                <span>
-                  <strong>{t("seedLotSowingWizard.useTheWholeLot")}</strong>
-                  <small>
-                    {canUseAll
+                    {sourceApproximate
                       ? t(
-                          "seedLotSowingWizard.theSourceBecomesExhaustedApproximate",
+                          "seedLotSowingWizard.confirmAnEditableResultingEstimate",
                         )
-                      : t(
-                          "seedLotSowingWizard.forExactCompatibleQuantitiesThe",
-                        )}
+                      : sourceUnknown
+                        ? t("seedLotSowingWizard.noNumericAmountWillBe")
+                        : t(
+                            "seedLotSowingWizard.willRemainAfterExactSubtraction",
+                            {
+                              value: String(preview?.suggested ?? ""),
+                              value2:
+                                lot.quantity?.kind === "seed_count"
+                                  ? t("seedLotSowingWizard.seeds")
+                                  : (lot.quantity?.unit ?? ""),
+                            },
+                          )}
                   </small>
                 </span>
               </label>
-            </fieldset>
-            {!canPartial && !preview?.oversubscribed && (
-              <div className="notice" role="status">
-                {t("seedLotSowingWizard.theseSourceAndSowingQuantities")}
-              </div>
             )}
-            {usage === "partial" && sourceApproximate && (
-              <div className="estimate-editor">
-                <p>
-                  {t("seedLotSowingWizard.currentEstimate", {
-                    quantityText: quantityText(lot),
-                  })}
-                </p>
-                <div className="field">
-                  <label htmlFor="resulting-estimate">
-                    {t("seedLotSowingWizard.resultingEstimate")}
-                  </label>
+            <label aria-disabled={!canUseAll}>
+              <input
+                type="radio"
+                name="usage"
+                disabled={!canUseAll}
+                checked={usage === "use_all"}
+                onChange={() => {
+                  setUsage("use_all");
+                }}
+              />{" "}
+              <span>
+                <strong>{t("seedLotSowingWizard.useTheWholeLot")}</strong>
+                <small>
+                  {canUseAll
+                    ? t(
+                        "seedLotSowingWizard.theSourceBecomesExhaustedApproximate",
+                      )
+                    : t("seedLotSowingWizard.forExactCompatibleQuantitiesThe")}
+                </small>
+              </span>
+            </label>
+          </FieldGroup>
+          {!canPartial && !preview?.oversubscribed && (
+            <div className="notice" role="status">
+              {t("seedLotSowingWizard.theseSourceAndSowingQuantities")}
+            </div>
+          )}
+          {usage === "partial" && sourceApproximate && (
+            <div className="estimate-editor">
+              <p>
+                {t("seedLotSowingWizard.currentEstimate", {
+                  quantityText: quantityText(lot),
+                })}
+              </p>
+              <Field
+                name="source_adjustment.resulting_quantity"
+                id="resulting-estimate"
+                label={t("seedLotSowingWizard.resultingEstimate")}
+                help={t("seedLotSowingWizard.thisRemainsApproximateYouMay")}
+              >
+                {(control) => (
                   <div className="quantity-controls">
                     <input
-                      id="resulting-estimate"
+                      {...control}
                       inputMode="decimal"
                       value={remainder}
                       onChange={(event) => {
@@ -640,108 +638,54 @@ export function SeedLotSowingWizard({ seedLotId }: { seedLotId: string }) {
                         : lot.quantity?.unit}
                     </span>
                   </div>
-                  <small>
-                    {t("seedLotSowingWizard.thisRemainsApproximateYouMay")}
-                  </small>
-                </div>
-              </div>
-            )}
-            <div className="seed-sowing-confirmation" role="status">
-              <strong>{t("seedLotSowingWizard.beforeYouStart")}</strong>
-              <p>
-                {t("seedLotSowingWizard.aNewSowingWillBe")}{" "}
-                {recordName(lot, t("seedLotSowingWizard.thisSeedLot"))}.
-              </p>
-              <p>
-                {usage === "none"
-                  ? t("seedLotSowingWizard.theSourceQuantityAndLifecycle")
-                  : usage === "use_all"
-                    ? t("seedLotSowingWizard.theSourceWillBecomeExhausted")
-                    : sourceUnknown
-                      ? t("seedLotSowingWizard.partialUseWillBeRecorded")
-                      : sourceApproximate
-                        ? remainder
-                          ? t(
-                              "seedLotSowingWizard.theResultingSourceEstimateMust",
-                              {
-                                remainder,
-                                value:
-                                  lot.quantity?.kind === "seed_count"
-                                    ? t("seedLotSowingWizard.seeds")
-                                    : (lot.quantity?.unit ?? ""),
-                              },
-                            )
-                          : t(
-                              "seedLotSowingWizard.enterTheResultingSourceEstimate",
-                            )
-                        : t("seedLotSowingWizard.willRemainInTheSource", {
-                            value: String(preview?.suggested ?? ""),
-                            value2:
-                              lot.quantity?.kind === "seed_count"
-                                ? t("seedLotSowingWizard.seeds")
-                                : (lot.quantity?.unit ?? ""),
-                          })}
-              </p>
+                )}
+              </Field>
             </div>
-            {preview?.oversubscribed && (
-              <div className="notice notice--error" role="alert">
-                {t("seedLotSowingWizard.theSowingQuantityExceedsTheExact")}
-              </div>
-            )}
-            {messages.length > 0 && (
-              <div
-                className="notice notice--error"
-                role="alert"
-                tabIndex={-1}
-                ref={feedback}
-              >
-                <ul>
-                  {messages.map((message) => (
-                    <li key={message}>{message}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            <div className="actions">
-              <button type="submit" disabled={pending}>
-                {pending
-                  ? t("seedLotSowingWizard.startingSowing")
-                  : t("seedLotSowingWizard.startSowing")}
-              </button>
-              <ActionButton
-                icon="back"
-                type="button"
-                className="button--secondary"
-                disabled={pending}
-                onClick={() => {
-                  setStage(1);
-                  setMessages([]);
-                }}
-              >
-                {t("seedLotSowingWizard.backToDetails")}
-              </ActionButton>
-              <a
-                className="button-link button--secondary"
-                href={`#/seeds/${lot.id}`}
-                onClick={(event) => {
-                  if (
-                    event.button !== 0 ||
-                    event.ctrlKey ||
-                    event.metaKey ||
-                    event.shiftKey ||
-                    event.altKey
-                  )
-                    return;
-                  event.preventDefault();
-                  closeCollectionPage(`#/seeds/${lot.id}`);
-                }}
-              >
-                {t("seedLotSowingWizard.cancel")}
-              </a>
+          )}
+          <div className="seed-sowing-confirmation" role="status">
+            <strong>{t("seedLotSowingWizard.beforeYouStart")}</strong>
+            <p>
+              {t("seedLotSowingWizard.aNewSowingWillBe")}{" "}
+              {recordName(lot, t("seedLotSowingWizard.thisSeedLot"))}.
+            </p>
+            <p>
+              {usage === "none"
+                ? t("seedLotSowingWizard.theSourceQuantityAndLifecycle")
+                : usage === "use_all"
+                  ? t("seedLotSowingWizard.theSourceWillBecomeExhausted")
+                  : sourceUnknown
+                    ? t("seedLotSowingWizard.partialUseWillBeRecorded")
+                    : sourceApproximate
+                      ? remainder
+                        ? t(
+                            "seedLotSowingWizard.theResultingSourceEstimateMust",
+                            {
+                              remainder,
+                              value:
+                                lot.quantity?.kind === "seed_count"
+                                  ? t("seedLotSowingWizard.seeds")
+                                  : (lot.quantity?.unit ?? ""),
+                            },
+                          )
+                        : t(
+                            "seedLotSowingWizard.enterTheResultingSourceEstimate",
+                          )
+                      : t("seedLotSowingWizard.willRemainInTheSource", {
+                          value: String(preview?.suggested ?? ""),
+                          value2:
+                            lot.quantity?.kind === "seed_count"
+                              ? t("seedLotSowingWizard.seeds")
+                              : (lot.quantity?.unit ?? ""),
+                        })}
+            </p>
+          </div>
+          {preview?.oversubscribed && (
+            <div className="notice notice--error" role="alert">
+              {t("seedLotSowingWizard.theSowingQuantityExceedsTheExact")}
             </div>
-          </>
-        )}
-      </form>
+          )}
+        </FormLayout>
+      )}
     </section>
   );
 }

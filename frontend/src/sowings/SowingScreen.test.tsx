@@ -22,6 +22,7 @@ import { App } from "../App";
 // These cases exercise Sowing interactions; App.lazy.test.tsx owns chunk loading.
 import "./SowingScreen";
 import { openSection } from "../test/navigation";
+import { expectInvalidField } from "../components/form/formTestHelpers";
 
 const identityId = "01900000-0000-7000-8000-000000000101";
 const seedLotId = "01900000-0000-7000-8000-000000000201";
@@ -979,8 +980,9 @@ test("germination and temperature validation applies only to trustworthy bounds"
   await user.type(screen.getByLabelText("Germinated count"), "12");
   await openFormSection(user, "Notes");
   await user.click(screen.getByRole("button", { name: "Record Sowing" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "cannot exceed an exact seed count",
+  await expectInvalidField(
+    screen.getByLabelText("Germinated count"),
+    /cannot exceed an exact seed count/,
   );
   expect(posts).toBe(0);
 
@@ -992,8 +994,9 @@ test("germination and temperature validation applies only to trustworthy bounds"
   await user.type(screen.getByLabelText("Maximum °C"), "20");
   await openFormSection(user, "Notes");
   await user.click(screen.getByRole("button", { name: "Record Sowing" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Minimum temperature cannot be greater",
+  await expectInvalidField(
+    screen.getByLabelText("Minimum °C"),
+    /Minimum temperature cannot be greater/,
   );
   expect(posts).toBe(0);
   await openFormSection(user, "Cultivation");
@@ -1105,9 +1108,16 @@ test("validation, forbidden, and expired-session API failures remain explicit", 
             {
               detail: [
                 {
-                  loc: ["body", "quantity"],
-                  msg: "greater than 0",
-                  type: "value_error",
+                  loc: ["body", "quantity", "value"],
+                  msg: "Input should be greater than 0",
+                  type: "greater_than",
+                  ctx: { gt: 0 },
+                },
+                {
+                  loc: ["body", "label"],
+                  msg: "String should have at most 200 characters",
+                  type: "string_too_long",
+                  ctx: { max_length: 200 },
                 },
               ],
             },
@@ -1127,10 +1137,23 @@ test("validation, forbidden, and expired-session API failures remain explicit", 
     screen.getByLabelText("SeedLot"),
     /Clitoria ternatea · Blue packet/,
   );
-  await openFormSection(user, "Notes");
+  await user.selectOptions(
+    screen.getByLabelText("Quantity sown kind"),
+    "seed_count",
+  );
+  await user.type(screen.getByLabelText("Amount"), "5");
   await user.click(screen.getByRole("button", { name: "Record Sowing" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Quantity sown must be greater than zero",
+  await expectInvalidField(
+    screen.getByLabelText("Sowing label"),
+    "Use at most 200 characters.",
+  );
+  await expectInvalidField(
+    screen.getByLabelText("Amount"),
+    "Enter a value greater than 0.",
+    { focused: false },
+  );
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "2 fields need attention",
   );
   mode = "forbidden";
   await openFormSection(user, "Notes");
@@ -2145,4 +2168,34 @@ test("a deleted Sowing's address shows Sowing not found with directory and searc
   expect(
     screen.getByRole("link", { name: "Search the collection" }),
   ).toHaveAttribute("href", "#/dashboard?kind=sowing");
+});
+
+test("a refusal about one Sowing value marks that value", async () => {
+  mockApi(
+    sowingHandler([], (path, init) =>
+      path === "/api/v1/sowings" && init?.method === "POST"
+        ? json(
+            {
+              detail: {
+                code: "location_not_found",
+                message: "Location not found",
+              },
+            },
+            404,
+          )
+        : undefined,
+    ),
+  );
+  const user = await openSowings();
+  await user.click(await screen.findByRole("button", { name: "New sowing" }));
+  await pickReference(
+    user,
+    screen.getByLabelText("SeedLot"),
+    /Clitoria ternatea · Blue packet/,
+  );
+  await user.click(screen.getByRole("button", { name: "Record Sowing" }));
+  await expectInvalidField(
+    screen.getByLabelText("Current location"),
+    "Location not found",
+  );
 });

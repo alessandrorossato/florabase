@@ -151,6 +151,8 @@
   "form.greaterThan": "Enter a value greater than {min}.",
   "form.lessThan": "Enter a value less than {max}.",
   "form.required": "Enter a value.",
+  "form.stepOf": "Step {current} of {total}",
+  "form.steps": "Steps",
   "form.tooLong": "This is too long.",
   "form.tooLongMax": "Use at most {max} characters.",
   "form.wholeNumber": "Enter a whole number.",
