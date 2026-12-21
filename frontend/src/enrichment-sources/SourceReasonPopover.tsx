@@ -76,10 +76,12 @@ export function SourceReasonPopover({
     priority: 2,
   });
 
+  const hasPosition = position !== null;
+
   useEffect(() => {
-    if (!open || !host) return;
+    if (!open || !hasPosition) return;
     surfaceRef.current?.focus();
-  }, [open, host]);
+  }, [open, hasPosition]);
 
   useLayoutEffect(() => {
     const trigger = triggerRef.current;
@@ -90,12 +92,16 @@ export function SourceReasonPopover({
       const width = surface.offsetWidth || 280;
       const height = surface.offsetHeight || 120;
       const gutter = 8;
+      const viewportWidth =
+        document.documentElement.clientWidth || window.innerWidth;
+      const viewportHeight =
+        document.documentElement.clientHeight || window.innerHeight;
       const left = Math.min(
         Math.max(gutter, rect.left),
-        Math.max(gutter, window.innerWidth - width - gutter),
+        Math.max(gutter, viewportWidth - width - gutter),
       );
       const fitsBelow =
-        rect.bottom + gutter + height <= window.innerHeight - gutter;
+        rect.bottom + gutter + height <= viewportHeight - gutter;
       const top = fitsBelow
         ? rect.bottom + gutter
         : Math.max(gutter, rect.top - height - gutter);
@@ -143,7 +149,7 @@ export function SourceReasonPopover({
       return (
         <button
           type="button"
-          className="button--secondary enrichment-popover__action"
+          className="button--primary enrichment-popover__action"
           disabled={retrying}
           onClick={() => {
             void handleRetry(targetKey);

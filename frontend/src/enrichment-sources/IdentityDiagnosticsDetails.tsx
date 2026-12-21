@@ -159,7 +159,7 @@ export function IdentityDiagnosticsDetails({
                 {onEditName && (
                   <button
                     type="button"
-                    className="button--secondary"
+                    className="button--primary"
                     onClick={() => {
                       onEditName(data.name_diagnosis.suggestion);
                     }}

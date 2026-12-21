@@ -997,4 +997,113 @@ describe("Enrichment page", () => {
     });
     expect(document.activeElement).toBe(chip);
   });
+
+  it("focuses the popover surface only after position is computed (not while visibility is hidden)", async () => {
+    const user = userEvent.setup();
+    const row = makeRow(
+      "01960000-0000-7000-8000-000000000102",
+      "Abelmoschus esculentus",
+      {
+        wfo: {
+          status: "linked",
+          excluded: false,
+          pending: false,
+          reason_code: null,
+          reason: null,
+          checked_at: "2026-12-20T09:00:00Z",
+        },
+        wcvp: {
+          status: "unavailable",
+          excluded: false,
+          pending: false,
+          reason_code: "preparing",
+          reason: null,
+          checked_at: "2026-12-20T09:00:00Z",
+        },
+        gbif: {
+          status: "never_checked",
+          excluded: false,
+          pending: false,
+          reason_code: null,
+          reason: null,
+          checked_at: null,
+        },
+        wikidata: {
+          status: "never_checked",
+          excluded: false,
+          pending: false,
+          reason_code: null,
+          reason: null,
+          checked_at: null,
+        },
+        wikipedia: {
+          status: "never_checked",
+          excluded: false,
+          pending: false,
+          reason_code: null,
+          reason: null,
+          checked_at: null,
+        },
+        commons: {
+          status: "never_checked",
+          excluded: false,
+          pending: false,
+          reason_code: null,
+          reason: null,
+          checked_at: null,
+        },
+      },
+    );
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = urlOf(input);
+      if (url.includes("/api/v1/enrichment-sources")) {
+        return Promise.resolve(jsonResponse(DEFAULT_SOURCES));
+      }
+      if (url.includes("/api/v1/enrichment/review")) {
+        return Promise.resolve(jsonResponse([], 200, { "X-Total-Count": "0" }));
+      }
+      return Promise.resolve(
+        jsonResponse([row], 200, { "X-Total-Count": "1" }),
+      );
+    });
+
+    const focusObservations: {
+      visibility: string;
+      left: string;
+      top: string;
+    }[] = [];
+    const originalFocus = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      "focus",
+    )?.value as ((options?: FocusOptions) => void) | undefined;
+    vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(function (
+      this: HTMLElement,
+      options?: FocusOptions,
+    ) {
+      if (this.getAttribute("role") === "dialog") {
+        focusObservations.push({
+          visibility: this.style.visibility,
+          left: this.style.left,
+          top: this.style.top,
+        });
+      }
+      originalFocus?.call(this, options);
+    });
+
+    await renderEnrichment();
+    const table = await screen.findByRole("table");
+    const chip = within(table).getByRole("button", {
+      name: /Kew WCVP: Not available/,
+    });
+    await user.click(chip);
+
+    await screen.findByRole("dialog", { name: "Kew WCVP: Not available" });
+    expect(focusObservations.length).toBeGreaterThanOrEqual(1);
+    for (const obs of focusObservations) {
+      expect(obs.visibility).not.toBe("hidden");
+      expect(obs.left).not.toBe("");
+      expect(obs.top).not.toBe("");
+    }
+  });
 });
