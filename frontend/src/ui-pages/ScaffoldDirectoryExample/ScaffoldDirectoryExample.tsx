@@ -1,4 +1,5 @@
-import { PageHeader } from "../../components/ReferenceUI";
+import { PageFrame } from "../../components/PageFrame";
+
 import { useState, type ReactNode } from "react";
 import {
   DirectoryPage,
@@ -20,7 +21,7 @@ export function ScaffoldDirectoryExample({
     <DirectoryPage
       titleId="ScaffoldDirectoryExample-title"
       header={
-        <PageHeader
+        <PageFrame
           title="ScaffoldDirectoryExample"
           titleId="ScaffoldDirectoryExample-title"
           eyebrow="Implement domain context"

@@ -51,7 +51,9 @@ def _canonical(browser: tuple[str, str], code: str) -> dict[str, object]:
     cookie, _ = browser
     status, _, places = request("GET", "/api/v1/geographic-places", headers={"cookie": cookie})
     assert status == 200
-    return next(place for place in places if place["source_code"] == code)
+    place = next(place for place in places if place["source_code"] == code)
+    assert isinstance(place, dict)
+    return {str(key): value for key, value in place.items()}
 
 
 def test_directory_selection_custom_depth_rename_reparent_and_lifecycle(

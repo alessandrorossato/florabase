@@ -141,7 +141,7 @@ export function OriginBreakdown({
           </button>
         </div>
       )}
-      <button type="button" onClick={onClose}>
+      <button className="button--primary" type="button" onClick={onClose}>
         {t("originBreakdown.done")}
       </button>
     </TaskDialog>

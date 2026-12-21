@@ -11,7 +11,6 @@ import { OverflowMenu } from "./ReferenceUI";
 import { Tooltip } from "./Tooltip";
 import { ActionButton } from "./Action";
 import { isPlainLinkClick } from "./recordNavigation";
-import { Page } from "./WorkspaceUI";
 import { TaskDialog } from "./TaskDialog";
 import type { DirectoryView } from "./directoryPresentation";
 import "../styles/directory.css";
@@ -44,7 +43,10 @@ export function DirectoryPage({
   className?: string;
 }) {
   return (
-    <Page titleId={titleId} className={`ui-directory-page ${className}`}>
+    <section
+      aria-labelledby={titleId}
+      className={`workspace ui-page ui-directory-page ${className}`.trim()}
+    >
       {header}
       {toolbar}
       {selection}
@@ -58,7 +60,7 @@ export function DirectoryPage({
         </div>
         {inspector}
       </div>
-    </Page>
+    </section>
   );
 }
 

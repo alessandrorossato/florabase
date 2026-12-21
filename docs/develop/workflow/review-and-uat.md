@@ -200,10 +200,10 @@ in with the synthetic **golden-owner / disposable-golden-owner-password**, UAT I
 Golden timestamps are anchored to the plan's fixed date, so schedules can read as past due.
 
 **Capacity and locks.** Every mutating command holds a nonblocking per-instance lock. `up`, `seed`
-and `reset` also hold the machine-wide `verification-full` capacity lock, so at most one heavy
-instance build or seed runs and never beside a canonical FULL gate; the loser is refused with the
-holder's purpose. `stop`, `remove` and `status` are never blocked by another instance. Only claims inside the pool count
-against its four slots; `make smoke-uat-instance` uses ephemeral ports and also takes the capacity lock.
+and `reset` also take one machine-wide heavy capacity slot, shared with canonical FULL and DEV
+Golden (`FLORABASE_FULL_SLOTS`, default 2); when every slot is busy the command is refused with the
+holders' purposes, or waits with `FULL_WAIT=1`. `stop`, `remove` and `status` are never blocked by another instance. Only claims inside the pool count
+against its four slots; `make smoke-uat-instance` uses ephemeral ports and takes every capacity slot.
 
 **Retirement.** Reset and remove refuse anything but the instance's exact project before any Docker
 mutation, remove one-off seed/validate containers an interrupted run left (all proven to be this

@@ -33,7 +33,7 @@ The commands use the workstation Docker socket and exact primary DEV resources, 
 `florabase_postgres_data`, `florabase_attachment_data` and `florabase_internal`. They refuse
 foreign source mounts, network and volume consumers, nonstandard PostgreSQL database settings,
 and incompatible code or database revisions. The maintenance transaction holds the regular DEV
-lifecycle lock and the shared FULL capacity lock. It stops the identified DEV services and starts
+lifecycle lock and one shared heavy capacity slot (see [worktrees and agents](workflow/worktrees-and-agents.md)). It stops the identified DEV services and starts
 the exact PostgreSQL image on the validated volume without a network or published port. Keep
 direct Docker and PostgreSQL maintenance idle while using these cooperative commands.
 

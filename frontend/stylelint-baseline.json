@@ -1,78 +1,10 @@
 {
   "version": 1,
   "counts": {
-    "src/botanical-identities/botanical-identities.css": {
-      "florabase/no-literal-var-fallback": 2
-    },
-    "src/components/detail-page.css": {
-      "florabase/no-literal-var-fallback": 4
-    },
-    "src/components/detail/detail-redesign.css": {
-      "florabase/no-literal-var-fallback": 2
-    },
-    "src/components/specimen.css": {
-      "florabase/no-literal-var-fallback": 3
-    },
-    "src/crosses/crosses.css": {
-      "florabase/no-literal-var-fallback": 4
-    },
-    "src/enrichment-sources/enrichment-sources.css": {
-      "florabase/no-literal-var-fallback": 21
-    },
     "src/labels/labels.css": {
       "color-named": 8,
       "color-no-hex": 2,
       "declaration-no-important": 1
-    },
-    "src/lineage/ancestry-explorer.css": {
-      "florabase/no-literal-var-fallback": 1
-    },
-    "src/lineage/identity-lineage.css": {
-      "florabase/no-literal-var-fallback": 1
-    },
-    "src/lineage/lineage-strip.css": {
-      "florabase/no-literal-var-fallback": 2
-    },
-    "src/mobile/native-onboarding.css": {
-      "color-no-hex": 5,
-      "florabase/no-literal-var-fallback": 29,
-      "function-disallowed-list": 2
-    },
-    "src/mobile/native-scan.css": {
-      "florabase/no-literal-var-fallback": 1,
-      "function-disallowed-list": 1
-    },
-    "src/pwa/update-notice.css": {
-      "florabase/no-literal-var-fallback": 1
-    },
-    "src/schedule/schedule.css": {
-      "color-no-hex": 1,
-      "florabase/no-literal-var-fallback": 1
-    },
-    "src/shell/workbench.css": {
-      "florabase/no-literal-var-fallback": 3
-    },
-    "src/styles.css": {
-      "declaration-no-important": 8,
-      "florabase/no-literal-var-fallback": 1
-    },
-    "src/styles/directory-system.css": {
-      "florabase/no-literal-var-fallback": 3
-    },
-    "src/styles/directory.css": {
-      "color-named": 3
-    },
-    "src/taxonomy/tree-explorer.css": {
-      "declaration-no-important": 3
-    },
-    "src/ui-lab/lab.css": {
-      "color-no-hex": 7
-    },
-    "src/ui-pages/Enrichment/enrichment-page.css": {
-      "florabase/no-literal-var-fallback": 33
-    },
-    "src/workspaces/workspace-home.css": {
-      "florabase/no-literal-var-fallback": 1
     }
   }
 }

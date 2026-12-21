@@ -1,3 +1,4 @@
+import { PageFrame } from "../components/PageFrame";
 import {
   lazy,
   Suspense,
@@ -13,9 +14,9 @@ import {
 } from "../auth/api";
 import { useAuth } from "../auth/context";
 import { ConfirmDialog } from "../components/ConfirmDialog";
-import { DirectorySearch, PageHeader } from "../components/ReferenceUI";
+import { DirectorySearch } from "../components/ReferenceUI";
 import { TaskDialog } from "../components/TaskDialog";
-import { ErrorState, LoadingState, Page } from "../components/WorkspaceUI";
+import { ErrorState, LoadingState } from "../components/WorkspaceUI";
 import { getT } from "../i18n";
 import { fieldCaptureCatalog } from "../i18n/catalogs/fieldCapture";
 import { listTargets, type TargetPage } from "../media/api";
@@ -434,8 +435,11 @@ export function FieldCaptureDraftsScreen() {
 
   if (!hasFieldCapture) {
     return (
-      <Page titleId={titleId} className="field-capture-page">
-        <PageHeader
+      <section
+        aria-labelledby={titleId}
+        className="workspace ui-page field-capture-page"
+      >
+        <PageFrame
           titleId={titleId}
           eyebrow={t("fieldCaptureScreen.collection")}
           title={t("fieldCaptureScreen.fieldCapture")}
@@ -452,14 +456,17 @@ export function FieldCaptureDraftsScreen() {
             </a>
           </div>
         </section>
-      </Page>
+      </section>
     );
   }
 
   if (!hasFieldCaptureDrafts) {
     return (
-      <Page titleId={titleId} className="field-capture-page">
-        <PageHeader
+      <section
+        aria-labelledby={titleId}
+        className="workspace ui-page field-capture-page"
+      >
+        <PageFrame
           titleId={titleId}
           eyebrow={t("fieldCaptureScreen.fieldCapture")}
           title={t("fieldCaptureDrafts.title")}
@@ -479,16 +486,16 @@ export function FieldCaptureDraftsScreen() {
             </a>
           </div>
         </section>
-      </Page>
+      </section>
     );
   }
 
   return (
-    <Page
-      titleId={titleId}
-      className="field-capture-page field-capture-page--wide"
+    <section
+      aria-labelledby={titleId}
+      className="workspace ui-page field-capture-page field-capture-page--wide"
     >
-      <PageHeader
+      <PageFrame
         titleId={titleId}
         eyebrow={t("fieldCaptureScreen.fieldCapture")}
         title={t("fieldCaptureDrafts.title")}
@@ -682,6 +689,6 @@ export function FieldCaptureDraftsScreen() {
           }}
         />
       )}
-    </Page>
+    </section>
   );
 }

@@ -397,6 +397,7 @@ export function ExternalBotanicalDataPanel({
                         </p>
                       )}
                       <button
+                        className="button--primary"
                         disabled={busyId !== null}
                         type="button"
                         onClick={() =>

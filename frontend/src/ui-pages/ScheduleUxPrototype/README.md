@@ -18,7 +18,7 @@ AuthProvider/session restoration. `FixtureSchedule.fetch` replaces fetch only in
 requests return a synthetic failure and never forward to network. No secret or credential is required.
 Native Vite module/font/style loading still uses the local development server.
 
-Reuse: ActivityPage, ActivityPageHeader/DirectoryTools, ActivityChoices, ScheduleActivityRow,
+Reuse: PageFrame, ActivityTools/DirectoryTools, ActivityChoices, ScheduleActivityRow,
 ScheduleTargetLabel, ScheduleCalendar, TaskDialog and the exact current ActivityDialog. The only
 production-source edit is exporting ActivityDialog from ScheduleScreen, without changing its behavior.
 All new styles are scoped to the prototype. Shared primitives and Wave 3 files are unchanged.

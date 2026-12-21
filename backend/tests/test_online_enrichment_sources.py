@@ -747,23 +747,27 @@ def test_apply_wikipedia_description_if_empty_unit() -> None:
     from florabase.botanical_profiles.enrichment import apply_wikipedia_description_if_empty
 
     now = datetime.now(UTC)
-    kwargs: dict[str, Any] = {
-        "description": "A deciduous small tree.",
-        "source_record_id": "en:4242",
-        "source_version": "123",
-        "licence_label": WIKIPEDIA_LICENCE_LABEL,
-        "licence_url": WIKIPEDIA_LICENCE_URL,
-        "attribution_text": "From the Wikipedia article 'Acer palmatum'",
-        "source_url": "https://en.wikipedia.org/wiki/Acer_palmatum",
-        "language": "en",
-        "retrieved_at": now,
-        "actor_user_id": ACTOR_ID,
-    }
+
+    def _apply(db: MagicMock, *, description: str = "A deciduous small tree.") -> str:
+        return apply_wikipedia_description_if_empty(
+            db,
+            IDENTITY_ID,
+            description=description,
+            source_record_id="en:4242",
+            source_version="123",
+            licence_label=WIKIPEDIA_LICENCE_LABEL,
+            licence_url=WIKIPEDIA_LICENCE_URL,
+            attribution_text="From the Wikipedia article 'Acer palmatum'",
+            source_url="https://en.wikipedia.org/wiki/Acer_palmatum",
+            language="en",
+            retrieved_at=now,
+            actor_user_id=ACTOR_ID,
+        )
 
     # Missing identity -> failed.
     db = MagicMock()
     db.scalar.return_value = None
-    assert apply_wikipedia_description_if_empty(db, IDENTITY_ID, **kwargs) == "failed"
+    assert _apply(db) == "failed"
 
     # Existing non-empty description -> skipped_non_empty.
     db = MagicMock()
@@ -771,29 +775,21 @@ def test_apply_wikipedia_description_if_empty_unit() -> None:
         SimpleNamespace(id=IDENTITY_ID),
         SimpleNamespace(description="Existing user note"),
     ]
-    assert apply_wikipedia_description_if_empty(db, IDENTITY_ID, **kwargs) == "skipped_non_empty"
+    assert _apply(db) == "skipped_non_empty"
 
     # Invalid / empty description -> not_available.
     db = MagicMock()
     db.scalar.side_effect = [SimpleNamespace(id=IDENTITY_ID), None]
-    assert (
-        apply_wikipedia_description_if_empty(db, IDENTITY_ID, **(kwargs | {"description": "   "}))
-        == "not_available"
-    )
+    assert _apply(db, description="   ") == "not_available"
     db = MagicMock()
     db.scalar.side_effect = [SimpleNamespace(id=IDENTITY_ID), None]
-    assert (
-        apply_wikipedia_description_if_empty(
-            db, IDENTITY_ID, **(kwargs | {"description": "bad\x00ctrl"})
-        )
-        == "not_available"
-    )
+    assert _apply(db, description="bad\x00ctrl") == "not_available"
 
     # Empty profile created via upsert + new attribution.
     db = MagicMock()
     db.scalar.side_effect = [SimpleNamespace(id=IDENTITY_ID), None]
     db.get.return_value = None
-    assert apply_wikipedia_description_if_empty(db, IDENTITY_ID, **kwargs) == "applied"
+    assert _apply(db) == "applied"
     db.execute.assert_called_once()
     assert db.add.call_count == 2  # application + attribution
 
@@ -803,7 +799,7 @@ def test_apply_wikipedia_description_if_empty_unit() -> None:
     db = MagicMock()
     db.scalar.side_effect = [SimpleNamespace(id=IDENTITY_ID), existing_profile]
     db.get.return_value = existing_attr
-    assert apply_wikipedia_description_if_empty(db, IDENTITY_ID, **kwargs) == "applied"
+    assert _apply(db) == "applied"
     assert existing_profile.description == "A deciduous small tree."
     assert existing_attr.modified is False
 

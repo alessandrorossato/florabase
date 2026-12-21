@@ -1,0 +1,2 @@
+/* Third-party stylesheets wrapped in the lowest cascade layer. */
+@import "leaflet/dist/leaflet.css" layer(vendor);

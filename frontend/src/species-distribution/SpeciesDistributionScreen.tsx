@@ -1,4 +1,6 @@
-import { GeographyHeader } from "../geography/GeographyHeader";
+import "../geography/geography.css";
+import { PageFrame } from "../components/PageFrame";
+import { geographyPageMeta } from "../geography/routes";
 import { ActionButton } from "../components/Action";
 import {
   DirectoryFilterSelect,
@@ -445,8 +447,9 @@ export function SpeciesDistributionScreen() {
       className="workspace species-distribution"
       aria-labelledby="geography-species-distribution-title"
     >
-      <GeographyHeader
-        view="species-distribution"
+      <PageFrame
+        {...geographyPageMeta("species-distribution")}
+        directory
         description={t(
           "speciesDistributionScreen.observedOccurrenceEvidenceForYour",
         )}

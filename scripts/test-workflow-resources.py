@@ -10,13 +10,24 @@ import json
 import os
 import signal
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 from disposable_workflow import execute, safe_suites
-from workflow_resources import Disposable, Owner, ResourceError, Resources
+from workflow_resources import (
+    Disposable,
+    FileLock,
+    Owner,
+    ResourceError,
+    Resources,
+    full_capacity,
+    full_capacity_exclusive,
+    full_slots,
+    machine_lock,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -427,6 +438,164 @@ class ResourceTests(unittest.TestCase):
             )
             with self.assertRaises(ResourceError):
                 safe_suites(["backend/tests/integration/taxonomy/conftest.py"], temp_root)
+
+
+class CapacitySlotTests(unittest.TestCase):
+    """VERIFY-PARALLEL-001: counted heavy capacity shared by canonical FULL and heavy UAT work."""
+
+    def setUp(self) -> None:
+        self.locks = tempfile.TemporaryDirectory()
+        self.addCleanup(self.locks.cleanup)
+        env = patch.dict(os.environ, {"FLORABASE_LOCK_DIR": self.locks.name})
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop("FLORABASE_FULL_SLOTS", None)
+        os.environ.pop("FULL_WAIT", None)
+
+    def test_default_two_slots_admit_two_and_refuse_third_listing_holders(self) -> None:
+        self.assertEqual(full_slots(), 2)
+        with full_capacity("first FULL") as first, full_capacity("second FULL") as second:
+            self.assertEqual((first.index, second.index), (0, 1))
+            self.assertEqual((first.others, second.others), (0, 1))
+            with self.assertRaises(ResourceError) as refused:
+                with full_capacity("third FULL"):
+                    pass
+            message = str(refused.exception)
+            self.assertIn("all 2 heavy capacity slot(s) are busy", message)
+            self.assertIn("first FULL", message)
+            self.assertIn("second FULL", message)
+            self.assertIn("FULL_WAIT=1", message)
+        with full_capacity("after release") as again:
+            self.assertEqual((again.index, again.others), (0, 0))
+        slot = Path(self.locks.name) / "verification-full.slot-0.lock"
+        self.assertEqual(slot.read_text(), "")  # Truncated after release.
+
+    def test_one_slot_reproduces_single_full_behaviour(self) -> None:
+        os.environ["FLORABASE_FULL_SLOTS"] = "1"
+        with full_capacity("only FULL"):
+            with self.assertRaises(ResourceError):
+                with full_capacity("second FULL"):
+                    pass
+
+    def test_invalid_slot_counts_are_refused(self) -> None:
+        for value in ("0", "5", "two", "-1"):
+            os.environ["FLORABASE_FULL_SLOTS"] = value
+            with self.assertRaises(ResourceError, msg=value):
+                full_slots()
+
+    def test_legacy_single_lock_holder_blocks_every_slot_and_vice_versa(self) -> None:
+        # A checkout older than VERIFY-PARALLEL-001 still takes machine_lock("verification-full").
+        with machine_lock("verification-full", "canonical FULL verification"):
+            with self.assertRaises(ResourceError) as refused:
+                with full_capacity("new FULL"):
+                    pass
+            self.assertIn("held exclusively", str(refused.exception))
+            self.assertIn("canonical FULL verification", str(refused.exception))
+        with full_capacity("new FULL"):
+            with self.assertRaises(ResourceError):
+                with machine_lock("verification-full", "canonical FULL verification"):
+                    pass
+
+    def test_exclusive_smoke_waits_for_all_slots(self) -> None:
+        with full_capacity("FULL"):
+            with self.assertRaises(ResourceError):
+                with full_capacity_exclusive("smoke"):
+                    pass
+        with full_capacity_exclusive("smoke"):
+            with self.assertRaises(ResourceError):
+                with full_capacity("FULL"):
+                    pass
+
+    def test_wait_polls_until_a_slot_is_released(self) -> None:
+        os.environ["FLORABASE_FULL_SLOTS"] = "1"
+        holder = full_capacity("running FULL")
+        holder.__enter__()
+        sleeps: list[float] = []
+
+        def fake_sleep(seconds: float) -> None:
+            sleeps.append(seconds)
+            if len(sleeps) == 3:
+                holder.__exit__(None, None, None)
+
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            with full_capacity("queued FULL", wait=True, sleep=fake_sleep) as queued:
+                self.assertEqual(queued.index, 0)
+        self.assertEqual(len(sleeps), 3)
+        self.assertIn("waiting for a free slot", stderr.getvalue())
+        self.assertIn("running FULL", stderr.getvalue())
+        self.assertIn("capacity slot acquired", stderr.getvalue())
+
+    def test_refusal_skips_holders_left_by_dead_processes(self) -> None:
+        stale = Path(self.locks.name) / "verification-full.slot-1.lock"
+        stale.write_text(json.dumps({"pid": 2**22 + 12345, "purpose": "killed long ago"}))
+        os.environ["FLORABASE_FULL_SLOTS"] = "1"
+        with full_capacity("live FULL"):
+            with self.assertRaises(ResourceError) as refused:
+                with full_capacity("blocked"):
+                    pass
+        self.assertIn("live FULL", str(refused.exception))
+        self.assertNotIn("killed long ago", str(refused.exception))
+
+    def test_blocking_file_lock_waits_instead_of_refusing(self) -> None:
+        path = Path(self.locks.name) / "release.lock"
+        program = (
+            f"import sys, time; sys.path.insert(0, {str(Path(__file__).resolve().parent)!r})\n"
+            "from pathlib import Path\n"
+            "from workflow_resources import FileLock\n"
+            f"with FileLock(Path({str(path)!r}), 'release dependency preparation'):\n"
+            "    print('held', flush=True)\n"
+            "    time.sleep(0.5)\n"
+        )
+        holder = subprocess.Popen(
+            [sys.executable, "-c", program], text=True, stdout=subprocess.PIPE
+        )
+        assert holder.stdout
+        self.addCleanup(holder.stdout.close)
+        self.assertEqual(holder.stdout.readline().strip(), "held")
+        with self.assertRaises(ResourceError):
+            with FileLock(path, "release dependency preparation"):
+                pass
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            with FileLock(path, "release dependency preparation", blocking=True):
+                self.assertEqual(holder.wait(timeout=5), 0)
+        holder.wait()
+        self.assertIn("waiting: release dependency preparation", stderr.getvalue())
+
+    def test_full_wait_environment_enables_waiting(self) -> None:
+        os.environ["FULL_WAIT"] = "1"
+        self.assertTrue(full_capacity("x").wait)
+        os.environ["FULL_WAIT"] = "0"
+        self.assertFalse(full_capacity("x").wait)
+
+    def test_kernel_releases_slot_when_holder_is_killed(self) -> None:
+        program = (
+            f"import sys; sys.path.insert(0, {str(Path(__file__).resolve().parent)!r})\n"
+            "from workflow_resources import full_capacity\n"
+            "with full_capacity('killed FULL'):\n"
+            "    print('held', flush=True)\n"
+            "    sys.stdin.read()\n"
+        )
+        holder = subprocess.Popen(
+            [sys.executable, "-c", program],
+            env={**os.environ, "FLORABASE_FULL_SLOTS": "1"},
+            text=True,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+        )
+        assert holder.stdout and holder.stdin
+        self.addCleanup(holder.stdin.close)
+        self.addCleanup(holder.stdout.close)
+        self.assertEqual(holder.stdout.readline().strip(), "held")
+        os.environ["FLORABASE_FULL_SLOTS"] = "1"
+        with self.assertRaises(ResourceError):
+            with full_capacity("blocked"):
+                pass
+        holder.send_signal(signal.SIGKILL)
+        holder.wait()
+        with full_capacity("recovered"):
+            pass
 
 
 if __name__ == "__main__":

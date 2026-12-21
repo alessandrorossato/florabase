@@ -8,7 +8,7 @@ import {
   useState,
   type SyntheticEvent,
 } from "react";
-import { ActionButton, ActionLink } from "../components/Action";
+import { ActionButton } from "../components/Action";
 import { EmptyState, LifecycleStatus } from "../components/WorkspaceUI";
 import { isPlainLinkClick } from "../components/recordNavigation";
 import { useEditRoute } from "../components/useEditRoute";
@@ -19,7 +19,10 @@ import { DirectoryTools } from "../components/DirectoryTools";
 import { FieldLabel } from "../components/FieldLabel";
 import "../components/hierarchy.css";
 import { Icon } from "../components/Icon";
-import { GeographyHeader } from "../geography/GeographyHeader";
+import "../geography/geography.css";
+import { RecordFrame } from "../components/detail";
+import { PageFrame } from "../components/PageFrame";
+import { geographyPageMeta } from "../geography/routes";
 import { SavedViews } from "../saved-views/SavedViews";
 import { useDirectoryView } from "../saved-views/useDirectoryView";
 
@@ -30,14 +33,8 @@ import {
   isPresentationRetainedState,
 } from "../auth/api";
 import { useAuth } from "../auth/context";
-import {
-  Breadcrumbs,
-  DetailHeader,
-  DetailLoading,
-  DetailPage,
-  DetailSummary,
-} from "../components/CollectionUI";
-import { DirectorySearch, OverflowMenu } from "../components/ReferenceUI";
+import { DetailLoading, DetailSummary } from "../components/CollectionUI";
+import { DirectorySearch } from "../components/ReferenceUI";
 import { TaskDialog } from "../components/TaskDialog";
 import { useCreationDisclosure } from "../components/useCreationDisclosure";
 import { ProvenanceSiteManager } from "../provenance-sites/ProvenanceSiteManager";
@@ -618,8 +615,9 @@ export function GeographyScreen({
           {t("geographyScreen.geographicPlace")}
         </h2>
       ) : (
-        <GeographyHeader
-          view={mode === "places" ? "places" : "sites"}
+        <PageFrame
+          {...geographyPageMeta(mode === "places" ? "places" : "sites")}
+          directory={mode === "places" || mode === "sites"}
           description={
             mode === "places"
               ? t("geographyScreen.manageHierarchicalGeographicPlacesCanonical")
@@ -866,20 +864,17 @@ export function GeographyScreen({
               </div>
             )}
             {initialPlaceId && (
-              <DetailPage
-                as="section"
+              <section
                 aria-label={t("geographyScreen.geographicPlaceDetail")}
+                className="collection-detail ui-detail-page record-detail-shell"
               >
-                <ActionLink
-                  icon="back"
-                  href={`#/geography/places${filter ? `?q=${encodeURIComponent(filter)}` : ""}`}
-                >
-                  {t("geographyScreen.backToPlaces")}
-                </ActionLink>
                 {selected ? (
-                  <>
-                    <Breadcrumbs
-                      items={[
+                  <article
+                    aria-label={t("geographyScreen.geographicPlaceRecord")}
+                    className="geography-place-inspector"
+                  >
+                    <RecordFrame
+                      breadcrumbs={[
                         {
                           label: t("geographyScreen.geography"),
                           href: "#/geography",
@@ -890,78 +885,67 @@ export function GeographyScreen({
                         },
                         { label: selected.name },
                       ]}
-                    />
-                    <article
-                      aria-label={t("geographyScreen.geographicPlaceRecord")}
-                      className="geography-place-inspector"
-                    >
-                      <DetailHeader
-                        eyebrow={t("geographyScreen.geographicPlace")}
-                        title={selected.name}
-                        secondary={
-                          <span className="record-path">
-                            {selected.display_path}
+                      kindLabel={t("geographyScreen.geographicPlace")}
+                      title={selected.name}
+                      subtitle={
+                        <span className="record-path">
+                          {selected.display_path}
+                        </span>
+                      }
+                      status={
+                        <span className="record-badges">
+                          <LifecycleStatus
+                            state={selected.retired_at ? "retired" : "active"}
+                          />
+                          <span className="record-state">
+                            {selected.place_kind === "canonical"
+                              ? t("geographyScreen.canonical")
+                              : t("geographyScreen.local")}
                           </span>
-                        }
-                        status={
-                          <span className="record-badges">
-                            <LifecycleStatus
-                              state={selected.retired_at ? "retired" : "active"}
-                            />
-                            <span className="record-state">
-                              {selected.place_kind === "canonical"
-                                ? t("geographyScreen.canonical")
-                                : t("geographyScreen.local")}
-                            </span>
-                          </span>
-                        }
-                        secondaryActions={
-                          <ActionButton
-                            icon="add"
-                            ref={creationTriggerRef}
-                            aria-haspopup="dialog"
+                        </span>
+                      }
+                      primaryAction={
+                        !selected.retired_at ? (
+                          <button
+                            className="button--primary"
+                            type="button"
                             onClick={() => {
-                              beginCreate();
+                              beginCreate(selected.id);
                             }}
                           >
-                            {t("geographyScreen.newLocalPlace")}
-                          </ActionButton>
-                        }
-                        primaryActions={
-                          !selected.retired_at ? (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                beginCreate(selected.id);
-                              }}
-                            >
-                              {t("geographyScreen.createLocalChild")}
-                            </button>
-                          ) : undefined
-                        }
-                        editLabel={t("geographyScreen.editGeographicPlace")}
-                        onEdit={
-                          selected.place_kind === "custom"
-                            ? () => {
-                                setEditing(true);
-                                edit.open(
-                                  `#/geography/places?place=${selected.id}&tab=edit`,
-                                );
-                              }
-                            : undefined
-                        }
-                        overflow={
-                          selected.place_kind === "custom" ? (
-                            <OverflowMenu
-                              ariaLabel={t(
-                                "geographyScreen.moreGeographicPlaceActions",
-                              )}
-                            >
-                              <button
-                                className="button--secondary"
-                                type="button"
-                                disabled={pending}
-                                onClick={() =>
+                            {t("geographyScreen.createLocalChild")}
+                          </button>
+                        ) : undefined
+                      }
+                      editLabel={t("geographyScreen.editGeographicPlace")}
+                      onEdit={
+                        selected.place_kind === "custom"
+                          ? () => {
+                              setEditing(true);
+                              edit.open(
+                                `#/geography/places?place=${selected.id}&tab=edit`,
+                              );
+                            }
+                          : undefined
+                      }
+                      actions={[
+                        {
+                          id: "new-local-place",
+                          icon: "add",
+                          label: t("geographyScreen.newLocalPlace"),
+                          onSelect: () => {
+                            beginCreate();
+                          },
+                        },
+                        ...(selected.place_kind === "custom"
+                          ? [
+                              {
+                                id: "retire-toggle",
+                                label: selected.retired_at
+                                  ? t("geographyScreen.reactivateLocalPlace")
+                                  : t("geographyScreen.retireLocalPlace"),
+                                disabled: pending,
+                                onSelect: () => {
                                   void apply(
                                     () =>
                                       setGeographicPlaceRetired(
@@ -978,263 +962,256 @@ export function GeographyScreen({
                                         : t("geographyScreen.wasReactivated", {
                                             display_path: place.display_path,
                                           }),
-                                  )
-                                }
-                              >
-                                {selected.retired_at
-                                  ? t("geographyScreen.reactivateLocalPlace")
-                                  : t("geographyScreen.retireLocalPlace")}
-                              </button>
-                              <button
-                                className="button--danger"
-                                type="button"
-                                disabled={pending}
-                                onClick={() => {
-                                  if (!csrfToken) return;
-                                  setSave({ status: "saving" });
-                                  void deleteGeographicPlace(
-                                    selected.id,
-                                    csrfToken,
-                                    capability,
-                                  )
-                                    .then(async () => {
-                                      const refreshed =
-                                        await listGeographicPlaces(capability);
-                                      setDirectory({
-                                        status: "ready",
-                                        places: refreshed,
-                                      });
-                                      setSelectedId(null);
-                                      setSave({
-                                        status: "success",
-                                        message: t(
-                                          "geographyScreen.theLocalGeographicPlaceWas",
-                                        ),
-                                      });
-                                    })
-                                    .catch((error: unknown) => {
-                                      if (
-                                        error instanceof ApiError &&
-                                        error.status === 401
-                                      ) {
-                                        setSave({ status: "idle" });
-                                        sessionExpired();
-                                        return;
-                                      }
-                                      setSave({
-                                        status: "error",
-                                        message:
-                                          error instanceof ApiError &&
-                                          error.status === 409
-                                            ? (geographyConflictMessage(
-                                                error,
-                                              ) ??
-                                              t(
-                                                "geographyScreen.thisPlaceIsStillIn",
-                                              ))
-                                            : t(
-                                                "geographyScreen.florabaseCouldNotDeleteThis",
-                                              ),
-                                      });
+                                  );
+                                },
+                              },
+                            ]
+                          : []),
+                      ]}
+                      deleteAction={
+                        selected.place_kind === "custom"
+                          ? {
+                              id: "delete-local-place",
+                              label: t("geographyScreen.deleteLocalPlace"),
+                              danger: true,
+                              disabled: pending,
+                              onSelect: () => {
+                                if (!csrfToken) return;
+                                setSave({ status: "saving" });
+                                void deleteGeographicPlace(
+                                  selected.id,
+                                  csrfToken,
+                                  capability,
+                                )
+                                  .then(async () => {
+                                    const refreshed =
+                                      await listGeographicPlaces(capability);
+                                    setDirectory({
+                                      status: "ready",
+                                      places: refreshed,
                                     });
-                                }}
-                              >
-                                {t("geographyScreen.deleteLocalPlace")}
-                              </button>
-                            </OverflowMenu>
-                          ) : undefined
-                        }
-                      />
-                      <div className="actions record-preview__actions">
-                        {!initialPlaceId && (
-                          <a
-                            className="button-link button--secondary"
-                            href={`#/geography?place=${selected.id}`}
-                          >
-                            {t("geographyScreen.openDetails")}
-                          </a>
-                        )}
-                        <a href={`#/geography?mode=sites&place=${selected.id}`}>
-                          {t("geographyScreen.associatedProvenanceSites", {
-                            provenance_site_count: String(
-                              selected.provenance_site_count,
-                            ),
-                          })}
-                        </a>
-                      </div>
-                      <dl className="record-facts">
-                        <div>
-                          <dt>{t("geographyScreen.type")}</dt>
-                          <dd>
-                            {placeTypeLabel(
-                              selected.place_type,
-                              selected.place_kind,
-                            )}
-                          </dd>
-                        </div>
-                        {selected.parent_id && (
-                          <div>
-                            <dt>{t("geographyScreen.parent")}</dt>
-                            <dd>
-                              <button
-                                type="button"
-                                className="text-link"
-                                onClick={() => {
-                                  if (selected.parent_id)
-                                    selectPlace(selected.parent_id);
-                                }}
-                              >
-                                {places.find(
-                                  (place) => place.id === selected.parent_id,
-                                )?.name ??
-                                  t("geographyScreen.parentGeographicPlace")}
-                              </button>
-                            </dd>
-                          </div>
-                        )}
-                        {selected.source_code && selected.source_code_type && (
-                          <div>
-                            <dt>{t("geographyScreen.referenceCode")}</dt>
-                            <dd>
-                              {selected.source_code_type}:{" "}
-                              {selected.source_code}
-                            </dd>
-                          </div>
-                        )}
-                        <div>
-                          <dt>{t("geographyScreen.childPlaces")}</dt>
-                          <dd>
-                            {
-                              places.filter(
-                                (place) => place.parent_id === selected.id,
-                              ).length
+                                    setSelectedId(null);
+                                    setSave({
+                                      status: "success",
+                                      message: t(
+                                        "geographyScreen.theLocalGeographicPlaceWas",
+                                      ),
+                                    });
+                                  })
+                                  .catch((error: unknown) => {
+                                    if (
+                                      error instanceof ApiError &&
+                                      error.status === 401
+                                    ) {
+                                      setSave({ status: "idle" });
+                                      sessionExpired();
+                                      return;
+                                    }
+                                    setSave({
+                                      status: "error",
+                                      message:
+                                        error instanceof ApiError &&
+                                        error.status === 409
+                                          ? (geographyConflictMessage(error) ??
+                                            t(
+                                              "geographyScreen.thisPlaceIsStillIn",
+                                            ))
+                                          : t(
+                                              "geographyScreen.florabaseCouldNotDeleteThis",
+                                            ),
+                                    });
+                                  });
+                              },
                             }
+                          : null
+                      }
+                    />
+                    <div className="actions record-preview__actions">
+                      {!initialPlaceId && (
+                        <a
+                          className="button-link button--secondary"
+                          href={`#/geography?place=${selected.id}`}
+                        >
+                          {t("geographyScreen.openDetails")}
+                        </a>
+                      )}
+                      <a href={`#/geography?mode=sites&place=${selected.id}`}>
+                        {t("geographyScreen.associatedProvenanceSites", {
+                          provenance_site_count: String(
+                            selected.provenance_site_count,
+                          ),
+                        })}
+                      </a>
+                    </div>
+                    <dl className="record-facts">
+                      <div>
+                        <dt>{t("geographyScreen.type")}</dt>
+                        <dd>
+                          {placeTypeLabel(
+                            selected.place_type,
+                            selected.place_kind,
+                          )}
+                        </dd>
+                      </div>
+                      {selected.parent_id && (
+                        <div>
+                          <dt>{t("geographyScreen.parent")}</dt>
+                          <dd>
+                            <button
+                              type="button"
+                              className="text-link"
+                              onClick={() => {
+                                if (selected.parent_id)
+                                  selectPlace(selected.parent_id);
+                              }}
+                            >
+                              {places.find(
+                                (place) => place.id === selected.parent_id,
+                              )?.name ??
+                                t("geographyScreen.parentGeographicPlace")}
+                            </button>
                           </dd>
                         </div>
-                      </dl>
-                      {selected.retired_at && (
-                        <p className="record-empty">
-                          {t(
-                            "geographyScreen.retiredPlaceRetainedForHistorical",
-                          )}
-                        </p>
                       )}
-                      <DetailSummary
-                        id="place-summary-title"
-                        label={t("geographyScreen.directPlaceRelationships")}
-                        metrics={[
-                          {
-                            label: t("geographyScreen.collectionReferences"),
-                            value: selected.direct_usage_count,
-                          },
-                          {
-                            label: t("geographyScreen.provenanceSites"),
-                            value: selected.provenance_site_count,
-                          },
-                          {
-                            label: t("geographyScreen.nativeRanges"),
-                            value: selected.native_range_count,
-                          },
-                          {
-                            label: t("geographyScreen.suppliers"),
-                            value: selected.supplier_count,
-                          },
-                        ]}
-                      />
-                      {selected.place_kind === "canonical" && (
-                        <p className="record-empty">
-                          {t("geographyScreen.canonicalNamesAndAncestryAre")}
-                        </p>
+                      {selected.source_code && selected.source_code_type && (
+                        <div>
+                          <dt>{t("geographyScreen.referenceCode")}</dt>
+                          <dd>
+                            {selected.source_code_type}: {selected.source_code}
+                          </dd>
+                        </div>
                       )}
-                      {editing && selected.place_kind === "custom" && (
-                        <TaskDialog
-                          title={t("geographyScreen.editLocalPlace")}
-                          dismissOnBackdrop
-                          onClose={() => {
-                            edit.close();
-                          }}
+                      <div>
+                        <dt>{t("geographyScreen.childPlaces")}</dt>
+                        <dd>
+                          {
+                            places.filter(
+                              (place) => place.parent_id === selected.id,
+                            ).length
+                          }
+                        </dd>
+                      </div>
+                    </dl>
+                    {selected.retired_at && (
+                      <p className="record-empty">
+                        {t("geographyScreen.retiredPlaceRetainedForHistorical")}
+                      </p>
+                    )}
+                    <DetailSummary
+                      id="place-summary-title"
+                      label={t("geographyScreen.directPlaceRelationships")}
+                      metrics={[
+                        {
+                          label: t("geographyScreen.collectionReferences"),
+                          value: selected.direct_usage_count,
+                        },
+                        {
+                          label: t("geographyScreen.provenanceSites"),
+                          value: selected.provenance_site_count,
+                        },
+                        {
+                          label: t("geographyScreen.nativeRanges"),
+                          value: selected.native_range_count,
+                        },
+                        {
+                          label: t("geographyScreen.suppliers"),
+                          value: selected.supplier_count,
+                        },
+                      ]}
+                    />
+                    {selected.place_kind === "canonical" && (
+                      <p className="record-empty">
+                        {t("geographyScreen.canonicalNamesAndAncestryAre")}
+                      </p>
+                    )}
+                    {editing && selected.place_kind === "custom" && (
+                      <TaskDialog
+                        title={t("geographyScreen.editLocalPlace")}
+                        dismissOnBackdrop
+                        onClose={() => {
+                          edit.close();
+                        }}
+                      >
+                        <form
+                          ref={editForm}
+                          key={`${selected.id}-${selected.updated_at}`}
+                          onSubmit={submitUpdate}
                         >
-                          <form
-                            ref={editForm}
-                            key={`${selected.id}-${selected.updated_at}`}
-                            onSubmit={submitUpdate}
-                          >
-                            <h4>{t("geographyScreen.editLocalPlace")}</h4>
-                            <div className="field">
-                              <FieldLabel
-                                required
-                                htmlFor="edit-geographic-place-name"
-                              >
-                                {t("geographyScreen.name")}
-                              </FieldLabel>
-                              <input
-                                id="edit-geographic-place-name"
-                                name="name"
-                                required
-                                maxLength={255}
-                                defaultValue={selected.name}
-                                disabled={pending}
-                              />
-                            </div>
-                            <div className="field">
-                              <label htmlFor="edit-geographic-place-type">
-                                {t("geographyScreen.localPlaceType")}
-                              </label>
-                              <select
-                                id="edit-geographic-place-type"
-                                name="place_type"
-                                defaultValue={
-                                  selected.place_type ?? "other_named_area"
-                                }
-                                disabled={pending}
-                              >
-                                <option value="city_town">
-                                  {t("geographyScreen.cityOrTown")}
-                                </option>
-                                <option value="locality">
-                                  {t("geographyScreen.locality")}
-                                </option>
-                                <option value="other_named_area">
-                                  {t("geographyScreen.otherNamedArea")}
-                                </option>
-                              </select>
-                            </div>
-                            <ParentPlacePicker
-                              key={selected.id}
-                              initial={selected.parent_id ?? ""}
-                              options={parentOptions}
+                          <h4>{t("geographyScreen.editLocalPlace")}</h4>
+                          <div className="field">
+                            <FieldLabel
+                              required
+                              htmlFor="edit-geographic-place-name"
+                            >
+                              {t("geographyScreen.name")}
+                            </FieldLabel>
+                            <input
+                              id="edit-geographic-place-name"
+                              name="name"
+                              required
+                              maxLength={255}
+                              defaultValue={selected.name}
                               disabled={pending}
                             />
-                            {save.status === "error" && (
-                              <div
-                                className="notice notice--error"
-                                role="alert"
-                                ref={feedback}
-                                tabIndex={-1}
-                              >
-                                {save.message}
-                              </div>
-                            )}
-                            <div className="actions">
-                              <button type="submit" disabled={pending}>
-                                {t("geographyScreen.saveLocalPlace")}
-                              </button>
-                              <button
-                                className="button--secondary"
-                                type="button"
-                                disabled={pending}
-                                onClick={() => {
-                                  edit.close();
-                                }}
-                              >
-                                {t("geographyScreen.cancel")}
-                              </button>
+                          </div>
+                          <div className="field">
+                            <label htmlFor="edit-geographic-place-type">
+                              {t("geographyScreen.localPlaceType")}
+                            </label>
+                            <select
+                              id="edit-geographic-place-type"
+                              name="place_type"
+                              defaultValue={
+                                selected.place_type ?? "other_named_area"
+                              }
+                              disabled={pending}
+                            >
+                              <option value="city_town">
+                                {t("geographyScreen.cityOrTown")}
+                              </option>
+                              <option value="locality">
+                                {t("geographyScreen.locality")}
+                              </option>
+                              <option value="other_named_area">
+                                {t("geographyScreen.otherNamedArea")}
+                              </option>
+                            </select>
+                          </div>
+                          <ParentPlacePicker
+                            key={selected.id}
+                            initial={selected.parent_id ?? ""}
+                            options={parentOptions}
+                            disabled={pending}
+                          />
+                          {save.status === "error" && (
+                            <div
+                              className="notice notice--error"
+                              role="alert"
+                              ref={feedback}
+                              tabIndex={-1}
+                            >
+                              {save.message}
                             </div>
-                          </form>
-                        </TaskDialog>
-                      )}
-                    </article>
-                  </>
+                          )}
+                          <div className="actions">
+                            <button type="submit" disabled={pending}>
+                              {t("geographyScreen.saveLocalPlace")}
+                            </button>
+                            <button
+                              className="button--secondary"
+                              type="button"
+                              disabled={pending}
+                              onClick={() => {
+                                edit.close();
+                              }}
+                            >
+                              {t("geographyScreen.cancel")}
+                            </button>
+                          </div>
+                        </form>
+                      </TaskDialog>
+                    )}
+                  </article>
                 ) : directory.status === "loading" ? (
                   <DetailLoading
                     eyebrow={t("geographyScreen.geographicPlace")}
@@ -1271,9 +1248,16 @@ export function GeographyScreen({
                     ) : (
                       <h3>{t("geographyScreen.geographicPlaceNotFound")}</h3>
                     )}
+                    <p>
+                      <a
+                        href={`#/geography/places${filter ? `?q=${encodeURIComponent(filter)}` : ""}`}
+                      >
+                        {t("geographyScreen.places")}
+                      </a>
+                    </p>
                   </div>
                 )}
-              </DetailPage>
+              </section>
             )}
           </div>
           {creationExpanded && (

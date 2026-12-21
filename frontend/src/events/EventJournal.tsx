@@ -592,6 +592,7 @@ export function EventJournal({
           <h4 id={`events-${targetId}`}>{t("eventJournal.journalEntries")}</h4>
         </div>
         <button
+          className="button--primary"
           type="button"
           onClick={() => {
             openCreate();
@@ -636,6 +637,7 @@ export function EventJournal({
           <h5>{t("eventJournal.noJournalEntriesYet")}</h5>
           <p>{t("eventJournal.entriesRecordObservationsCultivationWork")}</p>
           <button
+            className="button--primary"
             type="button"
             onClick={() => {
               openCreate();

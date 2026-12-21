@@ -1,4 +1,6 @@
-import { GeographyHeader } from "../geography/GeographyHeader";
+import "../geography/geography.css";
+import { PageFrame } from "../components/PageFrame";
+import { geographyPageMeta } from "../geography/routes";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError, isExpectedAuthCancellation } from "../auth/api";
 import { useAuth } from "../auth/context";
@@ -91,8 +93,9 @@ export function ProvenanceMapScreen() {
       className="workspace collection-origins"
       aria-labelledby="geography-origins-title"
     >
-      <GeographyHeader
-        view="origins"
+      <PageFrame
+        {...geographyPageMeta("origins")}
+        directory
         description={t(
           "provenanceMapScreen.recordedOriginsOfPhysicalCollection",
         )}

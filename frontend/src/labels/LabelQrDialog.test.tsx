@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { ApiError } from "../auth/api";
 import { AuthContext, type AuthContextValue } from "../auth/context";
-import { RecordActions } from "../components/detail/RecordHeader";
+import { RecordActions } from "../components/detail/RecordFrame";
 import { getApplicationSettings } from "../settings/api";
 import { acquireTestAuth } from "../test/auth";
 import { LabelQrDialog } from "./LabelQrDialog";

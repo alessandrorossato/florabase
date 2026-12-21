@@ -1,10 +1,12 @@
 export { CountSlot } from "./CountSlot";
 export {
   RecordActions,
-  RecordHeader,
+  RecordFrame,
+  RecordStats,
   type RecordActionItem,
+  type RecordFrameProps,
   type RecordStatItem,
-} from "./RecordHeader";
+} from "./RecordFrame";
 export { RecordTabs, type RecordTabItem } from "./RecordTabs";
 export { replaceTabInHash, resolveTabAlias } from "./tabRouting";
 export {

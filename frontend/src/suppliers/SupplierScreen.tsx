@@ -1,3 +1,5 @@
+import { RecordFrame } from "../components/detail";
+import { PageFrame } from "../components/PageFrame";
 import { RecordNotFound } from "../components/RecordNotFound";
 import {
   useEffect,
@@ -58,13 +60,7 @@ import {
   Breadcrumbs,
   CollectionCard,
   DetailContext,
-  DetailHeader,
-  DetailPage,
-  DetailTabs,
-  WorkspaceIntro,
   DetailLoading,
-  SpecimenLabel,
-  SpecimenPlate,
 } from "../components/CollectionUI";
 import {
   closeCollectionPage,
@@ -72,7 +68,7 @@ import {
   openCollectionPage,
   setRecordRoute,
 } from "../components/recordNavigation";
-import { DirectorySearch, OverflowMenu } from "../components/ReferenceUI";
+import { DirectorySearch } from "../components/ReferenceUI";
 import { useCreationDisclosure } from "../components/useCreationDisclosure";
 import { PhotosSection } from "../photos/PhotosSection";
 import { RecordVisual } from "../photos/RecordVisual";
@@ -404,59 +400,27 @@ function SupplierDetail({
     supplier.website ?? supplier.email ?? supplier.phone,
   );
   return (
-    <DetailPage
+    <article
       aria-label={t("supplierScreen.supplierDetail")}
-      className="supplier-detail collection-detail"
+      className="collection-detail ui-detail-page supplier-detail record-detail-shell"
     >
-      <Breadcrumbs
-        items={[
+      <RecordFrame
+        breadcrumbs={[
           { label: t("supplierScreen.sourcing"), href: "#/dashboard" },
           { label: t("supplierScreen.suppliers"), href: "#/suppliers" },
           { label: supplier.name },
         ]}
-      />
-      <DetailHeader
-        label={
-          <SpecimenLabel
-            kind={t("supplierScreen.supplier")}
-            name={t("supplierScreen.currentSupplierState")}
-            rows={[
-              {
-                label: t("supplierScreen.state"),
-                value: (
-                  <LifecycleStatus
-                    state={supplier.retired_at ? "retired" : "active"}
-                  >
-                    {supplier.retired_at
-                      ? t("supplierScreen.retired")
-                      : t("supplierScreen.active")}
-                  </LifecycleStatus>
-                ),
-              },
-              {
-                label: t("supplierScreen.kind"),
-                value: kindLabels[supplier.kind],
-              },
-              {
-                label: t("supplierScreen.directRecords"),
-                value: counts.direct_records_total,
-              },
-            ]}
+        headingRef={headingRef}
+        kindLabel={t("supplierScreen.supplier")}
+        title={supplier.name}
+        subtitle={<span>{kindLabels[supplier.kind]}</span>}
+        thumbnail={
+          <RecordVisual
+            kind="supplier"
+            label={supplier.name}
+            photo={primaryPhoto ?? null}
           />
         }
-        headingRef={headingRef}
-        plate={
-          <SpecimenPlate>
-            <RecordVisual
-              kind="supplier"
-              label={supplier.name}
-              photo={primaryPhoto ?? null}
-            />
-          </SpecimenPlate>
-        }
-        eyebrow={t("supplierScreen.supplier")}
-        title={supplier.name}
-        secondary={<span>{kindLabels[supplier.kind]}</span>}
         status={
           <LifecycleStatus state={supplier.retired_at ? "retired" : "active"}>
             {supplier.retired_at
@@ -465,45 +429,53 @@ function SupplierDetail({
           </LifecycleStatus>
         }
         editLabel={t("supplierScreen.editSupplier")}
-        onEdit={onEdit}
-        overflow={
-          <OverflowMenu ariaLabel={t("supplierScreen.moreSupplierActions")}>
-            <button
-              className="button--secondary"
-              type="button"
-              onClick={() => {
-                onLifecycle(
-                  () =>
-                    setSupplierRetired(
-                      supplier.id,
-                      !supplier.retired_at,
-                      csrfToken,
-                      capability,
-                    ),
-                  (value) =>
-                    value.retired_at
-                      ? t("supplierScreen.wasRetiredHistoricalLinksAre", {
-                          name: value.name,
-                        })
-                      : t("supplierScreen.wasReactivated", {
-                          name: value.name,
-                        }),
-                );
-              }}
-            >
-              {supplier.retired_at
-                ? t("supplierScreen.reactivateSupplier")
-                : t("supplierScreen.retireSupplier")}
-            </button>
-          </OverflowMenu>
-        }
-      />
-      {supplier.retired_at && (
-        <p className="record-empty">
-          {t("supplierScreen.thisSupplierIsRetiredExisting")}
-        </p>
-      )}
-      <DetailTabs
+        onEdit={(trigger) => {
+          onEdit({
+            currentTarget: trigger,
+          } as React.MouseEvent<HTMLButtonElement>);
+        }}
+        actions={[
+          {
+            id: "lifecycle",
+            label: supplier.retired_at
+              ? t("supplierScreen.reactivateSupplier")
+              : t("supplierScreen.retireSupplier"),
+            onSelect: () => {
+              onLifecycle(
+                () =>
+                  setSupplierRetired(
+                    supplier.id,
+                    !supplier.retired_at,
+                    csrfToken,
+                    capability,
+                  ),
+                (value) =>
+                  value.retired_at
+                    ? t("supplierScreen.wasRetiredHistoricalLinksAre", {
+                        name: value.name,
+                      })
+                    : t("supplierScreen.wasReactivated", {
+                        name: value.name,
+                      }),
+              );
+            },
+          },
+        ]}
+        stats={[
+          {
+            id: "direct-records",
+            label: t("supplierScreen.directRecords"),
+            value: String(counts.direct_records_total),
+            onClick: () => {
+              setTab("material");
+              window.history.replaceState(
+                null,
+                "",
+                `#/suppliers/${supplier.id}?tab=material`,
+              );
+            },
+          },
+        ]}
         tabs={[
           { id: "overview", label: t("supplierScreen.overview") },
           { id: "photos", label: t("supplierScreen.photos") },
@@ -514,8 +486,9 @@ function SupplierDetail({
             }),
           },
         ]}
-        selected={tab}
-        onSelect={(next) => {
+        activeTab={tab}
+        syncHash={false}
+        onSelectTab={(next) => {
           setTab(next);
           window.history.replaceState(
             null,
@@ -524,6 +497,11 @@ function SupplierDetail({
           );
         }}
       />
+      {supplier.retired_at && (
+        <p className="record-empty">
+          {t("supplierScreen.thisSupplierIsRetiredExisting")}
+        </p>
+      )}
       {tab === "overview" && (
         <div
           id="panel-overview"
@@ -781,7 +759,7 @@ function SupplierDetail({
           </section>
         </div>
       )}
-    </DetailPage>
+    </article>
   );
 }
 
@@ -1277,7 +1255,9 @@ export function SupplierScreen({
           },
         ]}
       />
-      <DetailHeader
+      <PageFrame
+        headerOnly
+        keepMobileTitle
         eyebrow={t("supplierScreen.supplier")}
         headingLevel={2}
         title={
@@ -1285,7 +1265,7 @@ export function SupplierScreen({
             ? t("supplierScreen.edit", { name: target.name })
             : t("supplierScreen.addSupplier")
         }
-        secondary={
+        description={
           target && (
             <DetailContext
               items={[
@@ -1394,7 +1374,9 @@ export function SupplierScreen({
           inert={isEditModal}
           aria-hidden={isEditModal || undefined}
         >
-          <WorkspaceIntro contextOnly {...supplierPage} />
+          <span className="sr-only" id={supplierPage.titleId}>
+            {supplierPage.title}
+          </span>
           {detail.status === "loading" && (
             <DetailLoading
               eyebrow={t("supplierScreen.supplier")}
@@ -1478,11 +1460,14 @@ export function SupplierScreen({
           titleId="suppliers-title"
           className="sourcing-directory"
           header={
-            <WorkspaceIntro
-              contextOnly={creationExpanded}
-              {...supplierPage}
-              tools={
-                !creationExpanded && (
+            creationExpanded ? (
+              <span className="sr-only" id={supplierPage.titleId}>
+                {supplierPage.title}
+              </span>
+            ) : (
+              <PageFrame
+                {...supplierPage}
+                tools={
                   <DirectoryTools
                     name={t("supplierScreen.suppliers")}
                     presentation={
@@ -1538,9 +1523,9 @@ export function SupplierScreen({
                       </ActionButton>
                     }
                   />
-                )
-              }
-            />
+                }
+              />
+            )
           }
           content={
             <>

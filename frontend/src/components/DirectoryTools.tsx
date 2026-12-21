@@ -146,6 +146,7 @@ export function DirectoryTools({
                 </button>
               )}
               <button
+                className="button--primary"
                 type="button"
                 onClick={() => {
                   setOpen(false);

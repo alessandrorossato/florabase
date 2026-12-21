@@ -71,15 +71,21 @@ for (const key of [
   "pip /release",
 ])
   assert.equal(byKey[key].ignore, undefined);
-// Deferred majors stay bounded, so the next major is proposed again instead of being hidden.
+// Deferred majors/mainlines stay bounded, so the next supported line is proposed again instead of being hidden.
 assert.deepEqual(rules.docker.ignore, [
   { "dependency-name": "node", versions: [">=25, <27"] },
+  { "dependency-name": "nginx/nginx-unprivileged", versions: [">=1.31, <1.32"] },
 ]);
+const dockerNginx = rules.docker.ignore[1].versions[0].replace(/,\s*/g, " ");
+assert.equal(semver.satisfies("1.30.10", dockerNginx), false);
+assert.equal(semver.satisfies("1.31.0", dockerNginx), true);
+assert.equal(semver.satisfies("1.31.11", dockerNginx), true);
+assert.equal(semver.satisfies("1.32.0", dockerNginx), false);
 assert.deepEqual(byKey["npm /mobile"].ignore, [
   { "dependency-name": "typescript", versions: [">=7.0.0 <8.0.0"] },
 ]);
 const mobileTypescript = byKey["npm /mobile"].ignore[0].versions[0];
-assert.equal(semver.satisfies("6.0.0", mobileTypescript), false);
+assert.equal(semver.satisfies("6.0.3", mobileTypescript), false);
 assert.equal(semver.satisfies("7.0.2", mobileTypescript), true);
 assert.equal(semver.satisfies("8.0.0", mobileTypescript), false);
 // Each deferral still describes the pin it protects; a deliberate upgrade must remove its rule.
@@ -88,9 +94,13 @@ assert.match(
   /^FROM node:24\./m,
 );
 assert.match(
+  readFileSync(path.join(root, "frontend/Dockerfile"), "utf8"),
+  /^FROM nginx\/nginx-unprivileged:1\.30\./m,
+);
+assert.match(
   JSON.parse(readFileSync(path.join(root, "mobile/package.json"), "utf8"))
     .devDependencies.typescript,
-  /^5\./,
+  /^6\./,
 );
 assert.deepEqual(rules.pip.groups, {
   "backend-minor-patches": { "update-types": ["minor", "patch"] },

@@ -224,7 +224,7 @@ feature-verify: ## Derive affected/full verification and write the exact receipt
 
 verify-affected: feature-verify ## Alias for the automatic safe final gate (may escalate FULL)
 
-verify-full: ## Force the complete final local gate and exact receipt; REUSE=1|dry-run, FRESH=1
+verify-full: ## Force the complete final local gate and exact receipt; REUSE=1|dry-run, FRESH=1, FULL_WAIT=1 queues for a capacity slot
 	@./scripts/feature-verify.sh --full
 
 verification-plan: ## Show the deterministic impact plan; FORMAT=json for machine output

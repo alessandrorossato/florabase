@@ -250,12 +250,17 @@ export function DemoExperience({ onNavigate }: DemoExperienceProps) {
                   >
                     {t("demoExperience.installFlorabase")}
                   </a>
-                  <button type="button" onClick={dismissTour}>
+                  <button
+                    className="button--primary"
+                    type="button"
+                    onClick={dismissTour}
+                  >
                     {t("demoExperience.exploreFreely")}
                   </button>
                 </>
               ) : (
                 <button
+                  className="button--primary"
                   type="button"
                   onClick={() => {
                     goToStep(stepIndex + 1);

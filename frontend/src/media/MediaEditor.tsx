@@ -347,7 +347,7 @@ export function MediaEditor({
           >
             {t("mediaEditor.cancel")}
           </button>
-          <button disabled={pending}>
+          <button type="submit" disabled={pending}>
             {pending ? t("mediaEditor.saving") : t("mediaEditor.saveMedia")}
           </button>
         </div>

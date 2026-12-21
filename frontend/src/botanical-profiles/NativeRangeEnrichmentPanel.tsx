@@ -428,6 +428,7 @@ export function NativeRangeEnrichmentPanel({
                     })}
                   </p>
                   <button
+                    className="button--primary"
                     type="button"
                     disabled={busy}
                     onClick={() => {
@@ -461,6 +462,7 @@ export function NativeRangeEnrichmentPanel({
                 !source.link.stale &&
                 source.link.source.version === version && (
                   <button
+                    className="button--primary"
                     type="button"
                     disabled={busy}
                     onClick={() => {
@@ -681,6 +683,7 @@ export function NativeRangeEnrichmentPanel({
               {!proposal.applied_at && (
                 <>
                   <button
+                    className="button--primary"
                     type="button"
                     disabled={busy || selected.length === 0}
                     onClick={() => {
@@ -712,6 +715,7 @@ export function NativeRangeEnrichmentPanel({
                         )}
                       </p>
                       <button
+                        className="button--primary"
                         type="button"
                         disabled={busy}
                         onClick={() => {

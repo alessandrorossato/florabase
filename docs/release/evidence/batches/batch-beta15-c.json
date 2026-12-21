@@ -1,0 +1,122 @@
+{
+  "base": "e56c7e28ae9605b3ae1736c95ffe4fa503b72abd",
+  "bootstrap": "e56c7e28ae9605b3ae1736c95ffe4fa503b72abd",
+  "bootstrap_commits": [],
+  "branch": "ci/batch-beta15-c",
+  "reconciliation": {
+    "docs/progress.md": "Add the beta.15 C batch milestone and one milestone per source at the top."
+  },
+  "sources": [
+    {
+      "base": "f7f722df44bb92ceccf3b8d3bc62a9f9a13b22db",
+      "branch": "feat/ui-foundations-001",
+      "claim": "7bb9b5f86418",
+      "commits": [
+        "b2637231eaa65500020bacf705e884be4ef6dea0",
+        "3daa0a67fc4dc623f0a80b9e4148a509a3eae2c3",
+        "9fa33d2ece7ccb63c4b98b16c6ec2fcfb9cdf64d",
+        "0bbea8019d964a198d5e432a31fc980b2475412b",
+        "7e2386f318d04cd6dea973f63df2efc14437e9d7",
+        "79c7c8b5d59db5bd87d0f7374a3204db944cd982",
+        "d3c430595b468567d72757504b267d8ba4d659a9",
+        "7a5061179dfe22ee63ffe15df6f223806d23a86a",
+        "296beeba49b8f03b6b4ff4e29e323606888f290a",
+        "a545ab5a36fbdb96a1448d953578f5f4986f80a8",
+        "9c4ad9c5be85d104ea0a9ed7651ccf679131386b",
+        "fa5fefe02cc1c5558a8ca11469fafc1d4709a2c1",
+        "ee73cc358d58333338076f6da49d50d7794b202f",
+        "c106374047e8a238d26e77724d87a8b55c01c779",
+        "bd3560bd2b4c9d74f13045f75eb9e6b9faf5ea14",
+        "1e0b7bd205bc14f55c04d8cc48a6e0dfaae7b417",
+        "f65609a1e609f85afc95973175effe9f5902458c"
+      ],
+      "evidence": [
+        "docs/design/ui-foundations-001/README.md",
+        "docs/develop/ui-contract.md"
+      ],
+      "id": "UI-FOUNDATIONS-001",
+      "merge": "0322b8a6b1913ee3e9dafee4e59c9a7df2f49e2b",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "f65609a1e609f85afc95973175effe9f5902458c",
+      "writer": "neon-ui-foundations-001"
+    },
+    {
+      "base": "e56c7e28ae9605b3ae1736c95ffe4fa503b72abd",
+      "branch": "fix/ui-foundations-disabled",
+      "claim": "dd895be03639",
+      "commits": [
+        "b2637231eaa65500020bacf705e884be4ef6dea0",
+        "3daa0a67fc4dc623f0a80b9e4148a509a3eae2c3",
+        "9fa33d2ece7ccb63c4b98b16c6ec2fcfb9cdf64d",
+        "0bbea8019d964a198d5e432a31fc980b2475412b",
+        "7e2386f318d04cd6dea973f63df2efc14437e9d7",
+        "79c7c8b5d59db5bd87d0f7374a3204db944cd982",
+        "d3c430595b468567d72757504b267d8ba4d659a9",
+        "7a5061179dfe22ee63ffe15df6f223806d23a86a",
+        "296beeba49b8f03b6b4ff4e29e323606888f290a",
+        "a545ab5a36fbdb96a1448d953578f5f4986f80a8",
+        "9c4ad9c5be85d104ea0a9ed7651ccf679131386b",
+        "fa5fefe02cc1c5558a8ca11469fafc1d4709a2c1",
+        "ee73cc358d58333338076f6da49d50d7794b202f",
+        "c106374047e8a238d26e77724d87a8b55c01c779",
+        "bd3560bd2b4c9d74f13045f75eb9e6b9faf5ea14",
+        "1e0b7bd205bc14f55c04d8cc48a6e0dfaae7b417",
+        "f65609a1e609f85afc95973175effe9f5902458c",
+        "092fa7c52af947da73e148aa74099cf448a5bd48",
+        "218a878d9de5209a40edb81aadd2eaaa592a4059",
+        "66d935f7215e7280e041e09bd0b13b315244c98d"
+      ],
+      "evidence": [
+        "docs/develop/ui-contract.md"
+      ],
+      "id": "UI-DISABLED-1",
+      "merge": "618770f4f8e92b281a85090d4ce83f0902d4c7b3",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "66d935f7215e7280e041e09bd0b13b315244c98d",
+      "writer": "claude-ui-disabled"
+    },
+    {
+      "base": "f7f722df44bb92ceccf3b8d3bc62a9f9a13b22db",
+      "branch": "fix/deps-2026-12c",
+      "claim": "bf05ce817216",
+      "commits": [
+        "01b34e5b156d7e4610ea53ea70d340a50240e7c6",
+        "045040886574d35e6ad3d5abcc3340f5b788e4c8",
+        "59201fcbe0201c413c64722ec7d4e95431fa5d06",
+        "fecca9d2e49007f6ca98f0dd520fca9a7a39550f",
+        "f8c751305b4587469c848cd250e066eccac3b433",
+        "3b1a7b6e0149aca839737585574c85c23efd0bc0"
+      ],
+      "evidence": [
+        "docs/develop/dependency-maintenance-baseline.md"
+      ],
+      "id": "DEPS-REFRESH-2",
+      "merge": "3cfa2bfa37c6f61cd9720aaa1525ac0ec7e8d2f6",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "3b1a7b6e0149aca839737585574c85c23efd0bc0",
+      "writer": "neon-deps-2026-12c"
+    },
+    {
+      "base": "e56c7e28ae9605b3ae1736c95ffe4fa503b72abd",
+      "branch": "fix/postgres-florabase-9",
+      "claim": "26835b7ddb9b",
+      "commits": [
+        "6273712c11b207e2ab0f4990fb2b6f1b59b73f38"
+      ],
+      "evidence": [
+        "docs/security/beta-distribution-001/postgresql-image.md"
+      ],
+      "id": "POSTGRES-IMAGE-9",
+      "merge": "0c636b883331d8147735f43548888473ccbb2285",
+      "resolutions": [],
+      "reviewer": "claude-independent-review",
+      "tip": "6273712c11b207e2ab0f4990fb2b6f1b59b73f38",
+      "writer": "claude-postgres-9"
+    }
+  ],
+  "summary": "UI foundations, dependency refresh and PostgreSQL image .9",
+  "version": 1
+}

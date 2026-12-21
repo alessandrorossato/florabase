@@ -18,7 +18,7 @@ from dev_golden import DevGolden, local_docker, require
 from dev_golden_snapshot import command
 from smoke_lifecycle import SmokeLifecycle, operator_snapshot
 from workflow_environment import Environment, Repository, WorkflowError, run
-from workflow_resources import docker, machine_lock
+from workflow_resources import docker, full_capacity_exclusive
 
 FIXTURE_OWNER = "smoke-owner"
 FIXTURE_PASSWORD = "dev-golden-isolated-smoke-password"
@@ -291,5 +291,5 @@ def smoke() -> None:
 
 if __name__ == "__main__":
     local_docker()
-    with machine_lock("verification-full", "disposable DEV Golden lifecycle smoke"):
+    with full_capacity_exclusive("disposable DEV Golden lifecycle smoke"):
         smoke()

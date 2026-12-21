@@ -1,10 +1,10 @@
+import { PageFrame } from "../components/PageFrame";
 import { useEffect, useState } from "react";
 
 import { isExpectedAuthCancellation } from "../auth/api";
 import { useOptionalAuth } from "../auth/context";
 import { ActionButton } from "../components/Action";
-import { PageHeader } from "../components/ReferenceUI";
-import { Page } from "../components/WorkspaceUI";
+
 import { TaxonomyRecheckDialog } from "../taxonomy/TaxonomyRecheckDialog";
 import { AutomaticSourcesPanel } from "../enrichment-sources/AutomaticSourcesPanel";
 import { CommonNamesLanguagePanel } from "./CommonNamesLanguagePanel";
@@ -117,8 +117,11 @@ export function DataSourcesScreen() {
   }, [isAuthenticated, capability]);
 
   return (
-    <Page className="settings-workspace" titleId="data-sources-heading">
-      <PageHeader
+    <section
+      className="workspace ui-page settings-workspace"
+      aria-labelledby="data-sources-heading"
+    >
+      <PageFrame
         title={t("dataSourcesScreen.dataSources")}
         titleId="data-sources-heading"
         eyebrow={t("dataSourcesScreen.settings")}
@@ -266,6 +269,6 @@ export function DataSourcesScreen() {
           }}
         />
       )}
-    </Page>
+    </section>
   );
 }

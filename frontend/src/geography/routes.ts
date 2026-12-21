@@ -1,3 +1,4 @@
+import type { BreadcrumbItem } from "../components/breadcrumbPaths";
 import { getT } from "../i18n";
 import { geographyCatalog } from "../i18n/catalogs/geography";
 
@@ -12,6 +13,29 @@ export const geographyViews = [
 ] as const;
 export type GeographyView = (typeof geographyViews)[number][0];
 export const geographyHref = (view: GeographyView) => `#/geography/${view}`;
+
+export function geographyPageMeta(view: GeographyView): {
+  label: string;
+  title: string;
+  titleId: string;
+  breadcrumbs: BreadcrumbItem[];
+} {
+  const label = geographyViews.find(([id]) => id === view)?.[1] ?? view;
+  return {
+    label,
+    title: view === "overview" ? t("geographyHeader.geography") : label,
+    titleId:
+      view === "overview" ? "geography-title" : `geography-${view}-title`,
+    breadcrumbs: [
+      { label: t("geographyHeader.explore"), href: "#/explore" },
+      {
+        label: t("geographyHeader.geography"),
+        href: geographyHref("overview"),
+      },
+      { label },
+    ],
+  };
+}
 
 const legacyMaps = {
   "native-ranges": "native-ranges",
