@@ -176,3 +176,51 @@ def test_delete_endpoint_structured_409_and_remove_cover_forwarding(
     response = api.delete(item.id, actor, database, remove_cover=True)
     assert response.status_code == 204
     assert called_with == [True]
+
+
+def test_usage_lists_every_dependency_kind_with_capped_items() -> None:
+    """Unit view of the usage inspector: every count present yields one group with its items."""
+    from florabase.botanical_identities.service import inspect_botanical_identity_usage
+
+    identity = _make_identity("Abelmoschus esculentus")
+
+    class Row(SimpleNamespace):
+        """A fake row: attributes the inspector does not need read as None."""
+
+        def __getattr__(self, name: str) -> None:
+            return None
+
+    row = Row(
+        id=uuid7(),
+        label="Golden lot",
+        name="Golden name",
+        title="Golden title",
+        scientific_name="Abelmoschus esculentus",
+        plant_id=uuid7(),
+        basis="observed",
+    )
+    database = MagicMock()
+    database.get.return_value = identity
+    # The cover query selects bare ids rather than rows, so this fake leaves it empty.
+    database.scalar.side_effect = lambda statement: 0 if "cover" in str(statement) else 1
+    database.scalars.return_value = [row]
+
+    usage = inspect_botanical_identity_usage(
+        cast(Any, database), identity.id, include_merge_candidates=False
+    )
+
+    kinds = [group.kind for group in usage.groups]
+    assert len(kinds) == len(set(kinds)) > 5
+    assert {"seed_lots", "plants"} <= set(kinds)
+    assert all(group.count == 1 for group in usage.groups if group.items)
+    assert not usage.can_delete
+
+    empty = MagicMock()
+    empty.get.return_value = identity
+    empty.scalar.return_value = 0
+    empty.scalars.return_value = []
+    unused = inspect_botanical_identity_usage(
+        cast(Any, empty), identity.id, include_items=False, include_merge_candidates=False
+    )
+    assert unused.groups == []
+    assert unused.can_delete
