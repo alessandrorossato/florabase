@@ -19,7 +19,14 @@ import {
   type BotanicalIdentityResponse,
 } from "../botanical-identities/api";
 import { CommonNamesField } from "../botanical-identities/CommonNamesField";
-import { FieldLabel } from "../components/FieldLabel";
+import { Field, FieldGroup } from "../components/form/Field";
+import { FormLayout } from "../components/form/FormLayout";
+import { FormSteps } from "../components/form/FormSteps";
+import {
+  collectErrors,
+  formErrorsFrom,
+  type FormError,
+} from "../components/form/formErrors";
 import { ErrorState, LoadingState } from "../components/WorkspaceUI";
 import {
   listLocations,
@@ -48,6 +55,8 @@ import {
   createInitialAcquireState,
   locationScopeForAcquireFlow,
   validateAcquireStep,
+  acquireErrorSpec,
+  acquireStepOf,
   type AcquireFlowState,
   type CuttingMaterialType,
   type OriginValue,
@@ -64,17 +73,6 @@ interface ReferencesData {
   locations: LocationResponse[];
   suppliers: SupplierResponse[];
   orders: Order[];
-}
-
-function apiErrorMessage(failure: unknown): string {
-  if (failure instanceof ApiError) {
-    const detail = (failure.body as { detail?: unknown } | undefined)?.detail;
-    if (detail && typeof detail === "object" && "message" in detail) {
-      const msg = (detail as { message?: unknown }).message;
-      if (typeof msg === "string" && msg) return msg;
-    }
-  }
-  return t("review.saveError");
 }
 
 function buildSummaryItems(
@@ -139,30 +137,6 @@ function buildSummaryItems(
   return items;
 }
 
-/** Tracks soft-keyboard inset via VisualViewport so the phone sticky footer stays visible. */
-function useKeyboardInset(): number {
-  const [inset, setInset] = useState(0);
-  useEffect(() => {
-    const vv = typeof window !== "undefined" ? window.visualViewport : null;
-    if (!vv) return;
-    const update = () => {
-      const delta = Math.max(
-        0,
-        Math.round(window.innerHeight - vv.height - vv.offsetTop),
-      );
-      setInset(delta);
-    };
-    update();
-    vv.addEventListener("resize", update);
-    vv.addEventListener("scroll", update);
-    return () => {
-      vv.removeEventListener("resize", update);
-      vv.removeEventListener("scroll", update);
-    };
-  }, []);
-  return inset;
-}
-
 export function AcquireFlow({
   flow,
   scope,
@@ -181,7 +155,6 @@ export function AcquireFlow({
   const token = activeCsrfToken(auth.state);
   const id = useId();
   const speciesWrapRef = useRef<HTMLDivElement>(null);
-  const keyboardInset = useKeyboardInset();
 
   const [refsState, setRefsState] = useState<
     | { status: "loading" }
@@ -193,7 +166,7 @@ export function AcquireFlow({
   const [state, dispatch] = useReducer(acquireReducer, undefined, () =>
     createInitialAcquireState(flow, readSmartDefaults(scope)),
   );
-  const [stepError, setStepError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<FormError[]>([]);
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState<EntryAcquireResponse | null>(
     null,
@@ -281,49 +254,52 @@ export function AcquireFlow({
     [state, refsState],
   );
 
-  function validationMessage(code: string): string {
-    switch (code) {
-      case "species.enterSpecies":
-        return t("species.enterSpecies");
-      case "source.enterSupplierName":
-        return t("source.enterSupplierName");
-      case "source.orderPriceCurrencyPair":
-        return t("source.orderPriceCurrencyPair");
-      case "details.invalidQuantity":
-        return t("details.invalidQuantity");
-      case "details.invalidGroupCount":
-        return t("details.invalidGroupCount");
-      default:
-        return t("error.checkDetails");
-    }
-  }
+  // Errors of a later step wait until that step is open.
+  const stepErrors = useMemo(
+    () =>
+      errors.filter(
+        ({ field }) => field === null || acquireStepOf(field) === currentStep,
+      ),
+    [errors, currentStep],
+  );
 
-  function goNext() {
-    const errKey = validateAcquireStep(state, currentStep);
-    if (errKey) {
-      setStepError(validationMessage(errKey));
-      return;
-    }
-    setStepError(null);
-    dispatch({ type: "SET_STEP", stepIndex: state.stepIndex + 1 });
+  function goNext(form: HTMLFormElement) {
+    const found = collectErrors(form, validateAcquireStep(state, currentStep));
+    setErrors([
+      ...found,
+      ...errors.filter(
+        ({ field }) => field !== null && acquireStepOf(field) !== currentStep,
+      ),
+    ]);
+    if (!found.length)
+      dispatch({ type: "SET_STEP", stepIndex: state.stepIndex + 1 });
   }
 
   function goBack() {
-    setStepError(null);
     dispatch({ type: "SET_STEP", stepIndex: state.stepIndex - 1 });
+  }
+
+  /** Opens the first step that has something to correct. */
+  function showErrors(found: FormError[]) {
+    setErrors(found);
+    const steps = found.flatMap(({ field }) =>
+      field === null ? [] : [ACQUIRE_STEPS.indexOf(acquireStepOf(field))],
+    );
+    if (steps.length)
+      dispatch({ type: "SET_STEP", stepIndex: Math.min(...steps) });
   }
 
   async function save(another: boolean) {
     if (saving || !token) return;
-    for (const step of ["species", "source", "details"] as const) {
-      const errKey = validateAcquireStep(state, step);
-      if (errKey) {
-        setStepError(validationMessage(errKey));
-        return;
-      }
+    const found = ACQUIRE_STEPS.flatMap((step) =>
+      validateAcquireStep(state, step),
+    );
+    if (found.length) {
+      showErrors(found);
+      return;
     }
     setSaving(true);
-    setStepError(null);
+    setErrors([]);
     try {
       const payload = buildAcquirePayload(state);
       const result = await entryAcquire(payload, token, capability);
@@ -383,7 +359,7 @@ export function AcquireFlow({
         sessionExpired();
         return;
       }
-      setStepError(apiErrorMessage(failure));
+      showErrors(formErrorsFrom(failure, acquireErrorSpec));
     } finally {
       setSaving(false);
     }
@@ -394,7 +370,7 @@ export function AcquireFlow({
   ) {
     event.preventDefault();
     if (currentStep !== "review") {
-      goNext();
+      goNext(event.currentTarget);
       return;
     }
     const another =
@@ -438,14 +414,6 @@ export function AcquireFlow({
   return (
     <div className="record-acquire">
       <div className="record-acquire__main">
-        <p className="record-step-progress" aria-live="polite">
-          {t("steps.progress", {
-            current: String(state.stepIndex + 1),
-            total: String(ACQUIRE_STEPS.length),
-          })}{" "}
-          · <strong>{stepLabels[currentStep]}</strong>
-        </p>
-
         {savedNotice && (
           <p className="notice notice--success" role="status">
             {t.rich("review.savedBanner", {
@@ -458,10 +426,59 @@ export function AcquireFlow({
           </p>
         )}
 
-        <form
+        <FormLayout
           className="card record-step-form"
+          errors={stepErrors}
+          pending={saving}
           onSubmit={handleFormSubmit}
-          noValidate
+          header={
+            <FormSteps
+              steps={ACQUIRE_STEPS.map((step) => stepLabels[step])}
+              current={state.stepIndex}
+            />
+          }
+          cancel={
+            state.stepIndex > 0 && (
+              <button
+                type="button"
+                className="button--secondary"
+                disabled={saving}
+                onClick={goBack}
+              >
+                {t("steps.back")}
+              </button>
+            )
+          }
+          submit={
+            currentStep !== "review" ? (
+              <button
+                className="button--primary"
+                type="submit"
+                disabled={saving}
+              >
+                {t("steps.next")}
+              </button>
+            ) : (
+              <>
+                <button
+                  type="submit"
+                  value="another"
+                  className="button--secondary"
+                  disabled={saving || !token}
+                >
+                  {t("steps.saveAndAnother")}
+                </button>
+                <button
+                  className="button--primary"
+                  type="submit"
+                  value="open"
+                  disabled={saving || !token}
+                >
+                  {saving ? t("steps.saving") : t("steps.saveAndOpen")}
+                </button>
+              </>
+            )
+          }
         >
           {currentStep === "species" && (
             <div className="record-step-fields">
@@ -480,6 +497,7 @@ export function AcquireFlow({
                   choice={state.speciesChoice}
                   disabled={saving}
                   label={t("steps.species")}
+                  fieldName="identity.new.scientific_name"
                   onChange={(speciesName, speciesChoice) => {
                     dispatch({
                       type: "PATCH",
@@ -497,7 +515,6 @@ export function AcquireFlow({
                           : {}),
                       },
                     });
-                    setStepError(null);
                   }}
                 />
               </div>
@@ -505,39 +522,46 @@ export function AcquireFlow({
                 <details className="record-more-details">
                   <summary>{t("species.moreNames")}</summary>
                   <div className="record-more-details__body">
-                    <div className="field">
-                      <label htmlFor={`${id}-cultivar`}>
-                        {tNames("botanicalIdentityScreen.cultivar")}
-                      </label>
-                      <input
-                        id={`${id}-cultivar`}
-                        value={state.cultivar}
-                        disabled={saving}
-                        onChange={(event) => {
-                          dispatch({
-                            type: "PATCH",
-                            patch: { cultivar: event.currentTarget.value },
-                          });
-                        }}
-                      />
-                    </div>
-                    <div className="field">
-                      <label htmlFor={`${id}-author`}>
-                        {tNames("names.authorship")}
-                      </label>
-                      <input
-                        id={`${id}-author`}
-                        value={state.authorship}
-                        disabled={saving}
-                        onChange={(event) => {
-                          dispatch({
-                            type: "PATCH",
-                            patch: { authorship: event.currentTarget.value },
-                          });
-                        }}
-                      />
-                    </div>
+                    <Field
+                      name="identity.new.cultivar_name"
+                      id={`${id}-cultivar`}
+                      label={tNames("botanicalIdentityScreen.cultivar")}
+                    >
+                      {(control) => (
+                        <input
+                          {...control}
+                          value={state.cultivar}
+                          disabled={saving}
+                          onChange={(event) => {
+                            dispatch({
+                              type: "PATCH",
+                              patch: { cultivar: event.currentTarget.value },
+                            });
+                          }}
+                        />
+                      )}
+                    </Field>
+                    <Field
+                      name="identity.new.authorship"
+                      id={`${id}-author`}
+                      label={tNames("names.authorship")}
+                    >
+                      {(control) => (
+                        <input
+                          {...control}
+                          value={state.authorship}
+                          disabled={saving}
+                          onChange={(event) => {
+                            dispatch({
+                              type: "PATCH",
+                              patch: { authorship: event.currentTarget.value },
+                            });
+                          }}
+                        />
+                      )}
+                    </Field>
                     <CommonNamesField
+                      fieldName="identity.new.common_names"
                       idPrefix={`${id}-cn`}
                       value={state.commonNames}
                       onChange={(commonNames) => {
@@ -554,71 +578,80 @@ export function AcquireFlow({
           {currentStep === "source" && (
             <div className="record-step-fields">
               <h2>{t("steps.source")}</h2>
-              <div className="field">
-                <label htmlFor={`${id}-origin`}>
-                  {t("source.originLabel")}
-                </label>
-                <select
-                  id={`${id}-origin`}
-                  value={state.origin}
-                  disabled={saving}
-                  onChange={(event) => {
-                    dispatch({
-                      type: "PATCH",
-                      patch: {
-                        origin: event.currentTarget.value as OriginValue,
-                      },
-                    });
-                  }}
-                >
-                  <option value="unknown">{t("source.originUnknown")}</option>
-                  <option value="purchased">
-                    {t("source.originPurchased")}
-                  </option>
-                  {flow === "got-seeds" && (
-                    <option value="purchased_fruit">
-                      {t("source.originPurchasedFruit")}
-                    </option>
-                  )}
-                  <option value="gift_exchange">
-                    {t("source.originGift")}
-                  </option>
-                  {flow !== "got-plant" && (
-                    <option value="wild_collected">
-                      {t("source.originWild")}
-                    </option>
-                  )}
-                  <option value="other">{t("source.originOther")}</option>
-                </select>
-                {flow === "got-plant" && (
-                  <p className="field-help">
-                    {t.rich("source.wildPlantHint", {
-                      a: (chunks) => <a href="#/field-capture">{chunks}</a>,
-                    })}
-                  </p>
-                )}
-              </div>
-              {state.origin === "other" && (
-                <div className="field">
-                  <label htmlFor={`${id}-origin-detail`}>
-                    {t("source.originDetail")}
-                  </label>
-                  <input
-                    id={`${id}-origin-detail`}
-                    value={state.originDetail}
+              <Field
+                name="material.source_kind"
+                id={`${id}-origin`}
+                label={t("source.originLabel")}
+                help={
+                  flow === "got-plant"
+                    ? t.rich("source.wildPlantHint", {
+                        a: (chunks) => <a href="#/field-capture">{chunks}</a>,
+                      })
+                    : undefined
+                }
+              >
+                {(control) => (
+                  <select
+                    {...control}
+                    value={state.origin}
                     disabled={saving}
                     onChange={(event) => {
                       dispatch({
                         type: "PATCH",
-                        patch: { originDetail: event.currentTarget.value },
+                        patch: {
+                          origin: event.currentTarget.value as OriginValue,
+                        },
                       });
                     }}
-                  />
-                </div>
+                  >
+                    <option value="unknown">{t("source.originUnknown")}</option>
+                    <option value="purchased">
+                      {t("source.originPurchased")}
+                    </option>
+                    {flow === "got-seeds" && (
+                      <option value="purchased_fruit">
+                        {t("source.originPurchasedFruit")}
+                      </option>
+                    )}
+                    <option value="gift_exchange">
+                      {t("source.originGift")}
+                    </option>
+                    {flow !== "got-plant" && (
+                      <option value="wild_collected">
+                        {t("source.originWild")}
+                      </option>
+                    )}
+                    <option value="other">{t("source.originOther")}</option>
+                  </select>
+                )}
+              </Field>
+              {state.origin === "other" && (
+                <Field
+                  name="material.source_detail"
+                  id={`${id}-origin-detail`}
+                  label={t("source.originDetail")}
+                >
+                  {(control) => (
+                    <input
+                      {...control}
+                      value={state.originDetail}
+                      disabled={saving}
+                      onChange={(event) => {
+                        dispatch({
+                          type: "PATCH",
+                          patch: { originDetail: event.currentTarget.value },
+                        });
+                      }}
+                    />
+                  )}
+                </Field>
               )}
 
-              <fieldset className="record-fieldset">
-                <legend>{t("source.supplierMode")}</legend>
+              <FieldGroup
+                name="supplier"
+                label={t("source.supplierMode")}
+                className="record-fieldset"
+              >
                 <div className="record-radio-row">
                   {(["none", "existing", "new"] as const).map((mode) => (
                     <label key={mode} className="checkbox-label">
@@ -649,6 +682,7 @@ export function AcquireFlow({
                 </div>
                 {state.supplierMode === "existing" && (
                   <ReferencePicker
+                    fieldName="supplier.existing_id"
                     label={t("source.supplierExisting")}
                     placeholder={t("source.supplierNone")}
                     disabled={saving}
@@ -673,69 +707,79 @@ export function AcquireFlow({
                 )}
                 {state.supplierMode === "new" && (
                   <div className="record-inline-subform">
-                    <div className="field">
-                      <FieldLabel required htmlFor={`${id}-new-sup-name`}>
-                        {t("source.supplierName")}
-                      </FieldLabel>
-                      <input
-                        id={`${id}-new-sup-name`}
-                        value={state.newSupplierName}
-                        disabled={saving}
-                        onChange={(event) => {
-                          dispatch({
-                            type: "PATCH",
-                            patch: {
-                              newSupplierName: event.currentTarget.value,
-                            },
-                          });
-                        }}
-                      />
-                    </div>
-                    <div className="field">
-                      <label htmlFor={`${id}-new-sup-kind`}>
-                        {t("source.supplierKind")}
-                      </label>
-                      <select
-                        id={`${id}-new-sup-kind`}
-                        value={state.newSupplierKind}
-                        disabled={saving}
-                        onChange={(event) => {
-                          dispatch({
-                            type: "PATCH",
-                            patch: {
-                              newSupplierKind: event.currentTarget
-                                .value as SupplierKind,
-                            },
-                          });
-                        }}
-                      >
-                        <option value="seller">
-                          {t("source.supplierKindSeller")}
-                        </option>
-                        <option value="nursery">
-                          {t("source.supplierKindNursery")}
-                        </option>
-                        <option value="supermarket">
-                          {t("source.supplierKindSupermarket")}
-                        </option>
-                        <option value="person">
-                          {t("source.supplierKindPerson")}
-                        </option>
-                        <option value="exchange">
-                          {t("source.supplierKindExchange")}
-                        </option>
-                        <option value="other">
-                          {t("source.supplierKindOther")}
-                        </option>
-                      </select>
-                    </div>
+                    <Field
+                      name="supplier.new.name"
+                      id={`${id}-new-sup-name`}
+                      label={t("source.supplierName")}
+                      required
+                    >
+                      {(control) => (
+                        <input
+                          {...control}
+                          value={state.newSupplierName}
+                          disabled={saving}
+                          onChange={(event) => {
+                            dispatch({
+                              type: "PATCH",
+                              patch: {
+                                newSupplierName: event.currentTarget.value,
+                              },
+                            });
+                          }}
+                        />
+                      )}
+                    </Field>
+                    <Field
+                      name="supplier.new.kind"
+                      id={`${id}-new-sup-kind`}
+                      label={t("source.supplierKind")}
+                    >
+                      {(control) => (
+                        <select
+                          {...control}
+                          value={state.newSupplierKind}
+                          disabled={saving}
+                          onChange={(event) => {
+                            dispatch({
+                              type: "PATCH",
+                              patch: {
+                                newSupplierKind: event.currentTarget
+                                  .value as SupplierKind,
+                              },
+                            });
+                          }}
+                        >
+                          <option value="seller">
+                            {t("source.supplierKindSeller")}
+                          </option>
+                          <option value="nursery">
+                            {t("source.supplierKindNursery")}
+                          </option>
+                          <option value="supermarket">
+                            {t("source.supplierKindSupermarket")}
+                          </option>
+                          <option value="person">
+                            {t("source.supplierKindPerson")}
+                          </option>
+                          <option value="exchange">
+                            {t("source.supplierKindExchange")}
+                          </option>
+                          <option value="other">
+                            {t("source.supplierKindOther")}
+                          </option>
+                        </select>
+                      )}
+                    </Field>
                   </div>
                 )}
-              </fieldset>
+              </FieldGroup>
 
               {orderAllowed && (
-                <fieldset className="record-fieldset">
-                  <legend>{t("source.orderMode")}</legend>
+                <FieldGroup
+                  name="order"
+                  label={t("source.orderMode")}
+                  className="record-fieldset"
+                >
                   <div className="record-radio-row">
                     {(["none", "existing", "new"] as const).map((mode) => (
                       <label key={mode} className="checkbox-label">
@@ -761,6 +805,7 @@ export function AcquireFlow({
                   </div>
                   {state.orderMode === "existing" && (
                     <ReferencePicker
+                      fieldName="order.existing_id"
                       label={t("source.orderExisting")}
                       placeholder={t("source.orderNone")}
                       disabled={saving}
@@ -780,71 +825,81 @@ export function AcquireFlow({
                   )}
                   {state.orderMode === "new" && (
                     <div className="record-inline-subform">
-                      <div className="field">
-                        <label htmlFor={`${id}-new-ord-ref`}>
-                          {t("source.orderReference")}
-                        </label>
-                        <input
-                          id={`${id}-new-ord-ref`}
-                          value={state.newOrderReference}
-                          disabled={saving}
-                          onChange={(event) => {
-                            dispatch({
-                              type: "PATCH",
-                              patch: {
-                                newOrderReference: event.currentTarget.value,
-                              },
-                            });
-                          }}
-                        />
-                      </div>
+                      <Field
+                        name="order.new.order_reference"
+                        id={`${id}-new-ord-ref`}
+                        label={t("source.orderReference")}
+                      >
+                        {(control) => (
+                          <input
+                            {...control}
+                            value={state.newOrderReference}
+                            disabled={saving}
+                            onChange={(event) => {
+                              dispatch({
+                                type: "PATCH",
+                                patch: {
+                                  newOrderReference: event.currentTarget.value,
+                                },
+                              });
+                            }}
+                          />
+                        )}
+                      </Field>
                       <div className="record-inline-pair">
-                        <div className="field">
-                          <label htmlFor={`${id}-new-ord-price`}>
-                            {t("source.orderPrice")}
-                          </label>
-                          <input
-                            id={`${id}-new-ord-price`}
-                            inputMode="decimal"
-                            value={state.newOrderPrice}
-                            disabled={saving}
-                            onChange={(event) => {
-                              dispatch({
-                                type: "PATCH",
-                                patch: {
-                                  newOrderPrice: event.currentTarget.value,
-                                },
-                              });
-                            }}
-                          />
-                        </div>
-                        <div className="field">
-                          <label htmlFor={`${id}-new-ord-curr`}>
-                            {t("source.orderCurrency")}
-                          </label>
-                          <input
-                            id={`${id}-new-ord-curr`}
-                            maxLength={3}
-                            value={state.newOrderCurrency}
-                            disabled={saving}
-                            onChange={(event) => {
-                              dispatch({
-                                type: "PATCH",
-                                patch: {
-                                  newOrderCurrency: event.currentTarget.value,
-                                },
-                              });
-                            }}
-                          />
-                        </div>
+                        <Field
+                          name="order.new.total_price"
+                          id={`${id}-new-ord-price`}
+                          label={t("source.orderPrice")}
+                        >
+                          {(control) => (
+                            <input
+                              {...control}
+                              inputMode="decimal"
+                              value={state.newOrderPrice}
+                              disabled={saving}
+                              onChange={(event) => {
+                                dispatch({
+                                  type: "PATCH",
+                                  patch: {
+                                    newOrderPrice: event.currentTarget.value,
+                                  },
+                                });
+                              }}
+                            />
+                          )}
+                        </Field>
+                        <Field
+                          name="order.new.currency"
+                          id={`${id}-new-ord-curr`}
+                          label={t("source.orderCurrency")}
+                        >
+                          {(control) => (
+                            <input
+                              {...control}
+                              maxLength={3}
+                              value={state.newOrderCurrency}
+                              disabled={saving}
+                              onChange={(event) => {
+                                dispatch({
+                                  type: "PATCH",
+                                  patch: {
+                                    newOrderCurrency: event.currentTarget.value,
+                                  },
+                                });
+                              }}
+                            />
+                          )}
+                        </Field>
                       </div>
                     </div>
                   )}
-                </fieldset>
+                </FieldGroup>
               )}
 
               <PartialDateField
                 id={`${id}-date`}
+                fieldName="material.date"
                 label={t("source.dateLabel")}
                 hidePrecisionLabel
                 value={state.date}
@@ -861,8 +916,11 @@ export function AcquireFlow({
               <h2>{t("steps.details")}</h2>
 
               {flow === "got-seeds" && (
-                <fieldset className="record-fieldset">
-                  <legend>{t("details.seedQuantityMode")}</legend>
+                <FieldGroup
+                  name="material.quantity"
+                  label={t("details.seedQuantityMode")}
+                  className="record-fieldset"
+                >
                   <div className="record-radio-row">
                     {(["unknown", "seed_count", "weight"] as const).map(
                       (mode) => (
@@ -890,48 +948,54 @@ export function AcquireFlow({
                   </div>
                   {state.seedQuantityMode !== "unknown" && (
                     <div className="record-inline-pair">
-                      <div className="field">
-                        <label htmlFor={`${id}-seed-val`}>
-                          {t("details.quantityValue")}
-                        </label>
-                        <input
-                          id={`${id}-seed-val`}
-                          inputMode="decimal"
-                          value={state.seedQuantityValue}
-                          disabled={saving}
-                          onChange={(event) => {
-                            dispatch({
-                              type: "PATCH",
-                              patch: {
-                                seedQuantityValue: event.currentTarget.value,
-                              },
-                            });
-                          }}
-                        />
-                      </div>
-                      {state.seedQuantityMode === "weight" && (
-                        <div className="field">
-                          <label htmlFor={`${id}-seed-unit`}>
-                            {t("details.quantityUnit")}
-                          </label>
-                          <select
-                            id={`${id}-seed-unit`}
-                            value={state.seedWeightUnit}
+                      <Field
+                        name="material.quantity.value"
+                        id={`${id}-seed-val`}
+                        label={t("details.quantityValue")}
+                      >
+                        {(control) => (
+                          <input
+                            {...control}
+                            inputMode="decimal"
+                            value={state.seedQuantityValue}
                             disabled={saving}
                             onChange={(event) => {
                               dispatch({
                                 type: "PATCH",
                                 patch: {
-                                  seedWeightUnit: event.currentTarget.value as
-                                    "g" | "mg",
+                                  seedQuantityValue: event.currentTarget.value,
                                 },
                               });
                             }}
-                          >
-                            <option value="mg">mg</option>
-                            <option value="g">g</option>
-                          </select>
-                        </div>
+                          />
+                        )}
+                      </Field>
+                      {state.seedQuantityMode === "weight" && (
+                        <Field
+                          name="material.quantity.unit"
+                          id={`${id}-seed-unit`}
+                          label={t("details.quantityUnit")}
+                        >
+                          {(control) => (
+                            <select
+                              {...control}
+                              value={state.seedWeightUnit}
+                              disabled={saving}
+                              onChange={(event) => {
+                                dispatch({
+                                  type: "PATCH",
+                                  patch: {
+                                    seedWeightUnit: event.currentTarget
+                                      .value as "g" | "mg",
+                                  },
+                                });
+                              }}
+                            >
+                              <option value="mg">mg</option>
+                              <option value="g">g</option>
+                            </select>
+                          )}
+                        </Field>
                       )}
                       <label className="checkbox-label">
                         <input
@@ -951,12 +1015,15 @@ export function AcquireFlow({
                       </label>
                     </div>
                   )}
-                </fieldset>
+                </FieldGroup>
               )}
 
               {flow === "got-plant" && (
-                <fieldset className="record-fieldset">
-                  <legend>{t("details.plantKind")}</legend>
+                <FieldGroup
+                  name="material.kind"
+                  label={t("details.plantKind")}
+                  className="record-fieldset"
+                >
                   <div className="record-radio-row">
                     <label className="checkbox-label">
                       <input
@@ -991,24 +1058,29 @@ export function AcquireFlow({
                   </div>
                   {state.plantKind === "plant_group" && (
                     <div className="record-inline-pair">
-                      <div className="field">
-                        <label htmlFor={`${id}-group-count`}>
-                          {t("details.groupCount")}
-                        </label>
-                        <input
-                          id={`${id}-group-count`}
-                          inputMode="numeric"
-                          placeholder={t("details.groupCountPlaceholder")}
-                          value={state.groupCount}
-                          disabled={saving}
-                          onChange={(event) => {
-                            dispatch({
-                              type: "PATCH",
-                              patch: { groupCount: event.currentTarget.value },
-                            });
-                          }}
-                        />
-                      </div>
+                      <Field
+                        name="material.quantity.value"
+                        id={`${id}-group-count`}
+                        label={t("details.groupCount")}
+                      >
+                        {(control) => (
+                          <input
+                            {...control}
+                            inputMode="numeric"
+                            placeholder={t("details.groupCountPlaceholder")}
+                            value={state.groupCount}
+                            disabled={saving}
+                            onChange={(event) => {
+                              dispatch({
+                                type: "PATCH",
+                                patch: {
+                                  groupCount: event.currentTarget.value,
+                                },
+                              });
+                            }}
+                          />
+                        )}
+                      </Field>
                       <label className="checkbox-label">
                         <input
                           type="checkbox"
@@ -1027,60 +1099,68 @@ export function AcquireFlow({
                       </label>
                     </div>
                   )}
-                </fieldset>
+                </FieldGroup>
               )}
 
               {flow === "got-cuttings" && (
                 <>
-                  <div className="field">
-                    <label htmlFor={`${id}-cut-type`}>
-                      {t("details.cuttingMaterialType")}
-                    </label>
-                    <select
-                      id={`${id}-cut-type`}
-                      value={state.cuttingMaterialType}
-                      disabled={saving}
-                      onChange={(event) => {
-                        dispatch({
-                          type: "PATCH",
-                          patch: {
-                            cuttingMaterialType: event.currentTarget
-                              .value as CuttingMaterialType,
-                          },
-                        });
-                      }}
-                    >
-                      {(
-                        Object.entries(materialLabels) as [
-                          CuttingMaterialType,
-                          string,
-                        ][]
-                      ).map(([val, label]) => (
-                        <option key={val} value={val}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="record-inline-pair">
-                    <div className="field">
-                      <label htmlFor={`${id}-cut-count`}>
-                        {t("details.cuttingCount")}
-                      </label>
-                      <input
-                        id={`${id}-cut-count`}
-                        inputMode="numeric"
-                        placeholder={t("details.quantityUnknown")}
-                        value={state.cuttingCount}
+                  <Field
+                    name="material.material_type"
+                    id={`${id}-cut-type`}
+                    label={t("details.cuttingMaterialType")}
+                  >
+                    {(control) => (
+                      <select
+                        {...control}
+                        value={state.cuttingMaterialType}
                         disabled={saving}
                         onChange={(event) => {
                           dispatch({
                             type: "PATCH",
-                            patch: { cuttingCount: event.currentTarget.value },
+                            patch: {
+                              cuttingMaterialType: event.currentTarget
+                                .value as CuttingMaterialType,
+                            },
                           });
                         }}
-                      />
-                    </div>
+                      >
+                        {(
+                          Object.entries(materialLabels) as [
+                            CuttingMaterialType,
+                            string,
+                          ][]
+                        ).map(([val, label]) => (
+                          <option key={val} value={val}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </Field>
+                  <div className="record-inline-pair">
+                    <Field
+                      name="material.quantity.value"
+                      id={`${id}-cut-count`}
+                      label={t("details.cuttingCount")}
+                    >
+                      {(control) => (
+                        <input
+                          {...control}
+                          inputMode="numeric"
+                          placeholder={t("details.quantityUnknown")}
+                          value={state.cuttingCount}
+                          disabled={saving}
+                          onChange={(event) => {
+                            dispatch({
+                              type: "PATCH",
+                              patch: {
+                                cuttingCount: event.currentTarget.value,
+                              },
+                            });
+                          }}
+                        />
+                      )}
+                    </Field>
                     <label className="checkbox-label">
                       <input
                         type="checkbox"
@@ -1102,6 +1182,7 @@ export function AcquireFlow({
               )}
 
               <ReferencePicker
+                fieldName="material.location_id"
                 label={t("details.location")}
                 placeholder={t("details.locationPlaceholder")}
                 disabled={saving}
@@ -1116,131 +1197,164 @@ export function AcquireFlow({
                 }}
               />
 
-              <div className="field">
-                <label htmlFor={`${id}-label`}>{t("details.label")}</label>
-                <input
-                  id={`${id}-label`}
-                  value={state.label}
-                  disabled={saving}
-                  onChange={(event) => {
-                    dispatch({
-                      type: "PATCH",
-                      patch: { label: event.currentTarget.value },
-                    });
-                  }}
-                />
-              </div>
+              <Field
+                name="material.label"
+                id={`${id}-label`}
+                label={t("details.label")}
+              >
+                {(control) => (
+                  <input
+                    {...control}
+                    value={state.label}
+                    disabled={saving}
+                    onChange={(event) => {
+                      dispatch({
+                        type: "PATCH",
+                        patch: { label: event.currentTarget.value },
+                      });
+                    }}
+                  />
+                )}
+              </Field>
 
               <details className="record-more-details">
                 <summary>{t("details.moreDetails")}</summary>
                 <div className="record-more-details__body">
-                  <div className="field">
-                    <label htmlFor={`${id}-accession`}>
-                      {t("details.accessionNumber")}
-                    </label>
-                    <input
-                      id={`${id}-accession`}
-                      value={state.accessionNumber}
-                      disabled={saving}
-                      onChange={(event) => {
-                        dispatch({
-                          type: "PATCH",
-                          patch: { accessionNumber: event.currentTarget.value },
-                        });
-                      }}
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor={`${id}-prov`}>
-                      {t("details.provenanceType")}
-                    </label>
-                    <select
-                      id={`${id}-prov`}
-                      value={state.provenanceType}
-                      disabled={saving}
-                      onChange={(event) => {
-                        dispatch({
-                          type: "PATCH",
-                          patch: {
-                            provenanceType: event.currentTarget
-                              .value as ProvenanceType,
-                          },
-                        });
-                      }}
-                    >
-                      <option value="U">
-                        {t("details.provenanceUnknown")}
-                      </option>
-                      <option value="G">{t("details.provenanceGarden")}</option>
-                      <option value="W">{t("details.provenanceWild")}</option>
-                      <option value="Z">
-                        {t("details.provenanceWildDerived")}
-                      </option>
-                    </select>
-                  </div>
-                  <div className="field">
-                    <label htmlFor={`${id}-collector`}>
-                      {t("details.collector")}
-                    </label>
-                    <input
-                      id={`${id}-collector`}
-                      value={state.collector}
-                      disabled={saving}
-                      onChange={(event) => {
-                        dispatch({
-                          type: "PATCH",
-                          patch: { collector: event.currentTarget.value },
-                        });
-                      }}
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor={`${id}-collector-number`}>
-                      {t("details.collectorNumber")}
-                    </label>
-                    <input
-                      id={`${id}-collector-number`}
-                      value={state.collectorNumber}
-                      disabled={saving}
-                      onChange={(event) => {
-                        dispatch({
-                          type: "PATCH",
-                          patch: { collectorNumber: event.currentTarget.value },
-                        });
-                      }}
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor={`${id}-permit`}>
-                      {t("details.permitReference")}
-                    </label>
-                    <input
-                      id={`${id}-permit`}
-                      value={state.permitReference}
-                      disabled={saving}
-                      onChange={(event) => {
-                        dispatch({
-                          type: "PATCH",
-                          patch: { permitReference: event.currentTarget.value },
-                        });
-                      }}
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor={`${id}-notes`}>{t("details.notes")}</label>
-                    <textarea
-                      id={`${id}-notes`}
-                      rows={2}
-                      value={state.notes}
-                      disabled={saving}
-                      onChange={(event) => {
-                        dispatch({
-                          type: "PATCH",
-                          patch: { notes: event.currentTarget.value },
-                        });
-                      }}
-                    />
-                  </div>
+                  <Field
+                    name="acquisition.new.accession_number"
+                    id={`${id}-accession`}
+                    label={t("details.accessionNumber")}
+                  >
+                    {(control) => (
+                      <input
+                        {...control}
+                        value={state.accessionNumber}
+                        disabled={saving}
+                        onChange={(event) => {
+                          dispatch({
+                            type: "PATCH",
+                            patch: {
+                              accessionNumber: event.currentTarget.value,
+                            },
+                          });
+                        }}
+                      />
+                    )}
+                  </Field>
+                  <Field
+                    name="acquisition.new.provenance_type"
+                    id={`${id}-prov`}
+                    label={t("details.provenanceType")}
+                  >
+                    {(control) => (
+                      <select
+                        {...control}
+                        value={state.provenanceType}
+                        disabled={saving}
+                        onChange={(event) => {
+                          dispatch({
+                            type: "PATCH",
+                            patch: {
+                              provenanceType: event.currentTarget
+                                .value as ProvenanceType,
+                            },
+                          });
+                        }}
+                      >
+                        <option value="U">
+                          {t("details.provenanceUnknown")}
+                        </option>
+                        <option value="G">
+                          {t("details.provenanceGarden")}
+                        </option>
+                        <option value="W">{t("details.provenanceWild")}</option>
+                        <option value="Z">
+                          {t("details.provenanceWildDerived")}
+                        </option>
+                      </select>
+                    )}
+                  </Field>
+                  <Field
+                    name="acquisition.new.collector"
+                    id={`${id}-collector`}
+                    label={t("details.collector")}
+                  >
+                    {(control) => (
+                      <input
+                        {...control}
+                        value={state.collector}
+                        disabled={saving}
+                        onChange={(event) => {
+                          dispatch({
+                            type: "PATCH",
+                            patch: { collector: event.currentTarget.value },
+                          });
+                        }}
+                      />
+                    )}
+                  </Field>
+                  <Field
+                    name="acquisition.new.collector_number"
+                    id={`${id}-collector-number`}
+                    label={t("details.collectorNumber")}
+                  >
+                    {(control) => (
+                      <input
+                        {...control}
+                        value={state.collectorNumber}
+                        disabled={saving}
+                        onChange={(event) => {
+                          dispatch({
+                            type: "PATCH",
+                            patch: {
+                              collectorNumber: event.currentTarget.value,
+                            },
+                          });
+                        }}
+                      />
+                    )}
+                  </Field>
+                  <Field
+                    name="acquisition.new.permit_reference"
+                    id={`${id}-permit`}
+                    label={t("details.permitReference")}
+                  >
+                    {(control) => (
+                      <input
+                        {...control}
+                        value={state.permitReference}
+                        disabled={saving}
+                        onChange={(event) => {
+                          dispatch({
+                            type: "PATCH",
+                            patch: {
+                              permitReference: event.currentTarget.value,
+                            },
+                          });
+                        }}
+                      />
+                    )}
+                  </Field>
+                  <Field
+                    name="material.notes"
+                    id={`${id}-notes`}
+                    label={t("details.notes")}
+                  >
+                    {(control) => (
+                      <textarea
+                        {...control}
+                        rows={2}
+                        value={state.notes}
+                        disabled={saving}
+                        onChange={(event) => {
+                          dispatch({
+                            type: "PATCH",
+                            patch: { notes: event.currentTarget.value },
+                          });
+                        }}
+                      />
+                    )}
+                  </Field>
                 </div>
               </details>
             </div>
@@ -1258,12 +1372,6 @@ export function AcquireFlow({
             </div>
           )}
 
-          {stepError && (
-            <p className="notice notice--error" role="alert">
-              {stepError}
-            </p>
-          )}
-
           <details className="record-summary-phone">
             <summary>
               {t("summary.toggle", {
@@ -1279,47 +1387,7 @@ export function AcquireFlow({
               ))}
             </ul>
           </details>
-
-          <div
-            className="record-step-footer"
-            data-phone-action-bar="true"
-            style={
-              keyboardInset > 0
-                ? { bottom: `${String(keyboardInset)}px` }
-                : undefined
-            }
-          >
-            {state.stepIndex > 0 && (
-              <button
-                type="button"
-                className="button--secondary"
-                disabled={saving}
-                onClick={goBack}
-              >
-                {t("steps.back")}
-              </button>
-            )}
-            {currentStep !== "review" ? (
-              <button type="submit" disabled={saving}>
-                {t("steps.next")}
-              </button>
-            ) : (
-              <>
-                <button type="submit" value="open" disabled={saving || !token}>
-                  {saving ? t("steps.saving") : t("steps.saveAndOpen")}
-                </button>
-                <button
-                  type="submit"
-                  value="another"
-                  className="button--secondary"
-                  disabled={saving || !token}
-                >
-                  {t("steps.saveAndAnother")}
-                </button>
-              </>
-            )}
-          </div>
-        </form>
+        </FormLayout>
       </div>
 
       <aside

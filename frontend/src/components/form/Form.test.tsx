@@ -1,9 +1,15 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { useState, type ReactNode } from "react";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { ApiError } from "../../auth/AuthProvider";
 import { Field, FieldGroup } from "./Field";
 import { FormLayout, FormSection } from "./FormLayout";
@@ -90,6 +96,12 @@ describe("formErrorsFrom", () => {
     expect(formErrorsFrom(failure(422, []), spec)).toEqual([
       { field: null, message: "Could not save." },
     ]);
+    expect(
+      formErrorsFrom(
+        failure(503, { code: "taxonomy_unavailable", message: "Try later." }),
+        spec,
+      ),
+    ).toEqual([{ field: null, message: "Try later." }]);
     expect(formErrorsFrom(failure(500, "traceback"), spec)).toEqual([
       { field: null, message: "Could not save." },
     ]);
@@ -255,4 +267,27 @@ test("the form components never read a message to decide something", () => {
     expect(readFileSync(join(folder, file), "utf8")).not.toMatch(
       /(msg|message)\)?\s*\.(match|includes|startsWith|toLower)/,
     );
+});
+
+test("the action bar stays above a phone's soft keyboard", () => {
+  const viewport = Object.assign(new EventTarget(), {
+    height: window.innerHeight,
+    offsetTop: 0,
+  });
+  vi.stubGlobal("visualViewport", viewport);
+  render(
+    <FormLayout onSubmit={vi.fn()} submit={<button type="submit">Save</button>}>
+      <p>Fields</p>
+    </FormLayout>,
+  );
+  const bar = screen
+    .getByRole("button", { name: "Save" })
+    .closest(".form-layout__actions");
+  expect(bar).not.toHaveAttribute("style");
+  act(() => {
+    viewport.height = window.innerHeight - 300;
+    viewport.dispatchEvent(new Event("resize"));
+  });
+  expect(bar).toHaveStyle({ insetBlockEnd: "300px" });
+  vi.unstubAllGlobals();
 });

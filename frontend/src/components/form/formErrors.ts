@@ -96,11 +96,14 @@ export function formErrorsFrom(
   spec: FormErrorSpec,
 ): FormError[] {
   const fallback = [{ field: null, message: spec.fallback }];
-  if (!(failure instanceof ApiError) || failure.status >= 500) return fallback;
+  if (!(failure instanceof ApiError)) return fallback;
   if (failure.status === 403 && spec.forbidden)
     return [{ field: null, message: spec.forbidden }];
   if (!isRecord(failure.body)) return fallback;
   const detail = failure.body.detail;
+  // A server failure speaks for itself only in Florabase's own words, with a code.
+  if (failure.status >= 500 && !(isRecord(detail) && detail.code))
+    return fallback;
   if (typeof detail === "string" && detail)
     return [{ field: null, message: detail }];
   if (Array.isArray(detail)) {

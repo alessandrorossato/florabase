@@ -15,6 +15,7 @@ import { componentsCatalog } from "../../i18n/catalogs/components";
 import { FormResetContext } from "../formResetContext";
 import { FormContext, type FormFieldState } from "./formContext";
 import { isWithin, type FormError } from "./formErrors";
+import { useKeyboardInset } from "./useKeyboardInset";
 import "./form.css";
 
 const t = getT(componentsCatalog);
@@ -120,6 +121,7 @@ export function FormLayout({
   const ownRef = useRef<HTMLFormElement>(null);
   const root = formRef ?? ownRef;
   const summary = useRef<HTMLDivElement>(null);
+  const keyboardInset = useKeyboardInset();
   const [fields, setFields] = useState<ReadonlyMap<string, string>>(
     () => new Map(),
   );
@@ -264,7 +266,14 @@ export function FormLayout({
             )}
             {children}
           </div>
-          <div className="form-layout__actions">
+          <div
+            className="form-layout__actions"
+            style={
+              keyboardInset
+                ? { insetBlockEnd: `${String(keyboardInset)}px` }
+                : undefined
+            }
+          >
             <div className="form-layout__cancel">{cancel}</div>
             <div className="form-layout__submit">{submit}</div>
           </div>

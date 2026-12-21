@@ -100,16 +100,21 @@ describe("ENTRY-FLOW-001 per-device storage (Recently used & smart defaults)", (
 describe("ENTRY-FLOW-001 step-flow reducer, validation, payload & Save and record another", () => {
   it("validates species, inline supplier, paired order price/currency, and numeric quantities", () => {
     let state = createInitialAcquireState("got-seeds", {});
-    expect(validateAcquireStep(state, "species")).toBe("species.enterSpecies");
+    expect(validateAcquireStep(state, "species")).toEqual([
+      {
+        field: "identity.new.scientific_name",
+        message: "Enter a species name before continuing.",
+      },
+    ]);
 
     state = acquireReducer(state, {
       type: "PATCH",
       patch: { speciesName: "Acer palmatum", supplierMode: "new" },
     });
-    expect(validateAcquireStep(state, "species")).toBeNull();
-    expect(validateAcquireStep(state, "source")).toBe(
-      "source.enterSupplierName",
-    );
+    expect(validateAcquireStep(state, "species")).toEqual([]);
+    expect(validateAcquireStep(state, "source")).toEqual([
+      { field: "supplier.new.name", message: "Enter the new supplier's name." },
+    ]);
 
     state = acquireReducer(state, {
       type: "PATCH",
@@ -120,23 +125,30 @@ describe("ENTRY-FLOW-001 step-flow reducer, validation, payload & Save and recor
         newOrderCurrency: "",
       },
     });
-    expect(validateAcquireStep(state, "source")).toBe(
-      "source.orderPriceCurrencyPair",
-    );
+    expect(validateAcquireStep(state, "source")).toEqual([
+      {
+        field: "order.new.currency",
+        message:
+          "Enter both total price and 3-letter currency, or leave both blank.",
+      },
+    ]);
 
     state = acquireReducer(state, {
       type: "PATCH",
       patch: { newOrderCurrency: "EUR" },
     });
-    expect(validateAcquireStep(state, "source")).toBeNull();
+    expect(validateAcquireStep(state, "source")).toEqual([]);
 
     state = acquireReducer(state, {
       type: "PATCH",
       patch: { seedQuantityMode: "seed_count", seedQuantityValue: "0" },
     });
-    expect(validateAcquireStep(state, "details")).toBe(
-      "details.invalidQuantity",
-    );
+    expect(validateAcquireStep(state, "details")).toEqual([
+      {
+        field: "material.quantity.value",
+        message: "Enter a valid positive number for quantity.",
+      },
+    ]);
   });
 
   it("builds atomic seed-lot payload with new species, supplier, order and acquisition (R3)", () => {
