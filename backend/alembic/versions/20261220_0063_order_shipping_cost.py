@@ -1,7 +1,7 @@
 """Add order shipping_cost and application_settings default_currency (ORDER-002).
 
 Revision ID: 20261220_0063
-Revises: 20261214_0061
+Revises: 20261220_0062
 """
 
 from collections.abc import Sequence
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "20261220_0063"
-down_revision: str | None = "20261214_0061"
+down_revision: str | None = "20261220_0062"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

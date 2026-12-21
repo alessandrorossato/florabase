@@ -39,6 +39,7 @@ def test_migration_0063_upgrade_downgrade_preserves_orders_and_blocks_shipping_o
 ) -> None:
     config = Config("alembic.ini")
     command.downgrade(config, "20261214_0061")
+    command.upgrade(config, "20261220_0062")
     existing_id = uuid7()
     shipping_only_id = uuid7()
     try:
@@ -71,12 +72,12 @@ def test_migration_0063_upgrade_downgrade_preserves_orders_and_blocks_shipping_o
             )
 
         with pytest.raises(RuntimeError, match="Cannot downgrade 20261220_0063"):
-            command.downgrade(config, "20261214_0061")
+            command.downgrade(config, "20261220_0062")
 
         with database_engine.begin() as conn:
             conn.execute(text("DELETE FROM orders WHERE id = :id"), {"id": shipping_only_id})
 
-        command.downgrade(config, "20261214_0061")
+        command.downgrade(config, "20261220_0062")
         with database_engine.begin() as conn:
             row = conn.execute(
                 text("SELECT total_price, currency FROM orders WHERE id = :id"),
@@ -84,6 +85,8 @@ def test_migration_0063_upgrade_downgrade_preserves_orders_and_blocks_shipping_o
             ).one()
             assert row.total_price == Decimal("42.50")
             assert row.currency == "EUR"
+        command.downgrade(config, "20261214_0061")
+        command.upgrade(config, "20261220_0063")
     finally:
         command.upgrade(config, "head")
         with database_engine.begin() as conn:
