@@ -1,0 +1,116 @@
+import { useId, type ReactNode } from "react";
+import { FieldHelp } from "../ContextualHelp";
+import { FieldLabel } from "../FieldLabel";
+import { Icon } from "../Icon";
+import { describedBy } from "../aria";
+import { GroupErrorContext, useFieldError } from "./formContext";
+import "./form.css";
+
+/** Spread on the one input, select or textarea a Field wraps. */
+export interface FieldControl {
+  id: string;
+  name: string;
+  required?: true;
+  "aria-invalid"?: true;
+  "aria-describedby"?: string;
+}
+
+export function FieldError({
+  id,
+  messages,
+}: {
+  id: string;
+  messages: string[];
+}) {
+  if (!messages.length) return null;
+  return (
+    <span className="field-error" id={id}>
+      <Icon name="warning" />
+      <span>{messages.join(" ")}</span>
+    </span>
+  );
+}
+
+/** Label, required mark, help and error of one control. */
+export function Field({
+  name,
+  label,
+  help,
+  required = false,
+  id: givenId,
+  className,
+  children,
+}: {
+  /** Form key: the path of the value in the request, such as "quantity.value". */
+  name: string;
+  label: string;
+  help?: ReactNode;
+  required?: boolean;
+  id?: string;
+  className?: string;
+  children: (control: FieldControl) => ReactNode;
+}) {
+  const ownId = useId();
+  const id = givenId ?? ownId;
+  const helpId = `${id}-help`;
+  const error = useFieldError(name, label);
+  const invalid = error.describedBy !== undefined;
+  return (
+    <div
+      className={["field", className].filter(Boolean).join(" ")}
+      data-field={name}
+    >
+      <FieldLabel htmlFor={id} required={required}>
+        {label}
+      </FieldLabel>
+      {children({
+        id,
+        name,
+        required: required || undefined,
+        "aria-invalid": invalid || undefined,
+        "aria-describedby": describedBy(
+          help ? helpId : null,
+          error.describedBy,
+        ),
+      })}
+      {help && <FieldHelp id={helpId}>{help}</FieldHelp>}
+      <FieldError id={error.errorId} messages={error.messages} />
+    </div>
+  );
+}
+
+/** Several controls that answer one question, with one error line for rules that span them. */
+export function FieldGroup({
+  name,
+  label,
+  help,
+  required = false,
+  className,
+  children,
+}: {
+  name: string;
+  label: string;
+  help?: ReactNode;
+  required?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  const helpId = `${useId()}-help`;
+  const error = useFieldError(name, label);
+  return (
+    <fieldset
+      className={["field-group", className].filter(Boolean).join(" ")}
+      data-field={name}
+      aria-describedby={describedBy(help ? helpId : null, error.describedBy)}
+    >
+      <FieldLabel as="legend" required={required}>
+        {label}
+      </FieldLabel>
+      {help && <FieldHelp id={helpId}>{help}</FieldHelp>}
+      <GroupErrorContext.Provider value={error.describedBy}>
+        {children}
+      </GroupErrorContext.Provider>
+      <FieldError id={error.errorId} messages={error.messages} />
+    </fieldset>
+  );
+}

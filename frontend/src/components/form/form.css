@@ -1,0 +1,125 @@
+@layer components {
+  .form-layout {
+    display: grid;
+    gap: var(--space-4);
+    min-width: 0;
+  }
+  .form-layout__body {
+    display: grid;
+    gap: var(--space-5);
+    min-width: 0;
+  }
+  .form-layout__section {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4) var(--space-5);
+    align-items: start;
+    min-width: 0;
+  }
+  .form-layout__section + .form-layout__section {
+    padding-block-start: var(--space-5);
+    border-block-start: 1px solid var(--border);
+  }
+  .form-layout__section > h3 {
+    margin: 0;
+    font: var(--type-h3);
+  }
+  .form-layout__section
+    > :is(
+      h3,
+      .form-layout__description,
+      .field--full,
+      .field-group,
+      .partial-date-grid,
+      .notice,
+      details
+    ),
+  .form-layout__section > .field:has(> textarea) {
+    grid-column: 1 / -1;
+  }
+  .field-group {
+    display: grid;
+    gap: var(--space-3);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .field-group > legend {
+    padding: 0;
+    margin-block-end: var(--space-2);
+    font: var(--type-strong);
+  }
+  .form-layout :is(input, select, textarea)[aria-invalid="true"] {
+    border-color: var(--danger);
+  }
+  .form-layout .field-error {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-1);
+    color: var(--danger);
+    font: var(--type-small);
+  }
+  .form-layout .field-error svg {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+  }
+  .form-layout__summary {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .form-layout__summary :is(p, ul) {
+    margin: 0;
+  }
+  .form-layout__summary ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-4);
+    padding: 0;
+    list-style: none;
+  }
+  .form-layout .form-layout__summary-link {
+    min-height: var(--control-height);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-decoration: underline;
+  }
+  .form-layout__actions {
+    position: sticky;
+    inset-block-end: var(--wb-obscured-bottom);
+    z-index: var(--z-sticky);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-3);
+    padding-block: var(--space-3);
+    border-block-start: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .form-layout__cancel,
+  .form-layout__submit {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  /* The bar must never cover the field that has focus. */
+  .form-layout__body :is(input, select, textarea, button) {
+    scroll-margin-block: var(--space-8) calc(var(--space-16) + var(--space-8));
+  }
+  .task-dialog .form-layout__actions {
+    inset-block-end: 0;
+    padding-block-end: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+  }
+  @media (max-width: 48rem) {
+    .form-layout__section {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .form-layout .form-layout__summary-link {
+      min-height: var(--control-height-touch);
+    }
+  }
+}
