@@ -8,6 +8,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { AuthContext, type AuthContextValue } from "../../auth/context";
+import { expectInvalidField } from "../../components/form/formTestHelpers";
 import { acquireTestAuth } from "../../test/auth";
 import { Cuttings } from "./Cuttings";
 
@@ -843,3 +844,179 @@ test.each([
     ).toHaveAttribute("href", "#/dashboard");
   },
 );
+
+/** Answers the reads a cutting page makes; `save` answers every write. */
+function stubCuttings(detail: object, save: () => Response) {
+  const fetch = vi.fn((path: string, options?: RequestInit) => {
+    if (options?.method && options.method !== "GET")
+      return Promise.resolve(save());
+    if (path === "/api/v1/vegetative-lots/lot")
+      return Promise.resolve(json({ ...lot, attempts: [], ...detail }));
+    if (path === "/api/v1/propagation-attempts/attempt")
+      return Promise.resolve(json({ ...attempt, ...detail }));
+    if (path.endsWith("/propagation-summary"))
+      return Promise.resolve(json({ offspring: [] }));
+    if (path.endsWith("/lineage"))
+      return Promise.resolve(json({ ancestors: [] }));
+    if (path.startsWith("/api/v1/lineage/"))
+      return Promise.resolve(json(noDescendants));
+    if (path.endsWith("/primary-photo")) return Promise.resolve(json(null));
+    return Promise.resolve(json([]));
+  });
+  vi.stubGlobal("fetch", fetch);
+  return () => fetch.mock.calls.filter(([, options]) => options?.method);
+}
+
+test("new cuttings name the missing identity and every refused value at its field (FORM-VALIDATION-001)", async () => {
+  const writes = stubCuttings({}, () =>
+    json(
+      {
+        detail: [
+          {
+            type: "greater_than",
+            loc: ["body", "vegetative_lot", "initial_quantity", "value"],
+            msg: "Input should be greater than 0",
+            ctx: { gt: 0 },
+          },
+          {
+            type: "string_too_long",
+            loc: ["body", "propagation_attempt", "substrate"],
+            msg: "String should have at most 500 characters",
+            ctx: { max_length: 500 },
+          },
+        ],
+      },
+      422,
+    ),
+  );
+  show({ route: "new" });
+  const user = userEvent.setup();
+  await user.click(
+    screen.getByRole("checkbox", { name: "Start rooting attempt immediately" }),
+  );
+  await user.selectOptions(
+    screen.getByLabelText("Initial lot quantity precision"),
+    "approximate",
+  );
+  await user.type(screen.getByLabelText("Minimum temperature (°C)"), "20");
+  await user.type(screen.getByLabelText("Maximum temperature (°C)"), "10");
+  await user.click(screen.getByRole("button", { name: "Save cuttings" }));
+  expect(writes()).toHaveLength(0);
+  await expectInvalidField(
+    screen.getByRole("combobox", { name: /^Botanical identity/ }),
+    "Select a botanical identity or a mother specimen.",
+  );
+  await expectInvalidField(
+    screen.getByLabelText("Maximum temperature (°C)"),
+    "Maximum temperature must be at least the minimum.",
+    { focused: false },
+  );
+  cleanup();
+
+  show({ route: "new", sourceId: "mother", sourceType: "plant" });
+  await user.selectOptions(
+    screen.getByLabelText("Initial lot quantity precision"),
+    "approximate",
+  );
+  await user.click(screen.getByRole("button", { name: "Save cuttings" }));
+  await expectInvalidField(
+    screen.getByLabelText("Initial lot quantity count"),
+    "Enter a value greater than 0.",
+  );
+  await expectInvalidField(
+    screen.getByLabelText("Substrate"),
+    "Use at most 500 characters.",
+    { focused: false },
+  );
+  expect(writes()).toHaveLength(1);
+});
+
+test("an edited rooting attempt checks its outcome before saving (FORM-VALIDATION-001)", async () => {
+  const writes = stubCuttings(
+    {
+      quantity: { value: 5, is_approximate: false },
+      started_on: { precision: "year", year: 2026 },
+    },
+    () =>
+      json(
+        {
+          detail: {
+            code: "observed_count_exceeds_quantity",
+            message: "An observation exceeds the exact starting count",
+          },
+        },
+        409,
+      ),
+  );
+  window.history.replaceState(null, "", "#/cuttings/attempts/attempt/edit");
+  show({ route: "attempts", id: "attempt", tab: "edit" });
+  const dialog = within(
+    await screen.findByRole("dialog", { name: "Edit rooting attempt" }),
+  );
+  const user = userEvent.setup();
+  const rooted = dialog.getByLabelText("Rooted count");
+  await user.type(rooted, "6");
+  await user.selectOptions(dialog.getByLabelText("Ended on precision"), "year");
+  await user.type(
+    within(dialog.getByRole("group", { name: "Ended on" })).getByLabelText(
+      "Year",
+    ),
+    "2025",
+  );
+  await user.click(dialog.getByRole("button", { name: "Save attempt" }));
+  await expectInvalidField(
+    rooted,
+    "Rooted count exceeds the exact starting count.",
+  );
+  await expectInvalidField(
+    dialog.getByLabelText("Ended on precision"),
+    "End date precedes start date.",
+    { focused: false },
+  );
+  expect(writes()).toHaveLength(0);
+
+  await user.clear(rooted);
+  await user.type(rooted, "2");
+  await user.selectOptions(dialog.getByLabelText("Ended on precision"), "");
+  await user.click(dialog.getByRole("button", { name: "Save attempt" }));
+  expect(
+    await dialog.findByText("An observation exceeds the exact starting count"),
+  ).toBeVisible();
+  expect(
+    dialog.getByRole("group", { name: "Starting quantity" }),
+  ).toHaveAccessibleDescription(
+    /An observation exceeds the exact starting count/,
+  );
+});
+
+test("a refused start marks the quantity it concerns (FORM-VALIDATION-001)", async () => {
+  stubCuttings(
+    { lifecycle: "active", quantity: { value: 4, is_approximate: false } },
+    () =>
+      json(
+        {
+          detail: {
+            code: "insufficient_stock",
+            message: "Starting quantity exceeds the available cuttings",
+          },
+        },
+        409,
+      ),
+  );
+  show({ route: "lots", id: "lot" });
+  const user = userEvent.setup();
+  await user.click(
+    (await screen.findAllByRole("button", { name: "New attempt" }))[0],
+  );
+  const dialog = within(
+    screen.getByRole("dialog", { name: "Start rooting attempt" }),
+  );
+  await user.selectOptions(dialog.getByLabelText("Material use"), "partial");
+  await user.click(dialog.getByRole("button", { name: "Start attempt" }));
+  expect(
+    await dialog.findByText("Starting quantity exceeds the available cuttings"),
+  ).toBeVisible();
+  await waitFor(() => {
+    expect(dialog.getByLabelText("Starting quantity precision")).toHaveFocus();
+  });
+});

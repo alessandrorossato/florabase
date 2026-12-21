@@ -3,12 +3,16 @@
     min-width: 0;
   }
   /* Short dialog forms have no sections. */
-  .form-layout__body:not(:has(> .form-layout__section)) {
+  .form-layout__body:not(:has(.form-layout__section)) {
     display: grid;
     gap: var(--space-4);
   }
-  .form-layout__body:not(:has(> .form-layout__section)) > * {
+  .form-layout__body:not(:has(.form-layout__section)) > * {
     margin-block: 0;
+  }
+  /* Disables every control during a save without a box of its own. */
+  .form-layout__fields {
+    display: contents;
   }
   .form-layout__section {
     display: grid;

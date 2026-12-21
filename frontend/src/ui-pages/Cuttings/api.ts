@@ -1,4 +1,5 @@
 import type { components } from "../../api/schema";
+import type { FormErrorSpec } from "../../components/form/formErrors";
 import {
   ApiError,
   isExpectedAuthCancellation,
@@ -106,6 +107,49 @@ export function useSaveCutting(token: string) {
     }
   };
 }
+
+/** Codes that name a location are added by the forms with a single one. */
+export const cuttingErrorSpec: FormErrorSpec = {
+  aliases: {
+    vegetative_lot: "",
+    mother_plant_id: "mother",
+    mother_plant_group_id: "mother",
+    "vegetative_lot.mother_plant_id": "mother",
+    "vegetative_lot.mother_plant_group_id": "mother",
+  },
+  codes: {
+    botanical_identity_not_found: "botanical_identity_id",
+    mother_not_found: "mother",
+    historical_mother: "mother",
+    supplier_not_found: "supplier_id",
+    order_not_found: "order_id",
+    order_supplier_mismatch: "order_id",
+    geographic_place_not_found: "material_provenance_place_id",
+    provenance_site_not_found: "provenance_site_id",
+    accession_number_taken: "acquisition.accession_number",
+    accession_allocation_failed: "acquisition.accession_number",
+    attempt_quantity_required: "propagation_attempt.quantity",
+    exact_stock_requires_exact_use: "propagation_attempt.quantity",
+    insufficient_stock: "propagation_attempt.quantity",
+    use_all_quantity_mismatch: "propagation_attempt.quantity",
+    approximate_remainder_required: "source_adjustment.resulting_quantity",
+    unknown_stock: "source_adjustment.resulting_quantity",
+    rooted_count_exceeded: "quantity",
+  },
+  fallback: t("api.florabaseCouldNotCompleteThe"),
+};
+
+export function withCodes(codes: Record<string, string>): FormErrorSpec {
+  return {
+    ...cuttingErrorSpec,
+    codes: { ...cuttingErrorSpec.codes, ...codes },
+  };
+}
+
+export const oneLocation = {
+  location_not_found: "location_id",
+  location_scope_not_supported: "location_id",
+};
 
 export function cuttingError(error: unknown): string {
   if (error instanceof ApiError) {
