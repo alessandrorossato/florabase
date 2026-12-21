@@ -94,8 +94,7 @@ export default tseslint.config(
             "Do not find a field by the words of an error message. Use formErrorsFrom() with an error spec and Field.",
         },
         {
-          selector:
-            'JSXAttribute[name.name="role"] > Literal[value="tablist"]',
+          selector: 'JSXAttribute[name.name="role"] > Literal[value="tablist"]',
           message:
             "Use RecordTabs for record tabs. Forms show all sections on one page with FormSection.",
         },
