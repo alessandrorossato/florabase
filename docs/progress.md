@@ -2,6 +2,22 @@
 
 > Earlier milestones through `v0.1.0-beta.6` are archived in [archive/progress-until-beta-7.md](archive/progress-until-beta-7.md). Milestones before the `v0.1.0-beta.10` release preparation are in [archive/progress/v0.1.0-beta.10.md](archive/progress/v0.1.0-beta.10.md), milestones before the `v0.1.0-beta.11` release preparation are in [archive/progress/v0.1.0-beta.11.md](archive/progress/v0.1.0-beta.11.md), milestones before the `v0.1.0-beta.12` release preparation are in [archive/progress/v0.1.0-beta.12.md](archive/progress/v0.1.0-beta.12.md), and milestones before the `v0.1.0-beta.13` release preparation are in [archive/progress/v0.1.0-beta.13.md](archive/progress/v0.1.0-beta.13.md). Per-beta rotation started at `v0.1.0-beta.11` release prep (see [workflow/verification-and-gates.md](develop/workflow/verification-and-gates.md#documentation-and-review-artifact-placement)).
 
+## 2026-12-21 — Order shipping cost backend (`ORDER-002` phase 1) and comprehensive golden pin
+
+- `ORDER-002` phase 1 (`feat/order-002` `a3fca46e`, stacked on `IDENTITY-USAGE-001` `86cb5a9a`):
+  order shipping cost, a default currency in application settings and a sourcing spend summary
+  (`/api/v1/sourcing`), with migration `20261220_0063` now on `20261220_0062`. The frontend is
+  phase 2; status stays `in_progress`.
+- `fix/order-002-golden-pin`: the comprehensive golden baseline is pinned to `20261220_0063`. The
+  `orders` and `application_settings` digests change with `ORDER-002`, `wfo_links` with the
+  `TAXONOMY-005` name snapshot already on main (the manual comprehensive check had drifted since
+  batch beta15-a). The stale-link damage test now changes the confirmed name. CHANGELOG entries for
+  `IDENTITY-USAGE-001`, `ENRICHMENT-008` and `ORDER-002` phase 1.
+- Checks: `make golden-dataset-comprehensive-check` 29 passed; `make format-check`, `make lint`,
+  `make doc-links`. Neon's report on `a3fca46e`: `make check`, `make test-integration` (1,058
+  passed, 64 skipped, including the 0061-0062-0063 migration cycle), `make golden-dataset-check`
+  35 passed, `make api-check` no drift.
+
 ## 2026-12-20 — Botanical identity usage & safe delete (`IDENTITY-USAGE-001`)
 
 - Added `GET /api/v1/botanical-identities/{id}/usage` (authenticated owner and read roles) powered
