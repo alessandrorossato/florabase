@@ -238,7 +238,7 @@ export function ConversionDialog({
           errors={errors}
           pending={pending}
           onSubmit={(event) => void submit(event)}
-          header={<h3>{t("conversionDialog.createSeedLotFromStored")}</h3>}
+          header={<h2>{t("conversionDialog.createSeedLotFromStored")}</h2>}
           submit={
             <button
               type="submit"

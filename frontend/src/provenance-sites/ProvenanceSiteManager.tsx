@@ -660,11 +660,11 @@ export function ProvenanceSiteManager({
             resetKey={selectedId ?? "new"}
             onSubmit={(event) => void submit(event)}
             header={
-              <h4>
+              <h2>
                 {selectedId
                   ? t("provenanceSiteManager.editProvenanceSite")
                   : t("provenanceSiteManager.createProvenanceSite")}
-              </h4>
+              </h2>
             }
             cancel={
               <button

@@ -856,7 +856,7 @@ export function PotOnDialog({
         if (!pending) onClose();
       }}
     >
-      <h3 id={titleId}>{dialogTitle}</h3>
+      <h2 id={titleId}>{dialogTitle}</h2>
       <p className="field-help">
         {t.rich("potOnDialog.from", {
           sourceDisplayName,

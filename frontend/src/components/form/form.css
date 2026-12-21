@@ -23,7 +23,8 @@
     padding-block: var(--space-5);
     border-block-start: 1px solid var(--border);
   }
-  .task-dialog .form-layout__body > h2 {
+  .task-dialog:has(.form-layout) > h2,
+  :is(.task-dialog, .edit-workspace-modal) .form-layout__body > h2 {
     margin: 0;
     font: var(--type-h2);
   }

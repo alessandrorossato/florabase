@@ -369,7 +369,7 @@ export function InventoryDialog({
           }
           header={
             <>
-              <h3>{title}</h3>
+              <h2>{title}</h2>
               <p>
                 {materials.find((m) => m.id === item.material_kind)?.label}
                 {item.description ? ` · ${item.description}` : ""}
