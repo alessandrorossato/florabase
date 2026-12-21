@@ -1,3 +1,4 @@
+import { PageFrame } from "../components/PageFrame";
 import { FullscreenStage } from "../components/FullscreenStage";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
@@ -7,7 +8,7 @@ import { useAuth } from "../auth/context";
 import { InfoDisclosure } from "../components/ContextualHelp";
 import { DetailEmptyState } from "../components/DetailEmptyState";
 import { Breadcrumbs } from "../components/Breadcrumbs";
-import { PageHeader } from "../components/ReferenceUI";
+
 import { LifecycleStatus } from "../components/WorkspaceUI";
 import { formatPartialDate } from "../events/eventData";
 import {
@@ -449,7 +450,7 @@ export function AncestryExplorer({
   if (state.status !== "ready")
     return (
       <section className="ancestry-explorer" aria-labelledby={titleId}>
-        <PageHeader
+        <PageFrame
           eyebrow={t("ancestryExplorer.materialAncestry")}
           title={t("ancestryExplorer.ancestry", {
             value: lineageKindLabels[kind],
@@ -497,7 +498,7 @@ export function AncestryExplorer({
           { label: nameOf(focus) },
         ]}
       />
-      <PageHeader
+      <PageFrame
         eyebrow=""
         title={nameOf(focus)}
         titleId={titleId}

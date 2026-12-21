@@ -17,7 +17,7 @@ from typing import Any
 
 from disposable_workflow import MIGRATION_REPORT, expected_migration_evidence
 from verification_impact import STATIC, describe, make_plan, plan_tier
-from workflow_resources import ResourceError, machine_lock, verification_lock
+from workflow_resources import ResourceError, full_capacity, verification_lock
 
 # Workflow suites that need the Quality Docker project; the others are offline host suites.
 DOCKER_WORKFLOW = frozenset({"workflow-check"})
@@ -394,13 +394,13 @@ def execute_locked(plan: dict[str, Any], path: Path, evidence: str = "off") -> N
             stdout=subprocess.PIPE,
         ).stdout.strip()
     )
-    # Product-wide and FULL runs compete for shared CPU, BuildKit and Docker address pools.
-    full_lock = (
-        machine_lock("verification-full", "canonical FULL verification")
-        if plan["mode"] in {"product", "full"}
-        else contextlib.nullcontext()
-    )
-    with verification_lock(metadata), full_lock:
+    # Product-wide and FULL runs compete for shared CPU, BuildKit and Docker address pools, so they
+    # take one counted slot (FLORABASE_FULL_SLOTS, default 2); FULLs share no fixed name or port.
+    heavy = plan["mode"] in {"product", "full"}
+    full_slot = full_capacity("canonical FULL verification") if heavy else None
+    with verification_lock(metadata), full_slot or contextlib.nullcontext():
+        if full_slot and full_slot.others:
+            print(f"Running beside {full_slot.others} other heavy job(s)", flush=True)
         (metadata / "info").mkdir(parents=True, exist_ok=True)
         execute(plan, path, metadata / "info" / JOURNAL_NAME, evidence)
 

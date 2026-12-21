@@ -1,3 +1,4 @@
+import { PageFrame } from "../../components/PageFrame";
 import { useRef, useState } from "react";
 import { activeCsrfToken, isPresentationRetainedState } from "../../auth/api";
 import { useAuth } from "../../auth/context";
@@ -17,7 +18,7 @@ import {
 } from "../../components/DirectoryTools";
 import { DirectorySortSelect } from "../../components/DirectorySort";
 import type { DirectorySort } from "../../components/directorySort";
-import { PageHeader } from "../../components/ReferenceUI";
+
 import { Icon } from "../../components/Icon";
 import { DirectoryResults } from "../../components/DirectoryResults";
 import {
@@ -251,7 +252,7 @@ function CuttingsDirectory({
       titleId="cuttings-title"
       className="cuttings-directory"
       header={
-        <PageHeader
+        <PageFrame
           titleId="cuttings-title"
           title={t("cuttings.cuttings")}
           eyebrow={t("cuttings.collection")}
@@ -334,7 +335,7 @@ function CuttingsDirectory({
               }
               actions={
                 <a
-                  className="button-link"
+                  className="button-link button--primary"
                   ref={fallback}
                   data-collection-return="create"
                   href={

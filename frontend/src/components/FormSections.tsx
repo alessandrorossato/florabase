@@ -200,6 +200,7 @@ export function FormSections({
             </span>
           ) : (
             <button
+              className="button--primary"
               key="next"
               type="button"
               disabled={disabled}

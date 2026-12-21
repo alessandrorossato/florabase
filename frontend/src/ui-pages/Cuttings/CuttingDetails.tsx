@@ -8,16 +8,15 @@ import {
 import type { components } from "../../api/schema";
 import { useAuth } from "../../auth/context";
 import { MaterialDeleteDialog } from "../../components/MaterialDeleteDialog";
-import { DetailPage } from "../../components/CollectionUI";
+
 import {
   ActivityTimeline,
   CountSlot,
   FactsList,
   IdentificationFact,
   NotRecordedInline,
-  RecordHeader,
+  RecordFrame,
   RecordTable,
-  RecordTabs,
   replaceTabInHash,
   resolveTabAlias,
   type ActivityEntry,
@@ -37,7 +36,6 @@ import {
   ErrorState,
   LifecycleStatus,
   LoadingState,
-  Page,
 } from "../../components/WorkspaceUI";
 import { IdentificationCard } from "../../identifications/IdentificationCard";
 import { ReidentifyDialog } from "../../identifications/ReidentifyDialog";
@@ -312,7 +310,10 @@ export function LotPage({
     detailHash: `#/cuttings/lots/${id}`,
   });
   return (
-    <Page titleId="cutting-lot-title" className="cuttings-record">
+    <section
+      aria-labelledby="cutting-lot-title"
+      className="workspace ui-page cuttings-record"
+    >
       {data.state === "loading" && (
         <>
           <h1 id="cutting-lot-title" className="sr-only">
@@ -450,7 +451,7 @@ export function LotPage({
           }}
         />
       )}
-    </Page>
+    </section>
   );
 }
 
@@ -563,8 +564,8 @@ function LotRecord({
       : sourceLabels[lot.source_kind];
 
   return (
-    <DetailPage as="div" className="cutting-detail record-detail-shell">
-      <RecordHeader
+    <div className="collection-detail ui-detail-page cutting-detail record-detail-shell">
+      <RecordFrame
         breadcrumbs={[
           { label: t("cuttingDetails.collection"), href: "#/dashboard" },
           { label: t("cuttingDetails.cuttings"), href: "#/cuttings" },
@@ -573,7 +574,6 @@ function LotRecord({
         kindLabel={t("cuttingDetails.vegetativeLot")}
         title={label}
         titleId="cutting-lot-title"
-        collapsed={tab !== "overview"}
         thumbnail={
           hasPhoto ? (
             <RecordVisual
@@ -614,7 +614,7 @@ function LotRecord({
         }
         primaryAction={
           lot.lifecycle === "active" ? (
-            <button type="button" onClick={onStart}>
+            <button className="button--primary" type="button" onClick={onStart}>
               {t("cuttingDetails.newAttempt")}
             </button>
           ) : undefined
@@ -665,8 +665,7 @@ function LotRecord({
             value: materialLabels[lot.material_type],
           },
         ]}
-      />
-      <RecordTabs
+
         tabs={[
           { id: "overview", label: t("cuttingDetails.overview") },
           {
@@ -687,7 +686,7 @@ function LotRecord({
           { id: "lineage", label: t("cuttingDetails.lineage") },
         ]}
         activeTab={tab}
-        onSelect={setTab}
+        onSelectTab={setTab}
         syncHash={false}
       />
       {tab === "overview" && (
@@ -970,7 +969,7 @@ function LotRecord({
           <LineagePanel kind="vegetative-lots" id={id} />
         </div>
       )}
-    </DetailPage>
+    </div>
   );
 }
 
@@ -1732,8 +1731,8 @@ function AttemptRecord({
   const photoCount = usePhotoCount("propagation_attempt", id, tab);
   const hasPhoto = Boolean(photos.own ?? photos.inherited.some(Boolean));
   return (
-    <DetailPage as="div" className="cutting-detail record-detail-shell">
-      <RecordHeader
+    <div className="collection-detail ui-detail-page cutting-detail record-detail-shell">
+      <RecordFrame
         breadcrumbs={[
           { label: t("cuttingDetails.collection"), href: "#/dashboard" },
           { label: t("cuttingDetails.cuttings"), href: "#/cuttings" },
@@ -1742,7 +1741,6 @@ function AttemptRecord({
         kindLabel={t("cuttingDetails.rootingAttempt")}
         title={label}
         titleId="cutting-attempt-title"
-        collapsed={tab !== "overview"}
         thumbnail={
           hasPhoto ? (
             <RecordVisual
@@ -1818,8 +1816,7 @@ function AttemptRecord({
             href: `#/cuttings/lots/${attempt.vegetative_lot_id}`,
           },
         ]}
-      />
-      <RecordTabs
+
         tabs={[
           { id: "overview", label: t("cuttingDetails.overview") },
           {
@@ -1840,7 +1837,7 @@ function AttemptRecord({
           { id: "lineage", label: t("cuttingDetails.lineage") },
         ]}
         activeTab={tab}
-        onSelect={setTab}
+        onSelectTab={setTab}
         syncHash={false}
       />
       {children}
@@ -1870,7 +1867,7 @@ function AttemptRecord({
           <LineagePanel kind="propagation-attempts" id={id} />
         </div>
       )}
-    </DetailPage>
+    </div>
   );
 }
 
@@ -2015,7 +2012,10 @@ export function AttemptPage({
     : [];
 
   return (
-    <Page titleId="cutting-attempt-title" className="cuttings-record">
+    <section
+      aria-labelledby="cutting-attempt-title"
+      className="workspace ui-page cuttings-record"
+    >
       {data.state === "loading" && (
         <>
           <h1 id="cutting-attempt-title" className="sr-only">
@@ -2055,6 +2055,7 @@ export function AttemptPage({
           primaryAction={
             canEstablish ? (
               <button
+                className="button--primary"
                 type="button"
                 onClick={() => {
                   setDialog({ type: "establish" });
@@ -2415,6 +2416,6 @@ export function AttemptPage({
           )}
         </>
       )}
-    </Page>
+    </section>
   );
 }

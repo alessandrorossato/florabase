@@ -21,7 +21,7 @@ from urllib.request import HTTPCookieProcessor, Request, build_opener, urlopen
 from smoke_lifecycle import SmokeLifecycle, operator_snapshot
 from uat_instance import LABEL_INSTANCE, LEDGER, PREFIX, UATInstance, instance_volumes
 from workflow_environment import Repository, WorkflowError, run
-from workflow_resources import machine_lock
+from workflow_resources import full_capacity_exclusive
 
 
 def require(condition: bool, message: str) -> None:
@@ -198,8 +198,8 @@ def main() -> None:
     )
     before = operator_snapshot(Repository(source), operator_instances)
     with ExitStack() as stack:
-        # Heavy builds and seeds share canonical FULL's capacity lock, like uat-instance-up.
-        stack.enter_context(machine_lock("verification-full", "UAT instance smoke (heavy builds)"))
+        # The smoke snapshots machine-wide UAT state, so it takes every heavy capacity slot.
+        stack.enter_context(full_capacity_exclusive("UAT instance smoke (heavy builds)"))
         root = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="uat-instance-smoke-")))
         paths: dict[str, Path] = {}
         for letter in ("a", "b", "c"):

@@ -1,3 +1,4 @@
+import { PageFrame } from "../../components/PageFrame";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -18,7 +19,7 @@ import {
   type ActiveDirectoryFilter,
 } from "../../components/DirectoryTools";
 import { Icon } from "../../components/Icon";
-import { BotanicalName, PageHeader } from "../../components/ReferenceUI";
+import { BotanicalName } from "../../components/ReferenceUI";
 import { Tooltip } from "../../components/Tooltip";
 import { usePhoneWidth } from "../../components/usePhoneWidth";
 import {
@@ -1086,6 +1087,7 @@ export function Enrichment() {
                     {!readOnly && (
                       <div className="identity-sources__photo-actions">
                         <button
+                          className="button--primary"
                           type="button"
                           disabled={photoBusyId !== null}
                           onClick={() => {
@@ -1192,7 +1194,7 @@ export function Enrichment() {
       titleId="enrichment-title"
       className="enrichment-page"
       header={
-        <PageHeader
+        <PageFrame
           title={t("page.title")}
           titleId="enrichment-title"
           eyebrow={t("page.eyebrow")}
@@ -1282,6 +1284,7 @@ export function Enrichment() {
           <div className="enrichment-bulk-bar">
             <div className="enrichment-bulk-bar__actions">
               <button
+                className="button--primary"
                 type="button"
                 disabled={
                   !hasActiveSource || selectedIds.size === 0 || bulkRunning

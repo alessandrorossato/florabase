@@ -1,215 +1,217 @@
-/* Material ancestry explorer: one vertical stem, read top (oldest) to bottom (newest) in both
+@layer features {
+  /* Material ancestry explorer: one vertical stem, read top (oldest) to bottom (newest) in both
    DOM and visual order; descendants branch as nested, progressively loaded levels. Vertical
    flow needs no separate phone layout beyond a narrower branch indent. */
-.ancestry-explorer {
-  display: grid;
-  gap: var(--space-4);
-  min-width: 0;
-}
-/* The grid gap owns vertical rhythm here; the header's own block margin would double it. */
-.ancestry-explorer > .page-header {
-  margin-block-end: 0;
-}
-.ancestry-explorer > .ancestry-section + .ancestry-section {
-  margin-block-start: var(--space-4);
-}
-.ancestry-section {
-  display: grid;
-  gap: var(--space-3);
-  min-width: 0;
-}
-.ancestry-section > h3 {
-  margin: 0;
-}
-.ancestry-origin {
-  margin: 0;
-  color: var(--text-muted);
-  font: var(--type-small);
-}
+  .ancestry-explorer {
+    display: grid;
+    gap: var(--space-4);
+    min-width: 0;
+  }
+  /* The grid gap owns vertical rhythm here; the header's own block margin would double it. */
+  .ancestry-explorer > .page-header {
+    margin-block-end: 0;
+  }
+  .ancestry-explorer > .ancestry-section + .ancestry-section {
+    margin-block-start: var(--space-4);
+  }
+  .ancestry-section {
+    display: grid;
+    gap: var(--space-3);
+    min-width: 0;
+  }
+  .ancestry-section > h3 {
+    margin: 0;
+  }
+  .ancestry-origin {
+    margin: 0;
+    color: var(--text-muted);
+    font: var(--type-small);
+  }
 
-.ancestry-chain,
-.ancestry-tree {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.ancestry-chain > li,
-.ancestry-tree > li {
-  display: grid;
-  gap: var(--space-2);
-  justify-items: start;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-}
-.ancestry-chain > li::before,
-.ancestry-tree > li::before {
-  content: none;
-}
-/* Nested levels hang from their parent card on elbow connectors in the lineage colour: a rail
+  .ancestry-chain,
+  .ancestry-tree {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ancestry-chain > li,
+  .ancestry-tree > li {
+    display: grid;
+    gap: var(--space-2);
+    justify-items: start;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+  }
+  .ancestry-chain > li::before,
+  .ancestry-tree > li::before {
+    content: none;
+  }
+  /* Nested levels hang from their parent card on elbow connectors in the lineage colour: a rail
    runs down past every sibling but the last, which closes it with a rounded elbow. The rail
    starts above each item to bridge the list gap (and, for the first, the gap below the card). */
-.ancestry-tree .ancestry-tree {
-  gap: var(--space-2);
-  margin-inline-start: var(--space-4);
-  padding-inline-start: 0;
-}
-.ancestry-tree .ancestry-tree > li {
-  position: relative;
-  padding-inline-start: var(--space-6);
-}
-.ancestry-tree .ancestry-tree > li::before {
-  content: "";
-  position: absolute;
-  inset-block: calc(-1 * var(--space-2)) 0;
-  inset-inline-start: 0;
-  border-inline-start: 2px solid var(--lineage);
-}
-.ancestry-tree .ancestry-tree > li::after {
-  content: "";
-  position: absolute;
-  inset-block-start: 0.7rem;
-  inset-inline-start: 0;
-  inline-size: calc(var(--space-6) - var(--space-1));
-  border-block-start: 2px solid var(--lineage);
-}
-.ancestry-tree .ancestry-tree > li:last-child::before {
-  inset-block-end: auto;
-  block-size: calc(var(--space-2) + 0.7rem + 2px);
-  inline-size: calc(var(--space-6) - var(--space-1));
-  border-block-end: 2px solid var(--lineage);
-  border-end-start-radius: var(--radius-normal);
-}
-.ancestry-tree .ancestry-tree > li:last-child::after {
-  content: none;
-}
-/* Inside the tree the elbow already shows direction: the verb is a small label on it. */
-.ancestry-tree .ancestry-tree .ancestry-verb {
-  display: inline-block;
-  padding: 0 var(--space-2);
-  line-height: 1.4rem;
-  background: color-mix(in srgb, var(--lineage) 14%, transparent);
-  border-radius: 999px;
-}
-.ancestry-tree .ancestry-tree .ancestry-verb::before {
-  content: none;
-}
-.ancestry-section > .ancestry-tree,
-.ancestry-section > .ancestry-chain {
-  padding-inline-start: var(--space-4);
-  border-inline-start: 2px solid var(--lineage);
-}
-
-.ancestry-verb {
-  color: var(--lineage);
-  font: var(--type-label);
-  font-weight: 500;
-}
-.ancestry-verb::before {
-  content: "↓ " / "";
-}
-
-.ancestry-node {
-  display: grid;
-  gap: var(--space-1);
-  inline-size: min(100%, 34rem);
-  min-width: 0;
-  padding: var(--space-3) var(--space-4);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-small);
-  overflow-wrap: anywhere;
-}
-.ancestry-node[aria-current="true"] {
-  background: var(--lineage-subtle);
-  border-color: var(--lineage);
-  border-inline-start-width: 4px;
-}
-.ancestry-node p {
-  margin: 0;
-}
-.ancestry-node__meta {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-3);
-  color: var(--text-muted);
-  font: var(--type-eyebrow);
-}
-.ancestry-node__name {
-  font: var(--type-strong);
-}
-.ancestry-node__facts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
-  color: var(--text-muted);
-  font: var(--type-small);
-}
-.ancestry-evidence {
-  color: var(--text-muted);
-  font: var(--type-small);
-}
-.ancestry-node__focus {
-  justify-self: start;
-  font: var(--type-small);
-  font-weight: 600;
-}
-
-.ancestry-toggle,
-.ancestry-more > button {
-  min-block-size: var(--control-height-compact);
-}
-/* "Show more" lines up with its own level's list (indent + rule of that list). */
-.ancestry-section > .ancestry-more {
-  padding-inline-start: calc(var(--space-4) + 2px);
-}
-.ancestry-tree .ancestry-more {
-  margin-inline-start: calc(var(--space-4) + var(--space-6));
-}
-.ancestry-more {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-/* The house touch rule: narrow or coarse-pointer screens get touch-height controls. */
-@media (max-width: 48rem), (any-pointer: coarse) {
-  .ancestry-toggle,
-  .ancestry-more > button,
-  .ancestry-node__focus {
-    min-block-size: var(--control-height-touch, 2.75rem);
-  }
-  .ancestry-node__focus {
-    display: inline-flex;
-    align-items: center;
-  }
-}
-
-/* Phones: a narrower branch indent keeps deep levels readable. */
-@media (max-width: 40rem) {
-  .ancestry-section > .ancestry-more {
-    padding-inline-start: calc(var(--space-3) + 2px);
-  }
-  .ancestry-tree .ancestry-more {
-    margin-inline-start: calc(var(--space-2) + var(--space-4));
-  }
   .ancestry-tree .ancestry-tree {
-    margin-inline-start: var(--space-2);
+    gap: var(--space-2);
+    margin-inline-start: var(--space-4);
+    padding-inline-start: 0;
   }
   .ancestry-tree .ancestry-tree > li {
-    padding-inline-start: var(--space-4);
+    position: relative;
+    padding-inline-start: var(--space-6);
   }
-  .ancestry-tree .ancestry-tree > li::after,
+  .ancestry-tree .ancestry-tree > li::before {
+    content: "";
+    position: absolute;
+    inset-block: calc(-1 * var(--space-2)) 0;
+    inset-inline-start: 0;
+    border-inline-start: 2px solid var(--lineage);
+  }
+  .ancestry-tree .ancestry-tree > li::after {
+    content: "";
+    position: absolute;
+    inset-block-start: 0.7rem;
+    inset-inline-start: 0;
+    inline-size: calc(var(--space-6) - var(--space-1));
+    border-block-start: 2px solid var(--lineage);
+  }
   .ancestry-tree .ancestry-tree > li:last-child::before {
-    inline-size: calc(var(--space-4) - var(--space-1));
+    inset-block-end: auto;
+    block-size: calc(var(--space-2) + 0.7rem + 2px);
+    inline-size: calc(var(--space-6) - var(--space-1));
+    border-block-end: 2px solid var(--lineage);
+    border-end-start-radius: var(--radius-normal);
+  }
+  .ancestry-tree .ancestry-tree > li:last-child::after {
+    content: none;
+  }
+  /* Inside the tree the elbow already shows direction: the verb is a small label on it. */
+  .ancestry-tree .ancestry-tree .ancestry-verb {
+    display: inline-block;
+    padding: 0 var(--space-2);
+    line-height: 1.4rem;
+    background: color-mix(in srgb, var(--lineage) 14%, transparent);
+    border-radius: 999px;
+  }
+  .ancestry-tree .ancestry-tree .ancestry-verb::before {
+    content: none;
   }
   .ancestry-section > .ancestry-tree,
   .ancestry-section > .ancestry-chain {
-    padding-inline-start: var(--space-3);
+    padding-inline-start: var(--space-4);
+    border-inline-start: 2px solid var(--lineage);
+  }
+
+  .ancestry-verb {
+    color: var(--lineage);
+    font: var(--type-label);
+    font-weight: 500;
+  }
+  .ancestry-verb::before {
+    content: "↓ " / "";
+  }
+
+  .ancestry-node {
+    display: grid;
+    gap: var(--space-1);
+    inline-size: min(100%, 34rem);
+    min-width: 0;
+    padding: var(--space-3) var(--space-4);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-small);
+    overflow-wrap: anywhere;
+  }
+  .ancestry-node[aria-current="true"] {
+    background: var(--lineage-subtle);
+    border-color: var(--lineage);
+    border-inline-start-width: 4px;
+  }
+  .ancestry-node p {
+    margin: 0;
+  }
+  .ancestry-node__meta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-3);
+    color: var(--text-muted);
+    font: var(--type-eyebrow);
+  }
+  .ancestry-node__name {
+    font: var(--type-strong);
+  }
+  .ancestry-node__facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    color: var(--text-muted);
+    font: var(--type-small);
+  }
+  .ancestry-evidence {
+    color: var(--text-muted);
+    font: var(--type-small);
+  }
+  .ancestry-node__focus {
+    justify-self: start;
+    font: var(--type-small);
+    font-weight: 600;
+  }
+
+  .ancestry-toggle,
+  .ancestry-more > button {
+    min-block-size: var(--control-height-compact);
+  }
+  /* "Show more" lines up with its own level's list (indent + rule of that list). */
+  .ancestry-section > .ancestry-more {
+    padding-inline-start: calc(var(--space-4) + 2px);
+  }
+  .ancestry-tree .ancestry-more {
+    margin-inline-start: calc(var(--space-4) + var(--space-6));
+  }
+  .ancestry-more {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  /* The house touch rule: narrow or coarse-pointer screens get touch-height controls. */
+  @media (max-width: 48rem), (any-pointer: coarse) {
+    .ancestry-toggle,
+    .ancestry-more > button,
+    .ancestry-node__focus {
+      min-block-size: var(--control-height-touch);
+    }
+    .ancestry-node__focus {
+      display: inline-flex;
+      align-items: center;
+    }
+  }
+
+  /* Phones: a narrower branch indent keeps deep levels readable. */
+  @media (max-width: 40rem) {
+    .ancestry-section > .ancestry-more {
+      padding-inline-start: calc(var(--space-3) + 2px);
+    }
+    .ancestry-tree .ancestry-more {
+      margin-inline-start: calc(var(--space-2) + var(--space-4));
+    }
+    .ancestry-tree .ancestry-tree {
+      margin-inline-start: var(--space-2);
+    }
+    .ancestry-tree .ancestry-tree > li {
+      padding-inline-start: var(--space-4);
+    }
+    .ancestry-tree .ancestry-tree > li::after,
+    .ancestry-tree .ancestry-tree > li:last-child::before {
+      inline-size: calc(var(--space-4) - var(--space-1));
+    }
+    .ancestry-section > .ancestry-tree,
+    .ancestry-section > .ancestry-chain {
+      padding-inline-start: var(--space-3);
+    }
   }
 }

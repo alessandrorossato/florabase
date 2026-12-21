@@ -234,7 +234,7 @@ export function MediaLinker({
           </div>
         )}
         <div className="actions">
-          <button disabled={!selected || pending}>
+          <button type="submit" disabled={!selected || pending}>
             {pending ? t("mediaLinker.linking") : t("mediaLinker.linkMedia")}
           </button>
           <button

@@ -19,7 +19,7 @@ argon2-cffi==25.1.0
     # via pwdlib
 argon2-cffi-bindings==26.1.0
     # via argon2-cffi
-ast-serialize==0.12.1
+ast-serialize==0.13.1
     # via mypy
 build==1.5.0
     # via pip-tools
@@ -55,16 +55,18 @@ idna==3.19
     #   httpx
 iniconfig==2.3.0
     # via pytest
-librt==0.16.0
+librt==0.17.0
     # via mypy
 mako==1.4.1
     # via alembic
 markupsafe==3.0.3
     # via mako
-mypy==2.4.1
+mypy==2.5.0
     # via florabase-backend (pyproject.toml)
-mypy-extensions==1.1.0
-    # via mypy
+mypy-extensions==1.2.0
+    # via
+    #   librt
+    #   mypy
 openpyxl==3.1.5
     # via florabase-backend (pyproject.toml)
 opentelemetry-api==1.45.1

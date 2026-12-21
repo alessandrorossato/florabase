@@ -38,7 +38,7 @@ from workflow_environment import (
     dev_golden_pending,
     migration_graph,
 )
-from workflow_resources import ResourceError, docker, machine_lock
+from workflow_resources import ResourceError, docker, full_capacity, machine_lock
 
 PG_MOUNT = "/var/lib/postgresql"
 PGDATA = f"{PG_MOUNT}/18/docker"
@@ -829,7 +829,7 @@ def main() -> int:
             if action == "status":
                 target.status()
                 return 0
-            with machine_lock("verification-full", f"DEV Golden {action}"):
+            with full_capacity(f"DEV Golden {action}"):
                 require(
                     action == "recover" or not os.environ.get("BACKUP"),
                     "BACKUP requires RECOVER=1",

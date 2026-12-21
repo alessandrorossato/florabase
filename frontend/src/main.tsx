@@ -1,3 +1,5 @@
+import "./styles/layers.css";
+import "./styles/vendor.css";
 import { createRoot } from "react-dom/client";
 
 import { App } from "./App.tsx";
@@ -6,7 +8,6 @@ import { AppRoot } from "./i18n/AppRoot";
 import { isNativeShell } from "./mobile/runtime";
 import { registerServiceWorker } from "./pwa/registerServiceWorker";
 import { UpdateNotice } from "./pwa/UpdateNotice";
-import "leaflet/dist/leaflet.css";
 import "@fontsource-variable/source-sans-3";
 import "@fontsource-variable/source-sans-3/wght-italic.css";
 import "@fontsource-variable/source-serif-4";
@@ -18,10 +19,15 @@ import "@fontsource-variable/newsreader/opsz.css";
 import "@fontsource-variable/newsreader/opsz-italic.css";
 import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/500.css";
-import "./styles.css";
-import "./styles/foundation.css";
+import "./styles/tokens.css";
+import "./styles/base.css";
+import "./styles/primitives.css";
+import "./styles/shell-layout.css";
+import "./styles/reference-layout.css";
+import "./styles/collection-layout.css";
 import "./styles/normalization.css";
 import "./styles/controls.css";
+import "./styles/utilities.css";
 // Workbench shell after global sheets, before lazily loaded page CSS.
 import "./shell/workbench.css";
 import { getT } from "./i18n";

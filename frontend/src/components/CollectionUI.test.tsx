@@ -2,22 +2,21 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import {
-  DetailHeader,
   DetailLoading,
-  DetailPage,
   DetailSummary,
-  DetailTabs,
+  KeyFacts,
   SpecimenPlate,
-  WorkspaceIntro,
 } from "./CollectionUI";
+import { RecordFrame, RecordTabs } from "./detail";
+import { PageFrame } from "./PageFrame";
+import { EmptyState } from "./WorkspaceUI";
 import { RecordVisual } from "../photos/RecordVisual";
-import { OverflowMenu } from "./ReferenceUI";
 
 afterEach(cleanup);
 
 test("a directory heading is declared by the page before any content loads", () => {
   render(
-    <WorkspaceIntro
+    <PageFrame
       directory
       eyebrow="Collection"
       title="Seeds"
@@ -32,7 +31,7 @@ test("a directory heading is declared by the page before any content loads", () 
 
 test("other page headings keep their own presentation", () => {
   render(
-    <WorkspaceIntro
+    <PageFrame
       eyebrow="Collection"
       title="Journal"
       titleId="journal-title"
@@ -69,21 +68,21 @@ test("Details loading keeps the page structure without inventing a record", () =
 test("shared Details preserves formatted names, heading focus and domain sections", () => {
   const ref = { current: null as HTMLHeadingElement | null };
   render(
-    <DetailPage aria-label="Botanical record">
-      <DetailHeader
-        eyebrow="Botanical identity"
-        title={
-          <>
-            <i>Acer palmatum</i> ‘Bloodgood’
-          </>
-        }
-        headingLevel={2}
-        titleId="record-title"
-        headingRef={ref}
-        visual={<span>Cover</span>}
-      />
+    <RecordFrame
+      aria-label="Botanical record"
+      kindLabel="Botanical identity"
+      title={
+        <>
+          <i>Acer palmatum</i> ‘Bloodgood’
+        </>
+      }
+      headingLevel={2}
+      titleId="record-title"
+      headingRef={ref}
+      thumbnail={<span>Cover</span>}
+    >
       <section aria-label="Taxonomic evidence">Reference codes</section>
-    </DetailPage>,
+    </RecordFrame>,
   );
   const heading = screen.getByRole("heading", { level: 2 });
   expect(heading).toHaveTextContent("Acer palmatum ‘Bloodgood’");
@@ -97,41 +96,32 @@ test("shared Details preserves formatted names, heading focus and domain section
   );
 });
 
-test("Details groups the primary, daily secondary, Edit and rare menu actions", async () => {
+test("Details groups the primary, Edit and Actions menu actions", async () => {
   const edit = vi.fn();
   render(
-    <DetailHeader
-      eyebrow="Plant"
+    <RecordFrame
+      kindLabel="Plant"
       title="Specimen"
-      primaryActions={<button>Record harvest</button>}
-      secondaryActions={<button className="button--secondary">Transfer</button>}
-      onEdit={edit}
-      overflow={
-        <OverflowMenu ariaLabel="More record actions">
-          <a href="#/labels">Print label</a>
-        </OverflowMenu>
+      primaryAction={
+        <button type="button" className="button--primary">
+          Record harvest
+        </button>
       }
+      onEdit={edit}
+      actions={[{ id: "label", label: "Print label", href: "#/labels" }]}
     />,
   );
-  const bar = screen.getByRole("group", { name: "Item actions" });
   expect(
-    within(bar)
-      .getAllByRole("button")
-      .map((button) => button.textContent),
-  ).toEqual(["Record harvest", "Transfer", "Edit", "More"]);
-  expect(within(bar).getByRole("button", { name: "Transfer" })).toHaveClass(
-    "button--secondary",
-  );
+    screen.getByRole("button", { name: "Record harvest" }),
+  ).toBeInTheDocument();
   const user = userEvent.setup();
-  await user.click(within(bar).getByRole("button", { name: "Edit" }));
+  await user.click(screen.getByRole("button", { name: "Edit" }));
   expect(edit).toHaveBeenCalledTimes(1);
   expect(
-    screen.queryByRole("link", { name: "Print label" }),
+    screen.queryByRole("menuitem", { name: "Print label" }),
   ).not.toBeInTheDocument();
-  await user.click(
-    within(bar).getByRole("button", { name: "More record actions" }),
-  );
-  expect(screen.getByRole("link", { name: "Print label" })).toHaveAttribute(
+  await user.click(screen.getByRole("button", { name: "Actions" }));
+  expect(screen.getByRole("menuitem", { name: "Print label" })).toHaveAttribute(
     "href",
     "#/labels",
   );
@@ -186,18 +176,14 @@ test("Details loading uses the canonical record shell", () => {
   );
 });
 
-test("UI-POLISH-006 B2: key facts sit under the action bar and unknown values read as unknown", () => {
+test("UI-POLISH-006 B2: key facts mark unknown values cleanly", () => {
   render(
-    <DetailHeader
-      eyebrow="Seed lot"
-      title="Basil"
-      onEdit={() => undefined}
-      keyFacts={[
+    <KeyFacts
+      facts={[
         { label: "remaining", value: "261 seeds" },
         { label: "sowings", value: "2" },
         { label: "viable until", value: "Not recorded" },
       ]}
-      lineage={<p>Lineage</p>}
     />,
   );
   const facts = screen.getByLabelText("Key facts");
@@ -210,42 +196,34 @@ test("UI-POLISH-006 B2: key facts sit under the action bar and unknown values re
   expect(within(facts).getByText("Not recorded")).toHaveClass(
     "detail-key-facts__unknown",
   );
-  // Order: actions, then key facts, then lineage.
-  const actions = screen.getByRole("group", { name: "Item actions" });
-  expect(
-    actions.compareDocumentPosition(facts) & Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
-  expect(
-    facts.compareDocumentPosition(screen.getByText("Lineage")) &
-      Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
 });
 
 test("UI-POLISH-006 B2: tab counts are visible badges and the tab keeps its name", async () => {
   const onSelect = vi.fn();
   render(
-    <DetailTabs
+    <RecordTabs
       tabs={[
         { id: "overview", label: "Overview" },
         { id: "sowings", label: "Sowings", count: 2 },
         { id: "photos", label: "Photos", count: 0 },
         { id: "lineage", label: "Lineage", count: null },
       ]}
-      selected="overview"
+      activeTab="overview"
+      syncHash={false}
       onSelect={onSelect}
     />,
   );
   const sowings = screen.getByRole("tab", { name: "Sowings" });
-  expect(sowings.querySelector(".detail-tab__count")).toHaveTextContent("2");
+  expect(sowings.querySelector(".record-tabs__count")).toHaveTextContent("2");
   expect(
     screen
       .getByRole("tab", { name: "Photos" })
-      .querySelector(".detail-tab__count"),
+      .querySelector(".record-tabs__count"),
   ).toHaveTextContent("0");
   expect(
     screen
       .getByRole("tab", { name: "Lineage" })
-      .querySelector(".detail-tab__count"),
+      .querySelector(".record-tabs__count"),
   ).toBeNull();
   await userEvent.click(sowings);
   expect(onSelect).toHaveBeenCalledWith("sowings");
@@ -278,4 +256,39 @@ test("UI-POLISH-006 B2: an empty plate offers Add photo, which opens the Photos 
   await vi.waitFor(() => {
     expect(screen.getByRole("tab", { name: "Photos" })).toHaveFocus();
   });
+});
+
+test("EmptyState emits button--primary on both link and button primary actions", () => {
+  const onClick = vi.fn();
+  const { rerender } = render(
+    <EmptyState
+      title="No cuttings"
+      action={{
+        label: "Add the first cutting",
+        href: "#/cuttings/new",
+        variant: "primary",
+      }}
+    >
+      Nothing recorded yet.
+    </EmptyState>,
+  );
+  const link = screen.getByRole("link", { name: "Add the first cutting" });
+  expect(link).toHaveClass("button-link", "button--primary");
+  expect(link).not.toHaveClass("button--secondary");
+
+  rerender(
+    <EmptyState
+      title="No sowings"
+      action={{
+        label: "New sowing",
+        onClick,
+        variant: "primary",
+      }}
+    >
+      Nothing recorded yet.
+    </EmptyState>,
+  );
+  const button = screen.getByRole("button", { name: "New sowing" });
+  expect(button).toHaveClass("button--primary");
+  expect(button).not.toHaveClass("button--secondary");
 });

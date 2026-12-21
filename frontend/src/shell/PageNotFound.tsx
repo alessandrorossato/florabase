@@ -1,6 +1,6 @@
+import { PageFrame } from "../components/PageFrame";
 import { ActionLink } from "../components/Action";
-import { PageHeader } from "../components/ReferenceUI";
-import { Page } from "../components/WorkspaceUI";
+
 import { getT } from "../i18n";
 import { shellA11yCatalog } from "../i18n/catalogs/shellA11y";
 
@@ -9,8 +9,11 @@ const t = getT(shellA11yCatalog);
 /** An address no route owns (SHELL-A11Y-001 UX-31): says so instead of showing Today. */
 export function PageNotFound() {
   return (
-    <Page titleId="page-not-found-title">
-      <PageHeader
+    <section
+      aria-labelledby="page-not-found-title"
+      className="workspace ui-page"
+    >
+      <PageFrame
         title={t("pageNotFound.title")}
         titleId="page-not-found-title"
         eyebrow=""
@@ -27,6 +30,6 @@ export function PageNotFound() {
           {t("pageNotFound.openHelp")}
         </ActionLink>
       </p>
-    </Page>
+    </section>
   );
 }

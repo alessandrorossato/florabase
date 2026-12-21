@@ -32,6 +32,7 @@ export function ScheduleActivityRow({
     <div className="schedule-row" data-tone={activityTone(item, today)}>
       <div>
         <button
+          type="button"
           className="link-button schedule-title"
           onClick={() => {
             onAction("inspect", item);
@@ -84,6 +85,7 @@ export function ScheduleActivityRow({
       {owner && item.status === "planned" && (
         <div className="schedule-row-actions">
           <button
+            type="button"
             className="button--secondary"
             aria-label={t("scheduleActivityRow.completeNamed", {
               title: item.title,

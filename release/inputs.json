@@ -5,10 +5,10 @@
   ],
   "postgresql": {
     "repository": "ghcr.io/alessandrorossato/florabase-postgres",
-    "version": "18.6-alpine-florabase.8",
-    "reference": "ghcr.io/alessandrorossato/florabase-postgres:18.6-alpine-florabase.8@sha256:9147dd524165401c8378b196bfa1bfa04cca3dbf9674443a918ee38b8fa6a08e",
-    "index_digest": "sha256:9147dd524165401c8378b196bfa1bfa04cca3dbf9674443a918ee38b8fa6a08e",
-    "platform_digest": "sha256:b77e8b99f468fa86934e44cf2431c8a6aff8b2b4f26c11e545fa5cfee6d31a74",
+    "version": "18.6-alpine-florabase.9",
+    "reference": "ghcr.io/alessandrorossato/florabase-postgres:18.6-alpine-florabase.9@sha256:9887fad72def98cd92c50826e17d3735f9401a1b3006442fd23990ce6d28ed03",
+    "index_digest": "sha256:9887fad72def98cd92c50826e17d3735f9401a1b3006442fd23990ce6d28ed03",
+    "platform_digest": "sha256:230c878eda2f4d32f757cd1d517073b500b9e761f8b2bec94f72323e6a7da840",
     "platform": "linux/amd64",
     "source_date_epoch": 1762387200,
     "upstream": {
@@ -23,7 +23,7 @@
   "scanner": "aquasec/trivy:0.69.3@sha256:bcc376de8d77cfe086a917230e818dc9f8528e3c852f7b1aff648949b6258d1c",
   "base_images": {
     "python": "python:3.14-alpine@sha256:eb2c62658b8d51bff0acc408504b76521d02030de56a8a3c1e830083e89b89d2",
-    "node": "node:24.19.0-bookworm-slim@sha256:a9f5f7c91a432850b2a8a7797adf5eadb6c733ceed61167806cee7ea7fbc29df",
+    "node": "node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202",
     "nginx": "nginx/nginx-unprivileged:1.30.9-alpine3.24-slim@sha256:2f4941bde3c236817a85477f838e0a327cca4f221a20d01bcd49d5b34153636f"
   },
   "buildkit": "moby/buildkit:v0.34.2@sha256:c5f8862f52499773af85bc07695b2379ef08e8002352b0df2c4864c91d78dabe",

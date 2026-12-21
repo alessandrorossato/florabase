@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { RecordHeader, RecordTabs } from "./index";
+import { RecordFrame, RecordTabs } from "./index";
 
 beforeEach(() => {
   vi.spyOn(window, "matchMedia").mockImplementation(
@@ -26,7 +26,7 @@ function renderHeader() {
   const onMove = vi.fn();
   const onDelete = vi.fn();
   render(
-    <RecordHeader
+    <RecordFrame
       breadcrumbs={[
         { label: "Collection", href: "#/collection" },
         { label: "Seeds", href: "#/seeds" },

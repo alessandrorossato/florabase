@@ -1,3 +1,4 @@
+import { PageFrame } from "../components/PageFrame";
 /**
  * ACQUISITION-001: acquisitions list and detail. An acquisition groups the materials received
  * together (accession number, ITF2 provenance type, wild-collection data). Supplier, order and
@@ -27,18 +28,13 @@ import {
   DirectoryTools,
 } from "../components/DirectoryTools";
 import { FieldHelp } from "../components/ContextualHelp";
-import {
-  DirectorySearch,
-  OverflowMenu,
-  PageHeader,
-} from "../components/ReferenceUI";
+import { DirectorySearch, OverflowMenu } from "../components/ReferenceUI";
 import { TaskDialog } from "../components/TaskDialog";
 import { setRecordRoute } from "../components/recordNavigation";
 import {
   EmptyState,
   ErrorState,
   LoadingState,
-  Page,
 } from "../components/WorkspaceUI";
 import { listPlantGroups, listPlants } from "../plants/api";
 import { listSeedLots } from "../seed-lots/api";
@@ -143,8 +139,11 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
   }, [attempt, capability, query, sessionExpired, type]);
 
   return (
-    <Page titleId="acquisitions-title" className="acquisitions-page">
-      <PageHeader
+    <section
+      aria-labelledby="acquisitions-title"
+      className="workspace ui-page acquisitions-page"
+    >
+      <PageFrame
         title={t("acquisitionsScreen.acquisitions")}
         titleId="acquisitions-title"
         eyebrow={t("acquisitionsScreen.sourcing")}
@@ -298,7 +297,7 @@ function AcquisitionDirectory({ startCreating }: { startCreating: boolean }) {
           }}
         />
       )}
-    </Page>
+    </section>
   );
 }
 
@@ -382,7 +381,7 @@ function AcquisitionPage({ id }: { id: string }) {
 
   return (
     <section className="acquisitions-page" aria-labelledby="acquisition-title">
-      <PageHeader
+      <PageFrame
         title={detail.accession_number ?? t("acquisitionsScreen.acquisition")}
         titleId="acquisition-title"
         eyebrow={t("acquisitionsScreen.sourcing")}
